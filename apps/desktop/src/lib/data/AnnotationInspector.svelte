@@ -40,9 +40,17 @@
     const next = Object.fromEntries(Object.entries({ ...now, ...change }).filter(([, v]) => v !== undefined));
     void annotate.change({ set: 'measurement', measurement: next as MeasurementReference });
   }
+  async function calibrate(a: Annotation): Promise<void> {
+    const calibration = await data.pickCalibration();
+    // Another annotation may have been selected meanwhile.
+    if (calibration && only?.id === a.id) measurement(only, { calibration });
+  }
 </script>
 
 <div class="h-full overflow-y-auto" data-testid="annotation-inspector">
+  {#each annotate.sample?.images ?? [] as i (i.role)}
+    {#if i.calibration}<p class="truncate px-2 py-1 text-muted-foreground" title={`${i.calibration.path ?? ''} ${i.calibration.checksum ?? ''}`} data-testid="image-calibration">{i.role}: calibrated with {i.calibration.name}</p>{/if}
+  {/each}
   <h3 class="ov-section">Annotations</h3>
   <ul class="max-h-56 overflow-y-auto border-b">
     {#each annotate.sample?.annotations ?? [] as a (a.id)}
@@ -168,6 +176,11 @@
                 {/each}
               </div>
               <input class="ov-select" disabled={fixed} value={m?.instrument ?? ''} placeholder="instrument" onchange={(e) => measurement(only, { instrument: e.currentTarget.value.trim() || undefined })} aria-label="Instrument" />
+              <div class="flex items-center gap-1">
+                <span class="min-w-0 flex-1 truncate" title={m?.calibration?.checksum} data-testid="measurement-calibration">{m?.calibration?.name ?? 'no calibration'}</span>
+                <Button size="xs" variant="outline" disabled={fixed} onclick={() => calibrate(only)} data-testid="measurement-calibration-pick">Choose…</Button>
+                {#if m?.calibration}<Button size="xs" variant="ghost" disabled={fixed} onclick={() => measurement(only, { calibration: undefined })}>Take away</Button>{/if}
+              </div>
             </fieldset>
           {/if}
 

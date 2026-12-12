@@ -3,7 +3,7 @@
 **Plan, not a result.** Nothing in this document has been carried out. It
 covers the approved deferrals of M7 criteria 93 and 94 (owner, 2026-12-12):
 the experiments are due no later than M12, earlier if equipment and reference
-measurements become available. M8 prepares the studies and their analysis.
+measurements become available. The analysis and the templates exist since M8.
 
 ## What is to be shown
 
@@ -82,4 +82,9 @@ The result says for which part, range of sizes, field, height, temperature and
 set-up it holds, and no more. Criteria 93 and 94 then change status in the
 [roadmap](roadmap.md). Failing is a result too and is recorded.
 
-The study templates and their analysis are part of Milestone 8.
+The templates are tables with the planned order of readings and empty columns
+for what is measured, the metadata of a study, and the analyses:
+[`examples/dataset-validation/physical-studies`](../examples/dataset-validation/physical-studies)
+(written by `scripts/physical-study.mjs`). `ov eval measure --csv` analyses a
+filled table ([evaluation.md](evaluation.md#measurement-systems)); an empty one
+is refused (`no-readings`).

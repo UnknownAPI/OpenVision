@@ -87,6 +87,17 @@ describe('samples', () => {
     await waitFor(() => expect(edits()).toEqual([{ edit: 'tag', samples: { query: {} }, add: ['seen', 'line-2'] }]));
   });
 
+  it('names the calibration of images by the checksum the service gives', async () => {
+    await opened();
+    await click('data-select-all');
+    const link = { kind: 'calib.calibration', name: 'bench.ovcalib.json', checksum: 'sha256:44', path: 'C:/sets/bench.ovcalib.json' };
+    backend.data.picked = link.path;
+    backend.data.answers.resource = link;
+    await click('data-bulk-calibration');
+    await waitFor(() => expect(edits()).toEqual([{ edit: 'set_calibration', samples: { query: {} }, calibration: link }]));
+    expect(backend.data.callsTo('resource')[0]).toEqual({ op: 'resource', path: link.path });
+  });
+
   it('changes only the group looked at when all of it is selected', async () => {
     await opened();
     await choose('data-group', 'partition');

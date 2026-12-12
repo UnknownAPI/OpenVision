@@ -353,6 +353,7 @@ Resource files (ADR 0042, ADR 0057; `ov resource …`, MCP `export_resource`, `i
 | `incompatible-embeddings` | invalid_input | `ai.embedding.compare`, `ai.embedding.nearest` | embeddings of different models or dimensions; a matching length is not enough (ADR 0054) |
 | `label-mismatch`, `invalid-class` | invalid_input | `ai.keypoints.decode`, `ai.embedding.nearest`, `ai.ocr.ctc_decode` | names or labels differ in number from keypoints or references; an alphabet that does not match the classes; a blank index outside the classes (ADR 0054) |
 | `invalid-shape`, `invalid-scores`, `label-mismatch` | invalid_input | `example.decode.margin` (example extension) | the scores are not a `[N]` or `[1, N]` vector or are empty; a score is not finite; labels and scores differ in number |
+| `no-prompt`, `frame-mismatch`, `invalid-prompt` | invalid_input | `ai.prompts.to_tensors` | neither point nor box; a prompt and the image have no common frame; a point or box that is not one |
 
 Run status: `completed`, `failed`, `cancelled`. Each published output is
 `valid` with a value, or `invalid` with a reason. A part that fails its
@@ -427,3 +428,27 @@ one real run ([debugging.md](debugging.md)).
 - Node lifecycle beyond `execute`/`reset`/`end_run`: prepare, shutdown,
   state serialization, training.
 - A serializable plan as the basis of the exported runtime.
+
+## Codes of datasets and studies
+
+The services `ov-data` and `ov-eval` answer a refusal with `code` and
+`message`; the command line, MCP and the desktop pass both on. Findings of
+checks, problems of an import and losses of an export have codes of the same
+kind.
+
+| Codes | When |
+| --- | --- |
+| `dataset-not-found`, `folder-not-empty`, `unsupported-format-version`, `invalid-record`, `invalid-file`, `io`, `write-failed` | a dataset is opened, made or written |
+| `resource-missing`, `resource-changed`, `resource-corrupted`, `invalid-checksum` | a file is gone, a linked one is another now, a stored one does not fit its name |
+| `dataset-busy`, `externally-changed`, `revision-conflict`, `draft-changed` | somebody else writes; the draft is not the one the request was made for |
+| `person-required`, `reason-required`, `locked-partition`, `partition-locked`, `annotation-locked`, `path-not-allowed`, `forbidden-effect` | it is not allowed, or only to a person, or only with a reason |
+| `unknown-sample`, `-annotation`, `-class`, `-field`, `-attribute`, `-partition`, `-version`, `-view`, `-study`, `-result`, `-level`, `-input`, `-output`, `-variable`, `-contribution` | a name nobody has |
+| `invalid-annotation`, `-geometry`, `-mask`, `-text`, `-measurement`, `-name`, `-tag`, `-schema`, `-field`, `-partition`, `-edit`, `-selection`, `-query`, `-split`, `-rule`, `-gate`, `-option`, `-parameter`, `-table`, `-predictions`, `-workflow`, `-result`, `-vector`, `-source` | what was sent is not one |
+| `geometry-not-allowed`, `wrong-coordinate-frame`, `not-finite`, `raster-mismatch`, `no-mask-type`, `class-in-use`, `class-retired`, `class-conflict`, `field-in-use`, `partition-in-use` | it does not go with the class, the image or what is there |
+| `format-unsupported`, `ambiguous-format`, `unsupported-image`, `missing-image`, `missing-mask`, `missing-annotation`, `ambiguous-match`, `outside-source`, `file-too-large`, `too-many-files`, `image-size-mismatch`, `orientation-ignored`, `import-conflict`, `different-license`, `invalid-metadata`, `box-made-up` | an import, or one of its files |
+| `target-not-empty`, `file-exists`, `outside-target`, `nothing-to-export`, `sample-left-out`, `unconfirmed-left-out`, `geometry-converted`, `positions-rounded`, `labels-joined`, `…-not-kept` | an export, and what it loses |
+| `no-version`, `not-frozen`, `nothing-to-freeze`, `invalid-annotations` | a version is needed, or cannot be made |
+| `parts-overlap`, `abnormal-in-training`, `nothing-to-learn` | training data |
+| `wrong-output-type`, `prompt-not-supported`, `missing-input`, `contribution-panicked`, `wrong-contribution`, `unsupported-transform`, `not-representable` | a workflow or an extension in the services |
+| `study-changed`, `study-incomplete`, `no-samples`, `no-scores`, `no-readings`, `mixed-units`, `mixed-tolerances`, `nothing-in-common`, `too-many-runs`, `metric-failed`, `evaluation-failed`, `invalid-report` | studies and measurements |
+| `answer-too-large` (MCP) | more than 200 000 bytes for an agent |

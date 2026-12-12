@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use ov_core::data::{
-    Analysis, DataContributionDescription, DataError, Parameters, Sample, SampleId, Shapes,
+    Analysis, DataContributionDescription, DataError, Parameters, ResourceLink, Sample, SampleId,
+    Shapes,
 };
 use ov_core::{Image, Registry};
 use ov_data::{
@@ -23,7 +24,7 @@ use ov_data::{
     PreparedWorkflow, PropagateRequest, Proposal, ProposeRequest, Purpose, QualityReport, Query,
     Result, RunHost, SampleChange, Snapshot, SplitReport, SplitRequest, StorageChoice, Suggestion,
     TrainingRequest, UseReport, Variable, VersionRecord, Watch, WorkflowInterface, WorkflowSetup,
-    WorkflowSource, error, folder_of, is_dataset, replace,
+    WorkflowSource, error, folder_of, is_dataset, replace, resource_link,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -357,6 +358,9 @@ operations! {
     workflow Workflow { path: String } -> WorkflowInterface,
         r#"{"op": "workflow", "path": "find.ovwf.json"}"#,
         "What a workflow takes and gives, and what its inputs usually get: to set it up.";
+    resource Resource { path: String } -> ResourceLink,
+        r#"{"op": "resource", "path": "bench.ovcalib.json"}"#,
+        "Names a file exactly, with its type and checksum: to say which calibration an image or a measurement used.";
     propose Propose {
         workflow: WorkflowUse,
         request: ProposeRequest,
@@ -491,6 +495,7 @@ impl Request {
                 apply: false,
                 ..
             }
+            | Self::Resource { .. }
             | Self::Contributions {} => Needs::Read,
             Self::Explore { .. }
             | Self::Propose { apply: false, .. }
@@ -529,7 +534,7 @@ impl Request {
                 all.extend(r.preprocessing.as_mut().map(|p| (PathUse::Read, p)));
                 all
             }
-            Self::Workflow { path } => vec![(PathUse::Read, path)],
+            Self::Workflow { path } | Self::Resource { path } => vec![(PathUse::Read, path)],
             Self::Branch { target, .. } => vec![(PathUse::Write, target)],
             Self::Propose { workflow, .. } | Self::Assist { workflow, .. } => {
                 vec![(PathUse::Read, &mut workflow.path)]
@@ -963,6 +968,10 @@ impl Desk {
             Request::Workflow { path } => to_json::<answers::workflow>(
                 &WorkflowSource::load(Path::new(&path))?.interface(&self.registry),
             ),
+            Request::Resource { path } => {
+                let link = resource_link(Path::new(&path), path.clone(), &self.registry)?;
+                to_json::<answers::resource>(&link)
+            }
             Request::Draw(of) => to_json::<answers::draw>(&self.draw(path, version, &of)?),
             Request::Results { study, request } => {
                 to_json::<answers::results>(&Study::open(&read(&shared), &study)?.page(&request)?)

@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ov_core::data::{
     Annotation, AnnotationId, AnnotationSchema, ClassDefinition, ClassRole, DataError, FieldValue,
-    Geometry, MeasurementReference, MetadataField, Provenance, ReviewNote, ReviewState, Sample,
-    SampleId, Shapes, Source, TextContent, plane_map, valid_id,
+    Geometry, MeasurementReference, MetadataField, Provenance, ResourceLink, ReviewNote,
+    ReviewState, Sample, SampleId, Shapes, Source, TextContent, plane_map, valid_id,
 };
 use ov_core::{Literal, Mask, MaskOp, TypeId};
 use serde::{Deserialize, Serialize};
@@ -278,6 +278,15 @@ pub enum DataEdit {
     SetGroup {
         samples: Selection,
         group: Option<String>,
+    },
+    /// Says with which calibration images were taken: those with a role, or
+    /// every image of the samples. The link names the file by its checksum.
+    SetCalibration {
+        samples: Selection,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        image: Option<String>,
+        calibration: Option<ResourceLink>,
     },
     /// The review of the samples as a whole.
     SetState {
@@ -1311,6 +1320,38 @@ impl Change<'_> {
                     Ok(())
                 })?;
                 format!("set the part of {}", plural(n, "sample"))
+            }
+            DataEdit::SetCalibration {
+                samples,
+                image,
+                calibration,
+            } => {
+                if calibration.as_ref().is_some_and(|c| c.checksum.is_none()) {
+                    return error(
+                        "invalid-checksum",
+                        "a calibration is named by its checksum; its path may come to mean another",
+                    );
+                }
+                let n = self.each(samples, |s| {
+                    let mut found = false;
+                    for i in &mut s.images {
+                        if image.as_ref().is_none_or(|role| *role == i.role) {
+                            i.calibration.clone_from(calibration);
+                            found = true;
+                        }
+                    }
+                    if !found {
+                        return error(
+                            "invalid-image-reference",
+                            format!("sample `{}` has no such image", s.id),
+                        );
+                    }
+                    Ok(())
+                })?;
+                match calibration {
+                    Some(c) => format!("say that {} used `{}`", plural(n, "sample"), c.name),
+                    None => format!("take the calibration off {}", plural(n, "sample")),
+                }
             }
             DataEdit::SetState { samples, state } => {
                 let n = self.each(samples, |s| {

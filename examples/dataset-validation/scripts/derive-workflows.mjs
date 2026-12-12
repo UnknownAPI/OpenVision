@@ -116,6 +116,16 @@ for (const [category, title, file] of [['pcb1', 'PCB, learned features only', 'p
     ['heatmap', 'outlines', 'regions', 'labels', 'map_source', 'source_size', 'source_pixels'],
   );
   write(w, file);
+  if (category !== 'pcb1') continue;
+  // One vector for a picture: the mean of every feature over the cells.
+  const v = JSON.parse(JSON.stringify(w));
+  v.name = 'Features of a picture';
+  v.description = 'Derived by scripts/derive-workflows.mjs: the mean of each of the 384 features over the picture, to compare pictures with. It judges nothing.';
+  v.nodes.vector = node('std.tensor.reduce', { tensor: from('features', 'features'), reduction: { const: 'mean' }, axes: { const: [0, 2, 3] } });
+  v.nodes.embedding = node('ai.embedding.from_tensor', { tensor: from('vector', 'tensor'), model: { const: 'squeezenet_features 1.0.0' } });
+  publish(v, { embedding: output('ai.embedding', 'embedding', 'embedding', '384 numbers: what the network sees in the picture as a whole.') });
+  prune(v, ['embedding']);
+  write(v, 'picture_features');
 }
 {
   const w = onImage(read('hybrid-inspection/inspect_hybrid.ovflow.json'), 'PCB, aligned and then learned features', {});

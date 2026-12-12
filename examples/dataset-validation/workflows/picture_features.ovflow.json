@@ -1,0 +1,349 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Features of a picture",
+  "description": "Derived by scripts/derive-workflows.mjs: the mean of each of the 384 features over the picture, to compare pictures with. It judges nothing.",
+  "inputs": {
+    "image": {
+      "type": "core.image",
+      "description": "The image to inspect."
+    },
+    "model_path": {
+      "type": "core.string",
+      "description": "The feature extractor's model resource.",
+      "default": "../../real-world-showcase/cache/models/squeezenet_features/1.0.0/squeezenet_features.ovmodel.json"
+    },
+    "model_sha256": {
+      "type": "core.string",
+      "description": "Pinned checksum of the model file.",
+      "default": ""
+    }
+  },
+  "outputs": {
+    "embedding": {
+      "type": "ai.embedding",
+      "description": "384 numbers: what the network sees in the picture as a whole.",
+      "source": {
+        "node": "embedding",
+        "port": "embedding"
+      }
+    }
+  },
+  "subgraphs": {
+    "extract_features": {
+      "name": "Extract features",
+      "description": "Model preprocessing, inference and the pooling of two intermediate feature maps onto one grid.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "The image to describe (any size; the model resource resizes it)."
+        },
+        "model": {
+          "type": "ai.model",
+          "description": "The feature extractor."
+        }
+      },
+      "outputs": {
+        "features": {
+          "type": "core.tensor",
+          "description": "[1, 384, 55, 55] features per cell.",
+          "source": {
+            "node": "features",
+            "port": "tensor"
+          }
+        },
+        "model_view": {
+          "type": "core.image",
+          "description": "What the model sees, placed in the source frame (the reference for decoded maps).",
+          "source": {
+            "node": "prepare",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "features": {
+          "type": "std.tensor.concatenate",
+          "type_version": 1,
+          "inputs": {
+            "axis": {
+              "const": 1
+            },
+            "tensors": {
+              "connection": {
+                "node": "pair2",
+                "port": "result"
+              }
+            }
+          }
+        },
+        "fire3": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire3/concat_1"
+            }
+          }
+        },
+        "fire3_blocks": {
+          "type": "std.tensor.reshape",
+          "type_version": 1,
+          "inputs": {
+            "shape": {
+              "const": [
+                1,
+                128,
+                55,
+                2,
+                55,
+                2
+              ]
+            },
+            "tensor": {
+              "connection": {
+                "node": "fire3_even",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "fire3_even": {
+          "type": "std.tensor.slice",
+          "type_version": 1,
+          "inputs": {
+            "axis": {
+              "const": 3
+            },
+            "end": {
+              "const": 110
+            },
+            "start": {
+              "const": 0
+            },
+            "tensor": {
+              "connection": {
+                "node": "fire3_even_rows",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "fire3_even_rows": {
+          "type": "std.tensor.slice",
+          "type_version": 1,
+          "inputs": {
+            "axis": {
+              "const": 2
+            },
+            "end": {
+              "const": 110
+            },
+            "start": {
+              "const": 0
+            },
+            "tensor": {
+              "connection": {
+                "node": "fire3",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "fire3_pooled": {
+          "type": "std.tensor.reduce",
+          "type_version": 1,
+          "inputs": {
+            "axes": {
+              "const": [
+                3,
+                5
+              ]
+            },
+            "reduction": {
+              "const": "mean"
+            },
+            "tensor": {
+              "connection": {
+                "node": "fire3_blocks",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "fire5": {
+          "type": "ai.tensor_map.get",
+          "type_version": 1,
+          "inputs": {
+            "map": {
+              "connection": {
+                "node": "infer",
+                "port": "outputs"
+              }
+            },
+            "name": {
+              "const": "fire5/concat_1"
+            }
+          }
+        },
+        "infer": {
+          "type": "ai.infer",
+          "type_version": 1,
+          "inputs": {
+            "backend": {
+              "const": "openvision.onnx"
+            },
+            "inputs": {
+              "connection": {
+                "node": "prepare",
+                "port": "inputs"
+              }
+            },
+            "model": {
+              "input": "model"
+            }
+          }
+        },
+        "pair": {
+          "type": "std.list.single",
+          "type_version": 1,
+          "inputs": {
+            "item": {
+              "connection": {
+                "node": "fire3_pooled",
+                "port": "tensor"
+              }
+            }
+          }
+        },
+        "pair2": {
+          "type": "std.list.append",
+          "type_version": 1,
+          "inputs": {
+            "item": {
+              "connection": {
+                "node": "fire5",
+                "port": "tensor"
+              }
+            },
+            "list": {
+              "connection": {
+                "node": "pair",
+                "port": "list"
+              }
+            }
+          }
+        },
+        "prepare": {
+          "type": "ai.preprocess",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "model": {
+              "input": "model"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "embedding": {
+      "type": "ai.embedding.from_tensor",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "const": "squeezenet_features 1.0.0"
+        },
+        "tensor": {
+          "connection": {
+            "node": "vector",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "features": {
+      "call": "extract_features",
+      "inputs": {
+        "image": {
+          "input": "image"
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.open",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "model_path"
+        },
+        "sha256": {
+          "input": "model_sha256"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    "vector": {
+      "type": "std.tensor.reduce",
+      "type_version": 1,
+      "inputs": {
+        "axes": {
+          "const": [
+            0,
+            2,
+            3
+          ]
+        },
+        "reduction": {
+          "const": "mean"
+        },
+        "tensor": {
+          "connection": {
+            "node": "features",
+            "port": "features"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.embedding.from_tensor",
+        "ai.infer",
+        "ai.model.open",
+        "ai.preprocess",
+        "ai.tensor_map.get"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.list.append",
+        "std.list.single",
+        "std.tensor.concatenate",
+        "std.tensor.reduce",
+        "std.tensor.reshape",
+        "std.tensor.slice"
+      ]
+    }
+  }
+}

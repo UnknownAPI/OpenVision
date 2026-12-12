@@ -13,6 +13,7 @@ import type { DatasetEntry } from '$lib/bindings/data/DatasetEntry';
 import type { GroupCount } from '$lib/bindings/data/GroupCount';
 import type { Overview } from '$lib/bindings/data/Overview';
 import type { Query } from '$lib/bindings/data/Query';
+import type { ResourceLink } from '$lib/bindings/data/ResourceLink';
 import type { Row } from '$lib/bindings/data/Row';
 import type { SavedView } from '$lib/bindings/data/SavedView';
 import type { Selection } from '$lib/bindings/data/Selection';
@@ -362,6 +363,12 @@ export class DataModel {
     this.allSelected = true;
   }
   /** A click on a row: alone, added, or the range from the last one. */
+  /** Asks for a calibration file and names it by its checksum. */
+  async pickCalibration(): Promise<ResourceLink | null> {
+    const path = await this.api.pickFile('Calibration', ['json']);
+    return path === null ? null : await this.answer({ op: 'resource', path });
+  }
+
   pick(index: number, how: 'one' | 'toggle' | 'range'): void {
     const row = this.row(index);
     if (!row) return;

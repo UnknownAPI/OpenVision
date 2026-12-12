@@ -4,7 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ov_core::Mask;
-use ov_core::data::{Annotation, AnnotationId, FieldValue, ReviewState, SampleId, Shapes, Source};
+use ov_core::data::{
+    Annotation, AnnotationId, FieldValue, MeasurementKind, MeasurementReference, ReviewState,
+    SampleId, Shapes, Source,
+};
 
 use crate::testing::{add, bot, create, folder, me, rectangle, registry, schema, scratch};
 use crate::{
@@ -798,4 +801,138 @@ fn checks_say_what_is_wrong_and_can_be_told_what_matters() {
         (strict.samples, strict.errors, strict.counts.len()),
         (1, 1, 1)
     );
+}
+
+/// Every type that can be drawn is an annotation: nothing here names one.
+#[test]
+fn every_shape_is_drawn_moved_edited_and_kept() {
+    use ov_core::Gesture;
+    let root = folder("shapes");
+    let mut d = create(&root);
+    let id = add(&mut d, 1).remove(0);
+    let registry = registry();
+    let shapes = Shapes::new(&registry);
+    let gestures: Vec<_> = registry
+        .types()
+        .filter_map(|t| t.creation.map(|g| (t.id.clone(), g)))
+        .filter(|(ty, _)| shapes.is_geometry(ty))
+        .collect();
+    let names: BTreeSet<&str> = gestures.iter().map(|(t, _)| t.as_str()).collect();
+    for expected in [
+        "std.circle",
+        "std.ellipse",
+        "std.landmarks",
+        "std.point2d",
+        "std.polygon",
+        "std.polyline",
+        "std.rectangle",
+        "std.rotated_rectangle",
+        "std.segment2d",
+    ] {
+        assert!(names.contains(expected), "{expected} in {names:?}");
+    }
+    for (ty, gesture) in gestures.clone() {
+        let points: Vec<[f64; 2]> = match gesture {
+            Gesture::Click => vec![[30.0, 20.0]],
+            Gesture::Drag => vec![[30.0, 20.0], [42.0, 34.0]],
+            Gesture::Clicks { .. } => vec![[30.0, 20.0], [42.0, 34.0], [25.0, 40.0]],
+        };
+        edit(
+            &mut d,
+            DataEdit::Draw {
+                sample: id.clone(),
+                class: "defect".into(),
+                ty: ty.clone(),
+                points,
+                image: None,
+            },
+        );
+        let last = |d: &Dataset| {
+            d.draft()
+                .get(&id)
+                .unwrap()
+                .annotations
+                .last()
+                .unwrap()
+                .clone()
+        };
+        let drawn = last(&d);
+        let geometry = drawn.geometry.clone().unwrap();
+        assert_eq!(geometry.ty, ty);
+        assert!(drawn.is_truth());
+        let before = shapes.bounds(&geometry).unwrap();
+
+        let moved = AnnotationChange::Transform {
+            matrix: [1.0, 0.0, 5.0, 0.0, 1.0, 3.0, 0.0, 0.0, 1.0],
+        };
+        edit(&mut d, change(&id, &drawn.id, moved));
+        let geometry = last(&d).geometry.unwrap();
+        let after = shapes.bounds(&geometry).unwrap();
+        for (i, by) in [5.0, 3.0, 5.0, 3.0].into_iter().enumerate() {
+            assert!((after[i] - before[i] - by).abs() < 1e-6, "{ty}: {after:?}");
+        }
+        let handle = shapes.overlay(&geometry).unwrap().handles[0].clone();
+        let pulled = AnnotationChange::Handle {
+            handle: handle.id.clone(),
+            to: [handle.x + 2.0, handle.y + 1.0],
+        };
+        edit(&mut d, change(&id, &drawn.id, pulled));
+        let pulled = last(&d);
+        assert_ne!(pulled.geometry, Some(geometry), "{ty}");
+        assert_eq!((pulled.id, pulled.revision), (drawn.id, 3));
+    }
+    let kept = d.draft().get(&id).unwrap().annotations.clone();
+    assert_eq!(kept.len(), names.len());
+    drop(d);
+    let again = Dataset::open(&root, registry).unwrap();
+    assert_eq!(again.draft().get(&id).unwrap().annotations, kept);
+}
+
+#[test]
+fn images_and_measurements_say_which_calibration_they_used() {
+    let root = folder("calibrated");
+    let mut d = create(&root);
+    let ids = add(&mut d, 2);
+    let file = root.join("bench.ovcalib.json");
+    std::fs::write(&file, "{}").unwrap();
+    let link = crate::resource_link(&file, "bench.ovcalib.json".into(), &registry()).unwrap();
+    assert_eq!(link.name, "bench.ovcalib.json");
+    // SHA-256 of `{}`.
+    let known = "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+    assert_eq!(link.checksum.as_deref(), Some(known));
+    let say = |calibration| DataEdit::SetCalibration {
+        samples: (&ids[0]).into(),
+        image: None,
+        calibration,
+    };
+    edit(&mut d, say(Some(link.clone())));
+    let mut new = scratch(rectangle(50., 40., 20., 10.));
+    new.measurement = Some(MeasurementReference {
+        quantity: "width".into(),
+        unit: "mm".into(),
+        kind: MeasurementKind::WorkflowMeasurement,
+        value: Some(2.0),
+        calibration: Some(link.clone()),
+        ..MeasurementReference::default()
+    });
+    edit(&mut d, annotate(&ids[0], new));
+    let version = unwatched(|w| d.seal("calibrated", &me(), w)).unwrap();
+    // What is frozen keeps its calibration when the draft gets another one.
+    edit(&mut d, say(None));
+    let held = d.version(&version.id).unwrap();
+    let (held, now) = (held.get(&ids[0]).unwrap(), d.draft().get(&ids[0]).unwrap());
+    assert_eq!(held.images[0].calibration.as_ref(), Some(&link));
+    assert_eq!(now.images[0].calibration, None);
+    let measured = now.annotations[0].measurement.as_ref().unwrap();
+    assert_eq!(measured.calibration.as_ref(), Some(&link));
+
+    let mut loose = link;
+    loose.checksum = None;
+    assert_eq!(fails(&mut d, say(Some(loose))), "invalid-checksum");
+    let wrong = DataEdit::SetCalibration {
+        samples: (&ids[0]).into(),
+        image: Some("left".into()),
+        calibration: None,
+    };
+    assert_eq!(fails(&mut d, wrong), "invalid-image-reference");
 }

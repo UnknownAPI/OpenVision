@@ -1527,8 +1527,8 @@ Decisions: [ADR 0066](../adr/0066-dataset-storage-and-versions.md),
 | --- | --- | --- |
 | `ov-core::data` | the public contract: samples, annotations, schemas, metadata fields, and what an extension contributes (formats, rules, analyzers, metrics, reports) | — |
 | `ov-metrics` | metrics and statistics as pure functions | — |
-| `ov-data` | the dataset service: storage, versions, index, queries, edits with undo, import and export, partitions, quality, proposals | `ov-core`, `ov-engine` |
-| `ov-eval` | the evaluation service: studies, metrics over a dataset, thresholds, measurement studies, robustness, gates, reports | `ov-data`, `ov-metrics`, `ov-engine` |
+| `ov-data` | the dataset service: storage, versions, index, queries, edits with undo, import and export, partitions, quality, proposals | `ov-core`, `ov-engine`, `ov-metrics` |
+| `ov-eval` | the evaluation service: studies, metrics over a dataset, thresholds, measurement studies, robustness, gates, reports | `ov-data`, `ov-metrics`, `ov-engine`, `ov-session` |
 
 The desktop, `ov data` / `ov eval` and the MCP tools are three faces of the
 two services. The engine and `ov-session` learn nothing about datasets.

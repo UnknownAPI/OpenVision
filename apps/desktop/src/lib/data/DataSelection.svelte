@@ -32,6 +32,11 @@
     if (!(await data.app.backend.confirm(`Take ${data.selectedCount} samples out of the draft? Versions keep them, and undo brings them back.`))) return;
     if (await data.edit({ edit: 'remove_samples', samples: data.selection })) data.clearSelection();
   }
+  async function calibrate(): Promise<void> {
+    const samples = data.selection;
+    const calibration = await data.pickCalibration();
+    if (calibration) await data.edit({ edit: 'set_calibration', samples, calibration });
+  }
   let history = $state.raw<SampleChange[] | null>(null);
   $effect(() => {
     void row?.id;
@@ -155,6 +160,11 @@
         <div class="flex items-center gap-1">
           <input class="ov-select flex-1" bind:value={group} placeholder="group: the physical part seen" aria-label="Group" />
           <Button size="xs" variant="outline" onclick={() => data.edit({ edit: 'set_group', samples: data.selection, group: group.trim() || null })}>Set</Button>
+        </div>
+        <div class="flex items-center gap-1" title="Named by its checksum: another file with the same name is another calibration">
+          <span class="flex-1">Calibration of the images</span>
+          <Button size="xs" variant="outline" onclick={calibrate} data-testid="data-bulk-calibration">Choose…</Button>
+          <Button size="xs" variant="ghost" onclick={() => data.edit({ edit: 'set_calibration', samples: data.selection, calibration: null })}>Take away</Button>
         </div>
         <div class="flex flex-wrap items-center gap-1">
           <span>Review</span>

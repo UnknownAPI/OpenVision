@@ -27,6 +27,24 @@ use crate::snapshot::{Reader, Watch};
 
 /// The type of a loaded learned model.
 const MODEL: &str = "ai.model";
+/// What names a file exactly: its type, name and checksum. `path` is how
+/// it was found, not what identifies it.
+pub fn resource_link(file: &Path, path: String, registry: &Registry) -> Result<ResourceLink> {
+    Ok(ResourceLink {
+        kind: registry
+            .resource_format_for_path(file)
+            .map(|f| f.ty.to_string())
+            .unwrap_or_else(|| "file".into()),
+        name: file
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        version: None,
+        checksum: Some(format!("sha256:{}", digest(&read(file)?))),
+        path: Some(path),
+    })
+}
+
 /// How many samples are processed at once unless the request says so.
 const USUAL_WORKERS: usize = 4;
 
@@ -105,20 +123,7 @@ impl WorkflowSource {
                 if !path.is_file() {
                     return None;
                 }
-                let bytes = read(&path).ok()?;
-                Some(ResourceLink {
-                    kind: registry
-                        .resource_format_for_path(&path)
-                        .map(|f| f.ty.to_string())
-                        .unwrap_or_else(|| "file".into()),
-                    name: path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    version: None,
-                    checksum: Some(format!("sha256:{}", digest(&bytes))),
-                    path: Some(text),
-                })
+                resource_link(&path, text, registry).ok()
             })
             .collect()
     }

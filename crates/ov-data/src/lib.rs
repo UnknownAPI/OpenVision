@@ -76,6 +76,7 @@ pub use query::{
 };
 pub use run::{
     InputSource, PreparedWorkflow, Prompts, RunHost, SampleRun, WorkflowSetup, WorkflowSource,
+    resource_link,
 };
 pub use snapshot::{Reader, Snapshot, Watch, unwatched};
 pub use store::{Applied, Dataset, NewDataset, SampleChange, UNDO_LIMIT, folder_of, is_dataset};

@@ -55,7 +55,7 @@ discard?: boolean, } | { "op": "branch", version: string, target: string, name: 
 /**
  * For vectors of a workflow's output.
  */
-workflow?: WorkflowUse, } | { "op": "analyze", analyzer: string, parameters?: { [key in string]: FieldValue }, query?: Query, } | { "op": "workflow", path: string, } | { "op": "propose", workflow: WorkflowUse, request: ProposeRequest, 
+workflow?: WorkflowUse, } | { "op": "analyze", analyzer: string, parameters?: { [key in string]: FieldValue }, query?: Query, } | { "op": "workflow", path: string, } | { "op": "resource", path: string, } | { "op": "propose", workflow: WorkflowUse, request: ProposeRequest, 
 /**
  * Store the proposals; they are never ground truth by themselves.
  */

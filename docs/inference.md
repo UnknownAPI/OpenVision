@@ -211,6 +211,18 @@ and its external data, each with its SHA-256.
   parts of 256 cells, at (64, 48) and (16, 80), worked out by hand; a
   wrong expected count gives a valid `ok = false`.
 
+### Prompts
+
+`ai.prompts.to_tensors` turns points on an object, points beside it and a box
+around it, all in the frame, into the tensors a promptable segmentation model
+takes: positions in the pixels of the image the model sees and a label for
+each. The numbers of the labels are inputs; the defaults are those of the
+Segment Anything exports. An assistant for annotation is a workflow with such
+inputs and a mask as output
+([dataset-studio.md](dataset-studio.md#proposals)).
+`examples/onnx-inference/segment_at_points.ovflow.json` is one, with a small
+model constructed for the test. No trained promptable model was tried.
+
 ## Anomaly detection (ADR 0053)
 
 - **References are resources.** Statistics or memory banks are tensor

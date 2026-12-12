@@ -39,6 +39,9 @@ for, not built), **open** (undecided).
 | `ov-std` | Standard nodes, as an ordinary extension. | `ov-core` |
 | `examples/extensions/*` | Example third-party extensions. | `ov-core` |
 | `ov-session` | Editing session for interactive frontends: one open workflow, edit commands, undo, layout sidecar, runs, image handles. No GUI or Tauri types. | `ov-core`, `ov-engine` |
+| `ov-metrics` | Metrics and statistics as pure functions over numbers. No images, files or datasets. | external crates only |
+| `ov-data` | The dataset service: storage, versions, annotations, queries, import and export, quality, proposals, training data (ADR 0066, 0067). | `ov-core`, `ov-engine`, `ov-metrics` |
+| `ov-eval` | The evaluation service: studies, comparisons, gates, measurement systems, reports, and the table of operations the CLI, MCP and the desktop use (ADR 0068). | `ov-data`, `ov-metrics`, `ov-engine`, `ov-session` |
 | `ov-cli` | Headless CLI. `ov patch` edits a workflow file through an editing session. | everything above |
 | `ov-desktop` (`apps/desktop/src-tauri`) | Tauri shell: one thin command per session operation, binary image channel. | `ov-core`, `ov-session`, extensions, Tauri |
 

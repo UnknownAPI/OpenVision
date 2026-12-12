@@ -287,7 +287,8 @@ async function main() {
   await click('class-dirt');
   await click('tool-std.rectangle');
   await changing('a rectangle', () => drag([20, 20], [40, 34]));
-  const drawn = (name, cls) => sample(id(name)).annotations.filter((a) => a.class === cls && a.geometry);
+  // A sample nothing is said of has no list.
+  const drawn = (name, cls) => (sample(id(name)).annotations ?? []).filter((a) => a.class === cls && a.geometry);
   let [box] = drawn('plate_1', 'dirt');
   const size = (b) => [b.geometry.value.width, b.geometry.value.height];
   // Input arrives in whole screen pixels.

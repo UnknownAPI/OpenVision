@@ -1,0 +1,40 @@
+{
+  "dataset": "VisA PCB1, reference and development partitions",
+  "pictures": 120,
+  "first": "s000001",
+  "sources": {
+    "image_values": {
+      "dimensions": 16,
+      "distance": "euclidean",
+      "variance_shown_by_the_map": 0.576,
+      "like_the_first": ["s000042","s000090","s000032","s000007","s000093"],
+      "most_unusual": ["s000109","s000110","s000003","s000103","s000052"],
+      "diverse": ["s000119","s000109","s000084","s000103","s000067","s000110","s000101","s000108"],
+      "unlike_their_neighbours": {"good":{"pictures":0,"of":110},"defective":{"pictures":9,"of":10}},
+      "notes": [
+        "The map shows two directions of 16, with 58 % of the variance: distances on it are not the distances the lists use.",
+        "The vectors are simple image values (brightness, sharpness, foreground): they show how pictures were taken rather than what is on them."
+      ]
+    },
+    "picture": {
+      "dimensions": 256,
+      "distance": "euclidean",
+      "variance_shown_by_the_map": 0.644,
+      "like_the_first": ["s000039","s000037","s000007","s000051","s000092"],
+      "most_unusual": ["s000109","s000110","s000082","s000106","s000101"],
+      "diverse": ["s000008","s000067","s000065","s000109","s000082","s000107","s000045","s000106"],
+      "unlike_their_neighbours": {"good":{"pictures":3,"of":110},"defective":{"pictures":9,"of":10}},
+      "notes": ["The map shows two directions of 256, with 64 % of the variance: distances on it are not the distances the lists use."]
+    },
+    "network": {
+      "dimensions": 384,
+      "distance": "cosine",
+      "variance_shown_by_the_map": 0.577,
+      "like_the_first": ["s000093","s000034","s000113","s000047","s000050"],
+      "most_unusual": ["s000109","s000079","s000107","s000110","s000108"],
+      "diverse": ["s000034","s000109","s000079","s000005","s000103","s000101","s000117","s000107"],
+      "unlike_their_neighbours": {"good":{"pictures":0,"of":110},"defective":{"pictures":10,"of":10}},
+      "notes": ["The map shows two directions of 384, with 58 % of the variance: distances on it are not the distances the lists use."]
+    }
+  }
+}
