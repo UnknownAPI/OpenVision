@@ -168,6 +168,20 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `inconsistent-frames` | invalid_input | `std.transform.compose` | transforms lead from a frame back to itself without cancelling |
 | `degenerate-transform` | invalid_input | `std.transform.from_points`, `std.affine2d.from_points`/`invert`, `std.homography.from_points`/`invert`/`compose`, `opencv.imgproc.warp_affine`/`warp_perspective` | the points define no direction, three points are collinear, or a transform collapses the plane (it has no inverse) |
 | `not-a-similarity` | processing | `std.affine2d.to_transform` | the affine transform shears, scales x and y differently or mirrors beyond the tolerance |
+| `outside-calibration` | processing | `std.mapping.*`, `std.image.warp` (per pixel: the mask), calibrated measurements | a position lies outside the region the calibration is valid for |
+| `mapping-behind-camera` | processing | mappings | a position lies on or beyond the horizon of a projection |
+| `mapping-singular` | processing | mappings | the mapping has no inverse there, or at all |
+| `mapping-not-invertible` | processing | nonlinear mappings | the inversion gives no position (a distortion that folds, a negative radius) |
+| `mapping-position-dependent` | invalid_input | `std.mapping.map_vector` | under perspective or distortion a free vector has no single image |
+| `mapping-nonlinear` | invalid_input | `std.mapping.map_line` | the mapping bends straight lines |
+| `mapping-mirrored` | invalid_input | `std.mapping.map_pose` | a pose has no image under a mirroring mapping |
+| `remap-mismatch` | invalid_input | `std.image.remap` | the table was made for images of another size, frame or placement |
+| `matrix-shape-mismatch`, `matrix-not-square`, `invalid-matrix` | invalid_input | `std.matrix.*` | the matrices do not fit the operation |
+| `singular-matrix`, `ill-conditioned`, `rank-deficient` | invalid_input | `std.matrix.inverse`/`solve`/`least_squares`, calibration estimators | there is no unique solution, or too few digits of it would be right |
+| `not-symmetric`, `not-positive-definite` | invalid_input | `std.matrix.eigen_symmetric`, `std.matrix.cholesky` | the matrix is not of the kind the decomposition is for |
+| `not-converged` | processing | iterative solvers | an iteration did not end |
+| `non-finite` | invalid_input or processing | matrices, statistics, mappings | an input or a result is NaN or infinite |
+| `too-few-observations`, `invalid-weights`, `length-mismatch` | invalid_input | statistics, covariance, estimators | the statistic is not defined for these observations |
 | `invalid-transform` | processing | transform nodes | a result is not finite |
 | `invalid-frame-name` | invalid_input | `std.image.load`, `std.image.set_frame`, `std.fixture.locate` | the frame name is not valid |
 | `stale-fixture` | invalid_input | `std.fixture.pose_for`, ROI nodes; `Session::placements_for` and `relate_images` (as a candidate's problem or the reason a chosen pose relates nothing) | a dynamic fixture is applied to an image of another acquisition |

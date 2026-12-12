@@ -7,7 +7,10 @@
 //! covers `[i, i + 1) × [j, j + 1)`. They map into the image's frame by
 //! `ImageInfo::to_frame` and into its acquisition's pixels by `to_source`.
 
-use ov_core::{Affine2, BaseDimension, DEFAULT_IMAGE_FRAME, Dimension, ImageCalibration, Registry};
+use ov_core::mapping::{MappingError, MappingValue};
+use ov_core::{
+    Affine2, BaseDimension, DEFAULT_IMAGE_FRAME, Dimension, ImageCalibration, PortId, Registry,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::images::ImageInfo;
@@ -337,6 +340,77 @@ pub struct CalibrationQuery {
     pub physical: PhysicalSupport,
     /// Units physical lengths can be shown in (areas use their squares).
     pub units: Vec<LengthUnit>,
+    /// The calibrated mappings of the last run from the image's frame to a
+    /// measurement plane: what a shape can be measured through.
+    pub mappings: Vec<MappingUse>,
+}
+
+/// An output of the last run by where it is: the node with the calls that
+/// lead to it (`call/0/load`), and the port.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutputRef {
+    pub node: String,
+    pub port: PortId,
+}
+
+/// An output of the last run that maps an image's frame to a physical
+/// plane.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MappingUse {
+    /// The node, with the calls that lead to it (`call/0/load`).
+    pub node: String,
+    pub port: PortId,
+    /// The calibration it comes from, `id@version`; empty when unknown.
+    pub calibration: String,
+    pub model: String,
+    /// The frame of the plane, and the unit its coordinates are in.
+    pub to: String,
+    pub unit: String,
+    /// Why it does not fit the image (`incompatible-calibration`).
+    pub problem: Option<RelationProblem>,
+}
+
+/// How `mapping`, an output of a run, serves the image: `None` when it
+/// takes positions of another frame or gives no physical ones.
+pub fn mapping_use(
+    info: &ImageInfo,
+    node: &str,
+    port: &PortId,
+    mapping: &MappingValue,
+) -> Option<MappingUse> {
+    let m = mapping.info();
+    if m.from != info.frame || m.metres_per_unit.is_none() {
+        return None;
+    }
+    // A crop or a resized image says where its pixels lie in the frame; an
+    // image that is its whole frame must have the size that was calibrated.
+    let whole = info.to_frame == Affine2::IDENTITY;
+    let problem = m
+        .image_size
+        .filter(|size| whole && *size != [info.width, info.height])
+        .map(|[w, h]| RelationProblem {
+            code: "incompatible-calibration".into(),
+            message: format!(
+                "the calibration was made for images of {w} × {h} pixels, this one has {} × {}",
+                info.width, info.height
+            ),
+        });
+    Some(MappingUse {
+        node: node.to_owned(),
+        port: port.clone(),
+        calibration: m
+            .reference
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_default(),
+        model: m.model.clone(),
+        to: m.to.clone(),
+        unit: m.unit.clone(),
+        problem,
+    })
 }
 
 /// The length units of the registered quantity types of dimension length.
@@ -416,6 +490,7 @@ pub fn calibration_of(info: &ImageInfo, registry: &Registry) -> CalibrationQuery
         mapping,
         physical,
         units: length_units(registry),
+        mappings: Vec::new(),
     }
 }
 
@@ -445,6 +520,16 @@ pub enum MeasureShape {
     Polygon {
         points: Vec<[f64; 2]>,
     },
+    /// The length along several points.
+    Polyline {
+        points: Vec<[f64; 2]>,
+    },
+    /// The angle at `vertex` between the directions to `from` and `to`.
+    Angle {
+        vertex: [f64; 2],
+        from: [f64; 2],
+        to: [f64; 2],
+    },
 }
 
 /// One measured value.
@@ -452,7 +537,8 @@ pub enum MeasureShape {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct MeasuredValue {
     /// `length`, `angle`, `radius`, `diameter`, `circumference`, `width`,
-    /// `height`, `area`, `perimeter`.
+    /// `height`, `area`, `perimeter`. The `angle` of a segment is its
+    /// direction, that of an angle the one between its arms.
     pub name: String,
     /// In pixels (`px`, `px²`) or degrees.
     pub pixels: f64,
@@ -478,7 +564,7 @@ pub struct Measurement {
 pub enum MeasureError {
     #[error("the shape has non-finite coordinates or a negative size")]
     InvalidShape,
-    #[error("a polygon needs at least three points")]
+    #[error("the shape has too few points")]
     TooFewPoints,
     #[error("`{0}` is not a length unit")]
     UnknownUnit(String),
@@ -513,6 +599,25 @@ fn polygon_area(points: &[(f64, f64)]) -> f64 {
 fn perimeter(points: &[(f64, f64)]) -> f64 {
     let n = points.len();
     (0..n).map(|i| dist(points[i], points[(i + 1) % n])).sum()
+}
+
+fn path_length(points: &[[f64; 2]]) -> f64 {
+    points
+        .windows(2)
+        .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+        .sum()
+}
+
+/// The angle between two arms in degrees, 0 to 180; `None` for an arm of
+/// no length.
+fn angle_between(vertex: [f64; 2], a: [f64; 2], b: [f64; 2]) -> Option<f64> {
+    let u = [a[0] - vertex[0], a[1] - vertex[1]];
+    let v = [b[0] - vertex[0], b[1] - vertex[1]];
+    if u == [0.0; 2] || v == [0.0; 2] {
+        return None;
+    }
+    let (dot, cross) = (u[0] * v[0] + u[1] * v[1], u[0] * v[1] - u[1] * v[0]);
+    Some(cross.abs().atan2(dot).to_degrees())
 }
 
 /// The angle of a direction in degrees, counter-clockwise as people see it
@@ -662,6 +767,30 @@ pub fn measure(
                 square.clone(),
             );
         }
+        MeasureShape::Polyline { points } => {
+            if points.len() < 2 {
+                return Err(MeasureError::TooFewPoints);
+            }
+            if !points.iter().all(|p| finite(p)) {
+                return Err(MeasureError::InvalidShape);
+            }
+            let fr: Vec<[f64; 2]> = points.iter().map(|p| f.apply(p[0], p[1]).into()).collect();
+            push(
+                "length",
+                path_length(points),
+                factor.map(|k| path_length(&fr) * k),
+                symbol.clone(),
+            );
+        }
+        MeasureShape::Angle { vertex, from, to } => {
+            if ![vertex, from, to].iter().all(|p| finite(*p)) {
+                return Err(MeasureError::InvalidShape);
+            }
+            let at = |p: &[f64; 2]| f.apply(p[0], p[1]).into();
+            let pixels = angle_between(*vertex, *from, *to).ok_or(MeasureError::InvalidShape)?;
+            let physical = metres.and_then(|_| angle_between(at(vertex), at(from), at(to)));
+            push("angle", pixels, physical, Some("°".into()));
+        }
         MeasureShape::Polygon { points } => {
             if points.len() < 3 {
                 return Err(MeasureError::TooFewPoints);
@@ -693,4 +822,176 @@ pub fn measure(
             .filter(|_| query.status == CalibrationStatus::Calibrated)
             .map(|c| format!("{}@{}", c.id, c.version)),
     })
+}
+
+/// How far a drawn circle or rectangle may be from one on the plane, as a
+/// fraction of its size, for its diameter or sides to be given.
+pub const SHAPE_TOLERANCE: f64 = 1e-3;
+
+/// Measures `shape` on the plane `mapping` leads to: the pixel values of
+/// [`measure`] with physical values from the mapped shape. A shape that
+/// leaves the calibrated region has no physical value, and `limitation`
+/// says so. Perspective and lens distortion turn a drawn circle or
+/// rectangle into another shape on the plane: its diameter or sides are
+/// given while it stays one within [`SHAPE_TOLERANCE`], its area always.
+pub fn measure_through(
+    info: &ImageInfo,
+    registry: &Registry,
+    shape: &MeasureShape,
+    unit: Option<&str>,
+    mapping: &MappingValue,
+) -> Result<Measurement, MeasureError> {
+    let bare = ImageInfo {
+        calibration: None,
+        ..info.clone()
+    };
+    let mut out = measure(&bare, registry, shape, unit)?;
+    let m = mapping.info();
+    out.calibration = m.reference.as_ref().map(ToString::to_string);
+    let units = length_units(registry);
+    let wanted = unit.unwrap_or(&m.unit);
+    let (Some(metres), Some(u)) = (m.metres_per_unit, units.iter().find(|u| u.id == wanted)) else {
+        out.limitation = Some("the calibration gives no physical unit".into());
+        return Ok(out);
+    };
+    let k = metres / u.metres;
+    let in_frame = |p: [f64; 2]| <[f64; 2]>::from(info.to_frame.apply(p[0], p[1]));
+    // Far below what can be seen: 1e-4 of a pixel.
+    let tolerance = {
+        let c = in_frame([0.5 * f64::from(info.width), 0.5 * f64::from(info.height)]);
+        let scale = mapping.0.jacobian(c).map_or(1.0, |j| {
+            (j[0][0] * j[1][1] - j[0][1] * j[1][0]).abs().sqrt()
+        });
+        1e-4 * scale
+    };
+    let outline = |points: &[[f64; 2]], closed: bool| {
+        let frame: Vec<[f64; 2]> = points.iter().copied().map(in_frame).collect();
+        mapping.map_outline(&frame, closed, tolerance, false)
+    };
+    /// Physical values by name, and what limits them.
+    type Mapped = Result<(Vec<(&'static str, f64)>, Option<String>), MappingError>;
+    let physical: Mapped = match shape {
+        MeasureShape::Segment { from, to } => outline(&[*from, *to], false).map(|q| {
+            let (a, b) = (q[0], q[q.len() - 1]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            (
+                vec![
+                    ("length", dx.hypot(dy) * k),
+                    ("angle", screen_angle(dx, dy)),
+                ],
+                None,
+            )
+        }),
+        MeasureShape::Polyline { points } => points
+            .iter()
+            .map(|p| mapping.map_within(in_frame(*p)))
+            .collect::<Result<Vec<_>, _>>()
+            .map(|q| (vec![("length", path_length(&q) * k)], None)),
+        MeasureShape::Angle { vertex, from, to } => [*vertex, *from, *to]
+            .into_iter()
+            .map(|p| mapping.map_within(in_frame(p)))
+            .collect::<Result<Vec<_>, _>>()
+            .map(|q| {
+                let angle = angle_between(q[0], q[1], q[2]);
+                (angle.map(|a| ("angle", a)).into_iter().collect(), None)
+            }),
+        MeasureShape::Polygon { points } => outline(points, true).map(|q| {
+            let q: Vec<(f64, f64)> = q.into_iter().map(Into::into).collect();
+            (
+                vec![
+                    ("area", polygon_area(&q) * k * k),
+                    ("perimeter", perimeter(&q) * k),
+                ],
+                None,
+            )
+        }),
+        MeasureShape::Circle { center, radius } => {
+            const SIDES: u32 = 720;
+            let around: Vec<[f64; 2]> = (0..SIDES)
+                .map(|i| {
+                    let (s, c) =
+                        (std::f64::consts::TAU * f64::from(i) / f64::from(SIDES)).sin_cos();
+                    [center[0] + radius * c, center[1] + radius * s]
+                })
+                .collect();
+            outline(&around, true).map(|q| {
+                let q: Vec<(f64, f64)> = q.into_iter().map(Into::into).collect();
+                let n = q.len() as f64;
+                let c = q.iter().fold((0.0, 0.0), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
+                let (near, far) = q.iter().fold((f64::INFINITY, 0.0f64), |(lo, hi), p| {
+                    let d = dist(c, *p);
+                    (lo.min(d), hi.max(d))
+                });
+                // What a polygon of so many sides misses of the circle.
+                let t = std::f64::consts::TAU / f64::from(SIDES);
+                let area = polygon_area(&q) * t / t.sin() * k * k;
+                let mut values = vec![("area", area)];
+                if far - near <= SHAPE_TOLERANCE * far {
+                    let r = (area / std::f64::consts::PI).sqrt();
+                    values.extend([
+                        ("radius", r),
+                        ("diameter", 2.0 * r),
+                        ("circumference", std::f64::consts::TAU * r),
+                    ]);
+                    (values, None)
+                } else {
+                    (values, Some("the drawn circle is not a circle on the calibrated plane: its diameter is given in pixels only (a circle fitted in the workflow, or the rectified image, gives it)".to_owned()))
+                }
+            })
+        }
+        MeasureShape::Rectangle {
+            x,
+            y,
+            width,
+            height,
+        } => {
+            let corners = [
+                [*x, *y],
+                [x + width, *y],
+                [x + width, y + height],
+                [*x, y + height],
+            ];
+            outline(&corners, true).and_then(|q| {
+                let q: Vec<(f64, f64)> = q.into_iter().map(Into::into).collect();
+                let c = corners
+                    .into_iter()
+                    .map(|p| mapping.map_within(in_frame(p)).map(<(f64, f64)>::from))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let side = |i: usize| dist(c[i], c[(i + 1) % 4]);
+                let size = dist(c[0], c[2]).max(dist(c[1], c[3]));
+                let square = [side(0) - side(2), side(1) - side(3), dist(c[0], c[2]) - dist(c[1], c[3])]
+                    .iter()
+                    .all(|d| d.abs() <= SHAPE_TOLERANCE * size);
+                let mut values = vec![("area", polygon_area(&q) * k * k)];
+                if square {
+                    values.extend([
+                        ("width", 0.5 * (side(0) + side(2)) * k),
+                        ("height", 0.5 * (side(1) + side(3)) * k),
+                    ]);
+                    Ok((values, None))
+                } else {
+                    Ok((values, Some("the drawn rectangle is not one on the calibrated plane: its sides are given in pixels only".to_owned())))
+                }
+            })
+        }
+    };
+    match physical {
+        Err(e) => out.limitation = Some(format!("{e}: pixels only")),
+        Ok((values, limitation)) => {
+            out.limitation = limitation;
+            for v in &mut out.values {
+                v.physical = values
+                    .iter()
+                    .find(|(name, _)| *name == v.name)
+                    .map(|(_, value)| *value)
+                    .filter(|value| value.is_finite());
+                v.unit = v.physical.map(|_| match v.name.as_str() {
+                    "angle" => "°".to_owned(),
+                    "area" => format!("{}²", u.symbol),
+                    _ => u.symbol.clone(),
+                });
+            }
+        }
+    }
+    Ok(out)
 }

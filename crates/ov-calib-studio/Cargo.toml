@@ -1,0 +1,26 @@
+[package]
+name = "ov-calib-studio"
+description = "The headless calibration studio: detection, estimation, validation and measurement as ordinary workflows, for the command line, agents and the desktop."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs", "ov-core/ts", "ov-engine/ts"]
+
+[dependencies]
+ov-core.workspace = true
+ov-engine.workspace = true
+ov-calib.workspace = true
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+ov-std.workspace = true
+
+[lints]
+workspace = true

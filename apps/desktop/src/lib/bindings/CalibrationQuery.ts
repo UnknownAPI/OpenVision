@@ -3,6 +3,7 @@ import type { CalibrationStatus } from "./CalibrationStatus";
 import type { ImageCalibration } from "./ImageCalibration";
 import type { LengthUnit } from "./LengthUnit";
 import type { MappingKind } from "./MappingKind";
+import type { MappingUse } from "./MappingUse";
 import type { PhysicalSupport } from "./PhysicalSupport";
 import type { RelationProblem } from "./RelationProblem";
 
@@ -22,4 +23,9 @@ problem: RelationProblem | null, mapping: MappingKind, physical: PhysicalSupport
 /**
  * Units physical lengths can be shown in (areas use their squares).
  */
-units: Array<LengthUnit>, };
+units: Array<LengthUnit>, 
+/**
+ * The calibrated mappings of the last run from the image's frame to a
+ * measurement plane: what a shape can be measured through.
+ */
+mappings: Array<MappingUse>, };

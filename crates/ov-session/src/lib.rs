@@ -69,9 +69,10 @@ pub use session::{
     RunRequest, RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
 };
 pub use spatial::{
-    CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MeasureError,
-    MeasureShape, MeasuredValue, Measurement, PhysicalSupport, RelationKind, RelationProblem,
-    ViewLink, calibration_of, length_units, measure, relate,
+    CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MappingUse,
+    MeasureError, MeasureShape, MeasuredValue, Measurement, OutputRef, PhysicalSupport,
+    RelationKind, RelationProblem, ViewLink, calibration_of, length_units, mapping_use, measure,
+    measure_through, relate,
 };
 
 /// Types of `ov-engine` and `ov-core` that frontends send but no exported type of the

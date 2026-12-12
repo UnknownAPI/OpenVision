@@ -1,0 +1,439 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Decisions with uncertainty",
+  "description": "Demonstration G. A distance is measured through a stated scale of exactly 0.05 mm per pixel, so that the value and its uncertainty follow on paper: a deviation of s pixels for every coordinate gives u = 0.05 s √2 mm, and U = 2u. The same measurement is judged by each decision rule against 10 ± 0.1 mm; the application then says what happens to the part. Which rule is right depends on who bears the risk: that is a decision of the application, not of the software.",
+  "inputs": {
+    "length": {
+      "type": "std.length",
+      "description": "The distance the two positions are put apart.",
+      "default": {
+        "unit": "mm",
+        "value": 10
+      }
+    },
+    "sigma": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Standard deviation of a coordinate in pixels. The default gives u = 0.02 mm, U = 0.04 mm. None: unknown.",
+      "default": 0.282842712474619
+    },
+    "seen": {
+      "type": "core.bool",
+      "description": "Whether the second feature was found.",
+      "default": true
+    },
+    "without_uncertainty": {
+      "type": "calib.missing_uncertainty",
+      "description": "What an unknown uncertainty leads to.",
+      "default": "indeterminate"
+    }
+  },
+  "variables": {
+    "mm": {
+      "name": "Millimetre",
+      "type": "std.length",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm",
+        "value": 1
+      },
+      "description": "A length divided by it is a number."
+    },
+    "lower": {
+      "name": "Lower Limit",
+      "type": "std.length",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm",
+        "value": 9.9
+      }
+    },
+    "upper": {
+      "name": "Upper Limit",
+      "type": "std.length",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm",
+        "value": 10.1
+      }
+    }
+  },
+  "outputs": {
+    "value": {
+      "type": "core.float",
+      "description": "Measured; −1 without a value.",
+      "unit": "mm",
+      "source": {
+        "node": "value",
+        "port": "result"
+      }
+    },
+    "uncertainty": {
+      "type": "core.float",
+      "description": "Standard uncertainty; −1 when unknown.",
+      "unit": "mm",
+      "source": {
+        "node": "uncertainty",
+        "port": "result"
+      }
+    },
+    "simple": {
+      "type": "core.string",
+      "description": "Inside the limits or not, whatever the uncertainty.",
+      "source": {
+        "node": "simple_word",
+        "port": "word"
+      }
+    },
+    "guarded": {
+      "type": "core.string",
+      "description": "Accepted only when a guard band of U inside the limits is kept (guarded acceptance).",
+      "source": {
+        "node": "guarded_word",
+        "port": "word"
+      }
+    },
+    "lenient": {
+      "type": "core.string",
+      "description": "Rejected only when more than U outside (guarded rejection).",
+      "source": {
+        "node": "lenient_word",
+        "port": "word"
+      }
+    },
+    "interval": {
+      "type": "core.string",
+      "description": "Pass, fail, or indeterminate when the interval value ± U holds a limit.",
+      "source": {
+        "node": "interval_word",
+        "port": "word"
+      }
+    },
+    "route": {
+      "type": "core.string",
+      "description": "What this application does: ship, scrap, manual_review or repeat_measurement.",
+      "source": {
+        "node": "route",
+        "port": "result"
+      }
+    },
+    "measurement": {
+      "type": "calib.length_result",
+      "source": {
+        "node": "distance",
+        "port": "measurement"
+      }
+    },
+    "decision": {
+      "type": "calib.decision",
+      "source": {
+        "node": "interval",
+        "port": "decision"
+      }
+    }
+  },
+  "subgraphs": {
+    "word": {
+      "name": "Outcome as a Word",
+      "inputs": {
+        "decision": {
+          "type": "calib.decision"
+        }
+      },
+      "outputs": {
+        "word": {
+          "type": "core.string",
+          "source": {
+            "node": "word",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "word": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if @decision.outcome == #pass then \"pass\" else if @decision.outcome == #fail then \"fail\" else if @decision.outcome == #indeterminate then \"indeterminate\" else \"invalid\""
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "picture": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "plane.png"
+        }
+      }
+    },
+    "scale": {
+      "type": "calib.scale.stated",
+      "type_version": 1,
+      "inputs": {
+        "pixel_width": {
+          "const": {
+            "unit": "mm",
+            "value": 0.05
+          }
+        },
+        "relative_uncertainty": {
+          "const": null
+        },
+        "id": {
+          "const": "stated"
+        },
+        "image": {
+          "connection": {
+            "node": "picture",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "to": {
+      "type": "std.point2d.make",
+      "type_version": 1,
+      "inputs": {
+        "frame": {
+          "const": "image"
+        },
+        "x": {
+          "expression": "100.0 + @length / mm / 0.05"
+        },
+        "y": {
+          "const": 100
+        }
+      }
+    },
+    "second": {
+      "type": "std.optional.some",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "to",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "chosen": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if @seen then $second.optional else none"
+        }
+      }
+    },
+    "distance": {
+      "type": "calib.measure.distance",
+      "type_version": 1,
+      "inputs": {
+        "from": {
+          "const": {
+            "x": 100,
+            "y": 100,
+            "frame": "image"
+          }
+        },
+        "to": {
+          "connection": {
+            "node": "chosen",
+            "port": "result"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "scale",
+            "port": "calibration"
+          }
+        },
+        "sigma": {
+          "input": "sigma"
+        },
+        "measurand": {
+          "const": "distance"
+        }
+      }
+    },
+    "simple": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "measurement": {
+          "connection": {
+            "node": "distance",
+            "port": "measurement"
+          }
+        },
+        "lower": {
+          "expression": "lower"
+        },
+        "upper": {
+          "expression": "upper"
+        },
+        "rule": {
+          "const": "simple"
+        },
+        "without_uncertainty": {
+          "input": "without_uncertainty"
+        }
+      }
+    },
+    "simple_word": {
+      "call": "word",
+      "inputs": {
+        "decision": {
+          "connection": {
+            "node": "simple",
+            "port": "decision"
+          }
+        }
+      }
+    },
+    "guarded": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "measurement": {
+          "connection": {
+            "node": "distance",
+            "port": "measurement"
+          }
+        },
+        "lower": {
+          "expression": "lower"
+        },
+        "upper": {
+          "expression": "upper"
+        },
+        "rule": {
+          "const": "guarded_acceptance"
+        },
+        "without_uncertainty": {
+          "input": "without_uncertainty"
+        }
+      }
+    },
+    "guarded_word": {
+      "call": "word",
+      "inputs": {
+        "decision": {
+          "connection": {
+            "node": "guarded",
+            "port": "decision"
+          }
+        }
+      }
+    },
+    "lenient": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "measurement": {
+          "connection": {
+            "node": "distance",
+            "port": "measurement"
+          }
+        },
+        "lower": {
+          "expression": "lower"
+        },
+        "upper": {
+          "expression": "upper"
+        },
+        "rule": {
+          "const": "guarded_rejection"
+        },
+        "without_uncertainty": {
+          "input": "without_uncertainty"
+        }
+      }
+    },
+    "lenient_word": {
+      "call": "word",
+      "inputs": {
+        "decision": {
+          "connection": {
+            "node": "lenient",
+            "port": "decision"
+          }
+        }
+      }
+    },
+    "interval": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "measurement": {
+          "connection": {
+            "node": "distance",
+            "port": "measurement"
+          }
+        },
+        "lower": {
+          "expression": "lower"
+        },
+        "upper": {
+          "expression": "upper"
+        },
+        "rule": {
+          "const": "uncertainty_interval"
+        },
+        "without_uncertainty": {
+          "input": "without_uncertainty"
+        }
+      }
+    },
+    "interval_word": {
+      "call": "word",
+      "inputs": {
+        "decision": {
+          "connection": {
+            "node": "interval",
+            "port": "decision"
+          }
+        }
+      }
+    },
+    "value": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $distance.valid then ($distance.value ?? mm) / mm else -1.0"
+        }
+      }
+    },
+    "uncertainty": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if is_some($distance.uncertainty) then ($distance.uncertainty ?? mm) / mm else -1.0"
+        }
+      }
+    },
+    "route": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $interval.decision.outcome == #pass then \"ship\" else if $interval.decision.outcome == #fail then \"scrap\" else if $interval.decision.outcome == #indeterminate then \"manual_review\" else \"repeat_measurement\""
+        }
+      }
+    }
+  }
+}

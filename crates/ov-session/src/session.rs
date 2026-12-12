@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ov_core::mapping::MappingValue;
 use ov_core::{
     CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, FunctionDefinition, Image,
     InterfaceId, Literal, NodeDefinition, NodeId, Overlay, Placement, PortId, Registry, Resources,
@@ -23,6 +24,7 @@ use crate::images::{ImageHandle, ImageInfo, ImageStore, MAX_RASTER_BYTES, MAX_RA
 use crate::layout::{
     CanvasComment, Layout, LayoutLoad, NodeGroup, NodeLayout, Viewport, layout_path,
 };
+use crate::spatial::{MappingUse, OutputRef};
 
 /// Number of undo steps kept.
 pub const UNDO_LIMIT: usize = 200;
@@ -877,6 +879,9 @@ pub struct Session {
     /// Outputs of the last run that have plots (ADR 0043), kept until the
     /// next run finishes so that plots are computed when asked for.
     plottable: BTreeMap<(String, PortId), Value>,
+    /// Outputs of the last run that map an image's frame to a physical
+    /// plane: what shapes drawn on its images can be measured through.
+    mappings: BTreeMap<(String, PortId), MappingValue>,
     cancel: Option<CancellationToken>,
     /// The counters of the run in progress.
     progress: Option<(std::time::Instant, Arc<ov_engine::RunProgress>)>,
@@ -919,6 +924,7 @@ impl Session {
             last_run: None,
             exportable: BTreeMap::new(),
             plottable: BTreeMap::new(),
+            mappings: BTreeMap::new(),
             cancel: None,
             progress: None,
             resources: Resources::new(),
@@ -1264,6 +1270,7 @@ impl Session {
         self.last_run = None;
         self.exportable.clear();
         self.plottable.clear();
+        self.mappings.clear();
         if let Some(cancel) = self.cancel.take() {
             cancel.cancel();
         }
@@ -1953,6 +1960,7 @@ impl Session {
         self.raster_budget = (0, 0);
         self.exportable.clear();
         self.plottable.clear();
+        self.mappings.clear();
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
             let mut view = self.output_view(port.clone(), &value);
@@ -1961,6 +1969,7 @@ impl Session {
                 self.plottable
                     .insert((node.to_string(), port.clone()), value.clone());
             }
+            self.keep_mapping(node.to_string(), &port, &value);
             if view.resource.is_some() {
                 self.exportable.insert((node.to_string(), port), value);
             }
@@ -2236,6 +2245,7 @@ impl Session {
                     self.plottable
                         .insert((path.clone(), port.clone()), value.clone());
                 }
+                self.keep_mapping(path.clone(), &port, &value);
                 if view.resource.is_some() {
                     self.exportable.insert((path.clone(), port), value);
                 }
@@ -3064,33 +3074,79 @@ impl Session {
         Ok(relation)
     }
 
-    /// What can be measured physically in an image: see
-    /// [`crate::spatial::calibration_of`].
+    fn keep_mapping(&mut self, node: String, port: &PortId, value: &Value) {
+        if let Some(m) = MappingValue::of(value, &self.registry)
+            && m.info().metres_per_unit.is_some()
+        {
+            self.mappings.insert((node, port.clone()), m);
+        }
+    }
+
+    /// What can be measured physically in an image, by its own scale
+    /// ([`crate::spatial::calibration_of`]) and through the calibrated
+    /// mappings of the last run.
     pub fn image_calibration(
         &self,
         handle: ImageHandle,
     ) -> Result<crate::spatial::CalibrationQuery, SessionError> {
-        Ok(crate::spatial::calibration_of(
-            &self.image_info(handle)?,
-            &self.registry,
-        ))
+        let info = self.image_info(handle)?;
+        let mut query = crate::spatial::calibration_of(&info, &self.registry);
+        query.mappings = self
+            .mappings
+            .iter()
+            .filter_map(|((node, port), m)| crate::spatial::mapping_use(&info, node, port, m))
+            .collect();
+        Ok(query)
     }
 
     /// Measures a shape drawn on an image, in pixels and where possible in
-    /// a physical unit: see [`crate::spatial::measure`]. Exploratory: the
-    /// workflow is not changed.
+    /// a physical unit: by the image's own scale ([`crate::spatial::measure`])
+    /// or `through` a mapping of the last run
+    /// ([`crate::spatial::measure_through`]). Exploratory: the workflow is
+    /// not changed.
     pub fn measure_image(
         &self,
         handle: ImageHandle,
         shape: &crate::spatial::MeasureShape,
         unit: Option<&str>,
+        through: Option<&OutputRef>,
     ) -> Result<crate::spatial::Measurement, SessionError> {
-        Ok(crate::spatial::measure(
-            &self.image_info(handle)?,
-            &self.registry,
-            shape,
-            unit,
-        )?)
+        let info = self.image_info(handle)?;
+        let Some(OutputRef { node, port }) = through else {
+            return Ok(crate::spatial::measure(&info, &self.registry, shape, unit)?);
+        };
+        let unavailable = |message: String| SessionError::Placement {
+            code: "mapping-unavailable",
+            message,
+        };
+        let m = self
+            .mappings
+            .get(&(node.clone(), port.clone()))
+            .ok_or_else(|| {
+                unavailable(format!(
+                    "output `{port}` of `{node}` is no calibrated mapping of the last run"
+                ))
+            })?;
+        match crate::spatial::mapping_use(&info, node, port, m) {
+            None => Err(unavailable(format!(
+                "`{node}` maps frame `{}`, the image is in `{}`",
+                m.info().from,
+                info.frame
+            ))),
+            Some(MappingUse {
+                problem: Some(p), ..
+            }) => Err(SessionError::Placement {
+                code: "incompatible-calibration",
+                message: p.message,
+            }),
+            Some(_) => Ok(crate::spatial::measure_through(
+                &info,
+                &self.registry,
+                shape,
+                unit,
+                m,
+            )?),
+        }
     }
 
     /// Keeps an image of the last run across runs, under a new handle (no

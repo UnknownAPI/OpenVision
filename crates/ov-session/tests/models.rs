@@ -18,6 +18,7 @@ fn session() -> Session {
     let mut registry = Registry::with_core().unwrap();
     registry.load(&ov_std::StdExtension).unwrap();
     registry.load(&ov_ai::AiExtension).unwrap();
+    registry.load(&ov_calib::CalibrationExtension).unwrap();
     registry.load(&ov_ext_example::ExampleExtension).unwrap();
     Session::new(Arc::new(registry))
 }

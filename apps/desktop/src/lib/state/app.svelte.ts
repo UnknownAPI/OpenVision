@@ -8,6 +8,7 @@ import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
 import { ResourceModel } from './resource-manager.svelte';
+import { StudioModel } from './studio.svelte';
 import { DebugModel } from './debug.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
@@ -188,6 +189,7 @@ export class AppModel {
   readonly datasets: DatasetModel = new DatasetModel(this);
   /** Resource files: created from source files, checked, referenced and replaced (ADR 0057). */
   readonly resources: ResourceModel = new ResourceModel(this);
+  readonly studio: StudioModel = new StudioModel(this);
   /** Breakpoints and the debug run in progress. */
   readonly debug: DebugModel = new DebugModel(this);
 

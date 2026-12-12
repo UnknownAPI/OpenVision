@@ -622,7 +622,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Calibration of an image",
             Permission::Read,
             true,
-            "Whether an image of the last run carries a valid calibration (identity, version, metres per unit of its frame), how its pixels map into its frame (`translation`, `similarity`, `orthogonal`, `affine`), which measurements can therefore be physical, and the length units available.",
+            "Whether an image of the last run carries a valid calibration (identity, version, metres per unit of its frame), how its pixels map into its frame (`translation`, `similarity`, `orthogonal`, `affine`), which measurements can therefore be physical, the length units available, and the calibrated `mappings` of the last run `measure_image` can measure through.",
             object(
                 json!({
                     "document": document(),
@@ -636,13 +636,14 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Measure a shape on an image",
             Permission::Read,
             true,
-            "Measures a shape given in the image's pixel coordinates, in pixels and, where the image's calibration and pixel mapping allow it, in a length `unit` (default: the calibration's). `shape` is one of {\"shape\": \"segment\", \"from\": [x, y], \"to\": [x, y]} (length, angle), {\"shape\": \"circle\", \"center\": [x, y], \"radius\": r} (radius, diameter, circumference, area), {\"shape\": \"rectangle\", \"x\", \"y\", \"width\", \"height\"} (width, height, area) or {\"shape\": \"polygon\", \"points\": [[x, y], …]} (area, perimeter). Physical values are never estimated: `limitation` says why a value has none. Exploratory: nothing is changed.",
+            "Measures a shape given in the image's pixel coordinates, in pixels and, where the image's calibration and pixel mapping allow it, in a length `unit` (default: the calibration's). `shape` is one of {\"shape\": \"segment\", \"from\": [x, y], \"to\": [x, y]} (length, angle), {\"shape\": \"circle\", \"center\": [x, y], \"radius\": r} (radius, diameter, circumference, area), {\"shape\": \"rectangle\", \"x\", \"y\", \"width\", \"height\"} (width, height, area) {\"shape\": \"polygon\", \"points\": [[x, y], …]} (area, perimeter), {\"shape\": \"polyline\", \"points\"} (length) or {\"shape\": \"angle\", \"vertex\", \"from\", \"to\"}. With `through` (a `node` and `port` of `image_calibration`'s `mappings`) it measures on that calibrated plane, perspective and lens distortion included. Physical values are never estimated: `limitation` says why a value has none. Exploratory: nothing is changed.",
             object(
                 json!({
                     "document": document(),
                     "image": {"type": "integer", "description": "An image handle."},
                     "shape": {"type": "object"},
-                    "unit": {"type": "string", "description": "A length unit id (`mm`, `um`, `in`, …)."}
+                    "unit": {"type": "string", "description": "A length unit id (`mm`, `um`, `in`, …)."},
+                    "through": {"type": "object", "properties": {"node": {"type": "string"}, "port": {"type": "string"}}, "required": ["node", "port"], "additionalProperties": false}
                 }),
                 &["document", "image", "shape"],
             ),
@@ -741,6 +742,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
     ];
+    tools.extend(calibration());
     for tool in registry.agent_tools() {
         tools.push(ToolSpec {
             name: agent_tool_name(&tool.id),
@@ -756,4 +758,189 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
         });
     }
     tools
+}
+
+/// The tools of a calibration project (`calibration.rs`).
+fn calibration() -> Vec<ToolSpec> {
+    let project =
+        json!({"type": "string", "description": "A project id from `calibration_open` (`c1`, …)."});
+    let named = json!({"type": "string", "description": "A calibration file (`*.ovcalib.json`) under a root, or the id of an open project (`c1`)."});
+    let points = json!({"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}});
+    let mut save = spec(
+        "calibration_save",
+        "Save a calibration project",
+        Permission::Write,
+        false,
+        "Writes the project (`*.ovobservations.json`: target, views, exclusions and settings, no images), its target (`*.ovtarget.json`) or the calibration it computed (`*.ovcalib.json`, with `about`: name, author, created, notes). A calibration older than the latest change is refused (`calibration-out-of-date`). Existing files are replaced only with `overwrite`.",
+        object(
+            json!({
+                "calibration": project.clone(),
+                "what": {"enum": ["project", "target", "calibration"]},
+                "path": {"type": "string"},
+                "about": {"type": "object", "properties": {"name": {"type": "string"}, "author": {"type": "string"}, "created": {"type": "string"}, "notes": {"type": "string"}}, "additionalProperties": false},
+                "overwrite": {"type": "boolean"}
+            }),
+            &["calibration", "what", "path"],
+        ),
+    );
+    save.destructive = true;
+    let mut status = spec(
+        "set_calibration_status",
+        "Approve or withdraw a calibration",
+        Permission::Write,
+        false,
+        "Changes the status in a calibration file (`approved`, `invalidated`, `recalibration_recommended`, …) with a note saying who and why. Version and checksum stay, so workflows that name it see it: an invalidated calibration stops them. Approval is a person's responsibility: use it only when told to.",
+        object(
+            json!({"path": {"type": "string"}, "status": {"type": "string"}, "note": {"type": "string"}}),
+            &["path", "status", "note"],
+        ),
+    );
+    status.destructive = true;
+    vec![
+        spec(
+            "calibration_methods",
+            "Calibration methods",
+            Permission::Read,
+            true,
+            "The nodes that describe a target (`target`), find it in images (`detector`), compute a calibration (`estimator`) and judge one (`validator`), extensions' included. With `node`: one of them with the type, default and description of every setting.",
+            object(json!({"node": {"type": "string"}}), &[]),
+        ),
+        spec(
+            "calibration_open",
+            "Open a calibration project",
+            Permission::Read,
+            false,
+            "Opens an observation file as a project, or a new one without `project`. A project holds a target, views (images and what was found in them) and the chosen methods; it has a revision like a document. Next: `make_target` or `load_target` with `calibration_edit`, then `calibration_run`.",
+            object(
+                json!({"project": {"type": "string", "description": "A `*.ovobservations.json` file under a root."}}),
+                &[],
+            ),
+        ),
+        spec(
+            "calibration_state",
+            "Calibration project",
+            Permission::Read,
+            true,
+            "The project: target, methods and settings, every view with its status, exclusions and errors, and the last calibration with residuals, validation, warnings and whether it is `stale`. With `view`: one view with the identity and position of every feature. With `plots`: errors by view, their distribution and their place in the image.",
+            object(
+                json!({"calibration": project.clone(), "view": {"type": "string"}, "plots": {"type": "boolean"}}),
+                &["calibration"],
+            ),
+        ),
+        spec(
+            "calibration_edit",
+            "Change a calibration project",
+            Permission::Edit,
+            false,
+            "Applies commands as one change, or none, each an object with `type`: `make_target` {method}, `load_target` {path}, `set_detector`/`set_estimator`/`set_validator` {method}, `set_role` {views, validation}, `use_view` {view, used, reason}, `exclude_features` {view, features, reason}, `include_features` {view, features}, `place_feature` {view, feature, at: [x, y], reason}, `restore_feature` {view, feature}, `remove_views` {views}, `describe` {name, notes}, `set_setup` {setup}, `set_status` {status, note}. A `method` is {node, inputs: literals by input, files: paths by input}; a quantity is {\"value\": 8, \"unit\": \"mm\"}. With `dry_run` nothing changes; with `expected_revision` it is refused if the project moved on. `history` (`undo`, `redo`) instead of `commands` steps through changes and computations.",
+            object(
+                json!({
+                    "calibration": project.clone(),
+                    "commands": {"type": "array", "items": {"type": "object"}, "maxItems": 200},
+                    "expected_revision": {"type": "integer", "minimum": 0},
+                    "dry_run": {"type": "boolean"},
+                    "history": {"enum": ["undo", "redo"]}
+                }),
+                &["calibration"],
+            ),
+        ),
+        spec(
+            "calibration_run",
+            "Detect or calibrate",
+            Permission::Run,
+            false,
+            "Runs a task of the project: {\"type\": \"add_views\", \"images\": [paths], \"validation\": bool} reads images and looks for the target; {\"type\": \"detect\", \"views\": []} looks again (empty: in all); {\"type\": \"estimate\"} computes the calibration and judges it with the validation views. Keep views apart for validation: a small residual of the fitted views proves nothing elsewhere. Images that cannot be read are listed in `problems`.",
+            object(
+                json!({"calibration": project.clone(), "task": {"type": "object"}}),
+                &["calibration", "task"],
+            ),
+        ),
+        spec(
+            "calibration_image",
+            "See a view",
+            Permission::Read,
+            true,
+            "A PNG preview of a view: the image itself (`source`), without lens distortion (`undistorted`), the measurement plane seen straight (`plane`), or which pixels of those were seen (`undistorted_mask`, `plane_mask`).",
+            object(
+                json!({
+                    "calibration": project.clone(), "view": {"type": "string"},
+                    "what": {"enum": ["source", "undistorted", "plane", "undistorted_mask", "plane_mask"]},
+                    "max_dimension": {"type": "integer", "minimum": 1}
+                }),
+                &["calibration", "view"],
+            ),
+        ),
+        save,
+        spec(
+            "calibration_close",
+            "Close a calibration project",
+            Permission::Read,
+            false,
+            "Closes a project; unsaved changes are lost only with `discard`.",
+            object(
+                json!({"calibration": project, "discard": {"type": "boolean"}}),
+                &["calibration"],
+            ),
+        ),
+        spec(
+            "measure_calibrated",
+            "Measure on a calibrated plane",
+            Permission::Read,
+            true,
+            "Measures between image positions on the plane of a calibration: `distance` (2 points), `point_line` (a point, then 2 on the line), `width` (2 on each edge), `angle` (2 on each line), `path` (2 or more), `area` (corners), `circle` (3 or more on it: the diameter). With `sigma` (the positions' standard deviation in pixels) the uncertainty includes them; `not_evaluated` names what it leaves out. With `lower`/`upper` (in the result's unit) the answer is `pass`, `fail` or `indeterminate`. Outside the calibrated region there is no value unless `extrapolate`. Exploratory: a workflow measures with `calib.measure.*` nodes.",
+            object(
+                json!({
+                    "calibration": named.clone(),
+                    "tool": {"enum": ["distance", "point_line", "width", "angle", "path", "area", "circle"]},
+                    "points": points.clone(),
+                    "sigma": {"type": "number", "minimum": 0},
+                    "lower": {"type": "number"}, "upper": {"type": "number"},
+                    "rule": {"enum": ["simple", "guarded_acceptance", "guarded_rejection", "uncertainty_interval"]},
+                    "extrapolate": {"type": "boolean"}
+                }),
+                &["calibration", "tool", "points"],
+            ),
+        ),
+        spec(
+            "transform_points",
+            "Transform positions",
+            Permission::Read,
+            true,
+            "Positions through a calibration: `image_to_plane` (default), `plane_to_image`, `image_to_undistorted`, `undistorted_to_image`. One that has no answer says why (`outside-calibration`, `beyond-the-horizon`, …).",
+            object(
+                json!({
+                    "calibration": named.clone(), "points": points,
+                    "direction": {"enum": ["image_to_plane", "plane_to_image", "image_to_undistorted", "undistorted_to_image"]},
+                    "extrapolate": {"type": "boolean"}
+                }),
+                &["calibration", "points"],
+            ),
+        ),
+        spec(
+            "compare_calibrations",
+            "Compare two calibrations",
+            Permission::Read,
+            true,
+            "What differs between two calibrations (method, image size, frames, target, set-up), how far apart they put the same image positions on the plane, and camera parameters with their difference in standard deviations.",
+            object(
+                json!({"first": named.clone(), "second": named.clone()}),
+                &["first", "second"],
+            ),
+        ),
+        spec(
+            "check_calibration",
+            "Can a calibration be used",
+            Permission::Run,
+            true,
+            "Whether a calibration may be used: its status, whether an `image` can belong to it (size and frame), and how well it predicts the validation views of a `project` file (`all_views` only for views that took no part in it). `reasons` says what speaks against it.",
+            object(
+                json!({
+                    "calibration": named, "image": {"type": "string"},
+                    "project": {"type": "string"}, "all_views": {"type": "boolean"}
+                }),
+                &["calibration"],
+            ),
+        ),
+        status,
+    ]
 }

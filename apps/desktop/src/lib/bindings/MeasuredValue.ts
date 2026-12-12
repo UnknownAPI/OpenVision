@@ -6,7 +6,8 @@
 export type MeasuredValue = { 
 /**
  * `length`, `angle`, `radius`, `diameter`, `circumference`, `width`,
- * `height`, `area`, `perimeter`.
+ * `height`, `area`, `perimeter`. The `angle` of a segment is its
+ * direction, that of an angle the one between its arms.
  */
 name: string, 
 /**

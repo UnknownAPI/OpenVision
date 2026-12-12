@@ -13,9 +13,10 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::cancel::CancellationToken;
-use crate::id::{NodeId, NodeTypeId, PortId, SubgraphId};
+use crate::id::{NodeId, NodeTypeId, PortId, SubgraphId, TypeId};
 use crate::overlay::{Overlay, OverlayResolver};
 use crate::resources::Resources;
+use crate::structs::StructureDefaults;
 use crate::types::{Type, TypeParameter};
 use crate::value::{FromValue, Literal, Value};
 
@@ -433,6 +434,7 @@ pub struct ExecContext<'a> {
     resources: Option<&'a Resources>,
     resources_refused: bool,
     overlays: Option<&'a OverlayResolver>,
+    structures: Option<&'a StructureDefaults>,
     backends: Option<&'a crate::inference::InferenceBackends>,
     diagnostics: DiagnosticLevel,
 }
@@ -456,6 +458,7 @@ impl<'a> ExecContext<'a> {
             resources: None,
             resources_refused: false,
             overlays: None,
+            structures: None,
             backends: None,
             diagnostics: DiagnosticLevel::Full,
         }
@@ -491,6 +494,28 @@ impl<'a> ExecContext<'a> {
         resolver
             .overlays_of(value)
             .map_err(NodeError::invalid_input)
+    }
+
+    /// Lets the node build structures of registered types ([`ExecContext::structure`]).
+    pub fn with_structures(mut self, structures: &'a StructureDefaults) -> Self {
+        self.structures = Some(structures);
+        self
+    }
+
+    /// A value of the structure type `ty` from some of its fields; the
+    /// others get the defaults the type declares. For structures of another
+    /// extension: one that gains a field with a default later does not
+    /// break a node written before. An unknown field, or one without a
+    /// default that is not given, is an error.
+    pub fn structure(
+        &self,
+        ty: &TypeId,
+        fields: impl IntoIterator<Item = (&'static str, Value)>,
+    ) -> Result<Value, NodeError> {
+        self.structures
+            .ok_or_else(|| NodeError::internal("this host does not build structures"))?
+            .build(ty, fields)
+            .map_err(NodeError::internal)
     }
 
     /// Lets the node use the inference backends of the registry the

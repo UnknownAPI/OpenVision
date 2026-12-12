@@ -52,9 +52,13 @@ import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Type } from '$lib/bindings/Type';
+import type { OutputRef } from '$lib/bindings/OutputRef';
+import type { StudioApi } from './studio';
 import type { Preview, Region, RegionRequest } from './preview';
 
 export interface Backend {
+  /** The Calibration Studio (`backend/studio.ts`). */
+  studio: StudioApi;
   getCatalog(): Promise<Catalog>;
   getDocument(): Promise<DocumentState>;
   newDocument(): Promise<DocumentState>;
@@ -169,8 +173,12 @@ export interface Backend {
   imageCalibration(handle: ImageHandle): Promise<CalibrationQuery>;
   /** Exact values of pixel (x, y), one per channel (NaN: no value); `null` outside the image. */
   sampleValues(handle: ImageHandle, x: number, y: number): Promise<number[] | null>;
-  /** Measures a shape in pixel coordinates, in pixels and where possible in `unit` (exploratory). */
-  measureImage(handle: ImageHandle, shape: MeasureShape, unit: string | null): Promise<Measurement>;
+  /**
+   * Measures a shape in pixel coordinates, in pixels and where possible in
+   * `unit`: by the image's own scale, or `through` a calibrated mapping of
+   * the last run (`CalibrationQuery.mappings`). Exploratory.
+   */
+  measureImage(handle: ImageHandle, shape: MeasureShape, unit: string | null, through?: OutputRef | null): Promise<Measurement>;
   /** Keeps an image of the last run across runs, under a new handle (bounded; released with the document). */
   pinImage(handle: ImageHandle, label: string): Promise<PinnedImage>;
   unpinImage(handle: ImageHandle): Promise<void>;

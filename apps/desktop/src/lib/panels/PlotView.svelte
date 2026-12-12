@@ -8,8 +8,9 @@
   // plot placed along an image can be highlighted there.
   import type { Plot } from '$lib/bindings/Plot';
   import type { PlotMarker } from '$lib/bindings/PlotMarker';
+  import type { PlotSeries } from '$lib/bindings/PlotSeries';
   import type { PlotSide } from '$lib/bindings/PlotSide';
-  import { initiallyVisible, markerGlyph, readout, ticks, usesSide, xExtent, yExtent, type Range } from '$lib/viewer/plot';
+  import { initiallyVisible, markerGlyph, readout, ticks, usesSide, xExtent, yExtent, type Range, barWidth } from '$lib/viewer/plot';
 
   let {
     plot,
@@ -55,6 +56,9 @@
   const invert = (px: number) => xr.min + ((px - M.left) / W) * (xr.max - xr.min);
   const colour = (i: number) => PALETTE[i % PALETTE.length];
   const fmt = (v: number) => (Math.abs(v) >= 1000 || (Math.abs(v) < 0.01 && v !== 0) ? v.toExponential(2) : Number(v.toFixed(2)).toString());
+
+  /** The samples of a series within the zoomed range. */
+  const samples = (s: PlotSeries) => s.x.flatMap((x, k) => (s.y[k] === null || s.y[k] === undefined || x < xr.min || x > xr.max ? [] : [{ x, y: s.y[k] }]));
 
   /** Each visible series as polyline segments, broken at gaps, within the zoomed range. */
   const paths = $derived(
@@ -170,7 +174,21 @@
     {/each}
     <g>
       {#each paths as path (path.series.id)}
-        {#if visible.has(path.series.id)}
+        {@const side = path.series.side ?? 'left'}
+        {#if !visible.has(path.series.id)}
+          <!-- hidden in the legend -->
+        {:else if path.series.kind === 'points'}
+          <g fill={path.colour} fill-opacity="0.7" data-testid="plot-series-{path.series.id}">
+            {#each samples(path.series) as p, k (k)}<circle cx={sx(p.x)} cy={sy(p.y, side)} r="1.75" />{/each}
+          </g>
+        {:else if path.series.kind === 'bars'}
+          {@const width = Math.max(1, sx(xr.min + barWidth(path.series)) - M.left)}
+          <g fill={path.colour} fill-opacity="0.7" data-testid="plot-series-{path.series.id}">
+            {#each samples(path.series) as p, k (k)}
+              <rect x={sx(p.x) - width / 2} {width} y={Math.min(sy(p.y, side), sy(0, side))} height={Math.max(0.5, Math.abs(sy(p.y, side) - sy(0, side)))} />
+            {/each}
+          </g>
+        {:else}
           {#each path.segments as points, k (k)}
             <polyline
               {points}

@@ -1,0 +1,565 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Camera calibration against known optics",
+  "description": "Demonstration B. Thirteen pictures of a checkerboard are drawn with a camera whose focal lengths, principal point and distortion are written here, at known poses and with noise. The board is found in each, the camera is estimated from ten pictures and judged with the other three. The estimator sees the pictures only.",
+  "inputs": {
+    "noise": {
+      "type": "core.float",
+      "description": "Standard deviation of the noise, as a share of the full range.",
+      "default": 0.005
+    },
+    "model": {
+      "type": "calib.camera_model",
+      "description": "Lens model that is estimated.",
+      "default": "radial_tangential"
+    },
+    "k1": {
+      "type": "core.float",
+      "description": "First radial coefficient of the simulated lens.",
+      "default": -0.18
+    }
+  },
+  "outputs": {
+    "accepted": {
+      "type": "core.bool",
+      "source": {
+        "node": "judge",
+        "port": "accepted"
+      }
+    },
+    "fit_rms": {
+      "type": "core.float",
+      "description": "Residual of the pictures used.",
+      "unit": "px",
+      "source": {
+        "node": "fit",
+        "port": "rms"
+      }
+    },
+    "check_rms": {
+      "type": "core.float",
+      "description": "Residual of the three pictures kept apart. Their poses are found from themselves.",
+      "unit": "px",
+      "source": {
+        "node": "judge",
+        "port": "rms"
+      }
+    },
+    "focal_error": {
+      "type": "core.float",
+      "description": "The larger error of fx and fy.",
+      "unit": "px",
+      "source": {
+        "node": "focal_error",
+        "port": "result"
+      }
+    },
+    "centre_error": {
+      "type": "core.float",
+      "description": "The larger error of cx and cy.",
+      "unit": "px",
+      "source": {
+        "node": "centre_error",
+        "port": "result"
+      }
+    },
+    "k1": {
+      "type": "core.float",
+      "description": "Estimated first radial coefficient; the truth is an input.",
+      "source": {
+        "node": "k1",
+        "port": "result"
+      }
+    },
+    "projection_error": {
+      "type": "core.float",
+      "description": "How far a point near a corner of the board, at a pose no picture shows, is projected from where the formula of the lens, written out in this workflow, puts it. The pose is given here, not fitted: an error of the principal point, which fitted poses hide in the residuals, shows in full.",
+      "unit": "px",
+      "source": {
+        "node": "projection_error",
+        "port": "result"
+      }
+    },
+    "camera": {
+      "type": "calib.camera",
+      "source": {
+        "node": "fit",
+        "port": "camera"
+      }
+    },
+    "poses": {
+      "type": "calib.view_set",
+      "description": "Pose and residual of every picture.",
+      "source": {
+        "node": "fit",
+        "port": "views"
+      }
+    },
+    "residuals": {
+      "type": "calib.residual_set",
+      "source": {
+        "node": "fit",
+        "port": "residuals"
+      }
+    },
+    "coverage": {
+      "type": "calib.coverage",
+      "source": {
+        "node": "fit",
+        "port": "coverage"
+      }
+    },
+    "warnings": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "What these pictures do not determine.",
+      "source": {
+        "node": "fit",
+        "port": "warnings"
+      }
+    },
+    "calibration": {
+      "type": "calib.calibration",
+      "source": {
+        "node": "judge",
+        "port": "calibration"
+      }
+    }
+  },
+  "subgraphs": {
+    "view": {
+      "name": "Simulated View",
+      "description": "Draws the board at one pose and finds it.",
+      "inputs": {
+        "index": {
+          "type": "core.int"
+        },
+        "board": {
+          "type": "calib.target"
+        },
+        "camera": {
+          "type": "calib.camera"
+        },
+        "noise": {
+          "type": "core.float"
+        }
+      },
+      "outputs": {
+        "observation": {
+          "type": "calib.observation",
+          "source": {
+            "node": "find",
+            "port": "observation"
+          }
+        }
+      },
+      "nodes": {
+        "ax": {
+          "type": "std.angle.from_number",
+          "type_version": 1,
+          "inputs": {
+            "number": {
+              "expression": "[0.0, 28.6, -28.6, 0.0, 5.7, 20.1, -20.1, 11.5, 0.0, -11.5, 17.2, -17.2, 8.6][@index]"
+            },
+            "unit": {
+              "const": "deg"
+            }
+          }
+        },
+        "ay": {
+          "type": "std.angle.from_number",
+          "type_version": 1,
+          "inputs": {
+            "number": {
+              "expression": "[0.0, 0.0, 5.7, 28.6, -28.6, 20.1, 20.1, 0.0, 11.5, -11.5, -17.2, 11.5, 22.9][@index]"
+            },
+            "unit": {
+              "const": "deg"
+            }
+          }
+        },
+        "az": {
+          "type": "std.angle.from_number",
+          "type_version": 1,
+          "inputs": {
+            "number": {
+              "expression": "[0.0, 5.7, 0.0, -11.5, 11.5, 45.8, 85.9, 5.7, -5.7, 177.6, 22.9, 11.5, 166.2][@index]"
+            },
+            "unit": {
+              "const": "deg"
+            }
+          }
+        },
+        "pose": {
+          "type": "calib.pose.make",
+          "type_version": 1,
+          "inputs": {
+            "turn_x": {
+              "connection": {
+                "node": "ax",
+                "port": "value"
+              }
+            },
+            "turn_y": {
+              "connection": {
+                "node": "ay",
+                "port": "value"
+              }
+            },
+            "turn_z": {
+              "connection": {
+                "node": "az",
+                "port": "value"
+              }
+            },
+            "centre": {
+              "const": {
+                "x": 32,
+                "y": 24,
+                "frame": "target"
+              }
+            },
+            "x": {
+              "expression": "[0.0, 8.0, -8.0, 0.0, 0.0, 0.0, 4.0, 14.0, -14.0, 12.0, 4.0, -10.0, 6.0][@index]"
+            },
+            "y": {
+              "expression": "[0.0, 0.0, 0.0, 6.0, -6.0, 0.0, 0.0, 8.0, -8.0, -8.0, 2.0, 6.0, -6.0][@index]"
+            },
+            "z": {
+              "const": 150
+            }
+          }
+        },
+        "picture": {
+          "type": "calib.target.simulate",
+          "type_version": 1,
+          "inputs": {
+            "target": {
+              "input": "board"
+            },
+            "camera": {
+              "input": "camera"
+            },
+            "pose": {
+              "connection": {
+                "node": "pose",
+                "port": "pose"
+              }
+            },
+            "noise": {
+              "input": "noise"
+            },
+            "seed": {
+              "expression": "@index + 1"
+            }
+          }
+        },
+        "find": {
+          "type": "calib.target.detect",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "picture",
+                "port": "image"
+              }
+            },
+            "target": {
+              "input": "board"
+            },
+            "view": {
+              "expression": "\"view \" + to_string(@index)"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "board": {
+      "type": "calib.target.grid",
+      "type_version": 1,
+      "inputs": {
+        "id": {
+          "const": "simulated-board"
+        },
+        "columns": {
+          "const": 9
+        },
+        "rows": {
+          "const": 7
+        },
+        "spacing": {
+          "const": {
+            "unit": "mm",
+            "value": 8
+          }
+        }
+      }
+    },
+    "camera": {
+      "type": "calib.camera.make",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "const": "radial_tangential"
+        },
+        "image_width": {
+          "const": 640
+        },
+        "image_height": {
+          "const": 480
+        },
+        "fx": {
+          "const": 720
+        },
+        "fy": {
+          "const": 723.6
+        },
+        "cx": {
+          "const": 328
+        },
+        "cy": {
+          "const": 235.2
+        },
+        "distortion": {
+          "expression": "[@k1, 0.05, 0.001, -0.0005, 0.0]"
+        }
+      }
+    },
+    "views": {
+      "for_each": {
+        "body": "view",
+        "item": "index",
+        "max_iterations": 16
+      },
+      "inputs": {
+        "items": {
+          "const": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        "board": {
+          "connection": {
+            "node": "board",
+            "port": "target"
+          }
+        },
+        "camera": {
+          "connection": {
+            "node": "camera",
+            "port": "value"
+          }
+        },
+        "noise": {
+          "input": "noise"
+        }
+      }
+    },
+    "checks": {
+      "for_each": {
+        "body": "view",
+        "item": "index",
+        "max_iterations": 16
+      },
+      "inputs": {
+        "items": {
+          "const": [
+            10,
+            11,
+            12
+          ]
+        },
+        "board": {
+          "connection": {
+            "node": "board",
+            "port": "target"
+          }
+        },
+        "camera": {
+          "connection": {
+            "node": "camera",
+            "port": "value"
+          }
+        },
+        "noise": {
+          "input": "noise"
+        }
+      }
+    },
+    "fit": {
+      "type": "calib.camera.estimate",
+      "type_version": 1,
+      "inputs": {
+        "views": {
+          "connection": {
+            "node": "views",
+            "port": "observation"
+          }
+        },
+        "model": {
+          "input": "model"
+        }
+      }
+    },
+    "judge": {
+      "type": "calib.calibration.validate",
+      "type_version": 1,
+      "inputs": {
+        "calibration": {
+          "connection": {
+            "node": "fit",
+            "port": "calibration"
+          }
+        },
+        "views": {
+          "connection": {
+            "node": "checks",
+            "port": "observation"
+          }
+        },
+        "placement": {
+          "const": "moved"
+        },
+        "max_rms": {
+          "const": 0.1
+        }
+      }
+    },
+    "focal_error": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "max(abs($fit.camera.fx - 720.0), abs($fit.camera.fy - 723.6))"
+        }
+      }
+    },
+    "centre_error": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "max(abs($fit.camera.cx - 328.0), abs($fit.camera.cy - 235.2))"
+        }
+      }
+    },
+    "k1": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if length($fit.camera.distortion) > 0 then $fit.camera.distortion[0] else 0.0"
+        }
+      }
+    },
+    "other_pose": {
+      "type": "calib.pose.make",
+      "type_version": 1,
+      "inputs": {
+        "centre": {
+          "const": {
+            "x": 32,
+            "y": 24,
+            "frame": "target"
+          }
+        },
+        "x": {
+          "const": 5
+        },
+        "y": {
+          "const": -3
+        },
+        "z": {
+          "const": 160
+        }
+      }
+    },
+    "projected": {
+      "type": "calib.camera.project",
+      "type_version": 1,
+      "inputs": {
+        "camera": {
+          "connection": {
+            "node": "fit",
+            "port": "calibration"
+          }
+        },
+        "pose": {
+          "connection": {
+            "node": "other_pose",
+            "port": "pose"
+          }
+        },
+        "points": {
+          "const": [
+            {
+              "x": 0,
+              "y": 0,
+              "frame": "target"
+            }
+          ]
+        }
+      }
+    },
+    "x": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "-27.0 / 160.0"
+        }
+      }
+    },
+    "radial": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "1.0 + @k1 * 2.0 * $x.result * $x.result + 0.05 * pow(2.0 * $x.result * $x.result, 2.0)"
+        }
+      }
+    },
+    "expected_u": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "720.0 * ($x.result * $radial.result + 2.0 * 0.001 * $x.result * $x.result - 0.0005 * 4.0 * $x.result * $x.result) + 328.0"
+        }
+      }
+    },
+    "expected_v": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "723.6 * ($x.result * $radial.result + 0.001 * 4.0 * $x.result * $x.result - 2.0 * 0.0005 * $x.result * $x.result) + 235.2"
+        }
+      }
+    },
+    "projection_error": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "hypot($projected.points[0].x - $expected_u.result, $projected.points[0].y - $expected_v.result)"
+        }
+      }
+    }
+  }
+}

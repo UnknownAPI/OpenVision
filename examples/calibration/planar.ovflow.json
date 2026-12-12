@@ -1,0 +1,766 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Planar calibration against a known mapping",
+  "description": "Demonstration A. The truth is a mapping written in the workflow's input, from the image to a plane in millimetres. Target positions go through its inverse to become observations; the estimator sees only those. Other positions, kept apart, judge the result, and a distance and an area known by construction are measured with it.",
+  "inputs": {
+    "model": {
+      "type": "calib.planar_model",
+      "description": "What kind of mapping is estimated.",
+      "default": "projective"
+    },
+    "truth": {
+      "type": "std.homography",
+      "description": "The mapping the observations are made with. The estimator never sees it.",
+      "default": {
+        "from": "image",
+        "to": "target",
+        "h00": 0.11,
+        "h01": 0.012,
+        "h02": -12,
+        "h10": -0.006,
+        "h11": 0.105,
+        "h12": -6,
+        "h20": 0.0002,
+        "h21": -0.00015,
+        "h22": 1
+      }
+    },
+    "misplaced": {
+      "type": "core.float",
+      "description": "How far one more feature is moved in the image, in pixels: an outlier.",
+      "default": 0
+    },
+    "outliers_beyond": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Features further from their prediction than this are left out. None: all count.",
+      "default": null
+    }
+  },
+  "variables": {
+    "mm": {
+      "name": "Millimetre",
+      "type": "std.length",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm",
+        "value": 1
+      },
+      "description": "A length divided by it is a number."
+    },
+    "mm2": {
+      "name": "Square Millimetre",
+      "type": "std.area",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm2",
+        "value": 1
+      },
+      "description": "An area divided by it is a number."
+    }
+  },
+  "outputs": {
+    "accepted": {
+      "type": "core.bool",
+      "description": "Whether the positions kept apart agree within 0.5 px.",
+      "source": {
+        "node": "judge",
+        "port": "accepted"
+      }
+    },
+    "fit_rms": {
+      "type": "core.float",
+      "description": "How far the fitted features lie from their predictions.",
+      "unit": "px",
+      "source": {
+        "node": "fit",
+        "port": "rms"
+      }
+    },
+    "check_rms": {
+      "type": "core.float",
+      "description": "The same for the positions kept apart.",
+      "unit": "px",
+      "source": {
+        "node": "judge",
+        "port": "rms"
+      }
+    },
+    "check_error": {
+      "type": "core.float",
+      "description": "The largest distance of a position kept apart from its truth on the plane.",
+      "unit": "mm",
+      "source": {
+        "node": "check_error",
+        "port": "result"
+      }
+    },
+    "condition": {
+      "type": "core.float",
+      "description": "Conditioning of the estimation.",
+      "source": {
+        "node": "condition",
+        "port": "result"
+      }
+    },
+    "features": {
+      "type": "core.int",
+      "description": "Features that took part.",
+      "source": {
+        "node": "used",
+        "port": "result"
+      }
+    },
+    "distance": {
+      "type": "core.float",
+      "description": "Between (5, 5) and (45, 35): 50 mm by construction.",
+      "unit": "mm",
+      "source": {
+        "node": "distance_mm",
+        "port": "result"
+      }
+    },
+    "area": {
+      "type": "core.float",
+      "description": "Of the triangle (10, 5), (50, 5), (50, 35): 600 mm² by construction.",
+      "source": {
+        "node": "area_mm2",
+        "port": "result"
+      }
+    },
+    "matrix_error": {
+      "type": "core.float",
+      "description": "The largest difference of an entry of the estimated matrix from the truth, both with the last entry 1.",
+      "source": {
+        "node": "matrix_error",
+        "port": "result"
+      }
+    },
+    "calibration": {
+      "type": "calib.calibration",
+      "source": {
+        "node": "judge",
+        "port": "calibration"
+      }
+    }
+  },
+  "nodes": {
+    "to_image": {
+      "type": "std.mapping.invert",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "input": "truth"
+        }
+      }
+    },
+    "seen": {
+      "type": "std.mapping.map_points",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "inverse"
+          }
+        },
+        "points": {
+          "const": [
+            {
+              "x": 0,
+              "y": 0,
+              "frame": "target"
+            },
+            {
+              "x": 20,
+              "y": 0,
+              "frame": "target"
+            },
+            {
+              "x": 40,
+              "y": 0,
+              "frame": "target"
+            },
+            {
+              "x": 60,
+              "y": 0,
+              "frame": "target"
+            },
+            {
+              "x": 0,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 20,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 40,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 60,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 0,
+              "y": 40,
+              "frame": "target"
+            },
+            {
+              "x": 20,
+              "y": 40,
+              "frame": "target"
+            },
+            {
+              "x": 40,
+              "y": 40,
+              "frame": "target"
+            },
+            {
+              "x": 60,
+              "y": 40,
+              "frame": "target"
+            }
+          ]
+        }
+      }
+    },
+    "extra": {
+      "type": "std.mapping.map_point",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "inverse"
+          }
+        },
+        "point": {
+          "const": {
+            "x": 30,
+            "y": 10,
+            "frame": "target"
+          }
+        }
+      }
+    },
+    "moved": {
+      "type": "std.point2d.make",
+      "type_version": 1,
+      "inputs": {
+        "frame": {
+          "const": "image"
+        },
+        "x": {
+          "expression": "$extra.point.x + @misplaced"
+        },
+        "y": {
+          "expression": "$extra.point.y"
+        }
+      }
+    },
+    "all_seen": {
+      "type": "std.list.append",
+      "type_version": 1,
+      "inputs": {
+        "list": {
+          "connection": {
+            "node": "seen",
+            "port": "points"
+          }
+        },
+        "item": {
+          "connection": {
+            "node": "moved",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "target": {
+      "type": "calib.target.points",
+      "type_version": 1,
+      "inputs": {
+        "id": {
+          "const": "known-grid"
+        },
+        "points": {
+          "const": [
+            {
+              "x": 0,
+              "y": 0,
+              "frame": "target"
+            },
+            {
+              "x": 20,
+              "y": 0,
+              "frame": "target"
+            },
+            {
+              "x": 40,
+              "y": 0,
+              "frame": "target"
+            },
+            {
+              "x": 60,
+              "y": 0,
+              "frame": "target"
+            },
+            {
+              "x": 0,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 20,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 40,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 60,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 0,
+              "y": 40,
+              "frame": "target"
+            },
+            {
+              "x": 20,
+              "y": 40,
+              "frame": "target"
+            },
+            {
+              "x": 40,
+              "y": 40,
+              "frame": "target"
+            },
+            {
+              "x": 60,
+              "y": 40,
+              "frame": "target"
+            },
+            {
+              "x": 30,
+              "y": 10,
+              "frame": "target"
+            }
+          ]
+        }
+      }
+    },
+    "view": {
+      "type": "calib.observation.from_points",
+      "type_version": 1,
+      "inputs": {
+        "target": {
+          "connection": {
+            "node": "target",
+            "port": "target"
+          }
+        },
+        "points": {
+          "connection": {
+            "node": "all_seen",
+            "port": "result"
+          }
+        },
+        "image_width": {
+          "const": 640
+        },
+        "image_height": {
+          "const": 480
+        },
+        "view": {
+          "const": "fit"
+        }
+      }
+    },
+    "views": {
+      "type": "std.list.single",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "connection": {
+            "node": "view",
+            "port": "observation"
+          }
+        }
+      }
+    },
+    "fit": {
+      "type": "calib.planar.estimate",
+      "type_version": 1,
+      "inputs": {
+        "views": {
+          "connection": {
+            "node": "views",
+            "port": "list"
+          }
+        },
+        "model": {
+          "input": "model"
+        },
+        "outliers_beyond": {
+          "input": "outliers_beyond"
+        }
+      }
+    },
+    "check_seen": {
+      "type": "std.mapping.map_points",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "inverse"
+          }
+        },
+        "points": {
+          "const": [
+            {
+              "x": 10,
+              "y": 10,
+              "frame": "target"
+            },
+            {
+              "x": 30,
+              "y": 10,
+              "frame": "target"
+            },
+            {
+              "x": 50,
+              "y": 10,
+              "frame": "target"
+            },
+            {
+              "x": 10,
+              "y": 30,
+              "frame": "target"
+            },
+            {
+              "x": 30,
+              "y": 30,
+              "frame": "target"
+            },
+            {
+              "x": 50,
+              "y": 30,
+              "frame": "target"
+            },
+            {
+              "x": 20,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 40,
+              "y": 20,
+              "frame": "target"
+            }
+          ]
+        }
+      }
+    },
+    "check_target": {
+      "type": "calib.target.points",
+      "type_version": 1,
+      "inputs": {
+        "id": {
+          "const": "known-checks"
+        },
+        "points": {
+          "const": [
+            {
+              "x": 10,
+              "y": 10,
+              "frame": "target"
+            },
+            {
+              "x": 30,
+              "y": 10,
+              "frame": "target"
+            },
+            {
+              "x": 50,
+              "y": 10,
+              "frame": "target"
+            },
+            {
+              "x": 10,
+              "y": 30,
+              "frame": "target"
+            },
+            {
+              "x": 30,
+              "y": 30,
+              "frame": "target"
+            },
+            {
+              "x": 50,
+              "y": 30,
+              "frame": "target"
+            },
+            {
+              "x": 20,
+              "y": 20,
+              "frame": "target"
+            },
+            {
+              "x": 40,
+              "y": 20,
+              "frame": "target"
+            }
+          ]
+        }
+      }
+    },
+    "check_view": {
+      "type": "calib.observation.from_points",
+      "type_version": 1,
+      "inputs": {
+        "target": {
+          "connection": {
+            "node": "check_target",
+            "port": "target"
+          }
+        },
+        "points": {
+          "connection": {
+            "node": "check_seen",
+            "port": "points"
+          }
+        },
+        "image_width": {
+          "const": 640
+        },
+        "image_height": {
+          "const": 480
+        },
+        "view": {
+          "const": "check"
+        }
+      }
+    },
+    "check_views": {
+      "type": "std.list.single",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "connection": {
+            "node": "check_view",
+            "port": "observation"
+          }
+        }
+      }
+    },
+    "judge": {
+      "type": "calib.calibration.validate",
+      "type_version": 1,
+      "inputs": {
+        "calibration": {
+          "connection": {
+            "node": "fit",
+            "port": "calibration"
+          }
+        },
+        "views": {
+          "connection": {
+            "node": "check_views",
+            "port": "list"
+          }
+        }
+      }
+    },
+    "ends": {
+      "type": "std.mapping.map_points",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "inverse"
+          }
+        },
+        "points": {
+          "const": [
+            {
+              "x": 5,
+              "y": 5,
+              "frame": "target"
+            },
+            {
+              "x": 45,
+              "y": 35,
+              "frame": "target"
+            }
+          ]
+        }
+      }
+    },
+    "distance": {
+      "type": "calib.measure.distance",
+      "type_version": 1,
+      "inputs": {
+        "from": {
+          "expression": "$ends.points[0]"
+        },
+        "to": {
+          "expression": "$ends.points[1]"
+        },
+        "mapping": {
+          "connection": {
+            "node": "judge",
+            "port": "calibration"
+          }
+        }
+      }
+    },
+    "corners": {
+      "type": "std.mapping.map_points",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "inverse"
+          }
+        },
+        "points": {
+          "const": [
+            {
+              "x": 10,
+              "y": 5,
+              "frame": "target"
+            },
+            {
+              "x": 50,
+              "y": 5,
+              "frame": "target"
+            },
+            {
+              "x": 50,
+              "y": 35,
+              "frame": "target"
+            }
+          ]
+        }
+      }
+    },
+    "triangle": {
+      "type": "std.polygon.make",
+      "type_version": 1,
+      "inputs": {
+        "vertices": {
+          "connection": {
+            "node": "corners",
+            "port": "points"
+          }
+        }
+      }
+    },
+    "area": {
+      "type": "calib.measure.polygon_area",
+      "type_version": 1,
+      "inputs": {
+        "polygon": {
+          "expression": "$triangle.value"
+        },
+        "mapping": {
+          "connection": {
+            "node": "judge",
+            "port": "calibration"
+          }
+        }
+      }
+    },
+    "distance_mm": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $distance.valid then ($distance.value ?? mm) / mm else -1.0"
+        }
+      }
+    },
+    "area_mm2": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $area.valid then ($area.value ?? mm2) / mm2 else -1.0"
+        }
+      }
+    },
+    "check_error": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "($judge.plane_max ?? mm) / mm"
+        }
+      }
+    },
+    "condition": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$fit.quality.condition ?? -1.0"
+        }
+      }
+    },
+    "used": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$fit.quality.points"
+        }
+      }
+    },
+    "no_matrix": {
+      "type": "std.matrix.identity",
+      "type_version": 1,
+      "inputs": {
+        "size": {
+          "const": 3
+        }
+      }
+    },
+    "entries": {
+      "type": "std.matrix.to_list",
+      "type_version": 1,
+      "inputs": {
+        "matrix": {
+          "expression": "$fit.calibration.homography ?? $no_matrix.matrix"
+        }
+      }
+    },
+    "matrix_error": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "largest([abs($entries.values[0] / $entries.values[8] - @truth.h00 / @truth.h22), abs($entries.values[1] / $entries.values[8] - @truth.h01 / @truth.h22), abs($entries.values[2] / $entries.values[8] - @truth.h02 / @truth.h22), abs($entries.values[3] / $entries.values[8] - @truth.h10 / @truth.h22), abs($entries.values[4] / $entries.values[8] - @truth.h11 / @truth.h22), abs($entries.values[5] / $entries.values[8] - @truth.h12 / @truth.h22), abs($entries.values[6] / $entries.values[8] - @truth.h20 / @truth.h22), abs($entries.values[7] / $entries.values[8] - @truth.h21 / @truth.h22)]) ?? -1.0"
+        }
+      }
+    }
+  }
+}

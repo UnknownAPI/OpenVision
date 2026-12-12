@@ -85,8 +85,13 @@ Target detection, calibration optimisation, lens distortion, calibration
 uncertainty, wizards; sub-pixel edge and shape measurement. Builds on M4
 frames, transforms and `std.calibration` (uniform pixel size in M4).
 
+Starting baseline and the owner's points of attention:
+[../m7-baseline.md](../m7-baseline.md).
+
 Carried forward (approved deferrals and open questions):
 
+- M6 deferrals 22 (filters needing the Matrix type), 26 (remap, for
+  undistortion) and 29 (blob measurements in physical units).
 - M6 deferrals 17 and 20: a Matrix type, separate from images, with
   matrix multiply, determinant, inverse, solve, eigenvalues, SVD and
   covariance (calibration is its first user).

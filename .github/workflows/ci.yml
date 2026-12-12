@@ -55,10 +55,17 @@ jobs:
           cargo run -p ov-cli -- test examples/inference/reference_inference.ovtest.json
           cargo run -p ov-cli -- test examples/inference/use_model.ovtest.json
           cargo run -p ov-cli -- test examples/preprocessing/letterbox_boxes.ovtest.json
+          cargo run -p ov-cli -- test examples/calibration/planar.ovtest.json
+          cargo run -p ov-cli -- test examples/calibration/camera.ovtest.json
+          cargo run -p ov-cli -- test examples/calibration/real_camera.ovtest.json
+          cargo run -p ov-cli -- test examples/calibration/part_inspection.ovtest.json
+          cargo run -p ov-cli -- test examples/calibration/refusal.ovtest.json
+          cargo run -p ov-cli -- test examples/calibration/decisions.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |
           cargo test -p ov-session --features ts export_bindings
+          cargo test -p ov-calib-studio --features ts export_bindings
           git diff --exit-code -- apps/desktop/src/lib/bindings
 
   # The optional OpenCV extension (ADR 0034, docs/opencv.md) with the
@@ -367,6 +374,7 @@ jobs:
           cargo run -p ov-cli --features onnx -- test examples/onnx-inference/compare_precision.ovtest.json
           cargo run -p ov-cli --features onnx -- test examples/hybrid-ai/ai_localized_measurement.ovtest.json
           cargo run -p ov-cli --features onnx -- test examples/extension-decoder/decide_by_margin.ovtest.json
+          cargo run -p ov-cli --features onnx -- test examples/calibration/defect_area.ovtest.json
 
   # The ONNX desktop scenarios (`pnpm e2e:onnx`, ADR 0057, ADR 0058): the
   # Model Manager imports, configures, saves and tests a model; the saved

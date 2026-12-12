@@ -5,6 +5,8 @@
 //! editing rules and execution live in `ov-session` and `ov-engine`, where
 //! they are tested without a window.
 
+mod studio;
+
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -16,9 +18,10 @@ use ov_session::{
     BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
     DatasetView, DebugCommand, DebugControl, DiskStatus, DocumentState, EditCommand, ErrorView,
     ExpressionCheck, ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation,
-    ImageRequest, LayoutUpdate, MeasureShape, Measurement, OpenDataset, PauseView, PinnedImage,
-    PixelRect, PlacementCandidate, PortDirection, PortRef, Position, Profile, RunProgressView,
-    RunView, SampleId, Session, SessionError, encode_preview, encode_region, parse_image_request,
+    ImageRequest, LayoutUpdate, MeasureShape, Measurement, OpenDataset, OutputRef, PauseView,
+    PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position, Profile,
+    RunProgressView, RunView, SampleId, Session, SessionError, encode_preview, encode_region,
+    parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -379,10 +382,11 @@ fn measure_image(
     image: ImageHandle,
     shape: MeasureShape,
     unit: Option<String>,
+    through: Option<OutputRef>,
 ) -> CommandResult<Measurement> {
     state
         .session()
-        .measure_image(image, &shape, unit.as_deref())
+        .measure_image(image, &shape, unit.as_deref(), through.as_ref())
         .map_err(view)
 }
 
@@ -834,8 +838,12 @@ fn get_last_run(state: State<'_, AppState>) -> Option<RunView> {
 /// Answers `ovimage://localhost/<handle>?max=<pixels>` with the binary
 /// preview described in `ov_session::encode_preview`, and
 /// `…/<handle>?x=&y=&w=&h=&level=` with a region (`ov_session::encode_region`).
+///
+/// `…/studio/<handle>` answers the same for the image the Calibration
+/// Studio shows.
 fn image_response(
     state: &AppState,
+    studio: &studio::StudioState,
     path: &str,
     query: Option<&str>,
 ) -> Response<Cow<'static, [u8]>> {
@@ -880,7 +888,8 @@ fn image_response(
             ),
         };
     }
-    let request = match parse_image_request(path, query) {
+    let of_studio = path.trim_start_matches('/').strip_prefix("studio/");
+    let request = match parse_image_request(of_studio.unwrap_or(path), query) {
         Ok(request) => request,
         Err(message) => {
             return respond(StatusCode::BAD_REQUEST, "text/plain", message.into_bytes());
@@ -890,7 +899,11 @@ fn image_response(
         ImageRequest::Preview { handle, .. } | ImageRequest::Region { handle, .. } => handle,
     };
     // Hold the lock only to take a reference-counted clone of the image.
-    let image = match state.session().image(handle) {
+    let found = match of_studio {
+        Some(_) => studio.image(handle).ok_or(SessionError::StaleImage(handle)),
+        None => state.session().image(handle),
+    };
+    let image = match found {
         Ok(image) => image,
         Err(error) => {
             return respond(
@@ -924,6 +937,8 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
     registry.load(&ov_opencv::OpenCvExtension)?;
     registry.load(&ov_codes::CodesExtension)?;
     registry.load(&ov_ai::AiExtension)?;
+    registry.load(&ov_calib::CalibrationExtension)?;
+    registry.load(&ov_ext_example::ExampleCalibrationExtension)?;
     registry.load(&ov_onnx::OnnxExtension)?;
     Ok(registry)
 }
@@ -956,7 +971,8 @@ fn context() -> tauri::Context<tauri::Wry> {
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let mut session = Session::new(Arc::new(build_registry()?));
+    let registry = Arc::new(build_registry()?);
+    let mut session = Session::new(registry.clone());
     // The in-memory journal of the example extension, so that workflows
     // using its node with an effect can run here.
     session.set_resources(ov_core::Resources::new().with(ov_ext_example::Journal::new()));
@@ -980,13 +996,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::new(session, dataset))
+        .manage(studio::StudioState::new(registry))
         .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             // Converting pixels is CPU work: keep it off the UI thread.
             std::thread::spawn(move || {
                 let state = app.state::<AppState>();
                 let uri = request.uri();
-                responder.respond(image_response(&state, uri.path(), uri.query()));
+                let studio = app.state::<studio::StudioState>();
+                responder.respond(image_response(&state, &studio, uri.path(), uri.query()));
             });
         })
         .invoke_handler(tauri::generate_handler![
@@ -1051,6 +1069,26 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             batch_progress,
             cancel_batch,
             test_interface,
+            studio::studio_methods,
+            studio::studio_state,
+            studio::studio_open,
+            studio::studio_close,
+            studio::studio_edit,
+            studio::studio_undo,
+            studio::studio_redo,
+            studio::studio_run,
+            studio::studio_progress,
+            studio::studio_cancel,
+            studio::studio_show,
+            studio::studio_plots,
+            studio::studio_measure,
+            studio::studio_transform,
+            studio::studio_save,
+            studio::studio_save_target,
+            studio::studio_save_calibration,
+            studio::calibration_compare,
+            studio::calibration_mark,
+            studio::calibration_check,
         ])
         .run(context())?;
     Ok(())
@@ -1072,6 +1110,10 @@ mod tests {
         let run = session.run().unwrap();
         let state = AppState::new(session, None);
         (state, run)
+    }
+
+    fn studio() -> studio::StudioState {
+        studio::StudioState::new(Arc::new(Registry::empty()))
     }
 
     fn first_image(run: &RunView) -> ov_session::ImageInfo {
@@ -1101,7 +1143,7 @@ mod tests {
     fn an_image_is_served_as_raw_binary_with_its_header() {
         let (state, run) = state_after_run();
         let info = first_image(&run);
-        let response = image_response(&state, &format!("/{}", info.handle.0), None);
+        let response = image_response(&state, &studio(), &format!("/{}", info.handle.0), None);
 
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
@@ -1122,7 +1164,12 @@ mod tests {
     fn a_preview_can_be_requested_smaller_than_the_image() {
         let (state, run) = state_after_run();
         let info = first_image(&run);
-        let response = image_response(&state, &format!("/{}", info.handle.0), Some("max=2"));
+        let response = image_response(
+            &state,
+            &studio(),
+            &format!("/{}", info.handle.0),
+            Some("max=2"),
+        );
         assert_eq!(response.status(), StatusCode::OK);
         let body = response.body();
         let field =
@@ -1143,7 +1190,7 @@ mod tests {
         let (state, run) = state_after_run();
         let info = first_image(&run);
         let path = format!("/{}", info.handle.0);
-        let response = image_response(&state, &path, Some("x=0&y=0&w=2&h=1&level=0"));
+        let response = image_response(&state, &studio(), &path, Some("x=0&y=0&w=2&h=1&level=0"));
         assert_eq!(response.status(), StatusCode::OK);
         let body = response.body();
         assert_eq!(&body[..4], &ov_session::REGION_MAGIC);
@@ -1151,7 +1198,7 @@ mod tests {
             |index: usize| u32::from_le_bytes(body[index * 4..index * 4 + 4].try_into().unwrap());
         let channels = field(9) as usize;
         assert_eq!(body.len(), ov_session::REGION_HEADER_LEN + 2 * channels);
-        let outside = image_response(&state, &path, Some("x=99999&y=0&w=1&h=1"));
+        let outside = image_response(&state, &studio(), &path, Some("x=99999&y=0&w=1&h=1"));
         assert_eq!(outside.status(), StatusCode::BAD_REQUEST);
     }
 
@@ -1160,17 +1207,17 @@ mod tests {
         let (state, run) = state_after_run();
         let info = first_image(&run);
 
-        let unknown = image_response(&state, "/987654321", None);
+        let unknown = image_response(&state, &studio(), "/987654321", None);
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
 
-        let malformed = image_response(&state, "/not-a-handle", None);
+        let malformed = image_response(&state, &studio(), "/not-a-handle", None);
         assert_eq!(malformed.status(), StatusCode::BAD_REQUEST);
 
         // A new run releases the previous run's images: the old handle must
         // not resolve to anything, least of all to a different image.
         let again = state.session().run().unwrap();
         assert_ne!(first_image(&again).handle, info.handle);
-        let stale = image_response(&state, &format!("/{}", info.handle.0), None);
+        let stale = image_response(&state, &studio(), &format!("/{}", info.handle.0), None);
         assert_eq!(stale.status(), StatusCode::NOT_FOUND);
         assert_eq!(state.session().retained_images(), 4);
     }

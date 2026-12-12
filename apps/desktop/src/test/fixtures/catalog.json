@@ -316,7 +316,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 11,
+        "minor": 12,
         "patch": 0
       },
       "version": {
@@ -332,7 +332,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 11,
+        "minor": 12,
         "patch": 0
       },
       "version": {
@@ -348,12 +348,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 11,
+        "minor": 12,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 11,
+        "minor": 12,
         "patch": 0
       }
     },
@@ -364,7 +364,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 11,
+        "minor": 12,
         "patch": 0
       },
       "version": {
@@ -10297,6 +10297,156 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Mapping",
+        "description": "Fills the table's grid from an image. Fails with remap-mismatch for an image of another size or placement than the table was made for.",
+        "display_name": "Apply Remap Table",
+        "id": "std.image.remap",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The image.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "From Make Remap Table.",
+            "display_name": "Table",
+            "id": "table",
+            "type": "std.remap_table"
+          },
+          {
+            "default": "bilinear",
+            "description": "Bilinear for images and continuous maps, nearest for masks and labels.",
+            "display_name": "Interpolation",
+            "id": "interpolation",
+            "type": "std.image.interpolation"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "The value where the result shows no source; a float field gets NaN. Use the mask, not the value, to tell such pixels.",
+            "display_name": "Fill",
+            "id": "fill",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "In the frame the mapping leads to, with its physical pixel size when that frame is physical.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "description": "255 where the result shows the source, 0 elsewhere.",
+            "display_name": "Valid Pixels",
+            "id": "mask",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "Computes where every pixel of a result comes from, for images of the size and placement of the one given. Apply it with Apply Remap Table, to several images of one moment for example.",
+        "display_name": "Make Remap Table",
+        "id": "std.image.remap_table",
+        "inputs": [
+          {
+            "default": null,
+            "description": "An image of the size and placement the table is for.",
+            "display_name": "Like",
+            "id": "like",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": 640,
+            "description": "Columns of the result.",
+            "display_name": "Width",
+            "id": "width",
+            "range": {
+              "max": 65536.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": 480,
+            "description": "Rows of the result.",
+            "display_name": "Height",
+            "id": "height",
+            "range": {
+              "max": 65536.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": 0.0,
+            "description": "The position of the left edge of the result in the new frame.",
+            "display_name": "Origin X",
+            "id": "origin_x",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "The position of its top edge.",
+            "display_name": "Origin Y",
+            "id": "origin_y",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "How much of the new frame one pixel of the result shows. Finer than the source resolves adds pixels, not detail.",
+            "display_name": "Units per Pixel",
+            "id": "step",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The lookup table.",
+            "display_name": "Table",
+            "id": "table",
+            "type": "std.remap_table"
+          },
+          {
+            "description": "The share of result pixels that show the source.",
+            "display_name": "Coverage",
+            "id": "coverage",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Image/Geometry",
         "description": "Resamples the image to a new width and height. The result keeps the frame, source and calibration; its pixels are scaled in the frame, so positions found in it are in the frame's coordinates and its view links to the original's.",
         "display_name": "Resize Image",
@@ -10578,6 +10728,110 @@
             "description": "",
             "display_name": "Image",
             "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The image seen in the frame a mapping leads to: undistorted, rectified onto a plane, unrolled. The lookup table is kept and reused for the next image of the same size and calibration. To measure, mapping the measured points is usually more accurate than measuring in a resampled image.",
+        "display_name": "Resample Image",
+        "id": "std.image.warp",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The image.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": 640,
+            "description": "Columns of the result.",
+            "display_name": "Width",
+            "id": "width",
+            "range": {
+              "max": 65536.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": 480,
+            "description": "Rows of the result.",
+            "display_name": "Height",
+            "id": "height",
+            "range": {
+              "max": 65536.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": 0.0,
+            "description": "The position of the left edge of the result in the new frame.",
+            "display_name": "Origin X",
+            "id": "origin_x",
+            "type": "core.float"
+          },
+          {
+            "default": 0.0,
+            "description": "The position of its top edge.",
+            "display_name": "Origin Y",
+            "id": "origin_y",
+            "type": "core.float"
+          },
+          {
+            "default": 1.0,
+            "description": "How much of the new frame one pixel of the result shows. Finer than the source resolves adds pixels, not detail.",
+            "display_name": "Units per Pixel",
+            "id": "step",
+            "type": "core.float"
+          },
+          {
+            "default": "bilinear",
+            "description": "Bilinear for images and continuous maps, nearest for masks and labels.",
+            "display_name": "Interpolation",
+            "id": "interpolation",
+            "type": "std.image.interpolation"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "The value where the result shows no source; a float field gets NaN. Use the mask, not the value, to tell such pixels.",
+            "display_name": "Fill",
+            "id": "fill",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "In the frame the mapping leads to, with its physical pixel size when that frame is physical.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "description": "255 where the result shows the source, 0 elsewhere.",
+            "display_name": "Valid Pixels",
+            "id": "mask",
             "type": "core.image"
           }
         ],
@@ -13027,6 +13281,910 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Mapping",
+        "description": "First, then Second. Fails with frame-mismatch unless First ends in the frame where Second starts. The unit of the result is Second's, or First's when Second only moves and turns.",
+        "display_name": "Compose Mappings",
+        "id": "std.mapping.compose",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Applied first.",
+            "display_name": "First",
+            "id": "first",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "Applied to its result.",
+            "display_name": "Second",
+            "id": "second",
+            "type": "std.mapping"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Both, one after the other.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "What is known about a mapping: its frames, what it does to geometry, its unit, its valid region and the calibration it comes from.",
+        "display_name": "Mapping Info",
+        "id": "std.mapping.info",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The frame it starts in.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "description": "The frame it leads to.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          },
+          {
+            "description": "translation, rigid, similarity, affine, projective or nonlinear.",
+            "display_name": "Class",
+            "id": "class",
+            "type": "core.string"
+          },
+          {
+            "description": "Its results are physical coordinates.",
+            "display_name": "Physical",
+            "id": "physical",
+            "type": "core.bool"
+          },
+          {
+            "description": "The unit of its results; empty when not physical.",
+            "display_name": "Unit",
+            "id": "unit",
+            "type": "core.string"
+          },
+          {
+            "description": "Where it is valid, in the frame it starts in; none when not limited.",
+            "display_name": "Valid Region",
+            "id": "valid_region",
+            "type": {
+              "args": [
+                "std.polygon"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "identity@version; empty for a mapping that is no calibration.",
+            "display_name": "Calibration",
+            "id": "calibration",
+            "type": "core.string"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The mapping read backwards, for example from the measurement plane into the raw image, through the lens distortion. Positions whose source lies outside the original's valid region fail.",
+        "display_name": "Invert Mapping",
+        "id": "std.mapping.invert",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "From `to` to `from`.",
+            "display_name": "Inverse",
+            "id": "inverse",
+            "type": "std.mapping"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "What the mapping does in the neighbourhood of a position, from its Jacobian: how much it enlarges lengths and areas there. One scale for a whole image is right only for a similarity.",
+        "display_name": "Local Scale",
+        "id": "std.mapping.local_scale",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "Where, in the frame it starts in.",
+            "display_name": "At",
+            "id": "at",
+            "type": "std.point2d"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "New units per old unit in the direction it enlarges most.",
+            "display_name": "Largest Scale",
+            "id": "largest",
+            "type": "core.float"
+          },
+          {
+            "description": "In the direction it enlarges least.",
+            "display_name": "Smallest Scale",
+            "id": "smallest",
+            "type": "core.float"
+          },
+          {
+            "description": "New square units per old square unit.",
+            "display_name": "Area Factor",
+            "id": "area_factor",
+            "type": "core.float"
+          },
+          {
+            "description": "The mapping reverses orientation.",
+            "display_name": "Mirrored",
+            "id": "mirrored",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The image of a circle: an ellipse up to a projective mapping (a circle only under a similarity). The centre of that ellipse is not the image of the circle's centre under perspective. Under a nonlinear mapping it is an outline only. This maps the shape that was fitted; mapping the edge points and fitting them again is another operation with another result.",
+        "display_name": "Map Circle",
+        "id": "std.mapping.map_circle",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "The shape.",
+            "display_name": "Map Circle",
+            "id": "circle",
+            "type": "std.circle"
+          },
+          {
+            "advanced": true,
+            "default": 0.001,
+            "description": "Under a nonlinear mapping straight edges become curves: the result follows them within this distance, in units of the new frame. Not used otherwise.",
+            "display_name": "Chord Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The exact image; none under a nonlinear mapping.",
+            "display_name": "Ellipse",
+            "id": "ellipse",
+            "type": {
+              "args": [
+                "std.ellipse"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "A polygon along the image, within the tolerance under a nonlinear mapping.",
+            "display_name": "Outline",
+            "id": "outline",
+            "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The image of an ellipse: an ellipse up to a projective mapping. Under a nonlinear mapping it is an outline only. This maps the shape that was fitted; mapping the edge points and fitting them again is another operation with another result.",
+        "display_name": "Map Ellipse",
+        "id": "std.mapping.map_ellipse",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "The shape.",
+            "display_name": "Map Ellipse",
+            "id": "ellipse",
+            "type": "std.ellipse"
+          },
+          {
+            "advanced": true,
+            "default": 0.001,
+            "description": "Under a nonlinear mapping straight edges become curves: the result follows them within this distance, in units of the new frame. Not used otherwise.",
+            "display_name": "Chord Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The exact image; none under a nonlinear mapping.",
+            "display_name": "Ellipse",
+            "id": "ellipse",
+            "type": {
+              "args": [
+                "std.ellipse"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "A polygon along the image, within the tolerance under a nonlinear mapping.",
+            "display_name": "Outline",
+            "id": "outline",
+            "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The image of an infinite line: exact up to a projective mapping. A nonlinear mapping bends it and fails with mapping-nonlinear: map a segment, or points and fit a line.",
+        "display_name": "Map Line",
+        "id": "std.mapping.map_line",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "The line.",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "In the new frame, unit direction.",
+            "display_name": "Line",
+            "id": "line",
+            "type": "std.line2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The position of a point in the frame the mapping leads to. Fails with outside-calibration outside the region the mapping is valid for, rather than giving a plausible position.",
+        "display_name": "Map Point",
+        "id": "std.mapping.map_point",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "In the frame the mapping starts in.",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "In the frame it leads to.",
+            "display_name": "Point",
+            "id": "point",
+            "type": "std.point2d"
+          },
+          {
+            "description": "The point lies outside the valid region.",
+            "display_name": "Extrapolated",
+            "id": "extrapolated",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "Maps a list of points, such as measured edge points: fit the mapped points to measure in the new frame. One point outside the valid region fails the list, unless such points are to be dropped; then their number is given.",
+        "display_name": "Map Points",
+        "id": "std.mapping.map_points",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "In one frame.",
+            "display_name": "Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Leave out points that cannot be mapped and count them.",
+            "display_name": "Drop Outside",
+            "id": "drop_outside",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Mapped, in order.",
+            "display_name": "Points",
+            "id": "points",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "Points left out.",
+            "display_name": "Dropped",
+            "id": "dropped",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The image of a polygon: exact up to a projective mapping; under a nonlinear one its edges are subdivided to follow the curves. A rectangle's image is a polygon.",
+        "display_name": "Map Polygon",
+        "id": "std.mapping.map_polygon",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "The polygon.",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          },
+          {
+            "advanced": true,
+            "default": 0.001,
+            "description": "Under a nonlinear mapping straight edges become curves: the result follows them within this distance, in units of the new frame. Not used otherwise.",
+            "display_name": "Chord Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "In the new frame.",
+            "display_name": "Polygon",
+            "id": "polygon",
+            "type": "std.polygon"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "A component's pose (a Transform from the part to the image) in the frame the mapping leads to: its position, and its direction at that position. With Rigid the part keeps its size, as a part drawn in millimetres does on a plane in millimetres.",
+        "display_name": "Map Pose",
+        "id": "std.mapping.map_pose",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "From the part's frame to the frame the mapping starts in.",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "default": true,
+            "description": "The result has scale 1: the part and the new frame are in one unit.",
+            "display_name": "Rigid",
+            "id": "rigid",
+            "type": "core.bool"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "From the part's frame to the new frame.",
+            "display_name": "Pose",
+            "id": "pose",
+            "type": "std.transform2d"
+          },
+          {
+            "description": "False under a mapping that shears or is not linear: the pose is then that of the mapping's linearisation at the position.",
+            "display_name": "Exact",
+            "id": "exact",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The image of a region with its holes, contour by contour: a region defined in millimetres on the plane into the raw image (with an inverted calibration), or a measured region onto the plane.",
+        "display_name": "Map Region",
+        "id": "std.mapping.map_region",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "The region, a rectangle, a circle…",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.region"
+          },
+          {
+            "advanced": true,
+            "default": 0.001,
+            "description": "Under a nonlinear mapping straight edges become curves: the result follows them within this distance, in units of the new frame. Not used otherwise.",
+            "display_name": "Chord Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "In the new frame.",
+            "display_name": "Region",
+            "id": "region",
+            "type": "std.region"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "The images of the end points and of what lies between them.",
+        "display_name": "Map Segment",
+        "id": "std.mapping.map_segment",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "The segment.",
+            "display_name": "Segment",
+            "id": "segment",
+            "type": "std.segment2d"
+          },
+          {
+            "advanced": true,
+            "default": 0.001,
+            "description": "Under a nonlinear mapping straight edges become curves: the result follows them within this distance, in units of the new frame. Not used otherwise.",
+            "display_name": "Chord Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Also map positions outside the region the mapping is valid for, instead of failing with outside-calibration. Nothing is known about the error there.",
+            "display_name": "Allow Extrapolation",
+            "id": "extrapolate",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Between the mapped end points: the chord when Straight is false.",
+            "display_name": "Segment",
+            "id": "segment",
+            "type": "std.segment2d"
+          },
+          {
+            "description": "The mapped segment itself; more than two points where it bends.",
+            "display_name": "Path",
+            "id": "path",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "The mapped segment is a segment (within the tolerance).",
+            "display_name": "Straight",
+            "id": "straight",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "A displacement in the new frame. Only up to an affine mapping is it the same everywhere: under perspective or distortion it depends on the position and this fails with mapping-position-dependent; map the two end points instead.",
+        "display_name": "Map Vector",
+        "id": "std.mapping.map_vector",
+        "inputs": [
+          {
+            "default": null,
+            "description": "A transform, a homography, a pixel size or a calibration. Read forwards: from the frame of what is mapped.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          },
+          {
+            "default": null,
+            "description": "The displacement.",
+            "display_name": "Vector",
+            "id": "vector",
+            "type": "std.vector2d"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "In the new frame.",
+            "display_name": "Vector",
+            "id": "vector",
+            "type": "std.vector2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Mapping",
+        "description": "Unrolls rings around a centre: x along the angle, y along the radius, in pixels of the unrolled image. Angles go from the x axis towards the y axis (clockwise on screen in an image). Resample Image with it, find something in the unrolled image and map it back with Invert Mapping.",
+        "display_name": "Polar Mapping",
+        "id": "std.mapping.polar",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The centre of the rings.",
+            "display_name": "Center",
+            "id": "center",
+            "type": "std.point2d"
+          },
+          {
+            "default": null,
+            "description": "The radius of the first row, at least 0 (above 0 when logarithmic).",
+            "display_name": "Inner Radius",
+            "id": "inner_radius",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The radius after the last row, larger than the inner one.",
+            "display_name": "Outer Radius",
+            "id": "outer_radius",
+            "type": "core.float"
+          },
+          {
+            "default": {
+              "unit": "deg",
+              "value": 0.0
+            },
+            "description": "The angle of the first column.",
+            "display_name": "Start Angle",
+            "id": "start",
+            "type": "std.angle"
+          },
+          {
+            "default": {
+              "unit": "deg",
+              "value": 360.0
+            },
+            "description": "The angle all columns cover, up to a full turn; negative: the other way round.",
+            "display_name": "Sweep",
+            "id": "sweep",
+            "type": "std.angle"
+          },
+          {
+            "default": 720,
+            "description": "Columns along the angle.",
+            "display_name": "Width",
+            "id": "width",
+            "range": {
+              "max": 65536.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": 64,
+            "description": "Rows along the radius.",
+            "display_name": "Height",
+            "id": "height",
+            "range": {
+              "max": 65536.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Rows follow the logarithm of the radius: a change of scale becomes a shift.",
+            "display_name": "Logarithmic",
+            "id": "logarithmic",
+            "type": "core.bool"
+          },
+          {
+            "advanced": true,
+            "default": "polar",
+            "description": "Names the unrolled frame.",
+            "display_name": "New Frame",
+            "id": "to",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Into the unrolled frame: column 0 at the start angle, row 0 at the inner radius.",
+            "display_name": "Mapping",
+            "id": "mapping",
+            "type": "std.mapping"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Math",
         "description": "The magnitude of the value.",
         "display_name": "Absolute Value",
@@ -13592,6 +14750,1428 @@
             "display_name": "Result",
             "id": "result",
             "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "A + B, element by element.",
+        "display_name": "Add Matrices",
+        "id": "std.matrix.add",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The first matrix.",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "A matrix of the same size.",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The result, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "A = L · Lᵀ for a symmetric positive definite matrix (a covariance of full rank). Fails for any other matrix.",
+        "display_name": "Cholesky Decomposition",
+        "id": "std.matrix.cholesky",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Lower triangular, positive diagonal.",
+            "display_name": "L",
+            "id": "l",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The covariance of observations: one observation per row, one variable per column.",
+        "display_name": "Covariance Matrix",
+        "id": "std.matrix.covariance",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Rows are observations, columns are variables.",
+            "display_name": "Observations",
+            "id": "observations",
+            "type": "std.matrix"
+          },
+          {
+            "default": "sample",
+            "description": "Sample: divides by n − 1, for observations drawn from something larger. Population: divides by n, for all there is.",
+            "display_name": "Estimator",
+            "id": "estimator",
+            "type": "std.statistics.estimator"
+          },
+          {
+            "advanced": true,
+            "default": [],
+            "description": "One weight per row, not negative; empty: all equal. The sample estimator then divides by V1 − V2 / V1 (V1, V2: sums of the weights and of their squares).",
+            "display_name": "Weights",
+            "id": "weights",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Variables × variables.",
+            "display_name": "Covariance",
+            "id": "covariance",
+            "type": "std.matrix"
+          },
+          {
+            "description": "The covariance scaled to a unit diagonal; none when a variable does not vary.",
+            "display_name": "Correlation",
+            "id": "correlation",
+            "type": {
+              "args": [
+                "std.matrix"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "The mean of every variable.",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The determinant of a square matrix: the factor by which it scales areas (2 × 2) or volumes (3 × 3). A small value does not say the matrix is nearly singular; the condition number does.",
+        "display_name": "Determinant",
+        "id": "std.matrix.determinant",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The determinant.",
+            "display_name": "Determinant",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The given numbers on the diagonal, zeros elsewhere: a covariance of independent quantities, for example.",
+        "display_name": "Diagonal Matrix",
+        "id": "std.matrix.diagonal",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The diagonal (up to 4096).",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The diagonal matrix, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "Eigenvalues and orthonormal eigenvectors of a symmetric matrix such as a covariance, descending. The largest component of each vector is positive.",
+        "display_name": "Eigenvalues (Symmetric)",
+        "id": "std.matrix.eigen_symmetric",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Descending.",
+            "display_name": "Eigenvalues",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "In columns, in the same order.",
+            "display_name": "Eigenvectors",
+            "id": "vectors",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The eigenvalues of a square matrix, real and imaginary parts, by descending real part, then imaginary part.",
+        "display_name": "Eigenvalues (General)",
+        "id": "std.matrix.eigenvalues",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "One per eigenvalue.",
+            "display_name": "Real Parts",
+            "id": "real",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "0 for a real one.",
+            "display_name": "Imaginary Parts",
+            "id": "imaginary",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "One element, by row and column counted from 0.",
+        "display_name": "Matrix Element",
+        "id": "std.matrix.element",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "The row, from 0.",
+            "display_name": "Row",
+            "id": "row",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "The column, from 0.",
+            "display_name": "Column",
+            "id": "column",
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The element.",
+            "display_name": "Value",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The 3 × 3 matrix of a homography (or of an affine transform or a similarity) on column vectors (x, y, 1), with its frames.",
+        "display_name": "Transform to Matrix",
+        "id": "std.matrix.from_homography",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The transform.",
+            "display_name": "Transform",
+            "id": "transform",
+            "type": "std.homography"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "3 × 3, normalised as a homography is.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "description": "The frame it maps from.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "description": "The frame it maps to.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "Reads a two-dimensional f32 or f64 tensor as a matrix [rows, columns], sharing its memory.",
+        "display_name": "Tensor to Matrix",
+        "id": "std.matrix.from_tensor",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Shape [rows, columns].",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The same elements as a matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "A matrix from its elements, row after row.",
+        "display_name": "Matrix",
+        "id": "std.matrix.from_values",
+        "inputs": [
+          {
+            "default": null,
+            "description": "How many rows.",
+            "display_name": "Rows",
+            "id": "rows",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "How many columns.",
+            "display_name": "Columns",
+            "id": "columns",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Rows × columns numbers, row after row.",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The matrix, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "Ones on the diagonal, zeros elsewhere.",
+        "display_name": "Identity Matrix",
+        "id": "std.matrix.identity",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Rows and columns.",
+            "display_name": "Size",
+            "id": "size",
+            "range": {
+              "max": 4096.0,
+              "min": 1.0
+            },
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The identity, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The inverse of a square matrix. To solve A · X = B use Solve, which is faster and more accurate. Fails for a singular or ill-conditioned matrix.",
+        "display_name": "Inverse",
+        "id": "std.matrix.inverse",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "advanced": true,
+            "default": 1000000000000.0,
+            "description": "Refuse a matrix whose condition number is larger (ill-conditioned): about 16 minus its decimal logarithm digits of the result are right.",
+            "display_name": "Maximum Condition",
+            "id": "maximum_condition",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The inverse, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "X minimising |A · X − B| for an overdetermined system, through the singular value decomposition, optionally weighted.",
+        "display_name": "Least Squares",
+        "id": "std.matrix.least_squares",
+        "inputs": [
+          {
+            "default": null,
+            "description": "One equation per row, one unknown per column.",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "As many rows as A.",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.matrix"
+          },
+          {
+            "default": [],
+            "description": "One per equation, not negative; empty: equal.",
+            "display_name": "Weights",
+            "id": "weights",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Singular values below this share of the largest count as zero. 0: the size of the matrix times the rounding unit.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "range": {
+              "max": 1.0,
+              "min": 0.0
+            },
+            "type": "core.float"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Return the solution of least norm when the solution is not unique, instead of failing.",
+            "display_name": "Allow Rank Deficiency",
+            "id": "minimum_norm",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The solution.",
+            "display_name": "X",
+            "id": "x",
+            "type": "std.matrix"
+          },
+          {
+            "description": "B − A · X, not weighted.",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": "std.matrix"
+          },
+          {
+            "description": "Root mean square of all residuals (weighted).",
+            "display_name": "RMS Residual",
+            "id": "rms",
+            "type": "core.float"
+          },
+          {
+            "description": "The rank of A (weighted).",
+            "display_name": "Rank",
+            "id": "rank",
+            "type": "core.int"
+          },
+          {
+            "description": "Of A (weighted); none when rank-deficient.",
+            "display_name": "Condition Number",
+            "id": "condition",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The matrix product A · B: A has as many columns as B has rows.",
+        "display_name": "Multiply Matrices",
+        "id": "std.matrix.multiply",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The left factor.",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "The right factor.",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "A · B, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The product of a matrix and a column vector.",
+        "display_name": "Matrix × Vector",
+        "id": "std.matrix.multiply_vector",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "As many numbers as columns.",
+            "display_name": "Vector",
+            "id": "vector",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "One number per row.",
+            "display_name": "Result",
+            "id": "result",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The size of a matrix in the chosen norm.",
+        "display_name": "Matrix Norm",
+        "id": "std.matrix.norm",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "default": "frobenius",
+            "description": "Which norm.",
+            "display_name": "Norm",
+            "id": "norm",
+            "type": "std.matrix.norm_kind"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The norm.",
+            "display_name": "Norm",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "Consecutive rows and columns, sharing the memory of the matrix.",
+        "display_name": "Part of a Matrix",
+        "id": "std.matrix.part",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "default": 0,
+            "description": "From 0.",
+            "display_name": "First Row",
+            "id": "row",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "How many rows.",
+            "display_name": "Rows",
+            "id": "rows",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
+            "type": "core.int"
+          },
+          {
+            "default": 0,
+            "description": "From 0.",
+            "display_name": "First Column",
+            "id": "column",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "How many columns.",
+            "display_name": "Columns",
+            "id": "columns",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The part, a view.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The Moore–Penrose pseudoinverse. Defined for every matrix; singular values below the tolerance are left out and reported by the rank.",
+        "display_name": "Pseudoinverse",
+        "id": "std.matrix.pseudoinverse",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Singular values below this share of the largest count as zero. 0: the size of the matrix times the rounding unit.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "range": {
+              "max": 1.0,
+              "min": 0.0
+            },
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Columns × rows, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "description": "The singular values used.",
+            "display_name": "Rank",
+            "id": "rank",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "A = Q · R with orthonormal columns in Q and an upper triangular R whose diagonal is not negative.",
+        "display_name": "QR Decomposition",
+        "id": "std.matrix.qr",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Orthonormal columns.",
+            "display_name": "Q",
+            "id": "q",
+            "type": "std.matrix"
+          },
+          {
+            "description": "Upper triangular.",
+            "display_name": "R",
+            "id": "r",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "How many independent rows a matrix has, and how strongly it amplifies relative errors, from its singular values.",
+        "display_name": "Rank and Condition",
+        "id": "std.matrix.rank",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "advanced": true,
+            "default": 0.0,
+            "description": "Singular values below this share of the largest count as zero. 0: the size of the matrix times the rounding unit.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "range": {
+              "max": 1.0,
+              "min": 0.0
+            },
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Singular values that are not zero.",
+            "display_name": "Rank",
+            "id": "rank",
+            "type": "core.int"
+          },
+          {
+            "description": "Largest over smallest singular value; none for a rank-deficient matrix.",
+            "display_name": "Condition Number",
+            "id": "condition",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "The rank is the smaller of rows and columns.",
+            "display_name": "Full Rank",
+            "id": "full_rank",
+            "type": "core.bool"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "Every element multiplied by a number.",
+        "display_name": "Scale Matrix",
+        "id": "std.matrix.scale",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "The number.",
+            "display_name": "Factor",
+            "id": "factor",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The result, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "X with A · X = B for a square A (LU with pivoting). Fails when A is singular or ill-conditioned rather than returning numbers that mean nothing.",
+        "display_name": "Solve",
+        "id": "std.matrix.solve",
+        "inputs": [
+          {
+            "default": null,
+            "description": "Square.",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "As many rows as A; one column per right-hand side.",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.matrix"
+          },
+          {
+            "advanced": true,
+            "default": 1000000000000.0,
+            "description": "Refuse a matrix whose condition number is larger (ill-conditioned): about 16 minus its decimal logarithm digits of the result are right.",
+            "display_name": "Maximum Condition",
+            "id": "maximum_condition",
+            "range": {
+              "max": null,
+              "min": 1.0
+            },
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The solution.",
+            "display_name": "X",
+            "id": "x",
+            "type": "std.matrix"
+          },
+          {
+            "description": "Of A: relative errors of B are amplified by up to this much.",
+            "display_name": "Condition Number",
+            "id": "condition",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "A − B, element by element.",
+        "display_name": "Subtract Matrices",
+        "id": "std.matrix.subtract",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The first matrix.",
+            "display_name": "A",
+            "id": "a",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "A matrix of the same size.",
+            "display_name": "B",
+            "id": "b",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The result, f64.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "A = U · diag(S) · Vᵀ with S descending. The largest component of each row of Vᵀ is positive.",
+        "display_name": "Singular Value Decomposition",
+        "id": "std.matrix.svd",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Left singular vectors in columns.",
+            "display_name": "U",
+            "id": "u",
+            "type": "std.matrix"
+          },
+          {
+            "description": "Descending, not negative.",
+            "display_name": "S",
+            "id": "singular_values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "Right singular vectors in rows.",
+            "display_name": "Vᵀ",
+            "id": "vt",
+            "type": "std.matrix"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "Reads a 3 × 3 matrix as the homography between two named frames. Refuses a singular matrix.",
+        "display_name": "Matrix to Homography",
+        "id": "std.matrix.to_homography",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "default": null,
+            "description": "The frame it maps from.",
+            "display_name": "From",
+            "id": "from",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "The frame it maps to.",
+            "display_name": "To",
+            "id": "to",
+            "type": "core.string"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The homography.",
+            "display_name": "Homography",
+            "id": "transform",
+            "type": "std.homography"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The elements row after row, with the size (up to 100 000 elements).",
+        "display_name": "Matrix to List",
+        "id": "std.matrix.to_list",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "Row after row.",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "description": "How many rows.",
+            "display_name": "Rows",
+            "id": "rows",
+            "type": "core.int"
+          },
+          {
+            "description": "How many columns.",
+            "display_name": "Columns",
+            "id": "columns",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The elements as a contiguous tensor in the chosen memory order.",
+        "display_name": "Matrix to Tensor",
+        "id": "std.matrix.to_tensor",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          },
+          {
+            "default": "row_major",
+            "description": "The memory order of the result.",
+            "display_name": "Order",
+            "id": "order",
+            "type": "std.matrix.order"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "[rows, columns], or [columns, rows] in column-major order.",
+            "display_name": "Tensor",
+            "id": "tensor",
+            "type": "core.tensor"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "The sum of the diagonal of a square matrix.",
+        "display_name": "Trace",
+        "id": "std.matrix.trace",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The trace.",
+            "display_name": "Trace",
+            "id": "value",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Matrix",
+        "description": "Rows become columns. A view: no element is copied.",
+        "display_name": "Transpose",
+        "id": "std.matrix.transpose",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The matrix.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The transpose.",
+            "display_name": "Matrix",
+            "id": "matrix",
+            "type": "std.matrix"
           }
         ],
         "type_params": [],
@@ -16050,6 +18630,147 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Statistics",
+        "description": "The fields of a Residual Statistics.",
+        "display_name": "Residual Statistics Fields",
+        "id": "std.residual_statistics.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Residual Statistics",
+            "id": "value",
+            "type": "std.residual_statistics"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "How many pairs.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "description": "The mean difference: a systematic error.",
+            "display_name": "Bias",
+            "id": "bias",
+            "type": "core.float"
+          },
+          {
+            "description": "The sample deviation of the differences (n − 1), about the bias; none for one pair.",
+            "display_name": "Standard Deviation",
+            "id": "standard_deviation",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "Root mean square, bias included.",
+            "display_name": "RMS Error",
+            "id": "rms",
+            "type": "core.float"
+          },
+          {
+            "description": "The mean magnitude.",
+            "display_name": "Mean Absolute Error",
+            "id": "mean_absolute",
+            "type": "core.float"
+          },
+          {
+            "description": "The largest magnitude.",
+            "display_name": "Maximum Error",
+            "id": "maximum_absolute",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Statistics",
+        "description": "Builds a Residual Statistics from its fields.",
+        "display_name": "Make Residual Statistics",
+        "id": "std.residual_statistics.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "How many pairs.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "The mean difference: a systematic error.",
+            "display_name": "Bias",
+            "id": "bias",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The sample deviation of the differences (n − 1), about the bias; none for one pair.",
+            "display_name": "Standard Deviation",
+            "id": "standard_deviation",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "Root mean square, bias included.",
+            "display_name": "RMS Error",
+            "id": "rms",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The mean magnitude.",
+            "display_name": "Mean Absolute Error",
+            "id": "mean_absolute",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The largest magnitude.",
+            "display_name": "Maximum Error",
+            "id": "maximum_absolute",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Residual Statistics",
+            "id": "value",
+            "type": "std.residual_statistics"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Regions",
         "description": "A gray8 mask of the image: 255 where a pixel's centre is inside the region, 0 elsewhere. The region is placed through the fixture if one is given. Outputs the number of pixels and the visible fraction of the region.",
         "display_name": "Region Mask",
@@ -16846,6 +19567,531 @@
             "display_name": "Segment",
             "id": "value",
             "type": "std.segment2d"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Statistics",
+        "description": "The covariance and Pearson's correlation of two lists of equal length.",
+        "display_name": "Correlation",
+        "id": "std.statistics.correlation",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The first variable.",
+            "display_name": "X",
+            "id": "x",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "The second variable.",
+            "display_name": "Y",
+            "id": "y",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": "sample",
+            "description": "Sample: divides by n − 1, for observations drawn from something larger. Population: divides by n, for all there is.",
+            "display_name": "Estimator",
+            "id": "estimator",
+            "type": "std.statistics.estimator"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "By the chosen estimator.",
+            "display_name": "Covariance",
+            "id": "covariance",
+            "type": "core.float"
+          },
+          {
+            "description": "Between −1 and 1; none when one variable does not vary.",
+            "display_name": "Correlation",
+            "id": "correlation",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Statistics",
+        "description": "The fields of a Statistics.",
+        "display_name": "Statistics Fields",
+        "id": "std.statistics.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Statistics",
+            "id": "value",
+            "type": "std.statistics"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "How many values count.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "description": "Values left out as invalid.",
+            "display_name": "Skipped",
+            "id": "skipped",
+            "type": "core.int"
+          },
+          {
+            "description": "The sum (weighted).",
+            "display_name": "Sum",
+            "id": "sum",
+            "type": "core.float"
+          },
+          {
+            "description": "The mean (weighted).",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": "core.float"
+          },
+          {
+            "description": "The variance by the chosen estimator; none for the sample variance of one value.",
+            "display_name": "Variance",
+            "id": "variance",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "The square root of the variance.",
+            "display_name": "Standard Deviation",
+            "id": "standard_deviation",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "description": "What the sum of squares is divided by, for unit weights: n − 1 or n.",
+            "display_name": "Degrees of Freedom",
+            "id": "degrees_of_freedom",
+            "type": "core.float"
+          },
+          {
+            "description": "The least value.",
+            "display_name": "Minimum",
+            "id": "minimum",
+            "type": "core.float"
+          },
+          {
+            "description": "The greatest value.",
+            "display_name": "Maximum",
+            "id": "maximum",
+            "type": "core.float"
+          },
+          {
+            "description": "Half the values lie below.",
+            "display_name": "Median",
+            "id": "median",
+            "type": "core.float"
+          },
+          {
+            "description": "Median absolute deviation from the median, not scaled.",
+            "display_name": "MAD",
+            "id": "mad",
+            "type": "core.float"
+          },
+          {
+            "description": "1.4826 × MAD: the standard deviation if the data are normal, whatever the outliers.",
+            "display_name": "Robust Deviation",
+            "id": "robust_deviation",
+            "type": "core.float"
+          },
+          {
+            "description": "The root mean square (weighted), about zero.",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": "core.float"
+          },
+          {
+            "description": "The mean magnitude (weighted), about zero.",
+            "display_name": "Mean Absolute",
+            "id": "mean_absolute",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Statistics",
+        "description": "Builds a Statistics from its fields.",
+        "display_name": "Make Statistics",
+        "id": "std.statistics.make",
+        "inputs": [
+          {
+            "default": null,
+            "description": "How many values count.",
+            "display_name": "Count",
+            "id": "count",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "Values left out as invalid.",
+            "display_name": "Skipped",
+            "id": "skipped",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "The sum (weighted).",
+            "display_name": "Sum",
+            "id": "sum",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The mean (weighted).",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The variance by the chosen estimator; none for the sample variance of one value.",
+            "display_name": "Variance",
+            "id": "variance",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "The square root of the variance.",
+            "display_name": "Standard Deviation",
+            "id": "standard_deviation",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "default": null,
+            "description": "What the sum of squares is divided by, for unit weights: n − 1 or n.",
+            "display_name": "Degrees of Freedom",
+            "id": "degrees_of_freedom",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The least value.",
+            "display_name": "Minimum",
+            "id": "minimum",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The greatest value.",
+            "display_name": "Maximum",
+            "id": "maximum",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Half the values lie below.",
+            "display_name": "Median",
+            "id": "median",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "Median absolute deviation from the median, not scaled.",
+            "display_name": "MAD",
+            "id": "mad",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "1.4826 × MAD: the standard deviation if the data are normal, whatever the outliers.",
+            "display_name": "Robust Deviation",
+            "id": "robust_deviation",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The root mean square (weighted), about zero.",
+            "display_name": "RMS",
+            "id": "rms",
+            "type": "core.float"
+          },
+          {
+            "default": null,
+            "description": "The mean magnitude (weighted), about zero.",
+            "display_name": "Mean Absolute",
+            "id": "mean_absolute",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Statistics",
+            "id": "value",
+            "type": "std.statistics"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Statistics",
+        "description": "The values below which the given shares of the observations lie, interpolated linearly between neighbours (type 7).",
+        "display_name": "Quantiles",
+        "id": "std.statistics.quantiles",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The observations.",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": [
+              0.25,
+              0.5,
+              0.75
+            ],
+            "description": "Between 0 and 1; 0.5 is the median.",
+            "display_name": "Shares",
+            "id": "shares",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "One per share.",
+            "display_name": "Quantiles",
+            "id": "quantiles",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Statistics",
+        "description": "Compares values with references of the same length: bias, deviation, RMS, mean absolute and maximum error. The bias and the spread are kept apart.",
+        "display_name": "Residual Statistics",
+        "id": "std.statistics.residuals",
+        "inputs": [
+          {
+            "default": null,
+            "description": "What was found.",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": null,
+            "description": "What it should be.",
+            "display_name": "References",
+            "id": "references",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The comparison.",
+            "display_name": "Statistics",
+            "id": "statistics",
+            "type": "std.residual_statistics"
+          },
+          {
+            "description": "Value minus reference.",
+            "display_name": "Residuals",
+            "id": "residuals",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Statistics",
+        "description": "Count, mean, deviation, median, MAD, extremes, RMS and mean magnitude of a list of numbers, optionally weighted.",
+        "display_name": "Statistics",
+        "id": "std.statistics.summary",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The observations.",
+            "display_name": "Values",
+            "id": "values",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": "sample",
+            "description": "Sample: divides by n − 1, for observations drawn from something larger. Population: divides by n, for all there is.",
+            "display_name": "Estimator",
+            "id": "estimator",
+            "type": "std.statistics.estimator"
+          },
+          {
+            "advanced": true,
+            "default": [],
+            "description": "One per value, not negative; empty: equal. A weight of 0 leaves a value out of the mean and the deviation.",
+            "display_name": "Weights",
+            "id": "weights",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": false,
+            "description": "Leave out NaN and infinite values and count them, instead of failing.",
+            "display_name": "Skip Invalid",
+            "id": "skip_invalid",
+            "type": "core.bool"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "All the statistics.",
+            "display_name": "Statistics",
+            "id": "statistics",
+            "type": "std.statistics"
+          },
+          {
+            "description": "The (weighted) mean.",
+            "display_name": "Mean",
+            "id": "mean",
+            "type": "core.float"
+          },
+          {
+            "description": "None for the sample deviation of one value.",
+            "display_name": "Standard Deviation",
+            "id": "standard_deviation",
+            "type": {
+              "args": [
+                "core.float"
+              ],
+              "type": "core.optional"
+            }
           }
         ],
         "type_params": [],
@@ -22550,6 +25796,23 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "How positions of one frame become positions of another, there and back: a transform, a homography, a pixel size, a calibrated camera or a model of an extension. Knows its unit, the region it is valid for and the calibration it comes from.",
+      "display_name": "Mapping",
+      "id": "std.mapping",
+      "invariants": [],
+      "kind": "opaque",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
         "enumeration": true,
         "equatable": true,
         "hashable": true,
@@ -22594,6 +25857,108 @@
           "description": "Poses reach the score but too few edge points support them (Minimum Coverage).",
           "display_name": "Insufficient Evidence",
           "id": "insufficient_evidence"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "A matrix of finite numbers (f32 or f64), rows by columns. Not an image and not a general tensor: convert explicitly. Views (a transpose, a part) share their memory.",
+      "display_name": "Matrix",
+      "fields": [
+        {
+          "description": "The elements, a tensor of shape [rows, columns].",
+          "display_name": "Elements",
+          "id": "elements",
+          "type": "core.tensor"
+        }
+      ],
+      "id": "std.matrix",
+      "invariants": [
+        "Two dimensions, at least 1 × 1, at most 16 777 216 finite f32 or f64 elements."
+      ],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": true,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "frobenius",
+      "description": "Which size of a matrix is meant.",
+      "display_name": "Matrix Norm",
+      "id": "std.matrix.norm_kind",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "√ of the sum of squared elements.",
+          "display_name": "Frobenius",
+          "id": "frobenius"
+        },
+        {
+          "description": "The largest singular value.",
+          "display_name": "Spectral",
+          "id": "spectral"
+        },
+        {
+          "description": "The largest sum of magnitudes in a column.",
+          "display_name": "One",
+          "id": "one"
+        },
+        {
+          "description": "The largest sum of magnitudes in a row.",
+          "display_name": "Infinity",
+          "id": "infinity"
+        },
+        {
+          "description": "The largest magnitude of an element.",
+          "display_name": "Maximum",
+          "id": "maximum"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": true,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "row_major",
+      "description": "How a matrix lies in memory.",
+      "display_name": "Memory Order",
+      "id": "std.matrix.order",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "Row after row (C, NumPy).",
+          "display_name": "Row Major",
+          "id": "row_major"
+        },
+        {
+          "description": "Column after column (Fortran, MATLAB): the tensor has the transposed shape [columns, rows].",
+          "display_name": "Column Major",
+          "id": "column_major"
         }
       ]
     },
@@ -23453,6 +26818,83 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
+        "equatable": false,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": false
+      },
+      "description": "Where every pixel of a resampled image comes from, for source images of one size and placement.",
+      "display_name": "Remap Table",
+      "id": "std.remap_table",
+      "invariants": [],
+      "kind": "opaque",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "How values differ from their references: value minus reference.",
+      "display_name": "Residual Statistics",
+      "fields": [
+        {
+          "description": "How many pairs.",
+          "display_name": "Count",
+          "id": "count",
+          "type": "core.int"
+        },
+        {
+          "description": "The mean difference: a systematic error.",
+          "display_name": "Bias",
+          "id": "bias",
+          "type": "core.float"
+        },
+        {
+          "description": "The sample deviation of the differences (n − 1), about the bias; none for one pair.",
+          "display_name": "Standard Deviation",
+          "id": "standard_deviation",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "Root mean square, bias included.",
+          "display_name": "RMS Error",
+          "id": "rms",
+          "type": "core.float"
+        },
+        {
+          "description": "The mean magnitude.",
+          "display_name": "Mean Absolute Error",
+          "id": "mean_absolute",
+          "type": "core.float"
+        },
+        {
+          "description": "The largest magnitude.",
+          "display_name": "Maximum Error",
+          "id": "maximum_absolute",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.residual_statistics",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
         "enumeration": true,
         "equatable": true,
         "hashable": true,
@@ -23772,6 +27214,149 @@
       "kind": "opaque",
       "overlay": "drawn",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "Location and spread of a list of numbers. Median, MAD, minimum and maximum do not use weights.",
+      "display_name": "Statistics",
+      "fields": [
+        {
+          "description": "How many values count.",
+          "display_name": "Count",
+          "id": "count",
+          "type": "core.int"
+        },
+        {
+          "description": "Values left out as invalid.",
+          "display_name": "Skipped",
+          "id": "skipped",
+          "type": "core.int"
+        },
+        {
+          "description": "The sum (weighted).",
+          "display_name": "Sum",
+          "id": "sum",
+          "type": "core.float"
+        },
+        {
+          "description": "The mean (weighted).",
+          "display_name": "Mean",
+          "id": "mean",
+          "type": "core.float"
+        },
+        {
+          "description": "The variance by the chosen estimator; none for the sample variance of one value.",
+          "display_name": "Variance",
+          "id": "variance",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "The square root of the variance.",
+          "display_name": "Standard Deviation",
+          "id": "standard_deviation",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        {
+          "description": "What the sum of squares is divided by, for unit weights: n − 1 or n.",
+          "display_name": "Degrees of Freedom",
+          "id": "degrees_of_freedom",
+          "type": "core.float"
+        },
+        {
+          "description": "The least value.",
+          "display_name": "Minimum",
+          "id": "minimum",
+          "type": "core.float"
+        },
+        {
+          "description": "The greatest value.",
+          "display_name": "Maximum",
+          "id": "maximum",
+          "type": "core.float"
+        },
+        {
+          "description": "Half the values lie below.",
+          "display_name": "Median",
+          "id": "median",
+          "type": "core.float"
+        },
+        {
+          "description": "Median absolute deviation from the median, not scaled.",
+          "display_name": "MAD",
+          "id": "mad",
+          "type": "core.float"
+        },
+        {
+          "description": "1.4826 × MAD: the standard deviation if the data are normal, whatever the outliers.",
+          "display_name": "Robust Deviation",
+          "id": "robust_deviation",
+          "type": "core.float"
+        },
+        {
+          "description": "The root mean square (weighted), about zero.",
+          "display_name": "RMS",
+          "id": "rms",
+          "type": "core.float"
+        },
+        {
+          "description": "The mean magnitude (weighted), about zero.",
+          "display_name": "Mean Absolute",
+          "id": "mean_absolute",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.statistics",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": true,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "sample",
+      "description": "What a spread is divided by.",
+      "display_name": "Estimator",
+      "id": "std.statistics.estimator",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "n − 1: an unbiased variance estimate.",
+          "display_name": "Sample",
+          "id": "sample"
+        },
+        {
+          "description": "n: the variance of the values given.",
+          "display_name": "Population",
+          "id": "population"
+        }
+      ]
     },
     {
       "capabilities": {
