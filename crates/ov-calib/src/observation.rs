@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use ov_core::Literal;
 
+use crate::calibration::Setup;
 use crate::record::{Length, Points, literal_list, record};
 use crate::target::Target;
 
@@ -214,6 +215,46 @@ impl Observation {
         Ok(())
     }
 
+    /// Puts a feature where a person sees it: corrects one that was found,
+    /// adds one that was not.
+    pub fn place(
+        &mut self,
+        target: &Target,
+        id: i64,
+        at: [f64; 2],
+        reason: &str,
+    ) -> Result<(), String> {
+        if self.target != target.reference() {
+            return Err(format!(
+                "the view shows target {}, not {}",
+                self.target,
+                target.reference()
+            ));
+        }
+        if self.ids.contains(&id) {
+            return self.correct(id, at, reason);
+        }
+        let on_target = target
+            .position(id)
+            .ok_or_else(|| format!("the target has no feature {id}"))?;
+        if !at.iter().all(|v| v.is_finite()) {
+            return Err("the position is not finite".into());
+        }
+        if !self.detected {
+            self.detected = true;
+            self.status = "ok".into();
+            self.detector = "manual".into();
+        }
+        self.ids.push(id);
+        self.image_points.xy.push(at);
+        self.target_points.xy.push(on_target);
+        if !self.weights.is_empty() {
+            self.weights.push(1.0);
+        }
+        self.note(reason);
+        Ok(())
+    }
+
     /// Undoes a correction.
     pub fn restore(&mut self, id: i64) -> Result<(), String> {
         let c = self
@@ -241,6 +282,26 @@ impl Observation {
 }
 
 record! {
+    /// How something was computed, to do it again.
+    Recipe = "calib.recipe", "Method",
+        "A node with its settings: how views are detected or a calibration is estimated." {
+        node: String, "Node", "The node type; empty: not chosen.", Literal::String(String::new());
+        inputs: String, "Settings", "The inputs that differ from their defaults: JSON constants by input.", Literal::String(String::new());
+        files: String, "Files", "Inputs read from resource files: JSON paths by input.", Literal::String(String::new());
+    }
+}
+
+impl Recipe {
+    pub fn none() -> Self {
+        Self {
+            node: String::new(),
+            inputs: String::new(),
+            files: String::new(),
+        }
+    }
+}
+
+record! {
     /// The views one calibration is made from, and those that check it.
     ObservationSet = "calib.observation_set", "Observation Set",
         "The views of a target one calibration is computed from, and the views kept apart to validate it." {
@@ -248,7 +309,9 @@ record! {
         target: Target, "Target", "The target every view shows.";
         fitting: Vec<Observation>, "Fitting Views", "What an estimation uses.", literal_list();
         validation: Vec<Observation>, "Validation Views", "Never used by an estimation.", literal_list();
-        camera: String, "Camera", "The camera, its lens and settings, as text.", Literal::String(String::new());
+        detection: Recipe, "Detection", "How targets are looked for.", Literal::Map(Default::default());
+        estimation: Recipe, "Estimation", "How the calibration is computed.", Literal::Map(Default::default());
+        setup: Setup, "Set-up", "The camera and lens as they were set.", Literal::Map(Default::default());
         notes: String, "Notes", "Anything else.", Literal::String(String::new());
     }
 }

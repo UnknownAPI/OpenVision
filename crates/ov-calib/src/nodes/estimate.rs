@@ -8,7 +8,7 @@ use super::{NONE, Ports, add, degrees, files, get, node, put, refuse, text};
 use crate::calibration::{Calibration, Quality, Setup, Status};
 use crate::camera::{Camera, CameraModel, Pose3d};
 use crate::detect::frame_size;
-use crate::fit::{Estimate, validate};
+use crate::fit::{Estimate, Placement, Validation, validate};
 use crate::intrinsics::{CameraOptions, calibrate_camera};
 use crate::observation::Observation;
 use crate::planar::{
@@ -548,10 +548,24 @@ fn check(r: &mut Registrar) {
             CHECK,
             "Compares a calibration with views that were not used to compute it and records the \
              result in it. Refuses views it was computed from. It shows how well the calibration \
-             predicts this target, not how well the target is known.",
+             predicts this target, not how well the target is known. For a camera without a \
+             plane the pose of the target is found from each view, and the rest judges the lens \
+             model.",
         )
-        .takes::<Calibration>("calibration", "Calibration", "With a plane.")
+        .takes::<Calibration>("calibration", "Calibration", "Of a plane or a camera.")
         .takes::<Vec<Observation>>("views", "Validation Views", "Never used for fitting.")
+        .takes_or::<Placement>(
+            "placement",
+            "Target Placement",
+            "Whether the target was moved on the plane since the calibration.",
+            text("fixed"),
+        )
+        .takes_or::<Option<Length>>(
+            "disc_diameter",
+            "Disc Diameter",
+            "Of a circle target; see Calibrate Plane.",
+            NONE,
+        )
         .gives::<Calibration>(
             "calibration",
             "Calibration",
@@ -566,7 +580,11 @@ fn check(r: &mut Registrar) {
             let c: Calibration = get(ctx, "calibration")?;
             files::usable(&c)?;
             let views: Vec<Observation> = get(ctx, "views")?;
-            let e = validate(&c, &views)?;
+            let how = Validation {
+                placement: get(ctx, "placement")?,
+                disc: get(ctx, "disc_diameter")?,
+            };
+            let e = validate(&c, &views, &how, ctx.cancellation())?;
             let Some(q) = e.calibration.validation.clone() else {
                 return Err(NodeError::internal("no validation"));
             };

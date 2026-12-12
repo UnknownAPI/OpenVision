@@ -28,7 +28,7 @@ use crate::measure::{
     AngleResult, AreaResult, Contribution, Distribution, Evaluation, LengthResult, Propagation,
     ResultStatus,
 };
-use crate::observation::{Observation, ObservationSet};
+use crate::observation::{Observation, ObservationSet, Recipe};
 use crate::planar::{Handedness, KnownDistance, PlanarModel};
 use crate::record::{Part, wrong};
 use crate::target::{Target, TargetKind};
@@ -86,6 +86,7 @@ fn types(r: &mut Registrar) -> Result<(), RegistryError> {
         CameraModel::definition(),
         PlanarModel::definition(),
         Handedness::definition(),
+        crate::fit::Placement::definition(),
         Status::definition(),
         ResultStatus::definition(),
         Evaluation::definition(),
@@ -96,6 +97,7 @@ fn types(r: &mut Registrar) -> Result<(), RegistryError> {
         Outcome::definition(),
         Repeat::definition(),
         space::Keep::definition(),
+        Recipe::definition(),
         Quality::definition(),
         Residual::definition(),
         Decision::definition(),

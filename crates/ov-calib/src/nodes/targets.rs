@@ -506,15 +506,23 @@ fn observe(r: &mut Registrar) {
             ov_core::Literal::List(Vec::new()),
         )
         .takes_or::<String>("name", "Name", "For people.", text(""))
-        .takes_or::<String>("camera", "Camera", "The camera and its settings.", text(""))
+        .takes_or::<Option<crate::calibration::Setup>>(
+            "setup",
+            "Set-up",
+            "The camera and lens as they were set.",
+            super::NONE,
+        )
         .gives::<ObservationSet>("observations", "Observations", "The set."),
         |ctx| {
             let s = ObservationSet {
+                detection: crate::observation::Recipe::none(),
+                estimation: crate::observation::Recipe::none(),
                 name: get(ctx, "name")?,
                 target: get(ctx, "target")?,
                 fitting: get(ctx, "fitting")?,
                 validation: get(ctx, "validation")?,
-                camera: get(ctx, "camera")?,
+                setup: get::<Option<crate::calibration::Setup>>(ctx, "setup")?
+                    .unwrap_or_else(crate::calibration::Setup::unknown),
                 notes: String::new(),
             };
             s.check().map_err(bad_observation)?;

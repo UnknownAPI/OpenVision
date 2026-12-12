@@ -1302,7 +1302,7 @@ pub fn known_distances(
 mod tests {
     use super::*;
     use crate::camera::{CameraModel, rotation};
-    use crate::fit::validate;
+    use crate::fit::{Placement, Validation, validate};
     use crate::record::At;
     use crate::target::{Target, TargetKind};
 
@@ -1611,9 +1611,21 @@ mod tests {
     #[test]
     fn validation_uses_other_views_only() {
         let e = fit(&see(perspective, 0.1, 1), &with(PlanarModel::Projective)).unwrap();
-        let same = validate(&e.calibration, &[see(perspective, 0.1, 1)]).unwrap_err();
+        let same = validate(
+            &e.calibration,
+            &[see(perspective, 0.1, 1)],
+            &Validation::default(),
+            &CancellationToken::new(),
+        )
+        .unwrap_err();
         assert_eq!(same.code.as_deref(), Some("validation-not-independent"));
-        let v = validate(&e.calibration, &[see(perspective, 0.1, 2)]).unwrap();
+        let v = validate(
+            &e.calibration,
+            &[see(perspective, 0.1, 2)],
+            &Validation::default(),
+            &CancellationToken::new(),
+        )
+        .unwrap();
         assert_eq!(v.calibration.status, Status::Validated);
         let q = v.calibration.validation.as_ref().unwrap();
         // One coordinate has 0.1 px, a distance √2 of it; on the plane a
@@ -1623,9 +1635,42 @@ mod tests {
         assert!((0.010..0.022).contains(&mm), "{mm}");
         // A plane that has moved shows.
         let moved = |p: [f64; 2]| perspective([p[0] * 1.01, p[1]]);
-        let v = validate(&e.calibration, &[see(moved, 0.1, 3)]).unwrap();
+        let v = validate(
+            &e.calibration,
+            &[see(moved, 0.1, 3)],
+            &Validation::default(),
+            &CancellationToken::new(),
+        )
+        .unwrap();
         let q = v.calibration.validation.as_ref().unwrap();
         assert!(q.rms > 2.0 && !q.warnings.is_empty());
+        // The target put down elsewhere: only its shape is judged.
+        let elsewhere = |p: [f64; 2]| {
+            let (s, c) = 0.3f64.sin_cos();
+            perspective([6.0 + c * p[0] - s * p[1], -4.0 + s * p[0] + c * p[1]])
+        };
+        let mut view = see(elsewhere, 0.1, 4);
+        view.view = "elsewhere".into();
+        let how = |placement| Validation {
+            placement,
+            disc: None,
+        };
+        let check = |placement| {
+            validate(
+                &e.calibration,
+                &[view.clone()],
+                &how(placement),
+                &CancellationToken::new(),
+            )
+            .unwrap()
+            .calibration
+            .validation
+            .unwrap()
+        };
+        assert!(check(Placement::Fixed).rms > 20.0);
+        let q = check(Placement::Moved);
+        assert!((0.10..0.19).contains(&q.rms), "{}", q.rms);
+        assert_eq!(q.freedom, 2 * q.points - 3);
     }
 
     fn scale_options(separate: bool) -> ScaleOptions {

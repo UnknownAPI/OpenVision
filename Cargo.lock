@@ -2573,6 +2573,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ov-calib-studio"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "ov-calib",
+ "ov-core",
+ "ov-engine",
+ "ov-std",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "ov-cli"
 version = "0.1.0"
 dependencies = [

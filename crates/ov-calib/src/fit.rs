@@ -4,11 +4,11 @@
 //! used.
 
 use nalgebra::DMatrix;
-use ov_core::{NodeError, mapping::invert3, mapping::multiply3};
+use ov_core::{CancellationToken, NodeError, mapping::invert3, mapping::multiply3};
 
 use crate::calibration::{Calibration, Quality, Residual, Status, through};
 use crate::observation::{Correspondence, Observation};
-use crate::record::{At, Length};
+use crate::record::{At, Length, choice};
 use crate::solve::refuse;
 
 /// What an estimator gives: the calibration and every position it looked at.
@@ -387,10 +387,62 @@ pub(crate) fn positions(views: &[Observation]) -> Vec<(usize, Correspondence, &'
     out
 }
 
+choice! {
+    /// Where the target is in validation views.
+    Placement = "calib.placement", "Target Placement", "Where the target lies in views that validate a plane." {
+        Fixed = "fixed", "Not Moved", "It has not been moved since the calibration: positions are judged as they are.";
+        Moved = "moved", "Moved on the Plane", "It was put down elsewhere on the plane: where is found from the view itself, and only shape and size are judged.";
+    }
+}
+
+/// How a validation looks at its views.
+#[derive(Clone, Debug)]
+pub struct Validation {
+    pub placement: Placement,
+    /// The diameter of the discs of a circle target: their images' centres
+    /// are predicted.
+    pub disc: Option<Length>,
+}
+
+impl Default for Validation {
+    fn default() -> Self {
+        Self {
+            placement: Placement::Fixed,
+            disc: None,
+        }
+    }
+}
+
+/// The turn and shift, without a change of size, that bring `from` nearest
+/// to `to`: cosine, sine, x, y.
+fn rigid(from: &[[f64; 2]], to: &[[f64; 2]]) -> [f64; 4] {
+    let n = from.len() as f64;
+    let mean = |p: &[[f64; 2]]| [0, 1].map(|k| p.iter().map(|p| p[k]).sum::<f64>() / n);
+    let (a, b) = (mean(from), mean(to));
+    let (mut dot, mut cross) = (0.0, 0.0);
+    for (p, q) in from.iter().zip(to) {
+        let (p, q) = ([p[0] - a[0], p[1] - a[1]], [q[0] - b[0], q[1] - b[1]]);
+        dot += p[0] * q[0] + p[1] * q[1];
+        cross += p[0] * q[1] - p[1] * q[0];
+    }
+    let r = dot.hypot(cross).max(f64::MIN_POSITIVE);
+    let (c, s) = (dot / r, cross / r);
+    [c, s, b[0] - c * a[0] + s * a[1], b[1] - s * a[0] - c * a[1]]
+}
+
 /// Compares a calibration with positions that were not used to make it,
 /// and records the result in it. Refuses (`validation-not-independent`)
 /// views it was computed from.
-pub fn validate(calibration: &Calibration, views: &[Observation]) -> Result<Estimate, NodeError> {
+///
+/// With a plane the predictions are the calibration's. Without one (a
+/// camera alone) the target's pose is found from every view with the
+/// camera held fixed, and what remains judges the camera model.
+pub fn validate(
+    calibration: &Calibration,
+    views: &[Observation],
+    how: &Validation,
+    cancel: &CancellationToken,
+) -> Result<Estimate, NodeError> {
     let common = common(views)?;
     if let Some(v) = views
         .iter()
@@ -415,28 +467,19 @@ pub fn validate(calibration: &Calibration, views: &[Observation]) -> Result<Esti
         ))
         .with_code("incompatible-calibration"));
     }
-    let mapping = calibration.mapping()?.into_mapping();
-    // Target coordinates in units of the calibration's plane.
-    let ratio = common
-        .unit
-        .in_units_of(&calibration.unit)
-        .map_err(NodeError::invalid_input)?;
-    let mut seen = Vec::new();
-    for (v, mut c, reason) in positions(views) {
-        c.target = c.target.map(|t| t * ratio);
-        let predicted = mapping.0.unmap(c.target)?;
-        let inside = mapping.info().contains(c.image);
-        seen.push(Seen {
-            view: views[v].view.clone(),
-            at: c,
-            predicted,
-            on_plane: mapping.0.map(c.image).ok(),
-            reason: match (reason, inside) {
-                ("", false) => "outside-calibration",
-                (r, _) => r,
-            },
-        });
-    }
+    let radius = match &how.disc {
+        Some(d) => {
+            0.5 * d
+                .in_units_of(&common.unit)
+                .map_err(NodeError::invalid_input)?
+        }
+        None => 0.0,
+    };
+    let (seen, unknowns) = if calibration.homography.is_some() {
+        on_the_plane(calibration, views, how.placement, radius, &common)?
+    } else {
+        before_the_camera(calibration, views, how, radius, cancel)?
+    };
     let n = seen.iter().filter(|s| s.reason.is_empty()).count();
     if n == 0 {
         return Err(refuse(
@@ -448,7 +491,7 @@ pub fn validate(calibration: &Calibration, views: &[Observation]) -> Result<Esti
         &seen,
         &calibration.frame,
         &calibration.unit,
-        2 * n as i64,
+        2 * n as i64 - unknowns,
         None,
         None,
     );
@@ -460,6 +503,13 @@ pub fn validate(calibration: &Calibration, views: &[Observation]) -> Result<Esti
         quality.warnings.push(format!(
             "{outside} positions lie outside the valid region and were not judged"
         ));
+    }
+    if unknowns > 0 {
+        quality.warnings.push(
+            "where the target was is found from each view itself: a shift or a turn of the whole \
+             target would not be seen"
+                .into(),
+        );
     }
     if calibration.fit.rms > 0.0 && quality.rms > 2.0 * calibration.fit.rms {
         quality.warnings.push(format!(
@@ -474,6 +524,116 @@ pub fn validate(calibration: &Calibration, views: &[Observation]) -> Result<Esti
         calibration: calibration.sealed(),
         residuals,
     })
+}
+
+type Predicted = (Vec<Seen>, i64);
+
+/// Predictions of a calibrated plane, and how many unknowns were found from
+/// the views themselves.
+fn on_the_plane(
+    calibration: &Calibration,
+    views: &[Observation],
+    placement: Placement,
+    radius: f64,
+    common: &Common,
+) -> Result<Predicted, NodeError> {
+    let mapping = calibration.mapping()?.into_mapping();
+    // Target coordinates in units of the calibration's plane.
+    let ratio = common
+        .unit
+        .in_units_of(&calibration.unit)
+        .map_err(NodeError::invalid_input)?;
+    let radius = radius * ratio;
+    let mut all = positions(views);
+    for (_, c, _) in &mut all {
+        c.target = c.target.map(|t| t * ratio);
+    }
+    let mut unknowns = 0;
+    if placement == Placement::Moved {
+        for v in 0..views.len() {
+            let (mut from, mut to) = (Vec::new(), Vec::new());
+            for (_, c, _) in all
+                .iter()
+                .filter(|(i, c, r)| *i == v && r.is_empty() && mapping.info().contains(c.image))
+            {
+                from.push(c.target);
+                to.push(mapping.0.map(c.image)?);
+            }
+            if from.len() < 2 {
+                continue;
+            }
+            unknowns += 3;
+            let [c, s, x, y] = rigid(&from, &to);
+            for (_, p, _) in all.iter_mut().filter(|(i, _, _)| *i == v) {
+                let [u, w] = p.target;
+                p.target = [c * u - s * w + x, s * u + c * w + y];
+            }
+        }
+    }
+    let mut seen = Vec::new();
+    for (v, c, reason) in all {
+        let centre = || disc_centre(|p| mapping.0.unmap(p).ok(), c.target, radius);
+        let predicted = if radius > 0.0 { centre() } else { None };
+        let inside = mapping.info().contains(c.image);
+        seen.push(Seen {
+            view: views[v].view.clone(),
+            at: c,
+            predicted: match predicted {
+                Some(p) => p,
+                None => mapping.0.unmap(c.target)?,
+            },
+            on_plane: mapping.0.map(c.image).ok(),
+            reason: match (reason, inside) {
+                ("", false) => "outside-calibration",
+                (r, _) => r,
+            },
+        });
+    }
+    Ok((seen, unknowns))
+}
+
+/// Predictions of a camera for the pose each view itself gives.
+fn before_the_camera(
+    calibration: &Calibration,
+    views: &[Observation],
+    how: &Validation,
+    radius: f64,
+    cancel: &CancellationToken,
+) -> Result<Predicted, NodeError> {
+    let Some(camera) = &calibration.camera else {
+        return Err(refuse(
+            "invalid-calibration",
+            "the calibration has neither a plane nor a camera",
+        ));
+    };
+    let mut seen = Vec::new();
+    let mut unknowns = 0;
+    for (v, view) in views.iter().enumerate() {
+        if view.used().is_empty() {
+            continue;
+        }
+        let fits = crate::planar::target_pose(view, calibration, how.disc.as_ref(), cancel)
+            .map_err(|mut e| {
+                e.message = format!("view `{}`: {}", view.view, e.message);
+                e
+            })?;
+        let Some(pose) = fits.first() else { continue };
+        unknowns += 6;
+        for (i, c, reason) in positions(std::slice::from_ref(view)) {
+            debug_assert_eq!(i, 0);
+            let Some(predicted) = crate::planar::reproject(camera, pose, c.target, radius) else {
+                continue;
+            };
+            seen.push(Seen {
+                view: views[v].view.clone(),
+                at: c,
+                predicted,
+                on_plane: None,
+                reason,
+            });
+        }
+    }
+    Ok((seen, unknowns))
 }
 
 #[cfg(test)]

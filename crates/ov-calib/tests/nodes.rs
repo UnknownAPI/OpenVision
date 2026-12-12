@@ -630,6 +630,28 @@ fn a_camera_calibration_goes_to_space_and_back() {
     assert!((c.fx - 900.0).abs() < 2.0, "{c:?}");
     assert!((c.distortion[0] + 0.18).abs() < 0.01, "{c:?}");
     let camera = o["calibration"].clone();
+    // Other views judge the camera, each with its own pose.
+    let (other, _) = view("check", 0.3, -0.3, 0.4, 2.0);
+    let v = run(
+        &r,
+        "calib.calibration.validate",
+        &[
+            ("calibration", camera.clone()),
+            ("views", vec![other.clone()].to_value()),
+        ],
+    );
+    assert!(out::<f64>(&v, "rms") < 0.08, "{}", out::<f64>(&v, "rms"));
+    let mut wrong = Calibration::from_value(&camera).unwrap();
+    wrong.camera.as_mut().unwrap().distortion[0] = 0.0;
+    let v = run(
+        &r,
+        "calib.calibration.validate",
+        &[
+            ("calibration", wrong.sealed().to_value()),
+            ("views", vec![other].to_value()),
+        ],
+    );
+    assert!(out::<f64>(&v, "rms") > 0.5, "{}", out::<f64>(&v, "rms"));
     // It has no plane: there are no millimetres.
     assert_eq!(
         r.conversion(&Calibration::TYPE, &ov_core::MAPPING)
@@ -863,7 +885,9 @@ fn files_are_read_back_whole_and_refused_when_changed() {
         target: s1.target.clone(),
         fitting: vec![],
         validation: vec![],
-        camera: String::new(),
+        detection: ov_calib::observation::Recipe::none(),
+        estimation: ov_calib::observation::Recipe::none(),
+        setup: ov_calib::calibration::Setup::unknown(),
         notes: String::new(),
     };
     write(&set.to_value(), ObservationSet::TYPE, "views");
