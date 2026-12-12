@@ -225,7 +225,7 @@ pub enum ValueTest {
 
 /// Seconds since a fixed day, to compare dates of different zones; with
 /// `end`, a date alone stands for its last moment.
-fn moment(text: &str, end: bool) -> Option<f64> {
+pub(crate) fn moment(text: &str, end: bool) -> Option<f64> {
     if !valid_timestamp(text) {
         return None;
     }
@@ -620,7 +620,7 @@ pub struct Sort {
 
 /// A value to order by. What is missing comes last, in either direction.
 #[derive(Clone, Debug, PartialEq)]
-enum Key {
+pub(crate) enum Key {
     Number(f64),
     Text(String),
     Missing,
@@ -686,7 +686,7 @@ fn value_key(value: Option<&FieldValue>) -> Key {
     }
 }
 
-fn key(row: &Row, by: &str) -> Key {
+pub(crate) fn key(row: &Row, by: &str) -> Key {
     let text = |t: &Option<String>| t.clone().map_or(Key::Missing, Key::Text);
     match by {
         "id" => Key::Number(row.id.number().unwrap_or(0) as f64),
@@ -721,7 +721,7 @@ const SORTS: &[&str] = &[
     "score",
 ];
 
-fn check_key(by: &str, more: &[&str]) -> Result<()> {
+pub(crate) fn check_key(by: &str, more: &[&str]) -> Result<()> {
     if by.starts_with("field:") || SORTS.contains(&by) || more.contains(&by) {
         return Ok(());
     }
@@ -735,7 +735,7 @@ fn check_key(by: &str, more: &[&str]) -> Result<()> {
 }
 
 /// The groups a sample belongs to: one, or with `label` one per class.
-fn groups_of(row: &Row, by: &str) -> Vec<Option<String>> {
+pub(crate) fn groups_of(row: &Row, by: &str) -> Vec<Option<String>> {
     let one = |v: Option<String>| vec![v];
     match by {
         "class" => {

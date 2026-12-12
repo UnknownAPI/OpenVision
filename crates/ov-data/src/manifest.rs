@@ -155,6 +155,8 @@ pub struct SplitRecord {
     /// Samples per partition.
     #[cfg_attr(feature = "ts", ts(type = "Record<string, number>"))]
     pub counts: BTreeMap<String, u64>,
+    /// SHA-256 over every sample the split moved and its partition.
+    pub membership: String,
 }
 
 /// An import as it happened.

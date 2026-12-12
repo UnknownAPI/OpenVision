@@ -42,6 +42,12 @@ pub enum Selection {
     Found { query: Query },
 }
 
+impl From<&[SampleId]> for Selection {
+    fn from(samples: &[SampleId]) -> Self {
+        Selection::Samples(samples.to_vec())
+    }
+}
+
 impl From<&SampleId> for Selection {
     fn from(id: &SampleId) -> Self {
         Selection::Samples(vec![id.clone()])

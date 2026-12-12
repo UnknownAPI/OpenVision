@@ -6,23 +6,31 @@
 //! The command line, agents and the desktop use the same functions.
 
 mod check;
+mod duplicates;
 mod edit;
 mod export;
+mod features;
 mod files;
 mod formats;
 mod import;
 mod manifest;
+mod partition;
+mod quality;
 mod query;
 mod snapshot;
 mod store;
 mod version;
 
 pub use check::{CheckReport, CheckRequest, FindingCount, MAX_FINDINGS};
+pub use duplicates::{
+    DuplicateGroup, DuplicateReport, DuplicateRequest, LeakageReport, LeakageRequest, Nearness, Tie,
+};
 pub use edit::{
     AnnotationChange, ClassMigration, DataEdit, IMAGE_FRAME, LANDMARKS, MaskOperation,
     NewAnnotation, Selection,
 };
 pub use export::{EXPORT_FILE, ExportRequest, Exported};
+pub use features::{IMAGE_VALUES, ImageFeatures};
 pub use files::{FolderStore, Result, digest, now};
 pub use import::{
     Duplicate, Duplicates, FolderFiles, GroupRule, IMAGE_EXTENSIONS, ImportReport, ImportRequest,
@@ -31,6 +39,11 @@ pub use import::{
 pub use manifest::{
     Author, EntryKind, Header, ImportRecord, LockChange, MAIN_FILE, MainFile, Partition,
     PartitionRole, PartitionUse, Purpose, SavedView, SplitRecord, StorageChoice, VersionRecord,
+};
+pub use partition::{Share, SplitMethod, SplitReport, SplitRequest, UseReport};
+pub use quality::{
+    Association, AssociationReport, AssociationRequest, ClassCount, Distribution,
+    DistributionRequest, Predicted, QualityReport, Variable, VariableReport,
 };
 pub use query::{
     AnnotationFilter, AnnotationRow, Condition, GroupCount, MAX_PAGE, Page, PageRequest, Query,
