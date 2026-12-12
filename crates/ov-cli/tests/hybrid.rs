@@ -337,3 +337,78 @@ fn no_onnx_example_depends_on_the_diagnostic_level() {
     }
     assert!(compared >= 9, "{compared} workflows compared");
 }
+
+/// Annotation helped by a promptable ONNX model, as `examples/onnx-inference/
+/// segment_at_points.ovflow.json` uses one. `parts.pgm` is 128 × 96, grey 20
+/// with two squares of 32 × 32 at 230: the constructed model answers with
+/// every pixel as bright as the one pointed at.
+#[test]
+fn a_promptable_model_proposes_the_area_pointed_at() {
+    let dir = std::env::temp_dir().join(format!("ov-prompts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("pictures")).unwrap();
+    std::fs::copy(
+        repo("examples/onnx-inference/parts.pgm"),
+        dir.join("pictures/parts.pgm"),
+    )
+    .unwrap();
+    let dataset = dir.join("set");
+    let ov = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_ov"))
+            .args(["data", args[0]])
+            .arg(&dataset)
+            .args(&args[1..])
+            .args(["--by", "Ada", "--json"])
+            .output()
+            .unwrap();
+        let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(output.status.success(), "{args:?}: {answer:#}");
+        answer
+    };
+    let ask = |request: Value| {
+        let file = dir.join("request.json");
+        std::fs::write(&file, request.to_string()).unwrap();
+        ov(&["do", &format!("@{}", file.display())])
+    };
+    ov(&["create", "--name", "Parts"]);
+    ask(
+        serde_json::json!({"op": "edit", "edit": {"edit": "set_schema", "schema": {"version": 1, "classes": [
+        {"id": "part", "name": "Part", "role": "region", "types": ["std.mask"]}]}}}),
+    );
+    ov(&["import", dir.join("pictures").to_str().unwrap()]);
+    let workflow = repo("examples/onnx-inference/segment_at_points.ovflow.json");
+    let assist = |positive: Value, negative: Value| {
+        ask(serde_json::json!({
+            "op": "assist",
+            "workflow": {"path": workflow, "setup": {"inputs": {
+                "image": {"from": "image"}, "positive": {"from": "positive_points"},
+                "negative": {"from": "negative_points"}, "box": {"from": "box"}}}},
+            "request": {"sample": "s000001", "prompts": {"positive": positive, "negative": negative},
+                "rules": [{"output": "mask", "becomes": {"as": "annotations", "class": "part"}}]},
+        }))
+    };
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    let area = |answer: &Value| -> u64 {
+        assert_eq!(answer["problems"], serde_json::json!([]), "{answer:#}");
+        let found = answer["annotations"].as_array().unwrap();
+        assert_eq!(found.len(), 1);
+        let geometry: ov_core::data::Geometry =
+            serde_json::from_value(found[0]["geometry"].clone()).unwrap();
+        let mask = ov_core::data::Shapes::new(&registry)
+            .mask(&geometry, 128, 96)
+            .unwrap();
+        mask.area()
+    };
+    use serde_json::json;
+    assert_eq!(area(&assist(json!([[64.0, 48.0]]), json!([]))), 2 * 32 * 32);
+    // Everything else, without the margins the model saw.
+    assert_eq!(
+        area(&assist(json!([[5.0, 5.0]]), json!([]))),
+        128 * 96 - 2 * 32 * 32
+    );
+    // A point beside it that looks the same leaves nothing.
+    let nothing = assist(json!([[64.0, 48.0]]), json!([[10.0, 80.0]]));
+    assert_eq!(nothing["annotations"], json!([]));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -40,6 +40,7 @@ pub mod overlay;
 pub mod post;
 pub mod preprocess;
 pub mod presets;
+pub mod prompts;
 pub mod resource;
 pub mod segment;
 pub mod tasks;
@@ -697,6 +698,7 @@ impl Extension for AiExtension {
         r.register_struct_nodes(&spec, CATEGORY)?;
         resource::register(r);
         post::register(r);
+        prompts::register(r);
         tasks::register(r)?;
         segment::register(r)?;
         anomaly::register(r)?;

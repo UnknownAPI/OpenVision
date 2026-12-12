@@ -592,6 +592,85 @@ pub fn keypoint_heatmaps() -> Vec<u8> {
     )
 }
 
+/// A constructed promptable segmenter — **not trained**, and no Segment
+/// Anything model: a pixel belongs to the object when its grey value is
+/// nearer to that under a point labelled 1 than to any under a point
+/// labelled 0, and at most 0.15 away. Its interface is that of promptable
+/// models: `image` f32 `[1, 1, H, W]`, `point_coords` f32 `[1, N, 2]` (x, y;
+/// whole numbers are pixel centres), `point_labels` f32 `[1, N]` (others
+/// than 0 and 1 are ignored) → `masks` f32 `[1, 1, H, W]`, positive inside.
+pub fn point_segmenter() -> Vec<u8> {
+    let axes = |v: &[i64]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
+    let first = || vec![Attr::Ints("axes", vec![0]), Attr::Int("keepdims", 0)];
+    model(
+        "point_segmenter",
+        &[
+            node("Squeeze", &["image", "a01"], &["plane"], &[]),
+            // The value under each point: rows first.
+            node("Add", &["point_coords", "half"], &["corner"], &[]),
+            node("Floor", &["corner"], &["whole"], &[]),
+            node(
+                "Cast",
+                &["whole"],
+                &["xy"],
+                &[Attr::Int("to", dtype::INT64)],
+            ),
+            node("Gather", &["xy", "swap"], &["yx"], &[Attr::Int("axis", 2)]),
+            node("Squeeze", &["yx", "a0"], &["index"], &[]),
+            node("GatherND", &["plane", "index"], &["values"], &[]),
+            node("Unsqueeze", &["values", "a12"], &["spread"], &[]),
+            node("Sub", &["plane", "spread"], &["difference"], &[]),
+            node("Abs", &["difference"], &["distance"], &[]),
+            node("Neg", &["distance"], &["likeness"], &[]),
+            node("Squeeze", &["point_labels", "a0"], &["label"], &[]),
+            node("Unsqueeze", &["label", "a12"], &["labels"], &[]),
+            node("Equal", &["labels", "one"], &["is_object"], &[]),
+            node("Equal", &["labels", "zero"], &["is_background"], &[]),
+            node("Where", &["is_object", "likeness", "far"], &["object"], &[]),
+            node(
+                "Where",
+                &["is_background", "likeness", "limit"],
+                &["background"],
+                &[],
+            ),
+            node("ReduceMax", &["object"], &["most_object"], &first()),
+            node("ReduceMax", &["background"], &["most_background"], &first()),
+            node("Sub", &["most_object", "most_background"], &["logits"], &[]),
+            node("Unsqueeze", &["logits", "a01"], &["masks"], &[]),
+        ],
+        &[
+            value_info(
+                "image",
+                dtype::FLOAT,
+                &[D::N(1), D::N(1), D::Sym("height"), D::Sym("width")],
+            ),
+            value_info(
+                "point_coords",
+                dtype::FLOAT,
+                &[D::N(1), D::Sym("points"), D::N(2)],
+            ),
+            value_info("point_labels", dtype::FLOAT, &[D::N(1), D::Sym("points")]),
+        ],
+        &[value_info(
+            "masks",
+            dtype::FLOAT,
+            &[D::N(1), D::N(1), D::Sym("height"), D::Sym("width")],
+        )],
+        &[
+            initializer("a0", dtype::INT64, &[1], &axes(&[0])),
+            initializer("a01", dtype::INT64, &[2], &axes(&[0, 1])),
+            initializer("a12", dtype::INT64, &[2], &axes(&[1, 2])),
+            initializer("swap", dtype::INT64, &[2], &axes(&[1, 0])),
+            initializer("half", dtype::FLOAT, &[], &f32s(&[0.5])),
+            initializer("one", dtype::FLOAT, &[], &f32s(&[1.0])),
+            initializer("zero", dtype::FLOAT, &[], &f32s(&[0.0])),
+            initializer("far", dtype::FLOAT, &[], &f32s(&[-1000.0])),
+            initializer("limit", dtype::FLOAT, &[], &f32s(&[-0.15])),
+        ],
+        17,
+    )
+}
+
 /// The files of `examples/onnx-inference`, by name.
 pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
     let (external, bias) = affine_sum_external();
@@ -614,6 +693,7 @@ pub fn example_files() -> Vec<(&'static str, Vec<u8>)> {
         ("defect.pgm", parts(20, 230, Some((96, 16, 150)))),
         ("parts.pgm", parts_image()),
         ("keypoint_heatmaps.onnx", keypoint_heatmaps()),
+        ("point_segmenter.onnx", point_segmenter()),
         ("marks_tilted.pgm", marks(&[(3, 8), (11, 2)])),
         ("marks_level.pgm", marks(&[(2, 6), (10, 6)])),
         ("marks_one.pgm", marks(&[(3, 8)])),
