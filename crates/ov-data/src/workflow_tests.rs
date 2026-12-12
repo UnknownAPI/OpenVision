@@ -542,3 +542,22 @@ fn a_workflow_finds_the_motion_and_says_where_it_cannot() {
     let p = sample.annotations[0].provenance.as_ref().unwrap();
     assert_eq!(p.resources[0].name, "Tracker");
 }
+
+#[test]
+fn a_thumbnail_is_small_and_kept() {
+    let root = folder("thumbnail");
+    let mut d = create(&root);
+    let ids = add_pictures(&mut d, &[&[(60, 0, 60)]]);
+    let draft = d.draft();
+    let image = draft.get(&ids[0]).unwrap().images[0].clone();
+    let bytes = draft.reader().thumbnail(&image, 60).unwrap();
+    let small = image::load_from_memory(&bytes).unwrap().to_luma8();
+    assert_eq!((small.width(), small.height()), (64, 48));
+    assert_eq!(
+        (small.get_pixel(10, 10)[0], small.get_pixel(50, 10)[0]),
+        (10, 200)
+    );
+    // The second time nothing is decoded.
+    std::fs::remove_file(draft.reader().image_file(&image).unwrap()).unwrap();
+    assert_eq!(draft.reader().thumbnail(&image, 64).unwrap(), bytes);
+}

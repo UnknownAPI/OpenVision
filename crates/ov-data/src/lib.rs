@@ -5,10 +5,12 @@
 //! exported or evaluated is a [`Snapshot`] of the draft or of a version.
 //! The command line, agents and the desktop use the same functions.
 
+mod agreement;
 mod check;
 mod convert;
 mod duplicates;
 mod edit;
+mod explore;
 mod export;
 mod features;
 mod files;
@@ -24,6 +26,10 @@ mod snapshot;
 mod store;
 mod version;
 
+pub use agreement::{
+    AgreementReport, AgreementRequest, Annotator, Disagreement, LabelAgreement, ObjectAgreement,
+    landmarks_of, overlap,
+};
 pub use check::{CheckReport, CheckRequest, FindingCount, MAX_FINDINGS};
 pub use convert::{ConversionProblem, Converted, OutputRule, PixelMeaning, Target};
 pub use duplicates::{
@@ -32,6 +38,10 @@ pub use duplicates::{
 pub use edit::{
     AnnotationChange, ClassMigration, DataEdit, IMAGE_FRAME, LANDMARKS, MaskOperation,
     NewAnnotation, Selection,
+};
+pub use explore::{
+    Distant, Doubtful, ExploreReport, ExploreRequest, MAX_EXPLORED, MapPoint, VectorDistance,
+    VectorSource, Vectors,
 };
 pub use export::{EXPORT_FILE, ExportRequest, Exported};
 pub use features::{IMAGE_VALUES, ImageFeatures};

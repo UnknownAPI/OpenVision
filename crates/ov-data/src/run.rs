@@ -21,7 +21,7 @@ use ov_engine::{
 use serde::{Deserialize, Serialize};
 
 use crate::edit::IMAGE_FRAME;
-use crate::files::{Result, digest, error, read};
+use crate::files::{Result, digest, error, read, replace};
 use crate::import::decode_image;
 use crate::snapshot::{Reader, Watch};
 
@@ -693,4 +693,54 @@ fn usual_input(workflow: &Workflow, setup: &WorkflowSetup) -> Result<InterfaceId
         "missing-input",
         "say which workflow input gets the image of a sample",
     )
+}
+
+/// The longest side of the largest thumbnail.
+const MAX_THUMBNAIL: u32 = 1024;
+
+impl Reader {
+    /// A small PNG of an image whose longer side has at most `side` pixels,
+    /// kept in the dataset's cache.
+    pub fn thumbnail(&self, image: &ImageRef, side: u32) -> Result<Vec<u8>> {
+        let side = side.clamp(16, MAX_THUMBNAIL).next_power_of_two();
+        let file = self
+            .root()
+            .join("cache")
+            .join("thumbnails")
+            .join(side.to_string())
+            .join(image.sha256.get(..2).unwrap_or("xx"))
+            .join(format!("{}.png", image.sha256));
+        if let Ok(bytes) = read(&file) {
+            return Ok(bytes);
+        }
+        let place = self.image_file(image)?;
+        let unreadable = |e: image::ImageError| {
+            DataError::new(
+                "unsupported-image",
+                format!("`{}`: {e}", place.to_string_lossy()),
+            )
+        };
+        let decoded = image::load_from_memory(&read(&place)?).map_err(unreadable)?;
+        let small = if decoded.width().max(decoded.height()) > side {
+            decoded.thumbnail(side, side)
+        } else {
+            decoded
+        };
+        // 16 bits per channel are of no use in a thumbnail.
+        let small = match small {
+            image::DynamicImage::ImageLuma8(_) | image::DynamicImage::ImageRgba8(_) => small,
+            image::DynamicImage::ImageLuma16(b) => {
+                image::DynamicImage::ImageLuma8(image::DynamicImage::ImageLuma16(b).to_luma8())
+            }
+            other => image::DynamicImage::ImageRgb8(other.to_rgb8()),
+        };
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        small
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .map_err(unreadable)?;
+        let bytes = bytes.into_inner();
+        // A folder that cannot be written still can be looked at.
+        let _ = replace(&file, &bytes);
+        Ok(bytes)
+    }
 }
