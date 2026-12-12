@@ -125,7 +125,8 @@ Crate licences are listed in [development.md](development.md).
 
 The manifest enables only `calib3d`, `fs`, `intrinsics`, `quirc`, `thread`
 on top of OpenCV's core modules (no DNN, G-API, GUI, image codecs or video
-I/O libraries); the crate is built with the `imgproc` module only, and each
+I/O libraries); the crate is built with `imgproc`, `calib3d`,
+`features2d`, `flann`, `objdetect`, `photo` and `video`, and each
 new node family adds the module it needs (feature of the `opencv` crate and,
 where necessary, of the port). **contrib** (`opencv_contrib`: ximgproc,
 xfeatures2d …) is not built: its modules have mixed licences and some

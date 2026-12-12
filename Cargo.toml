@@ -11,6 +11,8 @@ members = [
     "crates/ov-opencv",
     "crates/ov-codes",
     "crates/ov-ai",
+    "crates/ov-calib",
+    "crates/ov-calib-studio",
     "crates/ov-onnx",
     "examples/extensions/ov-ext-example",
     "apps/desktop/src-tauri",
@@ -29,6 +31,8 @@ default-members = [
     "crates/ov-opencv",
     "crates/ov-codes",
     "crates/ov-ai",
+    "crates/ov-calib",
+    "crates/ov-calib-studio",
     "crates/ov-onnx",
     "examples/extensions/ov-ext-example",
 ]
@@ -43,6 +47,8 @@ rust-version = "1.85"
 ov-core = { path = "crates/ov-core" }
 ov-expr = { path = "crates/ov-expr" }
 ov-ai = { path = "crates/ov-ai" }
+ov-calib = { path = "crates/ov-calib" }
+ov-calib-studio = { path = "crates/ov-calib-studio" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-engine = { path = "crates/ov-engine" }
 ov-std = { path = "crates/ov-std" }
@@ -51,10 +57,13 @@ ov-ext-example = { path = "examples/extensions/ov-ext-example" }
 ov-opencv = { path = "crates/ov-opencv" }
 ov-codes = { path = "crates/ov-codes" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# Numbers are read back exactly as written: checksums of calibrations and
+# literals of workflows depend on it.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 ts-rs = { version = "12", features = ["no-serde-warnings"] }
 clap = { version = "4", features = ["derive"] }
+nalgebra = { version = "0.33", default-features = false, features = ["std"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "pnm"] }
 
 [workspace.lints.rust]
@@ -63,3 +72,10 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
+
+# Numerical estimation and image scans: without optimisation their tests
+# take minutes. Debug assertions and overflow checks stay on.
+[profile.dev.package.nalgebra]
+opt-level = 2
+[profile.dev.package.ov-calib]
+opt-level = 2

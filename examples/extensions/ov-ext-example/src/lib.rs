@@ -5,6 +5,7 @@
 //! here; the host application merely loads the extension into its registry.
 
 pub mod annulus;
+pub mod calibration;
 pub mod check;
 pub mod component_result;
 pub mod contrast;
@@ -19,6 +20,7 @@ pub mod shift;
 pub mod tolerance_file;
 
 pub use annulus::ExampleSpatialExtension;
+pub use calibration::ExampleCalibrationExtension;
 pub use journal::Journal;
 
 use ov_core::{

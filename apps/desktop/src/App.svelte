@@ -7,6 +7,7 @@
   import Inspector from '$lib/panels/Inspector.svelte';
   import NodeLibrary from '$lib/panels/NodeLibrary.svelte';
   import StatusBar from '$lib/panels/StatusBar.svelte';
+  import CalibrationStudio from '$lib/studio/CalibrationStudio.svelte';
   import Toolbar from '$lib/panels/Toolbar.svelte';
   import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -31,6 +32,8 @@
   }
 
   function keydown(event: KeyboardEvent) {
+    // The studio has its own shortcuts; none may change the graph behind it.
+    if (model.studio.open) return;
     if (event.key === 'F5') {
       event.preventDefault();
       // Ctrl+F5 debugs; with Shift it pauses before the first node.
@@ -118,6 +121,9 @@
       <button title="Dismiss" aria-label="Dismiss notice" onclick={() => (model.notice = null)}><X class="size-3.5" /></button>
     </div>
   {/if}
+  {#if model.studio.open}
+    <CalibrationStudio {model} />
+  {:else}
   <Resizable.PaneGroup direction="horizontal" class="min-h-0 flex-1">
     <Resizable.Pane defaultSize={17} minSize={10}>
       <Resizable.PaneGroup direction="vertical">
@@ -150,5 +156,6 @@
       </Resizable.PaneGroup>
     </Resizable.Pane>
   </Resizable.PaneGroup>
+  {/if}
   <StatusBar {model} />
 </div>

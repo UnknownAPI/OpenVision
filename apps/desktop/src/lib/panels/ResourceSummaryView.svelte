@@ -13,7 +13,7 @@
 <div class="flex flex-col gap-2" data-testid={testid}>
   <div class="flex flex-wrap gap-x-3">
     {#if summary.name}<span class="font-semibold" data-testid="{testid}-name">{summary.name}</span>{/if}
-    {#if summary.checksum}<span class="font-mono text-muted-foreground" title="Checksum of the content, verified when read" data-testid="{testid}-checksum">{summary.checksum}</span>{/if}
+    {#if summary.checksum}<span class="font-mono break-all text-muted-foreground" title="Checksum of the content, verified when read" data-testid="{testid}-checksum">{summary.checksum}</span>{/if}
   </div>
   {#if details.length > 0}
     <table class="w-full border-collapse">

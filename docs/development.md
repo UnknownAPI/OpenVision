@@ -62,11 +62,14 @@ crates/ov-expr              expression language: parse, type-check, evaluate
 crates/ov-engine            workflow, compile, execute, testing, bench
 crates/ov-std               standard node library (an extension)
 crates/ov-session           editing session for frontends
+crates/ov-calib             calibration and physical measurement (an extension)
+crates/ov-calib-studio      the calibration studio as a headless service
 crates/ov-cli               `ov` binary
 apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelte)
 examples/extensions         example extensions (SDK only)
 examples/foreground-ratio   demo workflow, test suite and image
 examples/dimensional-inspection   demo of structures, enums, variables, expressions and extension types
+examples/calibration        seven calibration demonstrations, simulated pictures and OpenCV's sample photographs
 examples/fixtured-inspection     demo of fixtures, part-frame ROIs, calibration and tolerances (images from make_images.py)
 docs/                       documentation and ADRs
 ```
@@ -85,16 +88,24 @@ files opt out with a crate-level `allow`).
 | serde_json | core (agent tool arguments, re-exported), engine, cli, mcp | workflow/test files, reports, agent tool JSON | MIT OR Apache-2.0 |
 | thiserror | core, expr, engine | error types | MIT OR Apache-2.0 |
 | image (png, jpeg, bmp, pnm) | std | decoding image files | MIT OR Apache-2.0 |
+| nalgebra 0.33 (no default features, `std`) | std, calib | dense linear algebra: decompositions, solvers, least squares (ADR 0062). 0.33 is the last line for Rust 1.85 | Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
 | ts-rs (optional `ts` feature) | core, expr, engine, session | generates TypeScript types | MIT |
 | tauri, tauri-build | desktop | application shell | Apache-2.0 OR MIT |
 | tauri-plugin-dialog | desktop | native open/save/confirm dialogs | Apache-2.0 OR MIT |
 | rmcp 3.12 (`server`, `transport-io`; `client`, `transport-child-process` in tests and examples) | mcp | the official Rust MCP SDK (modelcontextprotocol/rust-sdk); protocol versions to 2026-07-28 | Apache-2.0 |
 | tokio (`rt-multi-thread`, `macros`, `io-std`, `sync`; `process`, `time` in tests) | mcp | async runtime that rmcp needs | MIT |
-| opencv 0.102 (optional, `native` feature; only `imgproc`) | opencv | Rust bindings to OpenCV, generated with libclang at build time | MIT |
+| opencv 0.102 (optional, `native` feature) | opencv | Rust bindings to OpenCV, generated with libclang at build time | MIT |
 | rxing 0.9.4 (features qrcode, datamatrix, oned, decoders, encoders, multi_barcode_readers, encoding_rs) | codes | decoding QR, Data Matrix and 1D codes (ADR 0044) | Apache-2.0 |
 | ort =2.0.0-rc.15 (optional, `runtime` feature of ov-onnx; features `std`, `load-dynamic`, `api-24`, `half`; no default features, so nothing is downloaded) | onnx | Rust bindings to ONNX Runtime, loading the library at run time (ADR 0048); brings ort-sys (MIT OR Apache-2.0), libloading 0.9 (ISC), smallvec (MIT OR Apache-2.0), zerocopy (BSD-2-Clause OR Apache-2.0 OR MIT) | MIT OR Apache-2.0 |
 | half 2.1 (optional, with ort) | onnx | f16 and bf16 elements passed to and from ONNX Runtime | MIT OR Apache-2.0 |
+
+Data from other projects in this repository:
+
+| What | Where | Licence |
+| --- | --- | --- |
+| ArUco marker dictionaries of OpenCV | `crates/ov-calib/src/dictionaries.rs` | Apache-2.0 |
+| thirteen chessboard photographs of OpenCV's samples (`left*.jpg`) | `examples/calibration/opencv-left`, with licence and attribution | Apache-2.0 |
 
 `ov-mcp` brings 55 crates that the CLI does not use, all under MIT,
 Apache-2.0, `MIT OR Apache-2.0`, `Unlicense OR MIT`, `Zlib OR Apache-2.0 OR

@@ -1,0 +1,309 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "decisions.ovflow.json",
+  "cases": [
+    {
+      "name": "clearly inside: every rule accepts",
+      "expect": {
+        "value": {
+          "approx": {
+            "value": 10,
+            "tolerance": 1e-9
+          }
+        },
+        "uncertainty": {
+          "approx": {
+            "value": 0.02,
+            "tolerance": 1e-9
+          }
+        },
+        "simple": {
+          "equals": "pass"
+        },
+        "guarded": {
+          "equals": "pass"
+        },
+        "lenient": {
+          "equals": "pass"
+        },
+        "interval": {
+          "equals": "pass"
+        },
+        "route": {
+          "equals": "ship"
+        }
+      }
+    },
+    {
+      "name": "clearly outside: every rule rejects",
+      "inputs": {
+        "length": {
+          "unit": "mm",
+          "value": 10.3
+        }
+      },
+      "expect": {
+        "value": {
+          "approx": {
+            "value": 10.3,
+            "tolerance": 1e-9
+          }
+        },
+        "simple": {
+          "equals": "fail"
+        },
+        "guarded": {
+          "equals": "fail"
+        },
+        "lenient": {
+          "equals": "fail"
+        },
+        "interval": {
+          "equals": "fail"
+        },
+        "route": {
+          "equals": "scrap"
+        }
+      }
+    },
+    {
+      "name": "just inside the upper limit, 0.02 from it with U = 0.04",
+      "inputs": {
+        "length": {
+          "unit": "mm",
+          "value": 10.08
+        }
+      },
+      "expect": {
+        "simple": {
+          "equals": "pass"
+        },
+        "guarded": {
+          "equals": "fail"
+        },
+        "lenient": {
+          "equals": "pass"
+        },
+        "interval": {
+          "equals": "indeterminate"
+        },
+        "route": {
+          "equals": "manual_review"
+        }
+      }
+    },
+    {
+      "name": "just inside the lower limit",
+      "inputs": {
+        "length": {
+          "unit": "mm",
+          "value": 9.92
+        }
+      },
+      "expect": {
+        "simple": {
+          "equals": "pass"
+        },
+        "guarded": {
+          "equals": "fail"
+        },
+        "lenient": {
+          "equals": "pass"
+        },
+        "interval": {
+          "equals": "indeterminate"
+        },
+        "route": {
+          "equals": "manual_review"
+        }
+      }
+    },
+    {
+      "name": "just outside the upper limit",
+      "inputs": {
+        "length": {
+          "unit": "mm",
+          "value": 10.12
+        }
+      },
+      "expect": {
+        "simple": {
+          "equals": "fail"
+        },
+        "guarded": {
+          "equals": "fail"
+        },
+        "lenient": {
+          "equals": "pass"
+        },
+        "interval": {
+          "equals": "indeterminate"
+        },
+        "route": {
+          "equals": "manual_review"
+        }
+      }
+    },
+    {
+      "name": "just outside the lower limit",
+      "inputs": {
+        "length": {
+          "unit": "mm",
+          "value": 9.88
+        }
+      },
+      "expect": {
+        "simple": {
+          "equals": "fail"
+        },
+        "guarded": {
+          "equals": "fail"
+        },
+        "lenient": {
+          "equals": "pass"
+        },
+        "interval": {
+          "equals": "indeterminate"
+        },
+        "route": {
+          "equals": "manual_review"
+        }
+      }
+    },
+    {
+      "name": "an uncertainty wider than the tolerance: nothing can be shown to conform",
+      "inputs": {
+        "sigma": 2
+      },
+      "expect": {
+        "uncertainty": {
+          "approx": {
+            "value": 0.14142135623730953,
+            "tolerance": 1e-9
+          }
+        },
+        "simple": {
+          "equals": "pass"
+        },
+        "guarded": {
+          "equals": "fail"
+        },
+        "lenient": {
+          "equals": "pass"
+        },
+        "interval": {
+          "equals": "indeterminate"
+        },
+        "route": {
+          "equals": "manual_review"
+        }
+      }
+    },
+    {
+      "name": "an unknown uncertainty is not zero",
+      "inputs": {
+        "sigma": null
+      },
+      "expect": {
+        "uncertainty": {
+          "equals": -1
+        },
+        "simple": {
+          "equals": "pass"
+        },
+        "guarded": {
+          "equals": "indeterminate"
+        },
+        "lenient": {
+          "equals": "indeterminate"
+        },
+        "interval": {
+          "equals": "indeterminate"
+        },
+        "route": {
+          "equals": "manual_review"
+        }
+      }
+    },
+    {
+      "name": "an application may say that the value alone decides then",
+      "inputs": {
+        "sigma": null,
+        "without_uncertainty": "simple"
+      },
+      "expect": {
+        "simple": {
+          "equals": "pass"
+        },
+        "guarded": {
+          "equals": "pass"
+        },
+        "lenient": {
+          "equals": "pass"
+        },
+        "interval": {
+          "equals": "pass"
+        },
+        "route": {
+          "equals": "ship"
+        }
+      }
+    },
+    {
+      "name": "a feature that was not found is no measurement of zero",
+      "inputs": {
+        "seen": false
+      },
+      "expect": {
+        "value": {
+          "equals": -1
+        },
+        "simple": {
+          "equals": "invalid"
+        },
+        "guarded": {
+          "equals": "invalid"
+        },
+        "lenient": {
+          "equals": "invalid"
+        },
+        "interval": {
+          "equals": "invalid"
+        },
+        "route": {
+          "equals": "repeat_measurement"
+        }
+      }
+    },
+    {
+      "name": "a position outside the region the scale is stated for",
+      "inputs": {
+        "length": {
+          "unit": "mm",
+          "value": 40
+        }
+      },
+      "expect": {
+        "value": {
+          "equals": -1
+        },
+        "simple": {
+          "equals": "invalid"
+        },
+        "guarded": {
+          "equals": "invalid"
+        },
+        "lenient": {
+          "equals": "invalid"
+        },
+        "interval": {
+          "equals": "invalid"
+        },
+        "route": {
+          "equals": "repeat_measurement"
+        }
+      }
+    }
+  ]
+}

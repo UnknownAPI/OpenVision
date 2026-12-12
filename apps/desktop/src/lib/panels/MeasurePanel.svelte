@@ -17,9 +17,13 @@
   let { tool }: { tool: MeasureTool } = $props();
 
   const calibration = $derived(tool.calibration);
+  const mappings = $derived(calibration?.mappings ?? []);
+  const chosen = $derived(mappings.find((m) => m.node === tool.through?.node && m.port === tool.through?.port) ?? null);
   const status = $derived(
     calibration === null
       ? '…'
+      : chosen
+        ? `measured on ${chosen.to} through ${chosen.calibration || chosen.node} (${chosen.model}, ${chosen.unit})`
       : calibration.status === 'calibrated' && calibration.calibration
         ? `calibrated (${calibration.calibration.id || 'unnamed'} v${calibration.calibration.version}, ${calibration.calibration.unit} in frame ${calibration.frame})`
         : `pixels only: ${calibration.problem?.message ?? 'no calibration'}`,
@@ -34,7 +38,23 @@
       <option value="circle">Circle</option>
       <option value="rectangle">Rectangle</option>
       <option value="polygon">Polygon (Enter ends)</option>
+      <option value="polyline">Path (Enter ends)</option>
+      <option value="angle">Angle (arm, corner, arm)</option>
     </select>
+    {#if mappings.length > 0}
+      <select
+        class="ov-select min-w-24 max-w-40"
+        aria-label="Calibration to measure through"
+        data-testid="measure-through"
+        value={mappings.findIndex((m) => m === chosen)}
+        onchange={(e) => tool.setThrough(mappings[Number(e.currentTarget.value)] ?? null)}
+      >
+        <option value={-1}>image's own scale</option>
+        {#each mappings as m, i (`${m.node}.${m.port}`)}
+          <option value={i} disabled={m.problem !== null} title={m.problem?.message}>{m.calibration || m.node}{m.problem ? ' (does not fit)' : ''}</option>
+        {/each}
+      </select>
+    {/if}
     <select
       class="ov-select min-w-16 max-w-32"
       aria-label="Measurement unit"

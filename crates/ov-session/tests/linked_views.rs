@@ -360,3 +360,103 @@ fn measurements_are_physical_only_where_calibration_and_mapping_allow() {
         "measure-too-few-points"
     );
 }
+
+/// A plane seen at an angle: 100 px per unit at the origin, and a
+/// perspective term along x. The unit is a millimetre.
+fn tilted(domain: Option<[f64; 4]>) -> ov_core::mapping::MappingValue {
+    use ov_core::mapping::{MappingClass, MappingInfo, MappingValue, MatrixMapping};
+    let mut info = MappingInfo::new("image", "plane", MappingClass::Projective);
+    info.metres_per_unit = Some(1e-3);
+    info.unit = "mm".into();
+    info.image_size = Some([400, 400]);
+    info.domain = domain.map(|[x0, y0, x1, y1]| [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].into());
+    // (x, y) px → (0.01 x, 0.01 y) / (1 + 0.001 x) mm.
+    let h = [0.01, 0.0, 0.0, 0.0, 0.01, 0.0, 0.001, 0.0, 1.0];
+    MappingValue::new(MatrixMapping::new(info, h).unwrap())
+}
+
+#[test]
+fn shapes_are_measured_through_a_perspective_mapping() {
+    use ov_session::{mapping_use, measure_through};
+    let registry = registry();
+    let image = Image::from_vec(400, 400, PixelFormat::Gray8, vec![0; 160_000]).unwrap();
+    let info = ImageStore::default().insert(image);
+    let m = tilted(None);
+    let get = |shape: &MeasureShape, unit| {
+        let r = measure_through(&info, &registry, shape, unit, &m).unwrap();
+        move |name: &str| r.values.iter().find(|v| v.name == name).unwrap().clone()
+    };
+    // By hand: (0, 0) → (0, 0) and (250, 0) → (2.5 / 1.25, 0) = (2, 0).
+    let segment = MeasureShape::Segment {
+        from: [0.0, 0.0],
+        to: [250.0, 0.0],
+    };
+    let v = get(&segment, None)("length");
+    assert_eq!(v.pixels, 250.0);
+    assert!((v.physical.unwrap() - 2.0).abs() < 1e-12);
+    assert_eq!(v.unit.as_deref(), Some("mm"));
+    let v = get(&segment, Some("um"))("length");
+    assert!((v.physical.unwrap() - 2000.0).abs() < 1e-9);
+    // There and back again along the same points: twice the length.
+    let path = MeasureShape::Polyline {
+        points: vec![[0.0, 0.0], [250.0, 0.0], [0.0, 0.0]],
+    };
+    assert!((get(&path, None)("length").physical.unwrap() - 4.0).abs() < 1e-12);
+    // (0, 0), (2, 0), (2, 2), (0, 2.5): the area of a trapezoid, 4.5 mm².
+    let quad = MeasureShape::Rectangle {
+        x: 0.0,
+        y: 0.0,
+        width: 250.0,
+        height: 250.0,
+    };
+    let r = measure_through(&info, &registry, &quad, None, &m).unwrap();
+    let area = r.values.iter().find(|v| v.name == "area").unwrap();
+    assert!((area.physical.unwrap() - 4.5).abs() < 1e-12);
+    assert_eq!(area.unit.as_deref(), Some("mm²"));
+    let width = r.values.iter().find(|v| v.name == "width").unwrap();
+    assert_eq!((width.pixels, width.physical), (250.0, None));
+    assert!(
+        r.limitation
+            .unwrap()
+            .contains("not one on the calibrated plane")
+    );
+    // The corner at (0, 250) between the top edge and the x = 0 edge:
+    // directions (2, −0.5) and (0, −2.5).
+    let corner = MeasureShape::Angle {
+        vertex: [0.0, 250.0],
+        from: [250.0, 250.0],
+        to: [0.0, 0.0],
+    };
+    let v = get(&corner, None)("angle");
+    assert!((v.pixels - 90.0).abs() < 1e-12);
+    let wanted = (2.5f64).atan2(0.0).to_degrees() - (0.5f64).atan2(2.0).to_degrees();
+    assert!((v.physical.unwrap() - wanted).abs() < 1e-9);
+    // A small circle stays one, a large one does not.
+    let circle = |radius| MeasureShape::Circle {
+        center: [0.0, 100.0],
+        radius,
+    };
+    assert!(get(&circle(100.0), None)("diameter").physical.is_none());
+    assert!(get(&circle(100.0), None)("area").physical.is_some());
+
+    // Outside the region nothing physical is said.
+    let m = tilted(Some([0.0, 0.0, 200.0, 200.0]));
+    let r = measure_through(&info, &registry, &segment, None, &m).unwrap();
+    assert_eq!(r.values[0].physical, None);
+    assert!(r.limitation.unwrap().contains("outside-calibration"));
+
+    // Another image size, or another frame.
+    let port = ov_core::PortId::new("mapping").unwrap();
+    assert!(
+        mapping_use(&info, "load", &port, &m)
+            .unwrap()
+            .problem
+            .is_none()
+    );
+    let small = Image::from_vec(200, 200, PixelFormat::Gray8, vec![0; 40_000]).unwrap();
+    let mut small = ImageStore::default().insert(small);
+    let p = mapping_use(&small, "load", &port, &m).unwrap().problem;
+    assert_eq!(p.unwrap().code, "incompatible-calibration");
+    small.frame = "elsewhere".into();
+    assert!(mapping_use(&small, "load", &port, &m).is_none());
+}

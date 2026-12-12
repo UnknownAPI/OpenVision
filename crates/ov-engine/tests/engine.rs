@@ -1935,3 +1935,18 @@ fn nodes_see_the_inference_backends_of_their_registry() {
     let err = registry().load(&Squatter).unwrap_err();
     assert!(matches!(err, RegistryError::InvalidBackend { .. }), "{err}");
 }
+
+#[test]
+fn a_number_is_read_from_a_file_exactly_as_it_was_written() {
+    // Checksums of resources and pinned parameters depend on the last bit.
+    let mut v = 0.1f64;
+    for i in 0..2000u32 {
+        v = (v * 1.000_37 + f64::from(i) * 1e-7).sin().abs() * 1234.567;
+        let text = serde_json::to_string(&Literal::Float(v)).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Literal>(&text).unwrap(),
+            Literal::Float(v),
+            "{text}"
+        );
+    }
+}

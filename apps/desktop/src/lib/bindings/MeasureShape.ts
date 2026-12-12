@@ -3,4 +3,4 @@
 /**
  * A shape drawn on an image, in its pixel coordinates.
  */
-export type MeasureShape = { "shape": "segment", from: [number, number], to: [number, number], } | { "shape": "circle", center: [number, number], radius: number, } | { "shape": "rectangle", x: number, y: number, width: number, height: number, } | { "shape": "polygon", points: Array<[number, number]>, };
+export type MeasureShape = { "shape": "segment", from: [number, number], to: [number, number], } | { "shape": "circle", center: [number, number], radius: number, } | { "shape": "rectangle", x: number, y: number, width: number, height: number, } | { "shape": "polygon", points: Array<[number, number]>, } | { "shape": "polyline", points: Array<[number, number]>, } | { "shape": "angle", vertex: [number, number], from: [number, number], to: [number, number], };

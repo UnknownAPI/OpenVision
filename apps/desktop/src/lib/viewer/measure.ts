@@ -30,8 +30,24 @@ export interface MeasureHandle {
 
 type Point = [number, number];
 
-/** The shape a drag from `start` to `end` makes (polygons are clicked point by point). */
-export function shapeFromDrag(kind: Exclude<MeasureKind, 'polygon'>, start: Point, end: Point): MeasureShape {
+/** Kinds clicked point by point: the points needed, and how many end it (`null`: the person does). */
+export const CLICKED = {
+  polygon: { least: 3, ends: null },
+  polyline: { least: 2, ends: null },
+  angle: { least: 3, ends: 3 },
+} as const;
+export type ClickedKind = keyof typeof CLICKED;
+export const isClicked = (kind: MeasureKind): kind is ClickedKind => kind in CLICKED;
+
+/** The shape clicked points make; `null` while there are too few. */
+export function shapeFromPoints(kind: ClickedKind, ps: Point[]): MeasureShape | null {
+  if (ps.length < CLICKED[kind].least) return null;
+  if (kind === 'angle') return { shape: 'angle', from: ps[0]!, vertex: ps[1]!, to: ps[2]! };
+  return { shape: kind, points: ps };
+}
+
+/** The shape a drag from `start` to `end` makes (the others are clicked point by point). */
+export function shapeFromDrag(kind: Exclude<MeasureKind, ClickedKind>, start: Point, end: Point): MeasureShape {
   switch (kind) {
     case 'segment':
       return { shape: 'segment', from: [...start], to: [...end] };
@@ -61,8 +77,16 @@ function points(shape: MeasureShape): Point[] {
         [shape.x + shape.width, shape.y + shape.height],
       ];
     case 'polygon':
+    case 'polyline':
       return shape.points;
+    case 'angle':
+      return [shape.from, shape.vertex, shape.to];
   }
+}
+
+/** A clicked shape through other points. */
+function withPoints(shape: Extract<MeasureShape, { shape: ClickedKind }>, ps: Point[]): MeasureShape {
+  return shapeFromPoints(shape.shape, ps) ?? shape;
 }
 
 function centroid(shape: MeasureShape): Point {
@@ -95,7 +119,9 @@ export function moveMeasureHandle(shape: MeasureShape, id: string, to: Point, fr
       case 'rectangle':
         return { ...shape, x: shape.x + dx, y: shape.y + dy };
       case 'polygon':
-        return { ...shape, points: shape.points.map(([x, y]) => [x + dx, y + dy] as Point) };
+      case 'polyline':
+      case 'angle':
+        return withPoints(shape, points(shape).map(([x, y]) => [x + dx, y + dy] as Point));
     }
   }
   switch (shape.shape) {
@@ -107,9 +133,11 @@ export function moveMeasureHandle(shape: MeasureShape, id: string, to: Point, fr
       const [a, b] = points(shape) as [Point, Point];
       return shapeFromDrag('rectangle', id === 'p0' ? b : a, to);
     }
-    case 'polygon': {
+    case 'polygon':
+    case 'polyline':
+    case 'angle': {
       const index = Number(id.slice(1));
-      return { ...shape, points: shape.points.map((p, i) => (i === index ? ([...to] as Point) : p)) };
+      return withPoints(shape, points(shape).map((p, i) => (i === index ? ([...to] as Point) : p)));
     }
   }
 }
@@ -139,6 +167,9 @@ export function outline(shape: MeasureShape): { points: Point[]; closed: boolean
       };
     case 'polygon':
       return { points: shape.points, closed: true };
+    case 'polyline':
+    case 'angle':
+      return { points: points(shape), closed: false };
   }
 }
 
@@ -170,6 +201,10 @@ export function measurable(shape: MeasureShape): boolean {
       return shape.width > 0 && shape.height > 0;
     case 'polygon':
       return shape.points.length >= 3;
+    case 'polyline':
+      return shape.points.length >= 2;
+    case 'angle':
+      return [shape.from, shape.to].every((p) => p[0] !== shape.vertex[0] || p[1] !== shape.vertex[1]);
   }
 }
 
@@ -183,7 +218,10 @@ function round(value: number): string {
 
 /** One measured value for people: physical when there is one, with the pixels beside it. */
 export function formatValue(value: MeasuredValue): string {
-  if (value.name === 'angle') return `${value.name} ${round(value.pixels)}°`;
+  if (value.name === 'angle') {
+    const pixels = `${round(value.pixels)}°`;
+    return value.physical === null || round(value.physical) === round(value.pixels) ? `${value.name} ${pixels}` : `${value.name} ${round(value.physical)}° (${pixels} in the image)`;
+  }
   const square = ['area'].includes(value.name);
   const px = `${round(value.pixels)} ${square ? 'px²' : 'px'}`;
   if (value.physical === null || value.unit === null) return `${value.name} ${px}`;
@@ -192,7 +230,7 @@ export function formatValue(value: MeasuredValue): string {
 
 /** The main value of a measurement, drawn next to its shape. */
 export function headline(shape: MeasureShape, values: readonly MeasuredValue[]): MeasuredValue | null {
-  const wanted = { segment: 'length', circle: 'diameter', rectangle: 'area', polygon: 'area' }[shape.shape];
+  const wanted = { segment: 'length', circle: 'diameter', rectangle: 'area', polygon: 'area', polyline: 'length', angle: 'angle' }[shape.shape];
   return values.find((v) => v.name === wanted) ?? values[0] ?? null;
 }
 

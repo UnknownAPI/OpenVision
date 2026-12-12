@@ -1,0 +1,106 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "defect_area.ovflow.json",
+  "cases": [
+    {
+      "name": "a stain of 19.63 mm² is found, measured twice and rejected",
+      "expect": {
+        "outcome": {
+          "equals": "bad"
+        },
+        "count": {
+          "equals": 1
+        },
+        "area": {
+          "approx": {
+            "value": 19.634954084936208,
+            "tolerance": 0.2
+          }
+        },
+        "grid_area": {
+          "approx": {
+            "value": 19.634954084936208,
+            "tolerance": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "a larger limit accepts it: the limit is the application’s",
+      "inputs": {
+        "max_area": {
+          "unit": "mm2",
+          "value": 25
+        }
+      },
+      "expect": {
+        "outcome": {
+          "equals": "good"
+        },
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "a limit within the uncertainty of the measurement goes to a person",
+      "inputs": {
+        "max_area": {
+          "unit": "mm2",
+          "value": 19.634954084936208
+        }
+      },
+      "expect": {
+        "outcome": {
+          "equals": "review"
+        },
+        "count": {
+          "equals": 1
+        }
+      }
+    },
+    {
+      "name": "a clean part",
+      "inputs": {
+        "image_path": "part_good.png"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "good"
+        },
+        "count": {
+          "equals": 0
+        },
+        "area": {
+          "equals": 0
+        }
+      }
+    },
+    {
+      "name": "a clean part, moved and turned",
+      "inputs": {
+        "image_path": "part_turned.png"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "good"
+        },
+        "count": {
+          "equals": 0
+        }
+      }
+    },
+    {
+      "name": "no part",
+      "inputs": {
+        "image_path": "plane.png"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_inspected"
+        }
+      }
+    }
+  ]
+}

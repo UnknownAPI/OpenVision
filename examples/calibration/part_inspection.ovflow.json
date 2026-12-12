@@ -1,0 +1,1308 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Physical inspection of a flat part",
+  "description": "Demonstration D. A taught pattern finds the part, its pose is carried to the measurement plane and places the nominal features, given in millimetres, on the part. Each edge is then searched with calipers in the original image and measured on the plane, with its uncertainty, and judged against ± tolerance. The pictures are simulated and the calibration was made from simulated pictures: they prove the computation, not the accuracy of any real set-up.",
+  "inputs": {
+    "calibration_path": {
+      "type": "core.string",
+      "description": "The calibration of the bench.",
+      "default": "bench.ovcalib.json"
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "Picture of the part.",
+      "default": "part_good.png"
+    }
+  },
+  "outputs": {
+    "a": {
+      "type": "core.float",
+      "description": "Diameter of the large hole; −1 when not measured.",
+      "unit": "mm",
+      "source": {
+        "node": "a_mm",
+        "port": "result"
+      }
+    },
+    "b": {
+      "type": "core.float",
+      "description": "Diameter of the small hole; −1 when not measured.",
+      "unit": "mm",
+      "source": {
+        "node": "b_mm",
+        "port": "result"
+      }
+    },
+    "decisions": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "calib.decision"
+        ]
+      },
+      "source": {
+        "node": "decisions",
+        "port": "result"
+      }
+    },
+    "found": {
+      "type": "core.bool",
+      "description": "Whether the part was found.",
+      "source": {
+        "node": "find",
+        "port": "found"
+      }
+    },
+    "hole_uncertainty": {
+      "type": "core.float",
+      "description": "Standard uncertainty of the large hole; −1 when unknown.",
+      "unit": "mm",
+      "source": {
+        "node": "hole_uncertainty",
+        "port": "result"
+      }
+    },
+    "measurements": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "calib.length_result"
+        ]
+      },
+      "description": "Every dimension with its uncertainty, budget and calibration.",
+      "source": {
+        "node": "measurements",
+        "port": "result"
+      }
+    },
+    "outcome": {
+      "type": "core.string",
+      "description": "good, bad, review (an uncertainty interval holds a limit) or not_measured (the part or a feature was not found, or lies outside the calibrated region).",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "pitch": {
+      "type": "core.float",
+      "description": "Distance between the hole centres; −1 when not measured.",
+      "unit": "mm",
+      "source": {
+        "node": "pitch_mm",
+        "port": "result"
+      }
+    },
+    "slot": {
+      "type": "core.float",
+      "description": "Width of the slot; −1 when not measured.",
+      "unit": "mm",
+      "source": {
+        "node": "slot_mm",
+        "port": "result"
+      }
+    },
+    "turn": {
+      "type": "core.float",
+      "description": "How far the part is turned on the plane against the taught part.",
+      "unit": "°",
+      "source": {
+        "node": "turn",
+        "port": "number"
+      }
+    },
+    "width": {
+      "type": "core.float",
+      "description": "Width of the plate; −1 when not measured.",
+      "unit": "mm",
+      "source": {
+        "node": "width_mm",
+        "port": "result"
+      }
+    }
+  },
+  "variables": {
+    "edge_uncertainty": {
+      "name": "Edge Uncertainty",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 0.005,
+      "description": "Assumed standard uncertainty in mm of where an edge of the part appears under this light. An assumption of this example, stated so that it is not forgotten."
+    },
+    "mm": {
+      "name": "Millimetre",
+      "type": "std.length",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm",
+        "value": 1
+      },
+      "description": "A length divided by it is a number."
+    },
+    "tolerance": {
+      "name": "Tolerance",
+      "type": "std.length",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm",
+        "value": 0.1
+      },
+      "description": "Permitted deviation of every dimension from its nominal value."
+    }
+  },
+  "subgraphs": {
+    "edge": {
+      "name": "Edge",
+      "description": "Searches for a straight edge where the part should have it.",
+      "inputs": {
+        "image": {
+          "type": "core.image"
+        },
+        "mapping": {
+          "type": "std.mapping",
+          "description": "From the taught part on the plane into this image."
+        },
+        "nominal": {
+          "type": "std.segment2d",
+          "description": "The edge of the taught part, on the plane."
+        }
+      },
+      "outputs": {
+        "length": {
+          "type": "core.float",
+          "source": {
+            "node": "length",
+            "port": "result"
+          }
+        },
+        "line": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.line2d"
+            ]
+          },
+          "source": {
+            "node": "find",
+            "port": "line"
+          }
+        },
+        "sigma": {
+          "type": "core.float",
+          "source": {
+            "node": "sigma",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "angle": {
+          "type": "std.angle.from_number",
+          "type_version": 1,
+          "inputs": {
+            "number": {
+              "expression": "atan2($place.segment.end.y - $place.segment.start.y, $place.segment.end.x - $place.segment.start.x)"
+            },
+            "unit": {
+              "const": "rad"
+            }
+          }
+        },
+        "find": {
+          "type": "std.find.line",
+          "type_version": 1,
+          "inputs": {
+            "calipers": {
+              "const": 20
+            },
+            "image": {
+              "input": "image"
+            },
+            "min_support": {
+              "const": 0.7
+            },
+            "region": {
+              "connection": {
+                "node": "region",
+                "port": "value"
+              }
+            },
+            "selection": {
+              "const": "closest"
+            }
+          }
+        },
+        "length": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "hypot($place.segment.end.x - $place.segment.start.x, $place.segment.end.y - $place.segment.start.y)"
+            }
+          }
+        },
+        "middle": {
+          "type": "std.point2d.make",
+          "type_version": 1,
+          "inputs": {
+            "frame": {
+              "expression": "$place.segment.start.frame"
+            },
+            "x": {
+              "expression": "($place.segment.start.x + $place.segment.end.x) / 2.0"
+            },
+            "y": {
+              "expression": "($place.segment.start.y + $place.segment.end.y) / 2.0"
+            }
+          }
+        },
+        "place": {
+          "type": "std.mapping.map_segment",
+          "type_version": 1,
+          "inputs": {
+            "mapping": {
+              "input": "mapping"
+            },
+            "segment": {
+              "input": "nominal"
+            }
+          }
+        },
+        "region": {
+          "type": "std.rotated_rectangle.make",
+          "type_version": 1,
+          "inputs": {
+            "angle": {
+              "connection": {
+                "node": "angle",
+                "port": "value"
+              }
+            },
+            "center": {
+              "connection": {
+                "node": "middle",
+                "port": "value"
+              }
+            },
+            "height": {
+              "const": 16
+            },
+            "width": {
+              "connection": {
+                "node": "length",
+                "port": "result"
+              }
+            }
+          }
+        },
+        "sigma": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "sqrt(2.0) * ($find.rms ?? 0.0) / sqrt(max($find.inlier_count * 1.0, 1.0))"
+            }
+          }
+        }
+      }
+    },
+    "hole": {
+      "name": "Hole",
+      "description": "Searches for a hole where the part should have it and measures its diameter on the plane.",
+      "inputs": {
+        "calibration": {
+          "type": "calib.calibration"
+        },
+        "image": {
+          "type": "core.image"
+        },
+        "mapping": {
+          "type": "std.mapping"
+        },
+        "name": {
+          "type": "core.string"
+        },
+        "nominal": {
+          "type": "std.circle"
+        },
+        "sources": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "calib.contribution"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "edge": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.point2d"
+            ]
+          },
+          "source": {
+            "node": "find",
+            "port": "inliers"
+          }
+        },
+        "measurement": {
+          "type": "calib.length_result",
+          "source": {
+            "node": "measure",
+            "port": "measurement"
+          }
+        },
+        "sigma": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "core.float"
+            ]
+          },
+          "source": {
+            "node": "find",
+            "port": "rms"
+          }
+        }
+      },
+      "nodes": {
+        "find": {
+          "type": "std.find.ellipse",
+          "type_version": 1,
+          "inputs": {
+            "calipers": {
+              "const": 48
+            },
+            "image": {
+              "input": "image"
+            },
+            "min_support": {
+              "const": 0.7
+            },
+            "region": {
+              "connection": {
+                "node": "region",
+                "port": "value"
+              }
+            },
+            "search_length": {
+              "const": 16
+            }
+          }
+        },
+        "measure": {
+          "type": "calib.measure.circle",
+          "type_version": 1,
+          "inputs": {
+            "mapping": {
+              "input": "calibration"
+            },
+            "measurand": {
+              "input": "name"
+            },
+            "points": {
+              "connection": {
+                "node": "find",
+                "port": "inliers"
+              }
+            },
+            "sigma": {
+              "connection": {
+                "node": "find",
+                "port": "rms"
+              }
+            },
+            "sources": {
+              "input": "sources"
+            }
+          }
+        },
+        "place": {
+          "type": "std.mapping.map_circle",
+          "type_version": 1,
+          "inputs": {
+            "circle": {
+              "input": "nominal"
+            },
+            "mapping": {
+              "input": "mapping"
+            }
+          }
+        },
+        "region": {
+          "type": "std.optional.require",
+          "type_version": 1,
+          "inputs": {
+            "optional": {
+              "connection": {
+                "node": "place",
+                "port": "ellipse"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "a_mm": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $find.found then ($hole_a.measurement.value ?? (-1.0 * mm)) / mm else -1.0"
+        }
+      }
+    },
+    "above": {
+      "call": "edge",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "mapping"
+          }
+        },
+        "nominal": {
+          "const": {
+            "end": {
+              "frame": "taught",
+              "x": 44,
+              "y": 30
+            },
+            "start": {
+              "frame": "taught",
+              "x": 32,
+              "y": 30
+            }
+          }
+        }
+      }
+    },
+    "b_mm": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $find.found then ($hole_b.measurement.value ?? (-1.0 * mm)) / mm else -1.0"
+        }
+      }
+    },
+    "back": {
+      "type": "std.transform.invert",
+      "type_version": 1,
+      "inputs": {
+        "transform": {
+          "connection": {
+            "node": "was",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "below": {
+      "call": "edge",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "mapping"
+          }
+        },
+        "nominal": {
+          "const": {
+            "end": {
+              "frame": "taught",
+              "x": 44,
+              "y": 34
+            },
+            "start": {
+              "frame": "taught",
+              "x": 32,
+              "y": 34
+            }
+          }
+        }
+      }
+    },
+    "bench": {
+      "type": "calib.calibration.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "calibration_path"
+        }
+      }
+    },
+    "decisions": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "[$judge_a.decision, $judge_b.decision, $judge_pitch.decision, $judge_width.decision, $judge_slot.decision]"
+        }
+      }
+    },
+    "edge_source": {
+      "type": "calib.contribution.make",
+      "type_version": 1,
+      "inputs": {
+        "distribution": {
+          "const": "normal"
+        },
+        "evaluation": {
+          "const": "assumed"
+        },
+        "note": {
+          "const": "assumed in this example"
+        },
+        "source": {
+          "const": "appearance of the edge"
+        },
+        "standard": {
+          "expression": "edge_uncertainty"
+        },
+        "unit": {
+          "const": "mm"
+        }
+      }
+    },
+    "find": {
+      "type": "std.pattern.find_shape",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "max_angle": {
+          "const": 15
+        },
+        "max_scale": {
+          "const": 1.04
+        },
+        "min_angle": {
+          "const": -15
+        },
+        "min_scale": {
+          "const": 0.96
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "here": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$on_plane.pose ?? $was.value"
+        }
+      }
+    },
+    "hole_a": {
+      "call": "hole",
+      "inputs": {
+        "calibration": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        },
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "mapping"
+          }
+        },
+        "name": {
+          "const": "hole 10 mm"
+        },
+        "nominal": {
+          "const": {
+            "center": {
+              "frame": "taught",
+              "x": 16,
+              "y": 24
+            },
+            "radius": 5
+          }
+        },
+        "sources": {
+          "connection": {
+            "node": "sources",
+            "port": "list"
+          }
+        }
+      }
+    },
+    "hole_b": {
+      "call": "hole",
+      "inputs": {
+        "calibration": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        },
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "mapping"
+          }
+        },
+        "name": {
+          "const": "hole 6 mm"
+        },
+        "nominal": {
+          "const": {
+            "center": {
+              "frame": "taught",
+              "x": 50,
+              "y": 16
+            },
+            "radius": 3
+          }
+        },
+        "sources": {
+          "connection": {
+            "node": "sources",
+            "port": "list"
+          }
+        }
+      }
+    },
+    "hole_uncertainty": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "($hole_a.measurement.uncertainty ?? (-1.0 * mm)) / mm"
+        }
+      }
+    },
+    "image": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "image_of_plane": {
+      "type": "std.mapping.invert",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        }
+      }
+    },
+    "judge_a": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "lower": {
+          "expression": "10.0 * mm - tolerance"
+        },
+        "measurement": {
+          "connection": {
+            "node": "hole_a",
+            "port": "measurement"
+          }
+        },
+        "nominal": {
+          "const": {
+            "unit": "mm",
+            "value": 10
+          }
+        },
+        "upper": {
+          "expression": "10.0 * mm + tolerance"
+        }
+      }
+    },
+    "judge_b": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "lower": {
+          "expression": "6.0 * mm - tolerance"
+        },
+        "measurement": {
+          "connection": {
+            "node": "hole_b",
+            "port": "measurement"
+          }
+        },
+        "nominal": {
+          "const": {
+            "unit": "mm",
+            "value": 6
+          }
+        },
+        "upper": {
+          "expression": "6.0 * mm + tolerance"
+        }
+      }
+    },
+    "judge_pitch": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "lower": {
+          "expression": "34.92849839314596 * mm - tolerance"
+        },
+        "measurement": {
+          "connection": {
+            "node": "pitch",
+            "port": "measurement"
+          }
+        },
+        "nominal": {
+          "const": {
+            "unit": "mm",
+            "value": 34.92849839314596
+          }
+        },
+        "upper": {
+          "expression": "34.92849839314596 * mm + tolerance"
+        }
+      }
+    },
+    "judge_slot": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "lower": {
+          "expression": "4.0 * mm - tolerance"
+        },
+        "measurement": {
+          "connection": {
+            "node": "slot",
+            "port": "measurement"
+          }
+        },
+        "nominal": {
+          "const": {
+            "unit": "mm",
+            "value": 4
+          }
+        },
+        "upper": {
+          "expression": "4.0 * mm + tolerance"
+        }
+      }
+    },
+    "judge_width": {
+      "type": "calib.conform.length",
+      "type_version": 1,
+      "inputs": {
+        "lower": {
+          "expression": "56.0 * mm - tolerance"
+        },
+        "measurement": {
+          "connection": {
+            "node": "width",
+            "port": "measurement"
+          }
+        },
+        "nominal": {
+          "const": {
+            "unit": "mm",
+            "value": 56
+          }
+        },
+        "upper": {
+          "expression": "56.0 * mm + tolerance"
+        }
+      }
+    },
+    "left": {
+      "call": "edge",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "mapping"
+          }
+        },
+        "nominal": {
+          "const": {
+            "end": {
+              "frame": "taught",
+              "x": 4,
+              "y": 38
+            },
+            "start": {
+              "frame": "taught",
+              "x": 4,
+              "y": 10
+            }
+          }
+        }
+      }
+    },
+    "measurements": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "[$hole_a.measurement, $hole_b.measurement, $pitch.measurement, $width.measurement, $slot.measurement]"
+        }
+      }
+    },
+    "model": {
+      "type": "std.pattern.train",
+      "type_version": 1,
+      "inputs": {
+        "frame": {
+          "const": "part"
+        },
+        "image": {
+          "connection": {
+            "node": "taught",
+            "port": "image"
+          }
+        },
+        "name": {
+          "const": "plate"
+        },
+        "region": {
+          "const": {
+            "center": {
+              "frame": "image",
+              "x": 328,
+              "y": 238
+            },
+            "height": 264,
+            "width": 376
+          }
+        }
+      }
+    },
+    "moved": {
+      "type": "std.transform.compose",
+      "type_version": 1,
+      "inputs": {
+        "first": {
+          "connection": {
+            "node": "taught_plane",
+            "port": "value"
+          }
+        },
+        "second": {
+          "connection": {
+            "node": "here",
+            "port": "result"
+          }
+        }
+      }
+    },
+    "on_plane": {
+      "type": "calib.fixture.on_plane",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        },
+        "pose": {
+          "connection": {
+            "node": "find",
+            "port": "pose"
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if not $find.found or $judge_a.outcome == #invalid or $judge_b.outcome == #invalid or $judge_pitch.outcome == #invalid or $judge_width.outcome == #invalid or $judge_slot.outcome == #invalid then \"not_measured\" else if $judge_a.outcome == #fail or $judge_b.outcome == #fail or $judge_pitch.outcome == #fail or $judge_width.outcome == #fail or $judge_slot.outcome == #fail then \"bad\" else if $judge_a.outcome == #indeterminate or $judge_b.outcome == #indeterminate or $judge_pitch.outcome == #indeterminate or $judge_width.outcome == #indeterminate or $judge_slot.outcome == #indeterminate then \"review\" else \"good\""
+        }
+      }
+    },
+    "pitch": {
+      "type": "calib.measure.centre_distance",
+      "type_version": 1,
+      "inputs": {
+        "first": {
+          "connection": {
+            "node": "hole_a",
+            "port": "edge"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        },
+        "measurand": {
+          "const": "hole pitch"
+        },
+        "second": {
+          "connection": {
+            "node": "hole_b",
+            "port": "edge"
+          }
+        },
+        "sigma": {
+          "expression": "$hole_a.sigma"
+        },
+        "sources": {
+          "connection": {
+            "node": "sources",
+            "port": "list"
+          }
+        }
+      }
+    },
+    "pitch_mm": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $find.found then ($pitch.measurement.value ?? (-1.0 * mm)) / mm else -1.0"
+        }
+      }
+    },
+    "right": {
+      "call": "edge",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "to_image",
+            "port": "mapping"
+          }
+        },
+        "nominal": {
+          "const": {
+            "end": {
+              "frame": "taught",
+              "x": 60,
+              "y": 38
+            },
+            "start": {
+              "frame": "taught",
+              "x": 60,
+              "y": 10
+            }
+          }
+        }
+      }
+    },
+    "slot": {
+      "type": "calib.measure.width",
+      "type_version": 1,
+      "inputs": {
+        "first": {
+          "connection": {
+            "node": "above",
+            "port": "line"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        },
+        "measurand": {
+          "const": "slot width"
+        },
+        "second": {
+          "connection": {
+            "node": "below",
+            "port": "line"
+          }
+        },
+        "sigma": {
+          "expression": "max($above.sigma, $below.sigma)"
+        },
+        "sources": {
+          "connection": {
+            "node": "sources",
+            "port": "list"
+          }
+        },
+        "span": {
+          "connection": {
+            "node": "above",
+            "port": "length"
+          }
+        }
+      }
+    },
+    "slot_mm": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $find.found then ($slot.measurement.value ?? (-1.0 * mm)) / mm else -1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "std.list.single",
+      "type_version": 1,
+      "inputs": {
+        "item": {
+          "connection": {
+            "node": "edge_source",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "taught": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "part_good.png"
+        }
+      }
+    },
+    "taught_on_plane": {
+      "type": "calib.fixture.on_plane",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        },
+        "pose": {
+          "expression": "$taught_pose.value"
+        }
+      }
+    },
+    "taught_plane": {
+      "type": "std.transform2d.make",
+      "type_version": 1,
+      "inputs": {
+        "angle": {
+          "expression": "$back.inverse.angle"
+        },
+        "from": {
+          "const": "taught"
+        },
+        "scale": {
+          "expression": "$back.inverse.scale"
+        },
+        "to": {
+          "const": "part"
+        },
+        "x": {
+          "expression": "$back.inverse.x"
+        },
+        "y": {
+          "expression": "$back.inverse.y"
+        }
+      }
+    },
+    "taught_pose": {
+      "type": "std.transform2d.make",
+      "type_version": 1,
+      "inputs": {
+        "from": {
+          "const": "part"
+        },
+        "to": {
+          "const": "image"
+        },
+        "x": {
+          "expression": "$model.model.origin.x"
+        },
+        "y": {
+          "expression": "$model.model.origin.y"
+        }
+      }
+    },
+    "to_image": {
+      "type": "std.mapping.compose",
+      "type_version": 1,
+      "inputs": {
+        "first": {
+          "connection": {
+            "node": "moved",
+            "port": "transform"
+          }
+        },
+        "second": {
+          "connection": {
+            "node": "image_of_plane",
+            "port": "inverse"
+          }
+        }
+      }
+    },
+    "turn": {
+      "type": "std.angle.to_number",
+      "type_version": 1,
+      "inputs": {
+        "unit": {
+          "const": "deg"
+        },
+        "value": {
+          "expression": "$moved.transform.angle"
+        }
+      }
+    },
+    "was": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "taught_on_plane",
+            "port": "pose"
+          }
+        }
+      }
+    },
+    "width": {
+      "type": "calib.measure.width",
+      "type_version": 1,
+      "inputs": {
+        "first": {
+          "connection": {
+            "node": "left",
+            "port": "line"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        },
+        "measurand": {
+          "const": "plate width"
+        },
+        "second": {
+          "connection": {
+            "node": "right",
+            "port": "line"
+          }
+        },
+        "sigma": {
+          "expression": "max($left.sigma, $right.sigma)"
+        },
+        "sources": {
+          "connection": {
+            "node": "sources",
+            "port": "list"
+          }
+        },
+        "span": {
+          "connection": {
+            "node": "left",
+            "port": "length"
+          }
+        }
+      }
+    },
+    "width_mm": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if $find.found then ($width.measurement.value ?? (-1.0 * mm)) / mm else -1.0"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.calibration": {
+      "version": "0.1.0",
+      "node_types": [
+        "calib.calibration.load",
+        "calib.conform.length",
+        "calib.contribution.make",
+        "calib.fixture.on_plane",
+        "calib.measure.centre_distance",
+        "calib.measure.circle",
+        "calib.measure.width"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.angle.from_number",
+        "std.angle.to_number",
+        "std.find.ellipse",
+        "std.find.line",
+        "std.image.load",
+        "std.list.single",
+        "std.mapping.compose",
+        "std.mapping.invert",
+        "std.mapping.map_circle",
+        "std.mapping.map_segment",
+        "std.optional.require",
+        "std.pattern.find_shape",
+        "std.pattern.train",
+        "std.point2d.make",
+        "std.rotated_rectangle.make",
+        "std.transform.compose",
+        "std.transform.invert",
+        "std.transform2d.make",
+        "std.value.identity"
+      ]
+    }
+  }
+}

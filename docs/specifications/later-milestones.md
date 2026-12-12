@@ -85,8 +85,13 @@ Target detection, calibration optimisation, lens distortion, calibration
 uncertainty, wizards; sub-pixel edge and shape measurement. Builds on M4
 frames, transforms and `std.calibration` (uniform pixel size in M4).
 
+Starting baseline and the owner's points of attention:
+[../m7-baseline.md](../m7-baseline.md).
+
 Carried forward (approved deferrals and open questions):
 
+- M6 deferrals 22 (filters needing the Matrix type), 26 (remap, for
+  undistortion) and 29 (blob measurements in physical units).
 - M6 deferrals 17 and 20: a Matrix type, separate from images, with
   matrix multiply, determinant, inverse, solve, eigenvalues, SVD and
   covariance (calibration is its first user).
@@ -97,6 +102,13 @@ Carried forward (approved deferrals and open questions):
 - Measurement validity and uncertainty: physical blob and find-tool
   measurements carry the validity rules of D4 (docs/fitting.md) and gain
   uncertainty and calibration traceability.
+
+Outcome: [../m7-acceptance-review.md](../m7-acceptance-review.md). Left for later:
+reference photographs with independently measured dimensions, gauge studies
+(M8), the experiments of
+[../physical-validation-protocol.md](../physical-validation-protocol.md)
+(criteria 93 and 94, approved deferral, no later than M12), stereo and hand-eye calibration (with industrial cameras, M12),
+Float64 pixel formats and the guided filter (when needed).
 
 ## 8 — dataset management, annotation and scientific validation
 
@@ -141,6 +153,11 @@ Carried forward (approved deferrals and open questions):
 
 Carried forward to M8:
 
+- Measurement ground truth: a dataset sample can hold reference values with
+  unit and uncertainty, and a batch compare them with `calib.*_result`
+  records. Gauge studies (parts × operators × repeats) build on
+  `calib.repeatability.*`. Observations of the Calibration Studio show how a
+  correction by a person keeps what was found and why.
 - Approved M6.5 deferral (criterion 95): comprehensive validation of
   industrial anomaly inspection. This covers larger annotated datasets,
   controlled evaluation partitions, scientific evaluation, confidence
@@ -219,6 +236,9 @@ event-driven and streaming execution.
   Each needs an ADR.
 
 ## 12 onward — industrial integration and production
+
+Due no later than M12: the physical validation deferred from M7
+([../physical-validation-protocol.md](../physical-validation-protocol.md)).
 
 Industrial cameras (GenICam and vendor SDKs), PLC and fieldbus
 communication, robots, recipes, HMI, production deployment with release

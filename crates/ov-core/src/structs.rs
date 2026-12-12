@@ -7,10 +7,13 @@
 //! [`Registrar::register_struct_nodes`] for the structures it wants them
 //! for; the engine is not involved and treats them like any other node.
 
-use crate::id::{IdError, NodeTypeId, PortId};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use crate::id::{FieldId, IdError, NodeTypeId, PortId, TypeId};
 use crate::node::{InputDefinition, NodeDefinition, NodeError, OutputDefinition, stateless};
-use crate::registry::{Registrar, RegistryError, check_all};
-use crate::types::{FieldDefinition, TypeDefinition};
+use crate::registry::{Registrar, Registry, RegistryError, check_all};
+use crate::types::{FieldDefinition, TypeDefinition, TypeKind};
 use crate::value::Value;
 
 /// Port carrying the whole structure on both generated nodes.
@@ -24,6 +27,72 @@ pub fn struct_make_node_id(definition: &TypeDefinition) -> Result<NodeTypeId, Id
 /// Identifier of the node that exposes the fields: `<type id>.fields`.
 pub fn struct_fields_node_id(definition: &TypeDefinition) -> Result<NodeTypeId, IdError> {
     NodeTypeId::new(format!("{}.fields", definition.id))
+}
+
+/// The fields of every registered structure with the values of those that
+/// have a default: lets a node build a structure of another extension
+/// without naming every field, so that a field added to it later does not
+/// break the node ([`ExecContext::structure`](crate::ExecContext::structure)).
+#[derive(Clone, Debug, Default)]
+pub struct StructureDefaults {
+    types: Arc<BTreeMap<TypeId, StructureFields>>,
+}
+
+/// In the order of the definition; `None`: the field has to be given.
+type StructureFields = Vec<(FieldId, Option<Value>)>;
+
+impl StructureDefaults {
+    pub(crate) fn of(registry: &Registry) -> Self {
+        let mut types = BTreeMap::new();
+        for definition in registry.types() {
+            let TypeKind::Struct { fields } = &definition.kind else {
+                continue;
+            };
+            let fields = fields
+                .iter()
+                .map(|f| {
+                    let value = match &f.default {
+                        Some(literal) => registry.value_from_literal(literal, &f.ty).ok(),
+                        None => registry.default_value(&f.ty),
+                    };
+                    (f.id.clone(), value)
+                })
+                .collect();
+            types.insert(definition.id.clone(), fields);
+        }
+        Self {
+            types: Arc::new(types),
+        }
+    }
+
+    /// A structure with the fields given and the defaults of the others.
+    /// The types of the values are checked where every output is.
+    pub fn build(
+        &self,
+        ty: &TypeId,
+        given: impl IntoIterator<Item = (&'static str, Value)>,
+    ) -> Result<Value, String> {
+        let known = self
+            .types
+            .get(ty)
+            .ok_or_else(|| format!("`{ty}` is not a registered structure"))?;
+        let mut values: Vec<(FieldId, Option<Value>)> = known.clone();
+        for (name, value) in given {
+            let slot = values
+                .iter_mut()
+                .find(|(id, _)| id.as_str() == name)
+                .ok_or_else(|| format!("`{ty}` has no field `{name}`"))?;
+            slot.1 = Some(value);
+        }
+        let values = values
+            .into_iter()
+            .map(|(id, value)| match value {
+                Some(value) => Ok((id, value)),
+                None => Err(format!("`{ty}` needs a value for `{id}`")),
+            })
+            .collect::<Result<_, String>>()?;
+        Ok(Value::structure(ty.clone(), values))
+    }
 }
 
 fn field_port(field: &FieldDefinition) -> Result<PortId, IdError> {

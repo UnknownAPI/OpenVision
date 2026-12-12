@@ -1,0 +1,170 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "part_inspection.ovflow.json",
+  "cases": [
+    {
+      "name": "the nominal part, every dimension within 0.02 mm of the truth",
+      "expect": {
+        "outcome": {
+          "equals": "good"
+        },
+        "a": {
+          "approx": {
+            "value": 10,
+            "tolerance": 0.02
+          }
+        },
+        "b": {
+          "approx": {
+            "value": 6,
+            "tolerance": 0.02
+          }
+        },
+        "pitch": {
+          "approx": {
+            "value": 34.92849839314596,
+            "tolerance": 0.02
+          }
+        },
+        "width": {
+          "approx": {
+            "value": 56,
+            "tolerance": 0.02
+          }
+        },
+        "slot": {
+          "approx": {
+            "value": 4,
+            "tolerance": 0.02
+          }
+        },
+        "turn": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.05
+          }
+        }
+      }
+    },
+    {
+      "name": "the part moved by 6 mm and turned by 0.15 rad measures the same",
+      "inputs": {
+        "image_path": "part_turned.png"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "good"
+        },
+        "a": {
+          "approx": {
+            "value": 10,
+            "tolerance": 0.02
+          }
+        },
+        "b": {
+          "approx": {
+            "value": 6,
+            "tolerance": 0.02
+          }
+        },
+        "pitch": {
+          "approx": {
+            "value": 34.92849839314596,
+            "tolerance": 0.02
+          }
+        },
+        "width": {
+          "approx": {
+            "value": 56,
+            "tolerance": 0.02
+          }
+        },
+        "slot": {
+          "approx": {
+            "value": 4,
+            "tolerance": 0.02
+          }
+        },
+        "turn": {
+          "approx": {
+            "value": 8.594366926962348,
+            "tolerance": 0.2
+          }
+        }
+      }
+    },
+    {
+      "name": "a hole of 10.3 mm is bad, the rest is as it was",
+      "inputs": {
+        "image_path": "part_large_hole.png"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "bad"
+        },
+        "a": {
+          "approx": {
+            "value": 10.3,
+            "tolerance": 0.02
+          }
+        },
+        "b": {
+          "approx": {
+            "value": 6,
+            "tolerance": 0.02
+          }
+        },
+        "pitch": {
+          "approx": {
+            "value": 34.92849839314596,
+            "tolerance": 0.02
+          }
+        },
+        "width": {
+          "approx": {
+            "value": 56,
+            "tolerance": 0.02
+          }
+        },
+        "slot": {
+          "approx": {
+            "value": 4,
+            "tolerance": 0.02
+          }
+        }
+      }
+    },
+    {
+      "name": "a tolerance as narrow as the uncertainty goes to review",
+      "variables": {
+        "tolerance": {
+          "unit": "mm",
+          "value": 0.012
+        }
+      },
+      "expect": {
+        "outcome": {
+          "equals": "review"
+        }
+      }
+    },
+    {
+      "name": "no part: nothing is measured",
+      "inputs": {
+        "image_path": "plane.png"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "a": {
+          "equals": -1
+        },
+        "found": {
+          "equals": false
+        }
+      }
+    }
+  ]
+}

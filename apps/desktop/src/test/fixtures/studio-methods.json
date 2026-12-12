@@ -1,0 +1,535 @@
+[
+  {
+    "description": "A checkerboard, circle grid or ChArUco board with nominal dimensions, as Draw Target draws it. Measured dimensions belong in a target file. For ChArUco, OpenCV boards of the same size and dictionary (not the legacy pattern) are the same board.",
+    "inputs": [
+      {
+        "definition": {
+          "default": null,
+          "description": "Names the physical target.",
+          "display_name": "Identity",
+          "id": "id",
+          "type": "core.string"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": "checkerboard",
+          "description": "What is on it.",
+          "display_name": "Kind",
+          "id": "kind",
+          "type": "calib.target_kind"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": 9,
+          "description": "Features along x; inner corners of a checkerboard, one less than its squares.",
+          "display_name": "Columns",
+          "id": "columns",
+          "type": "core.int"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": 6,
+          "description": "Features along y.",
+          "display_name": "Rows",
+          "id": "rows",
+          "type": "core.int"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": {
+            "unit": "mm",
+            "value": 10.0
+          },
+          "description": "The side of a square, or the distance between circle centres.",
+          "display_name": "Spacing",
+          "id": "spacing",
+          "type": "std.length"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "The diameter of the circles or the side of the markers.",
+          "display_name": "Feature Size",
+          "id": "feature_size",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": "",
+          "description": "For ChArUco: DICT_4X4_50 to DICT_6X6_250.",
+          "display_name": "Dictionary",
+          "id": "dictionary",
+          "type": "core.string"
+        },
+        "file": null
+      }
+    ],
+    "kind": "target",
+    "name": "Grid Target",
+    "node": "calib.target.grid"
+  },
+  {
+    "description": "Any features whose coordinates are known: fiducials, holes of a part, marks.",
+    "inputs": [
+      {
+        "definition": {
+          "default": null,
+          "description": "Names the physical target.",
+          "display_name": "Identity",
+          "id": "id",
+          "type": "core.string"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "The coordinates on the target, in frame `target`.",
+          "display_name": "Points",
+          "id": "points",
+          "type": {
+            "args": [
+              "std.point2d"
+            ],
+            "type": "core.list"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": [],
+          "description": "One per point; empty: 0, 1, 2 …",
+          "display_name": "Identities",
+          "id": "ids",
+          "type": {
+            "args": [
+              "core.int"
+            ],
+            "type": "core.list"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": {
+            "unit": "mm",
+            "value": 1.0
+          },
+          "description": "The length of one unit of the coordinates.",
+          "display_name": "Unit",
+          "id": "unit",
+          "type": "std.length"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "The standard uncertainty of a coordinate. None: unknown.",
+          "display_name": "Uncertainty",
+          "id": "uncertainty",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      }
+    ],
+    "kind": "target",
+    "name": "Point Target",
+    "node": "calib.target.points"
+  },
+  {
+    "description": "Finds the features of a checkerboard, circle grid or ChArUco board with subpixel positions and their identities. A target that is not seen, or not seen whole where identities need that, gives Found = false and a status, not an error. ChArUco boards may be seen in part. Positions of circles are the centres of their images, which under perspective are not the images of their centres: give the estimation the diameter.",
+    "inputs": [
+      {
+        "definition": {
+          "default": null,
+          "description": "Where to look. None: everywhere.",
+          "display_name": "Region",
+          "id": "region",
+          "type": {
+            "args": [
+              "std.polygon"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": 0,
+          "description": "For a crop: the width of the whole image, as the calibration knows it. 0: as seen.",
+          "display_name": "Full Width",
+          "id": "full_width",
+          "type": "core.int"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": 0,
+          "description": "For a crop: its height.",
+          "display_name": "Full Height",
+          "id": "full_height",
+          "type": "core.int"
+        },
+        "file": null
+      }
+    ],
+    "kind": "detector",
+    "name": "Detect Target",
+    "node": "calib.target.detect"
+  },
+  {
+    "description": "Focal lengths, principal point and lens distortion from several views of a flat target, tilted differently and reaching the borders, with focus and aperture fixed. Read the warnings, the coverage and the standard deviations, not only the RMS, and check the result with views kept apart.",
+    "inputs": [
+      {
+        "definition": {
+          "default": "radial_tangential",
+          "description": "How the lens is described. More coefficients need more and better views.",
+          "display_name": "Model",
+          "id": "model",
+          "type": "calib.camera_model"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": "camera",
+          "description": "Names the calibrated set-up: a station, a camera at a place.",
+          "display_name": "Identity",
+          "id": "id",
+          "type": "core.string"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": 1,
+          "description": "Incremented when the set-up is calibrated again.",
+          "display_name": "Version",
+          "id": "version",
+          "type": "core.int"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "In pixels: positions further from their prediction are left out, marked as outliers in the residuals, and everything is computed again. None: every position counts.",
+          "display_name": "Outliers Beyond",
+          "id": "outliers_beyond",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "Of a circle target; see Calibrate Plane.",
+          "display_name": "Disc Diameter",
+          "id": "disc_diameter",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": [],
+          "description": "Names of parameters that keep their starting value: cx, cy, k3, p1 …",
+          "display_name": "Fixed Parameters",
+          "id": "fixed",
+          "type": {
+            "args": [
+              "core.string"
+            ],
+            "type": "core.list"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": false,
+          "description": "Keep the ratio of the focal lengths of Start; without one the pixels are taken to be square.",
+          "display_name": "Fixed Aspect",
+          "id": "fixed_aspect",
+          "type": "core.bool"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": null,
+          "description": "Where to start, and the values of fixed parameters. None: found from the views.",
+          "display_name": "Start",
+          "id": "start",
+          "type": {
+            "args": [
+              "calib.camera"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": 100,
+          "description": "At most.",
+          "display_name": "Iterations",
+          "id": "iterations",
+          "type": "core.int"
+        },
+        "file": null
+      }
+    ],
+    "kind": "estimator",
+    "name": "Calibrate Camera",
+    "node": "calib.camera.estimate"
+  },
+  {
+    "description": "How the image maps to the plane a target lies on, from one or more views of it without moving the camera. Choose the simplest model that is true: the projective one fits any tilt, the others assume a sensor parallel to the plane or far from it. With a camera calibration, lens distortion is undone first. Holds for points in that plane only: a part of another height needs its own.",
+    "inputs": [
+      {
+        "definition": {
+          "default": "projective",
+          "description": "How image and plane are related.",
+          "display_name": "Model",
+          "id": "model",
+          "type": "calib.planar_model"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": "plane",
+          "description": "Names the calibrated set-up: a station, a camera at a place.",
+          "display_name": "Identity",
+          "id": "id",
+          "type": "core.string"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": 1,
+          "description": "Incremented when the set-up is calibrated again.",
+          "display_name": "Version",
+          "id": "version",
+          "type": "core.int"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "A camera calibration for images of this size. None: the lens is taken as free of distortion.",
+          "display_name": "Camera",
+          "id": "camera",
+          "type": {
+            "args": [
+              "calib.calibration"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": ".ovcalib.json"
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "Of a circle target: the centres of the images of discs are then predicted as such, which removes a bias under perspective.",
+          "display_name": "Disc Diameter",
+          "id": "disc_diameter",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": "plane",
+          "description": "The name of the frame of physical positions.",
+          "display_name": "Plane Frame",
+          "id": "plane",
+          "type": "core.string"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": 0.0,
+          "description": "The plane's origin on the target, in the target's unit.",
+          "display_name": "Origin X",
+          "id": "origin_x",
+          "type": "core.float"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": 0.0,
+          "description": "The plane's origin on the target.",
+          "display_name": "Origin Y",
+          "id": "origin_y",
+          "type": "core.float"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": {
+            "unit": "deg",
+            "value": 0.0
+          },
+          "description": "The direction of the plane's x axis on the target.",
+          "display_name": "Axis Angle",
+          "id": "angle",
+          "type": "std.angle"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": "auto",
+          "description": "Whether the plane's axes turn the way the image's do.",
+          "display_name": "Handedness",
+          "id": "handedness",
+          "type": "calib.handedness"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": 10.0,
+          "description": "How far around the observed positions it is taken to hold, in pixels.",
+          "display_name": "Margin",
+          "id": "margin",
+          "type": "core.float"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "In pixels: positions further from their prediction are left out, marked as outliers in the residuals, and everything is computed again. None: every position counts.",
+          "display_name": "Outliers Beyond",
+          "id": "outliers_beyond",
+          "type": {
+            "args": [
+              "core.float"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "advanced": true,
+          "default": 1,
+          "description": "Of the random choices that find outliers.",
+          "display_name": "Seed",
+          "id": "seed",
+          "type": "core.int"
+        },
+        "file": null
+      }
+    ],
+    "kind": "estimator",
+    "name": "Calibrate Plane",
+    "node": "calib.planar.estimate"
+  },
+  {
+    "description": "Compares a calibration with views that were not used to compute it and records the result in it. Refuses views it was computed from. It shows how well the calibration predicts this target, not how well the target is known. For a camera without a plane the pose of the target is found from each view, and the rest judges the lens model.",
+    "inputs": [
+      {
+        "definition": {
+          "default": "fixed",
+          "description": "Whether the target was moved on the plane since the calibration.",
+          "display_name": "Target Placement",
+          "id": "placement",
+          "type": "calib.placement"
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": null,
+          "description": "Of a circle target; see Calibrate Plane.",
+          "display_name": "Disc Diameter",
+          "id": "disc_diameter",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          }
+        },
+        "file": null
+      },
+      {
+        "definition": {
+          "default": 0.5,
+          "description": "In pixels: with a larger error the calibration does not become validated.",
+          "display_name": "Largest RMS",
+          "id": "max_rms",
+          "type": "core.float"
+        },
+        "file": null
+      }
+    ],
+    "kind": "validator",
+    "name": "Validate Calibration",
+    "node": "calib.calibration.validate"
+  }
+]

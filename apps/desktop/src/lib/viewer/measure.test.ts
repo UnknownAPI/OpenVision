@@ -47,6 +47,7 @@ describe('measurement shapes', () => {
     expect(formatValue({ name: 'length', pixels: 56.7, physical: 12.345, unit: 'mm' })).toBe('length 12.35 mm (56.70 px)');
     expect(formatValue({ name: 'area', pixels: 400, physical: null, unit: null })).toBe('area 400.0 px²');
     expect(formatValue({ name: 'angle', pixels: 45, physical: 45, unit: '°' })).toBe('angle 45.00°');
+    expect(formatValue({ name: 'angle', pixels: 45, physical: 60, unit: '°' })).toBe('angle 60.00° (45.00° in the image)');
     const values = [
       { name: 'radius', pixels: 2, physical: null, unit: null },
       { name: 'diameter', pixels: 4, physical: null, unit: null },
@@ -77,7 +78,7 @@ describe('measurement history', () => {
 });
 
 /** A backend answering only what the tool asks: calibrated with 0.5 mm per pixel for handle 2. */
-function stubBackend(calls: unknown[][]): Backend {
+function stubBackend(calls: unknown[][], mappings: unknown[] = []): Backend {
   return {
     imageCalibration: async (handle: number) => ({
       status: handle === 2 ? 'calibrated' : 'uncalibrated',
@@ -87,9 +88,10 @@ function stubBackend(calls: unknown[][]): Backend {
       mapping: 'translation',
       physical: { distance: true, angle: true, circle: true, rectangle: true, area: true, perimeter: true },
       units: [{ id: 'mm', symbol: 'mm', metres: 1e-3 }],
+      mappings,
     }),
-    measureImage: async (handle: number, shape: MeasureShape, unit: string | null): Promise<Measurement> => {
-      calls.push([handle, shape, unit]);
+    measureImage: async (handle: number, shape: MeasureShape, unit: string | null, through: unknown = null): Promise<Measurement> => {
+      calls.push([handle, shape, unit, through]);
       if (shape.shape !== 'segment') throw { kind: 'invalid', message: 'only segments here', diagnostics: [] };
       const length = Math.hypot(shape.to[0] - shape.from[0], shape.to[1] - shape.from[1]);
       return {
@@ -175,5 +177,44 @@ describe('the measure tool', () => {
     expect(tool.items).toEqual([]);
     tool.show('a.image', 4);
     expect(tool.items).toHaveLength(1);
+  });
+
+  it('ends an angle at its third point and a path when asked', () => {
+    const tool = new MeasureTool(() => stubBackend([]));
+    tool.show('a.image', 1);
+    tool.kind = 'angle';
+    for (const p of [[10, 0], [0, 0], [0, 10]] as [number, number][]) tool.press(identity, p, p[0] + 500, p[1] + 500);
+    expect(tool.items[0]?.shape).toEqual({ shape: 'angle', from: [10, 0], vertex: [0, 0], to: [0, 10] });
+    expect(moveMeasureHandle(tool.items[0]!.shape, 'p1', [5, 5], [0, 0])).toEqual({ shape: 'angle', from: [10, 0], vertex: [5, 5], to: [0, 10] });
+    tool.kind = 'polyline';
+    for (const p of [[300, 0], [310, 0], [310, 10]] as [number, number][]) tool.press(identity, p, p[0] + 500, p[1] + 500);
+    expect(tool.items).toHaveLength(1);
+    tool.finish();
+    expect(tool.items[1]?.shape).toEqual({ shape: 'polyline', points: [[300, 0], [310, 0], [310, 10]] });
+  });
+
+  it('measures through the only calibration of the run that fits an image without a scale', async () => {
+    const mapping = (node: string, problem: unknown = null) => ({ node, port: 'mapping', calibration: node + '@1', model: 'projective', to: 'plane', unit: 'mm', problem });
+    const draw = async (handle: number, mappings: unknown[]) => {
+      const calls: unknown[][] = [];
+      const tool = new MeasureTool(() => stubBackend(calls, mappings));
+      tool.show('load.image', handle);
+      await settle();
+      tool.press(identity, [0, 0], 0, 0);
+      tool.move([30, 40]);
+      tool.release();
+      await settle();
+      return { tool, calls };
+    };
+    const bad = mapping('other', { code: 'incompatible-calibration', message: 'for another image size' });
+    const one = await draw(1, [bad, mapping('bench')]);
+    expect(one.calls.at(-1)?.[3]).toEqual({ node: 'bench', port: 'mapping' });
+    // Back to the image's own scale when the person says so: measured again.
+    one.tool.setThrough(null);
+    await settle();
+    expect(one.calls.at(-1)?.[3]).toBeNull();
+    // With two, or with a scale of its own, nothing is chosen for the person.
+    expect((await draw(1, [mapping('a'), mapping('b')])).calls.at(-1)?.[3]).toBeNull();
+    expect((await draw(2, [mapping('bench')])).calls.at(-1)?.[3]).toBeNull();
   });
 });

@@ -641,6 +641,7 @@ const HEADER: &str = "| Condition | Method | Correct | False | RMS position erro
 fn main() {
     let mut registry = Registry::with_core().unwrap();
     registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_calib::CalibrationExtension).unwrap();
     registry.load(&OpenCvExtension).unwrap();
     let model = train(&registry, bracket, "bracket");
     let bar_model = train(&registry, |u, v, _| bar(u, v), "bar");

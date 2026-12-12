@@ -450,6 +450,25 @@
           "description": "Scharr, 3×3 (more accurate rotation invariance)."
         }
       ]
+    },
+    {
+      "id": "opencv.edge_filter",
+      "name": "Edge-Preserving Method",
+      "description": "How the edge-preserving filter crosses the image.",
+      "variants": [
+        {
+          "id": "recursive",
+          "name": "Recursive",
+          "value": "photo::RECURS_FILTER",
+          "description": "Recursive filtering (RECURS_FILTER)."
+        },
+        {
+          "id": "normalised",
+          "name": "Normalised Convolution",
+          "value": "photo::NORMCONV_FILTER",
+          "description": "Normalised convolution (NORMCONV_FILTER): sharpens edges, slower."
+        }
+      ]
     }
   ],
   "nodes": [
@@ -2075,7 +2094,7 @@
     {
       "id": "opencv.imgproc.convolve_3x3",
       "name": "Convolve 3 × 3",
-      "description": "Correlates the image with a 3 × 3 kernel given by its nine weights, row by row (OpenCV `cv::filter2D`); the result keeps the format (saturated for 8- and 16-bit images). The default kernel is the identity. Larger kernels need a matrix input (planned).",
+      "description": "Correlates the image with a 3 × 3 kernel given by its nine weights, row by row (OpenCV `cv::filter2D`); the result keeps the format (saturated for 8- and 16-bit images). The default kernel is the identity. For larger kernels and signed results use Convolve (opencv.imgproc.convolve).",
       "category": "OpenCV/Filtering",
       "module": "imgproc",
       "operation": "filter2D",
@@ -2660,6 +2679,104 @@
       ],
       "call": "core::copy_make_border(src, &mut dst, {top}, {bottom}, {left}, {right}, {border}, core::Scalar::all({value}))",
       "geometry": "Affine2 { a: 1.0, b: 0.0, c: 0.0, d: 1.0, tx: -f64::from({left}), ty: -f64::from({top}) }",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.photo.denoise",
+      "name": "Denoise (Non-Local Means)",
+      "description": "Removes Gaussian noise by averaging patches that look alike (OpenCV `cv::fastNlMeansDenoising`). Slow: the time grows with the square of the search window. Fine structure weaker than the strength goes with the noise, so do not measure small defects in the result without checking that they survive.",
+      "category": "OpenCV/Photo",
+      "module": "photo",
+      "operation": "fastNlMeansDenoising",
+      "binding": "fast_nl_means_denoising",
+      "formats": [
+        "gray8",
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "strength",
+          "name": "Strength",
+          "type": "float",
+          "default": 5,
+          "min": 0.1,
+          "max": 100,
+          "description": "How different patches may be and still be averaged, in gray values; about the deviation of the noise or a little more."
+        },
+        {
+          "id": "patch",
+          "name": "Patch",
+          "type": "int",
+          "default": 7,
+          "min": 1,
+          "max": 21,
+          "odd": true,
+          "advanced": true,
+          "description": "Side of the compared patches in pixels."
+        },
+        {
+          "id": "search",
+          "name": "Search Window",
+          "type": "int",
+          "default": 21,
+          "min": 3,
+          "max": 63,
+          "odd": true,
+          "advanced": true,
+          "description": "Side of the area patches are looked for in, in pixels."
+        }
+      ],
+      "call": "photo::fast_nl_means_denoising(src, &mut dst, {strength} as f32, {patch}, {search})",
+      "uniform": {
+        "in": 100,
+        "out": 100
+      }
+    },
+    {
+      "id": "opencv.photo.edge_preserving",
+      "name": "Edge-Preserving Filter",
+      "description": "Smooths areas and keeps strong edges by a domain transform (OpenCV `cv::edgePreservingFilter`); faster than Bilateral Filter for large neighbourhoods.",
+      "category": "OpenCV/Photo",
+      "module": "photo",
+      "operation": "edgePreservingFilter",
+      "binding": "edge_preserving_filter",
+      "formats": [
+        "rgb8"
+      ],
+      "output_format": "same",
+      "params": [
+        {
+          "id": "method",
+          "name": "Method",
+          "type": "enum",
+          "enum": "opencv.edge_filter",
+          "default": "recursive",
+          "description": "How."
+        },
+        {
+          "id": "sigma_space",
+          "name": "Sigma Space",
+          "type": "float",
+          "default": 60,
+          "min": 1,
+          "max": 200,
+          "description": "The size of the neighbourhood in pixels."
+        },
+        {
+          "id": "sigma_range",
+          "name": "Sigma Range",
+          "type": "float",
+          "default": 0.4,
+          "min": 0.01,
+          "max": 1,
+          "description": "How different colours may be and still be averaged, as a share of the full range."
+        }
+      ],
+      "call": "photo::edge_preserving_filter(src, &mut dst, {method}, {sigma_space} as f32, {sigma_range} as f32)",
       "uniform": {
         "in": 100,
         "out": 100

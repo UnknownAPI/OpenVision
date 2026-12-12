@@ -479,7 +479,7 @@ pub fn generate_rust(specs: &Specs, coverage: &Json) -> Result<String, String> {
     o.push_str("];\n\n");
     o.push_str("#[cfg(feature = \"native\")]\npub use native::register;\n\n");
     o.push_str("#[cfg(feature = \"native\")]\nmod native {\n");
-    o.push_str("    use opencv::core::{self, Mat};\n    use opencv::imgproc;\n");
+    o.push_str("    use opencv::core::{self, Mat};\n    use opencv::{imgproc, photo};\n");
     o.push_str("    use ov_core::{\n        Affine2, EnumVariant, ExecContext, Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId,\n        OutputDefinition, PixelFormat, PortId, Registrar, TypeDefinition, TypeId, VariantId, core_types,\n        stateless,\n    };\n\n");
     o.push_str("    use crate::adapter::{float_param, int_param, invalid, require_aligned, require_odd, unknown_variant};\n");
     o.push_str("    use crate::interop::{image_from_mat, lend, lend_pointwise, opencv_error, require_format};\n\n");

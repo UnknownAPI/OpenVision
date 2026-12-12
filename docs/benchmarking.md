@@ -37,6 +37,10 @@ Notes for meaningful numbers:
 - Timer resolution on Windows is about 100 ns; sub-microsecond nodes are at
   the noise floor.
 
+`cargo run --release -p ov-cli --example m7_bench` measures calibration,
+physical measurement and rectification at three image sizes, and compares
+mapping positions with rectifying the image.
+
 ## Planned
 
 Throughput and jitter, memory / allocation / copy tracking, queue-wait and

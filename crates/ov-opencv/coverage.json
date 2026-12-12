@@ -32,12 +32,12 @@
     {
       "module": "objdetect",
       "in_build": true,
-      "bound": false
+      "bound": true
     },
     {
       "module": "photo",
       "in_build": true,
-      "bound": false
+      "bound": true
     },
     {
       "module": "video",
@@ -151,8 +151,8 @@
     {
       "module": "core",
       "operation": "gemm",
-      "status": "awaiting type",
-      "reason": "general matrices: needs the Matrix type of M6-F"
+      "status": "excluded",
+      "reason": "computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV"
     },
     {
       "module": "core",
@@ -191,8 +191,8 @@
     {
       "module": "core",
       "operation": "invert",
-      "status": "awaiting type",
-      "reason": "general matrices: needs the Matrix type of M6-F"
+      "status": "excluded",
+      "reason": "computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV"
     },
     {
       "module": "core",
@@ -211,14 +211,22 @@
     {
       "module": "core",
       "operation": "PCACompute",
-      "status": "awaiting type",
-      "reason": "general matrices: needs the Matrix type of M6-F"
+      "status": "excluded",
+      "reason": "computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV"
     },
     {
       "module": "core",
       "operation": "reduce",
-      "status": "awaiting type",
-      "reason": "row or column profiles as one-dimensional arrays"
+      "node": "opencv.core.reduce",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "mean, sum, minimum, maximum along rows or columns of gray images, as a list of numbers",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "reduced_lines_are_the_sums_of_their_pixels"
+      ]
     },
     {
       "module": "core",
@@ -247,8 +255,8 @@
     {
       "module": "core",
       "operation": "solve",
-      "status": "awaiting type",
-      "reason": "general matrices: needs the Matrix type of M6-F"
+      "status": "excluded",
+      "reason": "computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV"
     },
     {
       "module": "core",
@@ -1107,8 +1115,8 @@
     {
       "module": "imgproc",
       "operation": "remap",
-      "status": "awaiting type",
-      "reason": "two coordinate maps as images: needs a map type and non-affine spatial mapping"
+      "status": "excluded",
+      "reason": "resampling through a mapping is std.image.remap in Rust with bounded, reusable tables, explicit interpolation and border, and placement of the result"
     },
     {
       "module": "imgproc",
@@ -1251,6 +1259,914 @@
         "colour_distance_is_delta_e_in_lab_and_euclidean_in_rgb",
         "colour_nodes_keep_the_frame_and_refuse_misplaced_masks"
       ]
+    },
+    {
+      "module": "calib3d",
+      "operation": "findChessboardCornersSB",
+      "node": "opencv.calib3d.find_chessboard",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray8 or rgb8, a checkerboard target; accuracy, exhaustive, refined with cornerSubPix; an observation in the platform's pixel convention",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "both_detectors_find_the_same_features_where_they_are",
+        "a_missing_board_is_an_answer_and_a_wrong_kind_an_error"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "cornerSubPix",
+      "node": "opencv.calib3d.find_chessboard",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "the refinement of Find Checkerboard, with the half window as a setting",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "both_estimations_find_the_same_camera_in_real_photographs"
+      ]
+    },
+    {
+      "module": "calib3d",
+      "operation": "findCirclesGrid",
+      "node": "opencv.calib3d.find_circles",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "symmetric and asymmetric grids; clustering; a blob detector without the limit of 5000 pixels",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "both_detectors_find_the_same_features_where_they_are",
+        "a_missing_board_is_an_answer_and_a_wrong_kind_an_error"
+      ]
+    },
+    {
+      "module": "objdetect",
+      "operation": "CharucoDetector",
+      "node": "opencv.objdetect.find_charuco",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "boards of the predefined dictionaries, seen whole or in part",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "both_detectors_find_the_same_features_where_they_are",
+        "a_missing_board_is_an_answer_and_a_wrong_kind_an_error"
+      ]
+    },
+    {
+      "module": "calib3d",
+      "operation": "calibrateCamera",
+      "node": "opencv.calib3d.calibrate_camera",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "pinhole, radial-tangential and rational model; square pixels, without k3; the camera and residuals only",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "both_estimations_find_the_same_camera_in_real_photographs",
+        "views_that_cannot_be_used_are_refused_before_opencv"
+      ]
+    },
+    {
+      "module": "photo",
+      "operation": "inpaint",
+      "node": "opencv.photo.inpaint",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "gray8 or rgb8 with a gray8 mask of the same placement; Telea and Navier-Stokes",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "inpainting_changes_the_masked_pixels_only"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "getGaborKernel",
+      "node": "opencv.imgproc.gabor_kernel",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "a std.matrix; angles in degrees, optional zero mean",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "a_gabor_kernel_is_the_formula_and_answers_to_its_direction"
+      ]
+    },
+    {
+      "module": "imgproc",
+      "operation": "filter2D",
+      "node": "opencv.imgproc.convolve",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "a std.matrix with odd sides up to 101; signed result, flip, border",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "a_kernel_of_any_odd_size_is_a_matrix"
+      ]
+    },
+    {
+      "module": "calib3d",
+      "operation": "projectPoints",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart"
+    },
+    {
+      "module": "calib3d",
+      "operation": "undistortPoints",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::projectPoints",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::undistortPoints",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart"
+    },
+    {
+      "module": "calib3d",
+      "operation": "solvePnP",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs"
+    },
+    {
+      "module": "calib3d",
+      "operation": "solvePnPRefineLM",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs"
+    },
+    {
+      "module": "calib3d",
+      "operation": "solvePnPGeneric",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs"
+    },
+    {
+      "module": "calib3d",
+      "operation": "solvePnPRefineVVS",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs"
+    },
+    {
+      "module": "calib3d",
+      "operation": "solvePnPRansac",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet"
+    },
+    {
+      "module": "calib3d",
+      "operation": "solveP3P",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::solvePnP",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::solvePnPRansac",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet"
+    },
+    {
+      "module": "calib3d",
+      "operation": "undistort",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "undistortImagePoints",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "initUndistortRectifyMap",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::undistortImage",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::initUndistortRectifyMap",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "getOptimalNewCameraMatrix",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "getDefaultNewCameraMatrix",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::estimateNewCameraMatrixForUndistortRectify",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::distortPoints",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "initInverseRectificationMap",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose"
+    },
+    {
+      "module": "calib3d",
+      "operation": "findChessboardCorners",
+      "status": "excluded",
+      "reason": "findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "find4QuadCornerSubpix",
+      "status": "excluded",
+      "reason": "findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "checkChessboard",
+      "status": "excluded",
+      "reason": "findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "calibrateCameraRO",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.camera.estimate, fisheye model included); targets whose own shape is estimated are not supported"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::calibrate",
+      "status": "excluded",
+      "reason": "computed in Rust by openvision.calibration (calib.camera.estimate, fisheye model included); targets whose own shape is estimated are not supported"
+    },
+    {
+      "module": "calib3d",
+      "operation": "initCameraMatrix2D",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "calibrationMatrixValues",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "Rodrigues",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "composeRT",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "RQDecomp3x3",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "decomposeProjectionMatrix",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "matMulDeriv",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "LMSolver",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "LMSolver_Callback",
+      "status": "excluded",
+      "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration"
+    },
+    {
+      "module": "calib3d",
+      "operation": "drawChessboardCorners",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "calib3d",
+      "operation": "drawFrameAxes",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "calib3d",
+      "operation": "estimateChessboardSharpness",
+      "status": "excluded",
+      "reason": "the sharpness of an observation is measured by calib.target.detect"
+    },
+    {
+      "module": "calib3d",
+      "operation": "stereoCalibrate",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "stereoRectify",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "stereoRectifyUncalibrated",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "rectify3Collinear",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "reprojectImageTo3D",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "triangulatePoints",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "correctMatches",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "StereoBM",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "StereoSGBM",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "StereoMatcher",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "filterSpeckles",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "getValidDisparityROI",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "validateDisparity",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::stereoCalibrate",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "fisheye::stereoRectify",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "findEssentialMat",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "findFundamentalMat",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "decomposeEssentialMat",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "recoverPose",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "computeCorrespondEpilines",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "sampsonDistance",
+      "status": "planned",
+      "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)"
+    },
+    {
+      "module": "calib3d",
+      "operation": "calibrateHandEye",
+      "status": "planned",
+      "reason": "robots and 3D point sets: after M7"
+    },
+    {
+      "module": "calib3d",
+      "operation": "calibrateRobotWorldHandEye",
+      "status": "planned",
+      "reason": "robots and 3D point sets: after M7"
+    },
+    {
+      "module": "calib3d",
+      "operation": "estimateAffine3D",
+      "status": "planned",
+      "reason": "robots and 3D point sets: after M7"
+    },
+    {
+      "module": "calib3d",
+      "operation": "estimateTranslation3D",
+      "status": "planned",
+      "reason": "robots and 3D point sets: after M7"
+    },
+    {
+      "module": "objdetect",
+      "operation": "ArucoDetector",
+      "status": "partial",
+      "reason": "markers are read as part of a ChArUco board (opencv.objdetect.find_charuco, calib.target.detect); codes for identification are read by openvision.codes"
+    },
+    {
+      "module": "objdetect",
+      "operation": "CharucoBoard",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "CharucoParameters",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "Board",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "GridBoard",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "Dictionary",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "DetectorParameters",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "aruco::getPredefinedDictionary",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "aruco::extendDictionary",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "aruco::generateImageMarker",
+      "status": "excluded",
+      "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files"
+    },
+    {
+      "module": "objdetect",
+      "operation": "aruco::drawDetectedCornersCharuco",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "objdetect",
+      "operation": "aruco::drawDetectedDiamonds",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "objdetect",
+      "operation": "aruco::drawDetectedMarkers",
+      "status": "excluded",
+      "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels"
+    },
+    {
+      "module": "objdetect",
+      "operation": "QRCodeDetector",
+      "status": "excluded",
+      "reason": "codes are read by the extension openvision.codes, which works without OpenCV"
+    },
+    {
+      "module": "objdetect",
+      "operation": "QRCodeDetectorAruco",
+      "status": "excluded",
+      "reason": "codes are read by the extension openvision.codes, which works without OpenCV"
+    },
+    {
+      "module": "objdetect",
+      "operation": "BarcodeDetector",
+      "status": "excluded",
+      "reason": "codes are read by the extension openvision.codes, which works without OpenCV"
+    },
+    {
+      "module": "objdetect",
+      "operation": "GraphicalCodeDetector",
+      "status": "excluded",
+      "reason": "codes are read by the extension openvision.codes, which works without OpenCV"
+    },
+    {
+      "module": "objdetect",
+      "operation": "QRCodeEncoder",
+      "status": "excluded",
+      "reason": "codes are read by the extension openvision.codes, which works without OpenCV"
+    },
+    {
+      "module": "objdetect",
+      "operation": "CascadeClassifier",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "BaseCascadeClassifier",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "BaseCascadeClassifier_MaskGenerator",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "DetectionBasedTracker",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "DetectionBasedTracker_ExtObject",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "DetectionBasedTracker_IDetector",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "DetectionBasedTracker_Parameters",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "createFaceDetectionMaskGenerator",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "FaceDetectorYN",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "FaceRecognizerSF",
+      "status": "excluded",
+      "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task"
+    },
+    {
+      "module": "objdetect",
+      "operation": "HOGDescriptor",
+      "status": "excluded",
+      "reason": "object detection goes through models and decoders (docs/inference.md)"
+    },
+    {
+      "module": "objdetect",
+      "operation": "groupRectangles",
+      "status": "excluded",
+      "reason": "object detection goes through models and decoders (docs/inference.md)"
+    },
+    {
+      "module": "objdetect",
+      "operation": "groupRectangles_meanshift",
+      "status": "excluded",
+      "reason": "object detection goes through models and decoders (docs/inference.md)"
+    },
+    {
+      "module": "objdetect",
+      "operation": "DetectionROI",
+      "status": "excluded",
+      "reason": "object detection goes through models and decoders (docs/inference.md)"
+    },
+    {
+      "module": "objdetect",
+      "operation": "SimilarRects",
+      "status": "excluded",
+      "reason": "object detection goes through models and decoders (docs/inference.md)"
+    },
+    {
+      "module": "photo",
+      "operation": "fastNlMeansDenoisingColored",
+      "status": "excluded",
+      "reason": "assumes BGR and weights brightness and colour by eye; opencv.photo.denoise treats the channels of rgb8 together"
+    },
+    {
+      "module": "photo",
+      "operation": "fastNlMeansDenoisingMulti",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "fastNlMeansDenoisingColoredMulti",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "denoise_TVL1",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createAlignMTB",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "AlignMTB",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "AlignExposures",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createCalibrateDebevec",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createCalibrateRobertson",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "CalibrateCRF",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "CalibrateDebevec",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "CalibrateRobertson",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createMergeDebevec",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createMergeMertens",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createMergeRobertson",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "MergeExposures",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "MergeDebevec",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "MergeMertens",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "MergeRobertson",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createTonemap",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createTonemapDrago",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createTonemapMantiuk",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "createTonemapReinhard",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "Tonemap",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "TonemapDrago",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "TonemapMantiuk",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "TonemapReinhard",
+      "status": "planned",
+      "reason": "several exposures or frames of one scene: with image acquisition, after M7"
+    },
+    {
+      "module": "photo",
+      "operation": "colorChange",
+      "status": "excluded",
+      "reason": "changes what a picture looks like for people; the result cannot be inspected or measured"
+    },
+    {
+      "module": "photo",
+      "operation": "illuminationChange",
+      "status": "excluded",
+      "reason": "changes what a picture looks like for people; the result cannot be inspected or measured"
+    },
+    {
+      "module": "photo",
+      "operation": "textureFlattening",
+      "status": "excluded",
+      "reason": "changes what a picture looks like for people; the result cannot be inspected or measured"
+    },
+    {
+      "module": "photo",
+      "operation": "seamlessClone",
+      "status": "excluded",
+      "reason": "changes what a picture looks like for people; the result cannot be inspected or measured"
+    },
+    {
+      "module": "photo",
+      "operation": "pencilSketch",
+      "status": "excluded",
+      "reason": "changes what a picture looks like for people; the result cannot be inspected or measured"
+    },
+    {
+      "module": "photo",
+      "operation": "stylization",
+      "status": "excluded",
+      "reason": "changes what a picture looks like for people; the result cannot be inspected or measured"
+    },
+    {
+      "module": "photo",
+      "operation": "detailEnhance",
+      "status": "excluded",
+      "reason": "changes what a picture looks like for people; the result cannot be inspected or measured"
+    },
+    {
+      "module": "photo",
+      "operation": "decolor",
+      "status": "excluded",
+      "reason": "changes what a picture looks like for people; the result cannot be inspected or measured"
     }
   ]
 }

@@ -121,6 +121,7 @@ fn polygon(points: &[(f64, f64)]) -> Value {
 fn main() {
     let mut registry = Registry::with_core().expect("core");
     registry.load(&ov_std::StdExtension).expect("std");
+    registry.load(&ov_calib::CalibrationExtension).expect("std");
     registry.load(&OpenCvExtension).expect("opencv");
     let runner = Runner { registry };
     println!(

@@ -22,6 +22,19 @@ const plot: Plot = {
 };
 
 describe('the plot view', () => {
+  it('draws points as dots and bars on zero, a single one too', () => {
+    const axes = { x_axis: { label: 'view' }, y_axis: { label: 'error', unit: 'px' } };
+    const { unmount } = render(PlotView, {
+      plot: { title: 'p', ...axes, series: [{ id: 'fit', label: 'fit', kind: 'points', side: 'left', x: [1, 2, 3], y: [0.1, null, 0.2] }] },
+    });
+    expect(screen.getByTestId('plot-series-fit').querySelectorAll('circle')).toHaveLength(2);
+    unmount();
+    render(PlotView, { plot: { title: 'b', ...axes, series: [{ id: 'rms', label: 'rms', kind: 'bars', side: 'left', x: [0], y: [0.012] }] } });
+    const bar = screen.getByTestId('plot-series-rms').querySelector('rect')!;
+    expect(Number(bar.getAttribute('height'))).toBeGreaterThan(20);
+    expect(Number(bar.getAttribute('width'))).toBeGreaterThan(20);
+  });
+
   it('shows the plot with its axes, legend, levels and markers told apart by words', () => {
     render(PlotView, { plot });
     expect(screen.getByTestId('plot-title').textContent).toContain('Caliper profile');

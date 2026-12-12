@@ -3,38 +3,73 @@
   "format_version": 1,
   "modules": {
     "calib3d": {
-      "class_status": {},
+      "class_status": {
+        "LMSolver": {
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
+        },
+        "LMSolver_Callback": {
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
+        },
+        "StereoBM": {
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
+        },
+        "StereoMatcher": {
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
+        },
+        "StereoSGBM": {
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
+        }
+      },
       "classes": 5,
       "function_status": {
         "RQDecomp3x3": {
-          "status": "not assessed"
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
         },
         "Rodrigues": {
-          "status": "not assessed"
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
         },
         "calibrateCamera": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.calib3d.calibrate_camera"
+          ],
+          "parameters": "pinhole, radial-tangential and rational model; square pixels, without k3; the camera and residuals only",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "calibrateCameraRO": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.camera.estimate, fisheye model included); targets whose own shape is estimated are not supported",
+          "status": "excluded"
         },
         "calibrateHandEye": {
-          "status": "not assessed"
+          "reason": "robots and 3D point sets: after M7",
+          "status": "planned"
         },
         "calibrateRobotWorldHandEye": {
-          "status": "not assessed"
+          "reason": "robots and 3D point sets: after M7",
+          "status": "planned"
         },
         "calibrationMatrixValues": {
-          "status": "not assessed"
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
         },
         "checkChessboard": {
-          "status": "not assessed"
+          "reason": "findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard)",
+          "status": "excluded"
         },
         "composeRT": {
-          "status": "not assessed"
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
         },
         "computeCorrespondEpilines": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "convertPointsFromHomogeneous": {
           "status": "not assessed"
@@ -46,185 +81,245 @@
           "status": "not assessed"
         },
         "correctMatches": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "decomposeEssentialMat": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "decomposeHomographyMat": {
           "status": "not assessed"
         },
         "decomposeProjectionMatrix": {
-          "status": "not assessed"
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
         },
         "drawChessboardCorners": {
-          "status": "not assessed"
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
         },
         "drawFrameAxes": {
-          "status": "not assessed"
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
         },
         "estimateAffine2D": {
           "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
           "status": "excluded"
         },
         "estimateAffine3D": {
-          "status": "not assessed"
+          "reason": "robots and 3D point sets: after M7",
+          "status": "planned"
         },
         "estimateAffinePartial2D": {
           "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
           "status": "excluded"
         },
         "estimateChessboardSharpness": {
-          "status": "not assessed"
+          "reason": "the sharpness of an observation is measured by calib.target.detect",
+          "status": "excluded"
         },
         "estimateTranslation2D": {
           "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
           "status": "excluded"
         },
         "estimateTranslation3D": {
-          "status": "not assessed"
+          "reason": "robots and 3D point sets: after M7",
+          "status": "planned"
         },
         "filterHomographyDecompByVisibleRefpoints": {
           "status": "not assessed"
         },
         "filterSpeckles": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "find4QuadCornerSubpix": {
-          "status": "not assessed"
+          "reason": "findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard)",
+          "status": "excluded"
         },
         "findChessboardCorners": {
-          "status": "not assessed"
+          "reason": "findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard)",
+          "status": "excluded"
         },
         "findChessboardCornersSB": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.calib3d.find_chessboard"
+          ],
+          "parameters": "gray8 or rgb8, a checkerboard target; accuracy, exhaustive, refined with cornerSubPix; an observation in the platform's pixel convention",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "findCirclesGrid": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.calib3d.find_circles"
+          ],
+          "parameters": "symmetric and asymmetric grids; clustering; a blob detector without the limit of 5000 pixels",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "findEssentialMat": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "findFundamentalMat": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "findHomography": {
           "reason": "robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV",
           "status": "excluded"
         },
         "fisheye::calibrate": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.camera.estimate, fisheye model included); targets whose own shape is estimated are not supported",
+          "status": "excluded"
         },
         "fisheye::distortPoints": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "fisheye::estimateNewCameraMatrixForUndistortRectify": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "fisheye::initUndistortRectifyMap": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "fisheye::projectPoints": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart",
+          "status": "excluded"
         },
         "fisheye::solvePnP": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet",
+          "status": "excluded"
         },
         "fisheye::solvePnPRansac": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet",
+          "status": "excluded"
         },
         "fisheye::stereoCalibrate": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "fisheye::stereoRectify": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "fisheye::undistortImage": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "fisheye::undistortPoints": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart",
+          "status": "excluded"
         },
         "getDefaultNewCameraMatrix": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "getOptimalNewCameraMatrix": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "getValidDisparityROI": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "initCameraMatrix2D": {
-          "status": "not assessed"
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
         },
         "initInverseRectificationMap": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "initUndistortRectifyMap": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "initWideAngleProjMap": {
           "status": "not assessed"
         },
         "matMulDeriv": {
-          "status": "not assessed"
+          "reason": "a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration",
+          "status": "excluded"
         },
         "projectPoints": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart",
+          "status": "excluded"
         },
         "recoverPose": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "rectify3Collinear": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "reprojectImageTo3D": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "sampsonDistance": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "solveP3P": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet",
+          "status": "excluded"
         },
         "solvePnP": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs",
+          "status": "excluded"
         },
         "solvePnPGeneric": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs",
+          "status": "excluded"
         },
         "solvePnPRansac": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet",
+          "status": "excluded"
         },
         "solvePnPRefineLM": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs",
+          "status": "excluded"
         },
         "solvePnPRefineVVS": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs",
+          "status": "excluded"
         },
         "stereoCalibrate": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "stereoRectify": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "stereoRectifyUncalibrated": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "triangulatePoints": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         },
         "undistort": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "undistortImagePoints": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose",
+          "status": "excluded"
         },
         "undistortPoints": {
-          "status": "not assessed"
+          "reason": "computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart",
+          "status": "excluded"
         },
         "validateDisparity": {
-          "status": "not assessed"
+          "reason": "two cameras and 3D reconstruction: after M7 (docs/product-vision.md)",
+          "status": "planned"
         }
       },
       "functions": 72,
@@ -255,8 +350,8 @@
           "status": "not assessed"
         },
         "PCACompute": {
-          "reason": "general matrices: needs the Matrix type of M6-F",
-          "status": "awaiting type"
+          "reason": "computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV",
+          "status": "excluded"
         },
         "PCAProject": {
           "status": "not assessed"
@@ -451,8 +546,8 @@
           "status": "not assessed"
         },
         "gemm": {
-          "reason": "general matrices: needs the Matrix type of M6-F",
-          "status": "awaiting type"
+          "reason": "computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV",
+          "status": "excluded"
         },
         "getBuildInformation": {
           "status": "not assessed"
@@ -556,8 +651,8 @@
           "status": "not assessed"
         },
         "invert": {
-          "reason": "general matrices: needs the Matrix type of M6-F",
-          "status": "awaiting type"
+          "reason": "computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV",
+          "status": "excluded"
         },
         "ipp::getIppErrorLocation": {
           "status": "not assessed"
@@ -758,8 +853,12 @@
           "status": "not assessed"
         },
         "reduce": {
-          "reason": "row or column profiles as one-dimensional arrays",
-          "status": "awaiting type"
+          "nodes": [
+            "opencv.core.reduce"
+          ],
+          "parameters": "mean, sum, minimum, maximum along rows or columns of gray images, as a list of numbers",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "reduceArgMax": {
           "status": "not assessed"
@@ -814,8 +913,8 @@
           "status": "excluded"
         },
         "solve": {
-          "reason": "general matrices: needs the Matrix type of M6-F",
-          "status": "awaiting type"
+          "reason": "computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV",
+          "status": "excluded"
         },
         "solveCubic": {
           "status": "not assessed"
@@ -1391,7 +1490,12 @@
           "status": "not assessed"
         },
         "cornerSubPix": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.calib3d.find_chessboard"
+          ],
+          "parameters": "the refinement of Find Checkerboard, with the half window as a setting",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "createCLAHE": {
           "nodes": [
@@ -1492,9 +1596,10 @@
         },
         "filter2D": {
           "nodes": [
-            "opencv.imgproc.convolve_3x3"
+            "opencv.imgproc.convolve_3x3",
+            "opencv.imgproc.convolve"
           ],
-          "reason": "3 × 3 kernels from nine parameters; larger kernels await a Matrix input",
+          "reason": "3 × 3 kernels from nine parameters; larger kernels await a Matrix input; custom adapters: a std.matrix with odd sides up to 101; signed result, flip, border",
           "status": "generated, partial"
         },
         "findContours": {
@@ -1552,7 +1657,12 @@
           "status": "not assessed"
         },
         "getGaborKernel": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.imgproc.gabor_kernel"
+          ],
+          "parameters": "a std.matrix; angles in degrees, optional zero mean",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "getGaussianKernel": {
           "status": "not assessed"
@@ -1720,8 +1830,8 @@
           "status": "excluded"
         },
         "remap": {
-          "reason": "two coordinate maps as images: needs a map type and non-affine spatial mapping",
-          "status": "awaiting type"
+          "reason": "resampling through a mapping is std.image.remap in Rust with bounded, reusable tables, explicit interpolation and border, and placement of the result",
+          "status": "excluded"
         },
         "resize": {
           "nodes": [
@@ -1790,6 +1900,324 @@
       },
       "functions": 125,
       "overloads": 146
+    },
+    "objdetect": {
+      "class_status": {
+        "ArucoDetector": {
+          "reason": "markers are read as part of a ChArUco board (opencv.objdetect.find_charuco, calib.target.detect); codes for identification are read by openvision.codes",
+          "status": "partial"
+        },
+        "BarcodeDetector": {
+          "reason": "codes are read by the extension openvision.codes, which works without OpenCV",
+          "status": "excluded"
+        },
+        "BaseCascadeClassifier": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "BaseCascadeClassifier_MaskGenerator": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "Board": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "CascadeClassifier": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "CharucoBoard": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "CharucoDetector": {
+          "nodes": [
+            "opencv.objdetect.find_charuco"
+          ],
+          "parameters": "boards of the predefined dictionaries, seen whole or in part",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "CharucoParameters": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "DetectionBasedTracker": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "DetectionBasedTracker_ExtObject": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "DetectionBasedTracker_IDetector": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "DetectionBasedTracker_Parameters": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "DetectionROI": {
+          "reason": "object detection goes through models and decoders (docs/inference.md)",
+          "status": "excluded"
+        },
+        "DetectorParameters": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "Dictionary": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "FaceDetectorYN": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "FaceRecognizerSF": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "GraphicalCodeDetector": {
+          "reason": "codes are read by the extension openvision.codes, which works without OpenCV",
+          "status": "excluded"
+        },
+        "GridBoard": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "HOGDescriptor": {
+          "reason": "object detection goes through models and decoders (docs/inference.md)",
+          "status": "excluded"
+        },
+        "QRCodeDetector": {
+          "reason": "codes are read by the extension openvision.codes, which works without OpenCV",
+          "status": "excluded"
+        },
+        "QRCodeDetectorAruco": {
+          "reason": "codes are read by the extension openvision.codes, which works without OpenCV",
+          "status": "excluded"
+        },
+        "QRCodeEncoder": {
+          "reason": "codes are read by the extension openvision.codes, which works without OpenCV",
+          "status": "excluded"
+        },
+        "SimilarRects": {
+          "reason": "object detection goes through models and decoders (docs/inference.md)",
+          "status": "excluded"
+        }
+      },
+      "classes": 25,
+      "function_status": {
+        "aruco::drawDetectedCornersCharuco": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "aruco::drawDetectedDiamonds": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "aruco::drawDetectedMarkers": {
+          "reason": "draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels",
+          "status": "excluded"
+        },
+        "aruco::extendDictionary": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "aruco::generateImageMarker": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "aruco::getPredefinedDictionary": {
+          "reason": "describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files",
+          "status": "excluded"
+        },
+        "createFaceDetectionMaskGenerator": {
+          "reason": "finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task",
+          "status": "excluded"
+        },
+        "groupRectangles": {
+          "reason": "object detection goes through models and decoders (docs/inference.md)",
+          "status": "excluded"
+        },
+        "groupRectangles_meanshift": {
+          "reason": "object detection goes through models and decoders (docs/inference.md)",
+          "status": "excluded"
+        }
+      },
+      "functions": 9,
+      "overloads": 13
+    },
+    "photo": {
+      "class_status": {
+        "AlignExposures": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "AlignMTB": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "CalibrateCRF": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "CalibrateDebevec": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "CalibrateRobertson": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "MergeDebevec": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "MergeExposures": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "MergeMertens": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "MergeRobertson": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "Tonemap": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "TonemapDrago": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "TonemapMantiuk": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "TonemapReinhard": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        }
+      },
+      "classes": 13,
+      "function_status": {
+        "colorChange": {
+          "reason": "changes what a picture looks like for people; the result cannot be inspected or measured",
+          "status": "excluded"
+        },
+        "createAlignMTB": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createCalibrateDebevec": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createCalibrateRobertson": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createMergeDebevec": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createMergeMertens": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createMergeRobertson": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createTonemap": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createTonemapDrago": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createTonemapMantiuk": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "createTonemapReinhard": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "decolor": {
+          "reason": "changes what a picture looks like for people; the result cannot be inspected or measured",
+          "status": "excluded"
+        },
+        "denoise_TVL1": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "detailEnhance": {
+          "reason": "changes what a picture looks like for people; the result cannot be inspected or measured",
+          "status": "excluded"
+        },
+        "edgePreservingFilter": {
+          "nodes": [
+            "opencv.photo.edge_preserving"
+          ],
+          "status": "generated"
+        },
+        "fastNlMeansDenoising": {
+          "nodes": [
+            "opencv.photo.denoise"
+          ],
+          "status": "generated"
+        },
+        "fastNlMeansDenoisingColored": {
+          "reason": "assumes BGR and weights brightness and colour by eye; opencv.photo.denoise treats the channels of rgb8 together",
+          "status": "excluded"
+        },
+        "fastNlMeansDenoisingColoredMulti": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "fastNlMeansDenoisingMulti": {
+          "reason": "several exposures or frames of one scene: with image acquisition, after M7",
+          "status": "planned"
+        },
+        "illuminationChange": {
+          "reason": "changes what a picture looks like for people; the result cannot be inspected or measured",
+          "status": "excluded"
+        },
+        "inpaint": {
+          "nodes": [
+            "opencv.photo.inpaint"
+          ],
+          "parameters": "gray8 or rgb8 with a gray8 mask of the same placement; Telea and Navier-Stokes",
+          "status": "supported",
+          "strategy": "custom adapter"
+        },
+        "pencilSketch": {
+          "reason": "changes what a picture looks like for people; the result cannot be inspected or measured",
+          "status": "excluded"
+        },
+        "seamlessClone": {
+          "reason": "changes what a picture looks like for people; the result cannot be inspected or measured",
+          "status": "excluded"
+        },
+        "stylization": {
+          "reason": "changes what a picture looks like for people; the result cannot be inspected or measured",
+          "status": "excluded"
+        },
+        "textureFlattening": {
+          "reason": "changes what a picture looks like for people; the result cannot be inspected or measured",
+          "status": "excluded"
+        }
+      },
+      "functions": 25,
+      "overloads": 27
     },
     "video": {
       "class_status": {},

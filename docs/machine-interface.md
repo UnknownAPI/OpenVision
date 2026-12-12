@@ -77,6 +77,21 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov resource formats --json` | `openvision.resource-formats` |
 | `ov backends --json` | `openvision.backends` ([ADR 0047](adr/0047-inference-backends.md)) |
 | `ov backends --check <model> [--device D] [--backend B] --json` | `openvision.model-check`: `compatible`, backend, device, provider, notes and `model_schema`, or `code` and `message`; exit 0 yes, 1 no, 2 not answerable (ADR 0060) |
+| `ov calibration methods --json` | `openvision.calibration-methods` |
+| `ov calibration target --to <file> --json` | `openvision.calibration-target` |
+| `ov calibration detect <project> <images> --json` | `openvision.calibration-detection`; exit 1 if the target was not found in every image |
+| `ov calibration edit <project> <commands> --json` | `openvision.calibration-project` |
+| `ov calibration fit <project> --json` | `openvision.calibration-fit`; exit 1 if it misses a given limit or could not be validated (nothing is saved) |
+| `ov calibration validate <calibration> <project> --json` | `openvision.calibration-validation`; exit 1 if a limit is missed |
+| `ov calibration inspect <file> --json` | `openvision.calibration-inspection`; exit 1 for a withdrawn calibration or an image that cannot belong to it |
+| `ov calibration transform <calibration> <X,Y> --json` | `openvision.calibration-transform`; exit 1 if a position has no answer |
+| `ov calibration measure <calibration> --tool <tool> <X,Y> --json` | `openvision.calibration-measurement`; with limits exit 1 unless it conforms |
+| `ov calibration correct <calibration> <image> --to <file> --json` | `openvision.calibration-image` |
+| `ov calibration compare <first> <second> --json` | `openvision.calibration-comparison`; exit 1 if further apart than `--max` |
+| `ov calibration status <calibration> <status> --note <why> --json` | `openvision.calibration-status` |
+| `ov calibration at-height <calibration> --height "5 mm" --uncertainty "0.05 mm" --to <file> --json` | `openvision.calibration-height` |
+| `ov calibration simulate --to <folder> --json` | `openvision.calibration-scenes` |
+| `ov calibration workflow <project> --to <file> --json` | `openvision.calibration-workflow` |
 | `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 
 All at version 1.
@@ -89,6 +104,20 @@ All at version 1.
 - `ov types --json`: the types alone (`types`).
 - `ov functions --json`: `functions` (with `signature`) and
   `expression_language` (operators, forms, limits).
+
+## Calibrating: `ov calibration`
+
+The [calibration studio](calibration.md) without a screen. A project is an
+observation file; every command reads it, does one thing and writes it back.
+
+```sh
+ov calibration target --to board.ovtarget.json -s id=board -s columns=9 -s rows=7 -s "spacing=8 mm" --draw board.svg
+ov calibration detect bench.ovobservations.json plane.png --check plane_check.png --target board.ovtarget.json
+ov calibration fit bench.ovobservations.json --to bench.ovcalib.json --max-rms 0.3
+ov calibration measure bench.ovcalib.json --tool distance 250,200 400,210 --sigma 0.1 --lower 23 --upper 24 --json
+```
+
+Errors have the studio's codes ([execution-model.md](execution-model.md#error-codes-outside-a-run)).
 
 ## Looking into a tensor: `ov tensor`
 

@@ -33,7 +33,14 @@ import type { Plot } from '$lib/bindings/Plot';
 import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import { toBackendError, type Backend } from './api';
-import { decodePreview, decodeRegion } from './preview';
+import type { CalibrationComparison } from '$lib/bindings/CalibrationComparison';
+import type { Method } from '$lib/bindings/Method';
+import type { PlaneMeasurement } from '$lib/bindings/PlaneMeasurement';
+import type { SavedCalibration } from '$lib/bindings/SavedCalibration';
+import type { StudioView } from '$lib/bindings/StudioView';
+import type { TransformedPoint } from '$lib/bindings/TransformedPoint';
+import { decodePreview, decodeRegion, type RegionRequest } from './preview';
+import type { ShownView, StudioApi, TaskDone } from './studio';
 
 /**
  * A scripted answer to a file dialog (debug builds started by an
@@ -58,7 +65,53 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 const WORKFLOW_FILTER = [{ name: 'OpenVision workflow', extensions: ['json'] }];
 const DATASET_FILTER = [{ name: 'OpenVision dataset', extensions: ['json'] }];
 
+/** The bytes of an image request; `path` is below the `ovimage` scheme. */
+async function pixels(path: string, query: string): Promise<ArrayBuffer> {
+  // `convertFileSrc` yields the platform's form of a custom-scheme URL
+  // (http://ovimage.localhost/… on Windows, ovimage://localhost/… elsewhere)
+  // and encodes a slash, so a path with one is added after it.
+  const [first, ...rest] = path.split('/');
+  const base = [convertFileSrc(first!, 'ovimage'), ...rest].join('/');
+  const response = await fetch(query ? `${base}?${query}` : base, { cache: 'no-store' });
+  if (!response.ok) {
+    throw toBackendError({
+      kind: response.status === 404 ? 'stale_image' : 'image_request',
+      message: (await response.text()) || `image request failed (${response.status})`,
+      diagnostics: [],
+    });
+  }
+  return response.arrayBuffer();
+}
+
+const regionQuery = (r: RegionRequest) => `x=${r.x}&y=${r.y}&w=${r.width}&h=${r.height}&level=${r.level}`;
+
+const studio: StudioApi = {
+  methods: () => call<Method[]>('studio_methods'),
+  state: () => call<StudioView | null>('studio_state'),
+  open: (path) => call<StudioView>('studio_open', { path }),
+  close: () => call<void>('studio_close'),
+  edit: (commands, expected) => call<StudioView>('studio_edit', { commands, expected }),
+  undo: () => call<StudioView>('studio_undo'),
+  redo: () => call<StudioView>('studio_redo'),
+  run: (task) => call<TaskDone>('studio_run', { task }),
+  progress: () => call<[number, number] | null>('studio_progress'),
+  cancel: () => call<void>('studio_cancel'),
+  show: (view, what) => call<ShownView>('studio_show', { view, what }),
+  plots: () => call<Plot[]>('studio_plots'),
+  measure: (request) => call<PlaneMeasurement>('studio_measure', { request }),
+  transform: (points) => call<TransformedPoint[]>('studio_transform', { points }),
+  save: (path, overwrite) => call<StudioView>('studio_save', { path, overwrite }),
+  saveTarget: (path, overwrite) => call<void>('studio_save_target', { path, overwrite }),
+  saveCalibration: (path, about, overwrite) => call<[SavedCalibration, StudioView]>('studio_save_calibration', { path, about, overwrite }),
+  compare: (first, second) => call<CalibrationComparison>('calibration_compare', { first, second }),
+  mark: (path, status, note) => call<SavedCalibration>('calibration_mark', { path, status, note }),
+  check: (path, image) => call<string[]>('calibration_check', { path, image }),
+  fetchPreview: async (handle, max) => decodePreview(await pixels(`studio/${handle}`, `max=${max}`)),
+  fetchRegion: async (handle, region) => decodeRegion(await pixels(`studio/${handle}`, regionQuery(region))),
+};
+
 export const tauriBackend: Backend = {
+  studio,
   getCatalog: () => call<Catalog>('get_catalog'),
   getDocument: () => call<DocumentState>('get_document'),
   newDocument: () => call<DocumentState>('new_document'),
@@ -84,7 +137,7 @@ export const tauriBackend: Backend = {
   relateImages: (a, b, through) => call<ImageRelation>('relate_images', { a, b, through: through ?? null }),
   imageCalibration: (image) => call<CalibrationQuery>('image_calibration', { image }),
   sampleValues: (image, x, y) => call<number[] | null>('sample_values', { image, x, y }),
-  measureImage: (image, shape, unit) => call<Measurement>('measure_image', { image, shape, unit }),
+  measureImage: (image, shape, unit, through = null) => call<Measurement>('measure_image', { image, shape, unit, through }),
   pinImage: (image, label) => call<PinnedImage>('pin_image', { image, label }),
   unpinImage: (image) => call<void>('unpin_image', { image }),
   pinnedImages: () => call<PinnedImage[]>('pinned_images'),
@@ -112,35 +165,8 @@ export const tauriBackend: Backend = {
   batchProgress: () => call<BatchProgress | null>('batch_progress'),
   cancelBatch: () => call<void>('cancel_batch'),
 
-  async fetchPreview(handle, maxDimension) {
-    // `convertFileSrc` yields the platform's form of a custom-scheme URL
-    // (http://ovimage.localhost/… on Windows, ovimage://localhost/… elsewhere).
-    const base = convertFileSrc(String(handle), 'ovimage');
-    const url = maxDimension ? `${base}?max=${maxDimension}` : base;
-    const response = await fetch(url, { cache: 'no-store' });
-    if (!response.ok) {
-      throw toBackendError({
-        kind: response.status === 404 ? 'stale_image' : 'image_request',
-        message: (await response.text()) || `image request failed (${response.status})`,
-        diagnostics: [],
-      });
-    }
-    return decodePreview(await response.arrayBuffer());
-  },
-
-  async fetchRegion(handle, region) {
-    const base = convertFileSrc(String(handle), 'ovimage');
-    const query = `x=${region.x}&y=${region.y}&w=${region.width}&h=${region.height}&level=${region.level}`;
-    const response = await fetch(`${base}?${query}`, { cache: 'no-store' });
-    if (!response.ok) {
-      throw toBackendError({
-        kind: response.status === 404 ? 'stale_image' : 'image_request',
-        message: (await response.text()) || `image request failed (${response.status})`,
-        diagnostics: [],
-      });
-    }
-    return decodeRegion(await response.arrayBuffer());
-  },
+  fetchPreview: async (handle, maxDimension) => decodePreview(await pixels(String(handle), maxDimension ? `max=${maxDimension}` : '')),
+  fetchRegion: async (handle, region) => decodeRegion(await pixels(String(handle), regionQuery(region))),
 
   async pickOpenPath() {
     const answer = await scripted<string>();

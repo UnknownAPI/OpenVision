@@ -16,6 +16,7 @@
   import Moon from '@lucide/svelte/icons/moon';
   import Play from '@lucide/svelte/icons/play';
   import Redo2 from '@lucide/svelte/icons/redo-2';
+  import Ruler from '@lucide/svelte/icons/ruler';
   import Save from '@lucide/svelte/icons/save';
   import SaveAll from '@lucide/svelte/icons/save-all';
   import Square from '@lucide/svelte/icons/square';
@@ -74,6 +75,16 @@
     onclick={() => model.useResourceFile()}
   >
     <FileInput />
+  </Button>
+  <Button
+    variant={model.studio.open ? 'secondary' : 'ghost'}
+    size="sm"
+    title="Calibration Studio: from pictures of a target to a calibration the workflow measures with"
+    aria-pressed={model.studio.open}
+    data-testid="open-studio"
+    onclick={() => (model.studio.open ? model.studio.leave() : model.studio.enter())}
+  >
+    <Ruler />Calibrate
   </Button>
   <div class="mx-1 h-4 w-px bg-border"></div>
   <Button variant="ghost" size="icon-sm" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!doc?.can_undo} onclick={() => model.undo()}>

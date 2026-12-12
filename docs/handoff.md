@@ -3,14 +3,15 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-11 (M6.5 final regression and CI recorded, rows 98 and 99; the milestone awaits the owner's decisions).
+Last updated: 2026-12-12 (M7 implemented on `claude/m7-baseline`; awaiting the owner's acceptance).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–6 | PR #5 merged at `019309f` on 2026-12-11 with the owner's approval, the 13 M6 deferrals approved; tree equal to `f336213` (CI run 48660574542, ten jobs green) |
-| `claude/m6.5-deep-learning-inference` | Milestone 6.5 (deep learning and AI inference) | started from `main` at `019309f`; draft PR; merging needs the owner's explicit approval |
+| `main` | Milestones 1–6.5 and the real-world showcase | `c5ea3d0`. Both PRs were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
+| `claude/m7-baseline` | Milestone 7, all increments A to M | from `main` at `c5ea3d0`; draft PR #8; not to be merged without the owner's approval |
+| `claude/m6.5-deep-learning-inference`, `claude/real-world-industrial-showcase` | merged work (PR #6, PR #7) | still on the remote; deleting them needs the owner's approval |
 | `claude/m6-classical-vision` | merged work (PR #5) | still on the remote; deleting it needs the owner's approval |
 | `claude/m5-vision-studio` | merged work (PR #4) | still on the remote; deleting it needs the owner's approval |
 | `claude/m4-spatial-foundations`, `claude/m4.1-quantities-geometry`, `claude/m4.5-agent-access` | merged work | still on the remote; deleting them needs the owner's approval |
@@ -155,54 +156,45 @@ Last updated: 2026-12-11 (M6.5 final regression and CI recorded, rows 98 and 99;
 
 ## Next task
 
-Milestone 6.5, [specifications/m6.5-deep-learning-inference.md](specifications/m6.5-deep-learning-inference.md),
-on `claude/m6.5-deep-learning-inference` (draft PR; never merge without
-the owner's explicit approval). Status per criterion: roadmap, Milestone
-6.5 (all increments A–M done, then the completion work and the showcase
-corrections; 3 partial criteria (67, 92, 95) with proposed deferrals
-awaiting the owner, docs/m6.5-acceptance-review.md).
+**The owner's review of Milestone 7** ([m7-acceptance-review.md](m7-acceptance-review.md),
+criteria in the roadmap). M8 does not start before that.
 
-**State at the latest push (2026-12-11).**
+What M7 added, and where to read on:
 
-- The real-world showcase's corrective directive is carried out:
-  - D1–D6 are done;
-  - G1, G2, G6, G8, G11 and G12 are done;
-  - G3, G4, G5 and G9 are investigated
-    (docs/m6.5-type-system-investigation.md);
-  - G7 belongs to M11, G10 is an external limitation, and G13 is planned
-    (docs/desktop.md).
-- The tracking table is in docs/m6.5-acceptance-review.md, "Real-world
-  showcase corrections".
-- Each correction was verified independently by the showcase session (its
-  `reports/verification/<commit>/`), D5 and the G12 fix in a2e0bfc.
-- The roadmap's M6.5 rows were reconciled with the 25 commits after the
-  M6.5-M review: those commits had not updated it.
-- Final regression (row 98, at 2d3e143, Windows 11 x64):
-  - every CLAUDE.md command;
-  - the ONNX, OpenCV and combined builds;
-  - `verify.mjs` 170/170;
-  - frontend checks;
-  - `pnpm e2e` (22 scenarios), `e2e:onnx` and `e2e:opencv`.
+- **Numerics** (`ov-std` `matrix`, `statistics`; ADR 0062, matrices.md).
+- **Mappings** (`ov_core::PlaneMapping`, `std.mapping.*`, `std.image.warp`;
+  ADR 0063, mappings.md). SDK 0.12.
+- **Calibration and measurement**: `crates/ov-calib`, extension
+  `openvision.calibration` (calibration.md, ADR 0065). `openvision.opencv`
+  requires it: load it first.
+- **Studio**: `crates/ov-calib-studio` (ADR 0064) behind `ov calibration`,
+  the MCP tools `calibration_*` and the desktop (`src/lib/studio`).
+- **OpenCV**: detectors, `calibrateCamera`, reduce, convolve, Gabor, the
+  `photo` module; objdetect and quirc are linked now.
+- **Examples**: `examples/calibration` (eight suites, one needs ONNX).
 
-  It found three defects, all fixed:
-  - the hybrid example's reading of a rejected fit (2d3e143);
-  - `verify.mjs` resources after the checked preprocessing format
-    (b760115);
-  - the `inspection.mjs` click at 1/8 scale that had failed CI's
-    `Desktop (windows-latest)` since a5c9c7e (91b66c4).
-- CI (row 99): run 48874021806 on 91b66c4, all 14 jobs green. The Windows
-  desktop job needed a second attempt: a one-off `hidpi.mjs` startup
-  timeout. Watch for it to recur.
-- The showcase session cross-checked 2d3e143 and the final head a43f8e1
-  independently. Both were all green and identical
-  (`reports/verification/a43f8e1/` on the showcase branch, c95916d).
-- PR #6's description is current.
-- The owner approved the deferrals of rows 67, 92 and 95 (to M8.5, M11
-  and M8) and authorised merging PR #6 and PR #7 on 2026-12-11.
-- CI run 48883841042 on 9a01d28: all 14 jobs green.
-- Next: merge PR #6 (with a merge commit, keeping the history), then
-  integrate PR #7, then prepare the M7 baseline. M7 implementation waits
-  for its specification.
+Open:
+
+- No independently measured physical part: physical accuracy is not shown.
+  Criteria 93 and 94 are deferred with approval to M12 at the latest
+  (physical-validation-protocol.md).
+- The showcase plans such a part (`docs/m7-baseline.md`); its session was told
+  what exists.
+- No UI test was run locally after 2026-12-12: the owner asked for none for
+  now. CI still runs every scenario on each push. The last local `pnpm e2e`
+  was stopped in `hidpi.mjs` ("timed out waiting for the readout", after 67
+  checks passed); the cause is not known, and the same scenario passed in CI.
+- A moved camera or lens is only noticed with marks in the picture
+  (`calib.calibration.check_marks`). Gauge studies, stereo and hand-eye
+  calibration are not part of M7.
+
+**M6.5 closed (2026-12-11).**
+
+- All 100 criteria are reconciled: 3 deferred with approval (67 → M8.5,
+  92 → M11, 95 → M8), the rest done (docs/m6.5-acceptance-review.md).
+- PR #6 was merged at `fcc1616` and PR #7 at `c5ea3d0`.
+- The independent showcase cross-check on 802e2d0 (M6.5 merged into the
+  showcase) was identical to a43f8e1.
 
 Done so far:
 - M6 merged and its deferrals recorded as approved; the specification with

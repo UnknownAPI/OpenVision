@@ -1,0 +1,229 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "refusal.ovflow.json",
+  "cases": [
+    {
+      "name": "a valid calibration and a matching picture",
+      "expect": {
+        "outcome": {
+          "equals": "pass"
+        },
+        "value": {
+          "approx": {
+            "value": 56,
+            "tolerance": 0.05
+          }
+        }
+      }
+    },
+    {
+      "name": "out of tolerance is a valid result",
+      "inputs": {
+        "upper": {
+          "unit": "mm",
+          "value": 55.9
+        }
+      },
+      "expect": {
+        "outcome": {
+          "equals": "fail"
+        },
+        "value": {
+          "approx": {
+            "value": 56,
+            "tolerance": 0.05
+          }
+        }
+      }
+    },
+    {
+      "name": "near a limit nothing is shown",
+      "inputs": {
+        "upper": {
+          "unit": "mm",
+          "value": 56
+        }
+      },
+      "expect": {
+        "outcome": {
+          "equals": "manual_review"
+        },
+        "value": {
+          "approx": {
+            "value": 56,
+            "tolerance": 0.05
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown uncertainty of the positions goes to a person",
+      "inputs": {
+        "sigma": null
+      },
+      "expect": {
+        "outcome": {
+          "equals": "manual_review"
+        },
+        "value": {
+          "approx": {
+            "value": 56,
+            "tolerance": 0.05
+          }
+        }
+      }
+    },
+    {
+      "name": "so does a calibration target nobody measured",
+      "inputs": {
+        "target_uncertainty": null
+      },
+      "expect": {
+        "outcome": {
+          "equals": "manual_review"
+        },
+        "value": {
+          "approx": {
+            "value": 56,
+            "tolerance": 0.05
+          }
+        }
+      }
+    },
+    {
+      "name": "no calibration file",
+      "inputs": {
+        "calibration_path": "nothing.ovcalib.json"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    },
+    {
+      "name": "a calibration file changed by hand",
+      "inputs": {
+        "calibration_path": "bench_altered.ovcalib.json"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    },
+    {
+      "name": "a mapping that cannot be inverted",
+      "inputs": {
+        "calibration_path": "bench_singular.ovcalib.json"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    },
+    {
+      "name": "a calibration marked as no longer valid",
+      "inputs": {
+        "calibration_path": "bench_invalidated.ovcalib.json"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    },
+    {
+      "name": "a camera without a measurement plane",
+      "inputs": {
+        "calibration_path": "camera_only.ovcalib.json"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    },
+    {
+      "name": "a picture of another size",
+      "inputs": {
+        "image_path": "../precision-measurement/nominal.pgm"
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    },
+    {
+      "name": "a position outside the calibrated region",
+      "inputs": {
+        "to": {
+          "x": 620,
+          "y": 141,
+          "frame": "image"
+        }
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    },
+    {
+      "name": "a position in another frame",
+      "inputs": {
+        "to": {
+          "x": 509,
+          "y": 141,
+          "frame": "other"
+        }
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    },
+    {
+      "name": "a feature that was not found",
+      "inputs": {
+        "to": null
+      },
+      "expect": {
+        "outcome": {
+          "equals": "not_measured"
+        },
+        "value": {
+          "equals": -1
+        }
+      }
+    }
+  ]
+}

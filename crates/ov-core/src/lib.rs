@@ -15,6 +15,7 @@ pub mod id;
 pub mod image;
 pub mod imaging;
 pub mod inference;
+pub mod mapping;
 pub mod node;
 pub mod overlay;
 pub mod persistence;
@@ -22,6 +23,7 @@ pub mod plot;
 pub mod quantity;
 pub mod raster;
 pub mod registry;
+pub mod remap;
 pub mod render;
 pub mod resources;
 pub mod structs;
@@ -48,6 +50,10 @@ pub use inference::{
     DeviceKind, DevicePolicy, Dim, ExecutionInfo, InferenceBackend, InferenceBackends,
     InferenceError, InferenceSession, ModelArtifact, ModelFormatSupport, ModelSchema,
     RegisteredBackend, SessionOptions, TensorSpec, choose_device,
+};
+pub use mapping::{
+    Conic, MAPPING, MappingClass, MappingError, MappingInfo, MappingReference, MappingValue,
+    MatrixMapping, PlaneMapping,
 };
 pub use node::{
     Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
@@ -81,11 +87,14 @@ pub use registry::{
     Invariant, InvariantFn, LiteralError, MAX_OVERLAYS, RegisteredNode, Registrar, Registry,
     RegistryError, SDK_VERSION, TypeError, UnavailableNode, ValueCheck, Version,
 };
+pub use remap::{RemapCache, RemapGrid, RemapTable};
 pub use render::{Rendered, render_overlays};
 pub use resources::Resources;
 /// The JSON library of agent tools, so extensions need no dependency of their own.
 pub use serde_json;
-pub use structs::{STRUCT_VALUE_PORT, struct_fields_node_id, struct_make_node_id};
+pub use structs::{
+    STRUCT_VALUE_PORT, StructureDefaults, struct_fields_node_id, struct_make_node_id,
+};
 pub use tensor::{
     DeviceTensor, Element, ElementType, FeatureMap, HISTOGRAM_BINS, HostData, HostSlice,
     MAX_FEATURE_MAP_SIDE, MAX_WINDOW, Quantization, Storage, Tensor, TensorError, TensorHistogram,

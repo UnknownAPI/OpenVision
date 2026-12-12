@@ -1,0 +1,114 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "camera.ovflow.json",
+  "cases": [
+    {
+      "name": "the lens is recovered from noisy pictures",
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0.02,
+            "tolerance": 0.02
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0.02,
+            "tolerance": 0.02
+          }
+        },
+        "focal_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.5
+          }
+        },
+        "centre_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.5
+          }
+        },
+        "k1": {
+          "approx": {
+            "value": -0.18,
+            "tolerance": 0.005
+          }
+        },
+        "projection_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.35
+          }
+        }
+      }
+    },
+    {
+      "name": "five times the noise costs accuracy, not success",
+      "inputs": {
+        "noise": 0.025
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "focal_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 2
+          }
+        },
+        "centre_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 2
+          }
+        },
+        "projection_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "a barrel twice as strong",
+      "inputs": {
+        "k1": -0.36
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "k1": {
+          "approx": {
+            "value": -0.36,
+            "tolerance": 0.01
+          }
+        },
+        "projection_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.35
+          }
+        }
+      }
+    },
+    {
+      "name": "a model without distortion does not pass",
+      "inputs": {
+        "model": "pinhole"
+      },
+      "expect": {
+        "accepted": {
+          "equals": false
+        }
+      }
+    }
+  ]
+}

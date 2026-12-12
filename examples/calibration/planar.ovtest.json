@@ -1,0 +1,456 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "planar.ovflow.json",
+  "cases": [
+    {
+      "name": "a uniform scale: 0.1 mm per pixel, shifted",
+      "inputs": {
+        "model": "similarity",
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.1,
+          "h01": 0,
+          "h02": -5,
+          "h10": 0,
+          "h11": 0.1,
+          "h12": -4,
+          "h20": 0,
+          "h21": 0,
+          "h22": 1
+        }
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "matrix_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "features": {
+          "equals": 13
+        },
+        "distance": {
+          "approx": {
+            "value": 50,
+            "tolerance": 0.000001
+          }
+        },
+        "area": {
+          "approx": {
+            "value": 600,
+            "tolerance": 0.00001
+          }
+        }
+      }
+    },
+    {
+      "name": "a similarity: scaled and turned by 0.3 rad",
+      "inputs": {
+        "model": "similarity",
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.09553364891256061,
+          "h01": -0.029552020666133955,
+          "h02": 2,
+          "h10": 0.029552020666133955,
+          "h11": 0.09553364891256061,
+          "h12": -14,
+          "h20": 0,
+          "h21": 0,
+          "h22": 1
+        }
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "matrix_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "features": {
+          "equals": 13
+        },
+        "distance": {
+          "approx": {
+            "value": 50,
+            "tolerance": 0.000001
+          }
+        },
+        "area": {
+          "approx": {
+            "value": 600,
+            "tolerance": 0.00001
+          }
+        }
+      }
+    },
+    {
+      "name": "another scale along each axis",
+      "inputs": {
+        "model": "anisotropic",
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.1,
+          "h01": 0,
+          "h02": -5,
+          "h10": 0,
+          "h11": 0.125,
+          "h12": -6,
+          "h20": 0,
+          "h21": 0,
+          "h22": 1
+        }
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "matrix_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "features": {
+          "equals": 13
+        },
+        "distance": {
+          "approx": {
+            "value": 50,
+            "tolerance": 0.000001
+          }
+        },
+        "area": {
+          "approx": {
+            "value": 600,
+            "tolerance": 0.00001
+          }
+        }
+      }
+    },
+    {
+      "name": "an affine mapping with shear",
+      "inputs": {
+        "model": "affine",
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.1,
+          "h01": 0.02,
+          "h02": -9,
+          "h10": 0.005,
+          "h11": 0.12,
+          "h12": -8,
+          "h20": 0,
+          "h21": 0,
+          "h22": 1
+        }
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "matrix_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "features": {
+          "equals": 13
+        },
+        "distance": {
+          "approx": {
+            "value": 50,
+            "tolerance": 0.000001
+          }
+        },
+        "area": {
+          "approx": {
+            "value": 600,
+            "tolerance": 0.00001
+          }
+        }
+      }
+    },
+    {
+      "name": "a perspective",
+      "inputs": {
+        "model": "projective",
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.11,
+          "h01": 0.012,
+          "h02": -12,
+          "h10": -0.006,
+          "h11": 0.105,
+          "h12": -6,
+          "h20": 0.0002,
+          "h21": -0.00015,
+          "h22": 1
+        }
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "matrix_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "features": {
+          "equals": 13
+        },
+        "distance": {
+          "approx": {
+            "value": 50,
+            "tolerance": 0.000001
+          }
+        },
+        "area": {
+          "approx": {
+            "value": 600,
+            "tolerance": 0.00001
+          }
+        }
+      }
+    },
+    {
+      "name": "too simple a model does not pass the positions kept apart",
+      "inputs": {
+        "model": "similarity",
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.11,
+          "h01": 0.012,
+          "h02": -12,
+          "h10": -0.006,
+          "h11": 0.105,
+          "h12": -6,
+          "h20": 0.0002,
+          "h21": -0.00015,
+          "h22": 1
+        }
+      },
+      "expect": {
+        "accepted": {
+          "equals": false
+        }
+      }
+    },
+    {
+      "name": "one feature 5 px off spoils a fit that takes every feature",
+      "inputs": {
+        "misplaced": 5,
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.11,
+          "h01": 0.012,
+          "h02": -12,
+          "h10": -0.006,
+          "h11": 0.105,
+          "h12": -6,
+          "h20": 0.0002,
+          "h21": -0.00015,
+          "h22": 1
+        }
+      },
+      "expect": {
+        "accepted": {
+          "equals": false
+        },
+        "features": {
+          "equals": 13
+        }
+      }
+    },
+    {
+      "name": "left out as an outlier it changes nothing",
+      "inputs": {
+        "misplaced": 5,
+        "outliers_beyond": 1,
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.11,
+          "h01": 0.012,
+          "h02": -12,
+          "h10": -0.006,
+          "h11": 0.105,
+          "h12": -6,
+          "h20": 0.0002,
+          "h21": -0.00015,
+          "h22": 1
+        }
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "check_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "matrix_error": {
+          "approx": {
+            "value": 0,
+            "tolerance": 0.000001
+          }
+        },
+        "features": {
+          "equals": 12
+        },
+        "distance": {
+          "approx": {
+            "value": 50,
+            "tolerance": 0.000001
+          }
+        },
+        "area": {
+          "approx": {
+            "value": 600,
+            "tolerance": 0.00001
+          }
+        }
+      }
+    },
+    {
+      "name": "a mapping that flattens the plane is refused",
+      "inputs": {
+        "truth": {
+          "from": "image",
+          "to": "target",
+          "h00": 0.1,
+          "h01": 0.1,
+          "h02": 0,
+          "h10": 0.1,
+          "h11": 0.1,
+          "h12": 0,
+          "h20": 0,
+          "h21": 0,
+          "h22": 1
+        }
+      },
+      "status": "failed"
+    }
+  ]
+}

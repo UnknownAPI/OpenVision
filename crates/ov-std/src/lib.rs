@@ -20,7 +20,9 @@ pub mod pattern;
 pub mod shape_match;
 pub use image::{read_image, read_image_with};
 mod logic;
+pub mod mapping;
 mod math;
+pub mod matrix;
 pub mod measure;
 mod overlays;
 #[cfg(test)]
@@ -31,6 +33,7 @@ pub mod raster_overlays;
 pub mod regions;
 pub mod resample;
 pub mod segmentation;
+mod statistics;
 pub mod tensor;
 pub mod tensor_kernels;
 
@@ -82,6 +85,8 @@ impl Extension for StdExtension {
         find::register(registrar)?;
         inspect::register(registrar)?;
         tensor::register(registrar)?;
+        matrix::register(registrar)?;
+        mapping::register(registrar)?;
         Ok(())
     }
 }
