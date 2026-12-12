@@ -555,6 +555,27 @@ fn to_json(value: &impl serde::Serialize) -> Value {
     serde_json::to_value(value).unwrap()
 }
 
+/// A distance judged, and one outside the calibrated region.
+const MEASURED: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Physical results", "inputs": {}, "outputs": {},
+  "nodes": {
+    "bench": { "type": "calib.calibration.load", "type_version": 1, "inputs": { "path": { "const": "plane.ovcalib.json" } } },
+    "distance": { "type": "calib.measure.distance", "type_version": 1, "inputs": {
+      "from": { "const": { "x": 150.0, "y": 120.0, "frame": "image" } },
+      "to": { "const": { "x": 300.0, "y": 200.0, "frame": "image" } },
+      "mapping": { "connection": { "node": "bench", "port": "calibration" } },
+      "measurand": { "const": "hole pitch" }, "sigma": { "const": 0.1 } } },
+    "outside": { "type": "calib.measure.distance", "type_version": 1, "inputs": {
+      "from": { "const": { "x": 1.0, "y": 1.0, "frame": "image" } },
+      "to": { "const": { "x": 300.0, "y": 200.0, "frame": "image" } },
+      "mapping": { "connection": { "node": "bench", "port": "calibration" } } } },
+    "judge": { "type": "calib.conform.length", "type_version": 1, "inputs": {
+      "measurement": { "connection": { "node": "distance", "port": "measurement" } },
+      "lower": { "const": { "value": 35.0, "unit": "mm" } },
+      "upper": { "const": { "value": 35.72, "unit": "mm" } } } }
+  }
+}"#;
+
 /// Numbers to six digits: the last ones differ between platforms.
 fn rounded(value: &mut Value) {
     match value {
@@ -589,7 +610,7 @@ fn studio_fixtures_match_the_backend() {
         rounded(&mut value);
         check_file(name, &json(&value), &mut stale);
     };
-    let mut s = Studio::new(registry);
+    let mut s = Studio::new(Arc::clone(&registry));
     check("studio-methods.json", to_json(&s.methods()));
     let moved = MethodChoice {
         node: "calib.calibration.validate".into(),
@@ -630,6 +651,23 @@ fn studio_fixtures_match_the_backend() {
     .unwrap();
     let m = measure_on(s.calibration().unwrap(), &request, &cancel).unwrap();
     check("studio-measurement.json", to_json(&m));
+    // Physical results as a workflow gives them, for their inspectors.
+    let file = dir.join("plane.ovcalib.json");
+    let about = ov_calib_studio::About::default();
+    s.save_calibration(&file, &about, ov_engine::Overwrite::Refuse)
+        .unwrap();
+    let workflow = dir.join("measure.ovflow.json");
+    std::fs::write(&workflow, MEASURED).unwrap();
+    let mut session = Session::new(registry);
+    session.open(&workflow).unwrap();
+    let run = session.run().unwrap();
+    let results: serde_json::Map<String, Value> = run
+        .node_outputs
+        .iter()
+        .filter(|(node, _)| node.as_str() != "bench")
+        .map(|(node, outputs)| (node.to_string(), to_json(&outputs[0].value)))
+        .collect();
+    check("physical-results.json", results.into());
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(stale.is_empty(), "out of date: {stale:?}; see above");
 }

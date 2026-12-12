@@ -1,0 +1,536 @@
+{
+  "distance": {
+    "fields": [
+      {
+        "name": "measurand",
+        "value": "hole pitch"
+      },
+      {
+        "name": "status",
+        "value": {
+          "kind": "enum",
+          "type": "calib.result_status",
+          "variant": "valid"
+        }
+      },
+      {
+        "name": "reason",
+        "value": ""
+      },
+      {
+        "name": "value",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": {
+            "kind": "quantity",
+            "symbol": "mm",
+            "type": "std.length",
+            "unit": "mm",
+            "value": 35.7088
+          }
+        }
+      },
+      {
+        "name": "uncertainty",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": {
+            "kind": "quantity",
+            "symbol": "mm",
+            "type": "std.length",
+            "unit": "mm",
+            "value": 0.0297264
+          }
+        }
+      },
+      {
+        "name": "coverage_factor",
+        "value": 2.0
+      },
+      {
+        "name": "expanded",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": {
+            "kind": "quantity",
+            "symbol": "mm",
+            "type": "std.length",
+            "unit": "mm",
+            "value": 0.0594527
+          }
+        }
+      },
+      {
+        "name": "low",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": null
+        }
+      },
+      {
+        "name": "high",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": null
+        }
+      },
+      {
+        "name": "budget",
+        "value": {
+          "items": [
+            {
+              "fields": [
+                {
+                  "name": "source",
+                  "value": "localisation of the features"
+                },
+                {
+                  "name": "evaluation",
+                  "value": {
+                    "kind": "enum",
+                    "type": "calib.evaluation",
+                    "variant": "assumed"
+                  }
+                },
+                {
+                  "name": "distribution",
+                  "value": {
+                    "kind": "enum",
+                    "type": "calib.distribution",
+                    "variant": "normal"
+                  }
+                },
+                {
+                  "name": "standard",
+                  "value": 0.1
+                },
+                {
+                  "name": "unit",
+                  "value": "px"
+                },
+                {
+                  "name": "sensitivity",
+                  "value": 0.297235
+                },
+                {
+                  "name": "relative",
+                  "value": false
+                },
+                {
+                  "name": "amount",
+                  "value": 0.0297235
+                },
+                {
+                  "name": "group",
+                  "value": ""
+                },
+                {
+                  "name": "note",
+                  "value": "4 independent coordinates"
+                }
+              ],
+              "kind": "struct",
+              "type": "calib.contribution"
+            },
+            {
+              "fields": [
+                {
+                  "name": "source",
+                  "value": "calibration parameters"
+                },
+                {
+                  "name": "evaluation",
+                  "value": {
+                    "kind": "enum",
+                    "type": "calib.evaluation",
+                    "variant": "evaluated"
+                  }
+                },
+                {
+                  "name": "distribution",
+                  "value": {
+                    "kind": "enum",
+                    "type": "calib.distribution",
+                    "variant": "normal"
+                  }
+                },
+                {
+                  "name": "standard",
+                  "value": 1.0
+                },
+                {
+                  "name": "unit",
+                  "value": "standard deviation"
+                },
+                {
+                  "name": "sensitivity",
+                  "value": 0.00041552
+                },
+                {
+                  "name": "relative",
+                  "value": false
+                },
+                {
+                  "name": "amount",
+                  "value": 0.00041552
+                },
+                {
+                  "name": "group",
+                  "value": ""
+                },
+                {
+                  "name": "note",
+                  "value": "from the residuals of the calibration and what is stated about its target; systematic errors of the model are not in them"
+                }
+              ],
+              "kind": "struct",
+              "type": "calib.contribution"
+            }
+          ],
+          "kind": "list",
+          "len": 2,
+          "type": {
+            "args": [
+              "calib.contribution"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "name": "not_evaluated",
+        "value": {
+          "items": [
+            "dimensions of the calibration target"
+          ],
+          "kind": "list",
+          "len": 1,
+          "type": {
+            "args": [
+              "core.string"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "name": "method",
+        "value": "point to point"
+      },
+      {
+        "name": "calibration",
+        "value": "plane@1"
+      },
+      {
+        "name": "image_frame",
+        "value": "image"
+      },
+      {
+        "name": "plane",
+        "value": "plane"
+      },
+      {
+        "name": "extrapolated",
+        "value": false
+      },
+      {
+        "name": "positions",
+        "value": {
+          "items": [
+            {
+              "fields": [
+                {
+                  "name": "x",
+                  "value": 150.0
+                },
+                {
+                  "name": "y",
+                  "value": 120.0
+                },
+                {
+                  "name": "frame",
+                  "value": "image"
+                }
+              ],
+              "kind": "struct",
+              "type": "std.point2d"
+            },
+            {
+              "fields": [
+                {
+                  "name": "x",
+                  "value": 300.0
+                },
+                {
+                  "name": "y",
+                  "value": 200.0
+                },
+                {
+                  "name": "frame",
+                  "value": "image"
+                }
+              ],
+              "kind": "struct",
+              "type": "std.point2d"
+            }
+          ],
+          "kind": "list",
+          "len": 2,
+          "type": {
+            "args": [
+              "std.point2d"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "name": "closed",
+        "value": false
+      }
+    ],
+    "kind": "struct",
+    "type": "calib.length_result"
+  },
+  "judge": {
+    "fields": [
+      {
+        "name": "measurand",
+        "value": "hole pitch"
+      },
+      {
+        "name": "outcome",
+        "value": {
+          "kind": "enum",
+          "type": "calib.outcome",
+          "variant": "indeterminate"
+        }
+      },
+      {
+        "name": "reason",
+        "value": "within-guard-band: the uncertainty reaches across a limit; not in the uncertainty: dimensions of the calibration target"
+      },
+      {
+        "name": "rule",
+        "value": {
+          "kind": "enum",
+          "type": "calib.decision_rule",
+          "variant": "uncertainty_interval"
+        }
+      },
+      {
+        "name": "boundary_inclusive",
+        "value": true
+      },
+      {
+        "name": "guard_factor",
+        "value": 1.0
+      },
+      {
+        "name": "uncertainty_used",
+        "value": true
+      },
+      {
+        "name": "value",
+        "value": "35.709 ± 0.059 mm"
+      },
+      {
+        "name": "limits",
+        "value": "35 to 35.72 mm"
+      },
+      {
+        "name": "acceptance",
+        "value": "35.059453 to 35.660547 mm"
+      }
+    ],
+    "kind": "struct",
+    "type": "calib.decision"
+  },
+  "outside": {
+    "fields": [
+      {
+        "name": "measurand",
+        "value": "distance"
+      },
+      {
+        "name": "status",
+        "value": {
+          "kind": "enum",
+          "type": "calib.result_status",
+          "variant": "outside_calibration"
+        }
+      },
+      {
+        "name": "reason",
+        "value": "outside-calibration: (1.000, 1.000) in frame `image` lies outside the region the calibration is valid for"
+      },
+      {
+        "name": "value",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": null
+        }
+      },
+      {
+        "name": "uncertainty",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": null
+        }
+      },
+      {
+        "name": "coverage_factor",
+        "value": 2.0
+      },
+      {
+        "name": "expanded",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": null
+        }
+      },
+      {
+        "name": "low",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": null
+        }
+      },
+      {
+        "name": "high",
+        "value": {
+          "kind": "optional",
+          "type": {
+            "args": [
+              "std.length"
+            ],
+            "type": "core.optional"
+          },
+          "value": null
+        }
+      },
+      {
+        "name": "budget",
+        "value": {
+          "items": [],
+          "kind": "list",
+          "len": 0,
+          "type": {
+            "args": [
+              "calib.contribution"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "name": "not_evaluated",
+        "value": {
+          "items": [],
+          "kind": "list",
+          "len": 0,
+          "type": {
+            "args": [
+              "core.string"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "name": "method",
+        "value": "point to point"
+      },
+      {
+        "name": "calibration",
+        "value": "plane@1"
+      },
+      {
+        "name": "image_frame",
+        "value": "image"
+      },
+      {
+        "name": "plane",
+        "value": "plane"
+      },
+      {
+        "name": "extrapolated",
+        "value": false
+      },
+      {
+        "name": "positions",
+        "value": {
+          "items": [],
+          "kind": "list",
+          "len": 0,
+          "type": {
+            "args": [
+              "std.point2d"
+            ],
+            "type": "core.list"
+          }
+        }
+      },
+      {
+        "name": "closed",
+        "value": false
+      }
+    ],
+    "kind": "struct",
+    "type": "calib.length_result"
+  }
+}
