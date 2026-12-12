@@ -470,7 +470,13 @@ impl Study {
 
     /// Every result that was written, without the images.
     pub fn results(&self) -> Result<BTreeMap<(SampleId, u32), SampleResult>> {
-        lines(&self.folder.join("results.jsonl")).map(|(all, _)| all)
+        lines(&self.folder.join("results.jsonl"), None).map(|(all, _)| all)
+    }
+
+    /// The results of one sample. Other lines are passed over unread, which
+    /// is what makes looking at one of very many quick.
+    pub(crate) fn results_of(&self, sample: &SampleId) -> Result<Lines> {
+        lines(&self.folder.join("results.jsonl"), Some(sample)).map(|(all, _)| all)
     }
 
     /// Compares every result with the ground truth.
@@ -706,7 +712,10 @@ type Lines = BTreeMap<(SampleId, u32), SampleResult>;
 
 /// The results of a file and the length of what is readable: a program that
 /// was stopped may have written half a line.
-fn lines(path: &Path) -> Result<(Lines, u64)> {
+///
+/// With a sample only lines that name it are read; as it may be named for
+/// another reason, the caller still looks for it.
+fn lines(path: &Path, about: Option<&SampleId>) -> Result<(Lines, u64)> {
     let mut all = Lines::new();
     let file = match std::fs::File::open(path) {
         Ok(file) => file,
@@ -728,16 +737,23 @@ fn lines(path: &Path) -> Result<(Lines, u64)> {
         if n == 0 || line.last() != Some(&b'\n') {
             return Ok((all, good));
         }
+        good += n as u64;
+        let named = |id: &SampleId| {
+            let id = id.as_str().as_bytes();
+            !id.is_empty() && line.windows(id.len()).any(|w| w == id)
+        };
+        if !about.is_none_or(named) {
+            continue;
+        }
         let result: SampleResult = serde_json::from_slice(&line)
             .map_err(|e| DataError::new("invalid-file", format!("`results.jsonl`: {e}")))?;
-        good += n as u64;
         all.insert((result.sample.clone(), result.level), result);
     }
 }
 
 /// Reads the results and cuts off half a line at the end.
 fn mend(path: &Path) -> Result<Lines> {
-    let (all, good) = lines(path)?;
+    let (all, good) = lines(path, None)?;
     if path.metadata().is_ok_and(|m| m.len() > good) {
         std::fs::OpenOptions::new()
             .write(true)
@@ -1035,8 +1051,21 @@ fn predictions(
                 format!("line {} of the predictions: {why}", i + 1),
             )
         };
-        let mut result: SampleResult =
+        let mut line: serde_json::Value =
             serde_json::from_slice(line).map_err(|e| wrong(e.to_string()))?;
+        // Another program knows what it found, not how a dataset counts it.
+        let found = line.get_mut("predicted").and_then(|p| p.as_array_mut());
+        for (i, a) in found.into_iter().flatten().enumerate() {
+            if let Some(a) = a.as_object_mut() {
+                a.entry("id")
+                    .or_insert_with(|| format!("a{:06}", i + 1).into());
+                a.entry("revision").or_insert_with(|| 1.into());
+                a.entry("state").or_insert_with(|| "proposed".into());
+                a.entry("source").or_insert_with(|| "model".into());
+            }
+        }
+        let mut result: SampleResult =
+            serde_json::from_value(line).map_err(|e| wrong(e.to_string()))?;
         snapshot.get(&result.sample).map_err(|e| wrong(e.message))?;
         for a in &result.predicted {
             if snapshot.header().schema.class(&a.class).is_none() {

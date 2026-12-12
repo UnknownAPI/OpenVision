@@ -62,6 +62,6 @@ workflow?: WorkflowUse, } | { "op": "analyze", analyzer: string, parameters?: { 
 apply?: boolean, } | { "op": "assist", workflow: WorkflowUse, request: AssistRequest, } | { "op": "propagate", workflow?: WorkflowUse, request: PropagateRequest, apply?: boolean, } | { "op": "prepare_training" } & TrainingRequest | { "op": "studies", } | { "op": "study", study: string, } | { "op": "create_study", definition: StudyDefinition, run?: boolean, } | { "op": "run_study", study: string, } | { "op": "delete_study", study: string, } | { "op": "results", study: string, request?: ResultRequest, } | { "op": "result", study: string, sample: SampleId, level?: number, } | { "op": "compare_studies" } & CompareRequest | { "op": "thresholds", study: string, request: ThresholdRequest, } | { "op": "choose_threshold", study: string, request: ChooseRequest, } | { "op": "measurements", study: string, request: MeasurementRequest, } | { "op": "analyze_measurements", 
 /**
  * A table: `part`, `measured` and, where known, `operator`,
- * `trial`, `reference`, `taken` and conditions.
+ * `trial`, `reference`, `time` and conditions.
  */
 csv: string, quantity: string, unit: string, analysis?: MeasurementAnalysis, } | { "op": "report" } & WriteReport | { "op": "contributions", };

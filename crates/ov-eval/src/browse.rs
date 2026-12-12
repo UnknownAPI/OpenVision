@@ -250,7 +250,7 @@ impl Study {
     }
 
     pub fn detail(&self, dataset: &Dataset, sample: &SampleId, level: u32) -> Result<ResultDetail> {
-        let Some(mut result) = self.results()?.remove(&(sample.clone(), level)) else {
+        let Some(mut result) = self.results_of(sample)?.remove(&(sample.clone(), level)) else {
             return error(
                 "unknown-result",
                 format!("the study has no result for `{sample}` under condition {level}"),

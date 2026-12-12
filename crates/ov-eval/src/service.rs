@@ -430,7 +430,7 @@ operations! {
         "Bias, repeatability, gauge study, linearity and stability of a study's measurements.";
     analyze_measurements AnalyzeMeasurements {
         /// A table: `part`, `measured` and, where known, `operator`,
-        /// `trial`, `reference`, `taken` and conditions.
+        /// `trial`, `reference`, `time` and conditions.
         csv: String,
         quantity: String,
         unit: String,

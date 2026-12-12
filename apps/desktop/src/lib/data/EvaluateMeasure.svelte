@@ -58,7 +58,7 @@
 
 <div class="flex flex-col gap-3" data-testid="measure">
   {#if table}
-    <p class="text-muted-foreground">Readings as a table with the columns part and measured and, where known, operator, trial, reference, uncertainty and taken. They can come from any instrument.</p>
+    <p class="text-muted-foreground">Readings as a table with the columns part and measured and, where known, operator, trial, reference, uncertainty and time. They can come from any instrument.</p>
     <textarea class="ov-select h-40 font-mono" bind:value={csv} placeholder={'part,operator,trial,measured\n1,A,1,10.02'} aria-label="Readings" data-testid="measure-csv"></textarea>
   {/if}
   <div class="flex flex-wrap items-center gap-2">

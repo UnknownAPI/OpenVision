@@ -696,3 +696,152 @@ fn a_report_says_all_of_it_and_no_text_becomes_markup() {
         "{fifth}"
     );
 }
+
+/// Counted by hand: a region with a part that does not count, landmarks, a
+/// pose and a text, all predicted by a file.
+#[test]
+fn regions_landmarks_poses_and_texts_are_counted_as_by_hand() {
+    let root = folder();
+    let mut d = empty(&root, [&[] as Squares].into_iter());
+    let id = unwatched(|w| d.draft().select(&Default::default(), w))
+        .unwrap()
+        .remove(0);
+    let mut classes = schema();
+    let mut code =
+        ov_core::data::ClassDefinition::new("code", "Code", ov_core::data::ClassRole::Object);
+    code.text = true;
+    classes.classes.push(code);
+    let points = |list: &[(&str, f64, f64)]| {
+        let points: Vec<_> = list
+            .iter()
+            .map(|(name, x, y)| json!({"name": name, "position": {"x": x, "y": y}}))
+            .collect();
+        json!({"type": "std.landmarks", "value": {"points": points}})
+    };
+    let turned = |x: f64, y: f64, angle: f64| {
+        json!({"type": "std.rotated_rectangle", "value": {
+            "center": {"x": x, "y": y}, "width": 20.0, "height": 6.0,
+            "angle": {"value": angle, "unit": "deg"},
+        }})
+    };
+    // 20 × 20 pixels, of which 10 × 10 are not judged.
+    let truth = json!([
+        {"class": "stain", "geometry": square(10, 10, 20)},
+        {"class": "edge", "geometry": square(20, 10, 10)},
+        {"class": "scratch", "geometry": points(&[("a", 10.0, 40.0), ("b", 40.0, 80.0), ("c", 10.0, 80.0)])},
+        {"class": "width", "geometry": turned(60.0, 40.0, 5.0)},
+        {"class": "code", "geometry": square(80, 10, 20), "text": {"text": "LOT 42"}},
+    ]);
+    let edits = vec![
+        ov_data::DataEdit::SetSchema {
+            schema: classes,
+            migrate: Default::default(),
+        },
+        ov_data::DataEdit::Annotate {
+            sample: id.clone(),
+            annotations: serde_json::from_value(truth).unwrap(),
+        },
+    ];
+    let all = ov_data::DataEdit::Batch {
+        summary: "truth".into(),
+        edits,
+    };
+    d.apply(&all, &me(), None).unwrap();
+    freeze(&mut d);
+    let found = json!({"sample": id, "predicted": [
+        {"class": "stain", "geometry": square(20, 10, 20)},
+        {"class": "scratch", "geometry": points(&[("a", 10.0, 42.0), ("b", 43.0, 80.0)])},
+        {"class": "width", "geometry": turned(63.0, 44.0, -5.0)},
+        {"class": "code", "geometry": square(82, 10, 20), "text": {"text": "L0T 42"}},
+    ]});
+    let file = root.join("found.jsonl");
+    std::fs::write(&file, format!("{found}\n")).unwrap();
+    let asked: StudyDefinition = serde_json::from_value(json!({
+        "name": "from a file", "version": "v0001",
+        "predictions": {"from": "file", "path": file},
+    }))
+    .unwrap();
+    let mut study = create(&d, asked);
+    let level = run(&d, &mut study).levels.remove(0);
+    // Both: 10 × 10 below the part that does not count. Only real: the left
+    // 10 × 20. Only found: the right 10 × 20.
+    near(number(&level, "areas.iou.stain"), 100.0 / 500.0);
+    near(number(&level, "areas.dice.stain"), 200.0 / 600.0);
+    near(number(&level, "areas.false_area"), 200.0);
+    near(number(&level, "areas.missed_area"), 200.0);
+    // A region counts as seen from half of it on; this is a third.
+    near(number(&level, "areas.region_recall"), 0.0);
+    // The three points span 30 × 40: 50 across, so 2.5 pixels are near.
+    near(number(&level, "landmarks.correct"), 1.0 / 3.0);
+    near(number(&level, "landmarks.undetected"), 1.0 / 3.0);
+    near(number(&level, "landmarks.mean_error"), 2.5);
+    // 3 and 4 pixels aside; from 5° to -5°.
+    near(number(&level, "poses.position_median"), 5.0);
+    near(number(&level, "poses.angle_median"), 10.0);
+    // One of six characters.
+    near(number(&level, "text.exact"), 0.0);
+    near(number(&level, "text.character_error_rate"), 1.0 / 6.0);
+}
+
+/// What a person plans for a physical measurement is not a measurement.
+#[test]
+fn an_empty_plan_of_a_physical_study_is_refused() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/dataset-validation/physical-studies");
+    for (table, analysis, planned) in [
+        ("gauge", "gauge", 90),
+        ("accuracy", "accuracy", 200),
+        ("height", "accuracy", 45),
+        ("stability", "accuracy", 60),
+    ] {
+        let csv = std::fs::read_to_string(folder.join(format!("{table}.csv"))).unwrap();
+        let analysis: MeasurementAnalysis =
+            ov_data::read_json(&folder.join(format!("{analysis}.analysis.json"))).unwrap();
+        let table = MeasurementTable::from_csv(&csv, "diameter", "mm").unwrap();
+        let report = analyse_measurements(table, &analysis, &registry()).unwrap();
+        assert_eq!((report.readings, report.missing), (0, planned));
+        assert!(report.errors.is_none() || report.errors.unwrap().done().is_none());
+        assert!(report.gauge.is_none_or(|g| g.done().is_none()));
+    }
+}
+
+#[test]
+fn a_result_list_of_another_program_is_read_as_it_is_defined() {
+    let root = folder();
+    let d = dataset(&root, &PLATES);
+    // Image numbers are those of the samples; a box is corner and size. The
+    // third and fourth plate have the scratch at 10, 20; the fourth one more.
+    let scratch = {
+        let placed = d.draft().header().schema.clone();
+        let of = placed.classes.iter().filter(|c| {
+            !matches!(
+                c.role,
+                ov_core::data::ClassRole::Label | ov_core::data::ClassRole::Ignore
+            )
+        });
+        1 + of.take_while(|c| c.id != "scratch").count()
+    };
+    let list = json!([
+        {"image_id": 3, "category_id": scratch, "bbox": [10, 20, 30, 30], "score": 0.9},
+        {"image_id": 4, "category_id": scratch, "bbox": [10, 20, 30, 30], "score": 0.8},
+        {"image_id": 5, "category_id": scratch, "bbox": [0, 0, 5, 5], "score": 0.3},
+        {"image_id": 99, "category_id": scratch, "bbox": [0, 0, 5, 5], "score": 0.3},
+    ]);
+    let file = root.join("results.json");
+    std::fs::write(&file, list.to_string()).unwrap();
+    let asked: StudyDefinition = serde_json::from_value(json!({
+        "name": "a list", "version": "v0001",
+        "predictions": {"from": "file", "path": file},
+    }))
+    .unwrap();
+    let mut study = create(&d, asked);
+    let warnings = study.record().warnings.join(" ");
+    assert!(
+        warnings.contains("1 results of the file could not be used"),
+        "{warnings}"
+    );
+    let level = run(&d, &mut study).levels.remove(0);
+    // Two of four scratches; one of three boxes is at no scratch.
+    near(number(&level, "objects.recall"), 0.5);
+    near(number(&level, "objects.precision"), 2.0 / 3.0);
+}

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use ov_core::data::{
-    DataContribution, DataSink, ExportData, ExportReport, ImportProblem, Parameters, Sample,
-    SampleId, Shapes,
+    AnnotationSchema, DataContribution, DataSink, ExportData, ExportReport, ImportProblem,
+    Parameters, Sample, SampleId, Shapes,
 };
 use serde::{Deserialize, Serialize};
 
@@ -186,6 +186,7 @@ fn free(target: &Path) -> Result<()> {
 pub(crate) fn write_samples(
     contribution: &DataContribution,
     snapshot: &Snapshot,
+    schema: &AnnotationSchema,
     samples: &[Sample],
     made: &BTreeMap<SampleId, Vec<u8>>,
     target: &Path,
@@ -207,7 +208,7 @@ pub(crate) fn write_samples(
         &ExportData {
             name: &header.name,
             version: origin.version,
-            schema: &header.schema,
+            schema,
             fields: &header.fields,
             samples,
             shapes,
@@ -314,6 +315,7 @@ impl Dataset {
         write_samples(
             contribution,
             &snapshot,
+            &header.schema,
             &samples,
             &BTreeMap::new(),
             target,

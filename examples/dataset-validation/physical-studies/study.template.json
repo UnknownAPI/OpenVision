@@ -1,0 +1,12 @@
+{
+  "what_this_is": "The metadata of one physical study, to copy and fill in before the first picture is taken. Empty values are not known, and an analysis without them is not a validation.",
+  "study": { "name": "", "question": "", "protocol": "docs/physical-validation-protocol.md", "table": "gauge.csv", "responsible": "", "planned": "", "carried_out": "" },
+  "limits_written_down_before": { "quantity": "diameter", "unit": "mm", "lower": null, "upper": null, "largest_error": null, "largest_share_of_the_tolerance_percent": null },
+  "reference_instrument": { "maker": "", "type": "", "serial_number": "", "certificate_number": "", "certificate_date": "", "expanded_uncertainty": null, "coverage_factor": null, "unit": "mm", "measured_by": "", "measured_on": "" },
+  "calibration_target": { "maker": "", "kind": "", "pitch": null, "pitch_uncertainty": null, "unit": "mm", "pitch_measured_with": "" },
+  "camera": { "maker": "", "type": "", "serial_number": "", "lens": "", "working_distance_mm": null, "pixel_on_the_plane_mm": null, "exposure_ms": null, "gain": null, "lighting": "", "focus_and_aperture_locked": null },
+  "environment": { "room_temperature_c": null, "part_temperature_c": null },
+  "workflow": { "file": "", "sha256": "" },
+  "calibration": { "file": "", "sha256": "", "valid_from": "" },
+  "failed_pictures": { "where": "column `failed` of the table, with the reason; `measured` stays empty", "count": null }
+}

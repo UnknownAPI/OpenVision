@@ -341,6 +341,10 @@ async function main() {
     await set(`What ${port} becomes`, value);
     await set(`Class of ${port}`, cls);
   };
+  // It runs on what is selected: the editor left one sample selected.
+  await tab('samples');
+  await click('data-select-all');
+  await has('data-selected', '6 selected');
   await tab('assist');
   answer(file('find.ovflow.json'));
   await click('workflow-pick');
@@ -421,7 +425,7 @@ async function main() {
   await put('gate-metric', 'objects.recall');
   await put('gate-minimum', '0.9');
   await click('study-start');
-  await page.waitFor(`${q('study')}?.dataset.status === 'complete'`, 'the study to end', 60_000);
+  await page.waitFor(`${q('study')}?.dataset.status === 'completed'`, 'the study to end', 60_000);
   const { summary } = ov('eval', 'show', dataset, 'e0001');
   const metric = (name) => summary.levels[0].metrics.find((m) => m.id === name);
   // Two things on the three pictures of the partition; one is too dark.

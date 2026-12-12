@@ -64,6 +64,15 @@ impl TrainingTask {
         }
     }
 
+    /// Whether classes of a role are among what the task learns.
+    fn learns(self, role: ClassRole) -> bool {
+        match self {
+            Self::Classification => role == ClassRole::Label,
+            Self::Anomaly => !matches!(role, ClassRole::Background | ClassRole::Ignore),
+            _ => matches!(role, ClassRole::Object | ClassRole::Region),
+        }
+    }
+
     /// Whether a sample shows what the task learns.
     fn served_by(self, sample: &Sample, schema: &AnnotationSchema) -> bool {
         let role = |a: &Annotation| schema.class(&a.class).map(|c| c.role);
@@ -446,7 +455,17 @@ impl TrainingRequest {
         Ok(())
     }
 
-    fn map_classes(&self, samples: &mut [Sample]) {
+    /// The classes that are learned, with those that say what to leave out.
+    fn learned(&self, schema: &AnnotationSchema) -> AnnotationSchema {
+        let mut schema = schema.clone();
+        schema.classes.retain(|c| {
+            (self.task.learns(c.role) || c.role == ClassRole::Ignore)
+                && !self.classes.contains_key(&c.id)
+        });
+        schema
+    }
+
+    fn map_classes(&self, samples: &mut [Sample], learned: &AnnotationSchema) {
         for s in samples {
             s.annotations.retain_mut(|a| {
                 match self.classes.get(&a.class) {
@@ -454,7 +473,7 @@ impl TrainingRequest {
                     Some(Some(to)) => a.class.clone_from(to),
                     None => {}
                 }
-                true
+                learned.class(&a.class).is_some()
             });
         }
     }
@@ -554,8 +573,9 @@ impl Dataset {
             None => Vec::new(),
         };
         warnings.extend(request.check_parts(&training, &validation, schema)?);
-        request.map_classes(&mut training);
-        request.map_classes(&mut validation);
+        let taught = request.learned(schema);
+        request.map_classes(&mut training, &taught);
+        request.map_classes(&mut validation, &taught);
         let without = training
             .iter()
             .filter(|s| !request.task.served_by(s, schema))
@@ -602,6 +622,7 @@ impl Dataset {
         let export = write_samples(
             contribution,
             &snapshot,
+            &taught,
             &samples,
             &made.files,
             Path::new(&request.target),
@@ -632,10 +653,10 @@ impl Dataset {
                 .map(|(from, _)| from.clone())
                 .collect()
         };
-        let classes = schema
+        let classes = taught
             .classes
             .iter()
-            .filter(|c| !request.classes.contains_key(&c.id) && c.role != ClassRole::Background)
+            .filter(|c| c.role != ClassRole::Ignore)
             .map(|c| LearnedClass {
                 id: c.id.clone(),
                 name: c.name.clone(),
@@ -784,6 +805,10 @@ mod tests {
         assert_eq!(c.validation.as_ref().unwrap().samples, 2);
         assert_eq!((c.test[0].samples, c.test[0].locked), (2, false));
         assert!(c.dataset.checksum.as_ref().unwrap().starts_with("sha256:"));
+        // Labels of whole plates are not learned by a detector, and neither
+        // is a class that became another one.
+        let learned: Vec<&str> = c.classes.iter().map(|c| c.id.as_str()).collect();
+        assert!(!learned.contains(&"good") && !learned.contains(&"scratch"));
         let defect = c.classes.iter().find(|c| c.id == "defect").unwrap();
         assert!(defect.from.contains("scratch"));
 
