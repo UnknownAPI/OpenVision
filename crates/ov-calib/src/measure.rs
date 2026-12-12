@@ -852,6 +852,90 @@ pub fn circle_of_points(m: &MappingValue, x: &[f64]) -> Result<PlaneCircle, Refu
     fit_circle(&mapped(m, x)?)
 }
 
+fn range(v: impl Iterator<Item = f64>) -> f64 {
+    let (lo, hi) = v.fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+    hi - lo
+}
+
+/// How far positions are from round: the largest less the smallest distance
+/// from the centre of the circle fitted to them.
+pub fn roundness(m: &MappingValue, x: &[f64]) -> Result<f64, Refusal> {
+    let p = mapped(m, x)?;
+    if p.len() < 4 {
+        return Err(Refusal::geometry(
+            "three positions always lie on a circle: roundness needs more",
+        ));
+    }
+    let c = fit_circle(&p)?;
+    Ok(range(p.iter().map(|p| {
+        let d = minus(*p, c.centre);
+        d[0].hypot(d[1])
+    })))
+}
+
+/// How far positions are from a line: the width of the strip along the line
+/// fitted to them that holds them all.
+pub fn straightness(m: &MappingValue, x: &[f64]) -> Result<f64, Refusal> {
+    let p = mapped(m, x)?;
+    if p.len() < 3 {
+        return Err(Refusal::geometry(
+            "two positions always lie on a line: straightness needs more",
+        ));
+    }
+    let n = p.len() as f64;
+    let c = [0, 1].map(|k| p.iter().map(|p| p[k]).sum::<f64>() / n);
+    let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
+    for q in &p {
+        let d = minus(*q, c);
+        xx += d[0] * d[0];
+        xy += d[0] * d[1];
+        yy += d[1] * d[1];
+    }
+    let spread = (xx - yy).hypot(2.0 * xy);
+    if spread.is_nan() || spread <= 1e-9 * (xx + yy) {
+        return Err(Refusal::geometry("the positions have no direction"));
+    }
+    let (sin, cos) = (0.5 * (2.0 * xy).atan2(xx - yy)).sin_cos();
+    Ok(range(p.iter().map(|q| {
+        let d = minus(*q, c);
+        d[1] * cos - d[0] * sin
+    })))
+}
+
+/// The width of the strip along (or `across`) a datum line that holds all
+/// positions. The last two positions are on the datum.
+pub fn strip(m: &MappingValue, x: &[f64], across: bool) -> Result<f64, Refusal> {
+    let p = mapped(m, x)?;
+    let Some((datum, p)) = p.split_last_chunk::<2>().map(|(p, d)| (d, p)) else {
+        return Err(Refusal::geometry("a datum has two positions"));
+    };
+    if p.len() < 2 {
+        return Err(Refusal::geometry("an edge needs two positions"));
+    }
+    let [a, mut b] = *datum;
+    if across {
+        let d = minus(b, a);
+        b = [a[0] - d[1], a[1] + d[0]];
+    }
+    let off: Result<Vec<f64>, Refusal> = p.iter().map(|p| from_line(*p, a, b)).collect();
+    Ok(range(off?.into_iter()))
+}
+
+/// What the range of `n` positions on a perfect shape is expected to be when
+/// each is off by a normal deviation of 1 (Blom's approximation of the
+/// largest of `n`).
+pub fn expected_range(n: usize) -> f64 {
+    if n < 2 {
+        return 0.0;
+    }
+    let n = n as f64;
+    // The normal quantile: Abramowitz and Stegun 26.2.23.
+    let t = (-2.0 * (1.0 - (n - 0.375) / (n + 0.25)).ln()).sqrt();
+    2.0 * (t
+        - (2.515517 + t * (0.802853 + t * 0.010328))
+            / (1.0 + t * (1.432788 + t * (0.189269 + t * 0.001308))))
+}
+
 /// The outline of an image ellipse (centre x, y, half axes, angle).
 pub fn ellipse_outline(x: &[f64], n: usize) -> Vec<[f64; 2]> {
     let (sin, cos) = x[4].sin_cos();

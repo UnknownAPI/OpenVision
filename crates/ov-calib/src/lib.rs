@@ -9,6 +9,7 @@ pub mod dictionaries;
 pub mod draw;
 pub mod fit;
 pub mod gray;
+pub mod height;
 pub mod intrinsics;
 pub mod measure;
 pub mod nodes;

@@ -18,7 +18,7 @@ use crate::measure::{
 };
 use crate::record::{Angle, Area, At, Length, Points, literal_list, record};
 
-const LENGTHS: &str = "Metrology/Lengths";
+pub(super) const LENGTHS: &str = "Metrology/Lengths";
 const AREAS: &str = "Metrology/Areas";
 const ANGLES: &str = "Metrology/Angles";
 const DECISIONS: &str = "Metrology/Decisions";
@@ -53,11 +53,11 @@ pub(super) fn register(r: &mut Registrar) {
 // ---------------------------------------------------- what they share
 
 /// Text for the localisation of points.
-const POINTS: &str = "The standard deviation of every coordinate in pixels, independent of the \
+pub(super) const POINTS: &str = "The standard deviation of every coordinate in pixels, independent of the \
                       others: from repeated measurements, the fit's residuals or experience. \
                       None: unknown, and then listed as not evaluated.";
 
-fn common(d: NodeDefinition, measurand: &str, sigma: &str) -> NodeDefinition {
+pub(super) fn common(d: NodeDefinition, measurand: &str, sigma: &str) -> NodeDefinition {
     d.takes::<MappingValue>(
         "mapping",
         "Calibration",
@@ -103,7 +103,7 @@ fn common(d: NodeDefinition, measurand: &str, sigma: &str) -> NodeDefinition {
     )
 }
 
-fn outputs<Q: Recorded>(d: NodeDefinition) -> NodeDefinition {
+pub(super) fn outputs<Q: Recorded>(d: NodeDefinition) -> NodeDefinition {
     d.gives::<Q::Record>(
         "measurement",
         "Measurement",
@@ -119,20 +119,20 @@ fn outputs<Q: Recorded>(d: NodeDefinition) -> NodeDefinition {
 }
 
 /// The inputs every measurement has.
-struct Settings {
-    mapping: MappingValue,
-    measurand: String,
-    sigma: Option<f64>,
-    sources: Vec<Contribution>,
-    propagation: Propagation,
-    coverage_factor: f64,
-    trials: u32,
-    seed: u64,
-    extrapolate: bool,
+pub(super) struct Settings {
+    pub(super) mapping: MappingValue,
+    pub(super) measurand: String,
+    pub(super) sigma: Option<f64>,
+    pub(super) sources: Vec<Contribution>,
+    pub(super) propagation: Propagation,
+    pub(super) coverage_factor: f64,
+    pub(super) trials: u32,
+    pub(super) seed: u64,
+    pub(super) extrapolate: bool,
 }
 
 impl Settings {
-    fn read(ctx: &ExecContext<'_>) -> Result<Self, NodeError> {
+    pub(super) fn read(ctx: &ExecContext<'_>) -> Result<Self, NodeError> {
         let s = Self {
             mapping: get(ctx, "mapping")?,
             measurand: get(ctx, "measurand")?,
@@ -160,7 +160,12 @@ impl Settings {
         Ok(s)
     }
 
-    fn how<'a>(&'a self, method: &str, closed: bool, ctx: &ExecContext<'a>) -> Measuring<'a> {
+    pub(super) fn how<'a>(
+        &'a self,
+        method: &str,
+        closed: bool,
+        ctx: &ExecContext<'a>,
+    ) -> Measuring<'a> {
         Measuring {
             mapping: &self.mapping,
             measurand: self.measurand.clone(),
@@ -177,7 +182,7 @@ impl Settings {
     }
 
     /// Refuses geometry of another frame: coordinates would be read wrongly.
-    fn check_frame(&self, frame: &str) -> Result<(), NodeError> {
+    pub(super) fn check_frame(&self, frame: &str) -> Result<(), NodeError> {
         let from = &self.mapping.info().from;
         if frame == from {
             return Ok(());
@@ -188,14 +193,20 @@ impl Settings {
         ))
     }
 
-    fn frames<'p>(&self, points: impl IntoIterator<Item = &'p At>) -> Result<(), NodeError> {
+    pub(super) fn frames<'p>(
+        &self,
+        points: impl IntoIterator<Item = &'p At>,
+    ) -> Result<(), NodeError> {
         points
             .into_iter()
             .try_for_each(|p| self.check_frame(&p.frame))
     }
 }
 
-fn deliver<Q: Recorded>(ctx: &mut ExecContext<'_>, record: &Q::Record) -> Result<(), NodeError> {
+pub(super) fn deliver<Q: Recorded>(
+    ctx: &mut ExecContext<'_>,
+    record: &Q::Record,
+) -> Result<(), NodeError> {
     let b = Q::body(record);
     put(ctx, "value", &b.value)?;
     put(ctx, "valid", &b.value.is_some())?;
@@ -351,11 +362,11 @@ fn lengths(r: &mut Registrar) {
     });
 }
 
-const LINES: &str = "The standard deviation in pixels of where each line runs at the two ends of \
+pub(super) const LINES: &str = "The standard deviation in pixels of where each line runs at the two ends of \
                      its Edge Length, and of a point's coordinates. A line fitted to many points \
                      is better known than one of them. None: unknown.";
 
-fn span(d: NodeDefinition) -> NodeDefinition {
+pub(super) fn span(d: NodeDefinition) -> NodeDefinition {
     d.takes_or::<f64>(
         "span",
         "Edge Length",
@@ -366,7 +377,7 @@ fn span(d: NodeDefinition) -> NodeDefinition {
 }
 
 /// Two positions a line runs through.
-fn ends(l: &Line, span: f64) -> Result<[[f64; 2]; 2], NodeError> {
+pub(super) fn ends(l: &Line, span: f64) -> Result<[[f64; 2]; 2], NodeError> {
     let n = l.direction.x.hypot(l.direction.y);
     if !(n > 0.0 && n.is_finite() && span > 0.0 && span.is_finite()) {
         return Err(refuse(

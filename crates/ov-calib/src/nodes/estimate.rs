@@ -684,6 +684,41 @@ fn check(r: &mut Registrar) {
     add(
         r,
         node(
+            "calib.calibration.at_height",
+            "Plane at Part Height",
+            PLANE,
+            "The calibration for a plane parallel to its own: the target lay on the table, the \
+             surface to measure is the top of a part. Takes a plane estimated with a camera, \
+             whose focal length says how the picture changes with the height. The result is a \
+             calibration of its own that nobody validated yet.",
+        )
+        .takes::<Calibration>(
+            "calibration",
+            "Calibration",
+            "Of the plane the target lay in.",
+        )
+        .takes::<Length>(
+            "height",
+            "Height",
+            "How much nearer to the camera the measured surface is; negative: further away.",
+        )
+        .takes::<Length>(
+            "uncertainty",
+            "Height Uncertainty",
+            "The standard uncertainty of the height: it makes every length uncertain. 0 only if \
+             the height is exact.",
+        )
+        .gives::<Calibration>("calibration", "Calibration", "For the measured surface."),
+        |ctx| {
+            let c: Calibration = get(ctx, "calibration")?;
+            super::files::usable(&c)?;
+            let (h, u): (Length, Length) = (get(ctx, "height")?, get(ctx, "uncertainty")?);
+            put(ctx, "calibration", &c.at_height(&h, &u)?)
+        },
+    );
+    add(
+        r,
+        node(
             "calib.calibration.set_status",
             "Set Calibration Status",
             "Calibration/Files",
