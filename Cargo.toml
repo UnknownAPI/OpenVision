@@ -54,7 +54,9 @@ ov-ext-example = { path = "examples/extensions/ov-ext-example" }
 ov-opencv = { path = "crates/ov-opencv" }
 ov-codes = { path = "crates/ov-codes" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# Numbers are read back exactly as written: checksums of calibrations and
+# literals of workflows depend on it.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 ts-rs = { version = "12", features = ["no-serde-warnings"] }
 clap = { version = "4", features = ["derive"] }

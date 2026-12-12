@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use ov_core::{CancellationToken, Image, Literal, MappingValue, NodeError, PixelFormat};
 
 use crate::fit::quantile;
-use crate::record::{Angle, Area, Length, Part, choice, literal_list, record};
+use crate::record::{Angle, Area, Length, Part, Points, choice, literal_list, record};
 use crate::solve::Random;
 
 choice! {
@@ -89,6 +89,8 @@ macro_rules! result_record {
                 image_frame: String, "Image Frame", "Where the measured positions were found.", Literal::String(String::new());
                 plane: String, "Plane Frame", "Where the measurement was made.", Literal::String(String::new());
                 extrapolated: bool, "Extrapolated", "A position outside the calibrated region was allowed.", Literal::Bool(false);
+                positions: Points, "Measured Positions", "Where in the image it was measured; at most 256 are kept, for display.", literal_list();
+                closed: bool, "Closed", "The positions are a closed outline.", Literal::Bool(false);
             }
         }
     };
@@ -114,6 +116,8 @@ pub trait Measured: Part + Clone {
     /// From SI units, shown to go with a length unit.
     fn of(si: f64, unit: &str) -> Self;
     fn si(&self) -> f64;
+    /// The length unit it is shown with; empty for an angle.
+    fn unit(&self) -> String;
     /// SI units in one unit it is shown in, and that unit's symbol.
     fn shown(unit: &str) -> (f64, String);
     fn record(body: Body<Self>) -> Self::Record;
@@ -138,10 +142,12 @@ pub struct Body<Q> {
     pub image_frame: String,
     pub plane: String,
     pub extrapolated: bool,
+    pub positions: Points,
+    pub closed: bool,
 }
 
 macro_rules! measured {
-    ($q:ty, $record:ident, $power:literal, $of:expr, $si:expr, $shown:expr) => {
+    ($q:ty, $record:ident, $power:literal, $of:expr, $si:expr, $unit:expr, $shown:expr) => {
         impl Measured for $q {
             const POWER: i32 = $power;
             type Record = $record;
@@ -150,6 +156,9 @@ macro_rules! measured {
             }
             fn si(&self) -> f64 {
                 $si(self)
+            }
+            fn unit(&self) -> String {
+                $unit(self)
             }
             fn shown(unit: &str) -> (f64, String) {
                 $shown(unit)
@@ -172,6 +181,8 @@ macro_rules! measured {
                     image_frame: b.image_frame,
                     plane: b.plane,
                     extrapolated: b.extrapolated,
+                    positions: b.positions,
+                    closed: b.closed,
                 }
             }
         }
@@ -196,6 +207,8 @@ macro_rules! measured {
                     image_frame: r.image_frame,
                     plane: r.plane,
                     extrapolated: r.extrapolated,
+                    positions: r.positions,
+                    closed: r.closed,
                 }
             }
             /// The type's invariant.
@@ -221,6 +234,7 @@ measured!(
     1,
     |si: f64, unit: &str| Length::new(si / Length::new(1.0, unit).factor().unwrap_or(1.0), unit),
     |q: &Length| q.metres().unwrap_or(f64::NAN),
+    |q: &Length| q.unit.clone(),
     |unit: &str| (
         Length::new(1.0, unit).factor().unwrap_or(1.0),
         unit.to_owned()
@@ -235,6 +249,7 @@ measured!(
         unit: unit.to_owned()
     },
     |q: &Area| q.square_metres,
+    |q: &Area| q.unit.clone(),
     |unit: &str| {
         let u = crate::record::area_unit(unit);
         (u.factor, u.symbol)
@@ -246,6 +261,7 @@ measured!(
     0,
     |si: f64, _: &str| Angle(si),
     |q: &Angle| q.0,
+    |_: &Angle| String::new(),
     |_: &str| (std::f64::consts::PI / 180.0, "°".to_owned())
 );
 
@@ -263,8 +279,13 @@ pub struct Measuring<'a> {
     pub coverage_factor: f64,
     /// Further sources a person states.
     pub others: &'a [Contribution],
+    /// The positions are a closed outline, for display.
+    pub closed: bool,
     pub cancel: &'a CancellationToken,
 }
+
+/// The most positions a result keeps for display.
+const MAX_SHOWN: usize = 256;
 
 /// Why there is no value.
 #[derive(Clone, Debug)]
@@ -349,6 +370,8 @@ impl Measuring<'_> {
             image_frame: info.from.clone(),
             plane: info.to.clone(),
             extrapolated: false,
+            positions: Points::new(info.from.clone(), Vec::new()),
+            closed: self.closed,
         }
     }
 
@@ -411,6 +434,8 @@ impl Measuring<'_> {
             Ok(outside) => body.extrapolated = outside,
             Err(refusal) => return Ok(Err(refusal)),
         }
+        let every = positions.len().div_ceil(MAX_SHOWN).max(1);
+        body.positions.xy = positions.iter().step_by(every).copied().collect();
         let info = self.mapping.info();
         let si = info.metres_per_unit.unwrap_or(1.0).powi(Q::POWER);
         let x = &inputs.values;
@@ -847,6 +872,169 @@ pub fn circle_of_ellipse(m: &MappingValue, x: &[f64]) -> Result<PlaneCircle, Ref
     fit_circle(&p)
 }
 
+/// An ellipse on the plane.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlaneEllipse {
+    pub centre: [f64; 2],
+    pub semi_major: f64,
+    pub semi_minor: f64,
+    /// Of the major axis, from x towards y, in (−90°, 90°].
+    pub angle: f64,
+    /// Root mean square and largest distance of the positions from it, to
+    /// first order.
+    pub rms: f64,
+    pub max: f64,
+}
+
+/// The ellipse nearest to positions: the direct algebraic fit of
+/// Fitzgibbon, Pilu and Fisher (1999), then least squares of the distance
+/// to first order. The matrix A with |A (p − c)| = 1 is the unknown, which
+/// stays well defined for a circle, where an angle is not.
+pub fn fit_ellipse(p: &[[f64; 2]]) -> Result<PlaneEllipse, Refusal> {
+    use nalgebra::{Matrix2, Matrix3, SMatrix, SVector, Vector2, Vector3};
+    if p.len() < 5 {
+        return Err(Refusal::geometry("an ellipse needs five positions"));
+    }
+    let n = p.len() as f64;
+    let none = || Refusal::geometry("no ellipse runs through the positions");
+    let m = [0, 1].map(|k| p.iter().map(|p| p[k]).sum::<f64>() / n);
+    let s = (p
+        .iter()
+        .map(|q| (q[0] - m[0]).powi(2) + (q[1] - m[1]).powi(2))
+        .sum::<f64>()
+        / n)
+        .sqrt();
+    if s.is_nan() || s <= 0.0 {
+        return Err(Refusal::geometry("all positions coincide"));
+    }
+    let q: Vec<Vector2<f64>> = p
+        .iter()
+        .map(|q| Vector2::new((q[0] - m[0]) / s, (q[1] - m[1]) / s))
+        .collect();
+    let (mut s1, mut s2, mut s3) = (Matrix3::zeros(), Matrix3::zeros(), Matrix3::zeros());
+    for v in &q {
+        let a = Vector3::new(v.x * v.x, v.x * v.y, v.y * v.y);
+        let b = Vector3::new(v.x, v.y, 1.0);
+        s1 += a * a.transpose();
+        s2 += a * b.transpose();
+        s3 += b * b.transpose();
+    }
+    let t = -s3.try_inverse().ok_or_else(none)? * s2.transpose();
+    let r: Matrix3<f64> = s1 + s2 * t;
+    let r = (r + r.transpose()) * 0.5 + Matrix3::identity() * (1e-13 * s1.trace());
+    // Minimise aᵀRa with 4 a₀a₂ − a₁² = 1: the positive eigenvalue of a
+    // symmetric problem after a Cholesky factorisation of R.
+    let l = nalgebra::Cholesky::new(r).ok_or_else(none)?.l();
+    let li = l.try_inverse().ok_or_else(none)?;
+    let c = Matrix3::new(0.0, 0.0, 2.0, 0.0, -1.0, 0.0, 2.0, 0.0, 0.0);
+    let e = (li * c * li.transpose()).symmetric_eigen();
+    let a = li.transpose() * e.eigenvectors.column(e.eigenvalues.imax());
+    let b = t * a;
+    let a = if a[0] < 0.0 { [-a, -b] } else { [a, b] };
+    let quad = Matrix2::new(a[0][0], 0.5 * a[0][1], 0.5 * a[0][1], a[0][2]);
+    let mut centre = quad.try_inverse().ok_or_else(none)? * Vector2::new(a[1][0], a[1][1]) * -0.5;
+    let scale = centre.dot(&(quad * centre)) - a[1][2];
+    let root = |q: Matrix2<f64>| -> Option<Matrix2<f64>> {
+        let e = q.symmetric_eigen();
+        (e.eigenvalues.min() > 0.0).then(|| {
+            e.eigenvectors
+                * Matrix2::from_diagonal(&e.eigenvalues.map(f64::sqrt))
+                * e.eigenvectors.transpose()
+        })
+    };
+    if !(scale.is_finite() && scale != 0.0) {
+        return Err(none());
+    }
+    let mut shape = root(quad / scale).ok_or_else(none)?;
+    let distance = |c: &Vector2<f64>, a: &Matrix2<f64>, v: &Vector2<f64>| {
+        let u = a * (v - c);
+        (u.norm_squared() - 1.0) / (2.0 * (a * u).norm()).max(1e-300)
+    };
+    let sum = |c: &Vector2<f64>, a: &Matrix2<f64>| -> f64 {
+        q.iter().map(|v| distance(c, a, v).powi(2)).sum()
+    };
+    let moved = |c: &Vector2<f64>, a: &Matrix2<f64>, d: &SVector<f64, 5>| {
+        (
+            c + Vector2::new(d[0], d[1]),
+            a + Matrix2::new(d[2], d[3], d[3], d[4]),
+        )
+    };
+    let mut best = sum(&centre, &shape);
+    let mut damping = 1e-6;
+    for _ in 0..60 {
+        let mut a = SMatrix::<f64, 5, 5>::zeros();
+        let mut b = SVector::<f64, 5>::zeros();
+        for v in &q {
+            let mut j = SVector::<f64, 5>::zeros();
+            for k in 0..5 {
+                let mut d = SVector::<f64, 5>::zeros();
+                d[k] = 1e-6;
+                let (c1, s1) = moved(&centre, &shape, &d);
+                let (c0, s0) = moved(&centre, &shape, &-d);
+                j[k] = (distance(&c1, &s1, v) - distance(&c0, &s0, v)) / 2e-6;
+            }
+            a += j * j.transpose();
+            b -= j * distance(&centre, &shape, v);
+        }
+        let mut damped = a;
+        for k in 0..5 {
+            damped[(k, k)] *= 1.0 + damping;
+        }
+        let Some(step) = damped.try_inverse().map(|i| i * b) else {
+            return Err(none());
+        };
+        let (c, s) = moved(&centre, &shape, &step);
+        let now = sum(&c, &s);
+        if now <= best {
+            (centre, shape, best) = (c, s, now);
+            damping *= 0.1;
+            if step.amax() < 1e-13 {
+                break;
+            }
+        } else {
+            damping *= 10.0;
+            if damping > 1e6 || step.amax() < 1e-13 {
+                break;
+            }
+        }
+    }
+    let e = shape.symmetric_eigen();
+    let (small, large) = if e.eigenvalues[0] < e.eigenvalues[1] {
+        (0, 1)
+    } else {
+        (1, 0)
+    };
+    let semi_major = s / e.eigenvalues[small];
+    let semi_minor = s / e.eigenvalues[large];
+    if !(semi_minor > 0.0 && semi_major.is_finite() && semi_major < 1e4 * s) {
+        return Err(none());
+    }
+    let axis = e.eigenvectors.column(small);
+    let mut angle = axis[1].atan2(axis[0]);
+    if angle <= -std::f64::consts::FRAC_PI_2 {
+        angle += std::f64::consts::PI;
+    } else if angle > std::f64::consts::FRAC_PI_2 {
+        angle -= std::f64::consts::PI;
+    }
+    Ok(PlaneEllipse {
+        centre: [m[0] + s * centre.x, m[1] + s * centre.y],
+        semi_major,
+        semi_minor,
+        angle,
+        rms: s * (best / n).sqrt(),
+        max: s * q
+            .iter()
+            .map(|v| distance(&centre, &shape, v).abs())
+            .fold(0.0, f64::max),
+    })
+}
+
+/// The ellipse through positions found on its edge: mapped first, then
+/// fitted on the plane.
+pub fn ellipse_of_points(m: &MappingValue, x: &[f64]) -> Result<PlaneEllipse, Refusal> {
+    fit_ellipse(&mapped(m, x)?)
+}
+
 // ---------------------------------------------------------------- regions
 
 /// The boundary of the pixels of one region: edges between pixel corners,
@@ -925,12 +1113,42 @@ pub struct PlaneRegion {
     /// Of the rectangle around it along the plane's axes.
     pub low: [f64; 2],
     pub high: [f64; 2],
+    /// Second central moments over the area: xx, xy, yy.
+    pub moments: [f64; 3],
+}
+
+impl PlaneRegion {
+    /// The direction of its longest extent, in (−90°, 90°]; none for a
+    /// region without one, such as a disc or a square.
+    pub fn orientation(&self) -> Option<f64> {
+        let [a, b, c] = self.moments;
+        let apart = (a - c).hypot(2.0 * b);
+        (apart > 1e-3 * (a + c)).then(|| 0.5 * (2.0 * b).atan2(a - c))
+    }
 }
 
 impl Boundary {
     /// The corners, to check against the calibrated region.
     pub fn corners(&self) -> Vec<[f64; 2]> {
         self.edges.iter().map(|e| e[0]).collect()
+    }
+
+    /// The centre of gravity in the image.
+    pub fn centre(&self) -> [f64; 2] {
+        let Some(first) = self.edges.first() else {
+            return [f64::NAN; 2];
+        };
+        let o = first[0];
+        let (mut twice, mut s) = (0.0, [0.0; 2]);
+        for [a, b] in &self.edges {
+            let (p, q) = (minus(*a, o), minus(*b, o));
+            let c = p[0] * q[1] - p[1] * q[0];
+            twice += c;
+            for k in 0..2 {
+                s[k] += (p[k] + q[k]) * c;
+            }
+        }
+        [0, 1].map(|k| o[k] + s[k] / (3.0 * twice))
     }
 
     /// The length of the boundary in pixels, along the pixels' sides.
@@ -948,6 +1166,7 @@ impl Boundary {
         };
         let o = m.0.map(first[0])?;
         let (mut twice, mut sx, mut sy) = (0.0, 0.0, 0.0);
+        let mut second = [0.0; 3];
         let (mut low, mut high) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
         for [a, b] in &self.edges {
             let (p, q) = (m.0.map(*a)?, m.0.map(*b)?);
@@ -960,16 +1179,47 @@ impl Boundary {
             twice += c;
             sx += (p[0] + q[0]) * c;
             sy += (p[1] + q[1]) * c;
+            second[0] += (p[0] * p[0] + p[0] * q[0] + q[0] * q[0]) * c;
+            second[1] += (2.0 * (p[0] * p[1] + q[0] * q[1]) + p[0] * q[1] + q[0] * p[1]) * c;
+            second[2] += (p[1] * p[1] + p[1] * q[1] + q[1] * q[1]) * c;
         }
         if twice == 0.0 || !twice.is_finite() {
             return Err(Refusal::geometry("the region has no area on the plane"));
         }
+        let (cx, cy) = (sx / (3.0 * twice), sy / (3.0 * twice));
         Ok(PlaneRegion {
             area: 0.5 * twice.abs(),
-            centre: [o[0] + sx / (3.0 * twice), o[1] + sy / (3.0 * twice)],
+            centre: [o[0] + cx, o[1] + cy],
             low,
             high,
+            moments: [
+                second[0] / (6.0 * twice) - cx * cx,
+                second[1] / (12.0 * twice) - cx * cy,
+                second[2] / (6.0 * twice) - cy * cy,
+            ],
         })
+    }
+
+    /// The length on the plane of the line through the middles of the
+    /// pixels' sides, holes included. It cuts every corner, so that a slanted edge is
+    /// at most 8 % too long (an edge along the pixels' sides: 41 %).
+    pub fn perimeter(&self, m: &MappingValue) -> Result<f64, Refusal> {
+        let mut middles = Vec::with_capacity(self.edges.len());
+        let mut starts = BTreeMap::new();
+        for (i, [a, b]) in self.edges.iter().enumerate() {
+            middles.push(m.0.map([0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])])?);
+            starts.insert(a.map(f64::to_bits), i);
+        }
+        // Where two pixels touch at a corner two sides start there; both
+        // are as far from the one that ends there.
+        let mut sum = 0.0;
+        for (i, e) in self.edges.iter().enumerate() {
+            if let Some(next) = starts.get(&e[1].map(f64::to_bits)) {
+                let d = minus(middles[i], middles[*next]);
+                sum += d[0].hypot(d[1]);
+            }
+        }
+        Ok(sum)
     }
 }
 
@@ -1031,8 +1281,75 @@ mod tests {
             seed: 11,
             coverage_factor: 2.0,
             others,
+            closed: false,
             cancel,
         }
+    }
+
+    #[test]
+    fn an_ellipse_is_found_from_a_part_of_it_and_as_a_circle() {
+        let on = |a: f64, b: f64, angle: f64, share: f64| -> Vec<[f64; 2]> {
+            (0..60)
+                .map(|i| {
+                    let (s, c) = (std::f64::consts::TAU * share * f64::from(i) / 60.0).sin_cos();
+                    let (u, v) = (a * c, b * s);
+                    let (s, c) = angle.sin_cos();
+                    [100.0 + u * c - v * s, -40.0 + u * s + v * c]
+                })
+                .collect()
+        };
+        for (a, b, angle, share) in [
+            (12.0, 5.0, 0.4, 1.0),
+            (12.0, 5.0, -1.2, 0.55),
+            (9.0, 8.999, 0.0, 1.0),
+        ] {
+            let e = fit_ellipse(&on(a, b, angle, share)).unwrap();
+            assert!((e.semi_major - a).abs() < 1e-5, "{e:?}");
+            assert!((e.semi_minor - b).abs() < 1e-5, "{e:?}");
+            assert!((e.centre[0] - 100.0).hypot(e.centre[1] + 40.0) < 1e-5);
+            if a - b > 1.0 {
+                assert!((e.angle - angle).abs() < 1e-5, "{e:?}");
+            }
+        }
+        // Noise averages out without a bias.
+        let mut r = Random::new(3);
+        let mut mean = 0.0;
+        for _ in 0..200 {
+            let mut p = on(12.0, 5.0, 0.4, 1.0);
+            for q in &mut p {
+                *q = [q[0] + 0.05 * r.normal(), q[1] + 0.05 * r.normal()];
+            }
+            mean += fit_ellipse(&p).unwrap().semi_minor / 200.0;
+        }
+        assert!((mean - 5.0).abs() < 3e-3, "{mean}");
+        let line: Vec<_> = (0..9).map(|i| [f64::from(i), 2.0 * f64::from(i)]).collect();
+        assert!(fit_ellipse(&line).is_err());
+    }
+
+    #[test]
+    fn a_region_has_a_perimeter_and_a_direction_on_the_plane() {
+        let (w, h) = (200u32, 160u32);
+        let (sin, cos) = 0.5f64.sin_cos();
+        let data: Vec<u8> = (0..h)
+            .flat_map(|y| (0..w).map(move |x| (f64::from(x) - 99.5, f64::from(y) - 79.5)))
+            .map(|(x, y)| {
+                let (u, v) = (x * cos + y * sin, -x * sin + y * cos);
+                u8::from(u.abs() < 70.0 && v.abs() < 15.0)
+            })
+            .collect();
+        let image = Image::from_vec(w, h, PixelFormat::Gray8, data).unwrap();
+        let all = boundaries(&image, true).unwrap();
+        let m = MappingValue::new(
+            ov_core::MatrixMapping::new(
+                ov_core::MappingInfo::new("image", "plane", ov_core::MappingClass::Similarity),
+                [0.1, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 1.0],
+            )
+            .unwrap(),
+        );
+        let r = all[&1].on_plane(&m).unwrap();
+        assert!((r.orientation().unwrap() - 0.5).abs() < 0.005, "{r:?}");
+        let p = all[&1].perimeter(&m).unwrap();
+        assert!(p > 34.0 && p < 34.0 * 1.085, "{p}");
     }
 
     #[test]

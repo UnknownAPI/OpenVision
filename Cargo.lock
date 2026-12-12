@@ -2578,6 +2578,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "ov-ai",
+ "ov-calib",
  "ov-codes",
  "ov-core",
  "ov-engine",
@@ -2614,6 +2615,7 @@ name = "ov-desktop"
 version = "0.1.0"
 dependencies = [
  "ov-ai",
+ "ov-calib",
  "ov-codes",
  "ov-core",
  "ov-ext-example",
@@ -2662,6 +2664,7 @@ name = "ov-mcp"
 version = "0.1.0"
 dependencies = [
  "ov-ai",
+ "ov-calib",
  "ov-codes",
  "ov-core",
  "ov-engine",
@@ -2703,6 +2706,7 @@ name = "ov-session"
 version = "0.1.0"
 dependencies = [
  "ov-ai",
+ "ov-calib",
  "ov-codes",
  "ov-core",
  "ov-engine",

@@ -446,10 +446,7 @@ macro_rules! choice {
                 Self::TYPE.into()
             }
             fn to_value(&self) -> ov_core::Value {
-                let variant = match self {
-                    $( Self::$variant => ov_core::VariantId::from_static($vid), )+
-                };
-                ov_core::Value::enumeration(Self::TYPE, variant)
+                ov_core::Value::enumeration(Self::TYPE, ov_core::VariantId::from_static(self.id()))
             }
             fn from_value(value: &ov_core::Value) -> Result<Self, String> {
                 value

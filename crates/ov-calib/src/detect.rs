@@ -120,7 +120,7 @@ pub fn detect(
 
 /// The size of the image whose frame the positions are in: the image
 /// itself, or at least as far as a crop of it reaches.
-fn frame_size(image: &Image, size: [u32; 2]) -> [u32; 2] {
+pub(crate) fn frame_size(image: &Image, size: [u32; 2]) -> [u32; 2] {
     let s = image.spatial();
     let (w, h) = (f64::from(size[0]), f64::from(size[1]));
     let corners = [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)].map(|(x, y)| s.pixel_to_frame(x, y));

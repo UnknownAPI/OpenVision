@@ -924,6 +924,7 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
     registry.load(&ov_opencv::OpenCvExtension)?;
     registry.load(&ov_codes::CodesExtension)?;
     registry.load(&ov_ai::AiExtension)?;
+    registry.load(&ov_calib::CalibrationExtension)?;
     registry.load(&ov_onnx::OnnxExtension)?;
     Ok(registry)
 }

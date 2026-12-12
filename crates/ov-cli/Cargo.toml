@@ -26,6 +26,7 @@ ov-ext-example.workspace = true
 ov-opencv.workspace = true
 ov-codes.workspace = true
 ov-ai.workspace = true
+ov-calib.workspace = true
 ov-onnx.workspace = true
 clap.workspace = true
 serde.workspace = true
