@@ -1,0 +1,978 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Area of a defect found by a model",
+  "description": "Demonstration E. A pattern finds the part and places the region to inspect on it. A segmentation model marks everything brighter than the plate on a grid half as fine as the photograph; what lies where the part has its holes and its slot is expected there, the rest is a stain. Each marked region has a physical area with the accuracy of that grid: good enough to say that there is something and roughly how large. The boundary itself is then searched in the photograph with calipers, and this is what the limit is compared with. The model is constructed, not trained, and the pictures are simulated: this shows how the pieces work together, not how well a network sees stains.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "Picture of the part.",
+      "default": "part_stained.png"
+    },
+    "calibration_path": {
+      "type": "core.string",
+      "description": "The calibration of the bench.",
+      "default": "bench.ovcalib.json"
+    },
+    "max_area": {
+      "type": "std.area",
+      "description": "The largest stain that is accepted.",
+      "default": {
+        "unit": "mm2",
+        "value": 3
+      }
+    }
+  },
+  "variables": {
+    "mm": {
+      "name": "Millimetre",
+      "type": "std.length",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm",
+        "value": 1
+      },
+      "description": "A length divided by it is a number."
+    },
+    "mm2": {
+      "name": "Square Millimetre",
+      "type": "std.area",
+      "scope": "configuration",
+      "value": {
+        "unit": "mm2",
+        "value": 1
+      },
+      "description": "An area divided by it is a number."
+    },
+    "grid_sigma": {
+      "name": "Boundary of the Model",
+      "type": "core.float",
+      "scope": "configuration",
+      "value": 0.58,
+      "description": "How well the model places a boundary, in pixels of the photograph: one cell is two pixels wide, so anything within ±1 pixel is equally likely (1/√3)."
+    }
+  },
+  "outputs": {
+    "outcome": {
+      "type": "core.string",
+      "description": "good, bad, review (an uncertainty interval holds the limit) or not_inspected (no part found).",
+      "source": {
+        "node": "outcome",
+        "port": "result"
+      }
+    },
+    "count": {
+      "type": "core.int",
+      "description": "Stains on the part.",
+      "source": {
+        "node": "defects",
+        "port": "result"
+      }
+    },
+    "grid_areas": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Areas on the grid of the model in mm², 0 for what is expected.",
+      "source": {
+        "node": "each",
+        "port": "grid_area"
+      }
+    },
+    "areas": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Areas from the refined boundary in mm², 0 for what is expected; −1 where no boundary was found.",
+      "source": {
+        "node": "each",
+        "port": "area"
+      }
+    },
+    "area": {
+      "type": "core.float",
+      "description": "The largest refined area in mm²; 0 without a stain.",
+      "source": {
+        "node": "largest",
+        "port": "result"
+      }
+    },
+    "grid_area": {
+      "type": "core.float",
+      "description": "The largest area on the grid of the model in mm²; 0 without a stain.",
+      "source": {
+        "node": "largest_grid",
+        "port": "result"
+      }
+    },
+    "findings": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "calib.area_result"
+        ]
+      },
+      "description": "Every marked region measured on the grid of the model.",
+      "source": {
+        "node": "each",
+        "port": "measurement"
+      }
+    },
+    "diameters": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "calib.length_result"
+        ]
+      },
+      "description": "Every marked region measured from its refined boundary.",
+      "source": {
+        "node": "each",
+        "port": "diameter"
+      }
+    },
+    "positions": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.point2d"
+        ]
+      },
+      "description": "Where they are on the part, in millimetres from its taught origin.",
+      "source": {
+        "node": "each",
+        "port": "position"
+      }
+    },
+    "classes": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "What each region is: expected, accepted, rejected or review.",
+      "source": {
+        "node": "each",
+        "port": "outcome"
+      }
+    },
+    "marked": {
+      "type": "core.image",
+      "description": "What the model marked and the filters kept.",
+      "source": {
+        "node": "marked",
+        "port": "mask"
+      }
+    }
+  },
+  "subgraphs": {
+    "defect": {
+      "name": "Defect",
+      "description": "One marked region: its area on the grid of the model, then its boundary in the photograph.",
+      "inputs": {
+        "blob": {
+          "type": "std.blob"
+        },
+        "labels": {
+          "type": "core.image"
+        },
+        "image": {
+          "type": "core.image"
+        },
+        "calibration": {
+          "type": "calib.calibration"
+        },
+        "max_area": {
+          "type": "std.area"
+        },
+        "to_image": {
+          "type": "std.mapping"
+        },
+        "mm": {
+          "type": "std.length"
+        },
+        "mm2": {
+          "type": "std.area"
+        },
+        "grid_sigma": {
+          "type": "core.float"
+        }
+      },
+      "outputs": {
+        "measurement": {
+          "type": "calib.area_result",
+          "source": {
+            "node": "coarse",
+            "port": "measurement"
+          }
+        },
+        "diameter": {
+          "type": "calib.length_result",
+          "source": {
+            "node": "fine",
+            "port": "measurement"
+          }
+        },
+        "grid_area": {
+          "type": "core.float",
+          "source": {
+            "node": "grid_area",
+            "port": "result"
+          }
+        },
+        "area": {
+          "type": "core.float",
+          "source": {
+            "node": "area",
+            "port": "result"
+          }
+        },
+        "outcome": {
+          "type": "core.string",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "position": {
+          "type": "std.point2d",
+          "source": {
+            "node": "place",
+            "port": "point"
+          }
+        },
+        "on_part": {
+          "type": "core.int",
+          "source": {
+            "node": "on_part",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "to_part": {
+          "type": "std.mapping.invert",
+          "type_version": 1,
+          "inputs": {
+            "mapping": {
+              "input": "to_image"
+            }
+          }
+        },
+        "place": {
+          "type": "std.mapping.map_point",
+          "type_version": 1,
+          "inputs": {
+            "mapping": {
+              "connection": {
+                "node": "to_part",
+                "port": "inverse"
+              }
+            },
+            "point": {
+              "expression": "@blob.centroid"
+            },
+            "extrapolate": {
+              "const": true
+            }
+          }
+        },
+        "expected_here": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "hypot($place.point.x - 16.0, $place.point.y - 24.0) < 2.0 or hypot($place.point.x - 50.0, $place.point.y - 16.0) < 2.0 or hypot($place.point.x - 38.0, $place.point.y - 32.0) < 2.0"
+            }
+          }
+        },
+        "on_part": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if not $expected_here.result and $place.point.x > 6.0 and $place.point.x < 58.0 and $place.point.y > 8.0 and $place.point.y < 40.0 then 1 else 0"
+            }
+          }
+        },
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $on_part.result == 0 then \"expected\" else if $judge.outcome == #pass then \"accepted\" else if $judge.outcome == #fail then \"rejected\" else \"review\""
+            }
+          }
+        },
+        "mask": {
+          "type": "std.segment.label_mask",
+          "type_version": 1,
+          "inputs": {
+            "labels": {
+              "input": "labels"
+            },
+            "label": {
+              "expression": "@blob.label"
+            }
+          }
+        },
+        "coarse": {
+          "type": "calib.measure.mask_area",
+          "type_version": 1,
+          "inputs": {
+            "mask": {
+              "connection": {
+                "node": "mask",
+                "port": "mask"
+              }
+            },
+            "mapping": {
+              "input": "calibration"
+            },
+            "measurand": {
+              "const": "stain, grid of the model"
+            },
+            "sigma": {
+              "expression": "@grid_sigma"
+            }
+          }
+        },
+        "across": {
+          "type": "std.pixel_length.to_number",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "@blob.equivalent_diameter"
+            }
+          }
+        },
+        "expected": {
+          "type": "std.circle.make",
+          "type_version": 1,
+          "inputs": {
+            "center": {
+              "expression": "@blob.centroid"
+            },
+            "radius": {
+              "expression": "$across.number / 2.0"
+            }
+          }
+        },
+        "find": {
+          "type": "std.find.circle",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "region": {
+              "connection": {
+                "node": "expected",
+                "port": "value"
+              }
+            },
+            "calipers": {
+              "const": 48
+            },
+            "search_length": {
+              "const": 14
+            },
+            "inlier_distance": {
+              "const": 1.5
+            },
+            "min_support": {
+              "const": 0.6
+            },
+            "min_contrast": {
+              "const": 5
+            }
+          }
+        },
+        "fine": {
+          "type": "calib.measure.circle",
+          "type_version": 1,
+          "inputs": {
+            "points": {
+              "connection": {
+                "node": "find",
+                "port": "inliers"
+              }
+            },
+            "mapping": {
+              "input": "calibration"
+            },
+            "measurand": {
+              "const": "stain diameter"
+            },
+            "sigma": {
+              "connection": {
+                "node": "find",
+                "port": "rms"
+              }
+            }
+          }
+        },
+        "largest": {
+          "type": "std.length.from_number",
+          "type_version": 1,
+          "inputs": {
+            "number": {
+              "expression": "2.0 * sqrt(@max_area / @mm2 / 3.141592653589793)"
+            },
+            "unit": {
+              "const": "mm"
+            }
+          }
+        },
+        "judge": {
+          "type": "calib.conform.length",
+          "type_version": 1,
+          "inputs": {
+            "measurement": {
+              "connection": {
+                "node": "fine",
+                "port": "measurement"
+              }
+            },
+            "upper": {
+              "expression": "$largest.value"
+            }
+          }
+        },
+        "grid_area": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $on_part.result == 0 then 0.0 else if $coarse.valid then ($coarse.value ?? @mm2) / @mm2 else -1.0"
+            }
+          }
+        },
+        "area": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $on_part.result == 0 then 0.0 else if $fine.valid then 3.141592653589793 / 4.0 * pow(($fine.value ?? @mm) / @mm, 2.0) else -1.0"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "bench": {
+      "type": "calib.calibration.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "calibration_path"
+        }
+      }
+    },
+    "image": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "taught": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "part_good.png"
+        }
+      }
+    },
+    "model_of_part": {
+      "type": "std.pattern.train",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "taught",
+            "port": "image"
+          }
+        },
+        "region": {
+          "const": {
+            "center": {
+              "x": 328,
+              "y": 238,
+              "frame": "image"
+            },
+            "width": 376,
+            "height": 264
+          }
+        },
+        "name": {
+          "const": "plate"
+        },
+        "frame": {
+          "const": "part"
+        }
+      }
+    },
+    "find": {
+      "type": "std.pattern.find_shape",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model_of_part",
+            "port": "model"
+          }
+        },
+        "min_angle": {
+          "const": -15
+        },
+        "max_angle": {
+          "const": 15
+        },
+        "min_scale": {
+          "const": 0.96
+        },
+        "max_scale": {
+          "const": 1.04
+        }
+      }
+    },
+    "taught_pose": {
+      "type": "std.transform2d.make",
+      "type_version": 1,
+      "inputs": {
+        "from": {
+          "const": "part"
+        },
+        "to": {
+          "const": "image"
+        },
+        "x": {
+          "expression": "$model_of_part.model.origin.x"
+        },
+        "y": {
+          "expression": "$model_of_part.model.origin.y"
+        }
+      }
+    },
+    "taught_on_plane": {
+      "type": "calib.fixture.on_plane",
+      "type_version": 1,
+      "inputs": {
+        "pose": {
+          "expression": "$taught_pose.value"
+        },
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        }
+      }
+    },
+    "on_plane": {
+      "type": "calib.fixture.on_plane",
+      "type_version": 1,
+      "inputs": {
+        "pose": {
+          "connection": {
+            "node": "find",
+            "port": "pose"
+          }
+        },
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        }
+      }
+    },
+    "was": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "taught_on_plane",
+            "port": "pose"
+          }
+        }
+      }
+    },
+    "here": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$on_plane.pose ?? $was.value"
+        }
+      }
+    },
+    "back": {
+      "type": "std.transform.invert",
+      "type_version": 1,
+      "inputs": {
+        "transform": {
+          "connection": {
+            "node": "was",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "taught_plane": {
+      "type": "std.transform2d.make",
+      "type_version": 1,
+      "inputs": {
+        "from": {
+          "const": "taught"
+        },
+        "to": {
+          "const": "part"
+        },
+        "x": {
+          "expression": "$back.inverse.x"
+        },
+        "y": {
+          "expression": "$back.inverse.y"
+        },
+        "angle": {
+          "expression": "$back.inverse.angle"
+        },
+        "scale": {
+          "expression": "$back.inverse.scale"
+        }
+      }
+    },
+    "moved": {
+      "type": "std.transform.compose",
+      "type_version": 1,
+      "inputs": {
+        "first": {
+          "connection": {
+            "node": "taught_plane",
+            "port": "value"
+          }
+        },
+        "second": {
+          "connection": {
+            "node": "here",
+            "port": "result"
+          }
+        }
+      }
+    },
+    "image_of_plane": {
+      "type": "std.mapping.invert",
+      "type_version": 1,
+      "inputs": {
+        "mapping": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        }
+      }
+    },
+    "to_image": {
+      "type": "std.mapping.compose",
+      "type_version": 1,
+      "inputs": {
+        "first": {
+          "connection": {
+            "node": "moved",
+            "port": "transform"
+          }
+        },
+        "second": {
+          "connection": {
+            "node": "image_of_plane",
+            "port": "inverse"
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "../onnx-inference/brightness_segmenter.onnx"
+        }
+      }
+    },
+    "tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "batch": {
+          "const": true
+        },
+        "layout": {
+          "const": "chw"
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "tensor",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.006535947712418301
+        }
+      }
+    },
+    "inputs": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "backend": {
+          "const": "openvision.onnx"
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "inputs",
+            "port": "map"
+          }
+        }
+      }
+    },
+    "logits": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "logits"
+        }
+      }
+    },
+    "segment": {
+      "type": "ai.segment.semantic",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "logits",
+            "port": "tensor"
+          }
+        },
+        "reference": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "class": {
+          "const": 2
+        }
+      }
+    },
+    "components": {
+      "type": "std.segment.label",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "connection": {
+            "node": "segment",
+            "port": "mask"
+          }
+        }
+      }
+    },
+    "blobs": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "components",
+            "port": "labels"
+          }
+        },
+        "min_area": {
+          "const": 60
+        },
+        "exclude_border": {
+          "const": true
+        }
+      }
+    },
+    "marked": {
+      "type": "std.segment.select",
+      "type_version": 1,
+      "inputs": {
+        "labels": {
+          "connection": {
+            "node": "components",
+            "port": "labels"
+          }
+        },
+        "blobs": {
+          "connection": {
+            "node": "blobs",
+            "port": "blobs"
+          }
+        }
+      }
+    },
+    "each": {
+      "for_each": {
+        "body": "defect",
+        "item": "blob",
+        "max_iterations": 64
+      },
+      "inputs": {
+        "items": {
+          "connection": {
+            "node": "blobs",
+            "port": "blobs"
+          }
+        },
+        "labels": {
+          "connection": {
+            "node": "components",
+            "port": "labels"
+          }
+        },
+        "image": {
+          "connection": {
+            "node": "image",
+            "port": "image"
+          }
+        },
+        "calibration": {
+          "connection": {
+            "node": "bench",
+            "port": "calibration"
+          }
+        },
+        "max_area": {
+          "input": "max_area"
+        },
+        "to_image": {
+          "connection": {
+            "node": "to_image",
+            "port": "mapping"
+          }
+        },
+        "mm": {
+          "expression": "mm"
+        },
+        "mm2": {
+          "expression": "mm2"
+        },
+        "grid_sigma": {
+          "expression": "grid_sigma"
+        }
+      }
+    },
+    "defects": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "sum($each.on_part)"
+        }
+      }
+    },
+    "largest": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "largest($each.area) ?? 0.0"
+        }
+      }
+    },
+    "largest_grid": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "largest($each.grid_area) ?? 0.0"
+        }
+      }
+    },
+    "outcome": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if not $find.found then \"not_inspected\" else if contains($each.outcome, \"rejected\") then \"bad\" else if contains($each.outcome, \"review\") then \"review\" else \"good\""
+        }
+      }
+    }
+  }
+}

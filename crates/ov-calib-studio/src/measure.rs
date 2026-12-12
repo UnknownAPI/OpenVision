@@ -223,6 +223,7 @@ fn finish<Q: Recorded>(
             inclusive: true,
             guard_factor: 1.0,
             missing: Missing::Indeterminate,
+            complete: false,
         };
         let (d, _) = conform(
             &b,

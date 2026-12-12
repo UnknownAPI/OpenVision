@@ -30,6 +30,12 @@ cargo run -p ov-cli -- test examples/tensors/tensor_preprocessing.ovtest.json
 cargo run -p ov-cli -- test examples/inference/reference_inference.ovtest.json
 cargo run -p ov-cli -- test examples/inference/use_model.ovtest.json
 cargo run -p ov-cli -- test examples/preprocessing/letterbox_boxes.ovtest.json
+cargo run -p ov-cli -- test examples/calibration/planar.ovtest.json
+cargo run -p ov-cli -- test examples/calibration/camera.ovtest.json
+cargo run -p ov-cli -- test examples/calibration/real_camera.ovtest.json
+cargo run -p ov-cli -- test examples/calibration/part_inspection.ovtest.json
+cargo run -p ov-cli -- test examples/calibration/refusal.ovtest.json
+cargo run -p ov-cli -- test examples/calibration/decisions.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a
@@ -189,6 +195,7 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `examples/onnx-inference/{onnx_inference,classify_brightness,detect_parts,segment_parts,inspect_anomalies,locate_marks,match_parts,compare_precision}.ovtest.json`,
   `examples/hybrid-ai/ai_localized_measurement.ovtest.json`,
   `examples/extension-decoder/decide_by_margin.ovtest.json`,
+  `examples/calibration/defect_area.ovtest.json`,
   `cargo test -p ov-cli --features onnx --test hybrid` and
   `cargo test -p ov-onnx --features runtime` need that build;
   `examples/hybrid-ai/segment_and_measure.ovtest.json` needs
@@ -256,7 +263,7 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twenty-two scenarios (`datasets.mjs` answers file dialogs
+- `pnpm e2e` runs twenty-three scenarios (`datasets.mjs` answers file dialogs
   through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2
   and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;

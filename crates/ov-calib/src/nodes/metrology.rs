@@ -970,6 +970,13 @@ fn decisions<Q: Recorded + 'static>(r: &mut Registrar, names: &Names) {
             "What a rule that needs an uncertainty answers without one.",
             text("indeterminate"),
         )
+        .takes_or::<bool>(
+            "require_complete",
+            "Require Complete Uncertainty",
+            "Indeterminate while anything is listed as Not Evaluated. Otherwise the decision is \
+             made with the uncertainty that is known and names what is missing.",
+            false,
+        )
         .tuned::<bool>(
             "boundary_inclusive",
             "Limits Belong",
@@ -1010,6 +1017,7 @@ fn decisions<Q: Recorded + 'static>(r: &mut Registrar, names: &Names) {
                 inclusive: get(ctx, "boundary_inclusive")?,
                 guard_factor: get(ctx, "guard_factor")?,
                 missing: get(ctx, "without_uncertainty")?,
+                complete: get(ctx, "require_complete")?,
             };
             let (decision, margin) = conform(&body, lower.as_ref(), upper.as_ref(), &how, &unit)
                 .map_err(|(code, e)| refuse(code, e))?;

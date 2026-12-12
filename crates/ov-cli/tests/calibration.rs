@@ -88,6 +88,10 @@ fn a_plane_is_calibrated_validated_and_measured_on() {
     let fit = ["fit", "p.ovobservations.json", "--to", "p.ovcalib.json"];
     let (code, v) = d.ov(&fit);
     assert_eq!((code, &v["accepted"]), (1, &Value::Bool(false)), "{v:#}");
+    assert!(
+        v.to_string().contains("Target Placement `moved`"),
+        "the reason is named: {v:#}"
+    );
     assert!(v["saved"].is_null() && !d.0.join("p.ovcalib.json").exists());
     d.yes(&[
         "edit",

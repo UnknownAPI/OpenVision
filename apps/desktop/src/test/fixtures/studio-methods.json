@@ -288,7 +288,7 @@
         "definition": {
           "advanced": true,
           "default": false,
-          "description": "Keep the ratio of the focal lengths at its starting value.",
+          "description": "Keep the ratio of the focal lengths of Start; without one the pixels are taken to be square.",
           "display_name": "Fixed Aspect",
           "id": "fixed_aspect",
           "type": "core.bool"

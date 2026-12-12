@@ -73,6 +73,8 @@ pub struct Judging {
     /// Guard band in expanded uncertainties.
     pub guard_factor: f64,
     pub missing: Missing,
+    /// An uncertainty that lists something as not evaluated decides nothing.
+    pub complete: bool,
 }
 
 impl Default for Judging {
@@ -82,6 +84,7 @@ impl Default for Judging {
             inclusive: true,
             guard_factor: 1.0,
             missing: Missing::Indeterminate,
+            complete: false,
         }
     }
 }
@@ -301,7 +304,16 @@ pub fn conform<Q: Measured>(
         decision.reason += "; measured outside the calibrated region";
     }
     if judged.used && !m.not_evaluated.is_empty() {
-        decision.reason += &format!("; not in the uncertainty: {}", m.not_evaluated.join(", "));
+        let missing = m.not_evaluated.join(", ");
+        if how.complete {
+            decision.outcome = Outcome::Indeterminate;
+            decision.reason = format!(
+                "uncertainty-incomplete: nothing is known about {missing}, and a complete \
+                 uncertainty is required"
+            );
+        } else {
+            decision.reason += &format!("; not in the uncertainty: {missing}");
+        }
     }
     decision.uncertainty_used = judged.used;
     let g = match how.rule {
@@ -520,6 +532,32 @@ mod tests {
             positions: Default::default(),
             closed: false,
         })
+    }
+
+    #[test]
+    fn an_incomplete_uncertainty_can_be_refused() {
+        let limits = (Length::mm(24.0), Length::mm(26.0));
+        let of = |complete, v| {
+            let how = Judging {
+                rule: Rule::Interval,
+                complete,
+                ..Judging::default()
+            };
+            let m = Length::body(&result(Some(v), Some(0.02)));
+            conform(&m, Some(&limits.0), Some(&limits.1), &how, "mm")
+                .unwrap()
+                .0
+        };
+        let d = of(false, 25.0);
+        assert!(d.outcome == Outcome::Pass && d.reason.contains("temperature"));
+        for v in [25.0, 30.0] {
+            let d = of(true, v);
+            assert_eq!(d.outcome, Outcome::Indeterminate);
+            assert!(
+                d.reason
+                    .starts_with("uncertainty-incomplete: nothing is known about temperature")
+            );
+        }
     }
 
     #[test]

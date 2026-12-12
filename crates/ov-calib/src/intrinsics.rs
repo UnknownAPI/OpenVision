@@ -27,7 +27,8 @@ pub struct CameraOptions {
     /// Parameters that keep their starting value: names of the model's
     /// (`cx`, `k3`, `p1`).
     pub fixed: Vec<String>,
-    /// `fy` is `fx` times its starting ratio.
+    /// `fy` is `fx` times the ratio of `start`; without one the pixels are
+    /// square: a ratio estimated from the views is not a known one.
     pub fixed_aspect: bool,
     /// Where to start; also the values of fixed parameters.
     pub start: Option<Camera>,
@@ -370,7 +371,11 @@ pub fn calibrate_camera(
                 &format!("in view `{}`", views[numbers[v]].view),
             )?;
         }
-        let base = first_camera(&by_view, common.size, options)?;
+        let mut base = first_camera(&by_view, common.size, options)?;
+        if options.fixed_aspect && options.start.is_none() {
+            let f = (base.fx * base.fy).sqrt();
+            (base.fx, base.fy) = (f, f);
+        }
         let aspect = options.fixed_aspect.then_some(base.fy / base.fx);
         // First without distortion, so that a rough start cannot be mended
         // with impossible coefficients.
@@ -926,6 +931,13 @@ mod tests {
         assert_eq!(&got.distortion[2..], [0.0, 0.0, 0.0]);
         assert!((got.fy / got.fx - 1.003).abs() < 1e-12);
         assert!((got.fx - 1500.0).abs() < 10.0, "{got:?}");
+        // Without a camera to start from the pixels are square.
+        let o = CameraOptions {
+            fixed_aspect: true,
+            ..with(CameraModel::Brown)
+        };
+        let got = run(&v, &o).unwrap().estimate.calibration.camera.unwrap();
+        assert_eq!(got.fx, got.fy);
         let o = CameraOptions {
             fixed: vec!["k9".into()],
             ..with(CameraModel::Brown)

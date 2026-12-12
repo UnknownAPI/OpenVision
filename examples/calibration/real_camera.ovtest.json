@@ -1,0 +1,138 @@
+{
+  "format": "openvision.test",
+  "format_version": 1,
+  "workflow": "real_camera.ovflow.json",
+  "cases": [
+    {
+      "name": "ten photographs calibrate, three others agree, and a row becomes straight",
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0.17,
+            "tolerance": 0.05
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0.17,
+            "tolerance": 0.05
+          }
+        },
+        "fx": {
+          "approx": {
+            "value": 533.5,
+            "tolerance": 2.5
+          }
+        },
+        "fy": {
+          "approx": {
+            "value": 533.5,
+            "tolerance": 2.5
+          }
+        },
+        "cx": {
+          "approx": {
+            "value": 342.5,
+            "tolerance": 2
+          }
+        },
+        "cy": {
+          "approx": {
+            "value": 235.5,
+            "tolerance": 2
+          }
+        },
+        "bend_before": {
+          "approx": {
+            "value": 0.63,
+            "tolerance": 0.05
+          }
+        },
+        "bend_after": {
+          "approx": {
+            "value": 0.09,
+            "tolerance": 0.03
+          }
+        }
+      }
+    },
+    {
+      "name": "another choice of photographs gives the same camera",
+      "inputs": {
+        "pictures": [
+          "opencv-left/left12.jpg",
+          "opencv-left/left13.jpg",
+          "opencv-left/left14.jpg",
+          "opencv-left/left11.jpg",
+          "opencv-left/left09.jpg",
+          "opencv-left/left08.jpg",
+          "opencv-left/left07.jpg",
+          "opencv-left/left06.jpg",
+          "opencv-left/left05.jpg",
+          "opencv-left/left03.jpg"
+        ],
+        "checks": [
+          "opencv-left/left01.jpg",
+          "opencv-left/left02.jpg",
+          "opencv-left/left04.jpg"
+        ],
+        "show": "opencv-left/left01.jpg"
+      },
+      "expect": {
+        "accepted": {
+          "equals": true
+        },
+        "fit_rms": {
+          "approx": {
+            "value": 0.17,
+            "tolerance": 0.05
+          }
+        },
+        "check_rms": {
+          "approx": {
+            "value": 0.17,
+            "tolerance": 0.05
+          }
+        },
+        "fx": {
+          "approx": {
+            "value": 533.5,
+            "tolerance": 2.5
+          }
+        },
+        "fy": {
+          "approx": {
+            "value": 533.5,
+            "tolerance": 2.5
+          }
+        },
+        "cx": {
+          "approx": {
+            "value": 342.5,
+            "tolerance": 2
+          }
+        },
+        "cy": {
+          "approx": {
+            "value": 235.5,
+            "tolerance": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "a camera without a lens model does not agree",
+      "inputs": {
+        "model": "pinhole"
+      },
+      "expect": {
+        "accepted": {
+          "equals": false
+        }
+      }
+    }
+  ]
+}

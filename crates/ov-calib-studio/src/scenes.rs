@@ -41,6 +41,8 @@ pub struct Plate {
     pub holes: Vec<Hole>,
     /// Centre and size of a rectangular slot along x.
     pub slot: [[f64; 2]; 2],
+    /// Round stains on the plate, half as bright as the ground.
+    pub stains: Vec<Hole>,
     /// Where its origin lies on the plane and how it is turned, in radians.
     pub at: [f64; 2],
     pub turn: f64,
@@ -62,6 +64,7 @@ impl Plate {
                 },
             ],
             slot: [[34.0, 26.0], [16.0, 4.0]],
+            stains: Vec::new(),
             at: [4.0, 6.0],
             turn: 0.0,
         }
@@ -72,16 +75,20 @@ impl Plate {
         let d = [p[0] - self.at[0], p[1] - self.at[1]];
         let q = [c * d[0] + s * d[1], c * d[1] - s * d[0]];
         let on = (0..2).all(|k| q[k] > 0.0 && q[k] < self.size[k]);
-        let hole = self
-            .holes
-            .iter()
-            .any(|h| (q[0] - h.centre[0]).hypot(q[1] - h.centre[1]) < 0.5 * h.diameter);
+        let in_one = |discs: &[Hole]| {
+            discs
+                .iter()
+                .any(|h| (q[0] - h.centre[0]).hypot(q[1] - h.centre[1]) < 0.5 * h.diameter)
+        };
+        let hole = in_one(&self.holes);
         let [centre, size] = self.slot;
         let slot = (0..2).all(|k| (q[k] - centre[k]).abs() < 0.5 * size[k]);
-        if on && !hole && !slot {
-            exposure.dark
-        } else {
+        if !on || hole || slot {
             exposure.light
+        } else if in_one(&self.stains) {
+            0.5 * (exposure.dark + exposure.light)
+        } else {
+            exposure.dark
         }
     }
 }
@@ -182,6 +189,14 @@ pub fn write_scenes(
                     ("part_large_hole.png".to_owned(), false, first.clone(), {
                         let mut p = Plate::nominal();
                         p.holes[0].diameter = 10.3;
+                        Some(p)
+                    }),
+                    ("part_stained.png".to_owned(), false, first.clone(), {
+                        let mut p = Plate::nominal();
+                        p.stains = vec![Hole {
+                            centre: [29.0, 11.0],
+                            diameter: 5.0,
+                        }];
                         Some(p)
                     }),
                     ("part_turned.png".to_owned(), false, first, {

@@ -368,7 +368,7 @@ fn camera(r: &mut Registrar) {
         .tuned::<bool>(
             "fixed_aspect",
             "Fixed Aspect",
-            "Keep the ratio of the focal lengths at its starting value.",
+            "Keep the ratio of the focal lengths of Start; without one the pixels are taken to be square.",
             false,
         )
         .tuned::<Option<Camera>>(

@@ -1,0 +1,394 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "When not to measure",
+  "description": "Demonstration F. Measures one distance and judges it, or says why there is no measurement. A part out of tolerance is a valid result (fail). A measurement whose uncertainty is unknown, or known only in part, decides nothing (manual_review). Anything that makes a measurement impossible, from a missing or altered calibration file to a feature outside the calibrated region, gives not_measured with the reason, never a number.",
+  "inputs": {
+    "calibration_path": {
+      "type": "core.string",
+      "description": "The calibration to measure with.",
+      "default": "bench.ovcalib.json"
+    },
+    "image_path": {
+      "type": "core.string",
+      "description": "The picture. Only whether the calibration is for such a picture matters here.",
+      "default": "part_good.png"
+    },
+    "from": {
+      "type": "std.point2d",
+      "description": "One position in the image; the default is a corner of the part.",
+      "default": {
+        "x": 147.1,
+        "y": 116,
+        "frame": "image"
+      }
+    },
+    "to": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.point2d"
+        ]
+      },
+      "description": "The other position: 56 mm away. None: the feature was not found.",
+      "default": {
+        "x": 509,
+        "y": 141.4,
+        "frame": "image"
+      }
+    },
+    "target_uncertainty": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.length"
+        ]
+      },
+      "description": "What is known about the dimensions of the calibration target. The simulated board is exact; 1 µm is stated here. None: unknown.",
+      "default": {
+        "unit": "mm",
+        "value": 0.001
+      }
+    },
+    "sigma": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "core.float"
+        ]
+      },
+      "description": "Standard deviation of a coordinate in pixels. None: unknown.",
+      "default": 0.05
+    },
+    "upper": {
+      "type": "std.length",
+      "description": "Upper limit; the lower one is 55.8 mm.",
+      "default": {
+        "unit": "mm",
+        "value": 56.2
+      }
+    }
+  },
+  "outputs": {
+    "outcome": {
+      "type": "core.string",
+      "description": "pass, fail, manual_review or not_measured.",
+      "source": {
+        "node": "guard",
+        "port": "outcome"
+      }
+    },
+    "detail": {
+      "type": "core.string",
+      "description": "Why, for a person.",
+      "source": {
+        "node": "guard",
+        "port": "detail"
+      }
+    },
+    "value": {
+      "type": "core.float",
+      "description": "The distance; −1 without a measurement.",
+      "unit": "mm",
+      "source": {
+        "node": "guard",
+        "port": "value"
+      }
+    }
+  },
+  "subgraphs": {
+    "measure": {
+      "name": "Measure",
+      "inputs": {
+        "calibration_path": {
+          "type": "core.string"
+        },
+        "target_uncertainty": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.length"
+            ]
+          }
+        },
+        "image_path": {
+          "type": "core.string"
+        },
+        "from": {
+          "type": "std.point2d"
+        },
+        "to": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.point2d"
+            ]
+          }
+        },
+        "sigma": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "core.float"
+            ]
+          }
+        },
+        "upper": {
+          "type": "std.length"
+        }
+      },
+      "outputs": {
+        "outcome": {
+          "type": "core.string",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "detail": {
+          "type": "core.string",
+          "source": {
+            "node": "detail",
+            "port": "result"
+          }
+        },
+        "value": {
+          "type": "core.float",
+          "source": {
+            "node": "value",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "calibration": {
+          "type": "calib.calibration.load",
+          "type_version": 1,
+          "inputs": {
+            "path": {
+              "input": "calibration_path"
+            }
+          }
+        },
+        "stated": {
+          "type": "calib.calibration.describe",
+          "type_version": 1,
+          "inputs": {
+            "calibration": {
+              "connection": {
+                "node": "calibration",
+                "port": "calibration"
+              }
+            },
+            "target_uncertainty": {
+              "input": "target_uncertainty"
+            }
+          }
+        },
+        "image": {
+          "type": "std.image.load",
+          "type_version": 1,
+          "inputs": {
+            "path": {
+              "input": "image_path"
+            }
+          }
+        },
+        "suits": {
+          "type": "calib.calibration.check_image",
+          "type_version": 1,
+          "inputs": {
+            "calibration": {
+              "connection": {
+                "node": "calibration",
+                "port": "calibration"
+              }
+            },
+            "image": {
+              "connection": {
+                "node": "image",
+                "port": "image"
+              }
+            }
+          }
+        },
+        "distance": {
+          "type": "calib.measure.distance",
+          "type_version": 1,
+          "inputs": {
+            "from": {
+              "expression": "@from"
+            },
+            "to": {
+              "input": "to"
+            },
+            "mapping": {
+              "connection": {
+                "node": "stated",
+                "port": "calibration"
+              }
+            },
+            "sigma": {
+              "input": "sigma"
+            }
+          }
+        },
+        "judge": {
+          "type": "calib.conform.length",
+          "type_version": 1,
+          "inputs": {
+            "measurement": {
+              "connection": {
+                "node": "distance",
+                "port": "measurement"
+              }
+            },
+            "lower": {
+              "const": {
+                "unit": "mm",
+                "value": 55.8
+              }
+            },
+            "upper": {
+              "expression": "@upper"
+            },
+            "require_complete": {
+              "const": true
+            }
+          }
+        },
+        "mm": {
+          "type": "std.length.from_number",
+          "type_version": 1,
+          "inputs": {
+            "number": {
+              "const": 1
+            },
+            "unit": {
+              "const": "mm"
+            }
+          }
+        },
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if not $suits.compatible then \"not_measured\" else if $judge.outcome == #pass then \"pass\" else if $judge.outcome == #fail then \"fail\" else if $judge.outcome == #indeterminate then \"manual_review\" else \"not_measured\""
+            }
+          }
+        },
+        "detail": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if not $suits.compatible then $suits.reason else if $distance.valid then $judge.decision.reason else $distance.measurement.reason"
+            }
+          }
+        },
+        "value": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "if $suits.compatible and $distance.valid then ($distance.value ?? $mm.value) / $mm.value else -1.0"
+            }
+          }
+        }
+      }
+    },
+    "refused": {
+      "name": "Not Measured",
+      "description": "What a calibration that cannot be used leads to.",
+      "inputs": {
+        "error": {
+          "type": "core.string"
+        }
+      },
+      "outputs": {
+        "outcome": {
+          "type": "core.string",
+          "source": {
+            "node": "outcome",
+            "port": "result"
+          }
+        },
+        "detail": {
+          "type": "core.string",
+          "source": {
+            "node": "detail",
+            "port": "result"
+          }
+        },
+        "value": {
+          "type": "core.float",
+          "source": {
+            "node": "value",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "outcome": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "\"not_measured\""
+            }
+          }
+        },
+        "detail": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "@error"
+            }
+          }
+        },
+        "value": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "-1.0"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "guard": {
+      "try": {
+        "body": "measure",
+        "fallback": "refused"
+      },
+      "inputs": {
+        "calibration_path": {
+          "input": "calibration_path"
+        },
+        "image_path": {
+          "input": "image_path"
+        },
+        "target_uncertainty": {
+          "input": "target_uncertainty"
+        },
+        "from": {
+          "input": "from"
+        },
+        "to": {
+          "input": "to"
+        },
+        "sigma": {
+          "input": "sigma"
+        },
+        "upper": {
+          "input": "upper"
+        }
+      }
+    }
+  }
+}

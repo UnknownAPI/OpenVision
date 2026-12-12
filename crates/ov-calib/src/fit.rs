@@ -548,6 +548,19 @@ pub fn validate(
             "not validated: the RMS of {:.3} px exceeds the limit of {} px",
             quality.rms, how.max_rms
         ));
+        // Say what would explain it; whether it is so only a person knows.
+        if calibration.homography.is_some() && how.placement == Placement::Fixed {
+            let moved = on_the_plane(calibration, views, Placement::Moved, radius, &common)
+                .map(|(seen, _)| root_mean_square(&seen));
+            if let Ok(rms) = moved
+                && rms <= how.max_rms
+            {
+                quality.warnings.push(format!(
+                    "with the target put down elsewhere on the plane it would be {rms:.3} px: if \
+                     it was moved, say so with Target Placement `moved`"
+                ));
+            }
+        }
     }
     let mut calibration = calibration.clone();
     calibration.validation = Some(quality);
@@ -560,6 +573,19 @@ pub fn validate(
         calibration: calibration.sealed(),
         residuals,
     })
+}
+
+/// Of the positions that count, in pixels.
+fn root_mean_square(seen: &[Seen]) -> f64 {
+    let squares: Vec<f64> = seen
+        .iter()
+        .filter(|s| s.reason.is_empty())
+        .map(|s| {
+            let [u, v] = s.at.image;
+            (s.predicted[0] - u).powi(2) + (s.predicted[1] - v).powi(2)
+        })
+        .collect();
+    (squares.iter().sum::<f64>() / squares.len() as f64).sqrt()
 }
 
 type Predicted = (Vec<Seen>, i64);
