@@ -6,6 +6,7 @@
 //! The command line, agents and the desktop use the same functions.
 
 mod check;
+mod convert;
 mod duplicates;
 mod edit;
 mod export;
@@ -15,13 +16,16 @@ mod formats;
 mod import;
 mod manifest;
 mod partition;
+mod propose;
 mod quality;
 mod query;
+mod run;
 mod snapshot;
 mod store;
 mod version;
 
 pub use check::{CheckReport, CheckRequest, FindingCount, MAX_FINDINGS};
+pub use convert::{ConversionProblem, Converted, OutputRule, PixelMeaning, Target};
 pub use duplicates::{
     DuplicateGroup, DuplicateReport, DuplicateRequest, LeakageReport, LeakageRequest, Nearness, Tie,
 };
@@ -41,6 +45,10 @@ pub use manifest::{
     PartitionRole, PartitionUse, Purpose, SavedView, SplitRecord, StorageChoice, VersionRecord,
 };
 pub use partition::{Share, SplitMethod, SplitReport, SplitRequest, UseReport};
+pub use propose::{
+    AssistRequest, Carrier, Existing, PropagateRequest, Proposal, ProposeRequest, SampleProblem,
+    Suggestion,
+};
 pub use quality::{
     Association, AssociationReport, AssociationRequest, ClassCount, Distribution,
     DistributionRequest, Predicted, QualityReport, Variable, VariableReport,
@@ -48,6 +56,9 @@ pub use quality::{
 pub use query::{
     AnnotationFilter, AnnotationRow, Condition, GroupCount, MAX_PAGE, Page, PageRequest, Query,
     Row, Sort, Status, ValueTest, is_below,
+};
+pub use run::{
+    InputSource, PreparedWorkflow, Prompts, RunHost, SampleRun, WorkflowSetup, WorkflowSource,
 };
 pub use snapshot::{Reader, Snapshot, Watch, unwatched};
 pub use store::{Applied, Dataset, NewDataset, SampleChange, UNDO_LIMIT, folder_of, is_dataset};
@@ -88,3 +99,5 @@ impl Extension for DataExtension {
 mod testing;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod workflow_tests;

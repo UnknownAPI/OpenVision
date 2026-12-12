@@ -357,10 +357,20 @@ pub(crate) fn parallel<T: Sync, R: Send>(
     watch: &Watch<'_>,
     work: impl Fn(&T) -> R + Sync,
 ) -> Result<Vec<R>> {
-    let workers = std::thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(items.len())
-        .clamp(1, 16);
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(16));
+    parallel_with(items, workers, watch, || (), |(), item| work(item))
+}
+
+/// [`parallel`] on at most `workers` threads, each with something of its
+/// own that `begin` makes.
+pub(crate) fn parallel_with<T: Sync, R: Send, S>(
+    items: &[T],
+    workers: usize,
+    watch: &Watch<'_>,
+    begin: impl Fn() -> S + Sync,
+    work: impl Fn(&mut S, &T) -> R + Sync,
+) -> Result<Vec<R>> {
+    let workers = workers.min(items.len()).max(1);
     let (next, done) = (AtomicUsize::new(0), AtomicU64::new(0));
     let total = items.len() as u64;
     let parts: Vec<_> = std::thread::scope(|scope| {
@@ -368,6 +378,7 @@ pub(crate) fn parallel<T: Sync, R: Send>(
             .map(|_| {
                 scope.spawn(|| {
                     let mut mine = Vec::new();
+                    let mut own = begin();
                     while let Some((i, item)) = {
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         items.get(i).map(|item| (i, item))
@@ -375,7 +386,7 @@ pub(crate) fn parallel<T: Sync, R: Send>(
                         if watch.cancel.is_cancelled() {
                             break;
                         }
-                        mine.push((i, work(item)));
+                        mine.push((i, work(&mut own, item)));
                         let n = done.fetch_add(1, Ordering::Relaxed) + 1;
                         (watch.progress)(n, total);
                     }
