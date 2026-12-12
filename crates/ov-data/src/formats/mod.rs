@@ -15,7 +15,7 @@ use ov_core::{Literal, Mask, TypeId};
 use crate::files::{Result, error};
 use crate::import::{id_from, is_image, stem};
 
-mod coco;
+pub(crate) mod coco;
 mod manifest;
 mod masks;
 mod package;

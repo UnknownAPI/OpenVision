@@ -16,7 +16,7 @@ use ov_core::Mask;
 use ov_core::data::{
     ClassRole, DataContribution, DataFiles, DataSink, DatasetFormat, ExportData, ExportReport,
     FieldKind, FieldValue, FindingLevel, FormatInfo, ImportProblem, ImportedData, ImportedImage,
-    ImportedSample, MetadataField, Parameters, Shapes, Skeleton, SkeletonPoint,
+    ImportedSample, MetadataField, Parameters, SampleId, Shapes, Skeleton, SkeletonPoint,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -502,6 +502,86 @@ impl Coco {
         }
         Ok(a)
     }
+}
+
+/// What another program found, by sample, and what could not be used.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ResultFile {
+    pub found: BTreeMap<SampleId, Vec<ov_core::data::Annotation>>,
+    pub problems: Vec<ImportProblem>,
+}
+
+/// Reads a COCO result list (`[{"image_id", "category_id", "bbox" …}]`)
+/// made for this dataset's COCO export: images and categories have the
+/// numbers the export gives them. An image may also be named.
+pub fn coco_results(
+    bytes: &[u8],
+    snapshot: &crate::Snapshot,
+    shapes: Shapes<'_>,
+    watch: &crate::Watch<'_>,
+) -> Result<ResultFile> {
+    let entries: Vec<Value> = parse(bytes, "the result list")?;
+    let schema = &snapshot.header().schema;
+    let classes = super::placed_classes(schema);
+    let mut images = BTreeMap::new();
+    snapshot.for_each(watch, |sample| {
+        if let Some(image) = sample.images.first() {
+            let place = (sample.id.clone(), (image.width, image.height));
+            if let Some(number) = sample.id.number() {
+                images.insert(number.to_string(), place.clone());
+            }
+            images.insert(json!(sample.name).to_string(), place);
+        }
+        Ok(())
+    })?;
+    let mut out = ResultFile::default();
+    let mut unused = Classes::default();
+    for (i, raw) in entries.into_iter().enumerate() {
+        let made = serde_json::from_value::<Entry>(raw)
+            .map_err(|e| invalid(e.to_string()))
+            .and_then(|entry| {
+                let Some((id, size)) = images.get(&entry.image_id.to_string()) else {
+                    return Err(ov_core::data::DataError::new(
+                        "missing-image",
+                        format!("there is no image {}", entry.image_id),
+                    ));
+                };
+                let class = usize::try_from(entry.category_id - 1)
+                    .ok()
+                    .and_then(|i| classes.get(i));
+                let Some(class) = class else {
+                    return Err(ov_core::data::DataError::new(
+                        "unknown-class",
+                        format!("there is no category {}", entry.category_id),
+                    ));
+                };
+                let names: Vec<String> = class
+                    .skeleton
+                    .iter()
+                    .flat_map(|s| s.points.iter().map(|p| p.id.clone()))
+                    .collect();
+                let found = Coco::annotation(
+                    &entry,
+                    &class.id,
+                    &names,
+                    Some(*size),
+                    &mut unused,
+                    &Parameters::new(),
+                    shapes,
+                )?;
+                Ok((id.clone(), found))
+            });
+        match made {
+            Ok((id, found)) => out.found.entry(id).or_default().push(found),
+            Err(e) => out.problems.push(ImportProblem::new(
+                &e.code,
+                FindingLevel::Error,
+                format!("result {}", i + 1),
+                e.message,
+            )),
+        }
+    }
+    Ok(out)
 }
 
 impl DatasetFormat for Coco {

@@ -64,6 +64,33 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   const scale = process.env.OV_E2E_SCALE ?? '1';
   const size = viewport === 'none' ? { width: 0, height: 0 } : Object.fromEntries(viewport.split('x').map(Number).map((n, i) => [i ? 'height' : 'width', n]));
   await emulate({ ...size, scale });
+  await started();
+
+  /**
+   * Waits until the application has its catalog and document. A scenario
+   * that began before would spend its own short waits on the start. A slow
+   * start is said; one that never ends fails with what the page still waits
+   * for, so that a hang is not taken for a slow machine.
+   */
+  async function started(limit = Number(process.env.OV_E2E_START_MS ?? 60_000)) {
+    const begun = Date.now();
+    const loaded = `document.querySelector('[data-testid="document-path"]')?.dataset.loaded === 'true'`;
+    for (;;) {
+      if (await evaluate(loaded)) break;
+      if (Date.now() - begun > limit) {
+        const state = await evaluate(`JSON.stringify({
+          ready: document.readyState,
+          mounted: !!document.querySelector('[data-testid="document-path"]'),
+          since: Math.round(performance.now()),
+          requests: performance.getEntriesByType('resource').map((e) => [e.name.slice(0, 80), Math.round(e.startTime), Math.round(e.responseEnd)]).slice(-12),
+        })`);
+        throw new Error(`the application did not load its document within ${limit} ms: ${state}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const took = Date.now() - begun;
+    if (took > 3000) console.log(`  note: the application took ${took} ms to load its document`);
+  }
 
   /**
    * Sets the page's size in CSS pixels (0 × 0: the window's own) and its

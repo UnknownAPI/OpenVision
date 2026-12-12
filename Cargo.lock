@@ -2676,6 +2676,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ov-eval"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "ov-core",
+ "ov-data",
+ "ov-engine",
+ "ov-metrics",
+ "ov-session",
+ "ov-std",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "ov-expr"
 version = "0.1.0"
 dependencies = [

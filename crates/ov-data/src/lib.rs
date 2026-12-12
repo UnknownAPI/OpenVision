@@ -32,7 +32,9 @@ pub use agreement::{
     landmarks_of, overlap,
 };
 pub use check::{CheckReport, CheckRequest, FindingCount, MAX_FINDINGS};
-pub use convert::{ConversionProblem, Converted, OutputRule, PixelMeaning, Target};
+pub use convert::{
+    ConversionProblem, Converted, OutputRule, PixelMeaning, Target, ValueRule, unit_factor,
+};
 pub use duplicates::{
     DuplicateGroup, DuplicateReport, DuplicateRequest, LeakageReport, LeakageRequest, Nearness, Tie,
 };
@@ -47,6 +49,7 @@ pub use explore::{
 pub use export::{EXPORT_FILE, ExportRequest, Exported};
 pub use features::{IMAGE_VALUES, ImageFeatures, parallel};
 pub use files::{FolderStore, Result, digest, error, now, pretty, read, read_json, replace};
+pub use formats::coco::{ResultFile, coco_results};
 pub use import::{
     Duplicate, Duplicates, FolderFiles, GroupRule, IMAGE_EXTENSIONS, ImportReport, ImportRequest,
     suggest_format,

@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ov_core::data::{
-    ClassDefinition, ClassRole, FieldKind, FieldValue, Geometry, MeasurementKind,
+    ClassDefinition, ClassRole, DataError, FieldKind, FieldValue, Geometry, MeasurementKind,
     MeasurementReference, MetadataField, Provenance, Sample, Shapes, TextContent,
 };
 use ov_core::{Image, InterfaceId, Mask, PixelFormat, Span, TypeId, Value};
@@ -888,17 +888,18 @@ impl PreparedWorkflow {
 
     /// What the rules make of a run. An output without a valid value is a
     /// problem of its own (`invalid-result`), never an empty result.
+    /// `size`: of the inspected image, when it is not that of the sample.
     pub fn convert(
         &self,
         rules: &[OutputRule],
         run: &SampleRun,
         sample: &Sample,
+        size: Option<(u32, u32)>,
         header: &Header,
     ) -> Converted {
         let role = self.image_role();
-        let size = sample
-            .image(role.as_deref())
-            .map_or((0, 0), |i| (i.width, i.height));
+        let own = sample.image(role.as_deref()).map(|i| (i.width, i.height));
+        let size = size.or(own).unwrap_or_default();
         let mut converter = Converter {
             shapes: Shapes::new(self.registry()),
             header,
@@ -921,4 +922,67 @@ impl PreparedWorkflow {
         }
         converter.out
     }
+}
+
+/// A part of an output: the output itself or a field of it.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ValueRule {
+    pub output: InterfaceId,
+    /// The field (`value.length`), when the output is a structure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub value: Option<String>,
+}
+
+impl ValueRule {
+    /// What it says; `None` when it is absent.
+    pub fn read(&self, run: &SampleRun) -> Result<Option<Value>> {
+        let value = run.output(&self.output)?;
+        match &self.value {
+            Some(path) => field(value, path).map_err(|e| DataError::new(&e.code, e.message)),
+            None => Ok(present(value.clone())),
+        }
+    }
+
+    pub fn number(&self, run: &SampleRun) -> Result<Option<f64>> {
+        match self.read(run)? {
+            None => Ok(None),
+            Some(Value::Float(v)) if v.is_finite() => Ok(Some(v)),
+            Some(Value::Int(v)) => Ok(Some(v as f64)),
+            Some(Value::Bool(v)) => Ok(Some(f64::from(u8::from(v)))),
+            Some(Value::Quantity(q)) => Ok(Some(q.magnitude())),
+            Some(other) => error(
+                "wrong-output-type",
+                format!(
+                    "`{}` of type `{}` is not a finite number",
+                    self.output,
+                    other.value_type()
+                ),
+            ),
+        }
+    }
+
+    pub fn text(&self, run: &SampleRun) -> Result<Option<String>> {
+        Ok(self.read(run)?.as_ref().and_then(text))
+    }
+}
+
+/// By what a number in the unit `from` is multiplied to be in `to`: both a
+/// unit id or symbol of one registered quantity. `None`: they do not
+/// measure the same.
+pub fn unit_factor(registry: &ov_core::Registry, from: &str, to: &str) -> Option<f64> {
+    if from == to {
+        return Some(1.0);
+    }
+    registry.types().find_map(|t| {
+        let of = |name: &str| {
+            t.units()
+                .iter()
+                .find(|u| u.id.as_str() == name || u.symbol == name)
+                .map(|u| u.factor)
+        };
+        Some(of(from)? / of(to)?)
+    })
 }

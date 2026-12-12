@@ -284,7 +284,7 @@ impl Snapshot {
             |id| self.get(id),
             |_, run| -> Result<(Converted, Vec<AnnotationId>)> {
                 let (sample, run) = run?;
-                let mut made = workflow.convert(&request.rules, &run, &sample, self.header());
+                let mut made = workflow.convert(&request.rules, &run, &sample, None, self.header());
                 made.annotations
                     .iter_mut()
                     .for_each(|a| workflow.sign(a, source));
@@ -398,7 +398,7 @@ impl Snapshot {
             ..Extra::default()
         };
         let run = workflow.once(self.reader(), &sample, &extra, watch.cancel)?;
-        let made = workflow.convert(&request.rules, &run, &sample, self.header());
+        let made = workflow.convert(&request.rules, &run, &sample, None, self.header());
         let source = workflow.source(None)?;
         let mut annotations = made.annotations;
         for a in &mut annotations {

@@ -47,16 +47,17 @@ macro_rules! identifier {
     };
 }
 
-identifier!(
+// In braces: versions of rustfmt disagree about arguments in parentheses.
+identifier! {
     /// A sample within its dataset (`s000001`): given once, never reused, and
     /// independent of file names.
     SampleId, "s"
-);
-identifier!(
+}
+identifier! {
     /// An annotation within its dataset (`a000001`): given once, never
     /// reused, and kept through every later change of the annotation.
     AnnotationId, "a"
-);
+}
 
 /// A metadata value. "Not recorded" and "recorded as unknown" differ: the
 /// first is a missing entry, the second is [`FieldValue::Unknown`].
