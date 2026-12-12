@@ -52,6 +52,22 @@ compliance. The default is the uncertainty interval, because it hides least.
 A missing uncertainty is indeterminate unless the workflow asks otherwise;
 `require_complete` extends that to an incomplete one.
 
+**A surface above the calibrated plane** gets a calibration of its own
+(`Calibration::at_height`), not a correction inside each measurement: every
+node then works on it unchanged, and the result names what it was measured
+with. The height is stated with its uncertainty, which joins the covariance.
+The derived calibration drops the validation of the original, because nobody
+compared it with anything.
+
+**Form and place** (roundness, straightness, parallelism, position) are the
+width of a band holding every position. They say beside the value what noise
+alone gives, because that value is never 0. They are not an evaluation after
+ISO 1101.
+
+**A moved camera** is told by marks compared with their places
+(`check_marks`), with three answers: unmoved, moved, not known. It changes no
+calibration: what follows is the workflow's decision.
+
 ## Consequences
 
 - A workflow must handle four outcomes. That is intended.
