@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use ov_core::CancellationToken;
 use ov_core::data::{DataError, ImageRef, ImageStorage, ObjectStore, Sample, SampleId};
@@ -99,6 +99,7 @@ pub struct Reader {
     objects: Arc<dyn ObjectStore>,
     shards: Mutex<Cache<Shard>>,
     rows: Mutex<Cache<Rows>>,
+    roots: OnceLock<Vec<PathBuf>>,
 }
 
 impl Reader {
@@ -108,6 +109,16 @@ impl Reader {
             objects,
             shards: Mutex::new(Cache::new(CACHED_SHARDS)),
             rows: Mutex::new(Cache::new(CACHED_ROWS)),
+            roots: OnceLock::new(),
+        }
+    }
+
+    /// From now on, linked images are read only from inside these folders
+    /// (canonical paths); without any, from anywhere. A dataset is a file
+    /// from somebody else: what it links to is not a permission to read it.
+    pub fn confine(&self, roots: &[PathBuf]) {
+        if !roots.is_empty() {
+            let _ = self.roots.set(roots.to_vec());
         }
     }
 
@@ -178,6 +189,15 @@ impl Reader {
                         )
                     })?
                     .len();
+                if let Some(roots) = self.roots.get() {
+                    let place = file.canonicalize().unwrap_or_default();
+                    if !roots.iter().any(|r| place.starts_with(r)) {
+                        return error(
+                            "path-not-allowed",
+                            "the linked image lies outside the folders this program may read",
+                        );
+                    }
+                }
                 if size != image.bytes {
                     return changed(&file);
                 }

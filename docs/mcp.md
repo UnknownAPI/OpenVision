@@ -112,6 +112,12 @@ The server lists only the tools its profile allows. Every tool carries
 | `check_calibration` | run | Whether a calibration may be used: status, an image that belongs to it or not, validation with the views of a project. |
 | `calibration_save` | write | The project, its target or its calibration as files under a root. |
 | `set_calibration_status` | write | Approves, invalidates or marks a calibration file, with a note. |
+| `data_find` | read | The versioned datasets under a folder ([dataset-studio.md](dataset-studio.md)). |
+| `data_operations` | read | Every operation on datasets, annotations and studies, with an example and the tool that carries it out. |
+| `data_ask` | read | An operation that changes nothing: samples a query finds, one sample, checks, duplicates, leakage, quality, results of a study, comparisons, thresholds, measurement analyses, reports. Answers over 200 000 bytes are refused (`answer-too-large`). |
+| `data_run` | run | An operation that runs a workflow and stores nothing: proposals without `apply`, assistance, exploration by a workflow's vectors. |
+| `data_change` | write | An operation that writes: create, import, edit, split, freeze, proposals with `apply`, export, studies. Recorded as an agent's: it cannot confirm annotations, unlock a partition or delete a study (`person-required`). |
+| `data_image` | read | A PNG preview of a sample, or of what a study showed the workflow. |
 | `ext__…` | read | Tools contributed by extensions ([agent-tools.md](agent-tools.md)). |
 | `new_workflow` | edit | Opens an empty document (to be edited; nothing is written). |
 | `edit_workflow` | edit | Applies or dry-runs a patch: a list of edit commands, atomic. |
@@ -179,6 +185,10 @@ never a protocol error:
 | `unknown-tool` | No such tool. |
 | `permission-denied` | The profile does not allow the tool. |
 | `path-outside-roots` | A path leaves the roots (after resolving `..` and links). |
+| `wrong-tool` | The operation, as asked, belongs to another of `data_ask`, `data_run` and `data_change`. |
+| `answer-too-large` | The answer of a dataset operation is over the limit: ask for a page or a narrower query. |
+| `person-required` | Only a person does this: confirm annotations, unlock a partition, delete a study. |
+| `path-not-allowed` | A dataset or study names a file outside the roots. |
 | `not-found` | No such file, catalog entry, node, subgraph or output. |
 | `invalid-cursor` | A cursor that was not returned by the server. |
 | `unknown-document` | No open document of that id. |

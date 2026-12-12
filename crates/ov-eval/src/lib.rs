@@ -11,11 +11,13 @@
 mod browse;
 mod compare;
 mod definition;
+mod drawing;
 mod evidence;
 mod gate;
 mod measure;
 mod measurement;
 mod report;
+pub mod service;
 mod study;
 mod summary;
 mod threshold;
@@ -28,6 +30,7 @@ pub use definition::{
     AreaOptions, ConfidenceOptions, ContributedMetric, EvaluationOptions, LandmarkOptions, Level,
     ObjectOptions, PixelScore, Predictions, Readings, StudyDefinition, Sweep,
 };
+pub use drawing::{DrawRequest, Drawing, DrawnAnnotation};
 pub use evidence::{
     AreaEvidence, Evidence, MeasurementEvidence, ObjectEvidence, PoseEvidence, RunState,
     SampleResult,

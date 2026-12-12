@@ -471,6 +471,14 @@ pub enum Condition {
     },
     /// Made from another sample.
     Derived,
+    /// In a group of a page that was grouped `by` something; `None`: in
+    /// the one of samples without a value.
+    Grouped {
+        by: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        value: Option<String>,
+    },
     /// Samples named one by one: a selection, the mistakes of an
     /// evaluation.
     Listed {
@@ -555,6 +563,7 @@ impl Condition {
             }
             Condition::Origin { origin } => &row.origin == origin,
             Condition::Derived => row.derived_from.is_some(),
+            Condition::Grouped { by, value } => groups_of(row, by).contains(value),
             Condition::Listed { samples } => samples.contains(&row.id),
         }
     }
@@ -572,6 +581,10 @@ impl Condition {
             Condition::Field { value, .. } => match value.problem() {
                 Some(p) => return Err(p),
                 None => 0,
+            },
+            Condition::Grouped { by, .. } => match check_key(by, GROUPS) {
+                Err(e) => return Err(e.message),
+                Ok(()) => 0,
             },
             _ => 0,
         })
@@ -707,6 +720,9 @@ pub(crate) fn key(row: &Row, by: &str) -> Key {
         _ => value_key(by.strip_prefix("field:").and_then(|f| row.metadata.get(f))),
     }
 }
+
+/// What samples are grouped by beside what they are sorted by.
+const GROUPS: &[&str] = &["class", "tag", "origin"];
 
 const SORTS: &[&str] = &[
     "id",
@@ -850,7 +866,7 @@ impl Snapshot {
             check_key(&sort.by, &[])?;
         }
         if let Some(by) = &request.group_by {
-            check_key(by, &["class", "tag", "origin"])?;
+            check_key(by, GROUPS)?;
         }
         let limit = u64::from(request.limit.unwrap_or(100).min(MAX_PAGE));
         let range = request.offset..request.offset.saturating_add(limit);

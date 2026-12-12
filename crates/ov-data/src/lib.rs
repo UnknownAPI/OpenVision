@@ -16,6 +16,7 @@ mod features;
 mod files;
 mod formats;
 mod import;
+mod interface;
 mod manifest;
 mod partition;
 mod propose;
@@ -55,6 +56,7 @@ pub use import::{
     Duplicate, Duplicates, FolderFiles, GroupRule, IMAGE_EXTENSIONS, ImportReport, ImportRequest,
     suggest_format,
 };
+pub use interface::{InterfaceInput, InterfaceOutput, InterfaceVariable, WorkflowInterface};
 pub use manifest::{
     Author, EntryKind, Header, ImportRecord, LockChange, MAIN_FILE, MainFile, Partition,
     PartitionRole, PartitionUse, Purpose, SavedView, SplitRecord, StorageChoice, VersionRecord,

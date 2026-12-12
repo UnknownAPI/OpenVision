@@ -51,6 +51,8 @@ pub struct AgentService {
     documents: BTreeMap<String, Document>,
     /// Calibration projects, named `c1`, …
     pub(crate) calibrations: BTreeMap<String, ov_calib_studio::Studio>,
+    /// Versioned datasets, opened when first asked for.
+    pub(crate) data: Option<ov_eval::service::Desk>,
     pub(crate) next_document: u64,
 }
 
@@ -242,6 +244,7 @@ impl AgentService {
             config,
             documents: BTreeMap::new(),
             calibrations: BTreeMap::new(),
+            data: None,
             next_document: 0,
         }
     }
@@ -252,7 +255,7 @@ impl AgentService {
 
     /// The resources runs act on: what `ov run` and the desktop provide,
     /// the example extension's in-memory journal, fresh per document.
-    fn resources() -> ov_core::Resources {
+    pub(crate) fn resources() -> ov_core::Resources {
         ov_core::Resources::new().with(ov_ext_example::Journal::new())
     }
 
@@ -297,6 +300,9 @@ impl AgentService {
             })
         };
         if let Some(done) = self.calibration_tool(name, &args, cancel.clone()) {
+            return done;
+        }
+        if let Some(done) = self.data_tool(name, &args, cancel.clone()) {
             return done;
         }
         match name {

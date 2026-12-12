@@ -25,6 +25,7 @@ pub struct GaugeReading {
 
 /// Choices of the evaluation; the result returns them.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GaugeOptions {
     /// The interaction of part and operator is pooled into the

@@ -44,6 +44,8 @@ Generated files — regenerate, never edit:
 ```sh
 # TypeScript types in apps/desktop/src/lib/bindings
 cargo test -p ov-session --features ts export_bindings
+cargo test -p ov-calib-studio --features ts export_bindings
+cargo test -p ov-eval --features ts export_bindings
 # frontend test fixtures in apps/desktop/src/test/fixtures
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures
 ```

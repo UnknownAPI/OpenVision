@@ -92,6 +92,9 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov calibration at-height <calibration> --height "5 mm" --uncertainty "0.05 mm" --to <file> --json` | `openvision.calibration-height` |
 | `ov calibration simulate --to <folder> --json` | `openvision.calibration-scenes` |
 | `ov calibration workflow <project> --to <file> --json` | `openvision.calibration-workflow` |
+| `ov data <command> … --json` | `openvision.data.<operation>`: the answer of one operation of the dataset and evaluation service ([dataset-studio.md](dataset-studio.md)); an answer that is a list or a number is in `answer`. Exit 1: `check` or `leakage` found errors, `verify` a changed file, `propose` samples it failed on |
+| `ov eval <command> … --json` | the same service, for studies ([evaluation.md](evaluation.md)); exit 1 for `run` and `show` unless every criterion is met |
+| `ov data operations --json` | `openvision.data.operations`: every operation with an example for `ov data do` |
 | `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 
 All at version 1.

@@ -35,7 +35,7 @@ pub fn agent_tool_id(registry: &Registry, name: &str) -> Option<String> {
         .map(|tool| tool.id)
 }
 
-fn object(properties: Value, required: &[&str]) -> Value {
+pub(crate) fn object(properties: Value, required: &[&str]) -> Value {
     json!({
         "type": "object",
         "properties": properties,
@@ -55,7 +55,7 @@ fn paging() -> (Value, Value) {
     )
 }
 
-fn spec(
+pub(crate) fn spec(
     name: &str,
     title: &str,
     permission: Permission,
@@ -743,6 +743,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
         ),
     ];
     tools.extend(calibration());
+    tools.extend(crate::data::tools());
     for tool in registry.agent_tools() {
         tools.push(ToolSpec {
             name: agent_tool_name(&tool.id),

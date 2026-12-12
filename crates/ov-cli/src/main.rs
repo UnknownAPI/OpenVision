@@ -10,6 +10,7 @@
 //! people goes to stderr. See `docs/machine-interface.md`.
 
 mod calibration;
+mod data;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -90,6 +91,18 @@ enum Command {
     Calibration {
         #[command(subcommand)]
         action: calibration::CalibrationAction,
+    },
+    /// Datasets with versions: import, annotate, check, divide, propose,
+    /// export (docs/dataset-studio.md).
+    Data {
+        #[command(subcommand)]
+        action: data::DataAction,
+    },
+    /// Evaluation studies of a dataset: run, look at, compare, thresholds,
+    /// measurement systems, reports (docs/evaluation.md).
+    Eval {
+        #[command(subcommand)]
+        action: data::EvalAction,
     },
     /// Describe a workflow: interface, nodes with resolved types, order,
     /// diagnostics, content hash.
@@ -453,6 +466,8 @@ impl Command {
                     | ResourceAction::Formats { json },
             } => *json,
             Command::Calibration { action } => action.json(),
+            Command::Data { action } => action.json(),
+            Command::Eval { action } => action.json(),
             Command::Migrate { .. } => false,
             // Always one JSON document.
             Command::Tool { .. } => true,
@@ -636,6 +651,9 @@ fn build_registry() -> Result<Registry, Failure> {
     registry.load(&ov_ai::AiExtension)?;
     registry.load(&ov_ext_example::ExampleCalibrationExtension)?;
     registry.load(&ov_onnx::OnnxExtension)?;
+    registry.load(&ov_data::DataExtension)?;
+    registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_ext_example::ExampleDataExtension)?;
     Ok(registry)
 }
 
@@ -661,6 +679,8 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Tool { id, args } => tool(&registry, &id, &args),
         Command::Functions { json } => functions(&registry, json),
         Command::Calibration { action } => calibration::calibration(registry, action),
+        Command::Data { action } => data::data(registry, action),
+        Command::Eval { action } => data::eval(registry, action),
         Command::Inspect {
             workflow,
             json,

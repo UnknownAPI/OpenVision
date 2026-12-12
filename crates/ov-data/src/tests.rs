@@ -373,6 +373,13 @@ fn samples_are_found_by_what_is_known_of_them() {
         .into()
     );
     assert_eq!((grouped.total, grouped.rows[0].id.as_str()), (1, "s000002"));
+    // The same samples as a condition, also of the group without a value.
+    let in_group = |value: Option<&str>| Condition::Grouped {
+        by: "class".into(),
+        value: value.map(Into::into),
+    };
+    assert_eq!(find(&d, in_group(Some("bad"))), ["s000002"]);
+    assert_eq!(find(&d, in_group(None)).len(), 10);
 
     // The same from a version, with and without its index, as from the draft.
     unwatched(|w| d.seal("first", &me(), w)).unwrap();

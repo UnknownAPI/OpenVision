@@ -759,10 +759,16 @@ impl Reader {
             .join(side.to_string())
             .join(image.sha256.get(..2).unwrap_or("xx"))
             .join(format!("{}.png", image.sha256));
+        // Asked first: what may not be read is not shown from the cache. A
+        // picture whose original is gone still is.
+        let place = self.image_file(image);
+        if place.as_ref().is_err_and(|e| e.code == "path-not-allowed") {
+            return place.map(|_| Vec::new());
+        }
         if let Ok(bytes) = read(&file) {
             return Ok(bytes);
         }
-        let place = self.image_file(image)?;
+        let place = place?;
         let unreadable = |e: image::ImageError| {
             DataError::new(
                 "unsupported-image",

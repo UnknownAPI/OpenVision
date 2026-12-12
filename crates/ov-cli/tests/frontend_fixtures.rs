@@ -98,6 +98,8 @@ fn json(value: &impl serde::Serialize) -> Vec<u8> {
     text.into_bytes()
 }
 
+use json as json_of;
+
 fn check(name: &str, expected: &[u8], stale: &mut Vec<String>) {
     let path = repo("apps/desktop/src/test/fixtures").join(name);
     if std::env::var_os("OV_UPDATE_FIXTURES").is_some() {
@@ -668,6 +670,348 @@ fn studio_fixtures_match_the_backend() {
         .map(|(node, outputs)| (node.to_string(), to_json(&outputs[0].value)))
         .collect();
     check("physical-results.json", results.into());
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(stale.is_empty(), "out of date: {stale:?}; see above");
+}
+
+/// Finds bright things.
+const FINDER: &str = r#"{
+  "format": "openvision.workflow", "format_version": 5, "name": "Finder",
+  "inputs": { "image": { "type": "core.image" } },
+  "variables": { "threshold": { "scope": "configuration", "type": "core.int", "value": 100, "description": "Grey value things begin at." } },
+  "outputs": {
+    "blobs": { "type": { "type": "core.list", "args": ["std.blob"] }, "source": { "node": "blobs", "port": "blobs" } },
+    "count": { "type": "core.int", "source": { "node": "blobs", "port": "count" } }
+  },
+  "nodes": {
+    "mask": { "type": "std.image.threshold", "type_version": 1, "inputs": {
+      "image": { "input": "image" }, "threshold": { "variable": "threshold" } } },
+    "label": { "type": "std.segment.label", "type_version": 1, "inputs": {
+      "mask": { "connection": { "node": "mask", "port": "image" } } } },
+    "blobs": { "type": "std.segment.blobs", "type_version": 1, "inputs": {
+      "labels": { "connection": { "node": "label", "port": "labels" } } } }
+  }
+}"#;
+
+/// The bright pixels of the box a person drew.
+const IN_BOX: &str = r#"{
+  "format": "openvision.workflow", "format_version": 5, "name": "Bright in the box",
+  "inputs": { "image": { "type": "core.image" },
+              "box": { "type": { "type": "core.optional", "args": ["std.rectangle"] } } },
+  "outputs": { "mask": { "type": "core.image", "source": { "node": "mask", "port": "image" } } },
+  "nodes": {
+    "box": { "type": "std.optional.require", "type_version": 1, "inputs": { "optional": { "input": "box" } } },
+    "crop": { "type": "std.image.crop", "type_version": 1, "inputs": {
+      "image": { "input": "image" }, "rectangle": { "connection": { "node": "box", "port": "value" } } } },
+    "mask": { "type": "std.image.threshold", "type_version": 1, "inputs": {
+      "image": { "connection": { "node": "crop", "port": "image" } }, "threshold": { "const": 100 } } }
+  }
+}"#;
+
+/// What differs from run to run says nothing in a test.
+fn steady(value: &mut Value, dir: &str) {
+    const TIMES: [&str; 6] = [
+        "at",
+        "added",
+        "created",
+        "modified",
+        "completed",
+        "duration_ms",
+    ];
+    const SUMS: [&str; 5] = ["manifest", "checksum", "dataset", "membership", "original"];
+    match value {
+        Value::Object(map) => {
+            for (key, v) in map.iter_mut() {
+                match v {
+                    Value::String(_) if TIMES.contains(&key.as_str()) => {
+                        *v = "2026-12-12T08:00:00Z".into();
+                    }
+                    Value::String(_) if SUMS.contains(&key.as_str()) => *v = "0f".repeat(32).into(),
+                    Value::Number(_) if key == "duration_ms" || key == "seconds" => *v = 2.into(),
+                    _ if key == "environment" => {
+                        *v = serde_json::json!({"software": {"OpenVision": "0"}, "os": "", "architecture": "", "processor": "a processor", "logical_processors": 8});
+                    }
+                    _ => steady(v, dir),
+                }
+            }
+        }
+        Value::Array(items) => {
+            items.retain(|v| v["id"].as_str().is_none_or(|id| !id.starts_with("time.")));
+            items.iter_mut().for_each(|v| steady(v, dir));
+        }
+        Value::String(s) => {
+            let plain = s.replace('\\', "/");
+            if plain.contains(dir) {
+                *s = plain.replace(dir, "C:/sets");
+            }
+            // The dataset's own identifier is drawn at random.
+            if let Some((_, rest)) = s.split_once("ds-").filter(|(before, _)| before.is_empty()) {
+                let version = rest.split_once('/').map(|(_, v)| format!("/{v}"));
+                *s = format!("ds-00{}", version.unwrap_or_default());
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What the dataset and evaluation service answers the Dataset Studio, for
+/// a small dataset made, annotated, frozen and evaluated here.
+#[test]
+fn dataset_fixtures_match_the_service() {
+    use ov_data::{Author, RunHost, unwatched};
+    use ov_eval::service::Desk;
+    use serde_json::json;
+    let dir = std::env::temp_dir().join(format!("ov-data-fixtures-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("pictures")).unwrap();
+    for (i, squares) in [
+        vec![(4, 4)],
+        vec![(4, 4), (24, 16)],
+        vec![],
+        vec![(16, 8)],
+        vec![(30, 20)],
+        vec![],
+    ]
+    .iter()
+    .enumerate()
+    {
+        let mut pixels = vec![20u8; 40 * 30];
+        pixels[0] = 20 + i as u8;
+        for (x, y) in squares {
+            for v in *y..y + 8 {
+                pixels[v * 40 + x..v * 40 + x + 8].fill(220);
+            }
+        }
+        let mut bytes = b"P5\n40 30\n255\n".to_vec();
+        bytes.extend(pixels);
+        std::fs::write(dir.join(format!("pictures/plate_{i}.pgm")), bytes).unwrap();
+    }
+    let workflow = dir.join("find.ovflow.json");
+    std::fs::write(&workflow, FINDER).unwrap();
+    let in_box = dir.join("in_box.ovflow.json");
+    std::fs::write(&in_box, IN_BOX).unwrap();
+
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_data::DataExtension).unwrap();
+    registry.load(&ov_eval::EvalExtension).unwrap();
+    registry
+        .load(&ov_ext_example::ExampleDataExtension)
+        .unwrap();
+    let desk = Desk::new(Arc::new(registry), RunHost::default());
+    let (path, by) = (dir.join("plates"), Author::person("Ada"));
+    let ask = |version: Option<&str>, request: Value| {
+        let name = request.to_string();
+        let request = serde_json::from_value(request).unwrap();
+        unwatched(|watch| desk.ask(&path, version, request, &by, watch))
+            .unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let finds = json!({"path": workflow});
+    let rules = json!([{"output": "blobs", "becomes": {"as": "annotations", "class": "dirt", "type": "std.rectangle"}}]);
+
+    ask(
+        None,
+        json!({"op": "create", "name": "Plates", "license": "CC0-1.0"}),
+    );
+    ask(
+        None,
+        json!({"op": "edit", "edit": {"edit": "set_schema", "schema": {"version": 1, "classes": [
+            {"id": "good", "name": "Good", "role": "label", "acceptance": "accept", "color": "#009e73"},
+            {"id": "bad", "name": "Bad", "role": "label", "acceptance": "reject", "color": "#d55e00"},
+            {"id": "dirt", "name": "Dirt", "role": "object", "types": ["std.rectangle", "std.polygon"], "color": "#e69f00",
+             "attributes": [{"id": "size", "name": "Size", "kind": "choice", "allowed": ["small", "large"]}]},
+            {"id": "print", "name": "Print", "role": "region", "types": ["std.mask"], "color": "#56b4e9"},
+            {"id": "serial", "name": "Serial number", "role": "object", "types": ["std.rectangle"], "text": true}
+        ]}}}),
+    );
+    ask(
+        None,
+        json!({"op": "edit", "edit": {"edit": "set_fields", "fields": [
+        {"id": "camera", "name": "Camera", "kind": "choice", "allowed": ["left", "right"]},
+        {"id": "exposure", "name": "Exposure", "kind": "number", "unit": "ms", "minimum": 0.0}]}}),
+    );
+    let mut answers = serde_json::Map::new();
+    let mut keep = |name: &str, answer: Value| {
+        answers.insert(name.to_owned(), answer);
+    };
+    let pictures = json!({"source": dir.join("pictures"), "tags": ["line-1"]});
+    let with = |op: &str, mut request: Value| {
+        request["op"] = op.into();
+        request
+    };
+    keep(
+        "preview_import",
+        ask(None, with("preview_import", pictures.clone())),
+    );
+    keep("import", ask(None, with("import", pictures)));
+    let id = |n: u32| format!("s{n:06}");
+    let edit = |edit: Value| ask(None, json!({"op": "edit", "edit": edit}));
+    edit(
+        json!({"edit": "label", "samples": [id(1), id(2), id(4), id(5)], "class": "bad", "present": true}),
+    );
+    edit(json!({"edit": "label", "samples": [id(3), id(6)], "class": "good", "present": true}));
+    edit(
+        json!({"edit": "set_field", "samples": [id(1), id(2), id(3)], "field": "camera", "value": "left"}),
+    );
+    edit(json!({"edit": "set_partition", "samples": [id(1), id(2), id(3)], "partition": "train"}));
+    edit(json!({"edit": "set_partition", "samples": [id(4), id(5), id(6)], "partition": "test"}));
+    let propose = |apply: bool| json!({"op": "propose", "workflow": finds, "request": {"rules": rules}, "apply": apply});
+    keep("propose", ask(None, propose(false)));
+    ask(None, propose(true));
+    edit(json!({"edit": "review_proposals", "samples": {"query": {}}, "state": "accepted"}));
+    // One that is drawn by hand, and an area.
+    edit(
+        json!({"edit": "draw", "sample": id(1), "class": "dirt", "type": "std.rectangle", "points": [[20.0, 4.0], [30.0, 10.0]]}),
+    );
+    edit(
+        json!({"edit": "draw_mask", "sample": id(1), "class": "print", "path": [[10.0, 20.0], [20.0, 22.0]], "radius": 3.0, "exclusive": false}),
+    );
+    edit(json!({"edit": "lock_partition", "partition": "test", "locked": true, "reason": "final"}));
+    keep(
+        "freeze",
+        ask(None, json!({"op": "freeze", "message": "first"})),
+    );
+    keep("overview", ask(None, json!({"op": "overview"})));
+    keep("contributions", ask(None, json!({"op": "contributions"})));
+    keep(
+        "page",
+        ask(None, json!({"op": "page", "group_by": "partition"})),
+    );
+    keep(
+        "sample",
+        ask(None, json!({"op": "sample", "sample": id(1)})),
+    );
+    keep(
+        "draw",
+        ask(None, json!({"op": "draw", "of": "sample", "sample": id(1)})),
+    );
+    keep(
+        "history",
+        ask(None, json!({"op": "history", "sample": id(1)})),
+    );
+    keep(
+        "workflow",
+        ask(None, json!({"op": "workflow", "path": workflow})),
+    );
+    keep(
+        "assist",
+        ask(
+            None,
+            json!({"op": "assist",
+        "workflow": {"path": in_box, "setup": {"inputs": {"image": {"from": "image"}, "box": {"from": "box"}}}},
+        "request": {"sample": id(2), "prompts": {"corners": [[22.0, 14.0], [36.0, 28.0]]},
+            "rules": [{"output": "mask", "becomes": {"as": "annotations", "class": "print", "type": "std.mask"}}]}}),
+        ),
+    );
+    keep("check", ask(None, json!({"op": "check"})));
+    keep("quality", ask(None, json!({"op": "quality"})));
+    keep(
+        "duplicates",
+        ask(None, json!({"op": "duplicates", "near": {}})),
+    );
+    keep(
+        "explore",
+        ask(
+            None,
+            json!({"op": "explore", "request": {"vectors": {"kind": "picture"}}}),
+        ),
+    );
+    keep(
+        "preview_split",
+        ask(
+            None,
+            json!({"op": "preview_split", "method": {"method": "random", "seed": 1}, "reassign": true,
+        "shares": [{"partition": "train", "share": 2.0}, {"partition": "validation", "share": 1.0}]}),
+        ),
+    );
+    keep("leakage", ask(None, json!({"op": "leakage"})));
+    keep("verify", ask(Some("v0001"), json!({"op": "verify"})));
+    keep(
+        "compare_versions",
+        ask(None, json!({"op": "compare_versions", "from": "v0001"})),
+    );
+    keep(
+        "may_use",
+        ask(
+            Some("v0001"),
+            json!({"op": "may_use", "purpose": "evaluation"}),
+        ),
+    );
+    for (name, threshold) in [("Finder", 100), ("Blinder", 230)] {
+        let definition = json!({
+            "name": name, "version": "v0001", "objective": "Is dirt found?",
+            "predictions": {"from": "workflow", "path": workflow, "outputs": rules,
+                "setup": {"variables": {"threshold": threshold}}, "read": {"score": {"output": "count"}}},
+            "options": {"confidence": {"resamples": 200, "seed": 1}},
+            "gates": [{"metric": "objects.recall", "minimum": 0.9}],
+        });
+        keep(
+            "study",
+            ask(
+                None,
+                json!({"op": "create_study", "definition": definition, "run": true}),
+            ),
+        );
+    }
+    keep("studies", ask(None, json!({"op": "studies"})));
+    keep("study", ask(None, json!({"op": "study", "study": "e0001"})));
+    keep(
+        "results",
+        ask(None, json!({"op": "results", "study": "e0001"})),
+    );
+    keep(
+        "result",
+        ask(
+            None,
+            json!({"op": "result", "study": "e0001", "sample": id(1)}),
+        ),
+    );
+    keep(
+        "result_drawing",
+        ask(
+            None,
+            json!({"op": "draw", "of": "result", "study": "e0001", "sample": id(1)}),
+        ),
+    );
+    keep(
+        "thresholds",
+        ask(
+            None,
+            json!({"op": "thresholds", "study": "e0001", "request": {"subject": {"on": "score"}, "costs": {"false_acceptance": 10.0, "false_rejection": 1.0}}}),
+        ),
+    );
+    keep(
+        "compare_studies",
+        ask(
+            None,
+            json!({"op": "compare_studies", "first": "e0001", "second": "e0002"}),
+        ),
+    );
+    let mut csv = "part,operator,trial,measured\n".to_owned();
+    for part in 1..=5 {
+        for (operator, offset) in [("A", 0.0), ("B", 0.02)] {
+            for trial in 1..=3 {
+                let noise = f64::from((part * 7 + trial * 5) % 4) * 0.01;
+                csv += &format!(
+                    "{part},{operator},{trial},{}\n",
+                    10.0 + f64::from(part) * 0.1 + offset + noise
+                );
+            }
+        }
+    }
+    keep(
+        "analyze_measurements",
+        ask(
+            None,
+            json!({"op": "analyze_measurements", "csv": csv, "quantity": "width", "unit": "mm",
+        "analysis": {"gauge": {"factor": "operator", "layout": "crossed", "options": {"tolerance": 1.0}}}}),
+        ),
+    );
+    let mut answers = Value::Object(answers);
+    steady(&mut answers, &dir.to_string_lossy().replace('\\', "/"));
+    rounded(&mut answers);
+    let mut stale = Vec::new();
+    check_file("data-answers.json", &json_of(&answers), &mut stale);
+    drop(desk);
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(stale.is_empty(), "out of date: {stale:?}; see above");
 }

@@ -1266,10 +1266,9 @@ impl Snapshot {
             ));
             return Ok(report);
         }
-        for at in 0..last {
+        for (at, column) in table.cells.iter().enumerate().take(last) {
             watch.step(at as u64, last as u64)?;
             // A variable that is the same everywhere explains nothing.
-            let column = &table.cells[at];
             if question
                 .rows
                 .windows(2)
