@@ -2680,6 +2680,7 @@ version = "0.1.0"
 dependencies = [
  "ov-ai",
  "ov-calib",
+ "ov-calib-studio",
  "ov-codes",
  "ov-core",
  "ov-engine",

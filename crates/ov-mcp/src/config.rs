@@ -94,6 +94,15 @@ impl Config {
         })
     }
 
+    /// The limits of every run, as the engine takes them.
+    pub fn run_budget(&self) -> ov_engine::Budget {
+        ov_engine::Budget {
+            max_duration: Some(std::time::Duration::from_millis(self.max_run_duration_ms)),
+            max_operations: Some(self.max_run_operations),
+            ..ov_engine::Budget::default()
+        }
+    }
+
     pub fn allows(&self, permission: Permission) -> bool {
         permission <= self.profile
     }

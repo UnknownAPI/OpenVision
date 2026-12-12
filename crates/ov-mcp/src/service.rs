@@ -46,13 +46,15 @@ struct Document {
 /// The state of one server: the registry, the policy and the open
 /// documents. Not shared between clients.
 pub struct AgentService {
-    registry: Arc<Registry>,
-    config: Config,
+    pub(crate) registry: Arc<Registry>,
+    pub(crate) config: Config,
     documents: BTreeMap<String, Document>,
-    next_document: u64,
+    /// Calibration projects, named `c1`, …
+    pub(crate) calibrations: BTreeMap<String, ov_calib_studio::Studio>,
+    pub(crate) next_document: u64,
 }
 
-type Args = serde_json::Map<String, Value>;
+pub(crate) type Args = serde_json::Map<String, Value>;
 
 fn args_of(arguments: Value) -> Result<Args, ToolError> {
     match arguments {
@@ -64,13 +66,16 @@ fn args_of(arguments: Value) -> Result<Args, ToolError> {
     }
 }
 
-fn string<'a>(args: &'a Args, name: &str) -> Result<&'a str, ToolError> {
+pub(crate) fn string<'a>(args: &'a Args, name: &str) -> Result<&'a str, ToolError> {
     args.get(name)
         .and_then(Value::as_str)
         .ok_or_else(|| ToolError::invalid_arguments(format!("`{name}` (a string) is required")))
 }
 
-fn optional_string<'a>(args: &'a Args, name: &str) -> Result<Option<&'a str>, ToolError> {
+pub(crate) fn optional_string<'a>(
+    args: &'a Args,
+    name: &str,
+) -> Result<Option<&'a str>, ToolError> {
     match args.get(name) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(text)) => Ok(Some(text)),
@@ -80,7 +85,7 @@ fn optional_string<'a>(args: &'a Args, name: &str) -> Result<Option<&'a str>, To
     }
 }
 
-fn optional_u64(args: &Args, name: &str) -> Result<Option<u64>, ToolError> {
+pub(crate) fn optional_u64(args: &Args, name: &str) -> Result<Option<u64>, ToolError> {
     match args.get(name) {
         None | Some(Value::Null) => Ok(None),
         Some(value) => value.as_u64().map(Some).ok_or_else(|| {
@@ -89,7 +94,7 @@ fn optional_u64(args: &Args, name: &str) -> Result<Option<u64>, ToolError> {
     }
 }
 
-fn optional_bool(args: &Args, name: &str) -> Result<bool, ToolError> {
+pub(crate) fn optional_bool(args: &Args, name: &str) -> Result<bool, ToolError> {
     match args.get(name) {
         None | Some(Value::Null) => Ok(false),
         Some(Value::Bool(value)) => Ok(*value),
@@ -105,17 +110,20 @@ fn number(args: &Args, name: &str) -> Result<f64, ToolError> {
         .ok_or_else(|| ToolError::invalid_arguments(format!("`{name}` (a number) is required")))
 }
 
-fn decode<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> Result<T, ToolError> {
+pub(crate) fn decode<T: serde::de::DeserializeOwned>(
+    value: &Value,
+    what: &str,
+) -> Result<T, ToolError> {
     serde_json::from_value(value.clone())
         .map_err(|e| ToolError::invalid_arguments(format!("`{what}`: {e}")))
 }
 
-fn to_json<T: serde::Serialize>(value: &T) -> Value {
+pub(crate) fn to_json<T: serde::Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap_or(Value::Null)
 }
 
 /// A result document: `schema`, `schema_version`, then the fields.
-fn result(tool: &str, mut fields: Value) -> Value {
+pub(crate) fn result(tool: &str, mut fields: Value) -> Value {
     let mut out = serde_json::Map::new();
     out.insert("schema".into(), format!("openvision.mcp.{tool}").into());
     out.insert("schema_version".into(), crate::SCHEMA_VERSION.into());
@@ -123,6 +131,20 @@ fn result(tool: &str, mut fields: Value) -> Value {
         out.append(map);
     }
     Value::Object(out)
+}
+
+/// A PNG of at most `max` pixels on the longer side, as base64, with its
+/// width, height and the step between the pixels it shows.
+pub(crate) fn preview(image: &ov_core::Image, max: u32) -> (String, [u32; 3]) {
+    let bytes = encode_preview(image, max);
+    // The same reduction `encode_preview` applies.
+    let step = image.width().max(image.height()).div_ceil(max).max(1);
+    let (width, height) = (image.width().div_ceil(step), image.height().div_ceil(step));
+    let pixels = bytes
+        .get(ov_session::PREVIEW_HEADER_LEN..)
+        .unwrap_or_default();
+    let png = png::encode_rgba(width, height, pixels);
+    (png::base64(&png), [width, height, step])
 }
 
 /// The page `cursor` (an offset written as text) of `items`.
@@ -219,6 +241,7 @@ impl AgentService {
             registry,
             config,
             documents: BTreeMap::new(),
+            calibrations: BTreeMap::new(),
             next_document: 0,
         }
     }
@@ -273,6 +296,9 @@ impl AgentService {
                 images: Vec::new(),
             })
         };
+        if let Some(done) = self.calibration_tool(name, &args, cancel.clone()) {
+            return done;
+        }
         match name {
             "server_info" => json(self.server_info()),
             "catalog_summary" => json(self.catalog_summary()),

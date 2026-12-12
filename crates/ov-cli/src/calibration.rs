@@ -587,15 +587,18 @@ fn carry_out(registry: Registry, action: CalibrationAction) -> Outcome {
             json,
         } => {
             let mut s = Studio::open(registry, &project)?;
-            for text in &commands {
-                let text = match text.strip_prefix('@') {
-                    Some(file) => super::read(Path::new(file))?,
-                    None => text.clone(),
-                };
-                let c: StudioCommand = serde_json::from_str(&text)
-                    .map_err(|e| Failure::new("invalid-argument", format!("{text}: {e}")))?;
-                s.apply(&c, s.revision())?;
-            }
+            let parsed = commands
+                .iter()
+                .map(|text| {
+                    let text = match text.strip_prefix('@') {
+                        Some(file) => super::read(Path::new(file))?,
+                        None => text.clone(),
+                    };
+                    serde_json::from_str::<StudioCommand>(&text)
+                        .map_err(|e| Failure::new("invalid-argument", format!("{text}: {e}")))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            s.apply_all(&parsed, s.revision(), false)?;
             let v = s.save(&project, Overwrite::Refuse)?;
             if json {
                 print_json("openvision.calibration-project", &v)?;

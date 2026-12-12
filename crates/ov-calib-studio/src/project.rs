@@ -368,8 +368,15 @@ fn bad_view(e: String) -> StudioError {
     StudioError::new("invalid-observation", e)
 }
 
+/// A path as it is stored and shown. The prefix Windows gives resolved
+/// paths is left out: with slashes it would name nothing.
 fn shown(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
+    let text = path.to_string_lossy();
+    let plain = text
+        .strip_prefix(r"\\?\")
+        .filter(|rest| rest.as_bytes().get(1) == Some(&b':'))
+        .unwrap_or(&text);
+    plain.replace('\\', "/")
 }
 
 /// One view as a frontend shows it.
@@ -655,6 +662,41 @@ impl Studio {
         let mut p = self.project.clone();
         self.change(&mut p, command)?;
         Ok(self.set(p))
+    }
+
+    /// Applies several commands as one change, or none of them. With
+    /// `dry_run` the answer is what would be, and nothing changes.
+    pub fn apply_all(
+        &mut self,
+        commands: &[StudioCommand],
+        expected: u64,
+        dry_run: bool,
+    ) -> Result<StudioView> {
+        self.check_revision(expected)?;
+        let mut p = self.project.clone();
+        for c in commands {
+            self.change(&mut p, c)?;
+        }
+        if dry_run {
+            let now = std::mem::replace(&mut self.project, p);
+            let v = self.view();
+            self.project = now;
+            return Ok(v);
+        }
+        if commands.is_empty() {
+            return Ok(self.view());
+        }
+        Ok(self.set(p))
+    }
+
+    /// Where relative paths of a project without a file start.
+    pub fn set_base(&mut self, base: &Path) {
+        self.runner.base = base.to_owned();
+    }
+
+    /// The limits of every run the project makes.
+    pub fn set_budget(&mut self, budget: ov_engine::Budget) {
+        self.runner.budget = budget;
     }
 
     fn check_revision(&self, expected: u64) -> Result<()> {
@@ -1163,7 +1205,10 @@ fn errors_by_view(f: &Fit) -> BTreeMap<&str, (f64, f64)> {
 }
 
 fn relative(folder: &Path, file: &Path) -> PathBuf {
-    let absolute = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_owned());
+    let absolute = |p: &Path| {
+        let p = std::path::absolute(p).unwrap_or_else(|_| p.to_owned());
+        PathBuf::from(shown(&p))
+    };
     let (folder, file) = (absolute(folder), absolute(file));
     file.strip_prefix(&folder)
         .map(Path::to_owned)

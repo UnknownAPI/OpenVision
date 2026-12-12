@@ -69,7 +69,8 @@ empty environment (the tests do).
 ## Tools
 
 The server lists only the tools its profile allows. Every tool carries
-`readOnlyHint`, `destructiveHint` (true for `save_workflow` only) and
+`readOnlyHint`, `destructiveHint` (true for `save_workflow`,
+`calibration_save` and `set_calibration_status`) and
 `openWorldHint` false.
 
 | Tool | Needs | What it does |
@@ -99,6 +100,18 @@ The server lists only the tools its profile allows. Every tool carries
 | `image_calibration` | read | Whether an image carries a valid calibration (identity, version, metres per frame unit), how its pixels map into its frame, which measurements can be physical, the length units. |
 | `sample_values` | read | The exact values of one pixel of an image of the last run (one per channel, null for no value): a raster overlay's mask, class or field value at a point, read through the handle of its values without transferring the raster. |
 | `measure_image` | read | Measures a segment, circle, rectangle or polygon given in pixel coordinates: pixel values always, physical values where the calibration and mapping make them exact, `limitation` otherwise. Exploratory: changes nothing. |
+| `calibration_methods` | read | The nodes that describe a target, find it, compute a calibration and judge one, extensions' included; with `node` one of them with all its settings ([calibration.md](calibration.md)). |
+| `calibration_open`, `calibration_close` | read | A calibration project (`c1`, …) from an observation file, or a new one. Every file it names must lie under a root. |
+| `calibration_state` | read | Target, methods, views with status and errors, the last calibration with residuals, validation and warnings; one view in full; the plots. |
+| `calibration_image` | read | A PNG preview of a view, undistorted or rectified if asked. |
+| `measure_calibrated` | read | A measurement between image positions on a calibrated plane, with its uncertainty and, with limits, `pass`, `fail` or `indeterminate`. Exploratory. |
+| `transform_points` | read | Positions through a calibration, each with its result or why it has none. |
+| `compare_calibrations` | read | What differs between two calibrations, and by how much over the region both hold in. |
+| `calibration_edit` | edit | Studio commands as one change or none, with `expected_revision`, `dry_run`, undo and redo. |
+| `calibration_run` | run | Adds images and looks for the target, looks again, or estimates and validates; cancellable. |
+| `check_calibration` | run | Whether a calibration may be used: status, an image that belongs to it or not, validation with the views of a project. |
+| `calibration_save` | write | The project, its target or its calibration as files under a root. |
+| `set_calibration_status` | write | Approves, invalidates or marks a calibration file, with a note. |
 | `ext__…` | read | Tools contributed by extensions ([agent-tools.md](agent-tools.md)). |
 | `new_workflow` | edit | Opens an empty document (to be edited; nothing is written). |
 | `edit_workflow` | edit | Applies or dry-runs a patch: a list of edit commands, atomic. |

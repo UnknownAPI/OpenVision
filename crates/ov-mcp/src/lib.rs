@@ -7,6 +7,7 @@
 //! `ov-session` and `ov-engine`: it neither validates nor executes
 //! workflows itself.
 
+mod calibration;
 pub mod config;
 pub mod error;
 pub mod png;

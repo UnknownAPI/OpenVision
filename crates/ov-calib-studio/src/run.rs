@@ -12,8 +12,8 @@ use ov_core::{
     Registry, ResourceError, Type, Value, core_types,
 };
 use ov_engine::{
-    Binding, Executor, NodeInstance, NodeKind, OutputSource, RunOptions, RunStatus, Validity,
-    Workflow, WorkflowInput, WorkflowOutput, compile,
+    Binding, Budget, Executor, NodeInstance, NodeKind, OutputSource, RunOptions, RunStatus,
+    Validity, Workflow, WorkflowInput, WorkflowOutput, compile,
 };
 use serde::Serialize;
 
@@ -87,6 +87,8 @@ pub struct Runner {
     registry: Arc<Registry>,
     /// What relative paths start from.
     pub base: PathBuf,
+    /// The limits of every run.
+    pub budget: Budget,
 }
 
 const THE_NODE: &str = "node";
@@ -96,6 +98,7 @@ impl Runner {
         Self {
             registry,
             base: base.to_owned(),
+            budget: Budget::default(),
         }
     }
 
@@ -252,6 +255,7 @@ impl Runner {
             &RunOptions {
                 base_dir: self.base.clone(),
                 cancel: cancel.clone(),
+                budget: self.budget.clone(),
                 ..RunOptions::default()
             },
         );
