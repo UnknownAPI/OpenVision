@@ -278,7 +278,6 @@ async function part1(page) {
   v = await viewer.settled('the readout', `v.sample?.x === 37 && v.sample?.y === 51 && v.sample.values !== null`);
   check(v.sample.values[0] === value(37, 51), 'the pointer still names the pixel under it');
   await shot('82-maximised');
-  await tap(there);
   await key('Escape', 'Escape', 27);
   await viewer.settled('the panel again', `v.area.width === ${panel}`);
   check(true, 'Escape brings the rest of the window back');

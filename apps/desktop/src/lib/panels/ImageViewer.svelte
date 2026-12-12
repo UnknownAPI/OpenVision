@@ -1457,7 +1457,6 @@
       pendingMove = null;
       editError = null;
     } else if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey) model.viewerMaximised = !model.viewerMaximised;
-    else if (event.key === 'Escape' && model.viewerMaximised) model.viewerMaximised = false;
     else return;
     event.preventDefault();
   }

@@ -35,6 +35,12 @@
   function keydown(event: KeyboardEvent) {
     // The studio has its own shortcuts; none may change the graph behind it.
     if (model.studio.open || model.data.open) return;
+    // Wherever the focus is; the viewer takes its own Escapes first.
+    if (event.key === 'Escape' && model.viewerMaximised && !event.defaultPrevented) {
+      event.preventDefault();
+      model.viewerMaximised = false;
+      return;
+    }
     if (event.key === 'F5') {
       event.preventDefault();
       // Ctrl+F5 debugs; with Shift it pauses before the first node.

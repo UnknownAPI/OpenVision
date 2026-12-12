@@ -3,14 +3,14 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-12 (M7 accepted and merged; M8 in progress on `claude/m8-dataset-annotation-validation`).
+Last updated: 2026-12-12 (M8 implemented on `claude/m8-dataset-annotation-validation`, waiting for the owner's acceptance).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
 | `main` | Milestones 1–7 and the real-world showcase | `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m8-dataset-annotation-validation` | Milestone 8, in progress | from `main`; draft PR; not to be merged without the owner's approval |
+| `claude/m8-dataset-annotation-validation` | Milestone 8, implemented | from `main`; draft PR #9; not to be merged without the owner's approval |
 | `claude/m7-baseline` | merged work (PR #8) | still on the remote; deleting it needs the owner's approval |
 | `claude/m6.5-deep-learning-inference`, `claude/real-world-industrial-showcase` | merged work (PR #6, PR #7) | still on the remote; deleting them needs the owner's approval |
 | `claude/m6-classical-vision` | merged work (PR #5) | still on the remote; deleting it needs the owner's approval |
@@ -157,8 +157,35 @@ Last updated: 2026-12-12 (M7 accepted and merged; M8 in progress on `claude/m8-d
 
 ## Next task
 
-**Milestone 8** ([specification](specifications/m8-dataset-annotation-validation.md),
-criteria in the roadmap), increments A to P in that order.
+**Acceptance of Milestone 8** by the owner:
+[m8-acceptance-review.md](m8-acceptance-review.md), criteria in the roadmap.
+M8.5 (training) starts only with a separate go-ahead.
+
+Waiting for the owner:
+
+- Criterion 71: download MobileSAM (two files, 45 MB) or defer it.
+- Merging PR #9.
+
+What M8 added, and where to read on:
+
+- **Contract** `ov_core::data` (SDK): samples, annotations, schemas, and what an
+  extension adds (formats, checks, analyses, metrics, transformations,
+  reports, stores). The example extension uses it.
+- **`crates/ov-data`**: storage, versions, import and export, partitions,
+  quality, proposals by workflows, training data (ADR 0066, 0067,
+  dataset-studio.md).
+- **`crates/ov-metrics`**: metrics and statistics as pure functions, checked
+  against published results.
+- **`crates/ov-eval`**: studies, gates, measurement system analysis, reports
+  (ADR 0068, evaluation.md). `service` is the one table of operations behind
+  `ov data`, `ov eval`, the MCP tools `data_*` and the desktop.
+- **Desktop**: `src/lib/data`, scenario `e2e/dataset-studio.mjs` (CI only).
+- **Examples**: `examples/dataset-validation`, on real pictures that are
+  fetched, not committed.
+
+For M8.5: `ov_data::training` already writes training data with its contract
+(classes, partitions, checksums, what was left out) and never the locked test
+partition.
 
 What M7 added, and where to read on:
 
@@ -179,8 +206,6 @@ Open:
 - No independently measured physical part: physical accuracy is not shown.
   Criteria 93 and 94 are deferred with approval to M12 at the latest
   (physical-validation-protocol.md).
-- The showcase plans such a part (`docs/m7-baseline.md`); its session was told
-  what exists.
 - No UI test was run locally after 2026-12-12: the owner asked for none for
   now. CI still runs every scenario on each push. The last local `pnpm e2e`
   was stopped in `hidpi.mjs` ("timed out waiting for the readout", after 67
