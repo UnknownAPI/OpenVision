@@ -4,6 +4,25 @@
   "name": "Calibration of a real camera",
   "description": "Demonstration C. Finds the checkerboard in photographs, estimates the camera from ten of them and judges it with three others. Then a test that knows nothing of the estimation: the corners of one row of the board lie on a straight line, so in a photograph that took no part they must do so once the lens is corrected. The photographs come from OpenCV's samples (opencv-left/README.md). Nothing here is a traceable length.",
   "inputs": {
+    "checks": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "core.string"
+        ]
+      },
+      "description": "Photographs kept apart.",
+      "default": [
+        "opencv-left/left12.jpg",
+        "opencv-left/left13.jpg",
+        "opencv-left/left14.jpg"
+      ]
+    },
+    "model": {
+      "type": "calib.camera_model",
+      "description": "Lens model.",
+      "default": "radial_tangential"
+    },
     "pictures": {
       "type": {
         "type": "core.list",
@@ -25,29 +44,10 @@
         "opencv-left/left11.jpg"
       ]
     },
-    "checks": {
-      "type": {
-        "type": "core.list",
-        "args": [
-          "core.string"
-        ]
-      },
-      "description": "Photographs kept apart.",
-      "default": [
-        "opencv-left/left12.jpg",
-        "opencv-left/left13.jpg",
-        "opencv-left/left14.jpg"
-      ]
-    },
     "show": {
       "type": "core.string",
       "description": "The photograph that is corrected and whose outer row is tested; one of those kept apart.",
       "default": "opencv-left/left12.jpg"
-    },
-    "model": {
-      "type": "calib.camera_model",
-      "description": "Lens model.",
-      "default": "radial_tangential"
     }
   },
   "outputs": {
@@ -59,13 +59,30 @@
         "port": "accepted"
       }
     },
-    "fit_rms": {
+    "bend_after": {
       "type": "core.float",
-      "description": "Residual of the photographs used.",
+      "description": "The same after correction.",
       "unit": "px",
       "source": {
-        "node": "estimate",
-        "port": "rms"
+        "node": "bend_after",
+        "port": "result"
+      }
+    },
+    "bend_before": {
+      "type": "core.float",
+      "description": "How far the corners of the outer row lie from one line in the photograph (RMS).",
+      "unit": "px",
+      "source": {
+        "node": "bend_before",
+        "port": "result"
+      }
+    },
+    "calibration": {
+      "type": "calib.calibration",
+      "description": "With its validation.",
+      "source": {
+        "node": "judge",
+        "port": "calibration"
       }
     },
     "check_rms": {
@@ -74,6 +91,49 @@
       "unit": "px",
       "source": {
         "node": "judge",
+        "port": "rms"
+      }
+    },
+    "corrected": {
+      "type": "core.image",
+      "description": "The photograph without the distortion of the lens.",
+      "source": {
+        "node": "corrected",
+        "port": "image"
+      }
+    },
+    "coverage": {
+      "type": "calib.coverage",
+      "description": "Where in the picture the board was seen.",
+      "source": {
+        "node": "estimate",
+        "port": "coverage"
+      }
+    },
+    "cx": {
+      "type": "core.float",
+      "description": "Principal point, x.",
+      "unit": "px",
+      "source": {
+        "node": "cx",
+        "port": "result"
+      }
+    },
+    "cy": {
+      "type": "core.float",
+      "description": "Principal point, y.",
+      "unit": "px",
+      "source": {
+        "node": "cy",
+        "port": "result"
+      }
+    },
+    "fit_rms": {
+      "type": "core.float",
+      "description": "Residual of the photographs used.",
+      "unit": "px",
+      "source": {
+        "node": "estimate",
         "port": "rms"
       }
     },
@@ -95,64 +155,12 @@
         "port": "result"
       }
     },
-    "cx": {
-      "type": "core.float",
-      "description": "Principal point, x.",
-      "unit": "px",
-      "source": {
-        "node": "cx",
-        "port": "result"
-      }
-    },
-    "cy": {
-      "type": "core.float",
-      "description": "Principal point, y.",
-      "unit": "px",
-      "source": {
-        "node": "cy",
-        "port": "result"
-      }
-    },
-    "bend_before": {
-      "type": "core.float",
-      "description": "How far the corners of the outer row lie from one line in the photograph (RMS).",
-      "unit": "px",
-      "source": {
-        "node": "bend_before",
-        "port": "result"
-      }
-    },
-    "bend_after": {
-      "type": "core.float",
-      "description": "The same after correction.",
-      "unit": "px",
-      "source": {
-        "node": "bend_after",
-        "port": "result"
-      }
-    },
-    "corrected": {
-      "type": "core.image",
-      "description": "The photograph without the distortion of the lens.",
-      "source": {
-        "node": "corrected",
-        "port": "image"
-      }
-    },
     "residuals": {
       "type": "calib.residual_set",
       "description": "Every position, observed and predicted.",
       "source": {
         "node": "estimate",
         "port": "residuals"
-      }
-    },
-    "coverage": {
-      "type": "calib.coverage",
-      "description": "Where in the picture the board was seen.",
-      "source": {
-        "node": "estimate",
-        "port": "coverage"
       }
     },
     "warnings": {
@@ -167,25 +175,17 @@
         "node": "estimate",
         "port": "warnings"
       }
-    },
-    "calibration": {
-      "type": "calib.calibration",
-      "description": "With its validation.",
-      "source": {
-        "node": "judge",
-        "port": "calibration"
-      }
     }
   },
   "subgraphs": {
     "find": {
       "name": "Find the Board",
       "inputs": {
-        "path": {
-          "type": "core.string"
-        },
         "board": {
           "type": "calib.target"
+        },
+        "path": {
+          "type": "core.string"
         }
       },
       "outputs": {
@@ -198,27 +198,6 @@
         }
       },
       "nodes": {
-        "image": {
-          "type": "std.image.load",
-          "type_version": 1,
-          "inputs": {
-            "path": {
-              "input": "path"
-            }
-          }
-        },
-        "gray": {
-          "type": "std.image.to_gray8",
-          "type_version": 1,
-          "inputs": {
-            "image": {
-              "connection": {
-                "node": "image",
-                "port": "image"
-              }
-            }
-          }
-        },
         "find": {
           "type": "calib.target.detect",
           "type_version": 1,
@@ -236,20 +215,59 @@
               "input": "path"
             }
           }
+        },
+        "gray": {
+          "type": "std.image.to_gray8",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "image",
+                "port": "image"
+              }
+            }
+          }
+        },
+        "image": {
+          "type": "std.image.load",
+          "type_version": 1,
+          "inputs": {
+            "path": {
+              "input": "path"
+            }
+          }
         }
       }
     }
   },
   "nodes": {
+    "bend_after": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$line_after.rms ?? 0.0"
+        }
+      }
+    },
+    "bend_before": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$line_before.rms ?? 0.0"
+        }
+      }
+    },
     "board": {
       "type": "calib.target.grid",
       "type_version": 1,
       "inputs": {
-        "id": {
-          "const": "opencv-chessboard"
-        },
         "columns": {
           "const": 9
+        },
+        "id": {
+          "const": "opencv-chessboard"
         },
         "rows": {
           "const": 6
@@ -262,93 +280,51 @@
         }
       }
     },
-    "found": {
-      "for_each": {
-        "body": "find",
-        "item": "path",
-        "max_iterations": 64
-      },
-      "inputs": {
-        "items": {
-          "input": "pictures"
-        },
-        "board": {
-          "connection": {
-            "node": "board",
-            "port": "target"
-          }
-        }
-      }
-    },
-    "found_checks": {
-      "for_each": {
-        "body": "find",
-        "item": "path",
-        "max_iterations": 64
-      },
-      "inputs": {
-        "items": {
-          "input": "checks"
-        },
-        "board": {
-          "connection": {
-            "node": "board",
-            "port": "target"
-          }
-        }
-      }
-    },
-    "estimate": {
-      "type": "calib.camera.estimate",
+    "corrected": {
+      "type": "std.image.warp",
       "type_version": 1,
       "inputs": {
-        "views": {
+        "height": {
           "connection": {
-            "node": "found",
-            "port": "observation"
+            "node": "view",
+            "port": "height"
           }
         },
-        "model": {
-          "input": "model"
-        }
-      }
-    },
-    "judge": {
-      "type": "calib.calibration.validate",
-      "type_version": 1,
-      "inputs": {
-        "calibration": {
+        "image": {
           "connection": {
-            "node": "estimate",
-            "port": "calibration"
+            "node": "photograph",
+            "port": "image"
           }
         },
-        "views": {
+        "mapping": {
           "connection": {
-            "node": "found_checks",
-            "port": "observation"
+            "node": "view",
+            "port": "mapping"
           }
         },
-        "placement": {
-          "const": "moved"
-        }
-      }
-    },
-    "fx": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$estimate.camera.fx"
-        }
-      }
-    },
-    "fy": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$estimate.camera.fy"
+        "origin_x": {
+          "connection": {
+            "node": "view",
+            "port": "origin_x"
+          }
+        },
+        "origin_y": {
+          "connection": {
+            "node": "view",
+            "port": "origin_y"
+          }
+        },
+        "step": {
+          "connection": {
+            "node": "view",
+            "port": "step"
+          }
+        },
+        "width": {
+          "connection": {
+            "node": "view",
+            "port": "width"
+          }
         }
       }
     },
@@ -370,6 +346,135 @@
         }
       }
     },
+    "estimate": {
+      "type": "calib.camera.estimate",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "input": "model"
+        },
+        "views": {
+          "connection": {
+            "node": "found",
+            "port": "observation"
+          }
+        }
+      }
+    },
+    "found": {
+      "for_each": {
+        "body": "find",
+        "item": "path",
+        "max_iterations": 64
+      },
+      "inputs": {
+        "board": {
+          "connection": {
+            "node": "board",
+            "port": "target"
+          }
+        },
+        "items": {
+          "input": "pictures"
+        }
+      }
+    },
+    "found_checks": {
+      "for_each": {
+        "body": "find",
+        "item": "path",
+        "max_iterations": 64
+      },
+      "inputs": {
+        "board": {
+          "connection": {
+            "node": "board",
+            "port": "target"
+          }
+        },
+        "items": {
+          "input": "checks"
+        }
+      }
+    },
+    "fx": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$estimate.camera.fx"
+        }
+      }
+    },
+    "fy": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "$estimate.camera.fy"
+        }
+      }
+    },
+    "judge": {
+      "type": "calib.calibration.validate",
+      "type_version": 1,
+      "inputs": {
+        "calibration": {
+          "connection": {
+            "node": "estimate",
+            "port": "calibration"
+          }
+        },
+        "placement": {
+          "const": "moved"
+        },
+        "views": {
+          "connection": {
+            "node": "found_checks",
+            "port": "observation"
+          }
+        }
+      }
+    },
+    "line_after": {
+      "type": "std.fit.line",
+      "type_version": 1,
+      "inputs": {
+        "method": {
+          "const": "least_squares"
+        },
+        "points": {
+          "connection": {
+            "node": "straight_row",
+            "port": "points"
+          }
+        }
+      }
+    },
+    "line_before": {
+      "type": "std.fit.line",
+      "type_version": 1,
+      "inputs": {
+        "method": {
+          "const": "least_squares"
+        },
+        "points": {
+          "connection": {
+            "node": "outer_row",
+            "port": "result"
+          }
+        }
+      }
+    },
+    "outer_row": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "[$row.observation.image_points[0], $row.observation.image_points[1], $row.observation.image_points[2], $row.observation.image_points[3], $row.observation.image_points[4], $row.observation.image_points[5], $row.observation.image_points[6], $row.observation.image_points[7], $row.observation.image_points[8]]"
+        }
+      }
+    },
     "photograph": {
       "type": "std.image.load",
       "type_version": 1,
@@ -382,23 +487,35 @@
     "row": {
       "call": "find",
       "inputs": {
-        "path": {
-          "input": "show"
-        },
         "board": {
           "connection": {
             "node": "board",
             "port": "target"
           }
+        },
+        "path": {
+          "input": "show"
         }
       }
     },
-    "outer_row": {
-      "type": "std.value.identity",
+    "straight_row": {
+      "type": "std.mapping.map_points",
       "type_version": 1,
       "inputs": {
-        "value": {
-          "expression": "[$row.observation.image_points[0], $row.observation.image_points[1], $row.observation.image_points[2], $row.observation.image_points[3], $row.observation.image_points[4], $row.observation.image_points[5], $row.observation.image_points[6], $row.observation.image_points[7], $row.observation.image_points[8]]"
+        "extrapolate": {
+          "const": true
+        },
+        "mapping": {
+          "connection": {
+            "node": "view",
+            "port": "mapping"
+          }
+        },
+        "points": {
+          "connection": {
+            "node": "outer_row",
+            "port": "result"
+          }
         }
       }
     },
@@ -413,123 +530,29 @@
           }
         }
       }
+    }
+  },
+  "requires": {
+    "openvision.calibration": {
+      "version": "0.1.0",
+      "node_types": [
+        "calib.calibration.validate",
+        "calib.camera.estimate",
+        "calib.target.detect",
+        "calib.target.grid",
+        "calib.view.undistorted"
+      ]
     },
-    "straight_row": {
-      "type": "std.mapping.map_points",
-      "type_version": 1,
-      "inputs": {
-        "mapping": {
-          "connection": {
-            "node": "view",
-            "port": "mapping"
-          }
-        },
-        "points": {
-          "connection": {
-            "node": "outer_row",
-            "port": "result"
-          }
-        },
-        "extrapolate": {
-          "const": true
-        }
-      }
-    },
-    "line_before": {
-      "type": "std.fit.line",
-      "type_version": 1,
-      "inputs": {
-        "points": {
-          "connection": {
-            "node": "outer_row",
-            "port": "result"
-          }
-        },
-        "method": {
-          "const": "least_squares"
-        }
-      }
-    },
-    "line_after": {
-      "type": "std.fit.line",
-      "type_version": 1,
-      "inputs": {
-        "points": {
-          "connection": {
-            "node": "straight_row",
-            "port": "points"
-          }
-        },
-        "method": {
-          "const": "least_squares"
-        }
-      }
-    },
-    "bend_before": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$line_before.rms ?? 0.0"
-        }
-      }
-    },
-    "bend_after": {
-      "type": "std.value.identity",
-      "type_version": 1,
-      "inputs": {
-        "value": {
-          "expression": "$line_after.rms ?? 0.0"
-        }
-      }
-    },
-    "corrected": {
-      "type": "std.image.warp",
-      "type_version": 1,
-      "inputs": {
-        "image": {
-          "connection": {
-            "node": "photograph",
-            "port": "image"
-          }
-        },
-        "mapping": {
-          "connection": {
-            "node": "view",
-            "port": "mapping"
-          }
-        },
-        "width": {
-          "connection": {
-            "node": "view",
-            "port": "width"
-          }
-        },
-        "height": {
-          "connection": {
-            "node": "view",
-            "port": "height"
-          }
-        },
-        "origin_x": {
-          "connection": {
-            "node": "view",
-            "port": "origin_x"
-          }
-        },
-        "origin_y": {
-          "connection": {
-            "node": "view",
-            "port": "origin_y"
-          }
-        },
-        "step": {
-          "connection": {
-            "node": "view",
-            "port": "step"
-          }
-        }
-      }
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.fit.line",
+        "std.image.load",
+        "std.image.to_gray8",
+        "std.image.warp",
+        "std.mapping.map_points",
+        "std.value.identity"
+      ]
     }
   }
 }

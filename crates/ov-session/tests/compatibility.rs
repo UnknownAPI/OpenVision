@@ -1,5 +1,5 @@
-//! Workflows written before Milestone 5 still open, validate and save
-//! unchanged: the example workflows and their layouts are the reference.
+//! The example workflows, the first written before Milestone 5, still open,
+//! validate and save unchanged: they and their layouts are the reference.
 //! One that needs OpenCV is checked too in a build without it.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -111,10 +111,13 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
         checked,
         [
             "ai_localized_measurement.ovflow.json",
+            "camera.ovflow.json",
             "classify_brightness.ovflow.json",
             "compare_precision.ovflow.json",
             "component_inspection.ovflow.json",
             "decide_by_margin.ovflow.json",
+            "decisions.ovflow.json",
+            "defect_area.ovflow.json",
             "detect_parts.ovflow.json",
             "dimensional_inspection.ovflow.json",
             "edge_localization.ovflow.json",
@@ -134,9 +137,13 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "onnx_inference.ovflow.json",
             "opencv_edges.ovflow.json",
             "part_check.ovflow.json",
+            "part_inspection.ovflow.json",
+            "planar.ovflow.json",
             "precision_measurement.ovflow.json",
             "raster_overlays.ovflow.json",
+            "real_camera.ovflow.json",
             "reference_inference.ovflow.json",
+            "refusal.ovflow.json",
             "segment_and_measure.ovflow.json",
             "segment_parts.ovflow.json",
             "tensor_preprocessing.ovflow.json",
