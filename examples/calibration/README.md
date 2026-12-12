@@ -1,6 +1,6 @@
 # Calibration and physical measurement
 
-Seven workflows, from a mapping known on paper to a part judged in
+Eight workflows, from a mapping known on paper to a part judged in
 millimetres. Each has a test suite.
 
 ```sh
@@ -23,6 +23,7 @@ traceable measurement.
 | E | `defect_area` | a model marks a stain, calipers refine it, the limit is in mm² (needs `--features onnx`) | `bench.truth.json` |
 | F | `refusal` | nine reasons not to measure, and how each is told apart from a bad part | — |
 | G | `decisions` | four decision rules near and far from the limits | on paper: u = 0.05 · s · √2 mm |
+| H | `thick_part` | a part 8 mm thick, measured on its top with the plane of the table below it; roundness, place, parallelism | `truth.json` of `--scene thick` |
 
 ## What was measured
 
@@ -41,6 +42,9 @@ Windows 11, debug build, 2026-12-12.
 | D: pitch, width, slot | 34.928, 56.000, 4.000 mm | 34.928, 56, 4 mm |
 | E: stain, on the grid of the model | 19.9 mm², u = 3.0 mm² | 19.63 mm² |
 | E: stain, refined boundary | 19.59 mm² | 19.63 mm² |
+| H: hole, width, off its place | 9.996, 36.005, 0.001 mm | 10, 36, 0 mm |
+| H: hole, width measured on the plane of the table | 10.590, 38.098 mm | 10, 36 mm |
+| H: roundness of the hole / what noise alone gives | 0.0106 / 0.0100 mm | 0 |
 
 In B the residual is fifteen times smaller than the error of a projection at
 a pose that was given. Both are right: a small error of the principal point
@@ -61,6 +65,7 @@ that one.
 | `bench_altered.ovcalib.json` | one number changed by hand: its checksum no longer fits |
 | `bench_singular.ovcalib.json` | a matrix without an inverse |
 | `bench_invalidated.ovcalib.json` | `ov calibration status … invalidated` |
+| `thick_part.png`, `table.ovcalib.json` | the picture of `ov calibration simulate --scene thick`; the plane of its `table.png`, fitted with the camera of its `view_*.png` |
 | `camera_only.ovcalib.json` | the camera of C: no measurement plane |
 
 ```sh

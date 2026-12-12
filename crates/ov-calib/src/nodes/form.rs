@@ -6,7 +6,7 @@
 use ov_core::{ExecContext, MappingValue, NodeDefinition, NodeError, Registrar};
 
 use super::geometry::{Line, Transform};
-use super::metrology::{LENGTHS, LINES, POINTS, Settings, common, deliver, ends, outputs, span};
+use super::metrology::{LENGTHS, POINTS, Settings, common, deliver, ends, outputs, span};
 use super::{NONE, Ports, add, get, node, put, refuse};
 use crate::measure::{self, Functional, Inputs, LengthResult, Measured, Refusal};
 use crate::record::{At, Length, Points, literal_list};
@@ -128,7 +128,7 @@ fn directions(r: &mut Registrar) {
         "How far an edge is from parallel to a datum edge: the width of the strip along the \
          datum that holds all of it.",
     ));
-    add(r, with_noise(common(d, "parallelism", LINES)), |ctx| {
+    add(r, with_noise(common(d, "parallelism", POINTS)), |ctx| {
         along(ctx, "range along the datum", false)
     });
     let d = datum(edge(
@@ -137,9 +137,11 @@ fn directions(r: &mut Registrar) {
         "How far an edge is from square to a datum edge: the width of the strip square to the \
          datum that holds all of it.",
     ));
-    add(r, with_noise(common(d, "perpendicularity", LINES)), |ctx| {
-        along(ctx, "range square to the datum", true)
-    });
+    add(
+        r,
+        with_noise(common(d, "perpendicularity", POINTS)),
+        |ctx| along(ctx, "range square to the datum", true),
+    );
 }
 
 fn along(ctx: &mut ExecContext<'_>, method: &str, across: bool) -> Result<(), NodeError> {

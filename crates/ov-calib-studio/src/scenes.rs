@@ -24,7 +24,13 @@ pub enum SceneSet {
     Plane,
     /// Ten views of a target by a lens with distortion, and three more.
     Camera,
+    /// The same, then the target on a table and a part `THICKNESS` high in its
+    /// place: its top is nearer to the camera than the target was.
+    Thick,
 }
+
+/// How thick the part of [`SceneSet::Thick`] is, in millimetres.
+pub const THICKNESS: f64 = 8.0;
 
 /// A hole of the simulated part.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -102,6 +108,9 @@ pub struct Scene {
     /// From the target (or the plane) to the camera.
     pub rotation: [f64; 9],
     pub translation: [f64; 3],
+    /// How far above the plane of the target what is seen lies, in
+    /// millimetres; in the translation already.
+    pub height: f64,
     pub plate: Option<Plate>,
 }
 
@@ -149,6 +158,13 @@ fn moved(pose: &Pose3d, by: [f64; 2], turn: f64) -> Pose3d {
     let r = pose.r() * rotation([0.0, 0.0, turn]);
     let t = pose.r() * Vector3::new(by[0], by[1], 0.0) + pose.t();
     Pose3d::new("target", "camera", &r, &t, Length::mm(1.0))
+}
+
+/// The plane of `pose`, whose z axis leads away from the camera, `height`
+/// nearer to it.
+fn raised(pose: &Pose3d, height: f64) -> Pose3d {
+    let t = pose.r() * Vector3::new(0.0, 0.0, -height) + pose.t();
+    Pose3d::new("target", "camera", &pose.r(), &t, Length::mm(1.0))
 }
 
 /// Writes the pictures, the target file and `truth.json` into a folder.
@@ -207,7 +223,7 @@ pub fn write_scenes(
                 ],
             )
         }
-        SceneSet::Camera => {
+        SceneSet::Camera | SceneSet::Thick => {
             let f = 1.125 * w;
             let camera = Camera::pinhole(size, f, 1.005 * f, 0.5125 * w, 0.49 * h)
                 .with_distortion(CameraModel::Brown, &[-0.18, 0.05, 0.001, -0.0005, 0.0]);
@@ -226,7 +242,7 @@ pub fn write_scenes(
                 ([-0.3, 0.2, 0.2], [-10.0, 6.0]),
                 ([0.15, 0.4, 2.9], [6.0, -6.0]),
             ];
-            let views = turns
+            let mut views: Vec<_> = turns
                 .into_iter()
                 .enumerate()
                 .map(|(i, (turn, shift))| {
@@ -239,6 +255,17 @@ pub fn write_scenes(
                     (name, check, pose(turn, shift, 150.0), None)
                 })
                 .collect();
+            if set == SceneSet::Thick {
+                let table = pose([0.3, 0.1, 0.05], [0.0, 0.0], 150.0);
+                let top = raised(&table, THICKNESS);
+                views.push(("table.png".to_owned(), false, table, None));
+                views.push((
+                    "thick_part.png".to_owned(),
+                    false,
+                    top,
+                    Some(Plate::nominal()),
+                ));
+            }
             (camera, views)
         }
     };
@@ -278,6 +305,11 @@ pub fn write_scenes(
             validation,
             rotation: std::array::from_fn(|k| r[(k / 3, k % 3)]),
             translation: [t[0], t[1], t[2]],
+            height: if set == SceneSet::Thick && plate.is_some() {
+                THICKNESS
+            } else {
+                0.0
+            },
             plate,
         });
     }

@@ -280,7 +280,7 @@ fn a_camera_is_calibrated_and_compared() {
     let (code, v) = up("p.ovcalib.json", "top.ovcalib.json", "8 mm");
     assert_eq!(
         (code, v["reference"].as_str()),
-        (0, Some("plane+8mm@1")),
+        (0, Some("plane.up_8mm@1")),
         "{v:#}"
     );
     let ends = [[10.0, 8.0], [40.0, 8.0]].map(|p| above(&truth, 1, p, 8.0));

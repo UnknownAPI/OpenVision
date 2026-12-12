@@ -362,21 +362,25 @@ fn lengths(r: &mut Registrar) {
     });
 }
 
-pub(super) const LINES: &str = "The standard deviation in pixels of where each line runs at the two ends of \
-                     its Edge Length, and of a point's coordinates. A line fitted to many points \
-                     is better known than one of them. None: unknown.";
+pub(super) const LINES: &str = "The standard deviation in pixels of where each line runs towards either end of its Edge \
+                     Length, and of a point's coordinates. For a line fitted to n positions about \
+                     1.4 · RMS / √n. None: unknown.";
 
 pub(super) fn span(d: NodeDefinition) -> NodeDefinition {
     d.takes_or::<f64>(
         "span",
         "Edge Length",
         "How long the edge is that each line was fitted to, in pixels, centred at the line's \
-         point. Only the uncertainty depends on it, and on a distorting lens the value.",
+         point. The uncertainty depends on it and, where the lens bends edges, the value.",
         100.0,
     )
 }
 
-/// Two positions a line runs through.
+/// Two positions on the edge a line was fitted to. A lens bends a straight
+/// edge into nearly a parabola, and the line fitted to it meets that at
+/// 1/√3 of its half length on either side: there, and not at its ends, the
+/// line is where the edge is. How well the line is known at these two
+/// places is also independent, as everything here assumes.
 pub(super) fn ends(l: &Line, span: f64) -> Result<[[f64; 2]; 2], NodeError> {
     let n = l.direction.x.hypot(l.direction.y);
     if !(n > 0.0 && n.is_finite() && span > 0.0 && span.is_finite()) {
@@ -386,8 +390,8 @@ pub(super) fn ends(l: &Line, span: f64) -> Result<[[f64; 2]; 2], NodeError> {
         ));
     }
     let (dx, dy) = (
-        l.direction.x / n * span / 2.0,
-        l.direction.y / n * span / 2.0,
+        l.direction.x / n * span / 12f64.sqrt(),
+        l.direction.y / n * span / 12f64.sqrt(),
     );
     Ok([
         [l.origin.x - dx, l.origin.y - dy],

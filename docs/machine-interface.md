@@ -89,6 +89,7 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov calibration correct <calibration> <image> --to <file> --json` | `openvision.calibration-image` |
 | `ov calibration compare <first> <second> --json` | `openvision.calibration-comparison`; exit 1 if further apart than `--max` |
 | `ov calibration status <calibration> <status> --note <why> --json` | `openvision.calibration-status` |
+| `ov calibration at-height <calibration> --height "5 mm" --uncertainty "0.05 mm" --to <file> --json` | `openvision.calibration-height` |
 | `ov calibration simulate --to <folder> --json` | `openvision.calibration-scenes` |
 | `ov calibration workflow <project> --to <file> --json` | `openvision.calibration-workflow` |
 | `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |

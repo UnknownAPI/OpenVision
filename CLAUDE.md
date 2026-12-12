@@ -36,6 +36,7 @@ cargo run -p ov-cli -- test examples/calibration/real_camera.ovtest.json
 cargo run -p ov-cli -- test examples/calibration/part_inspection.ovtest.json
 cargo run -p ov-cli -- test examples/calibration/refusal.ovtest.json
 cargo run -p ov-cli -- test examples/calibration/decisions.ovtest.json
+cargo run -p ov-cli -- test examples/calibration/thick_part.ovtest.json
 ```
 
 All of them must pass before a change is reported as done. Never report a

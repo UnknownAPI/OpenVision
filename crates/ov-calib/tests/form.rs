@@ -184,6 +184,19 @@ impl Station {
         run(&self.registry, id, &all).unwrap_or_else(|e| panic!("{id}: {e}"))
     }
 
+    /// A line fitted in the image to a straight edge the lens has bent, and
+    /// the length of that edge there.
+    fn fitted(&self, a: [f64; 2], b: [f64; 2]) -> (Value, f64) {
+        let p: Vec<[f64; 2]> = (0..41)
+            .map(|i| [0, 1].map(|k| a[k] + (b[k] - a[k]) * f64::from(i) / 40.0))
+            .collect();
+        let seen = self.seen(&p, 0.0);
+        let xy = Points::from_value(&seen).unwrap().xy;
+        let length = (xy[40][0] - xy[0][0]).hypot(xy[40][1] - xy[0][1]);
+        let o = run(&self.registry, "std.fit.line", &[("points", seen)]).unwrap();
+        (o["line"].clone(), length)
+    }
+
     /// The image of a line, short so that the lens does not bend it.
     fn line(&self, a: [f64; 2], b: [f64; 2]) -> Value {
         let p = Points::from_value(&self.seen(&[a, b], 0.0)).unwrap().xy;
@@ -306,6 +319,41 @@ fn form_deviations_are_those_of_the_part() {
 
 fn datum_points(s: &Station) -> Value {
     s.seen(&[[20.0, 20.0], [30.0, 20.0]], 0.0)
+}
+
+#[test]
+fn edges_the_lens_bends_are_measured_where_they_are() {
+    let s = Station::new(0.0);
+    // The long edges of a plate of 60 × 40 mm.
+    let (front, length) = s.fitted([14.0, 12.0], [74.0, 12.0]);
+    let (back, _) = s.fitted([14.0, 52.0], [74.0, 52.0]);
+    let width = |span: f64| {
+        let o = s.measure(
+            "calib.measure.width",
+            &[
+                ("first", front.clone()),
+                ("second", back.clone()),
+                ("span", Value::Float(span)),
+            ],
+        );
+        mm(&o, "value")
+    };
+    let off = (width(length) - 40.0).abs();
+    assert!(off < 0.003, "{off}");
+    // The ends of the fitted lines are beside the edges: what was measured
+    // there before is ten times further off.
+    assert!((width(length * 3f64.sqrt()) - 40.0).abs() > 10.0 * off.max(0.002));
+    let (side, length) = s.fitted([14.0, 12.0], [14.0, 52.0]);
+    let o = s.measure(
+        "calib.measure.angle",
+        &[
+            ("first", front),
+            ("second", side),
+            ("span", Value::Float(length)),
+        ],
+    );
+    let v = get::<Option<Angle>>(&o, "value").unwrap().0.to_degrees();
+    assert!((v - 90.0).abs() < 0.02, "{v}");
 }
 
 #[test]
@@ -499,7 +547,7 @@ fn a_thick_part_is_measured_on_its_top() {
         (0.03..0.07).contains(&large) && small < 0.02,
         "{large} {small}"
     );
-    assert_eq!(rough.id, format!("{}+6mm", s.calibration.id));
+    assert_eq!(rough.id, format!("{}.up_6mm", s.calibration.id));
     assert_ne!(rough.checksum, s.calibration.checksum);
     assert!(rough.status == Status::Fitted && rough.validation.is_none());
 }

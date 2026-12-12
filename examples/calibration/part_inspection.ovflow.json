@@ -300,7 +300,7 @@
           "type_version": 1,
           "inputs": {
             "value": {
-              "expression": "2.0 * ($find.rms ?? 0.0) / sqrt(max($find.inlier_count * 1.0, 1.0))"
+              "expression": "sqrt(2.0) * ($find.rms ?? 0.0) / sqrt(max($find.inlier_count * 1.0, 1.0))"
             }
           }
         }

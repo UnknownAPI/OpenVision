@@ -286,6 +286,8 @@ pub enum SceneArg {
     Plane,
     /// Many views for a camera with lens distortion.
     Camera,
+    /// The same lens over a table, and a part 8 mm thick on it.
+    Thick,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -1034,6 +1036,7 @@ fn carry_out(registry: Registry, action: CalibrationAction) -> Outcome {
             let set = match scene {
                 SceneArg::Plane => SceneSet::Plane,
                 SceneArg::Camera => SceneSet::Camera,
+                SceneArg::Thick => SceneSet::Thick,
             };
             let (truth, files) = write_scenes(&registry, &to, set, sides, noise, &cancel)?;
             if json {

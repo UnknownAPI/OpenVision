@@ -55,7 +55,7 @@ impl Calibration {
     /// the camera (negative: further away), known to `uncertainty`. The axes
     /// of the plane stay above one another.
     ///
-    /// It is a calibration of its own (`station+5mm`): nobody validated or
+    /// It is a calibration of its own (`station.up_5mm`): nobody validated or
     /// approved it at that height.
     pub fn at_height(
         &self,
@@ -133,7 +133,9 @@ impl Calibration {
                 p.unit.clone(),
             ));
         }
-        let suffix = format!("{:+}{}", height.value, height.unit);
+        // Letters, digits and `_-.` only: it names a frame.
+        let way = if height.value < 0.0 { "down" } else { "up" };
+        let suffix = format!(".{way}_{}{}", height.value.abs(), height.unit);
         c.id = format!("{}{suffix}", self.id);
         c.plane = format!("{}{suffix}", self.plane);
         c.method = format!("{}, moved by height", self.method);
@@ -281,7 +283,7 @@ mod tests {
                     "{height}: {q:?} for {p:?}"
                 );
             }
-            assert!(at.reference().starts_with("station") && at.id != c.id);
+            assert!(at.id.starts_with("station.") && at.check().is_ok());
             let moved = at.pose.unwrap().apply([3.0, 4.0, 0.0]);
             let truth = pose.apply([3.0, 4.0, -height]);
             assert!((0..3).all(|i| (moved[i] - truth[i]).abs() < 1e-9));

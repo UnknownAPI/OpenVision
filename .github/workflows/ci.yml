@@ -61,6 +61,7 @@ jobs:
           cargo run -p ov-cli -- test examples/calibration/part_inspection.ovtest.json
           cargo run -p ov-cli -- test examples/calibration/refusal.ovtest.json
           cargo run -p ov-cli -- test examples/calibration/decisions.ovtest.json
+          cargo run -p ov-cli -- test examples/calibration/thick_part.ovtest.json
       - name: Generated TypeScript bindings are up to date
         shell: bash
         run: |

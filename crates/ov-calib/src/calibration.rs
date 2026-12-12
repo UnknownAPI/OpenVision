@@ -163,6 +163,14 @@ impl Calibration {
         if self.homography.is_some() == self.plane.is_empty() {
             return Err("a homography and the name of the plane go together".into());
         }
+        for name in [&self.frame, &self.plane] {
+            let known = |c: char| c.is_ascii_alphanumeric() || "_-.".contains(c);
+            if !name.chars().all(known) || name.len() > 64 {
+                return Err(format!(
+                    "`{name}` is not a frame name: up to 64 letters, digits, `_`, `-` or `.`"
+                ));
+            }
+        }
         if self.plane == self.frame {
             return Err("the plane needs a frame name of its own".into());
         }
@@ -741,5 +749,8 @@ pub(crate) mod tests {
             values: vec![0.0; 9],
         });
         assert!(c.check().is_err(), "a zero matrix is not a calibration");
+        let mut c = sample();
+        c.plane = "the plane".into();
+        assert!(c.check().unwrap_err().contains("not a frame name"));
     }
 }

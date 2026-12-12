@@ -38,8 +38,15 @@ ordinary workflows on the ordinary engine ([ADR 0064](adr/0064-calibration-studi
 | Visible lens distortion | `calib.camera.estimate`, then the plane with that camera | focus, zoom and aperture unchanged since |
 
 A calibrated plane holds for points **in that plane**. A part 5 mm high, seen
-from 500 mm, measures about 1 % too large on the plane below it. Put the
-target at the height that is measured.
+from 500 mm, measures about 1 % too large on the plane below it, and the
+stated uncertainty does not know it. Put the target at the height that is
+measured, or say how high the part is: `calib.calibration.at_height`
+(`ov calibration at-height`) moves the plane towards the camera by a stated
+height with a stated uncertainty. It needs a plane estimated **with a
+camera**; a homography alone does not say what a height does to the picture.
+The result is a calibration of its own (`plane.up_8mm`) that nobody validated
+yet. Example H measures a part 8 mm thick: 9.996 mm for a hole of 10 mm on its
+top, 10.59 mm on the plane of the table.
 
 Camera models: pinhole; radial-tangential (k1, k2, p1, p2, k3); rational
 (eight coefficients); fisheye (four); orthographic, as an approximation for
@@ -68,8 +75,8 @@ With OpenCV in the build there are further detectors
 ## What an estimation tells
 
 - **Residuals** of every feature and every view, in pixels.
-- **Warnings**: few views, no tilt, the same place, empty parts of the image,
-  correlated parameters.
+- **Warnings**: few views, no tilt, the same place, empty parts and corners of
+  the image, blurred views, correlated parameters.
 - **Coverage** of the image by features.
 - **Covariance** of the parameters, carried into every measurement.
 - **Region** in which the calibration holds: around the observed features.
@@ -125,12 +132,31 @@ Every result is a record (`calib.length_result`, `area_result`,
 | distance, point to line, width or gap, segment, path | `calib.measure.distance`, `.point_line`, `.width`, `.segment`, `.path` |
 | diameter, centre distance, ellipse axes | `.circle`, `.centre_distance`, `.ellipse`, `.disc` |
 | rectangle sides and squareness, angle | `.rectangle`, `.angle` |
+| distances along a row of holes or pins | `.spacing` |
+| roundness, straightness, parallelism, perpendicularity | `.roundness`, `.straightness`, `.parallelism`, `.perpendicularity` |
+| deviation from a nominal position | `.position` |
 | area of a polygon, a mask, every label | `.polygon_area`, `.mask_area`, `.label_areas` |
 
 Areas sum what each pixel covers on the plane, so they hold under perspective
 and distortion. `std.blob`'s `contour_area` keeps its meaning (ADR 0061). A
 mask from a model has the resolution of the model, not of the photograph:
 example E compares such an area with one from a refined edge.
+
+**Lines and the lens.** A lens bends a straight edge, and a line fitted in the
+image then lies beside it at its middle and its ends. Nodes that take a line
+therefore read it where it crosses the edge, at 1/√3 of its half length: give
+them the length of the edge (`span`). In example H this is the difference
+between 36.005 mm and 36.15 mm for a width of 36 mm.
+
+**Form and place** are engineering indicators of one edge in one image, not an
+evaluation of tolerances after ISO 1101. Each is the width of a band that
+holds every position, so noise alone makes a perfect part look bad, and more
+so with more positions. `from_noise` says how much: the hole of example H
+has a roundness of 0.011 mm where noise alone gives 0.010 mm, so nothing is
+known of its form. Give these nodes all positions found (`points`), not the
+`inliers` of a robust fit: what such a fit leaves out may be the defect. A
+position tolerance on a drawing is a diameter, twice the distance
+`calib.measure.position` gives.
 
 Parts that move: `calib.fixture.on_plane` gives the pose of a part on the
 plane, in its unit. Regions and nominal positions then follow the part.
@@ -226,6 +252,6 @@ other images.
 - Estimating the shape of the target together with the camera is not
   supported.
 - A moved camera, a changed focus and a part at another height are not
-  detected.
+  detected; a known height can be stated.
 - The telecentric case is a scale, not a model of the lens.
 - Nothing here is a certified or accredited measurement.

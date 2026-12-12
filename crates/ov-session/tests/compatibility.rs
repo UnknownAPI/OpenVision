@@ -147,6 +147,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "segment_and_measure.ovflow.json",
             "segment_parts.ovflow.json",
             "tensor_preprocessing.ovflow.json",
+            "thick_part.ovflow.json",
             "train_anomaly.ovflow.json",
             "train_bracket.ovflow.json",
             "use_model.ovflow.json",

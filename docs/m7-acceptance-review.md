@@ -70,7 +70,8 @@ approval.
 ## Known limits
 
 - One camera, flat targets, measurements in a calibrated plane. A part above
-  or below it is measured wrong, and nothing notices.
+  or below it is measured wrong unless its height is stated, and nothing
+  notices.
 - A moved camera or a changed focus is not detected. Validate again with a
   known picture.
 - The telecentric model is a scale.
