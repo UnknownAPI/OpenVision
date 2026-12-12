@@ -2683,6 +2683,7 @@ dependencies = [
  "ov-core",
  "ov-data",
  "ov-engine",
+ "ov-ext-example",
  "ov-metrics",
  "ov-session",
  "ov-std",

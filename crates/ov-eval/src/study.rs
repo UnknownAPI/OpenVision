@@ -810,6 +810,13 @@ fn prepare(
     let (registry, header) = (dataset.registry(), snapshot.header());
     let mut warnings = Vec::new();
     for level in &definition.levels {
+        if !level.recipe.directional.is_empty() || !level.recipe.required.is_empty() {
+            return error(
+                "invalid-option",
+                "`directional` and `required` choose among training images; a study changes \
+                 every sample alike",
+            );
+        }
         for w in level.recipe.check(registry, &header.schema)? {
             warnings.push(format!("{}: {w}", level.name));
         }

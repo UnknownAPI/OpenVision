@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.12.0; 0.12 added mappings between plane frames (`ov_core::PlaneMapping`, `MappingValue`, `MatrixMapping`, `Conic`) and resampling through them (`RemapTable`, `RemapGrid`, `RemapCache`), ADR 0063, docs/mappings.md, and `ExecContext::structure`, which builds a structure of another extension from some of its fields and the declared defaults of the others; 0.11 added source presets (`SourcePreset`, `ResourceSourceDescription::presets` — a description built literally needs `presets: Vec::new()`), starter workflows (`ResourceSource::starter`, `StarterRequest`) and shared resampling (`ov_core::imaging`), ADR 0058; 0.10 added resource sources (`ResourceFormatDefinition::with_source`, `ResourceSource`, `SourceRequest`), summary tables (`ResourceSummary::tables`, `SummaryTable`) and pinned loader inputs (`with_pinned_input`), ADR 0057 — a `ResourceSummary` built literally needs `tables: Vec::new()`; 0.9 added device policies (`ov_core::inference::{DevicePolicy, choose_device}`) and the remote inference contract (`ov_core::inference::remote`), ADR 0055; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.13.0; 0.13 added contributions to datasets and evaluation (`Registrar::register_data`, `ov_core::data`), see [Datasets and evaluation](#datasets-and-evaluation), and, for overlays of types that are annotated, `OverlayDefinition::{with_mapping, with_removal, with_area, with_painting}` with `Mask` and `ShapeMap`; 0.12 added mappings between plane frames (`ov_core::PlaneMapping`, `MappingValue`, `MatrixMapping`, `Conic`) and resampling through them (`RemapTable`, `RemapGrid`, `RemapCache`), ADR 0063, docs/mappings.md, and `ExecContext::structure`, which builds a structure of another extension from some of its fields and the declared defaults of the others; 0.11 added source presets (`SourcePreset`, `ResourceSourceDescription::presets` — a description built literally needs `presets: Vec::new()`), starter workflows (`ResourceSource::starter`, `StarterRequest`) and shared resampling (`ov_core::imaging`), ADR 0058; 0.10 added resource sources (`ResourceFormatDefinition::with_source`, `ResourceSource`, `SourceRequest`), summary tables (`ResourceSummary::tables`, `SummaryTable`) and pinned loader inputs (`with_pinned_input`), ADR 0057 — a `ResourceSummary` built literally needs `tables: Vec::new()`; 0.9 added device policies (`ov_core::inference::{DevicePolicy, choose_device}`) and the remote inference contract (`ov_core::inference::remote`), ADR 0055; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -71,6 +71,7 @@ library `crates/ov-std` is a larger one.
 | Diagnostic outputs, skipped below the run's level | `OutputDefinition::diagnostic`, `ExecContext::diagnostics` | implemented; ADR 0045 |
 | Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
 | Optional capabilities (a native library, a backend, hardware), available or not, with their node types | `declare_capability` | implemented; see below |
+| Parts of datasets and evaluation: metadata fields, checks, analyses, metrics, transformations, study analyses, reports, formats, storage | `register_data` | implemented; see [Datasets and evaluation](#datasets-and-evaluation) |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.
@@ -401,6 +402,45 @@ by reading back. A loader node calls `ov_core::read_resource` with the
 same definition. `examples/extensions/ov-ext-example/src/tolerance_file.rs`
 is a complete example.
 
+## Datasets and evaluation
+
+`registrar.register_data(contribution)` adds a part to the dataset service
+(`ov-data`) and the evaluation service (`ov-eval`). Neither service knows
+the part: it is found by its id, which starts with the extension's
+namespace, listed with its description and parameters, and called contained
+(a panic is an error with a code).
+
+| `DataContribution::…` | What it is | Signature |
+| --- | --- | --- |
+| `field` | a metadata field others can use: kind, unit, range | a `MetadataField` |
+| `rule` | a check of one sample and its annotations | `(&Sample, &AnnotationSchema, Shapes, &Parameters) -> Vec<Finding>` |
+| `analyzer` | an analysis of many samples, read one at a time | `(AnalysisInput) -> Result<Analysis, DataError>` |
+| `metric` | numbers comparing predictions with the ground truth | `(&MetricInput) -> Result<Vec<MetricResult>, DataError>` |
+| `transformation` | a controlled change of an image; `with_effects` says what it may do to annotations | `(&Image, &Parameters, seed) -> Result<Transformed, DataError>` |
+| `study` | an analysis of the records of a measurement study | `(&[MeasurementRecord], &Parameters) -> Result<Analysis, DataError>` |
+| `report` | a report written as text, with the extension of its files | `(&serde_json::Value) -> Result<String, DataError>` |
+| `format` | an exchange format: reading, writing or both | a `DatasetFormat` |
+| `storage` | where the objects of a dataset are kept | `(&Path, &Parameters) -> Result<Arc<dyn ObjectStore>, DataError>` |
+
+Parameters are declared as `MetadataField`s (`with_parameters`): the
+services check them before the call, and frontends draw a form from them.
+
+**Annotation types are data types.** There is no separate registration: a
+type with an overlay can be the geometry of an annotation, is drawn by it
+and edited through its handles. Four optional functions of the overlay say
+the rest: `with_mapping` how a value follows a change of the plane (without
+it, a transformed image cannot carry it along), `with_area` which pixels it
+covers (otherwise those inside its outlines), `with_painting` how it is made
+from pixels (a brush), `with_removal` what removing a handle does (a
+vertex).
+
+**A metric without a value says so.** `MetricResult::value` is `None` with
+a reason in `undefined` when it is not defined (no samples, no positives);
+a zero in its place would be read as a result.
+
+**A transformation that moves pixels returns its mapping.** Annotations are
+carried along by it; what was covered up is given in `occluded`.
+
 ## Expression functions
 
 A function is something an [expression](expressions.md) can call. It has a
@@ -503,6 +543,7 @@ engine, the session or the frontend names them.
 | Inference backends (ADR 0047, SDK 0.7) | — | `example.reference`: a deterministic interpreter of `example.program` files (not a neural network), with an unavailable device and external data |
 | Inference decoders (ADR 0058) | — | `example.decode.margin` decides a class by the margin between the two best scores; the model resource `examples/extension-decoder/brightness_margin.ovmodel.json` names it as its decoder, and its starter workflow runs from the CLI, the desktop (`e2e/onnx.mjs`) and MCP. A decoder is an ordinary node: nothing in the engine or in `openvision.ai` names it |
 | Tensors (ADR 0046, SDK 0.6) | — | `example.tensor.histogram` makes a `u32` tensor, `example.tensor.dominant_level` reads one in place (`as_host_slice`) |
+| Datasets and evaluation (SDK 0.13) | — | `example.data` (`src/datasets.rs`): the field `example.tool_hours`, the check `example.rule.on_ring`, the analysis `example.analysis.tool_wear`, the metric `example.metric.cost`, the transformation `example.transform.side_light`, the study analysis `example.study.tool_wear`, the report `example.report.verdict`; `example.annulus` is an annotation type by its overlay and mapping. `crates/ov-eval/tests/extension.rs` uses all of them in a dataset and a study |
 | Expression functions, agent tools | `codes.gs1_check` | five functions, one agent tool |
 | CLI, MCP, desktop | suite, batch, MCP test, `e2e/inspection.mjs` | CLI and MCP tests, `e2e/dimensional-inspection.mjs` |
 

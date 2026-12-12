@@ -11,12 +11,14 @@
 
 use std::f64::consts::TAU;
 
+use ov_core::mapping::MappingClass;
 use ov_core::serde_json::{self, json};
 use ov_core::{
     AgentToolDefinition, Extension, ExtensionId, ExtensionManifest, FieldDefinition, FieldId,
     Gesture, HandleRole, InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
-    Overlay, OverlayDefinition, PackedField, PackedStructs, PortId, Registrar, RegistryError,
-    SDK_VERSION, Shape, Type, TypeDefinition, TypeId, Value, Version, core_types, stateless,
+    Overlay, OverlayDefinition, PackedField, PackedStructs, PlaneMapping, PortId, Registrar,
+    RegistryError, SDK_VERSION, Shape, Type, TypeDefinition, TypeId, Value, Version, core_types,
+    stateless,
 };
 
 pub const ANNULUS: TypeId = TypeId::from_static("example.annulus");
@@ -113,6 +115,28 @@ impl Ring {
             other => return Err(format!("there is no handle `{other}`")),
         };
         Ok(ring.value())
+    }
+
+    /// The ring in the plane a mapping leads to. Only a shift, a turn or an
+    /// even change of size leaves it a ring.
+    pub fn mapped(&self, mapping: &dyn PlaneMapping) -> Result<Self, String> {
+        let info = mapping.info();
+        if info.class > MappingClass::Similarity {
+            return Err(format!(
+                "a ring is no ring after a mapping that is {}",
+                info.class.as_str()
+            ));
+        }
+        let at = |p| mapping.map(p).map_err(|e| e.to_string());
+        let ([x, y], [u, v]) = (at([self.x, self.y])?, at([self.x + self.outer, self.y])?);
+        let outer = (u - x).hypot(v - y);
+        Ok(Ring {
+            x,
+            y,
+            frame: info.to.to_string(),
+            inner: self.inner * outer / self.outer,
+            outer,
+        })
     }
 
     /// The ring dragged from its centre `from` out to its outer circle.
@@ -282,6 +306,7 @@ impl Extension for ExampleSpatialExtension {
         registrar.register_overlay(
             OverlayDefinition::new(ANNULUS, |value| Ok(Ring::read(value)?.overlay()))
                 .with_handles(|value, handle, x, y| Ring::read(value)?.moved(handle, x, y))
+                .with_mapping(|value, map| Ok(Ring::read(value)?.mapped(map.mapping)?.value()))
                 // Dragged from the centre out to the outer circle; the
                 // inner circle starts at half its radius.
                 .with_creation(Gesture::Drag, |frame, points| match points {

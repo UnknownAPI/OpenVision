@@ -21,6 +21,7 @@ serde_json.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
+ov-ext-example.workspace = true
 image.workspace = true
 ov-std.workspace = true
 

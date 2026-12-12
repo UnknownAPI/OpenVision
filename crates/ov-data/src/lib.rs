@@ -24,6 +24,7 @@ mod query;
 mod run;
 mod snapshot;
 mod store;
+mod training;
 mod transform;
 mod version;
 
@@ -76,7 +77,11 @@ pub use run::{
 };
 pub use snapshot::{Reader, Snapshot, Watch, unwatched};
 pub use store::{Applied, Dataset, NewDataset, SampleChange, UNDO_LIMIT, folder_of, is_dataset};
-pub use transform::{AppliedStep, Recipe, Step, Variation, VariedAnnotations};
+pub use training::{
+    Augmentation, LearnedClass, Prepared, TRAINING_FILE, TestReference, TrainingContract,
+    TrainingPart, TrainingRequest, TrainingTask,
+};
+pub use transform::{AppliedStep, Recipe, Step, Variation, Varied, VariedAnnotations};
 pub use version::{Comparison, FreezeRequest, IntegrityReport, SampleDifference};
 
 use ov_core::{

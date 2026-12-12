@@ -1,0 +1,889 @@
+//! Preparing data for training: the files a training program reads, and a
+//! contract that says exactly what they are.
+//!
+//! Nothing is trained here. The steps stay apart: samples are *prepared*
+//! (chosen, classes mapped, variations made), *exported* by a format, and
+//! described; training, evaluating and deploying a model are other steps.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use ov_core::data::{
+    Acceptance, Annotation, AnnotationSchema, ClassRole, DataError, Derivation, Parameters,
+    ResourceLink, Sample, SampleId, Shapes,
+};
+use ov_core::{Image, PixelFormat};
+use serde::{Deserialize, Serialize};
+
+use crate::export::{Exported, Origin, write_samples};
+use crate::files::{Result, digest, error, io, now, pretty};
+use crate::manifest::{Author, Purpose};
+use crate::query::{Query, Row};
+use crate::run::WorkflowSource;
+use crate::snapshot::{Snapshot, Watch};
+use crate::store::Dataset;
+use crate::transform::Recipe;
+
+/// The file that describes prepared training data.
+pub const TRAINING_FILE: &str = "openvision-training.json";
+/// The most variations of one image.
+const MAX_COPIES: u32 = 100;
+/// The names of the two parts in the files.
+const TRAIN: &str = "train";
+const VALIDATION: &str = "validation";
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrainingTask {
+    Classification,
+    Detection,
+    RotatedDetection,
+    SemanticSegmentation,
+    InstanceSegmentation,
+    Keypoints,
+    Text,
+    /// Normal samples to learn from; abnormal ones only to validate with.
+    Anomaly,
+}
+
+impl TrainingTask {
+    /// A format that keeps what the task needs, with its parameters.
+    fn usual_format(self) -> (&'static str, Option<(&'static str, &'static str)>) {
+        use TrainingTask as T;
+        match self {
+            T::Classification => ("openvision.format.yolo", Some(("task", "classification"))),
+            T::RotatedDetection => ("openvision.format.yolo", Some(("task", "rotated"))),
+            T::Detection | T::InstanceSegmentation | T::Keypoints => {
+                ("openvision.format.coco", None)
+            }
+            T::SemanticSegmentation | T::Anomaly => {
+                ("openvision.format.masks", Some(("mode", "semantic")))
+            }
+            T::Text => ("openvision.format.records", None),
+        }
+    }
+
+    /// Whether a sample shows what the task learns.
+    fn served_by(self, sample: &Sample, schema: &AnnotationSchema) -> bool {
+        let role = |a: &Annotation| schema.class(&a.class).map(|c| c.role);
+        let mut all = sample.annotations.iter();
+        match self {
+            Self::Classification => all.any(|a| role(a) == Some(ClassRole::Label)),
+            Self::Anomaly => true,
+            Self::Text => all.any(|a| a.text.is_some()),
+            Self::Keypoints => all.any(|a| {
+                a.geometry
+                    .as_ref()
+                    .is_some_and(|g| g.ty.as_str() == crate::LANDMARKS)
+            }),
+            Self::Detection
+            | Self::RotatedDetection
+            | Self::SemanticSegmentation
+            | Self::InstanceSegmentation => all.any(|a| {
+                a.geometry.is_some()
+                    && matches!(role(a), Some(ClassRole::Object | ClassRole::Region))
+            }),
+        }
+    }
+}
+
+/// Further images made from those of the training part.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Augmentation {
+    pub recipe: Recipe,
+    /// Variations of every image, besides the image itself.
+    pub copies: u32,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrainingRequest {
+    pub task: TrainingTask,
+    /// A frozen version: what a model learned from has to stay known.
+    pub version: String,
+    /// A folder that does not exist or is empty.
+    pub target: String,
+    pub training: Query,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub validation: Option<Query>,
+    /// Partitions the model will be tested on. They are named in the
+    /// contract and nothing of them is written.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub test: Vec<String>,
+    /// The usual one of the task when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub format: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<BTreeMap<String, ov_core::data::FieldValue>>", optional)
+    )]
+    pub parameters: Parameters,
+    /// Classes the model learns as another one, or (`null`) not at all.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<BTreeMap<String, Option<String>>>", optional)
+    )]
+    pub classes: BTreeMap<String, Option<String>>,
+    /// The workflow that prepares an image for the model, so that training
+    /// and inspection do the same. It is named, not carried out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub preprocessing: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub augmentation: Option<Augmentation>,
+}
+
+/// One part of the data.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TrainingPart {
+    pub query: Query,
+    /// Samples of the dataset.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub samples: u64,
+    /// Images made from them.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub variations: u64,
+    /// Different physical parts, as far as they are recorded. Variations
+    /// add none.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub independent: u64,
+    #[cfg_attr(feature = "ts", ts(type = "Record<string, number>"))]
+    pub partitions: BTreeMap<String, u64>,
+    /// Annotations of every class, after the mapping.
+    #[cfg_attr(feature = "ts", ts(type = "Record<string, number>"))]
+    pub classes: BTreeMap<String, u64>,
+}
+
+/// A partition the model is tested on later.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TestReference {
+    pub partition: String,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub samples: u64,
+    pub locked: bool,
+    /// The checksum of the list of its samples.
+    pub membership: String,
+}
+
+/// A class a model learns.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LearnedClass {
+    pub id: String,
+    pub name: String,
+    pub role: ClassRole,
+    /// Classes of the dataset that became this one.
+    pub from: BTreeSet<String>,
+}
+
+/// What a training program needs to know, and what is needed to say later
+/// what a model was made from.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TrainingContract {
+    pub format: String,
+    pub format_version: u32,
+    pub created: String,
+    pub by: Author,
+    pub task: TrainingTask,
+    pub dataset: ResourceLink,
+    pub schema: AnnotationSchema,
+    /// What is learned; which number the format gives a class is in its own
+    /// files.
+    pub classes: Vec<LearnedClass>,
+    pub training: TrainingPart,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub validation: Option<TrainingPart>,
+    pub test: Vec<TestReference>,
+    /// How the files are written.
+    pub written_as: String,
+    #[cfg_attr(feature = "ts", ts(type = "Record<string, unknown>"))]
+    pub parameters: Parameters,
+    /// The checksum of the list of all files, in `openvision-export.json`.
+    pub files: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub preprocessing: Option<ResourceLink>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub augmentation: Option<Augmentation>,
+    /// Which sample every variation was made from, and how.
+    pub variations: BTreeMap<SampleId, Derivation>,
+    pub warnings: Vec<String>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Prepared {
+    pub contract: TrainingContract,
+    pub export: Exported,
+}
+
+/// An image as a PNG file.
+fn encode(image: &Image) -> Result<Vec<u8>> {
+    let (w, h) = (image.width(), image.height());
+    let data: Vec<u8> = (0..h as usize)
+        .flat_map(|y| image.row(y).iter().copied())
+        .collect();
+    let made: Option<image::DynamicImage> = match image.format() {
+        PixelFormat::Gray8 => image::GrayImage::from_raw(w, h, data).map(Into::into),
+        PixelFormat::Rgb8 => image::RgbImage::from_raw(w, h, data).map(Into::into),
+        PixelFormat::Rgba8 => image::RgbaImage::from_raw(w, h, data).map(Into::into),
+        other => {
+            return error(
+                "unsupported-image",
+                format!("an image of format {other:?} is not written"),
+            );
+        }
+    };
+    let made = made.ok_or_else(|| DataError::new("internal", "an image of inconsistent size"))?;
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    made.write_to(&mut bytes, image::ImageFormat::Png)
+        .map_err(|e| DataError::new("write-failed", format!("cannot encode a PNG: {e}")))?;
+    Ok(bytes.into_inner())
+}
+
+fn chosen(snapshot: &Snapshot, query: &Query, watch: &Watch<'_>) -> Result<Vec<Sample>> {
+    let mut samples = Vec::new();
+    snapshot.for_each(watch, |sample| {
+        if query.holds(&Row::of(sample), &snapshot.header().schema) {
+            let mut sample = (**sample).clone();
+            sample.annotations.retain(Annotation::is_truth);
+            samples.push(sample);
+        }
+        Ok(())
+    })?;
+    Ok(samples)
+}
+
+fn part(query: &Query, samples: &[Sample], made: &[Sample]) -> TrainingPart {
+    let mut p = TrainingPart {
+        query: query.clone(),
+        samples: samples.len() as u64,
+        variations: made.len() as u64,
+        independent: 0,
+        partitions: BTreeMap::new(),
+        classes: BTreeMap::new(),
+    };
+    let mut groups = BTreeSet::new();
+    for s in samples {
+        groups.insert(s.group.as_deref().unwrap_or(s.id.as_str()));
+        let of = s.partition.clone().unwrap_or_default();
+        *p.partitions.entry(of).or_default() += 1;
+    }
+    p.independent = groups.len() as u64;
+    for a in samples.iter().chain(made).flat_map(|s| &s.annotations) {
+        *p.classes.entry(a.class.clone()).or_default() += 1;
+    }
+    p
+}
+
+/// What ties samples of two parts: the same thing, or the same picture.
+fn shared(a: &[Sample], b: &[Sample]) -> Vec<String> {
+    let mut notes = Vec::new();
+    let groups: BTreeSet<&String> = a.iter().filter_map(|s| s.group.as_ref()).collect();
+    let both = b
+        .iter()
+        .filter(|s| s.group.as_ref().is_some_and(|g| groups.contains(g)))
+        .count();
+    if both > 0 {
+        notes.push(format!(
+            "{both} samples to validate with show parts that are learned from, too: validation \
+             will look better than it is"
+        ));
+    }
+    let pictures: BTreeSet<&str> = a
+        .iter()
+        .flat_map(|s| s.images.iter().map(|i| i.sha256.as_str()))
+        .collect();
+    let known = |s: &Sample| {
+        s.images
+            .iter()
+            .any(|i| pictures.contains(i.sha256.as_str()))
+    };
+    let both = b.iter().filter(|s| known(s)).count();
+    if both > 0 {
+        notes.push(format!(
+            "{both} samples to validate with have an image that is learned from"
+        ));
+    }
+    notes
+}
+
+/// Whether a sample is labelled, and only as good.
+fn normal(sample: &Sample, schema: &AnnotationSchema) -> bool {
+    let mut labels = sample
+        .annotations
+        .iter()
+        .filter_map(|a| schema.class(&a.class))
+        .filter(|c| c.role == ClassRole::Label)
+        .peekable();
+    labels.peek().is_some() && labels.all(|c| c.acceptance == Acceptance::Accept)
+}
+
+/// Samples made from others, with their files.
+#[derive(Default)]
+struct Made {
+    samples: Vec<Sample>,
+    files: BTreeMap<SampleId, Vec<u8>>,
+    origins: BTreeMap<SampleId, Derivation>,
+    warnings: Vec<String>,
+}
+
+impl Augmentation {
+    fn make(
+        &self,
+        snapshot: &Snapshot,
+        shapes: Shapes<'_>,
+        samples: &[Sample],
+        watch: &Watch<'_>,
+    ) -> Result<Made> {
+        let header = snapshot.header();
+        let mut made = Made::default();
+        let (mut unchanged, mut lost) = (0u64, 0u64);
+        // Not the dataset's: these samples exist in the files only.
+        let mut next = header.next_sample;
+        for (i, sample) in samples.iter().enumerate() {
+            watch.step(i as u64, samples.len() as u64)?;
+            let Some(image) = sample.images.first() else {
+                continue;
+            };
+            let pixels = snapshot.reader().pixels(image)?;
+            for copy in 1..=self.copies {
+                let about = format!("{}/{copy}", sample.id);
+                let varied = self.recipe.vary(
+                    shapes.registry(),
+                    &header.schema,
+                    &about,
+                    &pixels,
+                    &sample.annotations,
+                )?;
+                let Some(varied) = varied else {
+                    lost += 1;
+                    continue;
+                };
+                if varied.variation.steps.is_empty() {
+                    // The same picture again teaches nothing.
+                    unchanged += 1;
+                    continue;
+                }
+                let bytes = encode(&varied.image)?;
+                let mut new = sample.clone();
+                new.id = SampleId::numbered(next);
+                next += 1;
+                new.name = format!("{}~{copy}", sample.name);
+                new.annotations = varied.annotations;
+                new.images.truncate(1);
+                for i in &mut new.images {
+                    i.sha256 = digest(&bytes);
+                    i.extension = "png".into();
+                    i.bytes = bytes.len() as u64;
+                    (i.width, i.height) = (varied.image.width(), varied.image.height());
+                    // It describes the original camera.
+                    i.calibration = None;
+                }
+                let origin = Derivation {
+                    from: sample.id.clone(),
+                    operation: "augmentation".into(),
+                    parameters: serde_json::to_value(&varied.variation)
+                        .map_err(|e| DataError::new("internal", e.to_string()))?,
+                };
+                new.derived = Some(origin.clone());
+                made.origins.insert(new.id.clone(), origin);
+                made.files.insert(new.id.clone(), bytes);
+                made.samples.push(new);
+            }
+        }
+        if unchanged > 0 {
+            made.warnings.push(format!(
+                "{unchanged} variations were left out because no step was taken"
+            ));
+        }
+        if lost > 0 {
+            made.warnings.push(format!(
+                "{lost} variations were left out because they no longer show a required class"
+            ));
+        }
+        Ok(made)
+    }
+}
+
+impl TrainingRequest {
+    /// Checks the mapping of classes.
+    fn check_classes(&self, schema: &AnnotationSchema) -> Result<()> {
+        for (from, to) in &self.classes {
+            for id in [Some(from), to.as_ref()].into_iter().flatten() {
+                if schema.class(id).is_none() {
+                    return error("unknown-class", format!("there is no class `{id}`"));
+                }
+            }
+            let role = |id: &str| schema.class(id).map(|c| c.role);
+            if let Some(to) = to {
+                if role(to) != role(from) || self.classes.contains_key(to) {
+                    return error(
+                        "invalid-parameter",
+                        format!(
+                            "`{from}` cannot become `{to}`: it has another role or is mapped \
+                             itself"
+                        ),
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn map_classes(&self, samples: &mut [Sample]) {
+        for s in samples {
+            s.annotations.retain_mut(|a| {
+                match self.classes.get(&a.class) {
+                    Some(None) => return false,
+                    Some(Some(to)) => a.class.clone_from(to),
+                    None => {}
+                }
+                true
+            });
+        }
+    }
+
+    /// What is wrong with the two parts, or keeps them from serving well.
+    fn check_parts(
+        &self,
+        training: &[Sample],
+        validation: &[Sample],
+        schema: &AnnotationSchema,
+    ) -> Result<Vec<String>> {
+        if training.is_empty() {
+            return error("nothing-to-export", "no sample fulfils the training query");
+        }
+        let learned: BTreeSet<&SampleId> = training.iter().map(|s| &s.id).collect();
+        if let Some(s) = validation.iter().find(|s| learned.contains(&s.id)) {
+            return error(
+                "parts-overlap",
+                format!("`{}` is in both the training and the validation part", s.id),
+            );
+        }
+        let mut warnings = shared(training, validation);
+        if validation.is_empty() {
+            warnings.push("there is no validation part".into());
+        }
+        if self.task == TrainingTask::Anomaly {
+            if let Some(s) = training.iter().find(|s| !normal(s, schema)) {
+                return error(
+                    "abnormal-in-training",
+                    format!(
+                        "`{}` is not labelled as good: what is normal is learned from good \
+                         samples only",
+                        s.id
+                    ),
+                );
+            }
+            if !validation.is_empty() && validation.iter().all(|s| normal(s, schema)) {
+                warnings.push(
+                    "the validation part has no abnormal sample: it cannot show what is found"
+                        .into(),
+                );
+            }
+        }
+        Ok(warnings)
+    }
+}
+
+impl Dataset {
+    /// Writes training data with its contract. The use of the partitions is
+    /// recorded; a locked one is refused.
+    pub fn prepare_training(
+        &mut self,
+        request: &TrainingRequest,
+        by: &Author,
+        watch: &Watch<'_>,
+    ) -> Result<Prepared> {
+        let snapshot = self.version(&request.version)?;
+        let header = snapshot.header().clone();
+        let schema = &header.schema;
+        let registry = self.registry().clone();
+        request.check_classes(schema)?;
+        let (usual, extra) = request.task.usual_format();
+        let format = request.format.clone().unwrap_or_else(|| usual.into());
+        let mut parameters = request.parameters.clone();
+        if let (None, Some((key, value))) = (&request.format, extra) {
+            parameters.entry(key.into()).or_insert_with(|| value.into());
+        }
+        let contribution = registry.data().find("format", &format)?;
+        if !contribution.as_format().is_some_and(|f| f.exports) {
+            return error("format-unsupported", format!("`{format}` is not written"));
+        }
+        let mut warnings = Vec::new();
+        if let Some(a) = &request.augmentation {
+            if !(1..=MAX_COPIES).contains(&a.copies) || a.recipe.steps.is_empty() {
+                return error(
+                    "invalid-parameter",
+                    format!("an augmentation has steps and 1 to {MAX_COPIES} variations"),
+                );
+            }
+            warnings.extend(a.recipe.check(&registry, schema)?);
+        }
+        let preprocessing = match &request.preprocessing {
+            Some(path) => Some(WorkflowSource::load(Path::new(path))?.link),
+            None => None,
+        };
+
+        // May they be used at all? What a validation set says changes the
+        // model, too.
+        let mut uses = vec![(&request.training, Purpose::Training)];
+        uses.extend(request.validation.as_ref().map(|q| (q, Purpose::Tuning)));
+        for (query, purpose) in &uses {
+            warnings.extend(snapshot.may_use(query, *purpose, watch)?.warnings);
+        }
+        let mut training = chosen(&snapshot, &request.training, watch)?;
+        let mut validation = match &request.validation {
+            Some(query) => chosen(&snapshot, query, watch)?,
+            None => Vec::new(),
+        };
+        warnings.extend(request.check_parts(&training, &validation, schema)?);
+        request.map_classes(&mut training);
+        request.map_classes(&mut validation);
+        let without = training
+            .iter()
+            .filter(|s| !request.task.served_by(s, schema))
+            .count();
+        if without == training.len() {
+            return error(
+                "nothing-to-learn",
+                "no training sample has an annotation this task learns from",
+            );
+        }
+        if without > 0 {
+            warnings.push(format!(
+                "{without} training samples have nothing to learn for this task; they count as \
+                 examples without any"
+            ));
+        }
+        let test = test_references(&snapshot, &request.test, watch)?;
+        let made = match &request.augmentation {
+            Some(a) => a.make(&snapshot, Shapes::new(&registry), &training, watch)?,
+            None => Made::default(),
+        };
+        warnings.extend(made.warnings);
+        let learned = part(&request.training, &training, &made.samples);
+        let validated = request
+            .validation
+            .as_ref()
+            .map(|q| part(q, &validation, &[]));
+
+        // Written down before the first file exists.
+        let detail = format!("training data in `{}`", request.target);
+        for (query, purpose) in uses {
+            self.record_use(&snapshot, query, purpose, &detail, by, watch)?;
+        }
+        let mut samples = training;
+        samples.extend(made.samples);
+        for s in &mut samples {
+            s.partition = Some(TRAIN.into());
+        }
+        for mut s in validation {
+            s.partition = Some(VALIDATION.into());
+            samples.push(s);
+        }
+        let record = self.record(&request.version)?;
+        let export = write_samples(
+            contribution,
+            &snapshot,
+            &samples,
+            &made.files,
+            Path::new(&request.target),
+            Shapes::new(&registry),
+            true,
+            Origin {
+                format: "openvision.export",
+                format_version: 1,
+                dataset: self.id(),
+                name: &header.name,
+                version: &request.version,
+                manifest: Some(format!("sha256:{}", record.manifest)),
+                license: &header.license,
+                attribution: &header.attribution,
+                written_as: &format,
+                parameters: &parameters,
+                query: &request.training,
+                purpose: Some(Purpose::Training),
+                unconfirmed: false,
+                samples: BTreeMap::new(),
+                losses: &[],
+                files: BTreeMap::new(),
+            },
+        )?;
+        let becomes = |id: &str| -> BTreeSet<String> {
+            let all = request.classes.iter();
+            all.filter(|(_, to)| to.as_deref() == Some(id))
+                .map(|(from, _)| from.clone())
+                .collect()
+        };
+        let classes = schema
+            .classes
+            .iter()
+            .filter(|c| !request.classes.contains_key(&c.id) && c.role != ClassRole::Background)
+            .map(|c| LearnedClass {
+                id: c.id.clone(),
+                name: c.name.clone(),
+                role: c.role,
+                from: becomes(&c.id),
+            })
+            .collect();
+        warnings.extend(export.report.losses.iter().map(|l| l.message.clone()));
+        let contract = TrainingContract {
+            format: "openvision.training-data".into(),
+            format_version: 1,
+            created: now(),
+            by: by.clone(),
+            task: request.task,
+            dataset: record.link(&header.name),
+            schema: schema.clone(),
+            classes,
+            training: learned,
+            validation: validated,
+            test,
+            written_as: format,
+            parameters,
+            files: format!("sha256:{}", export.checksum),
+            preprocessing,
+            augmentation: request.augmentation.clone(),
+            variations: made.origins,
+            warnings,
+        };
+        let file = Path::new(&request.target).join(TRAINING_FILE);
+        std::fs::write(&file, pretty(&contract)?).map_err(io(&file, "write"))?;
+        Ok(Prepared { contract, export })
+    }
+}
+
+fn test_references(
+    snapshot: &Snapshot,
+    wanted: &[String],
+    watch: &Watch<'_>,
+) -> Result<Vec<TestReference>> {
+    let mut members: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for id in wanted {
+        if snapshot.header().partition(id).is_none() {
+            return error("unknown-partition", format!("there is no partition `{id}`"));
+        }
+        members.insert(id, Vec::new());
+    }
+    snapshot.for_each(watch, |s| {
+        if let Some(list) = s.partition.as_deref().and_then(|p| members.get_mut(p)) {
+            list.push(s.id.to_string());
+        }
+        Ok(())
+    })?;
+    Ok(members
+        .into_iter()
+        .map(|(id, list)| TestReference {
+            partition: id.into(),
+            samples: list.len() as u64,
+            locked: snapshot.header().partition(id).is_some_and(|p| p.locked),
+            membership: format!("sha256:{}", digest(list.join("\n").as_bytes())),
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    use super::*;
+    use crate::testing::{Folder, add, create, folder, me};
+    use crate::{Condition, DataEdit, FreezeRequest, NewAnnotation, unwatched};
+    use serde_json::json;
+
+    /// Eight plates: 1 to 4 to learn from, 5 and 6 to validate with, 7 and
+    /// 8 to test on. Odd ones are good, even ones have a scratch.
+    fn plates() -> (Folder, Dataset) {
+        let root = folder("training");
+        let mut d = create(&root);
+        let ids = add(&mut d, 8);
+        let mut edits = Vec::new();
+        for (i, id) in ids.iter().enumerate() {
+            let mut annotations = vec![json!({"class": if i % 2 == 0 { "good" } else { "bad" }})];
+            if i % 2 == 1 {
+                annotations.push(json!({"class": "scratch", "geometry": {
+                    "type": "std.rectangle",
+                    "value": {"center": {"x": 5.0, "y": 4.0}, "width": 2.0, "height": 2.0},
+                }}));
+            }
+            let annotations: Vec<NewAnnotation> =
+                serde_json::from_value(annotations.into()).unwrap();
+            edits.push(DataEdit::Annotate {
+                sample: id.clone(),
+                annotations,
+            });
+            let partition = ["train", "train", "validation", "test"][i / 2];
+            edits.push(DataEdit::SetPartition {
+                samples: id.into(),
+                partition: Some(partition.into()),
+            });
+        }
+        let all = DataEdit::Batch {
+            summary: "plates".into(),
+            edits,
+        };
+        d.apply(&all, &me(), None).unwrap();
+        freeze(&mut d);
+        (root, d)
+    }
+
+    fn freeze(d: &mut Dataset) {
+        let request = FreezeRequest {
+            message: "ready".into(),
+            ..FreezeRequest::default()
+        };
+        unwatched(|w| d.freeze(&request, &me(), w)).unwrap();
+    }
+
+    fn request(root: &Folder, task: TrainingTask) -> TrainingRequest {
+        TrainingRequest {
+            task,
+            version: "v0001".into(),
+            target: root.join("out").to_string_lossy().into_owned(),
+            training: Condition::partition("train").into(),
+            validation: Some(Condition::partition("validation").into()),
+            test: vec!["test".into()],
+            format: None,
+            parameters: Parameters::new(),
+            classes: BTreeMap::new(),
+            preprocessing: None,
+            augmentation: None,
+        }
+    }
+
+    fn prepare(d: &mut Dataset, r: &TrainingRequest) -> Result<Prepared> {
+        unwatched(|w| d.prepare_training(r, &me(), w))
+    }
+
+    #[test]
+    fn a_contract_says_what_is_learned_and_the_test_part_stays_out() {
+        let (root, mut d) = plates();
+        let mut r = request(&root, TrainingTask::Detection);
+        r.classes.insert("scratch".into(), Some("defect".into()));
+        let made = prepare(&mut d, &r).unwrap();
+        let c = &made.contract;
+        assert_eq!((c.training.samples, c.training.independent), (4, 4));
+        assert_eq!(c.training.classes["defect"], 2);
+        assert!(!c.training.classes.contains_key("scratch"));
+        assert_eq!(c.validation.as_ref().unwrap().samples, 2);
+        assert_eq!((c.test[0].samples, c.test[0].locked), (2, false));
+        assert!(c.dataset.checksum.as_ref().unwrap().starts_with("sha256:"));
+        let defect = c.classes.iter().find(|c| c.id == "defect").unwrap();
+        assert!(defect.from.contains("scratch"));
+
+        // The files hold six samples, and the written contract is this one.
+        let out = root.join("out");
+        let count = |part: &str| {
+            let file = out.join(format!("annotations/instances_{part}.json"));
+            let file: serde_json::Value = crate::read_json(&file).unwrap();
+            let of = |key: &str| file[key].as_array().unwrap().len();
+            (of("images"), of("annotations"))
+        };
+        assert_eq!((count("train"), count("validation")), ((4, 2), (2, 1)));
+        assert!(!out.join("annotations/instances_test.json").exists());
+        let written: TrainingContract = crate::read_json(&out.join(TRAINING_FILE)).unwrap();
+        assert_eq!(&written, c);
+        // What was used is on record; the test partition was not.
+        let draft = d.draft();
+        let uses = |id: &str| draft.header().partition(id).unwrap().uses.len();
+        assert_eq!((uses("train"), uses("validation"), uses("test")), (1, 1, 0));
+    }
+
+    #[test]
+    fn a_locked_partition_is_not_learned_from() {
+        let (root, mut d) = plates();
+        let lock = DataEdit::LockPartition {
+            partition: "test".into(),
+            locked: true,
+            reason: "final".into(),
+        };
+        d.apply(&lock, &me(), None).unwrap();
+        freeze(&mut d);
+        let mut r = request(&root, TrainingTask::Detection);
+        r.version = "v0002".into();
+        let named = r.clone();
+        r.training = Query::default();
+        r.validation = None;
+        assert_eq!(prepare(&mut d, &r).unwrap_err().code, "partition-locked");
+        assert!(!root.join("out").exists());
+        // Naming it as the test part is fine.
+        assert!(prepare(&mut d, &named).unwrap().contract.test[0].locked);
+    }
+
+    #[test]
+    fn what_is_normal_is_learned_from_good_samples() {
+        let (root, mut d) = plates();
+        let mut r = request(&root, TrainingTask::Anomaly);
+        let refused = prepare(&mut d, &r).unwrap_err();
+        assert_eq!(refused.code, "abnormal-in-training");
+        r.training = Condition::listed([1, 3].map(SampleId::numbered)).into();
+        let c = prepare(&mut d, &r).unwrap().contract;
+        assert_eq!(c.training.samples, 2);
+        // The abnormal one is kept to validate with.
+        assert_eq!(c.validation.unwrap().classes["bad"], 1);
+    }
+
+    #[test]
+    fn variations_are_made_of_the_training_part_only_and_say_so() {
+        let (root, mut d) = plates();
+        let mut r = request(&root, TrainingTask::Detection);
+        let recipe = json!({
+            "steps": [{"transformation": "openvision.brightness", "parameters": {"offset": 0.1}}],
+            "seed": 7,
+        });
+        r.augmentation = Some(Augmentation {
+            copies: 2,
+            recipe: serde_json::from_value(recipe).unwrap(),
+        });
+        let c = prepare(&mut d, &r).unwrap().contract;
+        assert_eq!((c.training.samples, c.training.variations), (4, 8));
+        // More pictures, not more parts.
+        assert_eq!(c.training.independent, 4);
+        assert_eq!(c.variations.len(), 8);
+        assert_eq!(
+            c.variations[&SampleId::numbered(9)].from,
+            SampleId::numbered(1)
+        );
+        assert_eq!(c.validation.unwrap().variations, 0);
+        let files = std::fs::read_dir(root.join("out/images/train"))
+            .unwrap()
+            .count();
+        assert_eq!(files, 12);
+    }
+
+    #[test]
+    fn the_tasks_have_files_for_what_they_learn() {
+        use TrainingTask as T;
+        for (task, file) in [
+            (T::Classification, "train"),
+            (T::RotatedDetection, "data.yaml"),
+            (T::SemanticSegmentation, "masks"),
+            (T::InstanceSegmentation, "annotations/instances_train.json"),
+        ] {
+            let (root, mut d) = plates();
+            prepare(&mut d, &request(&root, task)).unwrap();
+            assert!(root.join("out").join(file).exists(), "{task:?}: {file}");
+        }
+        for task in [T::Text, T::Keypoints] {
+            let (root, mut d) = plates();
+            let refused = prepare(&mut d, &request(&root, task)).unwrap_err();
+            assert_eq!(refused.code, "nothing-to-learn", "{task:?}");
+        }
+    }
+}

@@ -62,8 +62,8 @@ pub struct Recipe {
     /// Effects the application does not allow: mirroring where there is
     /// text, colour where the colour is inspected …
     pub forbidden: BTreeSet<TransformEffect>,
-    /// Classes whose meaning depends on the direction: an image with one is
-    /// neither turned nor mirrored.
+    /// Classes whose meaning depends on the direction. For an image with one
+    /// the steps that turn or mirror are left out ([`Recipe::vary`]).
     pub directional: BTreeSet<String>,
     /// Classes a result must still show when the original does.
     pub required: BTreeSet<String>,
@@ -103,6 +103,16 @@ pub struct VariedAnnotations {
     /// The classes left out, with the reason. Codes: `not-visible`,
     /// `mirrored-text`, `measurement-not-transferable`,
     /// `defect-not-visible`, `invalid-geometry`.
+    pub left_out: Vec<(String, String)>,
+}
+
+/// An annotated image after a recipe.
+#[derive(Clone, Debug)]
+pub struct Varied {
+    pub image: Image,
+    pub variation: Variation,
+    pub annotations: Vec<Annotation>,
+    /// As in [`VariedAnnotations`].
     pub left_out: Vec<(String, String)>,
 }
 
@@ -180,6 +190,40 @@ impl Recipe {
         Ok(warnings.into_iter().collect())
     }
 
+    /// Makes a variation of an annotated image and keeps what the recipe
+    /// says of classes. `None`: a required class is no longer seen.
+    pub fn vary(
+        &self,
+        registry: &Registry,
+        schema: &AnnotationSchema,
+        about: &str,
+        image: &Image,
+        annotations: &[Annotation],
+    ) -> Result<Option<Varied>> {
+        let has = |classes: &BTreeSet<String>, all: &[Annotation]| -> BTreeSet<String> {
+            let there = all.iter().map(|a| a.class.clone());
+            there.filter(|c| classes.contains(c)).collect()
+        };
+        let upright = !has(&self.directional, annotations).is_empty();
+        let (image, variation) = self.carry_out(registry, about, image, upright)?;
+        let varied = variation.annotations(
+            Shapes::new(registry),
+            schema,
+            annotations,
+            self.minimum_visible(),
+        )?;
+        let kept = has(&self.required, &varied.annotations);
+        if !has(&self.required, annotations).is_subset(&kept) {
+            return Ok(None);
+        }
+        Ok(Some(Varied {
+            image,
+            variation,
+            annotations: varied.annotations,
+            left_out: varied.left_out,
+        }))
+    }
+
     /// Carries the recipe out for one image. The same recipe, `about` (a
     /// sample, a copy) and image give the same result on every computer.
     pub fn apply(
@@ -187,6 +231,17 @@ impl Recipe {
         registry: &Registry,
         about: &str,
         image: &Image,
+    ) -> Result<(Image, Variation)> {
+        self.carry_out(registry, about, image, false)
+    }
+
+    /// `upright`: without the steps that turn or mirror.
+    fn carry_out(
+        &self,
+        registry: &Registry,
+        about: &str,
+        image: &Image,
+        upright: bool,
     ) -> Result<(Image, Variation)> {
         let mut image = image.clone();
         let mut done = Variation::default();
@@ -203,7 +258,9 @@ impl Recipe {
                 parameters.insert(id.clone(), drawn(c, id, value)?);
             }
             let seed = rng.next_u64();
-            if !taken {
+            let turns = c.effects.contains(&TransformEffect::Rotation)
+                || c.effects.contains(&TransformEffect::Mirroring);
+            if !taken || (upright && turns) {
                 continue;
             }
             let made = c.transform(&image, &parameters, seed)?;
@@ -1300,6 +1357,30 @@ mod tests {
         assert_eq!(points["left"], ([40.0, 60.0], true));
         assert_eq!(points["middle"], ([110.0, 60.0], true));
         assert!(!points.contains_key("right"));
+    }
+
+    #[test]
+    fn classes_say_what_may_happen_to_their_images() {
+        let registry = registry();
+        let (image, shape) = scene();
+        let all = [annotation("defect", Some(shape))];
+        let steps = |r: &Recipe| {
+            let made = r.vary(&registry, &schema(), "s", &image, &all).unwrap();
+            made.map(|v| v.variation.steps.len())
+        };
+        let mut turned = recipe("rotate", serde_json::json!({"angle": 30.0}));
+        assert_eq!(steps(&turned), Some(1));
+        turned.directional.insert("defect".into());
+        assert_eq!(steps(&turned), Some(0));
+        // Of another class it says nothing.
+        turned.directional = ["board".to_owned()].into();
+        assert_eq!(steps(&turned), Some(1));
+        // The first 50 columns do not show the thing from 60 to 110.
+        let corner = serde_json::json!({"right": 110, "bottom": 70});
+        let mut cut = recipe("crop", corner);
+        assert_eq!(steps(&cut), Some(1));
+        cut.required.insert("defect".into());
+        assert_eq!(steps(&cut), None);
     }
 
     #[test]

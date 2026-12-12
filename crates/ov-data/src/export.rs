@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use ov_core::data::{
-    DataSink, ExportData, ExportReport, ImportProblem, Parameters, Sample, SampleId, Shapes,
+    DataContribution, DataSink, ExportData, ExportReport, ImportProblem, Parameters, Sample,
+    SampleId, Shapes,
 };
 use serde::{Deserialize, Serialize};
 
@@ -91,6 +92,8 @@ struct FolderSink<'a> {
     snapshot: &'a Snapshot,
     files: BTreeMap<String, String>,
     images: BTreeMap<SampleId, Vec<String>>,
+    /// Images that are not in the dataset: variations.
+    made: &'a BTreeMap<SampleId, Vec<u8>>,
 }
 
 impl FolderSink<'_> {
@@ -125,10 +128,16 @@ impl DataSink for FolderSink<'_> {
             return error("missing-image", format!("`{}` has no image", sample.id));
         };
         let file = self.place(path)?;
-        let bytes = read(&self.snapshot.reader().image_file(image)?)?;
-        if digest(&bytes) != image.sha256 {
-            self.snapshot.reader().verify_image(image)?;
-        }
+        let bytes = match self.made.get(&sample.id) {
+            Some(bytes) => bytes.clone(),
+            None => {
+                let bytes = read(&self.snapshot.reader().image_file(image)?)?;
+                if digest(&bytes) != image.sha256 {
+                    self.snapshot.reader().verify_image(image)?;
+                }
+                bytes
+            }
+        };
         std::fs::write(&file, &bytes).map_err(io(&file, "write"))?;
         self.files.insert(path.into(), image.sha256.clone());
         self.images
@@ -140,24 +149,93 @@ impl DataSink for FolderSink<'_> {
 }
 
 #[derive(Serialize)]
-struct Origin<'a> {
-    format: &'static str,
-    format_version: u32,
-    dataset: &'a str,
-    name: &'a str,
+pub(crate) struct Origin<'a> {
+    pub format: &'static str,
+    pub format_version: u32,
+    pub dataset: &'a str,
+    pub name: &'a str,
     /// `draft` when it was not frozen.
-    version: &'a str,
-    manifest: Option<String>,
-    license: &'a str,
-    attribution: &'a str,
-    written_as: &'a str,
-    parameters: &'a Parameters,
-    query: &'a Query,
-    purpose: Option<Purpose>,
-    unconfirmed: bool,
-    samples: BTreeMap<SampleId, Vec<String>>,
-    losses: &'a [ImportProblem],
-    files: BTreeMap<String, String>,
+    pub version: &'a str,
+    pub manifest: Option<String>,
+    pub license: &'a str,
+    pub attribution: &'a str,
+    pub written_as: &'a str,
+    pub parameters: &'a Parameters,
+    pub query: &'a Query,
+    pub purpose: Option<Purpose>,
+    pub unconfirmed: bool,
+    pub samples: BTreeMap<SampleId, Vec<String>>,
+    pub losses: &'a [ImportProblem],
+    pub files: BTreeMap<String, String>,
+}
+
+/// An empty folder, or one that is not there yet.
+fn free(target: &Path) -> Result<()> {
+    let occupied = std::fs::read_dir(target).is_ok_and(|mut d| d.next().is_some());
+    if occupied || target.is_file() {
+        return error(
+            "target-not-empty",
+            format!("`{}` is not an empty folder", target.display()),
+        );
+    }
+    Ok(())
+}
+
+/// Writes samples with a format, and beside them where they are from.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn write_samples(
+    contribution: &DataContribution,
+    snapshot: &Snapshot,
+    samples: &[Sample],
+    made: &BTreeMap<SampleId, Vec<u8>>,
+    target: &Path,
+    shapes: Shapes<'_>,
+    images: bool,
+    origin: Origin<'_>,
+) -> Result<Exported> {
+    free(target)?;
+    std::fs::create_dir_all(target).map_err(io(target, "create"))?;
+    let mut sink = FolderSink {
+        root: std::path::absolute(target).map_err(io(target, "resolve"))?,
+        snapshot,
+        files: BTreeMap::new(),
+        images: BTreeMap::new(),
+        made,
+    };
+    let header = snapshot.header();
+    let mut report = contribution.export(
+        &ExportData {
+            name: &header.name,
+            version: origin.version,
+            schema: &header.schema,
+            fields: &header.fields,
+            samples,
+            shapes,
+            images,
+            parameters: origin.parameters,
+        },
+        &mut sink,
+    )?;
+    for l in origin.losses {
+        report.lose(&l.code, l.place.clone(), l.message.clone());
+    }
+    let files = sink.files.len() as u64;
+    let checksum = digest(&pretty(&sink.files)?);
+    let origin = Origin {
+        samples: std::mem::take(&mut sink.images),
+        files: std::mem::take(&mut sink.files),
+        losses: &report.losses,
+        ..origin
+    };
+    let file = sink.root.join(EXPORT_FILE);
+    std::fs::write(&file, pretty(&origin)?).map_err(io(&file, "write"))?;
+    Ok(Exported {
+        report,
+        target: target.to_string_lossy().into_owned(),
+        version: snapshot.version().map(Into::into),
+        files,
+        checksum,
+    })
 }
 
 impl Dataset {
@@ -171,13 +249,7 @@ impl Dataset {
         }
         let snapshot = self.snapshot(request.version.as_deref())?;
         let target = Path::new(&request.target);
-        let occupied = std::fs::read_dir(target).is_ok_and(|mut d| d.next().is_some());
-        if occupied || target.is_file() {
-            return error(
-                "target-not-empty",
-                format!("`{}` is not an empty folder", target.display()),
-            );
-        }
+        free(target)?;
         let header = snapshot.header();
         let mut samples = Vec::new();
         let mut unconfirmed = 0u64;
@@ -217,37 +289,16 @@ impl Dataset {
         if samples.is_empty() {
             return error("nothing-to-export", "no sample fulfils the query");
         }
-        std::fs::create_dir_all(target).map_err(io(target, "create"))?;
-        let mut sink = FolderSink {
-            root: std::path::absolute(target).map_err(io(target, "resolve"))?,
-            snapshot: &snapshot,
-            files: BTreeMap::new(),
-            images: BTreeMap::new(),
-        };
-        let version = snapshot.version().unwrap_or("draft");
-        let registry = self.registry().clone();
-        let mut report = contribution.export(
-            &ExportData {
-                name: &header.name,
-                version,
-                schema: &header.schema,
-                fields: &header.fields,
-                samples: &samples,
-                shapes: Shapes::new(&registry),
-                images: request.images,
-                parameters: &request.parameters,
-            },
-            &mut sink,
-        )?;
+        let mut losses = ExportReport::default();
         if unconfirmed > 0 {
-            report.lose(
+            losses.lose(
                 "unconfirmed-left-out",
                 "annotations",
                 format!("{unconfirmed} proposals and rejected annotations were left out"),
             );
         }
         if let Some(partition) = locked.first().filter(|_| request.purpose.is_none()) {
-            report.lose(
+            losses.lose(
                 "locked-partition",
                 partition,
                 format!(
@@ -260,34 +311,32 @@ impl Dataset {
             Some(v) => Some(format!("sha256:{}", self.record(v)?.manifest)),
             None => None,
         };
-        let count = sink.files.len() as u64;
-        let checksum = digest(&pretty(&sink.files)?);
-        let origin = Origin {
-            format: "openvision.export",
-            format_version: 1,
-            dataset: self.id(),
-            name: &header.name,
-            version,
-            manifest,
-            license: &header.license,
-            attribution: &header.attribution,
-            written_as: &request.format,
-            parameters: &request.parameters,
-            query: &request.query,
-            purpose: request.purpose,
-            unconfirmed: request.unconfirmed,
-            samples: std::mem::take(&mut sink.images),
-            losses: &report.losses,
-            files: std::mem::take(&mut sink.files),
-        };
-        let file = sink.root.join(EXPORT_FILE);
-        std::fs::write(&file, pretty(&origin)?).map_err(io(&file, "write"))?;
-        Ok(Exported {
-            report,
-            target: request.target.clone(),
-            version: snapshot.version().map(Into::into),
-            files: count,
-            checksum,
-        })
+        write_samples(
+            contribution,
+            &snapshot,
+            &samples,
+            &BTreeMap::new(),
+            target,
+            Shapes::new(self.registry()),
+            request.images,
+            Origin {
+                format: "openvision.export",
+                format_version: 1,
+                dataset: self.id(),
+                name: &header.name,
+                version: snapshot.version().unwrap_or("draft"),
+                manifest,
+                license: &header.license,
+                attribution: &header.attribution,
+                written_as: &request.format,
+                parameters: &request.parameters,
+                query: &request.query,
+                purpose: request.purpose,
+                unconfirmed: request.unconfirmed,
+                samples: BTreeMap::new(),
+                losses: &losses.losses,
+                files: BTreeMap::new(),
+            },
+        )
     }
 }
