@@ -766,6 +766,138 @@ accuracy are named apart in the evidence.
 | 99 | Required final CI jobs pass on the actual final branch head. | not started | |
 | 100 | Roadmap, handoff, specifications, documentation, acceptance review and remote branch are current. | done | Updated with this change: roadmap, handoff, specification, [m7-acceptance-review.md](m7-acceptance-review.md); remote branch equal to the local one after each push |
 
+## Milestone 8 — Dataset Management, Annotation and Scientific Validation
+
+Specification: [specifications/m8-dataset-annotation-validation.md](specifications/m8-dataset-annotation-validation.md)
+(received 2026-12-12). Branch `claude/m8-dataset-annotation-validation`, draft
+pull request. Increments M8-A to M8-P as in the specification. Statuses: done,
+partial, blocked, unverified, deferred with explicit approval, deferred
+awaiting approval, not started. The built desktop application is driven in CI
+only.
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | Existing OpenVision workflows remain compatible. | not started | |
+| 2 | Dataset operations use shared application services. | not started | |
+| 3 | Dataset identity is stable. | not started | |
+| 4 | Dataset versions are immutable when frozen. | not started | |
+| 5 | Sample identities are stable. | not started | |
+| 6 | Samples support multiple associated resources. | not started | |
+| 7 | Typed metadata is supported. | not started | |
+| 8 | Custom metadata schemas are supported. | not started | |
+| 9 | Dataset provenance is preserved. | not started | |
+| 10 | Dataset resource integrity is verifiable. | not started | |
+| 11 | Exact resource versions are recorded. | not started | |
+| 12 | Dataset versions reuse unchanged resources efficiently. | not started | |
+| 13 | Missing resources produce structured diagnostics. | not started | |
+| 14 | Changed external resources cannot silently alter frozen datasets. | not started | |
+| 15 | Dataset storage and indexing architecture is documented. | not started | |
+| 16 | Image-file import works. | not started | |
+| 17 | Directory import works. | not started | |
+| 18 | Native dataset import and export work. | not started | |
+| 19 | Metadata import works. | not started | |
+| 20 | Import preview and diagnostics exist. | not started | |
+| 21 | Duplicate import handling exists. | not started | |
+| 22 | Large datasets use lazy resource loading. | not started | |
+| 23 | Dataset thumbnails use bounded caching. | not started | |
+| 24 | Dataset grid or table browsing works. | not started | |
+| 25 | Typed dataset filtering works. | not started | |
+| 26 | Sorting and grouping work. | not started | |
+| 27 | Sample metadata editing works. | not started | |
+| 28 | Bulk metadata operations work. | not started | |
+| 29 | Dataset version comparison works. | not started | |
+| 30 | Dataset scalability is benchmarked. | not started | |
+| 31 | First-class annotation identities exist. | not started | |
+| 32 | Annotation schemas are versioned. | not started | |
+| 33 | Annotation class identities are stable. | not started | |
+| 34 | Human annotations and predictions are distinct. | not started | |
+| 35 | Annotation provenance is preserved. | not started | |
+| 36 | Annotation review states exist. | not started | |
+| 37 | Classification annotations work. | not started | |
+| 38 | Multi-label annotations work. | not started | |
+| 39 | Bounding boxes work. | not started | |
+| 40 | Rotated bounding boxes work. | not started | |
+| 41 | Polygon annotations work. | not started | |
+| 42 | Line and polyline annotations work. | not started | |
+| 43 | Circle and ellipse annotations work. | not started | |
+| 44 | Keypoint and skeleton annotations work. | not started | |
+| 45 | OCR annotations work. | not started | |
+| 46 | Semantic segmentation annotations work. | not started | |
+| 47 | Instance segmentation annotations work. | not started | |
+| 48 | Anomaly and ignore-region annotations work. | not started | |
+| 49 | Measurement annotations work. | not started | |
+| 50 | Calibration references can be associated with annotations. | not started | |
+| 51 | Interactive annotation creation works. | not started | |
+| 52 | Interactive geometry editing works. | not started | |
+| 53 | Annotation class editing works. | not started | |
+| 54 | Annotation selection and visibility work. | not started | |
+| 55 | Annotation undo and redo work. | not started | |
+| 56 | Numeric geometry editing works. | not started | |
+| 57 | Mask brush and eraser work. | not started | |
+| 58 | Appropriate region-fill operations work. | not started | |
+| 59 | Independent overlapping instance masks are preserved. | not started | |
+| 60 | Annotation persistence is verified. | not started | |
+| 61 | Annotation coordinate mappings are correct. | not started | |
+| 62 | Annotation validation produces useful diagnostics. | not started | |
+| 63 | Large-image annotation behavior is measured. | not started | |
+| 64 | Built-application annotation E2E is verified through CI. | not started | |
+| 65 | Extension-defined annotation contributions are demonstrated. | not started | |
+| 66 | Classical vision annotation proposals work. | not started | |
+| 67 | Deep-learning annotation proposals work. | not started | |
+| 68 | Proposal provenance is preserved. | not started | |
+| 69 | Proposal review and correction work. | not started | |
+| 70 | Batch proposal generation works. | not started | |
+| 71 | Interactive AI segmentation is implemented and verified, or its exact genuine external blocker is disclosed. | not started | |
+| 72 | Registration-based annotation propagation is demonstrated. | not started | |
+| 73 | COCO interoperability is verified. | not started | |
+| 74 | Representative YOLO interoperability is verified. | not started | |
+| 75 | Representative Pascal VOC interoperability is verified. | not started | |
+| 76 | Mask-directory interoperability is verified. | not started | |
+| 77 | Format limitations and information loss are explicit. | not started | |
+| 78 | Representative annotation round trips preserve supported semantics. | not started | |
+| 79 | Deterministic dataset splitting exists. | not started | |
+| 80 | Stratified splitting exists. | not started | |
+| 81 | Group-aware splitting exists. | not started | |
+| 82 | Locked test partitions exist. | not started | |
+| 83 | Exact duplicate detection exists. | not started | |
+| 84 | Near-duplicate candidate detection exists. | not started | |
+| 85 | Cross-partition leakage checks exist. | not started | |
+| 86 | Dataset quality statistics exist. | not started | |
+| 87 | Confounding-variable analysis exists. | not started | |
+| 88 | The VisA PCB orientation finding is demonstrated in the new analysis infrastructure. | not started | |
+| 89 | Annotation quality analysis exists. | not started | |
+| 90 | Embedding-based dataset exploration is demonstrated. | not started | |
+| 91 | Persistent reproducible evaluation studies exist. | not started | |
+| 92 | Ground truth remains separate from predictions. | not started | |
+| 93 | Non-binary outcome evaluation works. | not started | |
+| 94 | Classification metrics are independently verified. | not started | |
+| 95 | Detection metrics are independently verified. | not started | |
+| 96 | Segmentation metrics are independently verified. | not started | |
+| 97 | Anomaly metrics are independently verified. | not started | |
+| 98 | Keypoint, pose and OCR evaluation is supported. | not started | |
+| 99 | Threshold analysis works. | not started | |
+| 100 | Statistical confidence information is provided. | not started | |
+| 101 | Evaluation results can be inspected per sample. | not started | |
+| 102 | Evaluation studies can be compared. | not started | |
+| 103 | Configurable validation gates work. | not started | |
+| 104 | Reproducible evaluation reports can be exported. | not started | |
+| 105 | Measurement-study resources exist. | not started | |
+| 106 | Physical reference provenance and uncertainty are supported. | not started | |
+| 107 | Measurement error and bias analysis work. | not started | |
+| 108 | Repeatability and reproducibility analysis are verified. | not started | |
+| 109 | Representative Gauge R&R analysis is independently verified. | not started | |
+| 110 | Conformity evaluation studies work. | not started | |
+| 111 | Deferred M7 physical validation protocols and study templates exist. | not started | |
+| 112 | Reproducible annotation-aware robustness transformations work. | not started | |
+| 113 | Robustness evaluation is demonstrated on real images. | not started | |
+| 114 | Reproducible training dataset exports exist. | not started | |
+| 115 | Training contracts preserve immutable dataset versions and partitions. | not started | |
+| 116 | Independent extension contributions use public contracts. | not started | |
+| 117 | CLI and actual MCP protocol verification pass. | not started | |
+| 118 | Real-world demonstrations and representative benchmarks are documented. | not started | |
+| 119 | Final regression tests and required CI pass on the actual final commit. | not started | |
+| 120 | The acceptance review, roadmap, handoff, documentation and remote branch are current. | not started | |
+
 ## Later milestones
 
 Revised 2026-12-09; plans, not commitments. Outline:
