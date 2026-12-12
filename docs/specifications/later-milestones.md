@@ -103,6 +103,11 @@ Carried forward (approved deferrals and open questions):
   measurements carry the validity rules of D4 (docs/fitting.md) and gain
   uncertainty and calibration traceability.
 
+Outcome: [../m7-acceptance-review.md](../m7-acceptance-review.md). Left for later:
+reference photographs with independently measured dimensions, gauge studies
+(M8), stereo and hand-eye calibration (with industrial cameras, M12),
+Float64 pixel formats and the guided filter (when needed).
+
 ## 8 — dataset management, annotation and scientific validation
 
 - **Datasets:** project manifest; browsing and playback; image and video
@@ -146,6 +151,11 @@ Carried forward (approved deferrals and open questions):
 
 Carried forward to M8:
 
+- Measurement ground truth: a dataset sample can hold reference values with
+  unit and uncertainty, and a batch compare them with `calib.*_result`
+  records. Gauge studies (parts × operators × repeats) build on
+  `calib.repeatability.*`. Observations of the Calibration Studio show how a
+  correction by a person keeps what was found and why.
 - Approved M6.5 deferral (criterion 95): comprehensive validation of
   industrial anomaly inspection. This covers larger annotated datasets,
   controlled evaluation partitions, scientific evaluation, confidence

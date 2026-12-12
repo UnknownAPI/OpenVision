@@ -497,6 +497,7 @@ engine, the session or the frontend names them.
 | Plot contributions (ADR 0043) | — | dimension report plot |
 | Overlay contributions | code outline | four overlays (annulus, component result …) |
 | Resources, import and export (ADR 0042) | — | tolerance files |
+| Calibration (ADR 0063, SDK 0.12) | — | a target of its own with its detector (`example.target.find_discs`), an estimator (`example.calibration.median_scale`) and a measurement (`example.measure.straightness`) on the types of `openvision.calibration`, built by name through `ExecContext::structure`; the studio and the command line find them by their inputs and outputs ([calibration.md](calibration.md)) |
 | Resource sources (ADR 0057, SDK 0.10) | — | `example.tolerance` is created from a drawing callout in a text file (`12.5 +0.1 -0.05`), with a `line` option and a summary table |
 | Presets and starter workflows (ADR 0058, SDK 0.11) | — | the tolerance source offers the preset `second_line` and a starter workflow that checks a measured value against the callout |
 | Inference backends (ADR 0047, SDK 0.7) | — | `example.reference`: a deterministic interpreter of `example.program` files (not a neural network), with an unavailable device and external data |
