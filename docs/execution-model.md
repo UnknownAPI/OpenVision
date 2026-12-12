@@ -186,6 +186,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `not-validated` | invalid_input | `calib.calibration.set_status` | a calibration is marked validated without a validation |
 | `unsupported-camera-model`, `no-camera-model`, `no-measurement-plane` | invalid_input | `calib.*`, `opencv.calib3d.calibrate_camera` | the operation does not exist for the model; the calibration has no camera, or no plane to measure on |
 | `plane-behind-camera` | invalid_input | `calib.calibration.at_height` | the stated height is beyond the camera |
+| `marks-mismatch` | invalid_input | `calib.calibration.check_marks` | not as many marks as places |
 | `distortion-not-invertible` | processing | calibrations with a lens model | the distortion folds at that position |
 | `target-behind-camera`, `parallel-ray` | processing | `calib.pose.*`, `calib.camera.project`, `calib.ray.*` | no image, or no intersection, exists |
 | `invalid-target`, `unsupported-target`, `target-not-drawable` | invalid_input | `calib.target.*`, `opencv.calib3d.find_*`, `opencv.objdetect.find_charuco` | the target contradicts itself; the detector does not know its kind; it cannot be drawn |

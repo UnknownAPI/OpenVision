@@ -192,6 +192,13 @@ async fn an_agent_calibrates_a_plane_measures_on_it_and_diagnoses_a_misfit() {
     let r = a.yes("calibration_run", estimate).await;
     assert_eq!(r["fit"]["status"], "validated");
     assert!(r["fit"]["validation_rms"].as_f64().unwrap() < 0.05);
+    // A part's height cannot be taken into account without a camera model.
+    let mut top = save.clone();
+    top["about"]["height"] = json!("5 mm");
+    a.refused("calibration_save", top.clone(), "incomplete-height")
+        .await;
+    top["about"]["height_uncertainty"] = json!("0.1 mm");
+    a.refused("calibration_save", top, "no-camera-model").await;
     let saved = a.yes("calibration_save", save.clone()).await;
     assert!(saved["checksum"].as_str().unwrap().starts_with("sha256:"));
     a.refused("calibration_save", save, "resource-exists").await;

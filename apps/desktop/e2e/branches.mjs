@@ -129,7 +129,9 @@ async function main() {
   await page.click('[aria-label="Add If"]');
   await page.waitFor(`${count('.ov-node')} === 3 && ${q(tid('library-subgraph-if_then'))} !== null`, 'the new if and its subgraphs');
   check(await page.evaluate(`${q(tid('library-subgraph-if_else'))} !== null`), 'one empty subgraph per branch was created with it');
-  check((await page.evaluate(text(`${tid('node-if')} ${tid('bodies')}`))).includes('if_then'), 'the new node lists them');
+  // As above: its text can be read once the canvas has measured it.
+  await page.waitFor(`${text(`${tid('node-if')} ${tid('bodies')}`)}.includes('if_then')`, 'the new node lists them');
+  check(true, 'the new node lists them');
   check((await status()).includes('1 error'), 'its unbound condition is reported');
   await shot('13-branches-added');
   await page.click('[aria-label="Undo"]');

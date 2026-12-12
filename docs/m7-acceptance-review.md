@@ -25,7 +25,9 @@ field and over time.
 
 | Status | Count | Criteria |
 | --- | ---: | --- |
-@SUMMARY@
+| Done | 97 | all but the following |
+| Partial | 2 | 93, 94 |
+| Open until the last push | 1 | 99: CI on the final head |
 
 ## Partial
 
@@ -72,8 +74,8 @@ approval.
 - One camera, flat targets, measurements in a calibrated plane. A part above
   or below it is measured wrong unless its height is stated, and nothing
   notices.
-- A moved camera or a changed focus is not detected. Validate again with a
-  known picture.
+- A moved camera or a changed focus is only noticed with marks fixed to the
+  plane (`calib.calibration.check_marks`), or by validating again.
 - The telecentric model is a scale.
 - Detected corners carry a systematic error of about 0.014 px on simulated
   pictures without noise.
@@ -90,4 +92,27 @@ other pictures are simulated by this project.
 
 ## Verification
 
-@VERIFY@
+Windows 11, 2026-12-12, on the tree of the last code change; the rows with OpenCV
+and ONNX Runtime on `4a119d0`, before the node *Check Marks* was added.
+
+| What | Result |
+| --- | --- |
+| `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `cargo test --workspace` | 1007 passed, 0 failed |
+| `pnpm check`, `pnpm test`, `pnpm build` | clean; 338 tests in 42 files passed |
+| Example suites without native libraries | 23 of 23 passed |
+| `ov-opencv` with OpenCV 4.14.0 | 344 tests passed, clippy clean |
+| `ov-onnx` with ONNX Runtime; hybrid tests | 18 and 6 passed |
+| `ov-mcp` with OpenCV | 47 passed |
+| Suites with OpenCV and ONNX Runtime | 22 of 22 passed |
+
+**Desktop.** The owner asked on 2026-12-12 for no more UI tests on the
+development machine, so the built application was not driven there on the last
+code. CI does it: run 48991719091 on `87bf7f4` passed 14 of 14 jobs with
+every desktop scenario, `calibration.mjs` among them. The field *Part height*
+of the studio came later; it has a component test and nobody has looked at it
+in the built application.
+
+Run 48994572917 on `4a119d0` failed one check of `branches.mjs`: it read the
+text of a new node before the canvas had shown it. The scenario now waits for
+the same condition; nothing else failed (13 of 14 jobs).

@@ -171,7 +171,7 @@ What M7 added, and where to read on:
   the MCP tools `calibration_*` and the desktop (`src/lib/studio`).
 - **OpenCV**: detectors, `calibrateCamera`, reduce, convolve, Gabor, the
   `photo` module; objdetect and quirc are linked now.
-- **Examples**: `examples/calibration` (seven suites, one needs ONNX).
+- **Examples**: `examples/calibration` (eight suites, one needs ONNX).
 
 Open:
 
@@ -179,7 +179,12 @@ Open:
   (criteria 93 and 94 partial).
 - The showcase plans such a part (`docs/m7-baseline.md`); its session was told
   what exists.
-- A moved camera or lens is not detected. Gauge studies, stereo and hand-eye
+- No UI test was run locally after 2026-12-12: the owner asked for none for
+  now. CI still runs every scenario on each push. The last local `pnpm e2e`
+  was stopped in `hidpi.mjs` ("timed out waiting for the readout", after 67
+  checks passed); the cause is not known, and the same scenario passed in CI.
+- A moved camera or lens is only noticed with marks in the picture
+  (`calib.calibration.check_marks`). Gauge studies, stereo and hand-eye
   calibration are not part of M7.
 
 **M6.5 closed (2026-12-11).**

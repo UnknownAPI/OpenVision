@@ -6,6 +6,7 @@ mod estimate;
 mod files;
 mod form;
 mod geometry;
+mod marks;
 mod metrology;
 mod show;
 mod space;
@@ -65,6 +66,7 @@ impl Extension for CalibrationExtension {
         space::register(r);
         metrology::register(r);
         form::register(r);
+        marks::register(r);
         Ok(())
     }
 }

@@ -709,7 +709,7 @@ accuracy are named apart in the evidence.
 | 42 | Pose ambiguity and invalid solutions are handled. | done (Windows local) | `the_second_pose_of_a_tilted_plane_is_reported`, `views_without_a_pose_are_refused` |
 | 43 | Per-view and per-feature residuals are available. | done (Windows local) | `calib.residual_set`, `calib.view_set`: per feature and view, drawn over the image and as plots |
 | 44 | Calibration coverage diagnostics are available. | done (Windows local) | `calib.coverage` and warnings (empty quarters, no tilt, same place); `weak_configurations_are_named_or_refused`; corners without a position and blurred views are named |
-| 45 | Independent calibration validation is supported. | done (Windows local) | `validation_uses_other_views_only` (`validation-not-independent`); RMS limit, moved targets; demonstrations B and C |
+| 45 | Independent calibration validation is supported. | done (Windows local) | `validation_uses_other_views_only` (`validation-not-independent`); RMS limit, moved targets; demonstrations B and C; in use, marks fixed to the plane tell a moved camera or a changed lens: `a_camera_that_moved_is_told_by_marks_that_did_not` |
 | 46 | Image undistortion is implemented. | done (Windows local) | `calib.view.undistorted` with `std.image.warp`; photographs: a row of corners is 0.63 px from a line before, 0.09 px after |
 | 47 | Direct point undistortion is implemented. | done (Windows local) | the mapping of `calib.view.undistorted` with `std.mapping.map_points`, `calib.ray.from_image`, and every calibration with a camera as mapping; `every_model_is_undone_over_the_image` |
 | 48 | Explicit remapping resources are supported. | done (Windows local) | `std.image.remap_table`, `std.image.remap` (`remap-mismatch`): `a_table_refuses_an_image_it_was_not_made_for` |
@@ -762,9 +762,9 @@ accuracy are named apart in the evidence.
 | 95 | Hybrid calibrated AI and classical measurement is demonstrated. | done (Windows local) | Demonstration E (ONNX Runtime): grid of the model 19.9 ± 3.0 mm², refined 19.59 mm², truth 19.63 mm². The model is constructed, not trained |
 | 96 | Calibration failure and uncertainty-aware conformance examples are verified. | done (Windows local) | Demonstration F: nine reasons, each distinguishable from a bad part; G: four rules |
 | 97 | Numerical accuracy, limitations and representative benchmarks are documented. | done (Windows local) | [calibration.md](calibration.md#accuracy), [benchmark-results.md](benchmark-results.md#milestone-7-calibration-and-physical-measurement): three image sizes, cold and warm, median, p95, deviation, peak memory, raw positions against rectified images, accuracy over many set-ups |
-| 98 | Existing and new required tests and desktop scenarios pass. | not started | |
+| 98 | Existing and new required tests and desktop scenarios pass. | done (Windows local; desktop scenarios in CI) | 1007 Rust and 338 frontend tests, 0 failed; 344 with OpenCV, 18 + 6 with ONNX Runtime; every example suite. Desktop scenarios: CI run 48991719091 on `87bf7f4`, 14 of 14 jobs; not run locally on the last code, at the owner’s request ([m7-acceptance-review.md](m7-acceptance-review.md#verification)) |
 | 99 | Required final CI jobs pass on the actual final branch head. | not started | |
-| 100 | Roadmap, handoff, specifications, documentation, acceptance review and remote branch are current. | not started | |
+| 100 | Roadmap, handoff, specifications, documentation, acceptance review and remote branch are current. | done | Updated with this change: roadmap, handoff, specification, [m7-acceptance-review.md](m7-acceptance-review.md); remote branch equal to the local one after each push |
 
 ## Later milestones
 

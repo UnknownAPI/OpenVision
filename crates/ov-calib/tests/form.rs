@@ -551,3 +551,91 @@ fn a_thick_part_is_measured_on_its_top() {
     assert_ne!(rough.checksum, s.calibration.checksum);
     assert!(rough.status == Status::Fitted && rough.validation.is_none());
 }
+
+#[test]
+fn a_camera_that_moved_is_told_by_marks_that_did_not() {
+    let s = Station::new(0.02);
+    let frame = &s.calibration.frame;
+    let corners = [[4.0, 4.0], [84.0, 4.0], [84.0, 60.0], [4.0, 60.0]];
+    // What a camera in some pose sees of the marks, as positions found.
+    let seen = |camera: &Camera, pose: &Pose3d| -> Vec<Option<At>> {
+        let at = |p: [f64; 2]| camera.project(pose.apply([p[0], p[1], 0.0])).unwrap();
+        corners
+            .iter()
+            .map(|p| Some(At::new(at(*p), frame)))
+            .collect()
+    };
+    // The places, by this calibration on the day it was made.
+    let mapping = s.calibration.mapping().unwrap();
+    let places: Vec<At> = seen(&s.camera, &s.pose)
+        .iter()
+        .map(|m| {
+            let p = ov_core::PlaneMapping::map(&mapping, m.as_ref().unwrap().xy()).unwrap();
+            At::new(p, &s.calibration.plane)
+        })
+        .collect();
+    let check = |marks: &[Option<At>], places: &[At]| {
+        run(
+            &s.registry,
+            "calib.calibration.check_marks",
+            &[
+                ("calibration", s.calibration.to_value()),
+                ("marks", marks.to_vec().to_value()),
+                ("places", places.to_vec().to_value()),
+                ("limit", Length::mm(0.05).to_value()),
+            ],
+        )
+    };
+    let state = |o: &Outputs| (get::<bool>(o, "unmoved"), get::<bool>(o, "moved"));
+    let same = seen(&s.camera, &s.pose);
+    let o = check(&same, &places).unwrap();
+    assert_eq!(state(&o), (true, false));
+    assert!(mm(&o, "largest") < 1e-9);
+    assert_eq!(get::<String>(&o, "reason"), "");
+
+    // The plane lies 0.3 mm further along its own x: seen as that shift.
+    let mut pose = s.pose.clone();
+    pose.translation = s.pose.apply([0.3, 0.0, 0.0]).to_vec();
+    let o = check(&seen(&s.camera, &pose), &places).unwrap();
+    assert_eq!(state(&o), (false, true));
+    assert!((mm(&o, "shift_x") - 0.3).abs() < 0.003, "{o:?}");
+    assert!(mm(&o, "shift_y").abs() < 0.003);
+    assert!(get::<String>(&o, "reason").starts_with("calibration-moved"));
+
+    // A lens turned to another focus shows everything 1 % larger.
+    let mut lens = s.camera.clone();
+    (lens.fx, lens.fy) = (lens.fx * 1.01, lens.fy * 1.01);
+    let o = check(&seen(&lens, &s.pose), &places).unwrap();
+    assert_eq!(state(&o), (false, true));
+    let scale = get::<Option<f64>>(&o, "scale").unwrap();
+    assert!((scale - 1.01).abs() < 0.002, "{scale}");
+    assert!(get::<Option<Angle>>(&o, "turn").unwrap().0.abs() < 0.002);
+
+    // A hidden mark: nothing is known. A hidden and a moved one: moved.
+    let mut hidden = same.clone();
+    hidden[2] = None;
+    let o = check(&hidden, &places).unwrap();
+    assert_eq!(state(&o), (false, false));
+    assert_eq!(
+        get::<String>(&o, "reason"),
+        "feature-missing: mark 3 was not found"
+    );
+    let mut both = seen(&lens, &s.pose);
+    both[2] = None;
+    assert_eq!(state(&check(&both, &places).unwrap()), (false, true));
+    let o = check(&[None, None, None, None], &places).unwrap();
+    assert_eq!(state(&o), (false, false));
+    assert_eq!(get::<Option<Length>>(&o, "largest"), None);
+
+    for (marks, places, code) in [
+        (&same[..3], places.clone(), "marks-mismatch"),
+        (
+            &same[..],
+            vec![At::new([0.0, 0.0], "table"); 4],
+            "frame-mismatch",
+        ),
+    ] {
+        let e = check(marks, &places).unwrap_err();
+        assert_eq!(e.code.as_deref(), Some(code), "{e:?}");
+    }
+}

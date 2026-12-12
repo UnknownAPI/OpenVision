@@ -111,6 +111,13 @@ workflow that loads it (`calibration-invalidated`).
 
 `calib.calibration.check_image` compares frame and size of an image with the
 calibration. It cannot see that a camera was moved or a lens refocused.
+`calib.calibration.check_marks` can: it compares marks fixed to the plane
+with their places in every image, and gives `unmoved`, `moved`, or neither
+when a mark was not found. Shift, turn and scale say what happened; a scale
+other than 1 points to height, zoom or focus. Map the places of the marks with
+the calibration right after it was made, so that its own error cancels. Four
+marks near the corners of the image are a good number. A change that leaves
+them in place is not seen.
 
 ## Measuring
 
@@ -251,7 +258,8 @@ other images.
   reconstruction.
 - Estimating the shape of the target together with the camera is not
   supported.
-- A moved camera, a changed focus and a part at another height are not
-  detected; a known height can be stated.
+- A moved camera or a changed focus is only noticed with marks in the picture
+  (`calib.calibration.check_marks`). A part at another height is not
+  noticed; a known height can be stated.
 - The telecentric case is a scale, not a model of the lens.
 - Nothing here is a certified or accredited measurement.
