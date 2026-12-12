@@ -3,7 +3,7 @@
 What the MCP server ([mcp.md](mcp.md)) lets a client do, what it refuses, and
 what it does **not** restrict. Decisions are in
 [ADR 0026](adr/0026-mcp-server.md). The long-term model is in
-[ai-native-architecture.md](ai-native-architecture.md#permissions-and-safety-planned-a2).
+[ai-native-architecture.md](ai-native-architecture.md#permissions-and-safety-partly-implemented-a2).
 
 ## Profiles
 

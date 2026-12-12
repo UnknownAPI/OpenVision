@@ -52,6 +52,14 @@ describe('opening', () => {
     expect(text('data-error')).toContain('newer version');
     expect(at('data-create')).toBeTruthy();
   });
+
+  it('begins with the samples, whatever was shown of the dataset before', async () => {
+    await opened('annotate');
+    await click('data-close');
+    expect(at('data-create')).toBeTruthy();
+    await model.data.openAt('C:/sets/plates');
+    await waitFor(() => expect(text('data-total')).toBe('6 of 6 samples'));
+  });
 });
 
 describe('samples', () => {

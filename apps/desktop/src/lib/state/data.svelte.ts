@@ -211,6 +211,8 @@ export class DataModel {
     this.path = overview.path;
     this.overview = overview;
     if (!other) return;
+    this.tab = 'samples';
+    this.notice = null;
     this.version = null;
     this.conditions = [];
     this.sort = [];
