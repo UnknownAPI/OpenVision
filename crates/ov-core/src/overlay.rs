@@ -15,6 +15,8 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::id::TypeId;
+use crate::mapping::PlaneMapping;
+use crate::mask::Mask;
 use crate::raster::RasterOverlay;
 use crate::value::Value;
 
@@ -470,6 +472,31 @@ pub type PlaceFn = dyn Fn(&Value) -> Result<Placement, String> + Send + Sync;
 /// ([`OverlayDefinition::with_creation`]).
 pub type CreateFn = dyn Fn(&str, &[[f64; 2]]) -> Result<Value, String> + Send + Sync;
 
+/// What a value is mapped to ([`OverlayDefinition::with_mapping`]).
+#[derive(Clone, Copy, Debug)]
+pub struct ShapeMap<'a> {
+    pub mapping: &'a dyn PlaneMapping,
+    /// The size of the raster mapped to, for values that cover pixels; the
+    /// raster the value has when it is not given.
+    pub raster: Option<(u32, u32)>,
+}
+
+/// The signature of a mapping function: the value in the frame the mapping
+/// leads to. It may be of a more general type (a rectangle that is turned
+/// becomes a rotated rectangle); what cannot be represented is an error.
+pub type MapFn = dyn Fn(&Value, ShapeMap<'_>) -> Result<Value, String> + Send + Sync;
+
+/// The signature of a removal function: the value without what handle `id`
+/// stands for (a vertex).
+pub type RemoveFn = dyn Fn(&Value, &str) -> Result<Value, String> + Send + Sync;
+
+/// The signature of an area function: the pixels of a raster of the given
+/// size a value covers.
+pub type AreaFn = dyn Fn(&Value, u32, u32) -> Result<Mask, String> + Send + Sync;
+
+/// The signature of a function that makes a value in a frame from pixels.
+pub type FromAreaFn = dyn Fn(&str, &Mask) -> Result<Value, String> + Send + Sync;
+
 /// The signature of a composite overlay: the values whose overlays make up
 /// the drawing, and the style given to all of them.
 pub type PartsFn = dyn Fn(&Value) -> Result<(Vec<Value>, OverlayStyle), String> + Send + Sync;
@@ -507,6 +534,10 @@ pub struct OverlayDefinition {
     move_handle: Option<Arc<MoveFn>>,
     place: Option<Arc<PlaceFn>>,
     create: Option<(Gesture, Arc<CreateFn>)>,
+    remove: Option<Arc<RemoveFn>>,
+    map: Option<Arc<MapFn>>,
+    area: Option<Arc<AreaFn>>,
+    from_area: Option<Arc<FromAreaFn>>,
 }
 
 impl OverlayDefinition {
@@ -514,12 +545,20 @@ impl OverlayDefinition {
     where
         F: Fn(&Value) -> Result<Overlay, String> + Send + Sync + 'static,
     {
+        Self::drawn_by(ty, Drawing::Shapes(Arc::new(draw)))
+    }
+
+    fn drawn_by(ty: TypeId, draw: Drawing) -> Self {
         Self {
             ty,
-            draw: Drawing::Shapes(Arc::new(draw)),
+            draw,
             move_handle: None,
             place: None,
             create: None,
+            remove: None,
+            map: None,
+            area: None,
+            from_area: None,
         }
     }
 
@@ -533,13 +572,7 @@ impl OverlayDefinition {
     where
         F: Fn(&Value) -> Result<(Vec<Value>, OverlayStyle), String> + Send + Sync + 'static,
     {
-        Self {
-            ty,
-            draw: Drawing::Parts(Arc::new(parts)),
-            move_handle: None,
-            place: None,
-            create: None,
-        }
+        Self::drawn_by(ty, Drawing::Parts(Arc::new(parts)))
     }
 
     /// A composite that can also move its parts into another frame and
@@ -548,13 +581,7 @@ impl OverlayDefinition {
     where
         F: Fn(&Value) -> Result<Composition, String> + Send + Sync + 'static,
     {
-        Self {
-            ty,
-            draw: Drawing::Composed(Arc::new(compose)),
-            move_handle: None,
-            place: None,
-            create: None,
-        }
+        Self::drawn_by(ty, Drawing::Composed(Arc::new(compose)))
     }
 
     /// The parts and style of a composite overlay; `None` for one drawn
@@ -665,6 +692,89 @@ impl OverlayDefinition {
         }
     }
 
+    /// Lets what a handle stands for be removed: a vertex of a polygon.
+    pub fn with_removal<F>(mut self, remove: F) -> Self
+    where
+        F: Fn(&Value, &str) -> Result<Value, String> + Send + Sync + 'static,
+    {
+        self.remove = Some(Arc::new(remove));
+        self
+    }
+
+    /// Says how values follow a mapping of their plane: what moving,
+    /// turning or cropping an image, or registering it to another one, does
+    /// to a shape in it. Without it, values of the type cannot be mapped.
+    pub fn with_mapping<F>(mut self, map: F) -> Self
+    where
+        F: Fn(&Value, ShapeMap<'_>) -> Result<Value, String> + Send + Sync + 'static,
+    {
+        self.map = Some(Arc::new(map));
+        self
+    }
+
+    /// Says exactly which pixels a value covers. Without it, they are those
+    /// inside the closed outlines the value is drawn with.
+    pub fn with_area<F>(mut self, area: F) -> Self
+    where
+        F: Fn(&Value, u32, u32) -> Result<Mask, String> + Send + Sync + 'static,
+    {
+        self.area = Some(Arc::new(area));
+        self
+    }
+
+    /// Lets values be made from pixels, so that a brush can edit them.
+    pub fn with_painting<F>(mut self, from_area: F) -> Self
+    where
+        F: Fn(&str, &Mask) -> Result<Value, String> + Send + Sync + 'static,
+    {
+        self.from_area = Some(Arc::new(from_area));
+        self
+    }
+
+    /// Whether values follow a mapping ([`OverlayDefinition::with_mapping`]).
+    pub fn maps(&self) -> bool {
+        self.map.is_some()
+    }
+
+    /// Whether values can be painted ([`OverlayDefinition::with_painting`]).
+    pub fn paints(&self) -> bool {
+        self.from_area.is_some()
+    }
+
+    /// The value without what a handle stands for. Contained like
+    /// [`OverlayDefinition::draw`], as the three functions below are.
+    pub fn remove(&self, value: &Value, handle: &str) -> Result<Value, String> {
+        let Some(function) = &self.remove else {
+            return Err(format!("nothing can be removed from a `{}`", self.ty));
+        };
+        contained(&self.ty, "removing from", || function(value, handle))
+    }
+
+    /// The value after `map`, possibly of a more general type.
+    pub fn map(&self, value: &Value, map: ShapeMap<'_>) -> Result<Value, String> {
+        let Some(function) = &self.map else {
+            return Err(format!("values of `{}` cannot follow a mapping", self.ty));
+        };
+        contained(&self.ty, "mapping", || function(value, map))
+    }
+
+    /// The pixels of a `width` × `height` raster the value covers; `None`
+    /// when the type does not say and its outlines decide.
+    pub fn area(&self, value: &Value, width: u32, height: u32) -> Option<Result<Mask, String>> {
+        let function = self.area.as_ref()?;
+        Some(contained(&self.ty, "the area of", || {
+            function(value, width, height)
+        }))
+    }
+
+    /// A value made from pixels.
+    pub fn from_area(&self, frame: &str, mask: &Mask) -> Result<Value, String> {
+        let Some(function) = &self.from_area else {
+            return Err(format!("values of `{}` cannot be painted", self.ty));
+        };
+        contained(&self.ty, "painting", || function(frame, mask))
+    }
+
     pub fn support(&self) -> OverlaySupport {
         if self.move_handle.is_some() {
             OverlaySupport::Editable
@@ -713,6 +823,15 @@ impl OverlayDefinition {
             Err(_) => Err(format!("moving a handle of `{}` panicked", self.ty)),
         }
     }
+}
+
+fn contained<T>(
+    ty: &TypeId,
+    what: &str,
+    call: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    catch_unwind(AssertUnwindSafe(call))
+        .unwrap_or_else(|_| Err(format!("{what} a `{ty}` panicked")))
 }
 
 impl fmt::Debug for OverlayDefinition {

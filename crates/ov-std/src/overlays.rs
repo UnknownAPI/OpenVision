@@ -11,6 +11,7 @@ use ov_core::{
     FieldId, Gesture, HandleRole, Overlay, OverlayDefinition, Placement, Registrar, Shape, Value,
 };
 
+use crate::annotate::map_shape;
 use crate::fixtures::{FIXTURE, Fixture};
 use crate::frames::{TRANSFORM, Tf};
 use crate::geometry::{
@@ -243,6 +244,7 @@ fn register_geometry(r: &mut Registrar) {
             "point" => moved(value, P { x, y }),
             other => Err(format!("there is no handle `{other}`")),
         })
+        .with_mapping(map_shape)
         .with_creation(Gesture::Click, |frame, points| {
             point(at(points, 0)?, frame).map_err(|e| e.message)
         }),
@@ -267,6 +269,7 @@ fn register_geometry(r: &mut Registrar) {
             ),
             other => Err(format!("there is no handle `{other}`")),
         })
+        .with_mapping(map_shape)
         .with_creation(Gesture::Drag, |frame, points| {
             Ok(Value::structure(
                 SEGMENT,
@@ -321,6 +324,7 @@ fn register_geometry(r: &mut Registrar) {
             }
         })
         // Dragged from the centre out to the circle.
+        .with_mapping(map_shape)
         .with_creation(Gesture::Drag, |frame, points| {
             let (c, edge) = (at(points, 0)?, at(points, 1)?);
             circle_value(c, edge.sub(c).norm(), frame).map_err(|e| e.message)
@@ -334,6 +338,7 @@ fn register_geometry(r: &mut Registrar) {
             "rotate" => Err("an axis-aligned rectangle has no angle".into()),
             _ => Rect::read(value, false)?.moved(value, handle, P { x, y }),
         })
+        .with_mapping(map_shape)
         .with_creation(Gesture::Drag, |frame, points| {
             dragged_rectangle(frame, points, false)
         }),
@@ -345,6 +350,7 @@ fn register_geometry(r: &mut Registrar) {
         .with_handles(|value, handle, x, y| {
             Rect::read(value, true)?.moved(value, handle, P { x, y })
         })
+        .with_mapping(map_shape)
         .with_creation(Gesture::Drag, |frame, points| {
             dragged_rectangle(frame, points, true)
         }),
@@ -401,6 +407,8 @@ fn register_geometry(r: &mut Registrar) {
             let list = Value::list(POINT.into(), items).map_err(|e| e.to_string())?;
             replaced(value, &[("vertices", list)])
         })
+        .with_removal(crate::annotate::remove_vertex)
+        .with_mapping(map_shape)
         // One click per vertex, in order.
         .with_creation(
             Gesture::Clicks {
@@ -426,17 +434,58 @@ fn vertices(value: &Value) -> Result<Vec<P>, String> {
 }
 
 fn register_spatial(r: &mut Registrar) {
-    r.register_overlay(OverlayDefinition::new(REGION, |value| {
-        let region = Region::read(value)?;
-        let mut overlay = Overlay::new(region.frame.clone());
-        for contour in &region.contours {
-            overlay = overlay.with_shape(closed(contour));
-        }
-        Ok(overlay)
-    }));
     r.register_overlay(
-        OverlayDefinition::new(TRANSFORM, |value| Ok(axes(&Tf::read(value)?)))
-            .with_placement(|value| Ok(placement(&Tf::read(value)?, None))),
+        OverlayDefinition::new(REGION, |value| {
+            let region = Region::read(value)?;
+            let mut overlay = Overlay::new(region.frame.clone());
+            for contour in &region.contours {
+                overlay = overlay.with_shape(closed(contour));
+            }
+            Ok(overlay)
+        })
+        .with_mapping(map_shape),
+    );
+    r.register_overlay(
+        OverlayDefinition::new(TRANSFORM, |value| {
+            let t = Tf::read(value)?;
+            let (sin, cos) = t.theta.sin_cos();
+            let (x, y) = (t.x + AXIS_LENGTH * cos, t.y + AXIS_LENGTH * sin);
+            Ok(axes(&t)
+                .with_handle("origin", "Origin", t.x, t.y)
+                .with_role(HandleRole::Move)
+                .with_handle("axis", "X axis", x, y)
+                .with_role(HandleRole::Rotate))
+        })
+        .with_handles(|value, handle, x, y| {
+            let mut t = Tf::read(value)?;
+            match handle {
+                "origin" => (t.x, t.y) = (x, y),
+                "axis" if (x, y) != (t.x, t.y) => t.theta = (y - t.y).atan2(x - t.x),
+                "axis" => return Err("the axis needs a handle away from the origin".into()),
+                other => return Err(format!("there is no handle `{other}`")),
+            }
+            t.value().map_err(|e| e.message)
+        })
+        .with_mapping(map_shape)
+        // From the origin along the x axis: the pose of an object.
+        .with_creation(Gesture::Drag, |frame, points| {
+            let (origin, along) = (at(points, 0)?, at(points, 1)?);
+            let d = along.sub(origin);
+            if d.norm() == 0.0 {
+                return Err("a pose needs a direction".into());
+            }
+            Tf {
+                from: if frame == "object" { "part" } else { "object" }.into(),
+                to: frame.into(),
+                x: origin.x,
+                y: origin.y,
+                theta: d.y.atan2(d.x),
+                scale: 1.0,
+            }
+            .value()
+            .map_err(|e| e.message)
+        })
+        .with_placement(|value| Ok(placement(&Tf::read(value)?, None))),
     );
     r.register_overlay(
         OverlayDefinition::new(FIXTURE, |value| Ok(axes(&Fixture::read(value)?.pose)))

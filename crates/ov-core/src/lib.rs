@@ -9,6 +9,7 @@ pub mod agent_tool;
 pub mod cancel;
 pub mod checksum;
 pub mod core_types;
+pub mod data;
 pub mod diagnostics;
 pub mod function;
 pub mod id;
@@ -16,6 +17,7 @@ pub mod image;
 pub mod imaging;
 pub mod inference;
 pub mod mapping;
+pub mod mask;
 pub mod node;
 pub mod overlay;
 pub mod persistence;
@@ -55,14 +57,15 @@ pub use mapping::{
     Conic, MAPPING, MappingClass, MappingError, MappingInfo, MappingReference, MappingValue,
     MatrixMapping, PlaneMapping,
 };
+pub use mask::{MAX_MASK_SIDE, Mask, MaskError, MaskOp, Span};
 pub use node::{
     Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
     NodeError, NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,
 };
 pub use overlay::{
-    ComposeFn, Composition, CreateFn, DrawFn, Gesture, Handle, HandleRole, LineStyle, MoveFn,
-    Overlay, OverlayDefinition, OverlayResolver, OverlayStyle, OverlaySupport, PartsFn, PlaceFn,
-    Placement, Shape,
+    AreaFn, ComposeFn, Composition, CreateFn, DrawFn, FromAreaFn, Gesture, Handle, HandleRole,
+    LineStyle, MapFn, MoveFn, Overlay, OverlayDefinition, OverlayResolver, OverlayStyle,
+    OverlaySupport, PartsFn, PlaceFn, Placement, RemoveFn, Shape, ShapeMap,
 };
 pub use persistence::{
     CompanionFiles, MAX_SUMMARY_ROWS, ReadResource, ResourceCodec, ResourceError, ResourceFile,

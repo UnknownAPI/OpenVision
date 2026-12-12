@@ -3,6 +3,7 @@
 //! A regular extension: it depends only on `ov-core` and registers its nodes
 //! through the same [`Extension`] contract available to third parties.
 
+pub mod annotate;
 pub mod caliper;
 mod collections;
 mod control;
@@ -87,6 +88,7 @@ impl Extension for StdExtension {
         tensor::register(registrar)?;
         matrix::register(registrar)?;
         mapping::register(registrar)?;
+        annotate::register(registrar)?;
         Ok(())
     }
 }

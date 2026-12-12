@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::agent_tool::{AgentToolDefinition, AgentToolDescription};
 use crate::core_types::{self, CoreExtension};
+use crate::data::{DataContribution, DataContributions};
 use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
@@ -246,6 +247,7 @@ pub struct Registrar {
     overlays: Vec<OverlayDefinition>,
     plots: Vec<crate::plot::PlotDefinition>,
     agent_tools: Vec<AgentToolDefinition>,
+    data: Vec<DataContribution>,
     capabilities: Vec<ExtensionCapability>,
     resource_formats: Vec<ResourceFormatDefinition>,
     backends: Vec<Arc<dyn crate::inference::InferenceBackend>>,
@@ -278,6 +280,13 @@ impl Registrar {
     /// global state.
     pub fn register_agent_tool(&mut self, tool: AgentToolDefinition) {
         self.agent_tools.push(tool);
+    }
+
+    /// Adds something to working with datasets and evaluations: a metadata
+    /// field, a rule, an analyzer, a metric, a file format, a
+    /// transformation … (see [`crate::data::contribution`]).
+    pub fn register_data(&mut self, contribution: DataContribution) {
+        self.data.push(contribution);
     }
 
     /// Lets values of a type registered by the same extension be saved as
@@ -400,6 +409,11 @@ pub enum RegistryError {
     },
     #[error("invalid agent tool `{tool}`: {reason}")]
     InvalidAgentTool { tool: String, reason: String },
+    #[error("invalid dataset contribution `{contribution}`: {reason}")]
+    InvalidData {
+        contribution: String,
+        reason: String,
+    },
     #[error("invalid inference backend `{backend}`: {reason}")]
     InvalidBackend { backend: String, reason: String },
     #[error("invalid definition of function `{function}`: {reason}")]
@@ -598,6 +612,7 @@ pub struct Registry {
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     plots: BTreeMap<TypeId, crate::plot::PlotDefinition>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
+    data: DataContributions,
     /// Declared capabilities, per extension, in declaration order.
     capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
     resource_formats: BTreeMap<TypeId, ResourceFormatDefinition>,
@@ -848,6 +863,22 @@ impl Registry {
                     description,
                     backend,
                 },
+            );
+        }
+        for contribution in registrar.data {
+            let invalid = |reason: String| RegistryError::InvalidData {
+                contribution: contribution.id.clone(),
+                reason,
+            };
+            if let Some(reason) = contribution.problem(manifest.id.as_str()) {
+                return Err(invalid(reason));
+            }
+            if staged.data.get(&contribution.id).is_some() {
+                return Err(invalid("the id is taken".into()));
+            }
+            staged.data.all.insert(
+                contribution.id.clone(),
+                (contribution, manifest.id.to_string()),
             );
         }
         for tool in registrar.agent_tools {
@@ -1485,6 +1516,11 @@ impl Registry {
         }
     }
 
+    /// What extensions contribute to datasets and evaluations.
+    pub fn data(&self) -> &DataContributions {
+        &self.data
+    }
+
     /// The overlay registered for a type.
     pub fn overlay(&self, ty: &TypeId) -> Option<&OverlayDefinition> {
         self.overlays.get(ty)
@@ -1554,6 +1590,32 @@ impl Registry {
         let declared = Type::from(ty.clone());
         self.value_check(&declared).check(&created, &declared)?;
         Ok(created)
+    }
+
+    /// The value without what a handle stands for
+    /// ([`OverlayDefinition::with_removal`]), checked like a moved one.
+    pub fn remove_handle(&self, value: &Value, handle: &str) -> Result<Value, String> {
+        let ty = value.value_type();
+        let Some(overlay) = ty.id().and_then(|id| self.overlays.get(id)) else {
+            return Err(format!("values of `{ty}` have no overlay"));
+        };
+        let left = overlay.remove(value, handle)?;
+        self.value_check(&ty).check(&left, &ty)?;
+        Ok(left)
+    }
+
+    /// The value after a mapping of its plane
+    /// ([`OverlayDefinition::with_mapping`]), checked against the type it
+    /// then has.
+    pub fn map_shape(&self, value: &Value, map: crate::ShapeMap<'_>) -> Result<Value, String> {
+        let ty = value.value_type();
+        let Some(overlay) = ty.id().and_then(|id| self.overlays.get(id)) else {
+            return Err(format!("values of `{ty}` have no overlay"));
+        };
+        let mapped = overlay.map(value, map)?;
+        let ty = mapped.value_type();
+        self.value_check(&ty).check(&mapped, &ty)?;
+        Ok(mapped)
     }
 
     /// Checks the registered invariants of the value's own type (not of
