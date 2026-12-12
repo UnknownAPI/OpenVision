@@ -21,12 +21,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use ov_core::data::{
-    Annotation, DataError, ResourceLink, ReviewState, Sample, SampleId, Shapes, Source,
+    Annotation, AnnotationSchema, ClassRole, DataError, ResourceLink, ReviewState, Sample,
+    SampleId, Shapes, Source,
 };
 use ov_core::{Image, NodeErrorKind, Registry, SDK_VERSION, Value};
 use ov_data::{
     Author, ConversionProblem, Dataset, NewAnnotation, OutputRule, PreparedWorkflow, Purpose,
-    Result, RunHost, SampleRun, Snapshot, ValueRule, Variation, Watch, WorkflowSource,
+    Result, RunHost, SampleRun, Snapshot, Target, ValueRule, Variation, Watch, WorkflowSource,
     coco_results, digest, error, now, parallel, pretty, read, read_json, replace,
 };
 use ov_engine::RunStatus;
@@ -364,6 +365,7 @@ impl Study {
                     schema: &snapshot.header().schema,
                     options: &definition.options,
                     role: prepared.role.clone(),
+                    sought: definition.sought(&snapshot.header().schema),
                 },
                 level,
                 number,
@@ -504,6 +506,7 @@ impl Study {
             registry,
             schema: &snapshot.header().schema,
             options: &self.record.definition.options,
+            sought: self.record.definition.sought(&snapshot.header().schema),
             role: match &self.record.definition.predictions {
                 Predictions::File { .. } => None,
                 // Written down when the workflow was prepared.
@@ -797,6 +800,31 @@ impl StudyDefinition {
             return wrong("the distance of a landmark is above 0".into());
         }
         Ok(())
+    }
+}
+
+impl StudyDefinition {
+    /// The roles of the classes the predictions can have; `None` when that
+    /// is not known before a run.
+    fn sought(&self, schema: &AnnotationSchema) -> Option<BTreeSet<ClassRole>> {
+        let Predictions::Workflow { outputs, .. } = &self.predictions else {
+            return None;
+        };
+        let mut roles = BTreeSet::new();
+        for rule in outputs {
+            let named: Vec<&String> = match &rule.becomes {
+                Target::Annotations { class, classes, .. } => {
+                    class.iter().chain(classes.values().flatten()).collect()
+                }
+                // Measurements are compared among themselves.
+                Target::Measurement { .. } | Target::Field { .. } => continue,
+            };
+            if named.is_empty() {
+                return None;
+            }
+            roles.extend(named.iter().filter_map(|c| schema.class(c)).map(|c| c.role));
+        }
+        Some(roles)
     }
 }
 

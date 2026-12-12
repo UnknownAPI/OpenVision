@@ -276,6 +276,36 @@ fn a_run_without_a_result_is_wrong_and_not_left_out() {
 }
 
 #[test]
+fn what_an_inspection_does_not_look_for_is_undefined_and_not_zero() {
+    let root = folder();
+    let d = dataset(&root, &PLATES);
+    let mut asked = definition(&finder(&root, 128));
+    let Predictions::Workflow { outputs, .. } = &mut asked.predictions else {
+        panic!()
+    };
+    let things = outputs.remove(0);
+    let labels = std::mem::replace(outputs, vec![things]);
+    // Things only: nothing is said about the part.
+    let mut study = create(&d, asked.clone());
+    let level = run(&d, &mut study).levels.remove(0);
+    near(number(&level, "objects.recall"), 0.75);
+    for id in ["labels.accuracy", "acceptance.defect_recall"] {
+        let known = level.metric(id).and_then(|m| m.value.value());
+        assert_eq!(known, None, "{id}");
+    }
+    // The label only: nothing is said about things.
+    let Predictions::Workflow { outputs, .. } = &mut asked.predictions else {
+        panic!()
+    };
+    *outputs = labels;
+    let mut study = create(&d, asked);
+    let level = run(&d, &mut study).levels.remove(0);
+    assert!(number(&level, "labels.accuracy") > 0.0);
+    let known = level.metric("objects.recall").and_then(|m| m.value.value());
+    assert_eq!(known, None);
+}
+
+#[test]
 fn ground_truth_moves_with_the_picture_and_levels_stay_apart() {
     let root = folder();
     let d = dataset(&root, &PLATES);

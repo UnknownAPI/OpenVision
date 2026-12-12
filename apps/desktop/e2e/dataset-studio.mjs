@@ -299,7 +299,9 @@ async function main() {
   const [width] = size(box);
   await changing('its corner', () => drag([40, 34], [44, 36]));
   [box] = drawn('plate_1', 'dirt');
-  check(near(size(box)[0], 24, 3 * pixel) && near(size(box)[1], 16, 3 * pixel), 'its corner follows the handle');
+  // As in the image viewer, a rectangle is resized about its centre (30, 27):
+  // twice the distance of the corner from it, 2 · 14 by 2 · 9.
+  check(near(size(box)[0], 28, 4 * pixel) && near(size(box)[1], 18, 4 * pixel), `its corner follows the handle: ${size(box)}`);
   const changed = size(box)[0];
   await changing('undo', () => click('data-undo'));
   check(size(drawn('plate_1', 'dirt')[0])[0] === width, 'undo takes the change back');

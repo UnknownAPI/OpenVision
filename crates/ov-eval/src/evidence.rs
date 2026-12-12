@@ -268,6 +268,9 @@ pub(crate) struct Judge<'a> {
     pub options: &'a EvaluationOptions,
     /// The role of the inspected image; the first one without.
     pub role: Option<String>,
+    /// The roles of the classes the predictions can have; `None`: any.
+    /// What nothing looks for is neither found nor missed.
+    pub sought: Option<BTreeSet<ClassRole>>,
 }
 
 fn severity(a: Acceptance) -> u8 {
@@ -382,7 +385,13 @@ impl Judge<'_> {
         result: &SampleResult,
         minimum_visible: f64,
     ) -> ov_data::Result<Evidence> {
-        let (truth, left_out) = self.truth(sample, result.variation.as_ref(), minimum_visible)?;
+        let (mut truth, left_out) =
+            self.truth(sample, result.variation.as_ref(), minimum_visible)?;
+        let measurements = self.measurements(&truth, result);
+        truth.retain(|a| {
+            self.role_of(&a.class)
+                .is_none_or(|r| r == ClassRole::Ignore || self.seeks(r))
+        });
         let size = self.size(sample, result.variation.as_ref());
         // Where an inspection gave no answer, nothing was found: what is
         // there is missed, and said so.
@@ -411,7 +420,7 @@ impl Judge<'_> {
             score: result.score,
             pixels: result.pixels.clone(),
             left_out,
-            measurements: self.measurements(&truth, result),
+            measurements,
             objects: self.objects(&truth, found, size)?,
             areas: self.areas(&truth, found, size)?,
             texts: self.texts(&truth, found, size)?,
@@ -422,7 +431,14 @@ impl Judge<'_> {
         Ok(e)
     }
 
+    fn seeks(&self, role: ClassRole) -> bool {
+        self.sought.as_ref().is_none_or(|s| s.contains(&role))
+    }
+
     fn wants_object(&self, class: &str) -> bool {
+        if !self.role_of(class).is_none_or(|r| self.seeks(r)) {
+            return false;
+        }
         let classes = &self.options.objects.classes;
         if classes.is_empty() {
             self.role_of(class) == Some(ClassRole::Object)
@@ -560,11 +576,13 @@ impl Judge<'_> {
     ) -> ov_data::Result<Option<AreaEvidence>> {
         let o = &self.options.areas;
         let wants = |class: &str| {
-            if o.classes.is_empty() {
-                self.role_of(class) == Some(ClassRole::Region)
-            } else {
-                o.classes.contains(class)
-            }
+            self.role_of(class).is_some_and(|role| {
+                self.seeks(role)
+                    && match o.classes.is_empty() {
+                        true => role == ClassRole::Region,
+                        false => o.classes.contains(class),
+                    }
+            })
         };
         let wanted: Vec<&str> = self
             .schema
