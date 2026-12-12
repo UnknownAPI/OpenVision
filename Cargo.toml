@@ -14,6 +14,7 @@ members = [
     "crates/ov-calib",
     "crates/ov-calib-studio",
     "crates/ov-metrics",
+    "crates/ov-data",
     "crates/ov-onnx",
     "examples/extensions/ov-ext-example",
     "apps/desktop/src-tauri",
@@ -35,6 +36,7 @@ default-members = [
     "crates/ov-calib",
     "crates/ov-calib-studio",
     "crates/ov-metrics",
+    "crates/ov-data",
     "crates/ov-onnx",
     "examples/extensions/ov-ext-example",
 ]
@@ -51,6 +53,7 @@ ov-expr = { path = "crates/ov-expr" }
 ov-ai = { path = "crates/ov-ai" }
 ov-calib = { path = "crates/ov-calib" }
 ov-calib-studio = { path = "crates/ov-calib-studio" }
+ov-data = { path = "crates/ov-data" }
 ov-metrics = { path = "crates/ov-metrics" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-engine = { path = "crates/ov-engine" }
@@ -67,6 +70,7 @@ thiserror = "2"
 ts-rs = { version = "12", features = ["no-serde-warnings"] }
 clap = { version = "4", features = ["derive"] }
 nalgebra = { version = "0.33", default-features = false, features = ["std"] }
+png = "0.18"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "pnm"] }
 
 [workspace.lints.rust]

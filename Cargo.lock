@@ -2626,6 +2626,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ov-data"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "ov-core",
+ "ov-engine",
+ "ov-metrics",
+ "ov-session",
+ "ov-std",
+ "png 0.18.1",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "ov-desktop"
 version = "0.1.0"
 dependencies = [

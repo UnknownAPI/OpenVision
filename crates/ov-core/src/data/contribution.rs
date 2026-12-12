@@ -14,7 +14,8 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::record::{
-    Annotation, AnnotationId, FieldValue, Geometry, MeasurementRecord, Sample, SampleId,
+    Annotation, AnnotationId, Derivation, FieldValue, Geometry, MeasurementRecord, ResourceLink,
+    ReviewState, Sample, SampleId,
 };
 use super::schema::{AnnotationSchema, MetadataField};
 use super::shapes::Shapes;
@@ -203,19 +204,30 @@ pub struct ImportedImage {
     pub role: String,
     /// The file, as [`DataFiles::list`] names it, or an absolute path.
     pub path: String,
+    pub calibration: Option<ResourceLink>,
+    /// Width and height the files say it has; annotations that were made
+    /// for an image of another size do not fit.
+    pub size: Option<(u32, u32)>,
 }
 
 /// A sample an import found. The dataset gives it its identity.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ImportedSample {
+    /// What the files call it: other samples of the import refer to it by
+    /// this name. An empty dataset keeps it as the id when it is one.
+    pub id: Option<String>,
     pub name: String,
     pub images: Vec<ImportedImage>,
     pub metadata: BTreeMap<String, FieldValue>,
     pub tags: Vec<String>,
     pub partition: Option<String>,
     pub group: Option<String>,
-    /// Their ids, revisions and dates are given by the dataset.
+    /// Their revisions and dates are given by the dataset, and their ids
+    /// unless the sample keeps its own.
     pub annotations: Vec<Annotation>,
+    pub state: Option<ReviewState>,
+    /// What it was made from, by the name the files give that sample.
+    pub derived: Option<Derivation>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
