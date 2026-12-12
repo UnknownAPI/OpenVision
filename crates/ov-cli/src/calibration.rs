@@ -369,20 +369,7 @@ fn here(path: &Path) -> Result<PathBuf, Failure> {
 
 /// `5 mm`.
 fn length(text: &str) -> Result<ov_calib::record::Length, Failure> {
-    let bad = || {
-        Failure::new(
-            "invalid-argument",
-            format!("`{text}` is no length like `5 mm`"),
-        )
-    };
-    let text = text.trim();
-    let at = text
-        .find(|c: char| c.is_ascii_alphabetic() || c == 'µ')
-        .ok_or_else(bad)?;
-    let (value, unit) = text.split_at(at);
-    let l = ov_calib::record::Length::new(value.trim().parse().map_err(|_| bad())?, unit);
-    l.metres().map_err(|_| bad())?;
-    Ok(l)
+    ov_calib::record::Length::parse(text).map_err(|e| Failure::new("invalid-argument", e))
 }
 
 fn positions(texts: &[String]) -> Result<Vec<[f64; 2]>, Failure> {
@@ -705,6 +692,7 @@ fn carry_out(registry: Registry, action: CalibrationAction) -> Outcome {
                         author,
                         created,
                         notes,
+                        ..About::default()
                     },
                     mode(overwrite),
                 )?),

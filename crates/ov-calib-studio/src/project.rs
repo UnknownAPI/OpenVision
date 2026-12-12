@@ -959,8 +959,27 @@ impl Studio {
             }
         }
         let c = c.sealed();
+        let raised = match (about.height.trim(), about.height_uncertainty.trim()) {
+            ("", "") => None,
+            ("", _) | (_, "") => {
+                return Err(StudioError::new(
+                    "incomplete-height",
+                    "a height needs its standard uncertainty (0 mm if it is exact), and the \
+                     other way round",
+                ));
+            }
+            (height, uncertainty) => {
+                let length =
+                    |t: &str| Length::parse(t).map_err(|e| StudioError::new("invalid-argument", e));
+                let (h, u) = (length(height)?, length(uncertainty)?);
+                let r = c.at_height(&h, &u);
+                Some(r.map_err(|e| StudioError::new(e.code, e.message))?)
+            }
+        };
+        let c = raised.clone().unwrap_or(c);
         export_resource(self.registry(), &c.to_value(), path, overwrite)?;
-        if let Some(fit) = &mut self.project.fit {
+        // The plane's own calibration stays the one on screen.
+        if let Some(fit) = self.project.fit.as_mut().filter(|_| raised.is_none()) {
             fit.calibration = c.clone();
         }
         self.revision += 1;
@@ -1126,6 +1145,13 @@ pub struct About {
     /// The date.
     pub created: String,
     pub notes: String,
+    /// How much nearer to the camera than the target the measured surface
+    /// is (`5 mm`, negative: further away); empty: the target's plane. The
+    /// file then holds a calibration of its own for that surface
+    /// ([`Calibration::at_height`]).
+    pub height: String,
+    /// The standard uncertainty of that height (`0.05 mm`); needed with it.
+    pub height_uncertainty: String,
 }
 
 fn no_calibration() -> StudioError {

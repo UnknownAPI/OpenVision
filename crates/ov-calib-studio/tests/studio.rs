@@ -299,7 +299,7 @@ fn a_plane_is_calibrated_checked_saved_and_measured_on() {
         name: "Bench 1".into(),
         author: "a test".into(),
         created: "2026-12-12".into(),
-        notes: String::new(),
+        ..About::default()
     };
     assert_eq!(
         s.save_calibration(&to, &about, Overwrite::Refuse)
@@ -309,6 +309,22 @@ fn a_plane_is_calibrated_checked_saved_and_measured_on() {
     );
     let v = task(&mut s, Task::Estimate);
     assert_eq!(v.fit.unwrap().excluded, 1);
+    // A height needs its uncertainty, and a plane without a camera has none.
+    for (height, uncertainty, why) in [
+        ("5 mm", "", "incomplete-height"),
+        ("", "0.1 mm", "incomplete-height"),
+        ("5 px", "0.1 mm", "invalid-argument"),
+        ("5 mm", "0.1 mm", "no-camera-model"),
+    ] {
+        let a = About {
+            height: height.into(),
+            height_uncertainty: uncertainty.into(),
+            ..about.clone()
+        };
+        let e = s.save_calibration(&to, &a, Overwrite::Refuse).unwrap_err();
+        assert_eq!(e.code, why);
+        assert!(!to.exists());
+    }
     let saved = s.save_calibration(&to, &about, Overwrite::Refuse).unwrap();
     let (value, info) = ov_engine::import_resource(&r, &to).unwrap();
     assert_eq!(
@@ -540,4 +556,58 @@ fn a_camera_is_calibrated_from_many_views() {
             .code,
         "no-measurement-plane"
     );
+
+    // The same lens over a table with a part 6 mm thick on it.
+    let lens = dir.join("lens.ovcalib.json");
+    let exact = About::default();
+    s.save_calibration(&lens, &exact, Overwrite::Refuse)
+        .unwrap();
+    let (image, pose) = picture(&r, &target, &truth, [0.3, 0.1, 0.0], 0.0, 135.0, 9);
+    let table = dir.join("table.png");
+    save_png(&image, &table).unwrap();
+    let mut s = Studio::new(r.clone());
+    apply(&mut s, StudioCommand::MakeTarget { method: board() });
+    apply(
+        &mut s,
+        StudioCommand::SetEstimator {
+            method: MethodChoice {
+                node: "calib.planar.estimate".into(),
+                files: [("camera".to_owned(), lens)].into(),
+                ..MethodChoice::default()
+            },
+        },
+    );
+    task(
+        &mut s,
+        Task::AddViews {
+            images: vec![table],
+            validation: false,
+        },
+    );
+    task(&mut s, Task::Estimate);
+    let file = dir.join("top.ovcalib.json");
+    let about = About {
+        height: "6 mm".into(),
+        height_uncertainty: "0.1 mm".into(),
+        ..About::default()
+    };
+    let saved = s
+        .save_calibration(&file, &about, Overwrite::Refuse)
+        .unwrap();
+    assert_eq!(saved.reference, "plane.up_6mm@1");
+    assert_eq!(
+        s.calibration().unwrap().id,
+        "plane",
+        "the project keeps its own"
+    );
+    let top = ov_calib_studio::read_calibration(&r, &file).unwrap();
+    let mut q = q;
+    q.points = [[8.0, 8.0], [48.0, 8.0]]
+        .map(|p| truth.project(pose.apply([p[0], p[1], -6.0])).unwrap())
+        .to_vec();
+    q.extrapolate = true;
+    let on_top = measure_on(&top, &q, &none()).unwrap().value.unwrap();
+    let on_table = measure_on(s.calibration().unwrap(), &q, &none()).unwrap();
+    assert!((on_top - 40.0).abs() < 0.05, "{on_top}");
+    assert!(on_table.value.unwrap() > 41.5, "{on_table:?}");
 }

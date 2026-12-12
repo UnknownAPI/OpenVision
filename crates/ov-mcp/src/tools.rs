@@ -771,13 +771,13 @@ fn calibration() -> Vec<ToolSpec> {
         "Save a calibration project",
         Permission::Write,
         false,
-        "Writes the project (`*.ovobservations.json`: target, views, exclusions and settings, no images), its target (`*.ovtarget.json`) or the calibration it computed (`*.ovcalib.json`, with `about`: name, author, created, notes). A calibration older than the latest change is refused (`calibration-out-of-date`). Existing files are replaced only with `overwrite`.",
+        "Writes the project (`*.ovobservations.json`: target, views, exclusions and settings, no images), its target (`*.ovtarget.json`) or the calibration it computed (`*.ovcalib.json`, with `about`: name, author, created, notes). When the measured surface is not the plane the target lay in (the top of a part on the table), give `about.height` (`5 mm`, towards the camera) and `about.height_uncertainty`: the file is then a calibration for that surface; the plane must have been estimated with a camera (`no-camera-model`). A calibration older than the latest change is refused (`calibration-out-of-date`). Existing files are replaced only with `overwrite`.",
         object(
             json!({
                 "calibration": project.clone(),
                 "what": {"enum": ["project", "target", "calibration"]},
                 "path": {"type": "string"},
-                "about": {"type": "object", "properties": {"name": {"type": "string"}, "author": {"type": "string"}, "created": {"type": "string"}, "notes": {"type": "string"}}, "additionalProperties": false},
+                "about": {"type": "object", "properties": {"name": {"type": "string"}, "author": {"type": "string"}, "created": {"type": "string"}, "notes": {"type": "string"}, "height": {"type": "string"}, "height_uncertainty": {"type": "string"}}, "additionalProperties": false},
                 "overwrite": {"type": "boolean"}
             }),
             &["calibration", "what", "path"],

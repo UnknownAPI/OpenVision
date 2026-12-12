@@ -122,7 +122,7 @@ describe('the studio', () => {
     backend.savePath = 'plane.ovcalib.json';
     backend.confirmAnswer = false;
     backend.studio.failures.set('saveCalibration', { kind: 'resource-exists', message: 'exists', diagnostics: [] });
-    const about = { name: '', author: '', created: '', notes: '' };
+    const about = { name: '', author: '', created: '', notes: '', height: '', height_uncertainty: '' };
     await model.studio.saveCalibration(about);
     expect(backend.studio.callsTo('saveCalibration')).toHaveLength(1);
     expect(model.studio.saved).toBeNull();
@@ -131,6 +131,19 @@ describe('the studio', () => {
     await model.studio.saveCalibration(about);
     expect(backend.studio.callsTo('saveCalibration').at(-1)?.[2]).toBe(true);
     expect(model.studio.saved?.reference).toBe('plane@1');
+  });
+
+  it('asks how well a part height is known, and sends both', async () => {
+    await calibrated();
+    backend.savePath = 'top.ovcalib.json';
+    render(CalibrationStudio, { model });
+    await tab('results');
+    expect(screen.queryByTestId('studio-about-height-uncertainty')).toBeNull();
+    await fireEvent.input(screen.getByTestId('studio-about-height'), { target: { value: '5 mm' } });
+    await fireEvent.input(screen.getByTestId('studio-about-height-uncertainty'), { target: { value: '0.1 mm' } });
+    await fireEvent.click(screen.getByTestId('studio-save-calibration'));
+    await waitFor(() => expect(backend.studio.callsTo('saveCalibration')).toHaveLength(1));
+    expect(backend.studio.callsTo('saveCalibration')[0]?.[1]).toMatchObject({ height: '5 mm', height_uncertainty: '0.1 mm' });
   });
 
   it('shows an error with its code and keeps the state', async () => {

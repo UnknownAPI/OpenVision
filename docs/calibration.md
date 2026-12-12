@@ -41,7 +41,7 @@ A calibrated plane holds for points **in that plane**. A part 5 mm high, seen
 from 500 mm, measures about 1 % too large on the plane below it, and the
 stated uncertainty does not know it. Put the target at the height that is
 measured, or say how high the part is: `calib.calibration.at_height`
-(`ov calibration at-height`) moves the plane towards the camera by a stated
+(`ov calibration at-height`; *Part height* when the studio saves) moves the plane towards the camera by a stated
 height with a stated uncertainty. It needs a plane estimated **with a
 camera**; a homography alone does not say what a height does to the picture.
 The result is a calibration of its own (`plane.up_8mm`) that nobody validated

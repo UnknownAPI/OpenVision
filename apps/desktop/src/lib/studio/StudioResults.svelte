@@ -10,11 +10,12 @@
   let { studio }: { studio: StudioModel } = $props();
   const fit = $derived(studio.view?.fit ?? null);
   const kept = $derived(studio.view?.views.some((v) => v.validation) ?? false);
-  let about = $state<About>({ name: '', author: '', created: '', notes: '' });
+  let about = $state<About>({ name: '', author: '', created: '', notes: '', height: '', height_uncertainty: '' });
   const px = (v: number) => `${v.toFixed(4)} px`;
   function save(): void {
     // The day it was made, unless somebody wrote another.
-    void studio.saveCalibration({ ...about, created: about.created || new Date().toISOString().slice(0, 10) });
+    const height = about.height.trim();
+    void studio.saveCalibration({ ...about, height, height_uncertainty: height === '' ? '' : about.height_uncertainty, created: about.created || new Date().toISOString().slice(0, 10) });
   }
 </script>
 
@@ -54,6 +55,10 @@
     <label class="contents"><span class="text-muted-foreground">Made by</span><input class="ov-select w-full" bind:value={about.author} /></label>
     <label class="contents"><span class="text-muted-foreground">Date</span><input class="ov-select w-full" type="date" bind:value={about.created} /></label>
     <label class="contents"><span class="text-muted-foreground">Notes</span><input class="ov-select w-full" bind:value={about.notes} /></label>
+    <label class="contents" title="When the measured surface is the top of a part on the table: how much nearer to the camera it is than the target was. Needs a plane calibrated with a camera."><span class="text-muted-foreground">Part height</span><input class="ov-select w-full" placeholder="on the target's plane, or 5 mm" bind:value={about.height} data-testid="studio-about-height" /></label>
+    {#if about.height.trim() !== ''}
+      <label class="contents" title="The standard uncertainty of the height: it makes every length uncertain. 0 mm only if it is exact."><span class="text-muted-foreground">known to ±</span><input class="ov-select w-full" placeholder="0.05 mm" bind:value={about.height_uncertainty} data-testid="studio-about-height-uncertainty" /></label>
+    {/if}
     <div class="col-span-2 flex flex-wrap gap-1">
       <Button size="xs" disabled={fit.stale} onclick={save} data-testid="studio-save-calibration">Save calibration…</Button>
       {#if studio.saved}

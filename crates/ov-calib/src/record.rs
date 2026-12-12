@@ -145,6 +145,16 @@ impl Length {
             unit: unit.to_owned(),
         }
     }
+    /// From text as a person writes it: `5 mm`, `0.2in`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let bad = || format!("`{text}` is no length like `5 mm`");
+        let t = text.trim();
+        let at = t.find(|c: char| c.is_alphabetic()).ok_or_else(bad)?;
+        let (value, unit) = t.split_at(at);
+        let l = Self::new(value.trim().parse().map_err(|_| bad())?, unit);
+        l.metres().map_err(|_| bad())?;
+        Ok(l)
+    }
     pub fn mm(value: f64) -> Self {
         Self::new(value, "mm")
     }

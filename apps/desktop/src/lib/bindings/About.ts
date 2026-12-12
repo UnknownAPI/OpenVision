@@ -7,4 +7,15 @@ export type About = { name: string, author: string,
 /**
  * The date.
  */
-created: string, notes: string, };
+created: string, notes: string, 
+/**
+ * How much nearer to the camera than the target the measured surface
+ * is (`5 mm`, negative: further away); empty: the target's plane. The
+ * file then holds a calibration of its own for that surface
+ * ([`Calibration::at_height`]).
+ */
+height: string, 
+/**
+ * The standard uncertainty of that height (`0.05 mm`); needed with it.
+ */
+height_uncertainty: string, };
