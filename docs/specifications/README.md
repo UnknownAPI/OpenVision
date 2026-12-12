@@ -16,5 +16,6 @@ fixed in the same change.
 | 4 — spatial vision foundations | [m4-spatial-vision-foundations.md](m4-spatial-vision-foundations.md) | implemented, merged; desktop acceptance partly open |
 | M4 closure and 4.5 — external agent accessibility and MCP | [m4.5-agent-access.md](m4.5-agent-access.md) | done, merged (PR #3, `1638969`) |
 | 5 — professional vision studio | [m5-vision-studio.md](m5-vision-studio.md) | in progress |
-| 7 — calibration and precision metrology | [m7-calibration-precision-metrology.md](m7-calibration-precision-metrology.md) | in progress |
+| 7 — calibration and precision metrology | [m7-calibration-precision-metrology.md](m7-calibration-precision-metrology.md) | done, merged (PR #8, `af8accd`) |
+| 8 — datasets, annotation and scientific validation | [m8-dataset-annotation-validation.md](m8-dataset-annotation-validation.md) | in progress |
 | 6 and later (revised 2026-12-09) | [later-milestones.md](later-milestones.md) | planned |

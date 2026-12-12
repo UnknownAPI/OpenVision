@@ -13,6 +13,7 @@ members = [
     "crates/ov-ai",
     "crates/ov-calib",
     "crates/ov-calib-studio",
+    "crates/ov-metrics",
     "crates/ov-onnx",
     "examples/extensions/ov-ext-example",
     "apps/desktop/src-tauri",
@@ -33,6 +34,7 @@ default-members = [
     "crates/ov-ai",
     "crates/ov-calib",
     "crates/ov-calib-studio",
+    "crates/ov-metrics",
     "crates/ov-onnx",
     "examples/extensions/ov-ext-example",
 ]
@@ -49,6 +51,7 @@ ov-expr = { path = "crates/ov-expr" }
 ov-ai = { path = "crates/ov-ai" }
 ov-calib = { path = "crates/ov-calib" }
 ov-calib-studio = { path = "crates/ov-calib-studio" }
+ov-metrics = { path = "crates/ov-metrics" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-engine = { path = "crates/ov-engine" }
 ov-std = { path = "crates/ov-std" }

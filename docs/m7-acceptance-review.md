@@ -2,7 +2,8 @@
 
 Review of the 100 acceptance criteria of
 [specifications/m7-calibration-precision-metrology.md](specifications/m7-calibration-precision-metrology.md)
-on branch `claude/m7-baseline` (draft PR #8), 2026-12-12. Status and evidence
+on branch `claude/m7-baseline` (PR #8), 2026-12-12; accepted by the owner and
+merged into `main` the same day (`af8accd`). Status and evidence
 of every criterion are in the Milestone 7 table of [roadmap.md](roadmap.md),
 the source of truth.
 
@@ -25,9 +26,10 @@ field and over time.
 
 | Status | Count | Criteria |
 | --- | ---: | --- |
-| Done | 97 | all but the following |
+| Done | 98 | all but the following |
 | Deferred with approval | 2 | 93, 94 |
-| Open until the last push | 1 | 99: CI on the final head |
+
+99: CI run 49002954967 on `93b3e73`, the merged head: 14 of 14 jobs pass. Two macOS jobs never got a runner in the first attempt and passed in the second; no code changed between them.
 
 ## Deferred with the owner's approval
 

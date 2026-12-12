@@ -95,6 +95,19 @@ fn everything_in_the_catalog_is_described() {
             missing.push(format!("agent tool {}", tool["id"]));
         }
     }
+    for contribution in catalog["data"].as_array().unwrap() {
+        if blank(&contribution["description"]) || blank(&contribution["title"]) {
+            missing.push(format!("data contribution {}", contribution["id"]));
+        }
+        for parameter in contribution["parameters"].as_array().unwrap() {
+            if blank(&parameter["description"]) {
+                missing.push(format!(
+                    "parameter {} of {}",
+                    parameter["id"], contribution["id"]
+                ));
+            }
+        }
+    }
     assert!(
         catalog["agent_tools"]
             .as_array()

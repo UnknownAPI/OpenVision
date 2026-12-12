@@ -2699,6 +2699,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ov-metrics"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
 name = "ov-onnx"
 version = "0.1.0"
 dependencies = [

@@ -104,6 +104,7 @@
       ]
     }
   ],
+  "data": [],
   "expression_language": {
     "keywords": [
       "true",
@@ -14185,6 +14186,85 @@
           "side_effects": false,
           "stateful": false
         },
+        "category": "Regions",
+        "description": "The set pixels of a gray8 mask image as a mask value, which can be published, stored in an annotation and drawn. The pixels of the image must lie on those of its frame: those of a crop do, those of a resized or turned image do not (`mask-not-aligned`).",
+        "display_name": "Mask From Image",
+        "id": "std.mask.from_image",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Mask Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "std.mask"
+          },
+          {
+            "description": "",
+            "display_name": "Pixels",
+            "id": "pixels",
+            "type": "core.int"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Regions",
+        "description": "A gray8 image of the size and frame of the given image: 255 where the mask is set, 0 elsewhere.",
+        "display_name": "Mask To Image",
+        "id": "std.mask.to_image",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Mask",
+            "id": "mask",
+            "type": "std.mask"
+          },
+          {
+            "default": null,
+            "description": "Gives the size and the frame; its pixels are not used.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Mask Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "side_effects": false,
+          "stateful": false
+        },
         "category": "Math",
         "description": "The magnitude of the value.",
         "display_name": "Absolute Value",
@@ -25007,6 +25087,9 @@
         "quantity": false,
         "serializable": true
       },
+      "creation": {
+        "kind": "drag"
+      },
       "description": "An ellipse: its centre, semi-major and semi-minor axes and the angle of the major axis.",
       "display_name": "Ellipse",
       "fields": [
@@ -25040,7 +25123,7 @@
         "Semi-Major ≥ Semi-Minor > 0."
       ],
       "kind": "struct",
-      "overlay": "drawn",
+      "overlay": "editable",
       "params": []
     },
     {
@@ -25650,6 +25733,82 @@
       "params": []
     },
     {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A named point of a thing.",
+      "display_name": "Landmark",
+      "fields": [
+        {
+          "description": "Which landmark it is.",
+          "display_name": "Name",
+          "id": "name",
+          "type": "core.string"
+        },
+        {
+          "description": "Where it is.",
+          "display_name": "Position",
+          "id": "position",
+          "type": "std.point2d"
+        },
+        {
+          "default": "visible",
+          "description": "Whether it is seen.",
+          "display_name": "Visibility",
+          "id": "visibility",
+          "type": "std.visibility"
+        }
+      ],
+      "id": "std.landmark",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "creation": {
+        "kind": "clicks",
+        "max": 500,
+        "min": 1
+      },
+      "description": "The named points of one thing.",
+      "display_name": "Landmarks",
+      "fields": [
+        {
+          "description": "With different names.",
+          "display_name": "Points",
+          "id": "points",
+          "type": {
+            "args": [
+              "std.landmark"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "std.landmarks",
+      "invariants": [
+        "Every landmark has a name of its own, and all are in one frame."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
       "base_unit": "m",
       "capabilities": {
         "comparable": true,
@@ -25808,6 +25967,67 @@
       "id": "std.mapping",
       "invariants": [],
       "kind": "opaque",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": false,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "The pixels one thing covers: a raster of `width` × `height` pixels whose first pixel is at (x, y) of the frame, and the run lengths of its unset and set pixels.",
+      "display_name": "Mask",
+      "fields": [
+        {
+          "default": "image",
+          "description": "The coordinate frame.",
+          "display_name": "Frame",
+          "id": "frame",
+          "type": "core.string"
+        },
+        {
+          "default": 0,
+          "description": "Left edge of the raster.",
+          "display_name": "X",
+          "id": "x",
+          "type": "core.int"
+        },
+        {
+          "default": 0,
+          "description": "Top edge of the raster.",
+          "display_name": "Y",
+          "id": "y",
+          "type": "core.int"
+        },
+        {
+          "description": "Pixels of a row.",
+          "display_name": "Width",
+          "id": "width",
+          "type": "core.int"
+        },
+        {
+          "description": "Rows.",
+          "display_name": "Height",
+          "id": "height",
+          "type": "core.int"
+        },
+        {
+          "description": "Lengths of alternating runs of unset and set pixels, row by row, in printable base-32 digits.",
+          "display_name": "Runs",
+          "id": "runs",
+          "type": "core.string"
+        }
+      ],
+      "id": "std.mask",
+      "invariants": [
+        "The runs fit into 1 to 65535 rows and columns."
+      ],
+      "kind": "struct",
+      "overlay": "drawn",
       "params": []
     },
     {
@@ -26407,6 +26627,44 @@
       "invariants": [
         "All its points are in one frame.",
         "There are at least three vertices."
+      ],
+      "kind": "struct",
+      "overlay": "editable",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "creation": {
+        "kind": "clicks",
+        "max": 10000,
+        "min": 2
+      },
+      "description": "An open path through points, in order.",
+      "display_name": "Polyline",
+      "fields": [
+        {
+          "description": "At least two.",
+          "display_name": "Points",
+          "id": "points",
+          "type": {
+            "args": [
+              "std.point2d"
+            ],
+            "type": "core.list"
+          }
+        }
+      ],
+      "id": "std.polyline",
+      "invariants": [
+        "At least two points, all in one frame."
       ],
       "kind": "struct",
       "overlay": "editable",
@@ -27811,6 +28069,9 @@
         "quantity": false,
         "serializable": true
       },
+      "creation": {
+        "kind": "drag"
+      },
       "description": "A similarity transform that maps coordinates expressed in frame `from` to coordinates expressed in frame `to`: p_to = scale · R(angle) · p_from + (x, y). Equivalently, the pose of `from` in `to`: its origin is at (x, y), its x axis at `angle` counter-clockwise, and one unit of `from` is `scale` units of `to`.",
       "display_name": "Transform",
       "fields": [
@@ -27863,7 +28124,7 @@
         "The frames are valid frame names, the numbers are finite, the scale is positive, and a transform from a frame to itself is the identity."
       ],
       "kind": "struct",
-      "overlay": "drawn",
+      "overlay": "editable",
       "params": [],
       "placement": true
     },
@@ -27906,6 +28167,41 @@
       ],
       "kind": "struct",
       "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": true,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "visible",
+      "description": "Whether a landmark can be seen.",
+      "display_name": "Visibility",
+      "id": "std.visibility",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "It is seen where it is marked.",
+          "display_name": "Visible",
+          "id": "visible"
+        },
+        {
+          "description": "It is hidden; its position is inferred.",
+          "display_name": "Occluded",
+          "id": "occluded"
+        },
+        {
+          "description": "It is not in the image or not on the part; its position means nothing.",
+          "display_name": "Missing",
+          "id": "missing"
+        }
+      ]
     },
     {
       "capabilities": {

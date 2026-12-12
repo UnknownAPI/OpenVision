@@ -3,14 +3,15 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-12 (M7 implemented on `claude/m7-baseline`; awaiting the owner's acceptance).
+Last updated: 2026-12-12 (M7 accepted and merged; M8 in progress on `claude/m8-dataset-annotation-validation`).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–6.5 and the real-world showcase | `c5ea3d0`. Both PRs were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m7-baseline` | Milestone 7, all increments A to M | from `main` at `c5ea3d0`; draft PR #8; not to be merged without the owner's approval |
+| `main` | Milestones 1–7 and the real-world showcase | `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
+| `claude/m8-dataset-annotation-validation` | Milestone 8, in progress | from `main`; draft PR; not to be merged without the owner's approval |
+| `claude/m7-baseline` | merged work (PR #8) | still on the remote; deleting it needs the owner's approval |
 | `claude/m6.5-deep-learning-inference`, `claude/real-world-industrial-showcase` | merged work (PR #6, PR #7) | still on the remote; deleting them needs the owner's approval |
 | `claude/m6-classical-vision` | merged work (PR #5) | still on the remote; deleting it needs the owner's approval |
 | `claude/m5-vision-studio` | merged work (PR #4) | still on the remote; deleting it needs the owner's approval |
@@ -156,8 +157,8 @@ Last updated: 2026-12-12 (M7 implemented on `claude/m7-baseline`; awaiting the o
 
 ## Next task
 
-**The owner's review of Milestone 7** ([m7-acceptance-review.md](m7-acceptance-review.md),
-criteria in the roadmap). M8 does not start before that.
+**Milestone 8** ([specification](specifications/m8-dataset-annotation-validation.md),
+criteria in the roadmap), increments A to P in that order.
 
 What M7 added, and where to read on:
 

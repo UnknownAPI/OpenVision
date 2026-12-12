@@ -1730,6 +1730,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
             agent_tools: Vec<ov_core::AgentToolDescription>,
             capabilities: Vec<CapabilityEntry<'a>>,
             backends: Vec<ov_core::BackendReport>,
+            data: Vec<ov_core::data::DataContributionDescription>,
         }
         #[derive(Serialize)]
         struct CapabilityEntry<'a> {
@@ -1761,6 +1762,7 @@ fn nodes(registry: &Registry, json: bool) -> Result<ExitCode, Failure> {
                     })
                     .collect(),
                 backends: registry.inference_backends().reports(),
+                data: registry.data().describe(),
             },
         )?;
         return Ok(ExitCode::SUCCESS);
