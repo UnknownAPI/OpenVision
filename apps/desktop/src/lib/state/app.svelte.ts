@@ -122,6 +122,8 @@ export class AppModel {
   pinSelection = $state<number | null>(null);
   /** Whether the image viewer shows a second pane for comparison. */
   comparing = $state(false);
+  /** The viewer covers the window. Presentation only, never in the layout. */
+  viewerMaximised = $state(false);
   /** What the comparison pane shows: a run image key (`valueKey`) or `pin:<handle>`. */
   compareKey = $state<string | null>(null);
   /** Whether the panes follow each other where their images are spatially related (ADR 0032). */

@@ -149,7 +149,8 @@
         <Resizable.Pane defaultSize={58} minSize={15}><Inspector {model} /></Resizable.Pane>
         <Resizable.Handle />
         <Resizable.Pane defaultSize={42} minSize={15}>
-          <div class="flex h-full min-h-0">
+          <!-- Maximised it lies over the rest, which stays as it is. -->
+          <div class={model.viewerMaximised ? 'fixed inset-0 z-40 flex bg-background' : 'flex h-full min-h-0'} data-testid="viewer-panes">
             <div class="min-w-0 flex-1"><ImageViewer {model} /></div>
             {#if model.comparing}
               <div class="min-w-0 flex-1 border-l" data-testid="compare-pane"><ImageViewer {model} pane="compare" /></div>

@@ -777,126 +777,126 @@ only.
 
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| 1 | Existing OpenVision workflows remain compatible. | not started | |
-| 2 | Dataset operations use shared application services. | not started | |
-| 3 | Dataset identity is stable. | not started | |
-| 4 | Dataset versions are immutable when frozen. | not started | |
-| 5 | Sample identities are stable. | not started | |
-| 6 | Samples support multiple associated resources. | not started | |
-| 7 | Typed metadata is supported. | not started | |
-| 8 | Custom metadata schemas are supported. | not started | |
-| 9 | Dataset provenance is preserved. | not started | |
-| 10 | Dataset resource integrity is verifiable. | not started | |
-| 11 | Exact resource versions are recorded. | not started | |
-| 12 | Dataset versions reuse unchanged resources efficiently. | not started | |
-| 13 | Missing resources produce structured diagnostics. | not started | |
-| 14 | Changed external resources cannot silently alter frozen datasets. | not started | |
-| 15 | Dataset storage and indexing architecture is documented. | not started | |
-| 16 | Image-file import works. | not started | |
-| 17 | Directory import works. | not started | |
-| 18 | Native dataset import and export work. | not started | |
-| 19 | Metadata import works. | not started | |
-| 20 | Import preview and diagnostics exist. | not started | |
-| 21 | Duplicate import handling exists. | not started | |
-| 22 | Large datasets use lazy resource loading. | not started | |
-| 23 | Dataset thumbnails use bounded caching. | not started | |
-| 24 | Dataset grid or table browsing works. | not started | |
-| 25 | Typed dataset filtering works. | not started | |
-| 26 | Sorting and grouping work. | not started | |
-| 27 | Sample metadata editing works. | not started | |
-| 28 | Bulk metadata operations work. | not started | |
-| 29 | Dataset version comparison works. | not started | |
-| 30 | Dataset scalability is benchmarked. | not started | |
-| 31 | First-class annotation identities exist. | not started | |
-| 32 | Annotation schemas are versioned. | not started | |
-| 33 | Annotation class identities are stable. | not started | |
-| 34 | Human annotations and predictions are distinct. | not started | |
-| 35 | Annotation provenance is preserved. | not started | |
-| 36 | Annotation review states exist. | not started | |
-| 37 | Classification annotations work. | not started | |
-| 38 | Multi-label annotations work. | not started | |
-| 39 | Bounding boxes work. | not started | |
-| 40 | Rotated bounding boxes work. | not started | |
-| 41 | Polygon annotations work. | not started | |
-| 42 | Line and polyline annotations work. | not started | |
-| 43 | Circle and ellipse annotations work. | not started | |
-| 44 | Keypoint and skeleton annotations work. | not started | |
-| 45 | OCR annotations work. | not started | |
-| 46 | Semantic segmentation annotations work. | not started | |
-| 47 | Instance segmentation annotations work. | not started | |
-| 48 | Anomaly and ignore-region annotations work. | not started | |
-| 49 | Measurement annotations work. | not started | |
-| 50 | Calibration references can be associated with annotations. | not started | |
-| 51 | Interactive annotation creation works. | not started | |
-| 52 | Interactive geometry editing works. | not started | |
-| 53 | Annotation class editing works. | not started | |
-| 54 | Annotation selection and visibility work. | not started | |
-| 55 | Annotation undo and redo work. | not started | |
-| 56 | Numeric geometry editing works. | not started | |
-| 57 | Mask brush and eraser work. | not started | |
-| 58 | Appropriate region-fill operations work. | not started | |
-| 59 | Independent overlapping instance masks are preserved. | not started | |
-| 60 | Annotation persistence is verified. | not started | |
-| 61 | Annotation coordinate mappings are correct. | not started | |
-| 62 | Annotation validation produces useful diagnostics. | not started | |
-| 63 | Large-image annotation behavior is measured. | not started | |
-| 64 | Built-application annotation E2E is verified through CI. | not started | |
-| 65 | Extension-defined annotation contributions are demonstrated. | not started | |
-| 66 | Classical vision annotation proposals work. | not started | |
-| 67 | Deep-learning annotation proposals work. | not started | |
-| 68 | Proposal provenance is preserved. | not started | |
-| 69 | Proposal review and correction work. | not started | |
-| 70 | Batch proposal generation works. | not started | |
-| 71 | Interactive AI segmentation is implemented and verified, or its exact genuine external blocker is disclosed. | not started | |
-| 72 | Registration-based annotation propagation is demonstrated. | not started | |
-| 73 | COCO interoperability is verified. | not started | |
-| 74 | Representative YOLO interoperability is verified. | not started | |
-| 75 | Representative Pascal VOC interoperability is verified. | not started | |
-| 76 | Mask-directory interoperability is verified. | not started | |
-| 77 | Format limitations and information loss are explicit. | not started | |
-| 78 | Representative annotation round trips preserve supported semantics. | not started | |
-| 79 | Deterministic dataset splitting exists. | not started | |
-| 80 | Stratified splitting exists. | not started | |
-| 81 | Group-aware splitting exists. | not started | |
-| 82 | Locked test partitions exist. | not started | |
-| 83 | Exact duplicate detection exists. | not started | |
-| 84 | Near-duplicate candidate detection exists. | not started | |
-| 85 | Cross-partition leakage checks exist. | not started | |
-| 86 | Dataset quality statistics exist. | not started | |
-| 87 | Confounding-variable analysis exists. | not started | |
-| 88 | The VisA PCB orientation finding is demonstrated in the new analysis infrastructure. | not started | |
-| 89 | Annotation quality analysis exists. | not started | |
-| 90 | Embedding-based dataset exploration is demonstrated. | not started | |
-| 91 | Persistent reproducible evaluation studies exist. | not started | |
-| 92 | Ground truth remains separate from predictions. | not started | |
-| 93 | Non-binary outcome evaluation works. | not started | |
-| 94 | Classification metrics are independently verified. | not started | |
-| 95 | Detection metrics are independently verified. | not started | |
-| 96 | Segmentation metrics are independently verified. | not started | |
-| 97 | Anomaly metrics are independently verified. | not started | |
-| 98 | Keypoint, pose and OCR evaluation is supported. | not started | |
-| 99 | Threshold analysis works. | not started | |
-| 100 | Statistical confidence information is provided. | not started | |
-| 101 | Evaluation results can be inspected per sample. | not started | |
-| 102 | Evaluation studies can be compared. | not started | |
-| 103 | Configurable validation gates work. | not started | |
-| 104 | Reproducible evaluation reports can be exported. | not started | |
-| 105 | Measurement-study resources exist. | not started | |
-| 106 | Physical reference provenance and uncertainty are supported. | not started | |
-| 107 | Measurement error and bias analysis work. | not started | |
-| 108 | Repeatability and reproducibility analysis are verified. | not started | |
-| 109 | Representative Gauge R&R analysis is independently verified. | not started | |
-| 110 | Conformity evaluation studies work. | not started | |
-| 111 | Deferred M7 physical validation protocols and study templates exist. | not started | |
-| 112 | Reproducible annotation-aware robustness transformations work. | not started | |
-| 113 | Robustness evaluation is demonstrated on real images. | not started | |
-| 114 | Reproducible training dataset exports exist. | not started | |
-| 115 | Training contracts preserve immutable dataset versions and partitions. | not started | |
-| 116 | Independent extension contributions use public contracts. | not started | |
-| 117 | CLI and actual MCP protocol verification pass. | not started | |
-| 118 | Real-world demonstrations and representative benchmarks are documented. | not started | |
-| 119 | Final regression tests and required CI pass on the actual final commit. | not started | |
-| 120 | The acceptance review, roadmap, handoff, documentation and remote branch are current. | not started | |
+| 1 | Existing OpenVision workflows remain compatible. | done (Windows local) | `ov-session` `compatibility` (files of earlier versions), every earlier suite; no change of the workflow format |
+| 2 | Dataset operations use shared application services. | done (Windows local) | `ov_eval::service`: one table of operations for CLI, MCP and desktop; `a_dataset_is_made_evaluated_and_reported_by_requests_alone`, `every_operation_has_an_example_that_can_be_read` |
+| 3 | Dataset identity is stable. | done (Windows local) | An identifier in `dataset.ovset.json`, not the name or folder: `a_dataset_is_read_again_as_it_was_left`, `a_draft_can_begin_again_and_a_version_can_branch` |
+| 4 | Dataset versions are immutable when frozen. | done (Windows local) | `a_version_never_changes_and_shares_what_is_the_same`, `a_damaged_version_is_noticed`; ADR 0066 |
+| 5 | Sample identities are stable. | done (Windows local) | Numbers given once, kept by export and import: `a_package_keeps_everything_and_every_identity` |
+| 6 | Samples support multiple associated resources. | done (Windows local) | Several images with roles and further files per sample: ov-data `formats`, `query` and ov-eval tests; `SetCalibration` by role |
+| 7 | Typed metadata is supported. | done (Windows local) | Six kinds of fields with unit and range: `missing_unknown_and_false_are_three_things`, `dates_compare_across_zones` |
+| 8 | Custom metadata schemas are supported. | done (Windows local) | Fields are part of the dataset and edited (`set_fields`); an extension brings `example.field.tool_hours` (`an_extension_takes_part_in_datasets_and_studies`) |
+| 9 | Dataset provenance is preserved. | done (Windows local) | Every change with author, time and summary; imports and proposals with their source: `a_dataset_is_read_again_as_it_was_left`, `blobs_become_proposals_that_a_person_accepts` |
+| 10 | Dataset resource integrity is verifiable. | done (Windows local) | `ov data verify`: `a_damaged_version_is_noticed`, `a_changed_object_is_not_returned` |
+| 11 | Exact resource versions are recorded. | done (Windows local) | SHA-256 of every image, workflow, model and file a study names: `an_interrupted_study_goes_on_with_the_same_things_only` |
+| 12 | Dataset versions reuse unchanged resources efficiently. | done (Windows local) | Shards of 512 samples, images once: `a_version_never_changes_and_shares_what_is_the_same`; on disk in benchmark-results.md |
+| 13 | Missing resources produce structured diagnostics. | done (Windows local) | `resource-missing`, `missing-image`, `missing-mask` with the place: `masks_are_paired_with_their_images`, `a_damaged_version_is_noticed` |
+| 14 | Changed external resources cannot silently alter frozen datasets. | done (Windows local) | `resource-changed`: `a_linked_image_that_changes_is_not_the_version_any_more` |
+| 15 | Dataset storage and indexing architecture is documented. | done (Windows local) | ADR 0066, [dataset-studio.md](dataset-studio.md) |
+| 16 | Image-file import works. | done (Windows local) | `images_there_already_are_recognised`; CLI `from_pictures_to_a_judged_evaluation` |
+| 17 | Directory import works. | done (Windows local) | With subfolders and patterns: `patterns_stay_within_a_folder_unless_told_otherwise`; demonstration A |
+| 18 | Native dataset import and export work. | done (Windows local) | `a_package_keeps_everything_and_every_identity`, `a_batch_manifest_brings_outcomes_and_masks` |
+| 19 | Metadata import works. | done (Windows local) | CSV and JSON lines: `a_table_says_labels_measurements_and_text`, `csv_keeps_what_is_quoted` |
+| 20 | Import preview and diagnostics exist. | done (Windows local) | `preview_import` does all but store; problems with code and place; desktop `shows what an import would do before it does it` |
+| 21 | Duplicate import handling exists. | done (Windows local) | Skip, add or update by content: `images_there_already_are_recognised`; demonstration A |
+| 22 | Large datasets use lazy resource loading. | done (Windows local) | Rows from an index, shards and images when asked for, bounded caches; only tiles in view exist. Measured at 100 000 |
+| 23 | Dataset thumbnails use bounded caching. | done (Windows local) | Desktop: at most 600 in memory; on disk one small PNG per image and size in `cache/`, which can be deleted but has no limit of its own: `a_thumbnail_is_small_and_kept` |
+| 24 | Dataset grid or table browsing works. | done (Windows local) | Grid and table, only what is in view: `data.test.ts`; built application: `dataset-studio.mjs` |
+| 25 | Typed dataset filtering works. | done (Windows local) | Typed conditions evaluated by the service: `samples_are_found_by_what_is_known_of_them`, `lets the service filter, and never filters by itself` |
+| 26 | Sorting and grouping work. | done (Windows local) | `samples_are_found_by_what_is_known_of_them`, `names_are_ordered_as_people_count` |
+| 27 | Sample metadata editing works. | done (Windows local) | `keeps a value nobody knows apart from one that is missing`; `dataset-studio.mjs` |
+| 28 | Bulk metadata operations work. | done (Windows local) | One change for a query or a selection, all or nothing: `a_change_happens_completely_or_not_at_all`, `changes every sample a query finds without listing them` |
+| 29 | Dataset version comparison works. | done (Windows local) | `versions_are_compared_by_what_changed` |
+| 30 | Dataset scalability is benchmarked. | done (Windows local) | 1 000, 10 000 and 100 000 records; three real picture sizes ([benchmark-results.md](benchmark-results.md)) |
+| 31 | First-class annotation identities exist. | done (Windows local) | `a_package_keeps_everything_and_every_identity`; identity and revision in `every_shape_is_drawn_moved_edited_and_kept` |
+| 32 | Annotation schemas are versioned. | done (Windows local) | `classes_change_without_losing_annotations_in_silence` |
+| 33 | Annotation class identities are stable. | done (Windows local) | Same test; desktop `keeps the identifier of a class that is renamed` |
+| 34 | Human annotations and predictions are distinct. | done (Windows local) | `Annotation::is_truth`, source and state: `a_program_proposes_and_a_person_decides` |
+| 35 | Annotation provenance is preserved. | done (Windows local) | Workflow with checksum, models, settings, output: `blobs_become_proposals_that_a_person_accepts` |
+| 36 | Annotation review states exist. | done (Windows local) | Six states and notes: `a_program_proposes_and_a_person_decides`; desktop `corrects text and reviews with a note` |
+| 37 | Classification annotations work. | done (Windows local) | `samples_are_found_by_what_is_known_of_them`; `dataset-studio.mjs` |
+| 38 | Multi-label annotations work. | done (Windows local) | `a_sample_with_several_labels_is_judged_by_all_of_them`; `several_labels`, `a_table_says_labels_measurements_and_text` |
+| 39 | Bounding boxes work. | done (Windows local) | `every_shape_is_drawn_moved_edited_and_kept`; `dataset-studio.mjs` |
+| 40 | Rotated bounding boxes work. | done (Windows local) | Same test; `a_rotated_box_keeps_its_angle`, `a_square_turned_by_an_eighth` |
+| 41 | Polygon annotations work. | done (Windows local) | Same test; holes through formats; `dataset-studio.mjs` |
+| 42 | Line and polyline annotations work. | done (Windows local) | `every_shape_is_drawn_moved_edited_and_kept` (`std.segment2d`, `std.polyline`) |
+| 43 | Circle and ellipse annotations work. | done (Windows local) | Same test (`std.circle`, `std.ellipse`) |
+| 44 | Keypoint and skeleton annotations work. | done (Windows local) | Same test (`std.landmarks`); skeletons of classes: `landmarks_say_whether_they_are_still_seen`, COCO keypoints |
+| 45 | OCR annotations work. | done (Windows local) | Transcription as printed, unreadable, order: `corrects text and reviews with a note`, `regions_landmarks_poses_and_texts_are_counted_as_by_hand` |
+| 46 | Semantic segmentation annotations work. | done (Windows local) | Region classes, label maps: `masks_are_paired_with_their_images`; demonstrations A, B |
+| 47 | Instance segmentation annotations work. | done (Windows local) | One mask per thing: `overlapping_instances_survive_only_where_the_format_lets_them` |
+| 48 | Anomaly and ignore-region annotations work. | done (Windows local) | Region and ignore classes; ignored areas left out of the metrics (ov-eval tests) |
+| 49 | Measurement annotations work. | done (Windows local) | `a_table_says_labels_measurements_and_text`, `a_measurement_study_knows_parts_operators_and_references` |
+| 50 | Calibration references can be associated with annotations. | done (Windows local) | `images_and_measurements_say_which_calibration_they_used`; desktop `names the calibration of images by the checksum the service gives` |
+| 51 | Interactive annotation creation works. | done (Windows local) | `data.test.ts` (rectangle, polygon, stroke); built application in CI |
+| 52 | Interactive geometry editing works. | done (Windows local) | Move, handles, vertices, arrows: `selects by a click, moves by a drag and changes a corner by its handle`; CI |
+| 53 | Annotation class editing works. | done (Windows local) | `annotate.change({set: class})`; `classes_change_without_losing_annotations_in_silence` |
+| 54 | Annotation selection and visibility work. | done (Windows local) | Click, Shift, list, all; names, areas and classes hidden and shown: `data.test.ts` |
+| 55 | Annotation undo and redo work. | done (Windows local) | One gesture, one step: `dataset-studio.mjs`, ov-data tests |
+| 56 | Numeric geometry editing works. | done (Windows local) | The type's own fields in the inspector; arrows by a pixel |
+| 57 | Mask brush and eraser work. | done (Windows local) | `masks_are_painted_filled_and_kept_apart`, `paints an area as one stroke`; CI |
+| 58 | Appropriate region-fill operations work. | done (Windows local) | Flood and filled holes, boolean operations: `masks_are_painted_filled_and_kept_apart` |
+| 59 | Independent overlapping instance masks are preserved. | done (Windows local) | `masks_are_painted_filled_and_kept_apart`, `overlapping_instances_survive_only_where_the_format_lets_them` |
+| 60 | Annotation persistence is verified. | done (Windows local) | `every_shape_is_drawn_moved_edited_and_kept` (reopened and equal); CI: closed and opened again |
+| 61 | Annotation coordinate mappings are correct. | done (Windows local) | `draws a rectangle with one gesture as one change, in pixels of the image`; crops and frames in `workflow_tests`; CI at real scale |
+| 62 | Annotation validation produces useful diagnostics. | done (Windows local) | `checks_say_what_is_wrong_and_can_be_told_what_matters`, `what_cannot_be_an_annotation_is_refused` |
+| 63 | Large-image annotation behavior is measured. | done (Windows local) | 4096 × 3000: stroke 18 ms, corner of a polygon with 848 points 38 ms, drawing 27 ms in the service ([benchmark-results.md](benchmark-results.md)); the time the window needs to paint was not measured |
+| 64 | Built-application annotation E2E is verified through CI. | unverified | `e2e/dataset-studio.mjs` drives the built application in CI; see the last run in [handoff.md](handoff.md) |
+| 65 | Extension-defined annotation contributions are demonstrated. | done (Windows local) | `an_annulus_is_drawn_and_edited_with_handles`, `an_extension_takes_part_in_datasets_and_studies`: type, check, field, metric, analysis, transformation, report |
+| 66 | Classical vision annotation proposals work. | done (Windows local) | `blobs_become_proposals_that_a_person_accepts`; 861 capsules in demonstration A; CI |
+| 67 | Deep-learning annotation proposals work. | done (Windows local) | Learned areas in demonstration A (ONNX Runtime, SqueezeNet features): 19 on 19 pictures |
+| 68 | Proposal provenance is preserved. | done (Windows local) | Workflow, checksum, models, settings, score: `blobs_become_proposals_that_a_person_accepts`; CI |
+| 69 | Proposal review and correction work. | done (Windows local) | `proposals_are_decided_on_by_stated_criteria`; a corrected proposal keeps its first form; CI |
+| 70 | Batch proposal generation works. | done (Windows local) | `ov data propose` on any query, with progress and cancellation; demonstration A (41 pictures) |
+| 71 | Interactive AI segmentation is implemented and verified, or its exact genuine external blocker is disclosed. | blocked | **A trained interactive model was not run.** Done: the workflow contract for points, boxes and masks, `ai.prompts.to_tensors` (values checked by hand), the editor, and a constructed ONNX model (`segment_at_points.ovflow.json`) through ONNX Runtime. Blocker: the weights (MobileSAM, Apache-2.0, 28 MB and 17 MB) have to be downloaded, which needs the owner's go-ahead ([m8-acceptance-review.md](m8-acceptance-review.md#interactive-segmentation)) |
+| 72 | Registration-based annotation propagation is demonstrated. | done (Windows local) | By a matrix and by a workflow that finds the motion, with a least score: `annotations_follow_a_matrix_to_other_images`, `a_workflow_finds_the_motion_and_says_where_it_cannot` |
+| 73 | COCO interoperability is verified. | done (Windows local) | `coco_is_read_as_it_is_defined`, `coco_comes_back_as_it_went` |
+| 74 | Representative YOLO interoperability is verified. | done (Windows local) | Five kinds: `yolo_lines_are_shares_of_the_image`, `yolo_kinds_that_look_alike_are_asked_for`; demonstration A read back |
+| 75 | Representative Pascal VOC interoperability is verified. | done (Windows local) | `voc_boxes_name_their_first_and_last_pixel`, `voc_colours_are_the_published_ones` |
+| 76 | Mask-directory interoperability is verified. | done (Windows local) | `masks_are_paired_with_their_images`; demonstrations A and B |
+| 77 | Format limitations and information loss are explicit. | done (Windows local) | A list of losses with codes for every export and import; table in dataset-studio.md |
+| 78 | Representative annotation round trips preserve supported semantics. | done (Windows local) | `coco_comes_back_as_it_went`, `a_package_keeps_everything_and_every_identity`, `overlapping_instances_survive_only_where_the_format_lets_them` |
+| 79 | Deterministic dataset splitting exists. | done (Windows local) | `a_split_is_exact_repeatable_and_recorded` |
+| 80 | Stratified splitting exists. | done (Windows local) | `rare_classes_reach_every_partition` |
+| 81 | Group-aware splitting exists. | done (Windows local) | `what_belongs_together_stays_together`, `a_new_shot_follows_its_part_but_not_into_a_locked_partition` |
+| 82 | Locked test partitions exist. | done (Windows local) | `a_locked_partition_stays_as_it_is`, `developing_with_test_data_is_written_down_for_good` |
+| 83 | Exact duplicate detection exists. | done (Windows local) | `relations_across_partitions_are_found` |
+| 84 | Near-duplicate candidate detection exists. | done (Windows local) | `the_same_and_nearly_the_same_are_told_apart`; nothing is removed |
+| 85 | Cross-partition leakage checks exist. | done (Windows local) | `relations_across_partitions_are_found`; the report lists what it did not look at |
+| 86 | Dataset quality statistics exist. | done (Windows local) | `a_dataset_is_described_with_what_is_missing` |
+| 87 | Confounding-variable analysis exists. | done (Windows local) | `a_camera_that_gives_the_label_away_is_found`, `nothing_is_claimed_from_too_little`, `shots_of_one_part_are_not_counted_as_evidence_twice` |
+| 88 | The VisA PCB orientation finding is demonstrated in the new analysis infrastructure. | done (Windows local) | Demonstration B: Cramér's V 0.715, balanced accuracy of the orientation alone 0.85 [0.78, 0.92] on the showcase's held-out images (`examples/dataset-validation/results/pcb.json`) |
+| 89 | Annotation quality analysis exists. | done (Windows local) | `overlaps_are_exact_for_boxes_and_counted_for_masks`, `two_people_are_compared_without_a_winner`; checks of sizes, counts, overlaps |
+| 90 | Embedding-based dataset exploration is demonstrated. | done (Windows local) | `explore.mjs`: 120 boards by 384 features of a network, by image values and by small pictures; `neighbours_spread_and_doubt_are_as_counted_by_hand` |
+| 91 | Persistent reproducible evaluation studies exist. | done (Windows local) | `an_interrupted_study_goes_on_with_the_same_things_only`; ADR 0068 |
+| 92 | Ground truth remains separate from predictions. | done (Windows local) | No input source gives annotations; results are written before the truth is read: `a_study_says_what_was_right_and_out_of_how_many`; `is_truth` |
+| 93 | Non-binary outcome evaluation works. | done (Windows local) | `unknown` and *manual review* apart: `an_inspection_that_decides_nothing_accepts_nothing`; demonstration C |
+| 94 | Classification metrics are independently verified. | done (Windows local) | ov-metrics: by hand and `the_example_of_scikit_learn` |
+| 95 | Detection metrics are independently verified. | done (Windows local) | `agrees_with_a_second_implementation`, `average_precision_of_a_published_example`, `every_fate_of_a_prediction` |
+| 96 | Segmentation metrics are independently verified. | done (Windows local) | `pixels_by_hand`, `regions_are_matched_as_objects`, `occupations_and_neighbourhoods` |
+| 97 | Anomaly metrics are independently verified. | done (Windows local) | `areas_equal_counting_all_pairs`, `the_example_of_scikit_learn`; demonstration C equals the showcase's published AUROC |
+| 98 | Keypoint, pose and OCR evaluation is supported. | done (Windows local) | `regions_landmarks_poses_and_texts_are_counted_as_by_hand`, `similarity_by_hand`, `angles_and_positions`, `known_distances` |
+| 99 | Threshold analysis works. | done (Windows local) | `thresholds_and_their_cost`, `a_threshold_is_looked_at_freely_and_chosen_on_the_record` |
+| 100 | Statistical confidence information is provided. | done (Windows local) | Wilson, Clopper–Pearson, bootstrap by part: `intervals_of_newcombe`, `interval_of_the_r_manual`, `groups_are_drawn_whole`, `warnings_of_small_samples` |
+| 101 | Evaluation results can be inspected per sample. | done (Windows local) | `a_number_leads_back_to_its_samples`; desktop and CI: the missed thing over its picture |
+| 102 | Evaluation studies can be compared. | done (Windows local) | `two_studies_are_compared_on_what_they_share`, `mcnemar_by_hand_and_as_published`; demonstration C |
+| 103 | Configurable validation gates work. | done (Windows local) | `an_interval_across_the_limit_is_no_evidence_either_way`, `what_is_undefined_or_missing_does_not_pass`; CI |
+| 104 | Reproducible evaluation reports can be exported. | done (Windows local) | `a_report_says_all_of_it_and_no_text_becomes_markup`; HTML, Markdown, CSV, JSON; a PDF is the printed HTML |
+| 105 | Measurement-study resources exist. | done (Windows local) | Part, operator, camera, station, trial, conditions: `a_measurement_study_knows_parts_operators_and_references` |
+| 106 | Physical reference provenance and uncertainty are supported. | done (Windows local) | Reference with uncertainty, instrument, method, calibration: `errors_in_units_of_their_uncertainty`, criterion 50's test |
+| 107 | Measurement error and bias analysis work. | done (Windows local) | `errors_and_groups_by_hand`, `a_published_linearity_study`, `certified_values_of_norris` |
+| 108 | Repeatability and reproducibility analysis are verified. | done (Windows local) | `simulated_gauges_give_back_their_variances`, demonstration D (200 studies against separate sums, 7e-11) |
+| 109 | Representative Gauge R&R analysis is independently verified. | done (Windows local) | `the_crossed_example_of_minitab`, `the_nested_example_of_minitab`, `the_nested_machines_of_the_nist_handbook`. No AIAG or ISO compliance is claimed |
+| 110 | Conformity evaluation studies work. | done (Windows local) | Decisions against the reference, *indeterminate* and *invalid* apart: `a_measurement_study_knows_parts_operators_and_references`; demonstration D |
+| 111 | Deferred M7 physical validation protocols and study templates exist. | done (Windows local) | [physical-validation-protocol.md](physical-validation-protocol.md), `examples/dataset-validation/physical-studies`; `an_empty_plan_of_a_physical_study_is_refused`. The studies themselves are not done |
+| 112 | Reproducible annotation-aware robustness transformations work. | done (Windows local) | `annotations_follow_the_pixels`, `turning_goes_the_way_it_says`, `what_is_cut_off_covered_or_mirrored_is_left_out`, `recipes_repeat_and_refuse` |
+| 113 | Robustness evaluation is demonstrated on real images. | done (Windows local) | Demonstration E: two inspections, 40 held-out boards, 19 conditions |
+| 114 | Reproducible training dataset exports exist. | done (Windows local) | `a_contract_says_what_is_learned_and_the_test_part_stays_out`, `the_tasks_have_files_for_what_they_learn`; demonstration F read back |
+| 115 | Training contracts preserve immutable dataset versions and partitions. | done (Windows local) | Same tests; `a_locked_partition_is_not_learned_from`, `what_is_normal_is_learned_from_good_samples` |
+| 116 | Independent extension contributions use public contracts. | done (Windows local) | `ov-ext-example` depends on `ov-core` only: `an_extension_takes_part_in_datasets_and_studies` |
+| 117 | CLI and actual MCP protocol verification pass. | done (Windows local) | `crates/ov-cli/tests/data.rs`; `crates/ov-mcp/tests/data.rs` through the protocol: `an_agent_proposes_evaluates_and_leaves_decisions_to_people`, `files_outside_the_roots_are_out_of_reach` |
+| 118 | Real-world demonstrations and representative benchmarks are documented. | done (Windows local) | `examples/dataset-validation` (README, results), [benchmark-results.md](benchmark-results.md) |
+| 119 | Final regression tests and required CI pass on the actual final commit. | unverified | waits for the final commit |
+| 120 | The acceptance review, roadmap, handoff, documentation and remote branch are current. | partial | with the final commit |
 
 ## Later milestones
 

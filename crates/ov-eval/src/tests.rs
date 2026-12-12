@@ -845,3 +845,62 @@ fn a_result_list_of_another_program_is_read_as_it_is_defined() {
     near(number(&level, "objects.recall"), 0.5);
     near(number(&level, "objects.precision"), 2.0 / 3.0);
 }
+
+#[test]
+fn a_sample_with_several_labels_is_judged_by_all_of_them() {
+    let root = folder();
+    let mut d = empty(&root, [&[] as Squares, &[]].into_iter());
+    let ids = unwatched(|w| d.draft().select(&Default::default(), w)).unwrap();
+    let mut classes = schema();
+    classes.single_label = false;
+    for id in ["dusty", "bent"] {
+        classes.classes.push(ov_core::data::ClassDefinition::new(
+            id,
+            id,
+            ov_core::data::ClassRole::Label,
+        ));
+    }
+    let mut edits = vec![ov_data::DataEdit::SetSchema {
+        schema: classes,
+        migrate: Default::default(),
+    }];
+    for class in ["dusty", "bent"] {
+        edits.push(ov_data::DataEdit::Label {
+            samples: (&ids[0]).into(),
+            class: class.into(),
+            present: true,
+        });
+    }
+    edits.push(ov_data::DataEdit::Label {
+        samples: (&ids[1]).into(),
+        class: "dusty".into(),
+        present: true,
+    });
+    let all = ov_data::DataEdit::Batch {
+        summary: "labels".into(),
+        edits,
+    };
+    d.apply(&all, &me(), None).unwrap();
+    let first = d.draft().get(&ids[0]).unwrap();
+    assert_eq!(first.annotations.len(), 2, "neither replaces the other");
+    freeze(&mut d);
+    // All of the second sample, and half of what is true of the first.
+    let found: String = ids
+        .iter()
+        .map(|id| json!({"sample": id, "predicted": [{"class": "dusty"}]}).to_string() + "\n")
+        .collect();
+    let file = root.join("found.jsonl");
+    std::fs::write(&file, found).unwrap();
+    let asked: StudyDefinition = serde_json::from_value(json!({
+        "name": "several labels", "version": "v0001",
+        "predictions": {"from": "file", "path": file},
+    }))
+    .unwrap();
+    let mut study = create(&d, asked);
+    let level = run(&d, &mut study).levels.remove(0);
+    near(number(&level, "labels.exact_match"), 0.5);
+    near(number(&level, "labels.recall.dusty"), 1.0);
+    near(number(&level, "labels.recall.bent"), 0.0);
+    // Two right of three true ones, nothing false: 2 · 2 / (2 + 3).
+    near(number(&level, "labels.micro_f1"), 0.8);
+}

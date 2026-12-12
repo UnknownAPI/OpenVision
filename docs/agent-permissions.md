@@ -13,10 +13,10 @@ it allows.
 
 | Profile | Adds | Tools |
 | --- | --- | --- |
-| `read` | Reading the catalog, workflow files under the roots and the documents the server holds; computing without running (validation, views, overlays, extension agent tools). Opening a file creates a document in memory, which changes nothing on disk. | `server_info`, `catalog_summary`, `search_catalog`, `describe`, `list_files`, `open_workflow`, `list_documents`, `close_workflow`, `inspect_workflow`, `check_expression`, `literal_overlays`, `move_handle`, `create_geometry`, `read_dataset`, `sample_image`, results of runs (`get_output`, `get_image`, `placements_for_image`, `image_histogram`, `image_profile`, `relate_images`, `image_calibration`, `sample_values`, `measure_image`, `pin_image`: nothing has run under this profile), calibrations (`calibration_methods`, `calibration_open`, `calibration_close`, `calibration_state`, `calibration_image`, `measure_calibrated`, `transform_points`, `compare_calibrations`), `ext__…` |
+| `read` | Reading the catalog, workflow files under the roots and the documents the server holds; computing without running (validation, views, overlays, extension agent tools). Opening a file creates a document in memory, which changes nothing on disk. | `server_info`, `catalog_summary`, `search_catalog`, `describe`, `list_files`, `open_workflow`, `list_documents`, `close_workflow`, `inspect_workflow`, `check_expression`, `literal_overlays`, `move_handle`, `create_geometry`, `read_dataset`, `sample_image`, results of runs (`get_output`, `get_image`, `placements_for_image`, `image_histogram`, `image_profile`, `relate_images`, `image_calibration`, `sample_values`, `measure_image`, `pin_image`: nothing has run under this profile), calibrations (`calibration_methods`, `calibration_open`, `calibration_close`, `calibration_state`, `calibration_image`, `measure_calibrated`, `transform_points`, `compare_calibrations`), datasets and studies (`data_find`, `data_operations`, `data_ask`, `data_image`), `ext__…` |
 | `edit` | Changing open documents in memory: patches (and their dry runs), undo, redo. Nothing is written to disk. | `new_workflow`, `edit_workflow`, `undo`, `redo`, `calibration_edit` |
-| `run` (default) | Executing workflows, test suites and benchmarks within the limits. | `run_workflow`, `run_tests`, `benchmark_workflow`, `run_batch`, `calibration_run`, `check_calibration` |
-| `write` (`full`) | Writing workflow and dataset files under the roots. | `save_workflow`, `new_from_template`, `edit_dataset`, `calibration_save`, `set_calibration_status` |
+| `run` (default) | Executing workflows, test suites and benchmarks within the limits. | `run_workflow`, `run_tests`, `benchmark_workflow`, `run_batch`, `calibration_run`, `check_calibration`, `data_run` (tries proposals, explores by a workflow's vectors; stores nothing) |
+| `write` (`full`) | Writing workflow and dataset files under the roots. | `save_workflow`, `new_from_template`, `edit_dataset`, `calibration_save`, `set_calibration_status`, `data_change` |
 
 A tool the profile does not allow is not listed (`tools/list`). Called
 anyway, it is refused with `permission-denied`. Both are tested
@@ -37,6 +37,16 @@ give an agent that should only explain a workflow.
 | File writing | `write`. Only workflow files (`.ovflow.json`), only under a root, only through the session's save with its external-modification check. |
 | Extension execution | Extension agent tools are pure and need `read` ([agent-tools.md](agent-tools.md)). Extension nodes run under `run`. |
 | Hardware, production configuration, deployment | Do not exist in OpenVision yet. There is no tool for them and no profile grants them. |
+
+### What no profile allows
+
+Changes of a versioned dataset through MCP are recorded as an agent's. Some
+are refused whatever the profile (`person-required`): confirming an
+annotation or a sample, changing or removing a confirmed annotation,
+unlocking a partition, undoing, discarding a draft, deleting a study. Choosing
+a threshold on a locked partition is refused to everybody. Every path a
+request names, and every linked image and workflow a dataset or study names,
+must lie under a root.
 
 There is no approval step (asking a person during a call). A profile is the
 whole decision, made when the server starts.

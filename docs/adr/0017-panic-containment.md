@@ -82,6 +82,10 @@ well: a panic there is reported as the run diagnostic `cleanup-failed`, the
 instance is replaced, and the other nodes are still told
 (`a_failing_or_panicking_cleanup_is_reported_and_does_not_stop_the_others`).
 
+Contributions to datasets and studies (formats, stores, checks, analyses,
+metrics, transformations, reports, ADR 0066 to 0068) are called contained
+(`ov_core::data`): a panic is the error `contribution-panicked`.
+
 ## Not contained
 
 - Aborts: stack overflow, out of memory, a panic while panicking, a panic

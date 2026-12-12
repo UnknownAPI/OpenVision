@@ -11,6 +11,7 @@
   import ChartColumn from '@lucide/svelte/icons/chart-column';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Link from '@lucide/svelte/icons/link';
+  import Expand from '@lucide/svelte/icons/expand';
   import Maximize from '@lucide/svelte/icons/maximize';
   import Pin from '@lucide/svelte/icons/pin';
   import PinOff from '@lucide/svelte/icons/pin-off';
@@ -1455,7 +1456,9 @@
       dragged = null;
       pendingMove = null;
       editError = null;
-    } else return;
+    } else if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey) model.viewerMaximised = !model.viewerMaximised;
+    else if (event.key === 'Escape' && model.viewerMaximised) model.viewerMaximised = false;
+    else return;
     event.preventDefault();
   }
 </script>
@@ -1617,6 +1620,19 @@
     <Button variant="ghost" size="icon-xs" title="Fit to the panel (double-click)" aria-label="Fit" disabled={!preview} onclick={() => source && setView(fit(size, source), 'fit')}>
       <Maximize />
     </Button>
+    {#if pane === 'primary'}
+      <Button
+        variant={model.viewerMaximised ? 'secondary' : 'ghost'}
+        size="icon-xs"
+        title="Maximise the viewer in the window (F), Escape brings the rest back"
+        aria-label="Maximise the viewer"
+        aria-pressed={model.viewerMaximised}
+        onclick={() => (model.viewerMaximised = !model.viewerMaximised)}
+        data-testid="viewer-maximise"
+      >
+        <Expand />
+      </Button>
+    {/if}
   </div>
   {#if showLayers && pane === 'primary'}
     <OverlayLayers {model} picked={pickedLayers} />

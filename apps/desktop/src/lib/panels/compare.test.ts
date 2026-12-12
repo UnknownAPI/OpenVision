@@ -265,3 +265,16 @@ describe('raster overlays', () => {
     viewer.unmount();
   });
 });
+
+describe('a maximised viewer', () => {
+  it('comes with F and goes with Escape, after what Escape gives up first', async () => {
+    const { model, primary } = await setUp();
+    const canvas = primary.container.querySelector('[role="application"], [tabindex="0"]')!;
+    await fireEvent.keyDown(canvas, { key: 'f' });
+    expect(model.viewerMaximised).toBe(true);
+    await fireEvent.keyDown(canvas, { key: 'Escape' });
+    expect(model.viewerMaximised).toBe(false);
+    await fireEvent.click(screen.getByTestId('viewer-maximise'));
+    expect(model.viewerMaximised).toBe(true);
+  });
+});
