@@ -26,10 +26,10 @@ fn session() -> Session {
     registry
         .load(&ov_ext_example::ExampleSpatialExtension)
         .unwrap();
+    registry.load(&ov_calib::CalibrationExtension).unwrap();
     registry.load(&ov_opencv::OpenCvExtension).unwrap();
     registry.load(&ov_codes::CodesExtension).unwrap();
     registry.load(&ov_ai::AiExtension).unwrap();
-    registry.load(&ov_calib::CalibrationExtension).unwrap();
     Session::new(Arc::new(registry))
 }
 

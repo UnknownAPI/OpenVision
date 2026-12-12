@@ -6,11 +6,13 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 
 | Module | Functions | Overloads | Classes | Generated | Custom adapter | Awaiting type support | Planned | Excluded | Not assessed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| calib3d | 72 | 98 | 5 | 0 | 0 | 0 | 0 | 4 | 68 |
-| core | 220 | 336 | 52 | 27 | 6 | 5 | 0 | 53 | 129 |
+| calib3d | 72 | 98 | 5 | 0 | 3 | 0 | 22 | 41 | 6 |
+| core | 220 | 336 | 52 | 27 | 7 | 0 | 0 | 57 | 129 |
 | features2d | 8 | 12 | 19 | 0 | 0 | 0 | 0 | 0 | 8 |
 | flann | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 0 | 0 |
-| imgproc | 125 | 146 | 8 | 21 | 22 | 2 | 3 | 16 | 61 |
+| imgproc | 125 | 146 | 8 | 21 | 24 | 1 | 3 | 17 | 59 |
+| objdetect | 9 | 13 | 25 | 0 | 0 | 0 | 0 | 9 | 0 |
+| photo | 25 | 27 | 13 | 2 | 1 | 0 | 13 | 9 | 0 |
 | video | 14 | 15 | 21 | 0 | 1 | 0 | 0 | 0 | 13 |
 
 ## Modules awaiting binding
@@ -19,8 +21,6 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 
 | Module | In the build | Note |
 | --- | --- | --- |
-| objdetect | yes | awaiting binding |
-| photo | yes | awaiting binding |
 | ml | yes | awaiting binding |
 | imgcodecs | yes | OpenVision decodes images itself; built without codec libraries |
 | videoio | yes | awaiting binding |
@@ -33,12 +33,79 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 
 | Operation | Status | Node | Reason or parameters |
 | --- | --- | --- | --- |
+| `calib3d::RQDecomp3x3` | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::Rodrigues` | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::calibrateCamera` | supported | `opencv.calib3d.calibrate_camera` | pinhole, radial-tangential and rational model; square pixels, without k3; the camera and residuals only |
+| `calib3d::calibrateCameraRO` | excluded |  | computed in Rust by openvision.calibration (calib.camera.estimate, fisheye model included); targets whose own shape is estimated are not supported |
+| `calib3d::calibrateHandEye` | planned |  | robots and 3D point sets: after M7 |
+| `calib3d::calibrateRobotWorldHandEye` | planned |  | robots and 3D point sets: after M7 |
+| `calib3d::calibrationMatrixValues` | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::checkChessboard` | excluded |  | findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard) |
+| `calib3d::composeRT` | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::computeCorrespondEpilines` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::correctMatches` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::decomposeEssentialMat` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::decomposeProjectionMatrix` | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::drawChessboardCorners` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
+| `calib3d::drawFrameAxes` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `calib3d::estimateAffine2D` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
+| `calib3d::estimateAffine3D` | planned |  | robots and 3D point sets: after M7 |
 | `calib3d::estimateAffinePartial2D` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
+| `calib3d::estimateChessboardSharpness` | excluded |  | the sharpness of an observation is measured by calib.target.detect |
 | `calib3d::estimateTranslation2D` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
+| `calib3d::estimateTranslation3D` | planned |  | robots and 3D point sets: after M7 |
+| `calib3d::filterSpeckles` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::find4QuadCornerSubpix` | excluded |  | findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard) |
+| `calib3d::findChessboardCorners` | excluded |  | findChessboardCornersSB with cornerSubPix finds the same boards more reliably (opencv.calib3d.find_chessboard) |
+| `calib3d::findChessboardCornersSB` | supported | `opencv.calib3d.find_chessboard` | gray8 or rgb8, a checkerboard target; accuracy, exhaustive, refined with cornerSubPix; an observation in the platform's pixel convention |
+| `calib3d::findCirclesGrid` | supported | `opencv.calib3d.find_circles` | symmetric and asymmetric grids; clustering; a blob detector without the limit of 5000 pixels |
+| `calib3d::findEssentialMat` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::findFundamentalMat` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
 | `calib3d::findHomography` | excluded |  | robust estimation is std.features.estimate_transform (Rust RANSAC with a seeded generator, least-squares refit, translation/rigid/similarity/affine/homography): reproducible and available without OpenCV |
+| `calib3d::fisheye::calibrate` | excluded |  | computed in Rust by openvision.calibration (calib.camera.estimate, fisheye model included); targets whose own shape is estimated are not supported |
+| `calib3d::fisheye::distortPoints` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::fisheye::estimateNewCameraMatrixForUndistortRectify` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::fisheye::initUndistortRectifyMap` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::fisheye::projectPoints` | excluded |  | computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart |
+| `calib3d::fisheye::solvePnP` | excluded |  | computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet |
+| `calib3d::fisheye::solvePnPRansac` | excluded |  | computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet |
+| `calib3d::fisheye::stereoCalibrate` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::fisheye::stereoRectify` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::fisheye::undistortImage` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::fisheye::undistortPoints` | excluded |  | computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart |
+| `calib3d::getDefaultNewCameraMatrix` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::getOptimalNewCameraMatrix` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::getValidDisparityROI` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::initCameraMatrix2D` | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::initInverseRectificationMap` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::initUndistortRectifyMap` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::matMulDeriv` | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::projectPoints` | excluded |  | computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart |
+| `calib3d::recoverPose` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::rectify3Collinear` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::reprojectImageTo3D` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::sampsonDistance` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::solveP3P` | excluded |  | computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet |
+| `calib3d::solvePnP` | excluded |  | computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs |
+| `calib3d::solvePnPGeneric` | excluded |  | computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs |
+| `calib3d::solvePnPRansac` | excluded |  | computed in Rust by openvision.calibration for flat targets with known identities (calib.pose.estimate); poses from unordered 3D points are not part of OpenVision yet |
+| `calib3d::solvePnPRefineLM` | excluded |  | computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs |
+| `calib3d::solvePnPRefineVVS` | excluded |  | computed in Rust by openvision.calibration (calib.pose.estimate, which also reports the second solution of a flat target); compared with solvePnP on thirteen photographs in crates/ov-opencv/tests/calibration.rs |
+| `calib3d::stereoCalibrate` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::stereoRectify` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::stereoRectifyUncalibrated` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::triangulatePoints` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::undistort` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::undistortImagePoints` | excluded |  | computed in Rust by openvision.calibration (calib.view.undistorted, calib.view.plane): the corrected image keeps its spatial mapping to the original, which a pair of coordinate maps would lose |
+| `calib3d::undistortPoints` | excluded |  | computed in Rust by openvision.calibration (calib.camera.project, the undistorted view); compared with this function for every model in crates/ov-opencv/tests/calibration.rs: at most 3e-13 px apart |
+| `calib3d::validateDisparity` | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::LMSolver` (class) | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::LMSolver_Callback` (class) | excluded |  | a step inside calibration and pose estimation, not an operation of a workflow; computed in Rust by openvision.calibration |
+| `calib3d::StereoBM` (class) | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::StereoMatcher` (class) | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
+| `calib3d::StereoSGBM` (class) | planned |  | two cameras and 3D reconstruction: after M7 (docs/product-vision.md) |
 | `core::LUT` | generated, partial | `opencv.core.gamma`, `opencv.core.lut` | gamma tables on 8-bit images; arbitrary lookup tables await an array input; custom adapters: Lookup Table: gray8, rgb8, rgba8 through one 256-entry table of 0–255 integers (`invalid-table`) |
-| `core::PCACompute` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
+| `core::PCACompute` | excluded |  | computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV |
 | `core::absdiff` | generated | `opencv.core.absolute_difference` |  |
 | `core::add` | generated | `opencv.core.add` |  |
 | `core::addWeighted` | generated | `opencv.core.weighted_sum`, `opencv.core.scale_offset` |  |
@@ -54,12 +121,12 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `core::divide` | generated | `opencv.core.divide` |  |
 | `core::extractChannel` | generated | `opencv.core.extract_channel` |  |
 | `core::flip` | generated | `opencv.core.flip` |  |
-| `core::gemm` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
+| `core::gemm` | excluded |  | computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV |
 | `core::getNumThreads` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
 | `core::idct` | supported | `opencv.core.inverse_dct` | gray32f coefficients; placed like `like` when given |
 | `core::idft` | supported | `opencv.core.inverse_dft` | real and imaginary gray32f fields; the imaginary residual is an output |
 | `core::inRange` | generated | `opencv.core.in_range` |  |
-| `core::invert` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
+| `core::invert` | excluded |  | computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV |
 | `core::magnitude` | generated, partial | `opencv.core.gradient_magnitude`, `opencv.imgproc.colour_distance` | first derivatives only; the kernel gain is not divided out; custom adapters: Colour Distance: ΔE 1976 in Lab or Euclidean RGB to a colour, gray32f field (`invalid-colour`) |
 | `core::max` | generated | `opencv.core.maximum` |  |
 | `core::mean` | generated, partial | `opencv.core.mean` | single-channel images, no mask |
@@ -71,13 +138,13 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `core::norm` | generated, partial | `opencv.core.norm` | one image, no mask; the norm of a difference is Absolute Difference then Norm |
 | `core::normalize` | generated, partial | `opencv.core.normalize_range` | NORM_MINMAX on single-channel images; other norms and masks not exposed |
 | `core::phase` | generated, partial | `opencv.core.gradient_direction` | about 0.3° accuracy (OpenCV's fast arctangent) |
-| `core::reduce` | awaiting type |  | row or column profiles as one-dimensional arrays |
+| `core::reduce` | supported | `opencv.core.reduce` | mean, sum, minimum, maximum along rows or columns of gray images, as a list of numbers |
 | `core::rotate` | generated | `opencv.core.rotate_90` |  |
 | `core::setBreakOnError` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
 | `core::setNumThreads` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
 | `core::setRNGSeed` | excluded |  | process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead |
 | `core::setUseOptimized` | excluded |  | process-wide OpenCV configuration; belongs to the host (runtime settings), not to a workflow node |
-| `core::solve` | awaiting type |  | general matrices: needs the Matrix type of M6-F |
+| `core::solve` | excluded |  | computed in Rust by the standard library (std.matrix.multiply, inverse, solve, least_squares, covariance, eigen_symmetric), so it works without OpenCV |
 | `core::split` | supported | `opencv.core.split_channels` | rgb8 or rgba8 to gray8 planes, red first |
 | `core::subtract` | generated | `opencv.core.subtract` |  |
 | `core::theRNG` | excluded |  | process-wide random state: a node using it would not be deterministic; random operations take an explicit seed instead |
@@ -158,6 +225,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::contourArea` | supported | `opencv.imgproc.contour_area` | not oriented |
 | `imgproc::convexHull` | supported | `opencv.imgproc.convex_hull`, `opencv.imgproc.convexity_defects` | points returned (not indices); counter-clockwise order as OpenCV gives it |
 | `imgproc::convexityDefects` | excluded |  | takes integer points only; Convexity Defects (opencv.imgproc.convexity_defects) computes the same defects in double precision from convexHull indices |
+| `imgproc::cornerSubPix` | supported | `opencv.calib3d.find_chessboard` | the refinement of Find Checkerboard, with the half window as a setting |
 | `imgproc::createCLAHE` | generated | `opencv.imgproc.clahe` |  |
 | `imgproc::createHanningWindow` | excluded |  | used inside Phase Correlation (its Window input) |
 | `imgproc::cvtColor` | generated, partial | `opencv.imgproc.rgb_to_gray`, `opencv.imgproc.gray_to_rgb`, `opencv.imgproc.rgb_to_hsv`, `opencv.imgproc.hsv_to_rgb`, `opencv.imgproc.rgb_to_hls`, `opencv.imgproc.hls_to_rgb`, `opencv.imgproc.rgb_to_lab`, `opencv.imgproc.lab_to_rgb`, `opencv.imgproc.rgb_to_ycrcb`, `opencv.imgproc.ycrcb_to_rgb`, `opencv.imgproc.rgb_to_luv`, `opencv.imgproc.luv_to_rgb`, `opencv.imgproc.rgb_to_xyz`, `opencv.imgproc.xyz_to_rgb`, `opencv.imgproc.rgb_to_yuv`, `opencv.imgproc.yuv_to_rgb` | RGB/RGBA to gray only; HSV, Lab and other colour spaces await typed colour-space images; gray to RGB only; custom adapters: HSV, HLS, Lab, YCrCb, Luv, XYZ and YUV both ways as gray32f fields; Bayer demosaicing (camera raw input, M7 acquisition) not wrapped yet |
@@ -170,12 +238,13 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::erode` | generated | `opencv.imgproc.erode` |  |
 | `imgproc::fillConvexPoly` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
 | `imgproc::fillPoly` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
-| `imgproc::filter2D` | generated, partial | `opencv.imgproc.convolve_3x3` | 3 × 3 kernels from nine parameters; larger kernels await a Matrix input |
+| `imgproc::filter2D` | generated, partial | `opencv.imgproc.convolve_3x3`, `opencv.imgproc.convolve` | 3 × 3 kernels from nine parameters; larger kernels await a Matrix input; custom adapters: a std.matrix with odd sides up to 101; signed result, flip, border |
 | `imgproc::findContours` | supported | `opencv.imgproc.find_contours` | 8-bit mask; RETR_EXTERNAL, RETR_TREE, RETR_CCOMP (RETR_LIST omitted: the tree has the same contours with their nesting; RETR_FLOODFILL and 32-bit label input not offered); all four approximations; points are pixel centres in the frame |
 | `imgproc::fitEllipse` | partial | `opencv.imgproc.fit_ellipse` | there is no ellipse type yet: the ellipse is given as its bounding rotated rectangle (full axes); fitEllipseAMS/Direct not offered |
 | `imgproc::fitLine` | supported | `opencv.imgproc.fit_line` | 2-D only; param 0 (automatic), reps and aeps 0.01; canonical direction |
 | `imgproc::floodFill` | supported | `opencv.imgproc.flood_fill` | mask only, on a private copy; seed point in the image frame; fixed or floating range |
 | `imgproc::getAffineTransform` | excluded |  | computed in Rust by the standard library (std.affine2d.from_points), so it works without OpenCV |
+| `imgproc::getGaborKernel` | supported | `opencv.imgproc.gabor_kernel` | a std.matrix; angles in degrees, optional zero mean |
 | `imgproc::getPerspectiveTransform` | excluded |  | computed in Rust by the standard library (std.homography.from_points), so it works without OpenCV |
 | `imgproc::goodFeaturesToTrack` | excluded |  | Corners (opencv.features2d.corners, GFTTDetector) runs the same detector and also returns the corner measure |
 | `imgproc::grabCut` | supported | `opencv.imgproc.grab_cut` | rectangle or trimap (0/64/192/255); iterations 1-20 one call each with cancellation between; seeded thread RNG; pixel limit |
@@ -194,7 +263,7 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::pyrDown` | generated | `opencv.imgproc.pyramid_down` |  |
 | `imgproc::pyrUp` | generated | `opencv.imgproc.pyramid_up` |  |
 | `imgproc::rectangle` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
-| `imgproc::remap` | awaiting type |  | two coordinate maps as images: needs a map type and non-affine spatial mapping |
+| `imgproc::remap` | excluded |  | resampling through a mapping is std.image.remap in Rust with bounded, reusable tables, explicit interpolation and border, and placement of the result |
 | `imgproc::resize` | generated | `opencv.imgproc.resize` |  |
 | `imgproc::threshold` | generated, partial | `opencv.imgproc.threshold`, `opencv.imgproc.otsu_threshold`, `opencv.imgproc.triangle_threshold`, `opencv.imgproc.masked_threshold` | Otsu on gray8; the triangle method is open; gray8 only; custom adapters: Threshold in Mask: gray8 inside a gray8 mask, fixed level or Otsu over the masked pixels only |
 | `imgproc::warpAffine` | generated, partial | `opencv.imgproc.rotate_about_centre`, `opencv.imgproc.warp_affine` | rotation and scale about the centre; general affine matrices await the Matrix type; custom adapters: std.affine2d from the image frame to a target frame; result grid placed by origin and pixel size; also rotate_about_centre (generated) |
@@ -202,4 +271,76 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `imgproc::watershed` | supported | `opencv.imgproc.watershed` | gray32s markers (0 to decide, n seed); labels with -1 boundaries; outer border relabelled from inside |
 | `imgproc::GeneralizedHoughBallard` (class) | excluded |  | translation only; its rotation-aware variant GeneralizedHoughGuil was evaluated against opencv.imgproc.find_pattern (crates/ov-opencv/examples/geometric_eval.rs, docs/pattern-matching.md): with four threshold settings no better than 3° and 1.1 px on a clean image, no detection under 40 % occlusion, the strongest vote on a distractor in clutter, and polarity-sensitive like NCC; not justified as a product matcher |
 | `imgproc::GeneralizedHoughGuil` (class) | excluded |  | evaluated against opencv.imgproc.find_pattern (crates/ov-opencv/examples/geometric_eval.rs, docs/pattern-matching.md): with four threshold settings no better than 3° and 1.1 px on a clean image, no detection under 40 % occlusion, the strongest vote on a distractor in clutter, and polarity-sensitive like NCC; not justified as a product matcher |
+| `objdetect::aruco::drawDetectedCornersCharuco` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
+| `objdetect::aruco::drawDetectedDiamonds` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
+| `objdetect::aruco::drawDetectedMarkers` | excluded |  | draws into an image in place; OpenVision draws results as overlays (ADR 0033) and never writes into pixels |
+| `objdetect::aruco::extendDictionary` | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::aruco::generateImageMarker` | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::aruco::getPredefinedDictionary` | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::createFaceDetectionMaskGenerator` | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::groupRectangles` | excluded |  | object detection goes through models and decoders (docs/inference.md) |
+| `objdetect::groupRectangles_meanshift` | excluded |  | object detection goes through models and decoders (docs/inference.md) |
+| `objdetect::ArucoDetector` (class) | partial |  | markers are read as part of a ChArUco board (opencv.objdetect.find_charuco, calib.target.detect); codes for identification are read by openvision.codes |
+| `objdetect::BarcodeDetector` (class) | excluded |  | codes are read by the extension openvision.codes, which works without OpenCV |
+| `objdetect::BaseCascadeClassifier` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::BaseCascadeClassifier_MaskGenerator` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::Board` (class) | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::CascadeClassifier` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::CharucoBoard` (class) | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::CharucoDetector` (class) | supported | `opencv.objdetect.find_charuco` | boards of the predefined dictionaries, seen whole or in part |
+| `objdetect::CharucoParameters` (class) | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::DetectionBasedTracker` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::DetectionBasedTracker_ExtObject` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::DetectionBasedTracker_IDetector` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::DetectionBasedTracker_Parameters` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::DetectionROI` (class) | excluded |  | object detection goes through models and decoders (docs/inference.md) |
+| `objdetect::DetectorParameters` (class) | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::Dictionary` (class) | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::FaceDetectorYN` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::FaceRecognizerSF` (class) | excluded |  | finds or recognises faces, or is the machinery of such detectors; not an industrial inspection task |
+| `objdetect::GraphicalCodeDetector` (class) | excluded |  | codes are read by the extension openvision.codes, which works without OpenCV |
+| `objdetect::GridBoard` (class) | excluded |  | describes or draws a target: calib.target.grid and calib.target.draw do it without OpenCV, as resources and printable files |
+| `objdetect::HOGDescriptor` (class) | excluded |  | object detection goes through models and decoders (docs/inference.md) |
+| `objdetect::QRCodeDetector` (class) | excluded |  | codes are read by the extension openvision.codes, which works without OpenCV |
+| `objdetect::QRCodeDetectorAruco` (class) | excluded |  | codes are read by the extension openvision.codes, which works without OpenCV |
+| `objdetect::QRCodeEncoder` (class) | excluded |  | codes are read by the extension openvision.codes, which works without OpenCV |
+| `objdetect::SimilarRects` (class) | excluded |  | object detection goes through models and decoders (docs/inference.md) |
+| `photo::colorChange` | excluded |  | changes what a picture looks like for people; the result cannot be inspected or measured |
+| `photo::createAlignMTB` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createCalibrateDebevec` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createCalibrateRobertson` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createMergeDebevec` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createMergeMertens` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createMergeRobertson` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createTonemap` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createTonemapDrago` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createTonemapMantiuk` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::createTonemapReinhard` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::decolor` | excluded |  | changes what a picture looks like for people; the result cannot be inspected or measured |
+| `photo::denoise_TVL1` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::detailEnhance` | excluded |  | changes what a picture looks like for people; the result cannot be inspected or measured |
+| `photo::edgePreservingFilter` | generated | `opencv.photo.edge_preserving` |  |
+| `photo::fastNlMeansDenoising` | generated | `opencv.photo.denoise` |  |
+| `photo::fastNlMeansDenoisingColored` | excluded |  | assumes BGR and weights brightness and colour by eye; opencv.photo.denoise treats the channels of rgb8 together |
+| `photo::fastNlMeansDenoisingColoredMulti` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::fastNlMeansDenoisingMulti` | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::illuminationChange` | excluded |  | changes what a picture looks like for people; the result cannot be inspected or measured |
+| `photo::inpaint` | supported | `opencv.photo.inpaint` | gray8 or rgb8 with a gray8 mask of the same placement; Telea and Navier-Stokes |
+| `photo::pencilSketch` | excluded |  | changes what a picture looks like for people; the result cannot be inspected or measured |
+| `photo::seamlessClone` | excluded |  | changes what a picture looks like for people; the result cannot be inspected or measured |
+| `photo::stylization` | excluded |  | changes what a picture looks like for people; the result cannot be inspected or measured |
+| `photo::textureFlattening` | excluded |  | changes what a picture looks like for people; the result cannot be inspected or measured |
+| `photo::AlignExposures` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::AlignMTB` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::CalibrateCRF` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::CalibrateDebevec` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::CalibrateRobertson` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::MergeDebevec` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::MergeExposures` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::MergeMertens` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::MergeRobertson` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::Tonemap` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::TonemapDrago` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::TonemapMantiuk` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `photo::TonemapReinhard` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
 | `video::findTransformECC` | supported | `opencv.video.find_transform_ecc` | translation, euclidean (rigid), affine, homography from the identity; iterations and epsilon bounded; non-convergence (StsNoConv) and low correlation are invalid results |

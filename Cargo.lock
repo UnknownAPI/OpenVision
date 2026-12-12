@@ -2713,6 +2713,7 @@ name = "ov-opencv"
 version = "0.1.0"
 dependencies = [
  "opencv",
+ "ov-calib",
  "ov-core",
  "ov-std",
  "serde",

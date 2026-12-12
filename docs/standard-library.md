@@ -336,6 +336,10 @@ parameter resolved per node instance
 | `std.vector2d.fields` | value: std.vector2d | x: Float, y: Float, frame: String | The fields of a Vector. |
 | `std.vector2d.make` | x: Float, y: Float, frame: String = "image" | value: std.vector2d | Builds a Vector from its fields. |
 
+Calibration and physical measurement are an extension of their own,
+`openvision.calibration`, whose nodes start with `calib.`:
+[calibration.md](calibration.md). `ov nodes` lists them.
+
 ## Expression functions
 
 Functions that [expressions](expressions.md) can call. They are registered by

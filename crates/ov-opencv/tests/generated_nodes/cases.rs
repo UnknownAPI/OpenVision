@@ -2040,3 +2040,87 @@ fn opencv_core_make_border_refuses_other_formats() {
     assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
 }
 
+#[test]
+fn opencv_photo_denoise_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Gray8, PixelFormat::Rgb8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.photo.denoise", &input, &[]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), format, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_photo_denoise_ignores_row_padding() {
+    for format in [PixelFormat::Gray8, PixelFormat::Rgb8] {
+        assert_padding_is_ignored("opencv.photo.denoise", format, None);
+    }
+}
+
+#[test]
+fn opencv_photo_denoise_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Gray8, PixelFormat::Rgb8] {
+        let outputs = run_outputs("opencv.photo.denoise", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&image_in(&outputs), 100.0, format);
+    }
+}
+
+#[test]
+fn opencv_photo_denoise_refuses_a_parameter_out_of_range() {
+    let error = run_outputs("opencv.photo.denoise", &image_of(PixelFormat::Gray8), &[("strength", Value::Float(201.0))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("value-out-of-range"), "{error:?}");
+}
+
+#[test]
+fn opencv_photo_denoise_refuses_other_formats() {
+    let error = run_outputs("opencv.photo.denoise", &image_of(PixelFormat::Gray16), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+
+#[test]
+fn opencv_photo_edge_preserving_keeps_frame_source_and_input() {
+    for format in [PixelFormat::Rgb8] {
+        let input = image_of(format);
+        let before = input.data().to_vec();
+        let outputs = run_outputs("opencv.photo.edge_preserving", &input, &[]).unwrap();
+        let output = image_in(&outputs);
+        assert_eq!((output.width(), output.height()), (input.width(), input.height()), "{format}");
+        assert_eq!(output.format(), format, "{format}");
+        assert_eq!(output.frame(), input.frame());
+        assert_eq!(output.source(), input.source());
+        assert_eq!(input.data(), before.as_slice(), "the input was changed");
+    }
+}
+
+#[test]
+fn opencv_photo_edge_preserving_ignores_row_padding() {
+    for format in [PixelFormat::Rgb8] {
+        assert_padding_is_ignored("opencv.photo.edge_preserving", format, None);
+    }
+}
+
+#[test]
+fn opencv_photo_edge_preserving_maps_a_uniform_image_as_specified() {
+    for format in [PixelFormat::Rgb8] {
+        let outputs = run_outputs("opencv.photo.edge_preserving", &uniform_of(format, 100.0), &[]).unwrap();
+        assert_uniform(&image_in(&outputs), 100.0, format);
+    }
+}
+
+#[test]
+fn opencv_photo_edge_preserving_refuses_a_parameter_out_of_range() {
+    let error = run_outputs("opencv.photo.edge_preserving", &image_of(PixelFormat::Rgb8), &[("sigma_space", Value::Float(401.0))]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("value-out-of-range"), "{error:?}");
+}
+
+#[test]
+fn opencv_photo_edge_preserving_refuses_other_formats() {
+    let error = run_outputs("opencv.photo.edge_preserving", &image_of(PixelFormat::Gray8), &[]).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("unsupported-pixel-format"));
+}
+

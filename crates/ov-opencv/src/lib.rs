@@ -15,6 +15,10 @@
 #[cfg(feature = "native")]
 mod adapter;
 #[cfg(feature = "native")]
+mod arrays;
+#[cfg(feature = "native")]
+mod calibration;
+#[cfg(feature = "native")]
 mod channels;
 #[cfg(feature = "native")]
 mod colour;
@@ -95,15 +99,21 @@ impl Extension for OpenCvExtension {
     }
 
     /// Contour and component nodes produce the standard library's shared
-    /// segmentation and geometry types (ADR 0038).
+    /// segmentation and geometry types (ADR 0038), the target detectors the
+    /// calibration types (ADR 0063).
     fn requires(&self) -> Vec<ExtensionId> {
-        vec![ExtensionId::from_static("openvision.std")]
+        vec![
+            ExtensionId::from_static("openvision.std"),
+            ExtensionId::from_static("openvision.calibration"),
+        ]
     }
 
     fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
         #[cfg(feature = "native")]
         {
             native::register(registrar);
+            calibration::register(registrar);
+            arrays::register(registrar);
             contours::register(registrar);
             channels::register(registrar);
             colour::register(registrar);
@@ -144,6 +154,7 @@ mod tests {
     fn the_extension_loads_and_says_which_backend_it_calls() {
         let mut registry = Registry::with_core().unwrap();
         registry.load(&ov_std::StdExtension).unwrap();
+        registry.load(&ov_calib::CalibrationExtension).unwrap();
         registry.load(&OpenCvExtension).unwrap();
         let manifest = OpenCvExtension.manifest();
         assert_eq!(manifest.id.as_str(), EXTENSION_ID);
@@ -160,6 +171,7 @@ mod tests {
     fn the_opencv_capability_is_declared_in_every_build() {
         let mut registry = Registry::with_core().unwrap();
         registry.load(&ov_std::StdExtension).unwrap();
+        registry.load(&ov_calib::CalibrationExtension).unwrap();
         registry.load(&OpenCvExtension).unwrap();
         let declared = registry.capabilities_of(&ExtensionId::from_static(EXTENSION_ID));
         assert_eq!(declared.len(), 1);
@@ -218,6 +230,7 @@ mod tests {
         assert_eq!(listed, supported);
         let mut registry = Registry::with_core().unwrap();
         registry.load(&ov_std::StdExtension).unwrap();
+        registry.load(&ov_calib::CalibrationExtension).unwrap();
         registry.load(&OpenCvExtension).unwrap();
         let registered: BTreeSet<String> = registry
             .nodes()

@@ -3,14 +3,14 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-12 (M6.5 and the real-world showcase merged into `main`; M7 baseline prepared, M7 not started).
+Last updated: 2026-12-12 (M7 implemented on `claude/m7-baseline`; awaiting the owner's acceptance).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
 | `main` | Milestones 1–6.5 and the real-world showcase | `c5ea3d0`. Both PRs were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m7-baseline` | the M7 starting baseline (docs/m7-baseline.md) and this handoff | from `main` at `c5ea3d0`; draft PR; documents only |
+| `claude/m7-baseline` | Milestone 7, all increments A to M | from `main` at `c5ea3d0`; draft PR #8; not to be merged without the owner's approval |
 | `claude/m6.5-deep-learning-inference`, `claude/real-world-industrial-showcase` | merged work (PR #6, PR #7) | still on the remote; deleting them needs the owner's approval |
 | `claude/m6-classical-vision` | merged work (PR #5) | still on the remote; deleting it needs the owner's approval |
 | `claude/m5-vision-studio` | merged work (PR #4) | still on the remote; deleting it needs the owner's approval |
@@ -156,16 +156,31 @@ Last updated: 2026-12-12 (M6.5 and the real-world showcase merged into `main`; M
 
 ## Next task
 
-**Milestone 7, calibration and precision metrology: not started.** It waits
-for the owner's dedicated specification. Start from
-[m7-baseline.md](m7-baseline.md), which records:
+**The owner's review of Milestone 7** ([m7-acceptance-review.md](m7-acceptance-review.md),
+criteria in the roadmap). M8 does not start before that.
 
-- the state of `main`;
-- the deferrals carried into M7 (M6 17, 20, 22, 26 and 29);
-- what exists already (frames, `std.calibration` as a uniform pixel size,
-  D4 validity, ADR 0061 area semantics);
-- the owner's ten points of attention;
-- the showcase's plan for real calibration examples.
+What M7 added, and where to read on:
+
+- **Numerics** (`ov-std` `matrix`, `statistics`; ADR 0062, matrices.md).
+- **Mappings** (`ov_core::PlaneMapping`, `std.mapping.*`, `std.image.warp`;
+  ADR 0063, mappings.md). SDK 0.12.
+- **Calibration and measurement**: `crates/ov-calib`, extension
+  `openvision.calibration` (calibration.md, ADR 0065). `openvision.opencv`
+  requires it: load it first.
+- **Studio**: `crates/ov-calib-studio` (ADR 0064) behind `ov calibration`,
+  the MCP tools `calibration_*` and the desktop (`src/lib/studio`).
+- **OpenCV**: detectors, `calibrateCamera`, reduce, convolve, Gabor, the
+  `photo` module; objdetect and quirc are linked now.
+- **Examples**: `examples/calibration` (seven suites, one needs ONNX).
+
+Open:
+
+- No independently measured physical part: physical accuracy is not shown
+  (criteria 93 and 94 partial).
+- The showcase plans such a part (`docs/m7-baseline.md`); its session was told
+  what exists.
+- A moved camera or lens is not detected. Gauge studies, stereo and hand-eye
+  calibration are not part of M7.
 
 **M6.5 closed (2026-12-11).**
 

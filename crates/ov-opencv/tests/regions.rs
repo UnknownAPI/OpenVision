@@ -15,6 +15,7 @@ use ov_opencv::OpenCvExtension;
 fn registry() -> Registry {
     let mut registry = Registry::with_core().unwrap();
     registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_calib::CalibrationExtension).unwrap();
     registry.load(&OpenCvExtension).unwrap();
     registry
 }

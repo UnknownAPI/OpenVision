@@ -980,3 +980,104 @@ measured by the showcase on its hybrid workflow, not here.
 `ai.model.open` takes 0.55–1.8 ms warm, against 21–23 ms when it was
 reopened on every run (showcase `reports/verification`, commit 27cb92d of
 the showcase branch).
+
+## Milestone 7: calibration and physical measurement
+
+`cargo run --release -p ov-cli --example m7_bench`, Windows 11, Intel Core
+Ultra 7 356H, 31 GiB, 2026-12-12, nothing else running. Single nodes through
+the public registry, without an engine around them. *Cold* is the first run
+in the process. Percentiles by nearest rank. Simulated pictures of a 9 × 7
+board with a distorting lens and noise of 0.5 %.
+
+### M7 at 640 × 480
+
+| Operation | Cold (ms) | Median (ms) | p95 (ms) | Std dev (ms) | Runs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| detect a 9 × 7 checkerboard | 41.9 | 41.2 | 87.1 | 15.3 | 40 |
+| estimate the camera from 10 views | 135.1 | 121.2 | 126.2 | 3.87 | 40 |
+| estimate the plane with that camera | 26.3 | 26.8 | 27.4 | 0.44 | 40 |
+| map 1 000 positions to the plane | 0.79 | 0.58 | 0.65 | 0.0355 | 200 |
+| diameter from 64 positions, no uncertainty | 0.20 | 0.10 | 0.11 | 0.0140 | 200 |
+| the same, linear propagation | 11.2 | 10.9 | 11.3 | 0.37 | 200 |
+| the same, Monte Carlo, 10 000 trials | 519.5 | 509.9 | 513.6 | 8.86 | 10 |
+| area of a mask (a disc of 0.4 × the height) | 24.1 | 23.8 | 24.3 | 0.48 | 40 |
+| compute a rectification table | 24.5 | 0.21 | 0.23 | 0.0130 | 40 |
+| rectify with the table | 3.49 | 3.45 | 3.69 | 0.23 | 40 |
+| both in one step | 3.62 | 3.42 | 3.80 | 0.20 | 40 |
+
+The rectified image has 549 × 464 pixels.
+
+| From picture to corners on the plane | Median (ms) | RMS error of 64 and 48 mm spans (µm) | Largest (µm) | Corners |
+| --- | ---: | ---: | ---: | ---: |
+| detect in the raw image, map the positions | 40.6 | 3.28 | 5.36 | 63 |
+| rectify the image, detect there | 39.2 | 4.00 | 9.02 | 63 |
+
+### M7 at 1920 × 1200
+
+| Operation | Cold (ms) | Median (ms) | p95 (ms) | Std dev (ms) | Runs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| detect a 9 × 7 checkerboard | 66.8 | 62.9 | 65.2 | 3.43 | 40 |
+| estimate the camera from 10 views | 129.9 | 124.1 | 127.5 | 3.13 | 40 |
+| estimate the plane with that camera | 26.3 | 27.1 | 27.7 | 0.53 | 40 |
+| map 1 000 positions to the plane | 0.52 | 0.51 | 0.54 | 0.0463 | 200 |
+| diameter from 64 positions, no uncertainty | 0.12 | 0.0981 | 0.11 | 0.0158 | 200 |
+| the same, linear propagation | 10.7 | 10.5 | 10.9 | 0.44 | 200 |
+| the same, Monte Carlo, 10 000 trials | 487.3 | 485.8 | 489.1 | 2.98 | 10 |
+| area of a mask (a disc of 0.4 × the height) | 77.7 | 77.7 | 78.8 | 1.33 | 40 |
+| compute a rectification table | 114.5 | 2.09 | 2.59 | 0.28 | 40 |
+| rectify with the table | 24.4 | 12.5 | 14.0 | 2.10 | 40 |
+| both in one step | 12.3 | 12.6 | 13.3 | 0.74 | 40 |
+
+The rectified image has 1642 × 1380 pixels.
+
+| From picture to corners on the plane | Median (ms) | RMS error of 64 and 48 mm spans (µm) | Largest (µm) | Corners |
+| --- | ---: | ---: | ---: | ---: |
+| detect in the raw image, map the positions | 64.7 | 1.09 | 2.30 | 63 |
+| rectify the image, detect there | 80.8 | 1.29 | 2.68 | 63 |
+
+### M7 at 4096 × 3000
+
+| Operation | Cold (ms) | Median (ms) | p95 (ms) | Std dev (ms) | Runs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| detect a 9 × 7 checkerboard | 174.6 | 175.4 | 182.5 | 2.11 | 15 |
+| estimate the camera from 10 views | 135.4 | 131.5 | 151.4 | 7.55 | 15 |
+| estimate the plane with that camera | 26.0 | 27.6 | 29.9 | 1.59 | 15 |
+| map 1 000 positions to the plane | 0.61 | 0.50 | 0.59 | 0.0786 | 200 |
+| diameter from 64 positions, no uncertainty | 0.0914 | 0.10 | 0.11 | 0.0202 | 200 |
+| the same, linear propagation | 10.6 | 10.6 | 11.5 | 0.58 | 200 |
+| the same, Monte Carlo, 10 000 trials | 493.3 | 504.6 | 669.5 | 53.6 | 10 |
+| area of a mask (a disc of 0.4 × the height) | 287.4 | 285.4 | 313.1 | 11.0 | 15 |
+| compute a rectification table | 473.2 | 8.78 | 10.5 | 0.55 | 15 |
+| rectify with the table | 92.9 | 81.5 | 104.4 | 13.6 | 15 |
+| both in one step | 64.2 | 76.9 | 95.3 | 10.9 | 15 |
+
+The rectified image has 3508 × 2965 pixels.
+
+| From picture to corners on the plane | Median (ms) | RMS error of 64 and 48 mm spans (µm) | Largest (µm) | Corners |
+| --- | ---: | ---: | ---: | ---: |
+| detect in the raw image, map the positions | 179.6 | 0.54 | 1.01 | 63 |
+| rectify the image, detect there | 268.1 | 0.60 | 1.16 | 63 |
+
+Peak working set of the whole benchmark, which holds its pictures, masks and
+cached tables: 21 MiB, 77 MiB and 330 MiB for the three sizes.
+
+Whole workflows (`ov bench`, 30 iterations, files read each time), median and
+p95: `planar` 0.73 and 0.90 ms; `part_inspection` (640 × 480: pattern search,
+holes, slot, width, decisions) 51.9 and 54.0 ms; `real_camera` (thirteen
+photographs: detection, camera, validation, straightness) 1.12 and 1.13 s.
+
+What follows from it:
+
+- **Measure in the raw image.** Mapping the found positions is as exact as
+  detecting in a rectified image, or a little more so, at every size, and
+  faster from 1920 × 1200 on. Mapping 1 000 positions takes 0.5 ms.
+- **A rectification table pays off at once**: 473 ms the first time at
+  4096 × 3000, then from the cache. Rectifying stays at 65 to 82 ms.
+- **Linear propagation costs about 0.08 ms per input coordinate**, since every
+  coordinate is moved and the measurement made again; Monte Carlo with 10 000
+  trials costs half a second. Neither depends on the size of the image.
+- The area of a mask is computed from every one of its pixels' corners.
+- The errors in the last tables are those of simulated pictures. They compare
+  two ways to the same result; they are no accuracy of a real set-up.
+
+Not measured: Linux, macOS, several cores, a GPU (nothing here uses one).

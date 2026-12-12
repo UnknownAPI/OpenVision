@@ -177,6 +177,26 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `mapping-mirrored` | invalid_input | `std.mapping.map_pose` | a pose has no image under a mirroring mapping |
 | `remap-mismatch` | invalid_input | `std.image.remap` | the table was made for images of another size, frame or placement |
 | `matrix-shape-mismatch`, `matrix-not-square`, `invalid-matrix` | invalid_input | `std.matrix.*` | the matrices do not fit the operation |
+| `too-few-views`, `degenerate-geometry` | invalid_input | calibration estimators, `calib.measure.*` | fewer views than the method needs; the features or positions lie on a line or coincide |
+| `estimation-did-not-start`, `estimation-did-not-converge`, `implausible-camera`, `too-many-outliers` | processing | calibration estimators | no first estimate, no minimum, a camera no lens has, or fewer inliers than needed: there is no calibration, never a filled-in one |
+| `wrong-handedness`, `beyond-the-horizon`, `singular-mapping` | processing | `calib.planar.estimate`, loading a calibration | the plane is mirrored against what was stated; the plane's horizon crosses the observed region; a matrix without inverse |
+| `invalid-observation`, `incompatible-observations` | invalid_input | calibration estimators | a view contradicts itself; views of different targets or image sizes |
+| `incompatible-calibration` | invalid_input | calibration estimators and validation; (session) `measure_image` through a calibration | the calibration is for images of another size or frame |
+| `validation-not-independent` | invalid_input | `calib.calibration.validate` | a view took part in the estimation it is to judge |
+| `not-validated` | invalid_input | `calib.calibration.set_status` | a calibration is marked validated without a validation |
+| `unsupported-camera-model`, `no-camera-model`, `no-measurement-plane` | invalid_input | `calib.*`, `opencv.calib3d.calibrate_camera` | the operation does not exist for the model; the calibration has no camera, or no plane to measure on |
+| `distortion-not-invertible` | processing | calibrations with a lens model | the distortion folds at that position |
+| `target-behind-camera`, `parallel-ray` | processing | `calib.pose.*`, `calib.camera.project`, `calib.ray.*` | no image, or no intersection, exists |
+| `invalid-target`, `unsupported-target`, `target-not-drawable` | invalid_input | `calib.target.*`, `opencv.calib3d.find_*`, `opencv.objdetect.find_charuco` | the target contradicts itself; the detector does not know its kind; it cannot be drawn |
+| `target-not-found`, `incomplete-target` | (status of an observation, not an error) | target detectors | the target was not seen, or not whole where identities need that |
+| `invalid-view` | invalid_input | `calib.view.*` | a corrected image of no or an excessive size |
+| `invalid-target-file`, `invalid-observations-file`, `invalid-calibration-file` | invalid_input | `calib.*.load` | the file is not one, or contradicts itself |
+| `calibration-changed`, `calibration-invalidated`, `resource-pin-mismatch` | invalid_input | `calib.calibration.load` | the content does not match its checksum; a person withdrew it; it is not the version or content the workflow names |
+| `not-physical` | invalid_input | `calib.measure.*` | the mapping leads to no plane with a unit |
+| `feature-missing`, `propagation-failed`, `extrapolated` | (reason in a measurement record, not an error) | `calib.measure.*` | a feature was not found; the uncertainty could not be computed; positions outside the region were allowed |
+| `invalid-uncertainty` | invalid_input | `calib.measure.*` | a stated uncertainty is not positive: unknown is none, not 0 |
+| `no-limits`, `invalid-limits` | invalid_input | `calib.conform.*` | nothing to judge by; the lower limit is above the upper one |
+| `within-limits`, `outside-limits`, `within-guard-band`, `uncertainty-unknown`, `uncertainty-incomplete` | (reason in a decision, not an error) | `calib.conform.*` | why the outcome is what it is |
 | `singular-matrix`, `ill-conditioned`, `rank-deficient` | invalid_input | `std.matrix.inverse`/`solve`/`least_squares`, calibration estimators | there is no unique solution, or too few digits of it would be right |
 | `not-symmetric`, `not-positive-definite` | invalid_input | `std.matrix.eigen_symmetric`, `std.matrix.cholesky` | the matrix is not of the kind the decomposition is for |
 | `not-converged` | processing | iterative solvers | an iteration did not end |
@@ -192,7 +212,7 @@ calls, shown by the desktop and the CLI, and can be expected by a test case
 | `roi-outside-image` | invalid_input | `std.image.crop`, ROI nodes | the region covers no pixel of the image (or, with clipping `require_inside`, not only pixels of it) |
 | `roi-empty` | invalid_input | `std.roi.mask`, `std.roi.statistics` | the region contains no pixel centre at all, wherever it is placed |
 | `unsupported-pixel-format` | invalid_input | OpenCV nodes (`opencv.*`) | the image's pixel format is not one the node takes; it is never converted silently |
-| `invalid-kernel-size` | invalid_input | OpenCV nodes with odd kernels (`opencv.imgproc.gaussian_blur`, `median_blur`, `adaptive_threshold`, `sobel`, `laplacian`) | the kernel size is even |
+| `invalid-kernel-size` | invalid_input | OpenCV nodes with odd kernels (`opencv.imgproc.gaussian_blur`, `median_blur`, `adaptive_threshold`, `sobel`, `laplacian`, `convolve`, `gabor_kernel`) | the kernel size is even, or above 101 for a kernel given as a matrix |
 | `invalid-range` | invalid_input | `opencv.core.in_range`, `std.segment.blobs` | Lower is above Upper; a filter minimum is above its maximum |
 | `too-few-points` | invalid_input | OpenCV contour nodes (`opencv.imgproc.fit_ellipse` needs 5, `fit_line` 2, `match_shapes` 3, others 1) | the polygon has fewer vertices than the operation needs |
 | `invalid-geometry` | invalid_input | OpenCV contour nodes; `std.homography.map_point`/`map_polygon` (processing) | a vertex is not finite, no ellipse or line fits the points, or a point lies behind a homography's projection |
@@ -344,6 +364,13 @@ Errors of tools rather than nodes have codes too:
 
 - the editing session and patches: [editing-session.md](editing-session.md)
   and [transactions.md](transactions.md);
+- the calibration studio (CLI, MCP, desktop; [calibration.md](calibration.md)):
+  `unknown-method`, `unknown-parameter`, `invalid-parameter`,
+  `unknown-view`, `unknown-status`, `wrong-resource-type`, `no-target`,
+  `no-calibration`, `no-project`, `task-running`, `nothing-to-undo`,
+  `stale-revision`, `calibration-out-of-date` (something changed since it was
+  computed), `overlay-failed`; `mapping-unavailable` when the viewer is asked
+  to measure through an output that is no mapping;
 - datasets and batches (`dataset-io`, `dataset-format`, `unknown-sample`,
   `dataset-too-large`, `dataset-invalid`; session error kinds `dataset`
   and `batch`): [datasets.md](datasets.md);

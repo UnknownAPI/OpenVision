@@ -395,6 +395,41 @@ Tested with component tests against the fake backend
 `ov_session::OpenDataset` and `Session::begin_batch`. No end-to-end
 scenario drives the panel yet (the native file dialogs cannot be driven).
 
+## Calibration Studio
+
+The **Calibration** button of the toolbar opens the studio
+(`src/lib/studio`, model `state/studio.svelte.ts`). It shows one project of
+the headless service `ov-calib-studio` ([ADR 0064](adr/0064-calibration-studio-service.md),
+[calibration.md](calibration.md)) and keeps no state of its own.
+
+- **Set-up**: the target, the detector, the estimation and the validation.
+  The forms are made from the methods of the registry, so an extension's and
+  OpenCV's methods appear without frontend code. The camera, lens, focus and
+  aperture are recorded.
+- **Views**: images with role (estimate or validate), status, features and
+  residual. Features are drawn over the picture with arrows for their
+  residuals; one can be left out or moved, with a reason. Undo and redo.
+- **Results**: residuals of fit and validation, warnings, parameters with
+  deviations, plots of residuals and coverage, the corrected picture.
+- **Trying it out**: distance, width, angle, circle and area from positions
+  clicked in the picture, with uncertainty, its budget and what is not in it,
+  and a decision by limits.
+- **Files**: save the project, the target and the calibration; approve,
+  withdraw and compare calibrations; add one to the open workflow.
+
+A change after the estimation marks the calibration as out of date.
+
+In the ordinary image viewer, **Measure** can measure through a mapping of the
+last run (*through*), so that a segment drawn in a raw image is given in
+millimetres. Such a measurement is a look, not an inspection.
+
+The inspector shows `calib.*_result` values with status, uncertainty, budget
+and missing sources, lists of them as a table linked to the viewer, and a
+`calib.decision` with its rule and limits (`lib/inspectors/physical`).
+
+`e2e/calibration.mjs` drives all of this on simulated pictures and compares
+the result with the command line.
+
 ## Debugging
 
 Breakpoints are set in the inspector (*Break before / after*) and drawn as

@@ -84,9 +84,21 @@ it maps to the last column. The centre has no angle (`mapping-singular`).
 Positions found in the unrolled image go back through
 `std.mapping.invert`.
 
+## Uncertainty
+
+A mapping may say how uncertain it is. `sources` counts its independent
+sources and `perturbed` gives the mapping with each moved by a number of
+standard deviations; measurements carry that to their result
+([calibration.md](calibration.md#uncertainty)). `not_evaluated` names
+sources known to exist without a size, such as the dimensions of a target
+nobody measured. Inverse and composed mappings pass all three on.
+
+`MappingValue::of` gives the mapping of any value that converts to one, in
+the host as well as in a node.
+
 ## A model of your own
 
-Implement `PlaneMapping` (`info`, `map`, `unmap`; `jacobian`, `matrix` and
-`fingerprint` have defaults) and return `MappingValue::new(model)
+Implement `PlaneMapping` (`info`, `map`, `unmap`; `jacobian`, `matrix`,
+`fingerprint`, `sources`, `perturbed` and `not_evaluated` have defaults) and return `MappingValue::new(model)
 .into_value()` from a node whose output is `std.mapping`. Every node above
 then works with it.

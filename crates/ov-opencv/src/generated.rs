@@ -6,6 +6,9 @@
 
 /// Every node type of the extension (generated and custom adapters).
 pub const NODE_TYPES: &[&str] = &[
+    "opencv.calib3d.calibrate_camera",
+    "opencv.calib3d.find_chessboard",
+    "opencv.calib3d.find_circles",
     "opencv.core.absolute_difference",
     "opencv.core.add",
     "opencv.core.bitwise_and",
@@ -37,6 +40,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.core.multiply",
     "opencv.core.norm",
     "opencv.core.normalize_range",
+    "opencv.core.reduce",
     "opencv.core.rotate_90",
     "opencv.core.scale_offset",
     "opencv.core.spectrum_magnitude",
@@ -64,6 +68,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.contour_moments",
     "opencv.imgproc.convex_hull",
     "opencv.imgproc.convexity_defects",
+    "opencv.imgproc.convolve",
     "opencv.imgproc.convolve_3x3",
     "opencv.imgproc.dilate",
     "opencv.imgproc.distance_transform",
@@ -74,6 +79,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.fit_ellipse",
     "opencv.imgproc.fit_line",
     "opencv.imgproc.flood_fill",
+    "opencv.imgproc.gabor_kernel",
     "opencv.imgproc.gaussian_blur",
     "opencv.imgproc.grab_cut",
     "opencv.imgproc.gray_to_rgb",
@@ -114,6 +120,10 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.imgproc.xyz_to_rgb",
     "opencv.imgproc.ycrcb_to_rgb",
     "opencv.imgproc.yuv_to_rgb",
+    "opencv.objdetect.find_charuco",
+    "opencv.photo.denoise",
+    "opencv.photo.edge_preserving",
+    "opencv.photo.inpaint",
     "opencv.video.find_transform_ecc",
 ];
 
@@ -123,7 +133,7 @@ pub use native::register;
 #[cfg(feature = "native")]
 mod native {
     use opencv::core::{self, Mat};
-    use opencv::imgproc;
+    use opencv::{imgproc, photo};
     use ov_core::{
         Affine2, EnumVariant, ExecContext, Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId,
         OutputDefinition, PixelFormat, PortId, Registrar, TypeDefinition, TypeId, VariantId, core_types,
@@ -1225,6 +1235,44 @@ mod native {
         ctx.set_output("image", output.derived_from(&input).with_spatial(spatial))
     }
 
+    fn opencv_photo_denoise(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Gray8, PixelFormat::Rgb8], "Denoise (Non-Local Means)")?;
+        let p_strength = float_param(ctx, "strength", "Strength", Some(0.1), Some(100.0))?;
+        let p_patch = int_param(ctx, "patch", "Patch", Some(1.0), Some(21.0))?;
+        require_odd(p_patch, "Patch")?;
+        let p_search = int_param(ctx, "search", "Search Window", Some(3.0), Some(63.0))?;
+        require_odd(p_search, "Search Window")?;
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            photo::fast_nl_means_denoising(src, &mut dst, p_strength as f32, p_patch, p_search).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
+    fn opencv_photo_edge_preserving(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let input: Image = ctx.input("image")?;
+        require_format(&input, &[PixelFormat::Rgb8], "Edge-Preserving Filter")?;
+        let p_method = match ctx.input_variant("method")? {
+            "recursive" => photo::RECURS_FILTER,
+            "normalised" => photo::NORMCONV_FILTER,
+            other => return Err(unknown_variant("method", other)),
+        };
+        let p_sigma_space = float_param(ctx, "sigma_space", "Sigma Space", Some(1.0), Some(200.0))?;
+        let p_sigma_range = float_param(ctx, "sigma_range", "Sigma Range", Some(0.01), Some(1.0))?;
+        let format = input.format();
+        let output = lend(&input, |src, _| {
+            let mut dst = Mat::default();
+            photo::edge_preserving_filter(src, &mut dst, p_method, p_sigma_space as f32, p_sigma_range as f32).map_err(opencv_error)?;
+            image_from_mat(&dst, format)
+        })?;
+        // Pixel-preserving: the input's size, frame, origin and source.
+        ctx.set_output("image", output.derived_from(&input))
+    }
+
     pub fn register(registrar: &mut Registrar) {
         registrar.register_type(TypeDefinition::enumeration(
             TypeId::from_static("opencv.border"),
@@ -1398,6 +1446,15 @@ mod native {
                 EnumVariant::new(VariantId::from_static("sobel_5"), "Sobel 5×5").with_description("Sobel, 5×5 (smoother)."),
                 EnumVariant::new(VariantId::from_static("sobel_7"), "Sobel 7×7").with_description("Sobel, 7×7 (smoothest)."),
                 EnumVariant::new(VariantId::from_static("scharr"), "Scharr 3×3").with_description("Scharr, 3×3 (more accurate rotation invariance)."),
+            ],
+        ));
+        registrar.register_type(TypeDefinition::enumeration(
+            TypeId::from_static("opencv.edge_filter"),
+            "Edge-Preserving Method",
+            "How the edge-preserving filter crosses the image.",
+            vec![
+                EnumVariant::new(VariantId::from_static("recursive"), "Recursive").with_description("Recursive filtering (RECURS_FILTER)."),
+                EnumVariant::new(VariantId::from_static("normalised"), "Normalised Convolution").with_description("Normalised convolution (NORMCONV_FILTER): sharpens edges, slower."),
             ],
         ));
         registrar.register_node(
@@ -2123,7 +2180,7 @@ mod native {
         );
         registrar.register_node(
             NodeDefinition::new(NodeTypeId::from_static("opencv.imgproc.convolve_3x3"), "Convolve 3 × 3")
-                .with_description("Correlates the image with a 3 × 3 kernel given by its nine weights, row by row (OpenCV `cv::filter2D`); the result keeps the format (saturated for 8- and 16-bit images). The default kernel is the identity. Larger kernels need a matrix input (planned).")
+                .with_description("Correlates the image with a 3 × 3 kernel given by its nine weights, row by row (OpenCV `cv::filter2D`); the result keeps the format (saturated for 8- and 16-bit images). The default kernel is the identity. For larger kernels and signed results use Convolve (opencv.imgproc.convolve).")
                 .with_category("OpenCV/Filtering")
                 .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, gray16, gray32f, rgb8; others are refused (unsupported-pixel-format)."))
                 .with_input(
@@ -2402,6 +2459,61 @@ mod native {
                 .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, in the input's frame with the input's source, placed where its pixels came from."))
                 ,
             stateless(opencv_core_make_border),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.photo.denoise"), "Denoise (Non-Local Means)")
+                .with_description("Removes Gaussian noise by averaging patches that look alike (OpenCV `cv::fastNlMeansDenoising`). Slow: the time grows with the square of the search window. Fine structure weaker than the strength goes with the noise, so do not measure small defects in the result without checking that they survive.")
+                .with_category("OpenCV/Photo")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: gray8, rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("strength"), "Strength", core_types::FLOAT)
+                        .with_default(Literal::Float(5.0))
+                        .with_range(Some(0.1), Some(100.0))
+                        .with_description("How different patches may be and still be averaged, in gray values; about the deviation of the noise or a little more."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("patch"), "Patch", core_types::INT)
+                        .with_default(Literal::Int(7))
+                        .with_range(Some(1.0), Some(21.0))
+                        .advanced()
+                        .with_description("Side of the compared patches in pixels."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("search"), "Search Window", core_types::INT)
+                        .with_default(Literal::Int(21))
+                        .with_range(Some(3.0), Some(63.0))
+                        .advanced()
+                        .with_description("Side of the area patches are looked for in, in pixels."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_photo_denoise),
+        );
+        registrar.register_node(
+            NodeDefinition::new(NodeTypeId::from_static("opencv.photo.edge_preserving"), "Edge-Preserving Filter")
+                .with_description("Smooths areas and keeps strong edges by a domain transform (OpenCV `cv::edgePreservingFilter`); faster than Bilateral Filter for large neighbourhoods.")
+                .with_category("OpenCV/Photo")
+                .with_input(InputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Accepted formats: rgb8; others are refused (unsupported-pixel-format)."))
+                .with_input(
+                    InputDefinition::new(PortId::from_static("method"), "Method", TypeId::from_static("opencv.edge_filter"))
+                        .with_default(Literal::String("recursive".into()))
+                        .with_description("How."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("sigma_space"), "Sigma Space", core_types::FLOAT)
+                        .with_default(Literal::Float(60.0))
+                        .with_range(Some(1.0), Some(200.0))
+                        .with_description("The size of the neighbourhood in pixels."),
+                )
+                .with_input(
+                    InputDefinition::new(PortId::from_static("sigma_range"), "Sigma Range", core_types::FLOAT)
+                        .with_default(Literal::Float(0.4))
+                        .with_range(Some(0.01), Some(1.0))
+                        .with_description("How different colours may be and still be averaged, as a share of the full range."),
+                )
+                .with_output(OutputDefinition::new(PortId::from_static("image"), "Image", core_types::IMAGE).with_description("Same format as the input, of the input's size, frame and source."))
+                ,
+            stateless(opencv_photo_edge_preserving),
         );
     }
 }

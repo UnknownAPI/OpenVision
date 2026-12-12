@@ -108,6 +108,7 @@ fn count(value: &Value) -> usize {
 fn main() {
     let mut registry = Registry::with_core().unwrap();
     registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_calib::CalibrationExtension).unwrap();
     registry.load(&OpenCvExtension).unwrap();
     let detectors = [
         ("ORB", "opencv.features2d.orb", true),

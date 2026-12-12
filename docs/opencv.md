@@ -12,15 +12,40 @@ default build has no native dependency. Decision and alternatives:
 | --- | --- | --- | --- |
 | `opencv.imgproc.canny` — Canny Edges | `image` (Gray8), `low_threshold` (50), `high_threshold` (150), `aperture` (3: 3, 5 or 7), `l2_gradient` (false) | `edges`: Gray8 mask, 255 on edges | `cv::Canny`; keeps the input's frame, origin and source |
 
-The machine-readable inventory of what is covered is
-`crates/ov-opencv/coverage.json` (see below).
+The table shows one node as an example; `ov nodes` in a build with OpenCV and
+[opencv-coverage.md](opencv-coverage.md) list all. The machine-readable
+inventory is `crates/ov-opencv/coverage.json` (see below).
+
+### Calibration (M7)
+
+| Node | Calls |
+| --- | --- |
+| `opencv.calib3d.find_chessboard` | `findChessboardCornersSB`, then `cornerSubPix` |
+| `opencv.calib3d.find_circles` | `findCirclesGrid` |
+| `opencv.objdetect.find_charuco` | `aruco::CharucoDetector` |
+| `opencv.calib3d.calibrate_camera` | `calibrateCamera` |
+
+They use the types of `openvision.calibration`, which is therefore loaded
+first. The detectors take part in the Calibration Studio; the estimation gives
+a camera to compare with and no calibration to measure with. OpenCV's first
+pixel centre is (0, 0), ours (0.5, 0.5): the adapters convert.
+
+Results of both implementations on the same inputs:
+[calibration.md](calibration.md#accuracy).
+
+### Arrays and photographs (M7)
+
+`opencv.core.reduce` (rows or columns as a list of numbers),
+`opencv.imgproc.convolve` (a `std.matrix` with odd sides up to 101 as
+kernel), `opencv.imgproc.gabor_kernel`, `opencv.photo.denoise`, `opencv.photo.edge_preserving`,
+`opencv.photo.inpaint`. What inpainting fills in is made up: never measure it.
 
 ## Builds with and without OpenCV
 
 | Build | OpenCV nodes | Needs |
 | --- | --- | --- |
 | default (`cargo build`, CI's headless jobs, the Linux container) | none; the extension is listed, says *"Built without OpenCV: registers no nodes"* and declares the capability `opencv` unavailable with the node types it would bring | nothing native |
-| `--features opencv` on `ov-cli`, `ov-mcp` or `ov-desktop` (`native` on `ov-opencv`) | all of the table above; the extension says *"Calls OpenCV 4.14.0."* | OpenCV, libclang, a C++ toolchain |
+| `--features opencv` on `ov-cli`, `ov-mcp` or `ov-desktop` (`native` on `ov-opencv`) | all; the extension says *"Calls OpenCV 4.14.0."* | OpenCV, libclang, a C++ toolchain |
 
 A workflow that uses an OpenCV node in a build without OpenCV is reported
 with `capability-unavailable` on that node (`missing`: extension
