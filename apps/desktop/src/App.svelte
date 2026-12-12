@@ -7,6 +7,7 @@
   import Inspector from '$lib/panels/Inspector.svelte';
   import NodeLibrary from '$lib/panels/NodeLibrary.svelte';
   import StatusBar from '$lib/panels/StatusBar.svelte';
+  import DatasetStudio from '$lib/data/DatasetStudio.svelte';
   import CalibrationStudio from '$lib/studio/CalibrationStudio.svelte';
   import Toolbar from '$lib/panels/Toolbar.svelte';
   import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
@@ -33,7 +34,7 @@
 
   function keydown(event: KeyboardEvent) {
     // The studio has its own shortcuts; none may change the graph behind it.
-    if (model.studio.open) return;
+    if (model.studio.open || model.data.open) return;
     if (event.key === 'F5') {
       event.preventDefault();
       // Ctrl+F5 debugs; with Shift it pauses before the first node.
@@ -123,6 +124,8 @@
   {/if}
   {#if model.studio.open}
     <CalibrationStudio {model} />
+  {:else if model.data.open}
+    <DatasetStudio {model} />
   {:else}
   <Resizable.PaneGroup direction="horizontal" class="min-h-0 flex-1">
     <Resizable.Pane defaultSize={17} minSize={10}>

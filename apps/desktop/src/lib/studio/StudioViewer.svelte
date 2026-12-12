@@ -2,10 +2,10 @@
   // The picture of a view with what was found, expected and left out drawn
   // over it. Pixels come as an overview and tiles (`viewer/raster.ts`),
   // overlays from the backend; positions are pixels of the original image.
-  import type { Preview } from '$lib/backend/preview';
+  import { untrack } from 'svelte';
   import { TOOL_POINTS, type Point, type StudioModel } from '$lib/state/studio.svelte';
   import { drawOverlay } from '$lib/viewer/draw';
-  import { levelFor, makeTile, OVERVIEW_DIMENSION, paintTile, TileCache, tileKey, tilesCovering, visibleSource } from '$lib/viewer/raster';
+  import { Picture } from '$lib/viewer/picture.svelte';
   import { fit, zoomAt, type ViewTransform } from '$lib/viewer/transform';
 
   let { studio, api }: { studio: StudioModel; api: import('$lib/backend/studio').StudioApi } = $props();
@@ -28,44 +28,20 @@
   let canvas = $state<HTMLCanvasElement | null>(null);
   let size = $state({ width: 0, height: 0 });
   let view = $state<ViewTransform>({ scale: 1, x: 0, y: 0 });
-  let overview = $state.raw<{ handle: number; surface: HTMLCanvasElement | null } | null>(null);
-  let tiles = $state(0);
   let drag: { x: number; y: number; moved: boolean; feature: number | null } | null = null;
   let moving = $state<Point | null>(null);
 
-  const cache = new TileCache(64 * 1024 * 1024);
-  const pending = new Set<string>();
+  // The studio's backend does not change while its viewer lives.
+  const picture = new Picture(untrack(() => api));
   const info = $derived(studio.shown?.info ?? null);
   const source = $derived(info ? { width: info.width, height: info.height } : null);
   const ratio = $derived(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
-
-  function surfaceOf(p: Preview): HTMLCanvasElement | null {
-    const c = document.createElement('canvas');
-    c.width = p.width;
-    c.height = p.height;
-    const context = c.getContext('2d');
-    if (!context) return null;
-    const data = context.createImageData(p.width, p.height);
-    data.data.set(p.pixels);
-    context.putImageData(data, 0, 0);
-    return c;
-  }
 
   /** The view stays when another picture of the same size is shown. */
   let shownSize = '';
   $effect(() => {
     const now = info;
-    if (!now) {
-      overview = null;
-      return;
-    }
-    cache.retain(new Set([now.handle]));
-    api.fetchPreview(now.handle, OVERVIEW_DIMENSION).then(
-      (p) => {
-        if (studio.shown?.info.handle === now.handle) overview = { handle: now.handle, surface: surfaceOf(p) };
-      },
-      () => {},
-    );
+    untrack(() => picture.show(now));
   });
   $effect(() => {
     const key = info ? `${info.width}x${info.height}` : '';
@@ -79,27 +55,7 @@
   }
 
   // Tiles of the detail the overview does not have.
-  $effect(() => {
-    const [now, s] = [info, source];
-    if (!now || !s) return;
-    const level = levelFor(view.scale * ratio);
-    if (2 ** level >= Math.max(s.width, s.height) / OVERVIEW_DIMENSION) return;
-    const rect = visibleSource(view, size, s);
-    if (!rect) return;
-    for (const region of tilesCovering(level, rect, s)) {
-      const key = tileKey(now.handle, region);
-      if (pending.has(key) || cache.get(key)) continue;
-      pending.add(key);
-      api
-        .fetchRegion(now.handle, region)
-        .then((r) => {
-          cache.put(key, makeTile(now.handle, r));
-          tiles += 1;
-        })
-        .catch(() => {})
-        .finally(() => pending.delete(key));
-    }
-  });
+  $effect(() => picture.want(view, size, ratio));
 
   const map = (x: number, y: number): Point => [x * view.scale + view.x, y * view.scale + view.y];
   const toImage = (p: Point): Point => [(p[0] - view.x) / view.scale, (p[1] - view.y) / view.scale];
@@ -109,19 +65,8 @@
     if (!canvas || !context) return;
     canvas.width = Math.round(size.width * ratio);
     canvas.height = Math.round(size.height * ratio);
-    void tiles;
-    context.clearRect(0, 0, canvas.width, canvas.height);
+    picture.paint(context, view, size, ratio);
     if (!info || !source) return;
-    context.setTransform(view.scale * ratio, 0, 0, view.scale * ratio, view.x * ratio, view.y * ratio);
-    context.imageSmoothingEnabled = view.scale * ratio < 1;
-    if (overview?.handle === info.handle && overview.surface) context.drawImage(overview.surface, 0, 0, source.width, source.height);
-    const rect = visibleSource(view, size, source);
-    if (rect) {
-      for (const region of tilesCovering(levelFor(view.scale * ratio), rect, source)) {
-        const tile = cache.peek(tileKey(info.handle, region));
-        if (tile) paintTile(context, tile);
-      }
-    }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     const extent = Math.hypot(size.width, size.height);
     for (const layer of studio.shown?.layers ?? []) {
@@ -274,7 +219,7 @@
       data-scale={view.scale}
       data-x={view.x}
       data-y={view.y}
-      data-ready={overview !== null && overview.handle === info?.handle}
+      data-ready={picture.ready}
       onpointerdown={down}
       onpointermove={move}
       onpointerup={up}

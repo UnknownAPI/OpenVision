@@ -1,0 +1,79 @@
+<script lang="ts">
+  // Frozen versions: what is in them, what changed, whether the files are
+  // still what they were.
+  import type { Comparison } from '$lib/bindings/data/Comparison';
+  import type { IntegrityReport } from '$lib/bindings/data/IntegrityReport';
+  import { Button } from '$lib/components/ui/button';
+  import type { DataModel } from '$lib/state/data.svelte';
+  import Facts from './Facts.svelte';
+
+  let { data }: { data: DataModel } = $props();
+  const overview = $derived(data.overview!);
+  let from = $state('');
+  let to = $state('');
+  let found = $state.raw<Comparison | null>(null);
+  let integrity = $state.raw<IntegrityReport | null>(null);
+
+  async function compare(): Promise<void> {
+    found = await data.answer({ op: 'compare_versions', ...(from ? { from } : {}), ...(to ? { to } : {}) });
+  }
+  async function verify(version: string): Promise<void> {
+    integrity = await data.long(`Checking the files of ${version}`, { op: 'verify' }, version);
+  }
+  async function restart(version: string): Promise<void> {
+    const lost = overview.changed;
+    if (lost && !(await data.app.backend.confirm(`The draft has changes no version holds. Give them up and begin again from ${version}?`))) return;
+    if (await data.answer({ op: 'restart', version, discard: lost }, null)) await data.show(null);
+  }
+  function look(samples: string[]): void {
+    void data.filter([{ is: 'listed', samples }]);
+    data.tab = 'samples';
+  }
+  const shown = (v: string) => v || 'the draft';
+</script>
+
+<div class="flex max-w-4xl flex-col gap-4" data-testid="setup-versions-view">
+  {#if overview.versions.length === 0}<p class="text-muted-foreground">Nothing is frozen yet. “Freeze a version…” above makes the draft a version that never changes.</p>{/if}
+  <ul>
+    {#each [...overview.versions].reverse() as v (v.id)}
+      <li class="flex items-center gap-2 border-b py-1" data-testid="version-{v.id}">
+        <span class="w-14 font-mono">{v.id}</span>
+        <span class="min-w-0 flex-1"><span class="block truncate">{v.message}</span><span class="text-muted-foreground" title={v.manifest}>{v.samples} samples, {v.annotations} annotations · {v.author}, {v.created.slice(0, 10)} · {v.manifest.slice(0, 12)}{v.linked ? ` · ${v.linked} images are outside` : ''}</span></span>
+        <Button size="xs" variant="ghost" disabled={data.busy !== null} onclick={() => verify(v.id)} data-testid="version-verify-{v.id}">Check files</Button>
+        <Button size="xs" variant="ghost" onclick={() => restart(v.id)}>Begin again from it</Button>
+      </li>
+    {/each}
+  </ul>
+  {#if integrity}
+    <div class="border p-2" data-testid="integrity" data-problems={integrity.problem_count}>
+      {integrity.problem_count === 0 ? `All ${integrity.images} images of ${integrity.version ?? 'the draft'} are as they were.` : `${integrity.problem_count} of ${integrity.images} images are not as they were:`}
+      {#each integrity.problems as p, i (i)}<p class="ov-text text-destructive"><span class="font-mono">{p.place}</span> {p.message}</p>{/each}
+    </div>
+  {/if}
+  {#if overview.versions.length > 0}
+    <div class="flex items-center gap-2">
+      What changed from
+      <select class="ov-select" bind:value={from} aria-label="From" data-testid="compare-from"><option value="">the draft</option>{#each overview.versions as v (v.id)}<option value={v.id}>{v.id}</option>{/each}</select>
+      to
+      <select class="ov-select" bind:value={to} aria-label="To" data-testid="compare-to"><option value="">the draft</option>{#each overview.versions as v (v.id)}<option value={v.id}>{v.id}</option>{/each}</select>
+      <Button size="xs" disabled={from === to} onclick={compare} data-testid="compare-do">Compare</Button>
+    </div>
+  {/if}
+  {#if found}
+    <div class="flex flex-col gap-2 border p-3" data-testid="comparison">
+      <p>From {shown(found.from ?? '')} to {shown(found.to ?? '')}: {found.unchanged} samples are the same.</p>
+      <p>
+        <button class="underline" disabled={found.added_count === 0} onclick={() => look(found!.added)}>{found.added_count} added</button>, {found.removed_count} removed,
+        <button class="underline" disabled={found.changed_count === 0} onclick={() => look(found!.changed.map((c) => c.sample))}>{found.changed_count} changed</button>.
+        {found.header.length ? `Also changed: ${found.header.join(', ')}.` : ''}
+      </p>
+      {#if Object.keys(found.classes).length > 0}<Facts title="Confirmed annotations" columns={['class', 'before', 'after']} rows={Object.entries(found.classes).map(([c, [a, b]]) => [data.className(c), a, b])} />{/if}
+      {#if Object.keys(found.partitions).length > 0}<Facts title="Samples" columns={['partition', 'before', 'after']} rows={Object.entries(found.partitions).map(([p, [a, b]]) => [p || 'none', a, b])} />{/if}
+      {#if found.changed.length > 0}
+        <ul class="max-h-60 overflow-y-auto border">
+          {#each found.changed as c (c.sample)}<li class="px-2"><span class="font-mono">{c.sample}</span> {c.name}: {[...c.changed, c.annotations_added.length ? `${c.annotations_added.length} annotations added` : '', c.annotations_removed.length ? `${c.annotations_removed.length} removed` : '', c.annotations_changed.length ? `${c.annotations_changed.length} changed` : ''].filter(Boolean).join(', ')}</li>{/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
+</div>

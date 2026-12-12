@@ -61,6 +61,7 @@ Generated files are never edited by hand:
 ```sh
 cargo test -p ov-session --features ts export_bindings               # src/lib/bindings
 cargo test -p ov-calib-studio --features ts export_bindings          # src/lib/bindings (the studio's)
+cargo test -p ov-eval --features ts export_bindings                  # src/lib/bindings (datasets, studies)
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/fixtures
 ```
 
@@ -264,7 +265,7 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twenty-three scenarios (`datasets.mjs` answers file dialogs
+- `pnpm e2e` runs twenty-four scenarios (`datasets.mjs` answers file dialogs
   through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2
   and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;

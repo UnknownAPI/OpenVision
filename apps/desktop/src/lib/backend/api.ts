@@ -53,12 +53,15 @@ import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Type } from '$lib/bindings/Type';
 import type { OutputRef } from '$lib/bindings/OutputRef';
+import type { DataApi } from './data';
 import type { StudioApi } from './studio';
 import type { Preview, Region, RegionRequest } from './preview';
 
 export interface Backend {
   /** The Calibration Studio (`backend/studio.ts`). */
   studio: StudioApi;
+  /** Datasets, annotations and evaluation (`backend/data.ts`). */
+  data: DataApi;
   getCatalog(): Promise<Catalog>;
   getDocument(): Promise<DocumentState>;
   newDocument(): Promise<DocumentState>;

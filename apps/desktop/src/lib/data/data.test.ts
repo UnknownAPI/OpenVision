@@ -1,0 +1,424 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeBackend } from '../../test/fake-backend';
+import { AppModel } from '$lib/state/app.svelte';
+import { actualTransform } from '../../test/pointing';
+import DatasetStudio from './DatasetStudio.svelte';
+
+let backend: FakeBackend;
+let model: AppModel;
+
+// There is no layout here: everything is as large as a window.
+for (const side of ['clientWidth', 'clientHeight'] as const) vi.spyOn(HTMLElement.prototype, side, 'get').mockReturnValue(800);
+
+beforeEach(async () => {
+  localStorage.clear();
+  backend = new FakeBackend();
+  model = new AppModel(backend);
+  await model.init();
+});
+
+const at = (id: string) => screen.getByTestId(id);
+const text = (id: string) => at(id).textContent?.replace(/\s+/g, ' ').trim() ?? '';
+const click = (id: string) => fireEvent.click(at(id));
+const choose = (id: string, value: string) => fireEvent.change(at(id), { target: { value } });
+const type = (id: string, value: string) => fireEvent.input(at(id), { target: { value } });
+const edits = () => backend.data.callsTo('edit').map((r) => (r as { edit: Record<string, unknown> }).edit);
+const last = <T>(list: T[]): T | undefined => list[list.length - 1];
+
+/** The studio with the dataset of the fixtures. */
+async function opened(tab: string | null = null): Promise<void> {
+  await model.data.enter();
+  await model.data.openAt('C:/sets/plates');
+  render(DatasetStudio, { model });
+  if (tab) await click(`data-tab-${tab}`);
+}
+
+describe('opening', () => {
+  it('makes a dataset in a folder the person chooses', async () => {
+    await model.data.enter();
+    render(DatasetStudio, { model });
+    await type('data-new-name', 'Plates');
+    await click('data-create');
+    await waitFor(() => expect(backend.data.callsTo('create')).toEqual([{ op: 'create', name: 'Plates', license: '' }]));
+    await waitFor(() => expect(at('data-setup')).toBeTruthy());
+  });
+
+  it('shows why a dataset cannot be opened, and stays usable', async () => {
+    await model.data.enter();
+    backend.data.failures.set('overview', { kind: 'newer-format', message: 'it was written by a newer version' });
+    await model.data.openAt('C:/sets/plates');
+    render(DatasetStudio, { model });
+    expect(text('data-error')).toContain('newer version');
+    expect(at('data-create')).toBeTruthy();
+  });
+});
+
+describe('samples', () => {
+  it('lists what the service finds, with what is known of one', async () => {
+    await opened();
+    expect(text('data-total')).toBe('6 of 6 samples');
+    const all = await screen.findAllByTestId('data-sample');
+    expect(all).toHaveLength(6);
+    await fireEvent.click(all[0]!);
+    expect(text('data-selected')).toBe('1 selected');
+    expect(text('data-facts')).toContain('plate_0');
+    expect(text('data-facts')).toContain('Exposure missing');
+    expect(text('data-facts')).toContain('Camera left');
+  });
+
+  it('lets the service filter, and never filters by itself', async () => {
+    await opened();
+    await choose('data-filter-kind', 'annotations');
+    await choose('data-filter-class', 'dirt');
+    await type('data-filter-from', '0.5');
+    await click('data-filter-add');
+    await waitFor(() => expect(text('data-condition')).toContain('Dirt, score 0.5 to …'));
+    expect(last(backend.data.callsTo('page'))).toMatchObject({ query: { condition: { is: 'annotations', filter: { class: 'dirt', minimum_score: 0.5 } } } });
+    // What is shown is what it answered, not a guess of the page.
+    expect(screen.getAllByTestId('data-sample')).toHaveLength(6);
+  });
+
+  it('changes every sample a query finds without listing them', async () => {
+    await opened();
+    await click('data-select-all');
+    await type('data-bulk-tags', 'seen, line-2');
+    await click('data-bulk-tag-do');
+    await waitFor(() => expect(edits()).toEqual([{ edit: 'tag', samples: { query: {} }, add: ['seen', 'line-2'] }]));
+  });
+
+  it('changes only the group looked at when all of it is selected', async () => {
+    await opened();
+    await choose('data-group', 'partition');
+    await waitFor(() => expect(screen.getByTestId('data-groups')).toBeTruthy());
+    await fireEvent.click(within(at('data-groups')).getByText('train'));
+    await click('data-select-all');
+    await choose('data-bulk-label', 'bad');
+    await click('data-bulk-label-do');
+    await waitFor(() => expect(edits()[0]).toMatchObject({ edit: 'label', samples: { query: { condition: { is: 'grouped', by: 'partition', value: 'train' } } } }));
+  });
+
+  it('selects a range and adds to it', async () => {
+    await opened();
+    const all = await screen.findAllByTestId('data-sample');
+    await fireEvent.click(all[1]!);
+    await fireEvent.click(all[3]!, { shiftKey: true });
+    expect([...model.data.selected]).toEqual(['s000002', 's000003', 's000004']);
+    await fireEvent.click(all[2]!, { ctrlKey: true });
+    expect([...model.data.selected]).toEqual(['s000002', 's000004']);
+  });
+
+  it('keeps a value nobody knows apart from one that is missing', async () => {
+    await opened();
+    await fireEvent.click((await screen.findAllByTestId('data-sample'))[0]!);
+    await choose('data-bulk-field', 'exposure');
+    await type('data-bulk-value', 'twelve');
+    expect(at('data-bulk-field-do')).toHaveProperty('disabled', true);
+    await type('data-bulk-value', '12.5');
+    await click('data-bulk-field-do');
+    await type('data-bulk-value', 'log lost');
+    await fireEvent.click(screen.getByText('Unknown'));
+    await waitFor(() => expect(edits()).toHaveLength(2));
+    expect(edits().map((e) => e.value)).toEqual([12.5, { unknown: 'log lost' }]);
+  });
+
+  it('cannot change a frozen version', async () => {
+    await opened();
+    await choose('data-version', 'v0001');
+    await waitFor(() => expect(text('data-frozen')).toContain('v0001 is frozen'));
+    await fireEvent.click((await screen.findAllByTestId('data-sample'))[0]!);
+    expect(screen.queryByTestId('data-bulk')).toBeNull();
+    expect(at('data-undo')).toHaveProperty('disabled', true);
+  });
+});
+
+describe('one change after the other', () => {
+  it('sends each with the revision the last one gave', async () => {
+    await opened();
+    const revision = model.data.overview!.revision;
+    await Promise.all([model.data.edit({ edit: 'tag', samples: ['s000001'], add: ['a'] }), model.data.edit({ edit: 'tag', samples: ['s000001'], add: ['b'] })]);
+    expect(backend.data.callsTo('edit').map((r) => (r as { expected_revision: number }).expected_revision)).toEqual([revision, revision + 1]);
+  });
+
+  it('shows a refusal and leaves what is on screen', async () => {
+    await opened();
+    backend.data.failures.set('edit', { kind: 'partition-locked', message: 'test is locked' });
+    expect(await model.data.edit({ edit: 'tag', samples: ['s000004'], add: ['a'] })).toBeNull();
+    await waitFor(() => expect(text('data-error')).toContain('test is locked'));
+    expect(text('data-total')).toBe('6 of 6 samples');
+  });
+});
+
+describe('annotating', () => {
+  async function annotating(): Promise<HTMLElement> {
+    await opened();
+    await fireEvent.dblClick((await screen.findAllByTestId('data-sample'))[0]!);
+    await waitFor(() => expect(at('annotate-sample').dataset.sample).toBe('s000001'));
+    await waitFor(() => expect(model.data.annotate.shown).not.toBeNull());
+    model.data.annotate.view = actualTransform(8);
+    return at('data-canvas');
+  }
+  /** A press, moves and the release, at pixels of the image. */
+  async function drag(canvas: HTMLElement, points: [number, number][], more: PointerEventInit = {}): Promise<void> {
+    const place = ([x, y]: [number, number]) => ({ clientX: x * 8, clientY: y * 8, button: 0, ...more });
+    await fireEvent.pointerDown(canvas, place(points[0]!));
+    for (const p of points.slice(1)) await fireEvent.pointerMove(canvas, place(p));
+    await fireEvent.pointerUp(canvas, place(last(points)!));
+  }
+
+  it('draws a rectangle with one gesture as one change, in pixels of the image', async () => {
+    const canvas = await annotating();
+    expect(model.data.annotate.cls).toBe('dirt');
+    await click('tool-std.rectangle');
+    await drag(canvas, [[10, 2], [14, 6], [20.5, 9.25]]);
+    await waitFor(() => expect(edits()).toEqual([{ edit: 'draw', sample: 's000001', class: 'dirt', type: 'std.rectangle', points: [[10, 2], [20.5, 9.25]] }]));
+  });
+
+  it('makes a polygon of clicks and can take one back', async () => {
+    const canvas = await annotating();
+    await click('tool-std.polygon');
+    for (const p of [[2, 2], [12, 2], [30, 25], [12, 12]] as [number, number][]) await drag(canvas, [p]);
+    await fireEvent.keyDown(canvas, { key: 'Backspace' });
+    await drag(canvas, [[12, 14]]);
+    await fireEvent.keyDown(canvas, { key: 'Enter' });
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(edits()[0]).toMatchObject({ type: 'std.polygon', points: [[2, 2], [12, 2], [30, 25], [12, 14]] });
+  });
+
+  it('selects by a click, moves by a drag and changes a corner by its handle', async () => {
+    const canvas = await annotating();
+    // The outline of the rectangle from (4, 4) to (12, 12).
+    await drag(canvas, [[4, 6]]);
+    expect(model.data.annotate.selected).toEqual(['a000007']);
+    await drag(canvas, [[4, 6], [7, 8]]);
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(edits()[0]).toEqual({ edit: 'change', sample: 's000001', annotations: ['a000007'], change: { set: 'transform', matrix: [1, 0, 3, 0, 1, 2, 0, 0, 1] } });
+    await drag(canvas, [[12, 12], [15, 16]]);
+    await waitFor(() => expect(edits()).toHaveLength(2));
+    expect(edits()[1]).toMatchObject({ change: { set: 'handle', handle: 'corner', to: [15, 16] } });
+  });
+
+  it('gives up a gesture with Escape and changes nothing', async () => {
+    const canvas = await annotating();
+    await click('tool-std.rectangle');
+    await fireEvent.pointerDown(canvas, { clientX: 80, clientY: 16, button: 0 });
+    await fireEvent.pointerMove(canvas, { clientX: 160, clientY: 60, button: 0 });
+    await fireEvent.keyDown(canvas, { key: 'Escape' });
+    await fireEvent.pointerUp(canvas, { clientX: 160, clientY: 60, button: 0 });
+    expect(edits()).toEqual([]);
+    expect(model.data.annotate.tool).toEqual({ draw: 'std.rectangle' });
+  });
+
+  it('paints an area as one stroke', async () => {
+    const canvas = await annotating();
+    await click('class-print');
+    await click('tool-brush');
+    await type('brush-radius', '3');
+    await drag(canvas, [[10, 20], [12, 20], [18, 21]]);
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(edits()[0]).toMatchObject({ edit: 'draw_mask', class: 'print', path: [[10, 20], [12, 20], [18, 21]], radius: 3, exclusive: false });
+  });
+
+  it('asks the workflow about the box drawn and stores only what is kept', async () => {
+    const canvas = await annotating();
+    backend.data.answers.workflow = {
+      name: 'Bright in the box', uses_model: false, problems: [], variables: [],
+      inputs: [
+        { id: 'image', type: 'core.image', description: '', required: true, usual: { from: 'image' } },
+        { id: 'box', type: 'std.rectangle', description: '', required: false, usual: { from: 'box' } },
+      ],
+      outputs: [{ id: 'mask', type: 'core.image', description: '', placed: false, fields: [] }],
+    };
+    await model.data.annotate.assistant.load('C:/sets/in_box.ovflow.json');
+    model.data.annotate.assistant.become('mask', { as: 'annotations', class: 'dirt' });
+    await waitFor(() => expect(at('tool-assist-box')).toBeTruthy());
+    // It is told of no points, so there is no tool to give any.
+    expect(screen.queryByTestId('tool-assist')).toBeNull();
+    await click('class-print');
+    await click('tool-assist-box');
+    await drag(canvas, [[22, 14], [36, 28]]);
+    await waitFor(() => expect(at('assist-accept')).toBeTruthy());
+    expect(backend.data.callsTo('assist')[0]).toMatchObject({ request: { sample: 's000001', prompts: { corners: [[22, 14], [36, 28]] }, rules: [{ output: 'mask', becomes: { class: 'print' } }] } });
+    expect(edits()).toEqual([]);
+    await click('assist-accept');
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(edits()[0]).toMatchObject({ edit: 'annotate', sample: 's000001' });
+  });
+
+  it('corrects text and reviews with a note', async () => {
+    await annotating();
+    await click('annotation-a000012');
+    await type('review-note', 'too large');
+    await click('review-needs_correction');
+    await waitFor(() => expect(edits()[0]).toEqual({ edit: 'review', sample: 's000001', annotations: ['a000012'], state: 'needs_correction', note: 'too large' }));
+  });
+
+  it('changes nothing in a locked partition', async () => {
+    const sample = backend.data.answers.sample!;
+    sample.partition = 'test';
+    const canvas = await annotating();
+    await drag(canvas, [[4, 6], [9, 9]]);
+    await fireEvent.keyDown(canvas, { key: 'Delete' });
+    expect(edits()).toEqual([]);
+    expect(at('tool-std.rectangle')).toHaveProperty('disabled', true);
+  });
+});
+
+describe('classes, partitions and files', () => {
+  it('shows what an import would do before it does it', async () => {
+    await opened('setup');
+    await click('import-folder');
+    await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', true));
+    await click('import-preview');
+    await waitFor(() => expect(text('import-report')).toContain('It would import: 6 samples'));
+    expect(backend.data.callsTo('import')).toEqual([]);
+    await click('import-do');
+    await waitFor(() => expect(at('import-report').dataset.done).toBe('true'));
+    expect(last(backend.data.callsTo('import'))).toMatchObject({ source: backend.folderPath, duplicates: 'skip' });
+  });
+
+  it('keeps the identifier of a class that is renamed', async () => {
+    await opened('setup');
+    await click('setup-classes');
+    await click('class-row-dirt');
+    await choose('class-name', 'Contamination');
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    const schema = edits()[0]!.schema as { classes: { id: string; name: string }[] };
+    expect(schema.classes.find((c) => c.id === 'dirt')?.name).toBe('Contamination');
+    expect(schema.classes).toHaveLength(5);
+  });
+
+  it('locks and unlocks only with a reason', async () => {
+    await opened('setup');
+    await click('setup-partitions');
+    expect(at('partition-test').dataset.locked).toBe('true');
+    await click('partition-lock-test');
+    expect(at('partition-lock-do')).toHaveProperty('disabled', true);
+    await type('partition-reason', 'wrong label');
+    await click('partition-lock-do');
+    await waitFor(() => expect(edits()).toEqual([{ edit: 'lock_partition', partition: 'test', locked: false, reason: 'wrong label' }]));
+  });
+
+  it('says what was not looked at for leakage', async () => {
+    await opened('setup');
+    await click('setup-partitions');
+    await click('leakage-do');
+    await waitFor(() => expect(text('leakage-not')).toContain('do not say which part they show'));
+  });
+
+  it('offers training data only of a frozen version', async () => {
+    await opened('setup');
+    await click('setup-export');
+    expect(at('training-needs-version')).toBeTruthy();
+    expect(at('training-do')).toHaveProperty('disabled', true);
+  });
+});
+
+describe('proposals', () => {
+  it('are tried before they are stored', async () => {
+    await opened('assist');
+    backend.resourcePath = 'C:/sets/find.ovflow.json';
+    await click('workflow-pick');
+    await waitFor(() => expect(text('workflow-name')).toBe('Finder'));
+    expect(at('propose-try')).toHaveProperty('disabled', true);
+    await fireEvent.change(screen.getByLabelText('What blobs becomes'), { target: { value: 'annotations' } });
+    await click('propose-try');
+    await waitFor(() => expect(text('proposal-counts')).toContain('5 annotations on 4 of 6 samples'));
+    expect(backend.data.callsTo('propose')[0]).toMatchObject({ apply: false, workflow: { path: 'C:/sets/find.ovflow.json', setup: { inputs: { image: { from: 'image' } } } } });
+    await click('propose-store');
+    await waitFor(() => expect(last(backend.data.callsTo('propose'))).toMatchObject({ apply: true }));
+  });
+});
+
+describe('quality', () => {
+  it('shows what checks find, or that they find nothing', async () => {
+    await opened('quality');
+    await click('quality-run');
+    await waitFor(() => expect(text('check-counts')).toContain('of 6 samples'));
+    await click('quality-duplicates');
+    await click('quality-run');
+    await waitFor(() => expect(backend.data.callsTo('duplicates')[0]).toMatchObject({ near: {} }));
+  });
+});
+
+describe('evaluation', () => {
+  async function study(): Promise<void> {
+    await opened('evaluate');
+    await waitFor(() => expect(at('study-e0001')).toBeTruthy());
+    await click('study-e0001');
+    await waitFor(() => expect(at('study')).toBeTruthy());
+  }
+
+  it('shows numbers with what they are of, and undefined ones as such', async () => {
+    await study();
+    const table = text('study-metrics-table');
+    expect(table).toContain('5 / 6');
+    expect(table).toContain('undefined (no predictions)');
+    expect(within(at('study-gates')).getByText('fail').dataset.verdict).toBe('fail');
+  });
+
+  it('shows a result with what is known and what was found', async () => {
+    await study();
+    await click('study-tab-results');
+    await waitFor(() => expect(text('results-total')).toBe('6 results'));
+    await click('result-s000001');
+    await waitFor(() => expect(text('result-detail')).toContain('1 things found, 1 missed'));
+    expect(last(backend.data.shown)?.of).toEqual({ of: 'result', study: 'e0001', sample: 's000001', level: 0 });
+    await choose('results-filter', 'missed');
+    await waitFor(() => expect(last(backend.data.callsTo('results'))).toMatchObject({ request: { filters: [{ is: 'missed' }], offset: 0 } }));
+  });
+
+  it('does not call a difference shown when it is not', async () => {
+    await study();
+    await click('study-tab-compare');
+    await choose('compare-with', 'e0002');
+    await click('compare-studies');
+    await waitFor(() => expect(text('study-comparison')).toContain('no difference shown'));
+  });
+
+  it('records a threshold only with a reason', async () => {
+    await study();
+    await click('study-tab-thresholds');
+    await click('threshold-sweep');
+    await waitFor(() => expect(at('threshold-value')).toBeTruthy());
+    await type('threshold-value', '1');
+    expect(at('threshold-choose')).toHaveProperty('disabled', true);
+  });
+
+  it('asks for a frozen version and something to evaluate', async () => {
+    await opened('evaluate');
+    await click('study-new');
+    await type('study-name', 'Finder');
+    expect(at('study-start')).toHaveProperty('disabled', true);
+    await choose('study-version', 'v0001');
+    await choose('study-partition', 'test');
+    await model.data.evaluate.choice.load('C:/sets/find.ovflow.json');
+    await type('study-score', 'count');
+    await click('gate-add');
+    await type('gate-maximum', '0.05');
+    await waitFor(() => expect(at('study-start')).toHaveProperty('disabled', false));
+    backend.data.answers.create_study = backend.data.answers.study!;
+    backend.data.answers.run_study = backend.data.answers.study!;
+    await click('study-start');
+    await waitFor(() => expect(backend.data.callsTo('create_study')).toHaveLength(1));
+    expect(backend.data.callsTo('create_study')[0]).toMatchObject({
+      definition: {
+        name: 'Finder',
+        version: 'v0001',
+        query: { condition: { is: 'partition', partition: 'test' } },
+        predictions: { from: 'workflow', read: { score: { output: 'count' } } },
+        gates: [{ metric: 'acceptance.false_acceptance', maximum: 0.05, basis: 'estimate' }],
+      },
+    });
+    await waitFor(() => expect(backend.data.callsTo('run_study')).toHaveLength(1));
+  });
+
+  it('analyses readings from a table', async () => {
+    await opened('evaluate');
+    await click('study-table');
+    await type('measure-csv', 'part,operator,trial,measured\n1,A,1,10.02');
+    await click('measure-run');
+    await waitFor(() => expect(text('gauge-components')).toContain('repeatability'));
+    expect(backend.data.callsTo('analyze_measurements')[0]).toMatchObject({ quantity: 'width', unit: 'mm', analysis: { gauge: { factor: 'operator', layout: 'crossed' } } });
+  });
+});

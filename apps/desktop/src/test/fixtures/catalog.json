@@ -317,7 +317,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 12,
+        "minor": 13,
         "patch": 0
       },
       "version": {
@@ -333,7 +333,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 12,
+        "minor": 13,
         "patch": 0
       },
       "version": {
@@ -349,12 +349,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 12,
+        "minor": 13,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 12,
+        "minor": 13,
         "patch": 0
       }
     },
@@ -365,7 +365,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 12,
+        "minor": 13,
         "patch": 0
       },
       "version": {

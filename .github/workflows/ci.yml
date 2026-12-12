@@ -37,7 +37,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
       - name: Clippy (TypeScript binding derives)
-        run: cargo clippy -p ov-session --features ts --all-targets -- -D warnings
+        run: cargo clippy -p ov-session -p ov-eval --features ov-session/ts,ov-eval/ts --all-targets -- -D warnings
       - name: Tests
         run: cargo test
       - name: Example workflow test suites
@@ -67,6 +67,7 @@ jobs:
         run: |
           cargo test -p ov-session --features ts export_bindings
           cargo test -p ov-calib-studio --features ts export_bindings
+          cargo test -p ov-eval --features ts export_bindings
           git diff --exit-code -- apps/desktop/src/lib/bindings
 
   # The optional OpenCV extension (ADR 0034, docs/opencv.md) with the
@@ -648,6 +649,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/calibration.mjs
+      - name: End-to-end Dataset Studio (import, annotation, proposals, version, evaluation, readings)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/dataset-studio.mjs
       - name: End-to-end OpenCV workflow without OpenCV (placeholder, saved intact)
         if: runner.os == 'Windows' && !cancelled()
         env:
