@@ -240,6 +240,23 @@ pub trait PlaneMapping: Send + Sync + fmt::Debug {
         None
     }
 
+    /// The mapping with each independent source of its own uncertainty moved
+    /// by the given number of standard deviations: for sensitivities and
+    /// for Monte Carlo. What is computed from several positions of one
+    /// perturbed mapping gets their correlation right. `None` when the
+    /// uncertainty is not known, which is not the same as none, or the
+    /// number of sources is another.
+    fn perturbed(&self, deviations: &[f64]) -> Option<MappingValue> {
+        let _ = deviations;
+        None
+    }
+
+    /// How many independent sources [`PlaneMapping::perturbed`] takes;
+    /// `None`: the uncertainty is not known.
+    fn sources(&self) -> Option<usize> {
+        None
+    }
+
     /// A text that two mappings share only if they map every position the
     /// same way, with the same domain: the key of a cache of what was
     /// derived from the mapping. `None`: results are not cached.
@@ -770,6 +787,12 @@ impl PlaneMapping for Inverse {
         // where the forward one is.
         invert3(&self.inner.matrix()?)
     }
+    fn perturbed(&self, deviations: &[f64]) -> Option<MappingValue> {
+        self.inner.perturbed(deviations).map(|m| m.inverse())
+    }
+    fn sources(&self) -> Option<usize> {
+        self.inner.sources()
+    }
     fn fingerprint(&self) -> Option<String> {
         Some(format!("inverse({})", self.inner.fingerprint()?))
     }
@@ -851,6 +874,19 @@ impl PlaneMapping for Composed {
     }
     fn matrix(&self) -> Option<[f64; 9]> {
         Some(multiply3(&self.second.matrix()?, &self.first.matrix()?))
+    }
+    fn perturbed(&self, deviations: &[f64]) -> Option<MappingValue> {
+        let (n, m) = (self.first.sources()?, self.second.sources()?);
+        if deviations.len() != n + m {
+            return None;
+        }
+        self.first
+            .perturbed(&deviations[..n])?
+            .then(&self.second.perturbed(&deviations[n..])?)
+            .ok()
+    }
+    fn sources(&self) -> Option<usize> {
+        Some(self.first.sources()? + self.second.sources()?)
     }
     fn fingerprint(&self) -> Option<String> {
         Some(format!(

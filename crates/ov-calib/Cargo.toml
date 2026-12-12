@@ -1,0 +1,22 @@
+[package]
+name = "ov-calib"
+description = "Camera calibration and physical metrology for OpenVision: targets, detection, planar and camera calibration, rectification, physical measurements, uncertainty and conformance (ADR 0063, 0065). Depends on ov-core only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ov-core.workspace = true
+nalgebra.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# Workflow tests run the nodes beside the standard library's, on the
+# ordinary engine.
+ov-std.workspace = true
+ov-engine.workspace = true
+
+[lints]
+workspace = true
