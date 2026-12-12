@@ -266,6 +266,13 @@ pub(crate) fn has_labels(evidence: &[&Evidence]) -> bool {
         && evidence.iter().any(|e| !e.expected.is_empty())
 }
 
+/// Whether the study says what is to be done with a part. Saying nothing but
+/// `unknown` of parts that are known to be good or bad is saying it, too.
+pub(crate) fn has_acceptance(evidence: &[&Evidence]) -> bool {
+    evidence.iter().any(|e| e.predicted_acceptance.is_some())
+        || (has_labels(evidence) && evidence.iter().any(|e| e.expected_acceptance.is_some()))
+}
+
 pub(crate) fn scores_of(evidence: &[&Evidence], of: &[usize]) -> Vec<(f64, bool)> {
     of.iter()
         .filter_map(|i| Some((evidence[*i].score?, defective(evidence[*i])?)))
@@ -410,7 +417,7 @@ pub(crate) fn measures<'a>(
             label_sets(&mut b);
         }
     }
-    if evidence.iter().any(|e| e.predicted_acceptance.is_some()) {
+    if has_acceptance(evidence) {
         b.rate(
             "acceptance.agreement",
             "Parts treated as they should be",

@@ -276,7 +276,7 @@ fn details(definition: &StudyDefinition, evidence: &[&Evidence]) -> Result<Detai
             out.multilabel = Some(multilabel_report(classes, &items));
         }
     }
-    if evidence.iter().any(|e| e.predicted_acceptance.is_some()) {
+    if measure::has_acceptance(evidence) {
         for e in evidence {
             let expected = acceptance_name(e.expected_acceptance);
             let said = acceptance_name(e.predicted_acceptance);

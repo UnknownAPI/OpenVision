@@ -676,199 +676,6 @@
           "value": 0.0
         },
         "verdict": "worse"
-      },
-      {
-        "better": "higher",
-        "difference": {
-          "value": 0.0
-        },
-        "first": {
-          "value": 0.0
-        },
-        "id": "areas.iou.print",
-        "interval": {
-          "confidence": 0.95,
-          "lower": 0.0,
-          "method": "paired_cluster_bootstrap",
-          "units": 6,
-          "upper": 0.0
-        },
-        "name": "Intersection over union of `print`",
-        "second": {
-          "value": 0.0
-        },
-        "verdict": "not_shown"
-      },
-      {
-        "better": "higher",
-        "difference": {
-          "value": 0.0
-        },
-        "first": {
-          "value": 0.0
-        },
-        "id": "areas.dice.print",
-        "interval": {
-          "confidence": 0.95,
-          "lower": 0.0,
-          "method": "paired_cluster_bootstrap",
-          "units": 6,
-          "upper": 0.0
-        },
-        "name": "Dice coefficient of `print`",
-        "second": {
-          "value": 0.0
-        },
-        "verdict": "not_shown"
-      },
-      {
-        "better": "higher",
-        "difference": {
-          "undefined": "no-predictions"
-        },
-        "first": {
-          "undefined": "no-predictions"
-        },
-        "id": "areas.precision.print",
-        "name": "Pixels really of, of all found as `print`",
-        "second": {
-          "undefined": "no-predictions"
-        },
-        "verdict": "undefined"
-      },
-      {
-        "better": "higher",
-        "difference": {
-          "value": 0.0
-        },
-        "first": {
-          "value": 0.0
-        },
-        "id": "areas.recall.print",
-        "interval": {
-          "confidence": 0.95,
-          "lower": 0.0,
-          "method": "paired_cluster_bootstrap",
-          "units": 6,
-          "upper": 0.0
-        },
-        "name": "Pixels found, of all of `print`",
-        "second": {
-          "value": 0.0
-        },
-        "verdict": "not_shown"
-      },
-      {
-        "better": "higher",
-        "difference": {
-          "value": 0.0
-        },
-        "first": {
-          "value": 0.986944
-        },
-        "id": "areas.accuracy",
-        "interval": {
-          "confidence": 0.95,
-          "lower": 0.0,
-          "method": "paired_cluster_bootstrap",
-          "units": 6,
-          "upper": 0.0
-        },
-        "name": "Pixels with the right class",
-        "second": {
-          "value": 0.986944
-        },
-        "verdict": "not_shown"
-      },
-      {
-        "better": "higher",
-        "difference": {
-          "value": 0.0
-        },
-        "first": {
-          "value": 0.0
-        },
-        "id": "areas.region_recall",
-        "interval": {
-          "confidence": 0.95,
-          "lower": 0.0,
-          "method": "paired_cluster_bootstrap",
-          "units": 6,
-          "upper": 0.0
-        },
-        "name": "Real regions seen, of all",
-        "second": {
-          "value": 0.0
-        },
-        "verdict": "not_shown"
-      },
-      {
-        "better": "lower",
-        "difference": {
-          "value": 0.0
-        },
-        "first": {
-          "value": 0.0
-        },
-        "id": "areas.false_regions_per_image",
-        "interval": {
-          "confidence": 0.95,
-          "lower": 0.0,
-          "method": "paired_cluster_bootstrap",
-          "units": 6,
-          "upper": 0.0
-        },
-        "name": "Found regions that touch no real one, per image",
-        "second": {
-          "value": 0.0
-        },
-        "verdict": "not_shown"
-      },
-      {
-        "better": "lower",
-        "difference": {
-          "value": 0.0
-        },
-        "first": {
-          "value": 0.0
-        },
-        "id": "areas.false_area",
-        "interval": {
-          "confidence": 0.95,
-          "lower": 0.0,
-          "method": "paired_cluster_bootstrap",
-          "units": 6,
-          "upper": 0.0
-        },
-        "name": "Pixels wrongly found, per image",
-        "second": {
-          "value": 0.0
-        },
-        "unit": "px²",
-        "verdict": "not_shown"
-      },
-      {
-        "better": "lower",
-        "difference": {
-          "value": 0.0
-        },
-        "first": {
-          "value": 15.6667
-        },
-        "id": "areas.missed_area",
-        "interval": {
-          "confidence": 0.95,
-          "lower": 0.0,
-          "method": "paired_cluster_bootstrap",
-          "units": 6,
-          "upper": 0.0
-        },
-        "name": "Pixels missed, per image",
-        "second": {
-          "value": 15.6667
-        },
-        "unit": "px²",
-        "verdict": "not_shown"
       }
     ],
     "only_first": 0,
@@ -6066,21 +5873,6 @@
   },
   "result": {
     "evidence": {
-      "areas": {
-        "classes": {
-          "print": {
-            "false_negatives": 94,
-            "false_positives": 0,
-            "true_negatives": 1106,
-            "true_positives": 0
-          }
-        },
-        "counted": 1200,
-        "false_regions": 0,
-        "regions": 1,
-        "regions_seen": 0,
-        "right": 1106
-      },
       "duration_ms": 2,
       "expected": [
         "bad"
@@ -6654,21 +6446,6 @@
   "results": {
     "results": [
       {
-        "areas": {
-          "classes": {
-            "print": {
-              "false_negatives": 94,
-              "false_positives": 0,
-              "true_negatives": 1106,
-              "true_positives": 0
-            }
-          },
-          "counted": 1200,
-          "false_regions": 0,
-          "regions": 1,
-          "regions_seen": 0,
-          "right": 1106
-        },
         "duration_ms": 2,
         "expected": [
           "bad"
@@ -6722,21 +6499,6 @@
         "state": "valid"
       },
       {
-        "areas": {
-          "classes": {
-            "print": {
-              "false_negatives": 0,
-              "false_positives": 0,
-              "true_negatives": 1200,
-              "true_positives": 0
-            }
-          },
-          "counted": 1200,
-          "false_regions": 0,
-          "regions": 0,
-          "regions_seen": 0,
-          "right": 1200
-        },
         "duration_ms": 2,
         "expected": [
           "bad"
@@ -6799,21 +6561,6 @@
         "state": "valid"
       },
       {
-        "areas": {
-          "classes": {
-            "print": {
-              "false_negatives": 0,
-              "false_positives": 0,
-              "true_negatives": 1200,
-              "true_positives": 0
-            }
-          },
-          "counted": 1200,
-          "false_regions": 0,
-          "regions": 0,
-          "regions_seen": 0,
-          "right": 1200
-        },
         "duration_ms": 2,
         "expected": [
           "good"
@@ -6828,21 +6575,6 @@
         "state": "valid"
       },
       {
-        "areas": {
-          "classes": {
-            "print": {
-              "false_negatives": 0,
-              "false_positives": 0,
-              "true_negatives": 1200,
-              "true_positives": 0
-            }
-          },
-          "counted": 1200,
-          "false_regions": 0,
-          "regions": 0,
-          "regions_seen": 0,
-          "right": 1200
-        },
         "duration_ms": 2,
         "expected": [
           "bad"
@@ -6892,21 +6624,6 @@
         "state": "valid"
       },
       {
-        "areas": {
-          "classes": {
-            "print": {
-              "false_negatives": 0,
-              "false_positives": 0,
-              "true_negatives": 1200,
-              "true_positives": 0
-            }
-          },
-          "counted": 1200,
-          "false_regions": 0,
-          "regions": 0,
-          "regions_seen": 0,
-          "right": 1200
-        },
         "duration_ms": 2,
         "expected": [
           "bad"
@@ -6956,21 +6673,6 @@
         "state": "valid"
       },
       {
-        "areas": {
-          "classes": {
-            "print": {
-              "false_negatives": 0,
-              "false_positives": 0,
-              "true_negatives": 1200,
-              "true_positives": 0
-            }
-          },
-          "counted": 1200,
-          "false_regions": 0,
-          "regions": 0,
-          "regions_seen": 0,
-          "right": 1200
-        },
         "duration_ms": 2,
         "expected": [
           "good"
@@ -8120,176 +7822,6 @@
               "name": "Mean average precision at overlap 0.5 (101 recalls, COCO)",
               "value": {
                 "value": 0.831683
-              }
-            },
-            {
-              "better": "higher",
-              "counts": [
-                0,
-                94
-              ],
-              "id": "areas.iou.print",
-              "interval": {
-                "confidence": 0.95,
-                "lower": 0.0,
-                "method": "clopper_pearson",
-                "units": 1,
-                "upper": 0.975
-              },
-              "name": "Intersection over union of `print`",
-              "notes": [
-                "Only 1 independent groups: the interval is rough."
-              ],
-              "value": {
-                "value": 0.0
-              }
-            },
-            {
-              "better": "higher",
-              "counts": [
-                0,
-                94
-              ],
-              "id": "areas.dice.print",
-              "interval": {
-                "confidence": 0.95,
-                "lower": 0.0,
-                "method": "clopper_pearson",
-                "units": 1,
-                "upper": 0.975
-              },
-              "name": "Dice coefficient of `print`",
-              "notes": [
-                "Only 1 independent groups: the interval is rough."
-              ],
-              "value": {
-                "value": 0.0
-              }
-            },
-            {
-              "better": "higher",
-              "counts": [
-                0,
-                0
-              ],
-              "id": "areas.precision.print",
-              "name": "Pixels really of, of all found as `print`",
-              "value": {
-                "undefined": "no-predictions"
-              }
-            },
-            {
-              "better": "higher",
-              "counts": [
-                0,
-                94
-              ],
-              "id": "areas.recall.print",
-              "interval": {
-                "confidence": 0.95,
-                "lower": 0.0,
-                "method": "clopper_pearson",
-                "units": 1,
-                "upper": 0.975
-              },
-              "name": "Pixels found, of all of `print`",
-              "notes": [
-                "Only 1 independent groups: the interval is rough."
-              ],
-              "value": {
-                "value": 0.0
-              }
-            },
-            {
-              "better": "higher",
-              "counts": [
-                7106,
-                7200
-              ],
-              "id": "areas.accuracy",
-              "interval": {
-                "confidence": 0.95,
-                "lower": 0.960833,
-                "method": "cluster_bootstrap",
-                "units": 6,
-                "upper": 1.0
-              },
-              "name": "Pixels with the right class",
-              "notes": [
-                "Only 6 independent groups: the interval is rough."
-              ],
-              "value": {
-                "value": 0.986944
-              }
-            },
-            {
-              "better": "higher",
-              "counts": [
-                0,
-                1
-              ],
-              "id": "areas.region_recall",
-              "interval": {
-                "confidence": 0.95,
-                "lower": 0.0,
-                "method": "wilson",
-                "units": 1,
-                "upper": 0.793451
-              },
-              "name": "Real regions seen, of all",
-              "notes": [
-                "Only 1 items, fewer than 30: one item more or less changes the value a lot.",
-                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
-              ],
-              "value": {
-                "value": 0.0
-              }
-            },
-            {
-              "better": "lower",
-              "id": "areas.false_regions_per_image",
-              "interval": {
-                "confidence": 0.95,
-                "lower": 0.0,
-                "method": "cluster_bootstrap",
-                "units": 6,
-                "upper": 0.0
-              },
-              "name": "Found regions that touch no real one, per image",
-              "value": {
-                "value": 0.0
-              }
-            },
-            {
-              "better": "lower",
-              "id": "areas.false_area",
-              "interval": {
-                "confidence": 0.95,
-                "lower": 0.0,
-                "method": "cluster_bootstrap",
-                "units": 6,
-                "upper": 0.0
-              },
-              "name": "Pixels wrongly found, per image",
-              "unit": "px²",
-              "value": {
-                "value": 0.0
-              }
-            },
-            {
-              "better": "lower",
-              "id": "areas.missed_area",
-              "interval": {
-                "confidence": 0.95,
-                "lower": 0.0,
-                "method": "cluster_bootstrap",
-                "units": 6,
-                "upper": 47.0
-              },
-              "name": "Pixels missed, per image",
-              "unit": "px²",
-              "value": {
-                "value": 15.6667
               }
             }
           ],

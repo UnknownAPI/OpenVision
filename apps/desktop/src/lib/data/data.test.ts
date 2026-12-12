@@ -350,10 +350,15 @@ describe('evaluation', () => {
   }
 
   it('shows numbers with what they are of, and undefined ones as such', async () => {
+    const level = backend.data.answers.study!.summary!.levels[0]!;
+    const precision = level.metrics.find((m) => m.id === 'objects.precision')!;
+    precision.value = { undefined: 'no-predictions' };
     await study();
     const table = text('study-metrics-table');
     expect(table).toContain('5 / 6');
     expect(table).toContain('undefined (no predictions)');
+    // The workflow looks for things, not for areas: nothing is said of them.
+    expect(level.metrics.some((m) => m.id.startsWith('areas.'))).toBe(false);
     expect(within(at('study-gates')).getByText('fail').dataset.verdict).toBe('fail');
   });
 

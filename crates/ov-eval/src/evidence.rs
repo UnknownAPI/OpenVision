@@ -388,10 +388,7 @@ impl Judge<'_> {
         let (mut truth, left_out) =
             self.truth(sample, result.variation.as_ref(), minimum_visible)?;
         let measurements = self.measurements(&truth, result);
-        truth.retain(|a| {
-            self.role_of(&a.class)
-                .is_none_or(|r| r == ClassRole::Ignore || self.seeks(r))
-        });
+        truth.retain(|a| self.role_of(&a.class).is_none_or(|r| self.seeks(r)));
         let size = self.size(sample, result.variation.as_ref());
         // Where an inspection gave no answer, nothing was found: what is
         // there is missed, and said so.
@@ -431,8 +428,11 @@ impl Judge<'_> {
         Ok(e)
     }
 
+    /// Labels stay: a score is judged by them without one being said, and
+    /// their metrics exist only where something said one.
     fn seeks(&self, role: ClassRole) -> bool {
-        self.sought.as_ref().is_none_or(|s| s.contains(&role))
+        matches!(role, ClassRole::Ignore | ClassRole::Label)
+            || self.sought.as_ref().is_none_or(|s| s.contains(&role))
     }
 
     fn wants_object(&self, class: &str) -> bool {

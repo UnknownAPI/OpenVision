@@ -306,6 +306,26 @@ fn what_an_inspection_does_not_look_for_is_undefined_and_not_zero() {
 }
 
 #[test]
+fn an_inspection_that_decides_nothing_accepts_nothing() {
+    let root = folder();
+    let d = dataset(&root, &PLATES);
+    let mut asked = definition(&finder(&root, 128));
+    asked.options.abstentions.insert("unsure".into());
+    let Predictions::Workflow { outputs, .. } = &mut asked.predictions else {
+        panic!()
+    };
+    outputs[1] = serde_json::from_value(json!({"output": "count", "becomes": {
+        "as": "annotations", "classes": {"0": "unsure", "1": "unsure", "2": "unsure"},
+    }}))
+    .unwrap();
+    let mut study = create(&d, asked);
+    let level = run(&d, &mut study).levels.remove(0);
+    near(number(&level, "acceptance.undecided"), 1.0);
+    near(number(&level, "acceptance.false_acceptance"), 0.0);
+    near(number(&level, "acceptance.defect_recall"), 0.0);
+}
+
+#[test]
 fn ground_truth_moves_with_the_picture_and_levels_stay_apart() {
     let root = folder();
     let d = dataset(&root, &PLATES);
