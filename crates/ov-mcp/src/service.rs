@@ -2107,16 +2107,21 @@ impl AgentService {
                 .ok_or_else(|| ToolError::invalid_arguments("`shape` is required"))?,
         )
         .map_err(|e| ToolError::invalid_arguments(format!("`shape`: {e}")))?;
-        if let ov_session::MeasureShape::Polygon { points } = &shape
+        use ov_session::MeasureShape::{Polygon, Polyline};
+        if let Polygon { points } | Polyline { points } = &shape
             && points.len() > 4096
         {
             return Err(ToolError::invalid_arguments(
-                "a polygon has at most 4096 points here",
+                "a polygon or polyline has at most 4096 points here",
             ));
         }
         let unit = optional_string(args, "unit")?;
+        let through: Option<ov_session::OutputRef> = match args.get("through") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(decode(v, "through")?),
+        };
         let (_, session) = self.document_ref(args)?;
-        let measurement = session.measure_image(handle, &shape, unit)?;
+        let measurement = session.measure_image(handle, &shape, unit, through.as_ref())?;
         Ok(result(
             "measure_image",
             json!({"image": handle, "measurement": measurement}),

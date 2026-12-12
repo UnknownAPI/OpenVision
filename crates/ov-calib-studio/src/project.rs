@@ -38,11 +38,9 @@ pub struct MethodChoice {
     pub node: String,
     /// Settings that differ from their defaults.
     #[serde(default)]
-    #[cfg_attr(feature = "ts", ts(type = "{ [key in string]?: Literal }"))]
     pub inputs: BTreeMap<String, Literal>,
     /// Settings read from files, by input.
     #[serde(default)]
-    #[cfg_attr(feature = "ts", ts(type = "{ [key in string]?: string }"))]
     pub files: BTreeMap<String, PathBuf>,
 }
 
@@ -109,7 +107,6 @@ pub enum StudioCommand {
     },
     /// The camera and lens as they were set.
     SetSetup {
-        #[cfg_attr(feature = "ts", ts(type = "SetupView"))]
         setup: SetupView,
     },
     /// Describes the target with a method of kind `target`. Views keep
@@ -119,7 +116,6 @@ pub enum StudioCommand {
     },
     /// Reads the target from a file.
     LoadTarget {
-        #[cfg_attr(feature = "ts", ts(type = "string"))]
         path: PathBuf,
     },
     /// How targets are looked for.
@@ -188,7 +184,6 @@ pub enum StudioCommand {
 pub enum Task {
     /// Reads images, adds them as views and looks for the target.
     AddViews {
-        #[cfg_attr(feature = "ts", ts(type = "Array<string>"))]
         images: Vec<PathBuf>,
         #[serde(default)]
         validation: bool,
@@ -515,7 +510,6 @@ pub struct Done {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SavedCalibration {
-    #[cfg_attr(feature = "ts", ts(type = "string"))]
     pub path: PathBuf,
     pub reference: String,
     pub checksum: String,

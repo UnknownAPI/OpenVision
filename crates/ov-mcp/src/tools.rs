@@ -622,7 +622,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Calibration of an image",
             Permission::Read,
             true,
-            "Whether an image of the last run carries a valid calibration (identity, version, metres per unit of its frame), how its pixels map into its frame (`translation`, `similarity`, `orthogonal`, `affine`), which measurements can therefore be physical, and the length units available.",
+            "Whether an image of the last run carries a valid calibration (identity, version, metres per unit of its frame), how its pixels map into its frame (`translation`, `similarity`, `orthogonal`, `affine`), which measurements can therefore be physical, the length units available, and the calibrated `mappings` of the last run `measure_image` can measure through.",
             object(
                 json!({
                     "document": document(),
@@ -636,13 +636,14 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Measure a shape on an image",
             Permission::Read,
             true,
-            "Measures a shape given in the image's pixel coordinates, in pixels and, where the image's calibration and pixel mapping allow it, in a length `unit` (default: the calibration's). `shape` is one of {\"shape\": \"segment\", \"from\": [x, y], \"to\": [x, y]} (length, angle), {\"shape\": \"circle\", \"center\": [x, y], \"radius\": r} (radius, diameter, circumference, area), {\"shape\": \"rectangle\", \"x\", \"y\", \"width\", \"height\"} (width, height, area) or {\"shape\": \"polygon\", \"points\": [[x, y], …]} (area, perimeter). Physical values are never estimated: `limitation` says why a value has none. Exploratory: nothing is changed.",
+            "Measures a shape given in the image's pixel coordinates, in pixels and, where the image's calibration and pixel mapping allow it, in a length `unit` (default: the calibration's). `shape` is one of {\"shape\": \"segment\", \"from\": [x, y], \"to\": [x, y]} (length, angle), {\"shape\": \"circle\", \"center\": [x, y], \"radius\": r} (radius, diameter, circumference, area), {\"shape\": \"rectangle\", \"x\", \"y\", \"width\", \"height\"} (width, height, area) {\"shape\": \"polygon\", \"points\": [[x, y], …]} (area, perimeter), {\"shape\": \"polyline\", \"points\"} (length) or {\"shape\": \"angle\", \"vertex\", \"from\", \"to\"}. With `through` (a `node` and `port` of `image_calibration`'s `mappings`) it measures on that calibrated plane, perspective and lens distortion included. Physical values are never estimated: `limitation` says why a value has none. Exploratory: nothing is changed.",
             object(
                 json!({
                     "document": document(),
                     "image": {"type": "integer", "description": "An image handle."},
                     "shape": {"type": "object"},
-                    "unit": {"type": "string", "description": "A length unit id (`mm`, `um`, `in`, …)."}
+                    "unit": {"type": "string", "description": "A length unit id (`mm`, `um`, `in`, …)."},
+                    "through": {"type": "object", "properties": {"node": {"type": "string"}, "port": {"type": "string"}}, "required": ["node", "port"], "additionalProperties": false}
                 }),
                 &["document", "image", "shape"],
             ),

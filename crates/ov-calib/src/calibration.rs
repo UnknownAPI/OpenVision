@@ -292,6 +292,18 @@ impl Calibration {
         info.unit = self.unit.unit.clone();
         let mut mapping = PlaneCalibration::new(info, h, lens)?;
         mapping.spread = self.spread(true);
+        if !self.target.is_empty() {
+            match &self.target_uncertainty {
+                None => mapping.unknown.push(TARGET_SOURCE.into()),
+                Some(u) => {
+                    let u = u.in_units_of(&self.unit).map_err(invalid)?;
+                    let stretched = mapping.stretched(u);
+                    if let Some(spread) = &mut mapping.spread {
+                        spread.extend(stretched);
+                    }
+                }
+            }
+        }
         Ok(mapping)
     }
 
@@ -373,6 +385,9 @@ impl Calibration {
     }
 }
 
+/// The source named when a calibration does not know how good its target was.
+const TARGET_SOURCE: &str = "dimensions of the calibration target";
+
 /// The frame of the ideal image of the camera that takes images in `frame`.
 pub fn undistorted(frame: &str) -> String {
     format!("{frame}.undistorted")
@@ -386,6 +401,7 @@ pub struct PlaneCalibration {
     lens: Option<Lens>,
     print: OnceLock<String>,
     spread: Option<Vec<Shift>>,
+    unknown: Vec<String>,
 }
 
 /// What one standard deviation of one uncertainty source changes.
@@ -449,11 +465,45 @@ impl PlaneCalibration {
             }),
             print: OnceLock::new(),
             spread: None,
+            unknown: Vec::new(),
         })
     }
 
     pub fn into_mapping(self) -> MappingValue {
         MappingValue::new(self)
+    }
+
+    /// What a target whose features are known to `u` (one standard
+    /// deviation, in units of the plane) adds. Errors of single features
+    /// show in the residuals; one all features share, a board printed too
+    /// large, does not. The worst of that is assumed: along each axis the
+    /// whole plane stretched about the middle of the calibrated region so
+    /// that its edge moves by `u`.
+    fn stretched(&self, u: f64) -> Vec<Shift> {
+        let outline = self.info.domain.iter().flat_map(|d| d.iter());
+        let on_plane: Vec<[f64; 2]> = outline.filter_map(|p| self.map(*p).ok()).collect();
+        let mut out = Vec::new();
+        for axis in 0..2 {
+            let (lo, hi) = on_plane.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+                (lo.min(p[axis]), hi.max(p[axis]))
+            });
+            if u > 0.0 && hi > lo {
+                let (k, middle) = (2.0 * u / (hi - lo), 0.5 * (lo + hi));
+                let mut plane = vec![0.0; 9];
+                for j in 0..3 {
+                    plane[3 * axis + j] = k * (self.h[3 * axis + j] - middle * self.h[6 + j]);
+                }
+                let lens = self
+                    .lens
+                    .as_ref()
+                    .map_or(0, |l| l.camera.parameters().len());
+                out.push(Shift {
+                    plane,
+                    lens: vec![0.0; lens],
+                });
+            }
+        }
+        out
     }
 
     /// The mapping with its parameters shifted; its own uncertainty is
@@ -479,7 +529,10 @@ impl PlaneCalibration {
         };
         PlaneCalibration::new(self.info.clone(), h, camera)
             .ok()
-            .map(PlaneCalibration::into_mapping)
+            .map(|mut m| {
+                m.unknown.clone_from(&self.unknown);
+                m.into_mapping()
+            })
     }
 }
 
@@ -510,6 +563,9 @@ impl PlaneMapping for PlaneCalibration {
     }
     fn sources(&self) -> Option<usize> {
         self.spread.as_ref().map(Vec::len)
+    }
+    fn not_evaluated(&self) -> Vec<String> {
+        self.unknown.clone()
     }
     fn fingerprint(&self) -> Option<String> {
         Some(
@@ -557,6 +613,33 @@ pub(crate) mod tests {
             condition: None,
             warnings: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_dimensions_of_the_target_reach_the_mapping_or_are_named() {
+        let mut c = sample();
+        c.camera = None;
+        c.target = "board@1".into();
+        let m = c.mapping().unwrap();
+        assert_eq!(m.not_evaluated(), [TARGET_SOURCE]);
+        // Known, with parameters known exactly: 62 mm of plane, 31 µm at
+        // its edge. 20 mm in the middle are then uncertain by 20 µm.
+        c.target_uncertainty = Some(Length::new(31.0, "um"));
+        c.parameters = H_NAMES.iter().map(|n| (*n).to_owned()).collect();
+        c.covariance = Some(Grid {
+            rows: 9,
+            columns: 9,
+            values: vec![0.0; 81],
+        });
+        let m = c.mapping().unwrap();
+        assert!(m.not_evaluated().is_empty());
+        assert_eq!(m.sources(), Some(2));
+        let moved = m.perturbed(&[1.0, 0.0]).unwrap();
+        let length = |m: &dyn PlaneMapping| {
+            m.map([420.0, 100.0]).unwrap()[0] - m.map([220.0, 100.0]).unwrap()[0]
+        };
+        assert!((length(&m) - 20.0).abs() < 1e-12);
+        assert!((length(&*moved.0) - 20.02).abs() < 1e-9);
     }
 
     /// 0.1 mm per pixel, origin at pixel (100, 50), behind a distorting lens.

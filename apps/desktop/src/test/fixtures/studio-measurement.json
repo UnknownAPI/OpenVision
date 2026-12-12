@@ -1,0 +1,26 @@
+{
+  "budget": [
+    {
+      "amount": 0.0297235,
+      "source": "localisation of the features"
+    },
+    {
+      "amount": 0.00041552,
+      "source": "calibration parameters"
+    }
+  ],
+  "calibration": "plane@1",
+  "coverage_factor": 2.0,
+  "decision": "within-limits: inside by at least the guard band; not in the uncertainty: dimensions of the calibration target",
+  "expanded": 0.0594527,
+  "extrapolated": false,
+  "not_evaluated": [
+    "dimensions of the calibration target"
+  ],
+  "outcome": "pass",
+  "reason": "",
+  "status": "valid",
+  "uncertainty": 0.0297264,
+  "unit": "mm",
+  "value": 35.7088
+}

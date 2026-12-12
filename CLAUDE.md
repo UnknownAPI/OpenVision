@@ -53,6 +53,7 @@ Generated files are never edited by hand:
 
 ```sh
 cargo test -p ov-session --features ts export_bindings               # src/lib/bindings
+cargo test -p ov-calib-studio --features ts export_bindings          # src/lib/bindings (the studio's)
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/fixtures
 ```
 

@@ -30,6 +30,7 @@ record! {
         unit: Length, "Coordinate Unit", "Of the target positions.", Literal::Map(
             [("value".to_owned(), Literal::Float(1.0)), ("unit".to_owned(), Literal::String("mm".into()))].into()
         );
+        target_uncertainty: Option<Length>, "Target Uncertainty", "The standard uncertainty of a target position, as the target states it. None: unknown.";
         weights: Vec<f64>, "Weights", "One per position, not negative; empty: equal.", literal_list();
         sigma: Option<f64>, "Localisation Deviation", "The standard deviation of a position in pixels, where it is known.";
         sharpness: Option<f64>, "Sharpness", "The steepest intensity step per pixel at the features, as a share of their contrast: near 1 for a sharp image, small for a blurred one.";
@@ -71,6 +72,7 @@ impl Observation {
             image_points: Points::new(frame, Vec::new()),
             target_points: Points::new(crate::target::TARGET_FRAME, Vec::new()),
             unit: target.unit.clone(),
+            target_uncertainty: target.uncertainty.clone(),
             weights: Vec::new(),
             sigma: None,
             sharpness: None,

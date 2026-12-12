@@ -549,6 +549,91 @@ fn frontend_fixtures_match_the_backend() {
     );
 }
 
+use check as check_file;
+
+fn to_json(value: &impl serde::Serialize) -> Value {
+    serde_json::to_value(value).unwrap()
+}
+
+/// Numbers to six digits: the last ones differ between platforms.
+fn rounded(value: &mut Value) {
+    match value {
+        Value::Object(map) => map.values_mut().for_each(rounded),
+        Value::Array(items) => items.iter_mut().for_each(rounded),
+        Value::Number(n) if n.is_f64() => {
+            let v = n.as_f64().unwrap();
+            let short: f64 = format!("{v:.5e}").parse().unwrap();
+            // Noise about zero has no digits worth keeping.
+            *value = Value::from(if short.abs() < 1e-9 { 0.0 } else { short });
+        }
+        _ => {}
+    }
+}
+
+/// The Calibration Studio's state, pictures and plots after calibrating a
+/// simulated plane, from the service the desktop uses.
+#[test]
+fn studio_fixtures_match_the_backend() {
+    use ov_calib_studio::scenes::{SceneSet, write_scenes};
+    use ov_calib_studio::{MeasureRequest, MethodChoice, Studio, StudioCommand, Task, measure_on};
+    let dir = std::env::temp_dir().join(format!("ov-studio-fixtures-{}", std::process::id()));
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_calib::CalibrationExtension).unwrap();
+    let registry = Arc::new(registry);
+    let cancel = ov_core::CancellationToken::new();
+    write_scenes(&registry, &dir, SceneSet::Plane, [480, 360], 0.0, &cancel).unwrap();
+    let mut stale = Vec::new();
+    let mut check = |name: &str, value: Value| {
+        let mut value = value;
+        rounded(&mut value);
+        check_file(name, &json(&value), &mut stale);
+    };
+    let mut s = Studio::new(registry);
+    check("studio-methods.json", to_json(&s.methods()));
+    let moved = MethodChoice {
+        node: "calib.calibration.validate".into(),
+        inputs: [(
+            "placement".to_owned(),
+            ov_core::Literal::String("moved".into()),
+        )]
+        .into(),
+        ..MethodChoice::default()
+    };
+    let commands = [
+        StudioCommand::LoadTarget {
+            path: dir.join("board.ovtarget.json"),
+        },
+        StudioCommand::SetValidator { method: moved },
+    ];
+    s.apply_all(&commands, 0, false).unwrap();
+    for (file, validation) in [("plane.png", false), ("plane_check.png", true)] {
+        let images = vec![dir.join(file)];
+        s.run(Task::AddViews { images, validation }, &cancel)
+            .unwrap();
+    }
+    s.run(Task::Estimate, &cancel).unwrap();
+    s.save(
+        &dir.join("bench.ovobservations.json"),
+        ov_engine::Overwrite::Refuse,
+    )
+    .unwrap();
+    let mut view = to_json(&s.view());
+    view["file"] = Value::from("bench.ovobservations.json");
+    check("studio-view.json", view);
+    check("studio-layers.json", to_json(&s.layers("plane").unwrap()));
+    check("studio-plots.json", to_json(&s.plots()));
+    let request: MeasureRequest = serde_json::from_value(serde_json::json!({
+        "tool": "distance", "points": [[150.0, 120.0], [300.0, 200.0]], "sigma": 0.1,
+        "lower": 10.0, "upper": 60.0
+    }))
+    .unwrap();
+    let m = measure_on(s.calibration().unwrap(), &request, &cancel).unwrap();
+    check("studio-measurement.json", to_json(&m));
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(stale.is_empty(), "out of date: {stale:?}; see above");
+}
+
 /// The frontend decoder is tested against these same bytes
 /// (`apps/desktop/src/lib/backend/preview.test.ts`).
 #[test]

@@ -257,6 +257,13 @@ pub trait PlaneMapping: Send + Sync + fmt::Debug {
         None
     }
 
+    /// Sources of the mapping's own uncertainty that are known to exist but
+    /// whose size is not, in words: `perturbed` does not contain them, and a
+    /// result computed with it has to name them.
+    fn not_evaluated(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// A text that two mappings share only if they map every position the
     /// same way, with the same domain: the key of a cache of what was
     /// derived from the mapping. `None`: results are not cached.
@@ -296,6 +303,21 @@ impl MappingValue {
     }
     pub fn into_value(self) -> Value {
         Value::Custom(Arc::new(self))
+    }
+    /// The mapping a value is, or the one its type converts to wherever a
+    /// mapping is asked for (a calibration). `None` for everything else and
+    /// for a value whose conversion is refused. A conversion that panics is
+    /// contained.
+    pub fn of(value: &Value, registry: &crate::Registry) -> Option<Self> {
+        if let Ok(m) = Self::read(value) {
+            return Some(m.clone());
+        }
+        let convert = registry
+            .conversion(value.value_type().id()?, &MAPPING)
+            .filter(|c| c.implicit)?;
+        let call = std::panic::AssertUnwindSafe(|| convert.apply(value));
+        let mapped = std::panic::catch_unwind(call).ok()?.ok()?;
+        Self::read(&mapped).ok().cloned()
     }
     /// Maps a position inside the domain; `outside-calibration` elsewhere.
     pub fn map_within(&self, p: [f64; 2]) -> Result<[f64; 2], MappingError> {
@@ -793,6 +815,9 @@ impl PlaneMapping for Inverse {
     fn sources(&self) -> Option<usize> {
         self.inner.sources()
     }
+    fn not_evaluated(&self) -> Vec<String> {
+        self.inner.not_evaluated()
+    }
     fn fingerprint(&self) -> Option<String> {
         Some(format!("inverse({})", self.inner.fingerprint()?))
     }
@@ -887,6 +912,15 @@ impl PlaneMapping for Composed {
     }
     fn sources(&self) -> Option<usize> {
         Some(self.first.sources()? + self.second.sources()?)
+    }
+    fn not_evaluated(&self) -> Vec<String> {
+        let mut all = self.first.not_evaluated();
+        for source in self.second.not_evaluated() {
+            if !all.contains(&source) {
+                all.push(source);
+            }
+        }
+        all
     }
     fn fingerprint(&self) -> Option<String> {
         Some(format!(

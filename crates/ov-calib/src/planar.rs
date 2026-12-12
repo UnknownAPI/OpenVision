@@ -12,7 +12,7 @@ use ov_core::{CancellationToken, NodeError, mapping::invert3, mapping::multiply3
 use crate::calibration::{Calibration, H_NAMES, Setup, Status, through};
 use crate::camera::{Camera, Matrix3, Pose3d, Vector3};
 use crate::fit::{
-    Common, Estimate, Seen, check_spread, circle_centre, common, disc_centre, homography,
+    Common, Estimate, Seen, check_spread, circle_centre, common, disc_centre, homography, largest,
     normaliser, positions, region, summarise,
 };
 use crate::observation::{Correspondence, Observation};
@@ -837,7 +837,7 @@ fn finish(f: Finish<'_>) -> Result<Estimate, NodeError> {
         fit: quality,
         validation: None,
         target: common.target,
-        target_uncertainty: None,
+        target_uncertainty: common.target_uncertainty,
         views: names_of_views,
         setup: options
             .camera
@@ -1226,8 +1226,10 @@ pub fn known_distances(
     // One equation per distance, not two.
     let freedom = terms.len() as i64 - p as i64;
     let spread = (freedom > 0).then(|| (solution.squares / freedom as f64).sqrt());
-    // Without residuals, what is stated about marking and lengths.
-    let stated = o.sigma.and_then(|marking| {
+    // What is stated about marking and lengths. Residuals show how well the
+    // ends were marked, not that every length is off in the same way.
+    let marking = o.sigma.or(spread.map(|_| 0.0));
+    let stated = marking.and_then(|marking| {
         let mut worst = 0.0f64;
         for (d, (v, l, _)) in distances.iter().zip(&rows) {
             let length = match &d.uncertainty {
@@ -1292,6 +1294,7 @@ pub fn known_distances(
     }
     calibration.fit = quality;
     calibration.target = format!("{} known distances", terms.len());
+    calibration.target_uncertainty = largest(distances.iter().map(|d| d.uncertainty.as_ref()));
     Ok(Estimate {
         calibration: calibration.sealed(),
         residuals,

@@ -494,6 +494,7 @@ impl Measuring<'_> {
                 });
             }
         }
+        body.not_evaluated.extend(self.mapping.0.not_evaluated());
         // The calibration's own parameters, with their correlation.
         match self.mapping.0.sources() {
             None => body.not_evaluated.push("calibration parameters".into()),
@@ -527,8 +528,8 @@ impl Measuring<'_> {
                         relative: false,
                         amount: squares.sqrt() * shown,
                         group: String::new(),
-                        note: "from the residuals of the calibration; systematic errors of the \
-                               target or the model are not in them"
+                        note: "from the residuals of the calibration and what is stated about \
+                               its target; systematic errors of the model are not in them"
                             .into(),
                     });
                 } else {
@@ -1434,7 +1435,10 @@ mod tests {
         let u = linear.uncertainty.clone().unwrap().value;
         assert!((u / true_sd - 1.0).abs() < 0.2, "{u} {true_sd}");
         assert_eq!(linear.budget.len(), 2);
-        assert!(linear.not_evaluated.is_empty());
+        assert_eq!(
+            linear.not_evaluated,
+            ["dimensions of the calibration target"]
+        );
         assert_eq!(linear.expanded.as_ref().unwrap().value, 2.0 * u);
         linear.check().unwrap();
         h.propagation = Propagation::MonteCarlo;
@@ -1492,7 +1496,7 @@ mod tests {
                 sigma: None,
             };
             let r = h.measure::<Length>(&i, &pairs(&x), &distance).unwrap();
-            assert_eq!(r.not_evaluated.len(), 2, "both are unknown, not zero");
+            assert_eq!(r.not_evaluated.len(), 3, "all are unknown, not zero");
             r.uncertainty.map(|u| u.value)
         };
         assert_eq!(run(&[], Propagation::Linear), None);

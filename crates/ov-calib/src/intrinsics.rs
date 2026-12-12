@@ -597,7 +597,7 @@ fn finish(f: Finished<'_>) -> Result<CameraEstimate, NodeError> {
         fit: quality,
         validation: None,
         target: f.common.target.clone(),
-        target_uncertainty: None,
+        target_uncertainty: f.common.target_uncertainty.clone(),
         views: views.iter().map(|v| v.view.clone()).collect(),
         setup: Setup::unknown(),
         software: software(),

@@ -3,6 +3,7 @@
 // (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
 
 import type { Affine2 } from '$lib/bindings/Affine2';
+import type { OutputRef } from '$lib/bindings/OutputRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { Plot } from '$lib/bindings/Plot';
 import type { FeatureMap } from '$lib/bindings/FeatureMap';
@@ -86,6 +87,8 @@ import spatialHandlesJson from './fixtures/spatial-handles.json';
 import spatialRunJson from './fixtures/spatial-run.json';
 import variablesDocumentJson from './fixtures/variables-document.json';
 
+import { FakeStudio } from './fake-studio';
+
 const clone = <T>(value: unknown): T => structuredClone(value) as T;
 
 export const fixtures = {
@@ -146,6 +149,8 @@ export const fixtures = {
 export type Call = [method: string, ...args: unknown[]];
 
 export class FakeBackend implements Backend {
+  studio = new FakeStudio();
+
   calls: Call[] = [];
   catalog = fixtures.catalog();
   /** Returned by every operation that yields a document. Tests may replace it. */
@@ -504,6 +509,7 @@ export class FakeBackend implements Backend {
       };
     });
   /** Values as set by a test (`fakeValues`), else 0 inside the image. */
+  fakeMappings: CalibrationQuery['mappings'] = [];
   fakeValues = new Map<string, number[]>();
   sampleValues = (handle: number, x: number, y: number) =>
     this.#answer('sampleValues', [handle, x, y], (): number[] | null => {
@@ -526,11 +532,12 @@ export class FakeBackend implements Backend {
           { id: 'mm', symbol: 'mm', metres: 1e-3 },
           { id: 'um', symbol: 'µm', metres: 1e-6 },
         ],
+        mappings: this.fakeMappings,
       };
     });
   /** Pixel values like the backend; physical ones for a translation mapping only (the fake's images). */
-  measureImage = (handle: number, shape: MeasureShape, unit: string | null) =>
-    this.#answer('measureImage', [handle, shape, unit], (): Measurement => {
+  measureImage = (handle: number, shape: MeasureShape, unit: string | null, through: OutputRef | null = null) =>
+    this.#answer('measureImage', through ? [handle, shape, unit, through] : [handle, shape, unit], (): Measurement => {
       const info = this.#info(handle);
       const cal = info.calibration;
       const chosen = unit ?? cal?.unit ?? 'mm';
@@ -554,6 +561,10 @@ export class FakeBackend implements Backend {
             return [v('radius', shape.radius), v('diameter', 2 * shape.radius), v('circumference', 2 * Math.PI * shape.radius), v('area', Math.PI * shape.radius ** 2, 2)];
           case 'rectangle':
             return [v('width', shape.width), v('height', shape.height), v('area', shape.width * shape.height, 2)];
+          case 'polyline':
+            return [v('length', shape.points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - shape.points[i]![0], p[1] - shape.points[i]![1]), 0))];
+          case 'angle':
+            return [{ name: 'angle', pixels: 0, physical: null, unit: null }];
           case 'polygon': {
             const n = shape.points.length;
             let twice = 0;

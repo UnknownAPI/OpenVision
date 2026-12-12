@@ -338,6 +338,8 @@ pub(crate) struct Common {
     pub size: [u32; 2],
     pub unit: Length,
     pub target: String,
+    /// The largest any view's target states; `None` if one states nothing.
+    pub target_uncertainty: Option<Length>,
 }
 
 pub(crate) fn common(views: &[Observation]) -> Result<Common, NodeError> {
@@ -371,7 +373,26 @@ pub(crate) fn common(views: &[Observation]) -> Result<Common, NodeError> {
         size: [n(first.image_width), n(first.image_height)],
         unit: first.unit.clone(),
         target: first.target.clone(),
+        target_uncertainty: largest(
+            views
+                .iter()
+                .filter(|v| v.detected)
+                .map(|v| v.target_uncertainty.as_ref()),
+        ),
     })
+}
+
+/// The largest of lengths that are all known.
+pub(crate) fn largest<'a>(all: impl Iterator<Item = Option<&'a Length>>) -> Option<Length> {
+    let mut worst: Option<(f64, &Length)> = None;
+    for length in all {
+        let length = length?;
+        let metres = length.metres().ok()?;
+        if worst.is_none_or(|(w, _)| metres > w) {
+            worst = Some((metres, length));
+        }
+    }
+    worst.map(|(_, l)| l.clone())
 }
 
 /// Every position of every detected view, with why it is not used.

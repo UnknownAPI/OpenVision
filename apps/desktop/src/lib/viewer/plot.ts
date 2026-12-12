@@ -21,20 +21,33 @@ export function initiallyVisible(plot: Plot): Set<string> {
 
 function padded(min: number, max: number): Range {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1 };
-  if (min === max) return { min: min - 1, max: max + 1 };
+  // One value: a range of its own order, so that it can be read.
+  if (min === max) {
+    const around = Math.abs(min) * 0.5 || 1;
+    return { min: min - around, max: max + around };
+  }
   const pad = (max - min) * 0.05;
   return { min: min - pad, max: max + pad };
+}
+
+/** How wide a bar of a series is: most of the smallest step between two. */
+export function barWidth(series: PlotSeries): number {
+  const x = [...series.x].sort((a, b) => a - b);
+  const steps = x.slice(1).map((v, i) => v - x[i]!).filter((d) => d > 0);
+  return 0.8 * (steps.length > 0 ? Math.min(...steps) : 1);
 }
 
 /** The extent of the x axis over every series and marker. */
 export function xExtent(plot: Plot): Range {
   let min = Infinity;
   let max = -Infinity;
-  for (const s of plot.series)
+  for (const s of plot.series) {
+    const half = s.kind === 'bars' ? barWidth(s) / 2 : 0;
     for (const x of s.x) {
-      min = Math.min(min, x);
-      max = Math.max(max, x);
+      min = Math.min(min, x - half);
+      max = Math.max(max, x + half);
     }
+  }
   for (const m of plot.markers ?? []) {
     min = Math.min(min, m.x);
     max = Math.max(max, m.x);
@@ -52,8 +65,9 @@ export function yExtent(plot: Plot, side: PlotSide, visible: Set<string>, x: Ran
     s.x.forEach((xv, i) => {
       const y = s.y[i];
       if (y === null || y === undefined || xv < x.min || xv > x.max) return;
-      min = Math.min(min, y);
-      max = Math.max(max, y);
+      // A bar stands on zero.
+      min = Math.min(min, y, s.kind === 'bars' ? 0 : y);
+      max = Math.max(max, y, s.kind === 'bars' ? 0 : y);
     });
   }
   for (const l of plot.levels ?? []) {

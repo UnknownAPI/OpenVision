@@ -59,6 +59,7 @@ jobs:
         shell: bash
         run: |
           cargo test -p ov-session --features ts export_bindings
+          cargo test -p ov-calib-studio --features ts export_bindings
           git diff --exit-code -- apps/desktop/src/lib/bindings
 
   # The optional OpenCV extension (ADR 0034, docs/opencv.md) with the

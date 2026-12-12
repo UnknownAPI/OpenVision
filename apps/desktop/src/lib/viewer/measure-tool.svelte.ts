@@ -9,7 +9,10 @@ import { toBackendError } from '$lib/backend/api';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
+import type { OutputRef } from '$lib/bindings/OutputRef';
 import {
+  CLICKED,
+  isClicked,
   type Measure,
   MeasureHistory,
   type MeasureKind,
@@ -18,6 +21,7 @@ import {
   measureHandles,
   moveMeasureHandle,
   shapeFromDrag,
+  shapeFromPoints,
 } from './measure';
 
 type Point = [number, number];
@@ -31,6 +35,8 @@ export class MeasureTool {
   kind = $state<MeasureKind>('segment');
   /** The length unit asked for; null: the calibration's own. */
   unit = $state<string | null>(null);
+  /** The calibrated mapping of the run to measure through; null: the image's own scale. */
+  through = $state.raw<OutputRef | null>(null);
   /** The measurements of the shown image, newest last. */
   items = $state.raw<Measure[]>([]);
   selected = $state<number | null>(null);
@@ -81,12 +87,33 @@ export class MeasureTool {
     if (handle !== null) {
       this.backend.imageCalibration(handle).then(
         (query) => {
-          if (this.#handle === handle) this.calibration = query;
+          if (this.#handle !== handle) return;
+          this.calibration = query;
+          this.#chooseMapping(query);
         },
         () => {},
       );
     }
     this.#sync();
+  }
+
+  /**
+   * Keeps the mapping chosen while the run still has it. Otherwise an image
+   * without a scale of its own is measured through the only one that fits
+   * it; with several the person chooses.
+   */
+  #chooseMapping(query: CalibrationQuery): void {
+    const usable = query.mappings.filter((m) => m.problem === null);
+    const same = usable.find((m) => m.node === this.through?.node && m.port === this.through.port);
+    const only = query.status === 'calibrated' || usable.length !== 1 ? undefined : usable[0];
+    this.setThrough(same ?? only ?? null);
+  }
+
+  setThrough(through: OutputRef | null): void {
+    const next = through && { node: through.node, port: through.port };
+    if (JSON.stringify(next) === JSON.stringify(this.through)) return;
+    this.through = next;
+    this.#measureAll();
   }
 
   setUnit(unit: string | null): void {
@@ -120,7 +147,7 @@ export class MeasureTool {
   }
 
   #measure(handle: number, version: number, id: number, shape: MeasureShape): void {
-    this.backend.measureImage(handle, shape, this.unit).then(
+    this.backend.measureImage(handle, shape, this.unit, this.through).then(
       (result) => {
         if (this.#version === version) this.results = new Map(this.results).set(id, result);
       },
@@ -147,9 +174,11 @@ export class MeasureTool {
 
   /** A press at image pixel `at` (screen point `px, py`). Returns true if the tool took it. */
   press(map: PixelToScreen, at: Point, px: number, py: number): boolean {
-    if (this.drawing && this.kind === 'polygon') {
+    const kind = this.kind;
+    if (this.drawing && isClicked(kind)) {
       const points = [...this.drawing.points, at];
-      this.drawing = { points, shape: points.length >= 3 ? { shape: 'polygon', points } : null };
+      this.drawing = { points, shape: shapeFromPoints(kind, points) };
+      if (points.length === CLICKED[kind].ends) this.finish();
       return true;
     }
     const hit = this.hit(map, px, py);
@@ -160,8 +189,8 @@ export class MeasureTool {
       return true;
     }
     this.selected = null;
-    if (this.kind === 'polygon') this.drawing = { points: [at], shape: null };
-    else this.drawing = { points: [at, at], shape: shapeFromDrag(this.kind, at, at) };
+    if (isClicked(kind)) this.drawing = { points: [at], shape: null };
+    else this.drawing = { points: [at, at], shape: shapeFromDrag(kind, at, at) };
     return true;
   }
 
@@ -172,7 +201,7 @@ export class MeasureTool {
       this.dragging = { ...d, shape: moveMeasureHandle(d.before, d.handle, at, d.from) };
       return;
     }
-    if (this.drawing && this.kind !== 'polygon') {
+    if (this.drawing && !isClicked(this.kind)) {
       const start = this.drawing.points[0]!;
       this.drawing = { points: [start, at], shape: shapeFromDrag(this.kind, start, at) };
     }
@@ -189,18 +218,18 @@ export class MeasureTool {
       }
       return;
     }
-    if (this.drawing && this.kind !== 'polygon') {
+    if (this.drawing && !isClicked(this.kind)) {
       const shape = this.drawing.shape;
       this.drawing = null;
       if (shape && measurable(shape)) this.#add(shape);
     }
   }
 
-  /** Finishes a polygon (Enter, or a double click whose second press added the last point twice). */
+  /** Finishes a shape clicked point by point (Enter, or a double click whose second press added the last point twice). */
   finish(dropLast = false): void {
     const points = this.drawing?.points ?? [];
     const kept = dropLast ? points.slice(0, -1) : points;
-    const shape: MeasureShape | null = kept.length >= 3 ? { shape: 'polygon', points: kept } : null;
+    const shape = isClicked(this.kind) ? shapeFromPoints(this.kind, kept) : null;
     this.drawing = null;
     if (shape && measurable(shape)) this.#add(shape);
   }
