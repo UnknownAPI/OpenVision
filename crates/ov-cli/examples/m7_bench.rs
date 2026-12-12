@@ -225,6 +225,47 @@ fn size(registry: &Registry, width: u32, height: u32) {
     };
     let seen =
         detect(&image, "plane").time("detect a 9 × 7 checkerboard", runs)["observation"].clone();
+    // The other targets, at the same place.
+    for (what, kind, feature, dictionary) in [
+        (
+            "detect a 9 × 7 circle grid",
+            TargetKind::CircleGrid,
+            4.0,
+            "",
+        ),
+        (
+            "detect a 9 × 7 ChArUco board",
+            TargetKind::Charuco,
+            6.0,
+            "DICT_4X4_100",
+        ),
+    ] {
+        let other = printable(
+            "other",
+            kind,
+            9,
+            7,
+            Length::mm(8.0),
+            Some(Length::mm(feature)),
+            dictionary,
+        )
+        .unwrap();
+        let exposure = Exposure {
+            noise: 0.005,
+            ..Exposure::default()
+        };
+        let picture = simulate(&other, &truth, &plane, &exposure, &cancel).unwrap();
+        let found = Bench::new(
+            registry,
+            "calib.target.detect",
+            &[
+                ("image", Value::Image(picture)),
+                ("target", other.to_value()),
+            ],
+        )
+        .time(what, runs);
+        assert!(matches!(found["found"], Value::Bool(true)), "{what}");
+    }
     let views: Vec<Value> = [
         ([0.5, 0.0, 0.1], [8.0, 0.0]),
         ([-0.5, 0.1, 0.0], [-8.0, 0.0]),
@@ -251,6 +292,12 @@ fn size(registry: &Registry, width: u32, height: u32) {
     )
     .time("estimate the camera from 10 views", runs)["calibration"]
         .clone();
+    Bench::new(
+        registry,
+        "calib.pose.estimate",
+        &[("view", seen.clone()), ("camera", camera.clone())],
+    )
+    .time("pose of the board from that camera", runs);
     let plane_calibration = Bench::new(
         registry,
         "calib.planar.estimate",
@@ -369,6 +416,50 @@ fn size(registry: &Registry, width: u32, height: u32) {
     let mut warp = grid.clone();
     warp.push(("image", image.clone()));
     Bench::new(registry, "std.image.warp", &warp).time("both in one step", runs);
+    // A twentieth of the area, around the middle.
+    let mut part = grid.clone();
+    for (k, v) in &mut part {
+        let number = |v: &Value| match v {
+            Value::Int(n) => *n as f64,
+            Value::Float(x) => *x,
+            other => panic!("{other:?}"),
+        };
+        let (side, start) = match *k {
+            "width" | "origin_x" => ("width", "origin_x"),
+            "height" | "origin_y" => ("height", "origin_y"),
+            _ => continue,
+        };
+        let (all, step) = (number(&view[side]), number(&view["step"]));
+        let some = (all / 20f64.sqrt()).round();
+        *v = if *k == side {
+            Value::Int(some as i64)
+        } else {
+            Value::Float(number(&view[start]) + step * ((all - some) / 2.0).round())
+        };
+    }
+    part.push(("image", image.clone()));
+    Bench::new(registry, "std.image.warp", &part).time("rectify a twentieth of it", runs);
+    let flat = Bench::new(
+        registry,
+        "calib.view.undistorted",
+        &[("calibration", camera.clone())],
+    )
+    .run();
+    let mut undistort: Vec<(&str, Value)> =
+        ["mapping", "width", "height", "origin_x", "origin_y", "step"]
+            .map(|k| (k, flat[k].clone()))
+            .into();
+    undistort.push(("image", image.clone()));
+    Bench::new(registry, "std.image.warp", &undistort).time("undistort the image", runs);
+    Bench::new(
+        registry,
+        "std.mapping.map_points",
+        &[
+            ("mapping", flat["mapping"].clone()),
+            ("points", to_points(&spread)),
+        ],
+    )
+    .time("undistort 1 000 positions", 200);
     let Value::Image(r) = &rectified else {
         panic!("no image")
     };

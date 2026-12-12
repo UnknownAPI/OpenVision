@@ -993,73 +993,91 @@ board with a distorting lens and noise of 0.5 %.
 
 | Operation | Cold (ms) | Median (ms) | p95 (ms) | Std dev (ms) | Runs |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| detect a 9 × 7 checkerboard | 41.9 | 41.2 | 87.1 | 15.3 | 40 |
-| estimate the camera from 10 views | 135.1 | 121.2 | 126.2 | 3.87 | 40 |
-| estimate the plane with that camera | 26.3 | 26.8 | 27.4 | 0.44 | 40 |
-| map 1 000 positions to the plane | 0.79 | 0.58 | 0.65 | 0.0355 | 200 |
-| diameter from 64 positions, no uncertainty | 0.20 | 0.10 | 0.11 | 0.0140 | 200 |
-| the same, linear propagation | 11.2 | 10.9 | 11.3 | 0.37 | 200 |
-| the same, Monte Carlo, 10 000 trials | 519.5 | 509.9 | 513.6 | 8.86 | 10 |
-| area of a mask (a disc of 0.4 × the height) | 24.1 | 23.8 | 24.3 | 0.48 | 40 |
-| compute a rectification table | 24.5 | 0.21 | 0.23 | 0.0130 | 40 |
-| rectify with the table | 3.49 | 3.45 | 3.69 | 0.23 | 40 |
-| both in one step | 3.62 | 3.42 | 3.80 | 0.20 | 40 |
+| detect a 9 × 7 checkerboard | 40.7 | 39.9 | 40.5 | 0.61 | 40 |
+| detect a 9 × 7 circle grid | 6.30 | 6.40 | 6.78 | 0.22 | 40 |
+| detect a 9 × 7 ChArUco board | 63.7 | 63.3 | 65.0 | 0.98 | 40 |
+| estimate the camera from 10 views | 114.1 | 123.0 | 124.7 | 1.53 | 40 |
+| pose of the board from that camera | 2.57 | 2.91 | 3.09 | 0.35 | 40 |
+| estimate the plane with that camera | 23.5 | 25.1 | 25.8 | 0.54 | 40 |
+| map 1 000 positions to the plane | 0.56 | 0.58 | 0.62 | 0.0749 | 200 |
+| diameter from 64 positions, no uncertainty | 0.19 | 0.10 | 0.11 | 0.0153 | 200 |
+| the same, linear propagation | 10.6 | 10.6 | 11.0 | 0.37 | 200 |
+| the same, Monte Carlo, 10 000 trials | 494.6 | 499.9 | 502.1 | 1.89 | 10 |
+| area of a mask (a disc of 0.4 × the height) | 23.8 | 24.1 | 24.6 | 0.88 | 40 |
+| compute a rectification table | 23.7 | 0.21 | 0.24 | 0.0208 | 40 |
+| rectify with the table | 3.48 | 3.40 | 3.67 | 0.17 | 40 |
+| both in one step | 3.20 | 3.47 | 4.00 | 0.26 | 40 |
+| rectify a twentieth of it | 4.39 | 0.62 | 0.71 | 0.0606 | 40 |
+| undistort the image | 8.54 | 3.60 | 4.35 | 0.34 | 40 |
+| undistort 1 000 positions | 0.29 | 0.36 | 0.37 | 0.0344 | 200 |
 
 The rectified image has 549 × 464 pixels.
 
 | From picture to corners on the plane | Median (ms) | RMS error of 64 and 48 mm spans (µm) | Largest (µm) | Corners |
 | --- | ---: | ---: | ---: | ---: |
-| detect in the raw image, map the positions | 40.6 | 3.28 | 5.36 | 63 |
-| rectify the image, detect there | 39.2 | 4.00 | 9.02 | 63 |
+| detect in the raw image, map the positions | 40.8 | 3.28 | 5.36 | 63 |
+| rectify the image, detect there | 39.0 | 4.00 | 9.02 | 63 |
 
 ### M7 at 1920 × 1200
 
 | Operation | Cold (ms) | Median (ms) | p95 (ms) | Std dev (ms) | Runs |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| detect a 9 × 7 checkerboard | 66.8 | 62.9 | 65.2 | 3.43 | 40 |
-| estimate the camera from 10 views | 129.9 | 124.1 | 127.5 | 3.13 | 40 |
-| estimate the plane with that camera | 26.3 | 27.1 | 27.7 | 0.53 | 40 |
-| map 1 000 positions to the plane | 0.52 | 0.51 | 0.54 | 0.0463 | 200 |
-| diameter from 64 positions, no uncertainty | 0.12 | 0.0981 | 0.11 | 0.0158 | 200 |
-| the same, linear propagation | 10.7 | 10.5 | 10.9 | 0.44 | 200 |
-| the same, Monte Carlo, 10 000 trials | 487.3 | 485.8 | 489.1 | 2.98 | 10 |
-| area of a mask (a disc of 0.4 × the height) | 77.7 | 77.7 | 78.8 | 1.33 | 40 |
-| compute a rectification table | 114.5 | 2.09 | 2.59 | 0.28 | 40 |
-| rectify with the table | 24.4 | 12.5 | 14.0 | 2.10 | 40 |
-| both in one step | 12.3 | 12.6 | 13.3 | 0.74 | 40 |
+| detect a 9 × 7 checkerboard | 61.6 | 63.2 | 64.0 | 0.91 | 40 |
+| detect a 9 × 7 circle grid | 38.2 | 39.3 | 40.5 | 0.89 | 40 |
+| detect a 9 × 7 ChArUco board | 70.9 | 70.1 | 71.5 | 1.24 | 40 |
+| estimate the camera from 10 views | 123.2 | 131.2 | 133.2 | 1.50 | 40 |
+| pose of the board from that camera | 2.78 | 2.84 | 3.02 | 0.12 | 40 |
+| estimate the plane with that camera | 24.8 | 26.0 | 26.6 | 0.68 | 40 |
+| map 1 000 positions to the plane | 0.52 | 0.51 | 0.54 | 0.0570 | 200 |
+| diameter from 64 positions, no uncertainty | 0.10 | 0.0981 | 0.11 | 0.0254 | 200 |
+| the same, linear propagation | 10.8 | 10.6 | 11.0 | 0.36 | 200 |
+| the same, Monte Carlo, 10 000 trials | 487.9 | 489.5 | 494.9 | 2.88 | 10 |
+| area of a mask (a disc of 0.4 × the height) | 78.3 | 78.0 | 79.1 | 1.02 | 40 |
+| compute a rectification table | 123.5 | 2.10 | 2.60 | 0.33 | 40 |
+| rectify with the table | 23.3 | 19.4 | 24.7 | 2.76 | 40 |
+| both in one step | 20.7 | 19.3 | 22.1 | 2.18 | 40 |
+| rectify a twentieth of it | 26.4 | 4.11 | 4.26 | 0.18 | 40 |
+| undistort the image | 55.6 | 20.0 | 24.3 | 3.29 | 40 |
+| undistort 1 000 positions | 0.34 | 0.38 | 0.50 | 0.0669 | 200 |
 
 The rectified image has 1642 × 1380 pixels.
 
 | From picture to corners on the plane | Median (ms) | RMS error of 64 and 48 mm spans (µm) | Largest (µm) | Corners |
 | --- | ---: | ---: | ---: | ---: |
-| detect in the raw image, map the positions | 64.7 | 1.09 | 2.30 | 63 |
-| rectify the image, detect there | 80.8 | 1.29 | 2.68 | 63 |
+| detect in the raw image, map the positions | 69.7 | 1.09 | 2.30 | 63 |
+| rectify the image, detect there | 84.7 | 1.29 | 2.68 | 63 |
 
 ### M7 at 4096 × 3000
 
 | Operation | Cold (ms) | Median (ms) | p95 (ms) | Std dev (ms) | Runs |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| detect a 9 × 7 checkerboard | 174.6 | 175.4 | 182.5 | 2.11 | 15 |
-| estimate the camera from 10 views | 135.4 | 131.5 | 151.4 | 7.55 | 15 |
-| estimate the plane with that camera | 26.0 | 27.6 | 29.9 | 1.59 | 15 |
-| map 1 000 positions to the plane | 0.61 | 0.50 | 0.59 | 0.0786 | 200 |
-| diameter from 64 positions, no uncertainty | 0.0914 | 0.10 | 0.11 | 0.0202 | 200 |
-| the same, linear propagation | 10.6 | 10.6 | 11.5 | 0.58 | 200 |
-| the same, Monte Carlo, 10 000 trials | 493.3 | 504.6 | 669.5 | 53.6 | 10 |
-| area of a mask (a disc of 0.4 × the height) | 287.4 | 285.4 | 313.1 | 11.0 | 15 |
-| compute a rectification table | 473.2 | 8.78 | 10.5 | 0.55 | 15 |
-| rectify with the table | 92.9 | 81.5 | 104.4 | 13.6 | 15 |
-| both in one step | 64.2 | 76.9 | 95.3 | 10.9 | 15 |
+| detect a 9 × 7 checkerboard | 174.2 | 177.1 | 182.3 | 2.51 | 15 |
+| detect a 9 × 7 circle grid | 195.6 | 197.3 | 200.4 | 1.81 | 15 |
+| detect a 9 × 7 ChArUco board | 186.6 | 183.1 | 188.9 | 2.23 | 15 |
+| estimate the camera from 10 views | 129.2 | 137.0 | 140.6 | 1.69 | 15 |
+| pose of the board from that camera | 2.48 | 2.86 | 2.99 | 0.26 | 15 |
+| estimate the plane with that camera | 27.4 | 26.7 | 27.7 | 0.69 | 15 |
+| map 1 000 positions to the plane | 0.57 | 0.56 | 0.59 | 0.0636 | 200 |
+| diameter from 64 positions, no uncertainty | 0.12 | 0.10 | 0.11 | 0.0149 | 200 |
+| the same, linear propagation | 10.5 | 10.5 | 10.9 | 0.36 | 200 |
+| the same, Monte Carlo, 10 000 trials | 481.0 | 488.3 | 490.6 | 3.12 | 10 |
+| area of a mask (a disc of 0.4 × the height) | 276.3 | 271.7 | 429.7 | 48.1 | 15 |
+| compute a rectification table | 434.4 | 11.6 | 12.6 | 1.23 | 15 |
+| rectify with the table | 98.5 | 79.9 | 98.8 | 11.8 | 15 |
+| both in one step | 63.6 | 91.9 | 104.3 | 12.7 | 15 |
+| rectify a twentieth of it | 38.5 | 6.20 | 8.27 | 0.92 | 15 |
+| undistort the image | 317.3 | 108.4 | 117.2 | 18.2 | 15 |
+| undistort 1 000 positions | 0.40 | 0.36 | 0.47 | 0.0496 | 200 |
 
 The rectified image has 3508 × 2965 pixels.
 
 | From picture to corners on the plane | Median (ms) | RMS error of 64 and 48 mm spans (µm) | Largest (µm) | Corners |
 | --- | ---: | ---: | ---: | ---: |
-| detect in the raw image, map the positions | 179.6 | 0.54 | 1.01 | 63 |
-| rectify the image, detect there | 268.1 | 0.60 | 1.16 | 63 |
+| detect in the raw image, map the positions | 181.3 | 0.54 | 1.01 | 63 |
+| rectify the image, detect there | 276.8 | 0.60 | 1.16 | 63 |
 
 Peak working set of the whole benchmark, which holds its pictures, masks and
-cached tables: 21 MiB, 77 MiB and 330 MiB for the three sizes.
+cached tables: 24, 95 and 428 MiB for the three sizes.
 
 Whole workflows (`ov bench`, 30 iterations, files read each time), median and
 p95: `planar` 0.73 and 0.90 ms; `part_inspection` (640 × 480: pattern search,
@@ -1071,8 +1089,9 @@ What follows from it:
 - **Measure in the raw image.** Mapping the found positions is as exact as
   detecting in a rectified image, or a little more so, at every size, and
   faster from 1920 × 1200 on. Mapping 1 000 positions takes 0.5 ms.
-- **A rectification table pays off at once**: 473 ms the first time at
-  4096 × 3000, then from the cache. Rectifying stays at 65 to 82 ms.
+- **A rectification table pays off at once**: 434 ms the first time at
+  4096 × 3000, then from the cache. Rectifying stays at 80 to 92 ms; a
+  twentieth of the area takes 6 ms, so rectify only the region needed.
 - **Linear propagation costs about 0.08 ms per input coordinate**, since every
   coordinate is moved and the measurement made again; Monte Carlo with 10 000
   trials costs half a second. Neither depends on the size of the image.
@@ -1081,3 +1100,46 @@ What follows from it:
   two ways to the same result; they are no accuracy of a real set-up.
 
 Not measured: Linux, macOS, several cores, a GPU (nothing here uses one).
+
+### Accuracy over many set-ups
+
+`cargo test -p ov-calib --test robustness -- --nocapture`: positions computed
+from a known camera, with seeded noise. Twelve views of a 12 × 9 board. The
+last column is the largest error of any of the nine parameters, in units of
+its own stated standard uncertainty.
+
+| Camera | Noise (px) | Positions | Residual RMS (px) | fx error (px) | stated (px) | largest error / stated |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| usual | 0.05 | 1222 | 0.068 | 0.03 | 0.16 | 1.3 |
+| small image | 0.05 | 1221 | 0.069 | 0.07 | 0.17 | 1.5 |
+| large image | 0.05 | 1220 | 0.070 | 0.05 | 0.17 | 1.4 |
+| wide angle | 0.05 | 1265 | 0.069 | 0.04 | 0.07 | 2.7 |
+| long lens | 0.05 | 1201 | 0.071 | 0.05 | 1.05 | 1.4 |
+| principal point 6 % off | 0.05 | 1204 | 0.069 | 0.22 | 0.18 | 1.3 |
+| pincushion | 0.05 | 1189 | 0.071 | 0.28 | 0.17 | 2.0 |
+| tangential | 0.05 | 1213 | 0.071 | 0.14 | 0.17 | 1.0 |
+| far target | 0.05 | 1296 | 0.071 | 0.67 | 0.47 | 1.7 |
+| noise 0.5 px | 0.5 | 1222 | 0.686 | 2.22 | 1.65 | 1.3 |
+| 40 % not found | 0.05 | 725 | 0.066 | 0.39 | 0.21 | 1.8 |
+
+A circle measured at seven places of a 1280 × 960 image (middle, corners,
+sides), through a lens with distortion, from 60 positions with 0.05 px noise;
+the largest error of the seven:
+
+| Tilt | Circle | Largest error, mapped positions (µm) | image ellipse mapped (µm) | image circle scaled (µm) | stated u (µm) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0° | 8 mm, 7 places | 2.67 | 2.62 | 7.5 | 2.15 |
+| 0° | 30 mm, 7 places | 4.92 | 4.90 | 23.4 | 2.15 |
+| 20° | 8 mm, 7 places | 4.46 | 4.40 | 69.0 | 2.22 |
+| 20° | 30 mm, 7 places | 3.30 | 3.32 | 209.6 | 2.22 |
+| 40° | 8 mm, 7 places | 4.92 | 5.14 | 617.8 | 2.48 |
+| 40° | 30 mm, 7 places | 10.31 | 10.71 | 2270.1 | 2.48 |
+| 41° diagonal | 8 mm, 7 places | 5.91 | 5.94 | 769.5 | 2.47 |
+| 41° diagonal | 30 mm, 7 places | 4.43 | 4.29 | 2833.4 | 2.47 |
+
+- Fitting on the plane and mapping an ellipse fitted in the image agree here.
+  An outline that the lens bends visibly is no ellipse: then fit on the plane.
+- A circle fitted in the image and multiplied by the local scale is wrong by
+  up to 2.8 mm of 30 mm under 41° of tilt, and by 23 µm even without tilt.
+- *Stated u* is for a pixel at the middle of the image. Pixels on the far side
+  of a tilted plane are larger.

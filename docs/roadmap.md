@@ -703,7 +703,7 @@ accuracy are named apart in the evidence.
 | 36 | Camera intrinsic parameters have typed representations. | done (Windows local) | `calib.camera` with model, size and named coefficients; `calib.pose3d` |
 | 37 | Radial distortion modeling is implemented. | done (Windows local) | `distortion_matches_its_published_formula`; within 1.1·10⁻¹⁴ of OpenCV for undistorted directions |
 | 38 | Tangential distortion modeling is implemented. | done (Windows local) | The same tests (p1, p2) |
-| 39 | Camera intrinsic estimation is implemented. | done (Windows local) | `exact_views_give_back_every_model`, `noise_moves_the_parameters_as_the_covariance_says`; thirteen photographs, same corners: fx 533.12014 against OpenCV 533.12013 px, residual 0.172011 px both |
+| 39 | Camera intrinsic estimation is implemented. | done (Windows local) | `exact_views_give_back_every_model`; eleven cameras (focal lengths, image sizes, distortions, noise to 0.5 px, 40 % of features missing) each within 4 stated deviations: `cameras_of_every_kind_are_found_within_their_stated_uncertainty`; `noise_moves_the_parameters_as_the_covariance_says`; thirteen photographs, same corners: fx 533.12014 against OpenCV 533.12013 px, residual 0.172011 px both |
 | 40 | Camera extrinsic estimation is implemented. | done (Windows local) | `a_known_pose_is_found_again`; within 10⁻⁵ rad and 0.01 mm of `solvePnP` on the photographs |
 | 41 | Appropriate alternative optical-model support or explicit extension contracts exist. | done (Windows local) | Rational and fisheye models, orthographic scale for telecentric lenses (an approximation, documented); other optics through `PlaneMapping` of an extension |
 | 42 | Pose ambiguity and invalid solutions are handled. | done (Windows local) | `the_second_pose_of_a_tilted_plane_is_reported`, `views_without_a_pose_are_refused` |
@@ -723,7 +723,7 @@ accuracy are named apart in the evidence.
 | 56 | Calibrated point transformation is verified. | done (Windows local) | `a_calibration_maps_there_and_back_within_its_region`; CLI, MCP `transform_points` |
 | 57 | Physical distance measurements are implemented. | done (Windows local) | `every_length_is_that_of_the_plane`, `lengths_angles_and_areas_are_those_of_the_plane` |
 | 58 | Physical width and gap measurements are implemented. | done (Windows local) | `calib.measure.width` (a width or a gap between two edges), `.point_line`; the same tests; demonstration D: slot 4.000 mm of 4 mm |
-| 59 | Physical circle and diameter measurements are implemented. | done (Windows local) | `a_hole_is_round_on_the_plane_and_its_centre_is_the_true_one`; demonstration D: 9.998 of 10 mm, 5.996 of 6 mm (simulated) |
+| 59 | Physical circle and diameter measurements are implemented. | done (Windows local) | `a_hole_is_round_on_the_plane_and_its_centre_is_the_true_one`; at seven places, four tilts and two sizes at most 10 µm off with 0.05 px noise: `a_circle_measures_the_same_wherever_it_lies`; demonstration D: 9.998 of 10 mm, 5.996 of 6 mm (simulated) |
 | 60 | Physical ellipse measurements are implemented. | done (Windows local) | `an_ellipse_is_found_from_a_part_of_it_and_as_a_circle` |
 | 61 | Physical line and angle measurements are implemented. | done (Windows local) | `calib.measure.angle`, `.segment`; `near_zero_the_linear_rule_fails_and_the_random_one_does_not` |
 | 62 | Appropriate physical rectangle measurements are implemented. | done (Windows local) | `calib.measure.rectangle`: sides and squareness |
@@ -761,7 +761,7 @@ accuracy are named apart in the evidence.
 | 94 | Physical precision inspection is demonstrated with accurately disclosed reference evidence. | partial | Demonstration D: exact simulated truth, disclosed as such. **No independently measured physical part was available**: physical accuracy is not shown |
 | 95 | Hybrid calibrated AI and classical measurement is demonstrated. | done (Windows local) | Demonstration E (ONNX Runtime): grid of the model 19.9 ± 3.0 mm², refined 19.59 mm², truth 19.63 mm². The model is constructed, not trained |
 | 96 | Calibration failure and uncertainty-aware conformance examples are verified. | done (Windows local) | Demonstration F: nine reasons, each distinguishable from a bad part; G: four rules |
-| 97 | Numerical accuracy, limitations and representative benchmarks are documented. | not started | |
+| 97 | Numerical accuracy, limitations and representative benchmarks are documented. | done (Windows local) | [calibration.md](calibration.md#accuracy), [benchmark-results.md](benchmark-results.md#milestone-7-calibration-and-physical-measurement): three image sizes, cold and warm, median, p95, deviation, peak memory, raw positions against rectified images, accuracy over many set-ups |
 | 98 | Existing and new required tests and desktop scenarios pass. | not started | |
 | 99 | Required final CI jobs pass on the actual final branch head. | not started | |
 | 100 | Roadmap, handoff, specifications, documentation, acceptance review and remote branch are current. | not started | |
