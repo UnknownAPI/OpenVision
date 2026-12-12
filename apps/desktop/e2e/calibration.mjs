@@ -12,7 +12,9 @@
 // - saving, approving and comparing calibration files;
 // - the calibration used by a workflow, and a measurement in the ordinary
 //   image viewer through it;
-// - withdrawing a calibration stops the workflow that names it.
+// - withdrawing a calibration stops the workflow that names it;
+// - the height of a part, stated when a calibration is saved, makes the part
+//   measure right: 10 mm on its top instead of 10.6 mm.
 //
 // Windows only (WebView2 remote debugging). Build first:
 //
@@ -26,6 +28,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect } from './cdp.mjs';
+import { diameter, prepare } from './thick-part.mjs';
 import { viewerTools } from './viewer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -256,6 +259,36 @@ async function main() {
   await page.waitFor(`document.body.innerText.includes('calibration-invalidated') || document.body.innerText.includes('invalidated')`, 'the run refused');
   check(true, 'a workflow refuses the withdrawn calibration');
   await shot('146-calibration-withdrawn');
+
+  console.log('the height of a part');
+  const thick = file('thick');
+  answer(prepare(OV, thick));
+  await click('open-studio');
+  await click('studio-open');
+  await has('studio-file', 'table.ovobservations.json');
+  await page.waitFor(`!${q('studio-estimate')}?.disabled`, 'Calibrate');
+  await click('studio-estimate');
+  await idle();
+  await click('studio-tab-results');
+  await page.waitFor(`${q('studio-rms')} !== null && !${q('studio-save-calibration')}?.disabled`, 'the plane of the table', 60_000);
+  answer(join(thick, 'flat.ovcalib.json'));
+  await click('studio-save-calibration');
+  await has('studio-use', 'plane@1');
+  // A height without its uncertainty is refused, and nothing is written.
+  await page.fill(tid('studio-about-height'), '8 mm');
+  await page.waitFor(`${q('studio-about-height-uncertainty')} !== null`, 'the question how well it is known');
+  answer(join(thick, 'top.ovcalib.json'));
+  await click('studio-save-calibration');
+  await has('studio-error', 'incomplete-height');
+  check(!existsSync(join(thick, 'top.ovcalib.json')), 'a height needs its uncertainty');
+  await page.fill(tid('studio-about-height-uncertainty'), '0.05 mm');
+  answer(join(thick, 'top.ovcalib.json'));
+  await click('studio-save-calibration');
+  await has('studio-use', 'plane.up_8mm@1');
+  await shot('147-studio-part-height');
+  const [flat, top] = ['flat', 'top'].map((name) => diameter(OV, root, thick, `${name}.ovcalib.json`).outputs.diameter.value);
+  check(Math.abs(top - 10) < 0.01, `through the saved file, the hole on top of the part is ${top.toFixed(3)} mm of 10 mm`);
+  check(flat > 10.4, `through the plane of the table it would be ${flat.toFixed(3)} mm`);
   page.close();
 }
 

@@ -175,8 +175,9 @@ What M7 added, and where to read on:
 
 Open:
 
-- No independently measured physical part: physical accuracy is not shown
-  (criteria 93 and 94 partial).
+- No independently measured physical part: physical accuracy is not shown.
+  Criteria 93 and 94 are deferred with approval to M12 at the latest
+  (physical-validation-protocol.md).
 - The showcase plans such a part (`docs/m7-baseline.md`); its session was told
   what exists.
 - No UI test was run locally after 2026-12-12: the owner asked for none for

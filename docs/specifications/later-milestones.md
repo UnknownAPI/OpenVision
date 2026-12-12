@@ -105,7 +105,9 @@ Carried forward (approved deferrals and open questions):
 
 Outcome: [../m7-acceptance-review.md](../m7-acceptance-review.md). Left for later:
 reference photographs with independently measured dimensions, gauge studies
-(M8), stereo and hand-eye calibration (with industrial cameras, M12),
+(M8), the experiments of
+[../physical-validation-protocol.md](../physical-validation-protocol.md)
+(criteria 93 and 94, approved deferral, no later than M12), stereo and hand-eye calibration (with industrial cameras, M12),
 Float64 pixel formats and the guided filter (when needed).
 
 ## 8 — dataset management, annotation and scientific validation
@@ -234,6 +236,9 @@ event-driven and streaming execution.
   Each needs an ADR.
 
 ## 12 onward — industrial integration and production
+
+Due no later than M12: the physical validation deferred from M7
+([../physical-validation-protocol.md](../physical-validation-protocol.md)).
 
 Industrial cameras (GenICam and vendor SDKs), PLC and fieldbus
 communication, robots, recipes, HMI, production deployment with release

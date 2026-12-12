@@ -26,10 +26,10 @@ field and over time.
 | Status | Count | Criteria |
 | --- | ---: | --- |
 | Done | 97 | all but the following |
-| Partial | 2 | 93, 94 |
+| Deferred with approval | 2 | 93, 94 |
 | Open until the last push | 1 | 99: CI on the final head |
 
-## Partial
+## Deferred with the owner's approval
 
 **93 — A real calibration-target example, independently validated.** Done:
 real photographs, three of them kept apart from the estimation, and the same
@@ -51,13 +51,12 @@ it. It takes:
 3. about fifteen photographs of the target, five with target and part in one
    plane, focus and zoom fixed.
 
-## Proposed deferral
-
-**93 and 94, the part that needs an independent physical reference: until such
-photographs exist**, at the latest with the first industrial camera set-up
-(M12). Consequence: until then no statement about the physical accuracy of a
-real set-up may be made, and the documentation says so. This needs the owner's
-approval.
+**Approved on 2026-12-12**: the physical experiments of 93 and 94 are deferred
+and due no later than M12, earlier if equipment and reference measurements
+become available. The deferral concerns the physical evidence, not the
+software. Until then no statement about the physical accuracy of a real set-up
+may be made. How it will be shown:
+[physical-validation-protocol.md](physical-validation-protocol.md).
 
 ## M6 deferrals assigned to M7
 
@@ -68,6 +67,39 @@ approval.
 | 22 | kernels from a matrix, Gabor, non-local means, edge-preserving filter. The guided filter stays deferred as approved: its module is not in the build |
 | 26 | remap, warps through any mapping, polar |
 | 29 | areas, perimeters, centres and directions of regions on the plane |
+
+## All approved deferrals so far
+
+What M7 closed and what stays open, so that nothing is lost.
+
+| From | What | State after M7 | Due |
+| --- | --- | --- | --- |
+| M6 13 | adapters for OpenCV algorithms with state across runs | open | M9 |
+| M6 17 | matrix type | **closed in M7** | — |
+| M6 17 | Float64, signed 16-bit, more than four channels | open | when an operation needs them |
+| M6 20 | covariance, reductions, matrix algebra | **closed in M7** | — |
+| M6 21 | Bayer demosaicing | open | M12 |
+| M6 22 | large and separable kernels, Gabor, non-local means | **closed in M7** | — |
+| M6 22 | guided filter | open | when its contrib module is built |
+| M6 25 | non-maximum suppression as a node | open | M9 |
+| M6 26 | remap, polar | **closed in M7** | — |
+| M6 27 | seeded region growing, colour segmentation as a node | open | M9 |
+| M6 29 | blobs in physical units | **closed in M7** | — |
+| M6 31, 33 | desktop scenarios for features and for registered images | open | M6 follow-up |
+| M6 32 | feature matches across two views | open | M6 follow-up |
+| M6 74 | driving the desktop on Linux and macOS | open | when a WebDriver path exists |
+| M6.5 67 | trained industrial anomaly families | open | M8.5 |
+| M6.5 92 | independent inference extension, loaded dynamically | open | M11 |
+| M6.5 95 | validation of anomaly inspection on industrial data | open | M8 |
+| M7 93, 94 | independent physical reference | open | M12 at the latest |
+
+The six areas of ADR 0061 stay distinct (docs/segmentation.md, "Area
+quantities"): pixel count, occupied cells, contour, mapped frame, calibrated.
+
+## Independent verification
+
+The showcase session was told on 2026-12-12 what exists and asked to check it.
+It has not answered: **no independent check of M7 took place.**
 
 ## Known limits
 
@@ -92,14 +124,14 @@ other pictures are simulated by this project.
 
 ## Verification
 
-Windows 11, 2026-12-12, on the tree of the last code change; the rows with OpenCV
-and ONNX Runtime on `4a119d0`, before the node *Check Marks* was added.
+Windows 11, 2026-12-12, on the tree of the last code change
+(`7d1da79`; after it only tests, CI and documents changed).
 
 | What | Result |
 | --- | --- |
 | `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings` | clean |
 | `cargo test --workspace` | 1007 passed, 0 failed |
-| `pnpm check`, `pnpm test`, `pnpm build` | clean; 338 tests in 42 files passed |
+| `pnpm check`, `pnpm test`, `pnpm build` | clean; 339 tests in 43 files passed |
 | Example suites without native libraries | 23 of 23 passed |
 | `ov-opencv` with OpenCV 4.14.0 | 344 tests passed, clippy clean |
 | `ov-onnx` with ONNX Runtime; hybrid tests | 18 and 6 passed |
@@ -108,10 +140,15 @@ and ONNX Runtime on `4a119d0`, before the node *Check Marks* was added.
 
 **Desktop.** The owner asked on 2026-12-12 for no more UI tests on the
 development machine, so the built application was not driven there on the last
-code. CI does it: run 48991719091 on `87bf7f4` passed 14 of 14 jobs with
-every desktop scenario, `calibration.mjs` among them. The field *Part height*
-of the studio came later; it has a component test and nobody has looked at it
-in the built application.
+code. CI does it.
+
+**Correction (2026-12-12).** This review said that CI had run `calibration.mjs`.
+It had not: `calibration.mjs` and `inference.mjs` were in `pnpm e2e` but not in
+`ci.yml`. Until then the studio had only been driven locally, on an earlier
+commit of the same day (17 checks). Both now run in CI, and
+`src/test/e2e-in-ci.test.ts` fails when a scenario of `pnpm e2e` is missing
+there. `calibration.mjs` also covers the part height: refused without its
+uncertainty, saved, and the part measured through the saved file.
 
 Run 48994572917 on `4a119d0` failed one check of `branches.mjs`: it read the
 text of a new node before the canvas had shown it. The scenario now waits for
