@@ -20,6 +20,8 @@ pub enum MethodKind {
     Detector,
     /// Computes a calibration from views.
     Estimator,
+    /// Judges a calibration with other views.
+    Validator,
 }
 
 /// A setting of a method.
@@ -67,6 +69,12 @@ pub fn kind_of(d: &NodeDefinition) -> Option<MethodKind> {
         && others_have_defaults(&[&image, &Target::ty()])
     {
         Some(MethodKind::Detector)
+    } else if gives(&Calibration::ty())
+        && takes(&views()) == 1
+        && takes(&Calibration::ty()) == 1
+        && others_have_defaults(&[&views(), &Calibration::ty()])
+    {
+        Some(MethodKind::Validator)
     } else if gives(&Calibration::ty()) && takes(&views()) == 1 && others_have_defaults(&[&views()])
     {
         Some(MethodKind::Estimator)
@@ -130,5 +138,6 @@ pub(crate) fn supplied(kind: MethodKind, i: &InputDefinition) -> bool {
             i.ty.is(&core_types::IMAGE) || i.ty == Target::ty() || i.id.as_str() == "view"
         }
         MethodKind::Estimator => i.ty == views(),
+        MethodKind::Validator => i.ty == views() || i.ty == Calibration::ty(),
     }
 }

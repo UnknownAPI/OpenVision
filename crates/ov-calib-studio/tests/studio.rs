@@ -138,6 +138,7 @@ fn methods_are_found_by_what_they_take_and_give() {
         of(MethodKind::Estimator),
         ["calib.camera.estimate", "calib.planar.estimate"]
     );
+    assert_eq!(of(MethodKind::Validator), ["calib.calibration.validate"]);
     // What the project supplies is no setting.
     let d = all.iter().find(|m| m.kind == MethodKind::Detector).unwrap();
     assert!(

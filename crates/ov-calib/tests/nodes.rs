@@ -652,6 +652,8 @@ fn a_camera_calibration_goes_to_space_and_back() {
         ],
     );
     assert!(out::<f64>(&v, "rms") > 0.5, "{}", out::<f64>(&v, "rms"));
+    assert!(!out::<bool>(&v, "accepted"));
+    assert_eq!(out::<Calibration>(&v, "calibration").status, Status::Fitted);
     // It has no plane: there are no millimetres.
     assert_eq!(
         r.conversion(&Calibration::TYPE, &ov_core::MAPPING)
@@ -886,6 +888,7 @@ fn files_are_read_back_whole_and_refused_when_changed() {
         fitting: vec![],
         validation: vec![],
         detection: ov_calib::observation::Recipe::none(),
+        checking: ov_calib::observation::Recipe::none(),
         estimation: ov_calib::observation::Recipe::none(),
         setup: ov_calib::calibration::Setup::unknown(),
         notes: String::new(),

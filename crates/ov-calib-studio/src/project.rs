@@ -62,7 +62,7 @@ impl MethodChoice {
         }
     }
 
-    fn from_recipe(r: &Recipe) -> Result<Self> {
+    pub(crate) fn from_recipe(r: &Recipe) -> Result<Self> {
         fn read<T: Default + serde::de::DeserializeOwned>(text: &str) -> Result<T> {
             if text.is_empty() {
                 return Ok(T::default());
@@ -128,6 +128,10 @@ pub enum StudioCommand {
     },
     /// How the calibration is computed.
     SetEstimator {
+        method: MethodChoice,
+    },
+    /// How the views kept apart judge it.
+    SetValidator {
         method: MethodChoice,
     },
     RemoveViews {
@@ -277,6 +281,7 @@ pub(crate) struct Project {
     pub target: Option<Target>,
     detector: MethodChoice,
     estimator: MethodChoice,
+    validator: MethodChoice,
     views: Vec<View>,
     pub fit: Option<Fit>,
 }
@@ -294,6 +299,7 @@ impl Project {
             target: None,
             detector: standard(DETECTOR),
             estimator: standard(ESTIMATOR),
+            validator: standard(VALIDATE),
             views: Vec::new(),
             fit: None,
         }
@@ -327,6 +333,7 @@ impl Project {
         let text = serde_json::to_string(&(
             &self.target,
             &self.estimator,
+            &self.validator,
             self.part(false),
             self.part(true),
             &self.setup,
@@ -342,6 +349,7 @@ impl Project {
             validation: self.part(true),
             detection: self.detector.to_recipe(),
             estimation: self.estimator.to_recipe(),
+            checking: self.validator.to_recipe(),
             setup: self.setup.clone(),
             notes: self.notes.clone(),
         })
@@ -450,6 +458,7 @@ pub struct StudioView {
     pub target: Option<TargetView>,
     pub detector: MethodChoice,
     pub estimator: MethodChoice,
+    pub validator: MethodChoice,
     pub views: Vec<ViewState>,
     pub fit: Option<FitView>,
 }
@@ -550,6 +559,7 @@ impl Studio {
             target: Some(set.target),
             detector: MethodChoice::from_recipe(&set.detection)?,
             estimator: MethodChoice::from_recipe(&set.estimation)?,
+            validator: MethodChoice::from_recipe(&set.checking)?,
             views: set
                 .fitting
                 .into_iter()
@@ -566,6 +576,9 @@ impl Studio {
         }
         if s.project.estimator.node.is_empty() {
             s.project.estimator = empty.estimator;
+        }
+        if s.project.validator.node.is_empty() {
+            s.project.validator = empty.validator;
         }
         s.file = Some(path.to_owned());
         Ok(s)
@@ -684,6 +697,10 @@ impl Studio {
             StudioCommand::SetEstimator { method } => {
                 self.check_method(method, MethodKind::Estimator)?;
                 p.estimator = method.clone();
+            }
+            StudioCommand::SetValidator { method } => {
+                self.check_method(method, MethodKind::Validator)?;
+                p.validator = method.clone();
             }
             StudioCommand::RemoveViews { views } => {
                 for v in views {
@@ -838,7 +855,11 @@ impl Studio {
                 v.seen.image = shown(&relative(&folder, &image));
             }
         }
-        for m in [&mut moved.detector, &mut moved.estimator] {
+        for m in [
+            &mut moved.detector,
+            &mut moved.estimator,
+            &mut moved.validator,
+        ] {
             for f in m.files.values_mut() {
                 *f = PathBuf::from(shown(&relative(&folder, &self.resolve(f))));
             }
@@ -990,6 +1011,7 @@ impl Studio {
             }),
             detector: p.detector.clone(),
             estimator: p.estimator.clone(),
+            validator: p.validator.clone(),
             views: p
                 .views
                 .iter()
@@ -1403,30 +1425,59 @@ impl Prepared {
         views: &[Observation],
         cancel: &CancellationToken,
     ) -> Result<(Calibration, Vec<Residual>)> {
-        validate(&self.runner, c, views, &self.project.estimator, cancel)
+        validate(
+            &self.runner,
+            c,
+            views,
+            &self.project.validator,
+            &self.project.estimator,
+            cancel,
+        )
     }
 }
 
-/// Validates with views, the disc diameter taken from the estimator's
-/// settings so that both predict the same thing.
+/// Validates with views. A setting both methods know, such as the diameter
+/// of a circle target, is the estimator's unless the validator has its own,
+/// so that both predict the same thing.
 pub(crate) fn validate(
     runner: &Runner,
     c: &Calibration,
     views: &[Observation],
+    validator: &MethodChoice,
     estimator: &MethodChoice,
     cancel: &CancellationToken,
 ) -> Result<(Calibration, Vec<Residual>)> {
-    let port = |p: &str| PortId::new(p).map_err(|e| StudioError::new("internal", e.to_string()));
-    let mut inputs: BTreeMap<PortId, Source> = [
-        (port("calibration")?, Source::Value(c.to_value())),
-        (port("views")?, Source::Value(views.to_vec().to_value())),
-    ]
-    .into();
-    if let Some(d) = estimator.inputs.get("disc_diameter") {
-        inputs.insert(port("disc_diameter")?, Source::Constant(d.clone()));
+    let node = if validator.node.is_empty() {
+        VALIDATE
+    } else {
+        &validator.node
+    };
+    let d = runner.definition(node)?;
+    let mut inputs = validator.sources()?;
+    for (port, source) in estimator.sources()? {
+        if d.input(port.as_str())
+            .is_some_and(|i| !supplied(MethodKind::Validator, i))
+        {
+            inputs.entry(port).or_insert(source);
+        }
     }
-    let out = runner.run(VALIDATE, &inputs, cancel)?;
-    Ok((output(&out)?, output::<ResidualSet>(&out)?.items))
+    for i in d
+        .inputs
+        .iter()
+        .filter(|i| supplied(MethodKind::Validator, i))
+    {
+        let v = if i.ty == Calibration::ty() {
+            c.to_value()
+        } else {
+            views.to_vec().to_value()
+        };
+        inputs.insert(i.id.clone(), Source::Value(v));
+    }
+    let out = runner.run(node, &inputs, cancel)?;
+    let residuals = output::<ResidualSet>(&out)
+        .map(|r| r.items)
+        .unwrap_or_default();
+    Ok((output(&out)?, residuals))
 }
 
 /// Coverage of the fit, for display.

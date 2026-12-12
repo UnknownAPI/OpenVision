@@ -566,11 +566,19 @@ fn check(r: &mut Registrar) {
             "Of a circle target; see Calibrate Plane.",
             NONE,
         )
+        .takes_or::<f64>(
+            "max_rms",
+            "Largest RMS",
+            "In pixels: with a larger error the calibration does not become validated.",
+            0.5,
+        )
         .gives::<Calibration>(
             "calibration",
             "Calibration",
-            "With the validation recorded and its status set to validated.",
+            "With the validation recorded; its status is validated, or fitted if the error is \
+             too large.",
         )
+        .gives::<bool>("accepted", "Accepted", "The error is within the limit.")
         .gives::<Quality>("quality", "Validation", "Residuals of these views.")
         .gives::<f64>("rms", "RMS", "In pixels.")
         .gives::<Option<Length>>("plane_rms", "RMS on the Plane", "As a physical distance.")
@@ -583,11 +591,18 @@ fn check(r: &mut Registrar) {
             let how = Validation {
                 placement: get(ctx, "placement")?,
                 disc: get(ctx, "disc_diameter")?,
+                max_rms: get(ctx, "max_rms")?,
             };
+            if how.max_rms.is_nan() || how.max_rms <= 0.0 {
+                return Err(NodeError::invalid_input(
+                    "the largest RMS is not above zero",
+                ));
+            }
             let e = validate(&c, &views, &how, ctx.cancellation())?;
             let Some(q) = e.calibration.validation.clone() else {
                 return Err(NodeError::internal("no validation"));
             };
+            put(ctx, "accepted", &(q.rms <= how.max_rms))?;
             put(ctx, "rms", &q.rms)?;
             put(ctx, "plane_rms", &q.plane_rms)?;
             put(ctx, "plane_max", &q.plane_max)?;

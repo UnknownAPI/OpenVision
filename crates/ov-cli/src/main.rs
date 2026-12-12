@@ -9,6 +9,8 @@
 //! and `schema_version`, also when the command fails; everything meant for
 //! people goes to stderr. See `docs/machine-interface.md`.
 
+mod calibration;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -81,6 +83,13 @@ enum Command {
         /// Print machine-readable JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// Calibrate a camera or a measurement plane and measure with it: find
+    /// targets, compute, validate, inspect, transform, measure and compare
+    /// (docs/calibration.md).
+    Calibration {
+        #[command(subcommand)]
+        action: calibration::CalibrationAction,
     },
     /// Describe a workflow: interface, nodes with resolved types, order,
     /// diagnostics, content hash.
@@ -443,6 +452,7 @@ impl Command {
                     | ResourceAction::Starter { json, .. }
                     | ResourceAction::Formats { json },
             } => *json,
+            Command::Calibration { action } => action.json(),
             Command::Migrate { .. } => false,
             // Always one JSON document.
             Command::Tool { .. } => true,
@@ -482,7 +492,28 @@ impl<E: std::error::Error> From<E> for Failure {
 
 const SCHEMA_VERSION: u32 = 1;
 
+/// The stack the command runs on. Windows gives the main thread 1 MiB,
+/// Linux and macOS 8: a command must not depend on that, and parsing the
+/// arguments alone takes more than 1 MiB in a debug build.
+const STACK: usize = 8 << 20;
+
 fn main() -> ExitCode {
+    let run = std::thread::Builder::new()
+        .name("ov".into())
+        .stack_size(STACK)
+        .spawn(command);
+    match run.map(std::thread::JoinHandle::join) {
+        Ok(Ok(code)) => code,
+        // The panic has printed its message.
+        Ok(Err(_)) => ExitCode::from(101),
+        Err(e) => {
+            eprintln!("error: cannot start: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn command() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.command.json();
     if json && std::env::var_os(JSON_TO).is_none() && ov_onnx::plugins_configured() {
@@ -628,6 +659,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         } => tensor_window(&registry, &file, &index, offset, limit, json),
         Command::Tool { id, args } => tool(&registry, &id, &args),
         Command::Functions { json } => functions(&registry, json),
+        Command::Calibration { action } => calibration::calibration(registry, action),
         Command::Inspect {
             workflow,
             json,

@@ -11,12 +11,18 @@
 //! the registry by what they take and give, so that an extension's take
 //! part ([`methods`]).
 
+mod files;
 pub mod measure;
 pub mod methods;
 mod project;
 pub mod run;
+pub mod scenes;
 mod show;
 
+pub use files::{
+    JudgingViews, ValidationReport, check_image, mark_calibration, read_calibration,
+    read_observations, save_calibration, validate_with,
+};
 pub use measure::{
     BudgetLine, CalibrationComparison, MeasureRequest, MeasureTool, ParameterDifference,
     PlaneMeasurement, TransformDirection, TransformedPoint, compare, measure_on, transform,

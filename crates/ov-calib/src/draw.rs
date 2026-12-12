@@ -413,14 +413,32 @@ impl Default for Exposure {
 /// step of the grid.
 const SAMPLES: usize = 64;
 
-/// The drawn target as `position of a pixel → position on the target`
-/// shows it, the light averaged over each pixel.
+/// How light a pattern is at a position, with the sheet it is printed on
+/// and the ground around.
+fn sheet<'a>(
+    pattern: &'a Pattern<'_>,
+    exposure: &'a Exposure,
+    margin: f64,
+) -> impl Fn([f64; 2]) -> f64 + 'a {
+    let [lo, hi] = pattern.extent();
+    move |p| {
+        if (0..2).any(|k| p[k] <= lo[k] - margin || p[k] >= hi[k] + margin) {
+            0.5 * (exposure.dark + exposure.light)
+        } else if pattern.is_dark(p) {
+            exposure.dark
+        } else {
+            exposure.light
+        }
+    }
+}
+
+/// A flat scene as `position of a pixel → position on it` shows it, the
+/// light averaged over each pixel.
 fn expose(
-    pattern: &Pattern<'_>,
+    surface: &dyn Fn([f64; 2]) -> f64,
     size: [u32; 2],
     exposure: &Exposure,
     at: &dyn Fn([f64; 2]) -> Option<[f64; 2]>,
-    margin: f64,
     cancel: &CancellationToken,
 ) -> Result<Image, NodeError> {
     let (w, h) = (size[0] as usize, size[1] as usize);
@@ -428,7 +446,6 @@ fn expose(
     // far below a sample.
     let row =
         |y: usize| -> Vec<Option<[f64; 2]>> { (0..=w).map(|x| at([x as f64, y as f64])).collect() };
-    let [lo, hi] = pattern.extent();
     let mut above = row(0);
     let mut v = Vec::with_capacity(w * h);
     let samples: [[f64; 2]; SAMPLES] = std::array::from_fn(|i| {
@@ -455,14 +472,7 @@ fn expose(
                 let p = [0, 1].map(|k| {
                     (a[k] * (1.0 - s) + b[k] * s) * (1.0 - t) + (c[k] * (1.0 - s) + d[k] * s) * t
                 });
-                let on_sheet = (0..2).all(|k| p[k] > lo[k] - margin && p[k] < hi[k] + margin);
-                sum += if !on_sheet {
-                    ground
-                } else if pattern.is_dark(p) {
-                    exposure.dark
-                } else {
-                    exposure.light
-                };
+                sum += surface(p);
             }
             let lit = 1.0 - exposure.falloff * (x as f64 + 0.5) / w as f64;
             v.push((sum * lit / SAMPLES as f64) as f32);
@@ -519,11 +529,10 @@ pub fn image(
         ..Exposure::default()
     };
     expose(
-        &pattern,
+        &sheet(&pattern, &plain, f64::INFINITY),
         size.map(|s| s as u32),
         &plain,
         &|p| Some([p[0] / scale + lo[0] - m, p[1] / scale + lo[1] - m]),
-        f64::INFINITY,
         cancel,
     )
 }
@@ -538,11 +547,31 @@ pub fn simulate(
 ) -> Result<Image, NodeError> {
     let bad = |m: String| NodeError::invalid_input(m);
     let pattern = Pattern::of(target)?;
-    camera.check().map_err(bad)?;
-    pose.check().map_err(bad)?;
     if pose.unit.metres() != target.unit.metres() {
         return Err(bad("the pose and the target have different units".into()));
     }
+    let margin = pattern.spacing.max(pattern.size);
+    simulate_surface(
+        &sheet(&pattern, exposure, margin),
+        camera,
+        pose,
+        exposure,
+        cancel,
+    )
+}
+
+/// What a camera sees of a flat scene: `surface` gives how light it is, 0
+/// to 1, at a position of the pose's plane.
+pub fn simulate_surface(
+    surface: &dyn Fn([f64; 2]) -> f64,
+    camera: &Camera,
+    pose: &Pose3d,
+    exposure: &Exposure,
+    cancel: &CancellationToken,
+) -> Result<Image, NodeError> {
+    let bad = |m: String| NodeError::invalid_input(m);
+    camera.check().map_err(bad)?;
+    pose.check().map_err(bad)?;
     let size = [camera.image_width, camera.image_height].map(|v| u32::try_from(v).unwrap_or(0));
     if u64::from(size[0]) * u64::from(size[1]) > 1 << 26 {
         return Err(bad("a simulated image has at most 64 megapixels".into()));
@@ -556,14 +585,7 @@ pub fn simulate(
         let t = -eye[2] / d[2];
         (t > 0.0).then(|| [eye[0] + t * d[0], eye[1] + t * d[1]])
     };
-    expose(
-        &pattern,
-        size,
-        exposure,
-        &at,
-        pattern.spacing.max(pattern.size),
-        cancel,
-    )
+    expose(surface, size, exposure, &at, cancel)
 }
 
 #[cfg(test)]

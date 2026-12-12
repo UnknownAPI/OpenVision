@@ -310,6 +310,7 @@ record! {
         fitting: Vec<Observation>, "Fitting Views", "What an estimation uses.", literal_list();
         validation: Vec<Observation>, "Validation Views", "Never used by an estimation.", literal_list();
         detection: Recipe, "Detection", "How targets are looked for.", Literal::Map(Default::default());
+        checking: Recipe, "Validation", "How the views kept apart judge it.", Literal::Map(Default::default());
         estimation: Recipe, "Estimation", "How the calibration is computed.", Literal::Map(Default::default());
         setup: Setup, "Set-up", "The camera and lens as they were set.", Literal::Map(Default::default());
         notes: String, "Notes", "Anything else.", Literal::String(String::new());

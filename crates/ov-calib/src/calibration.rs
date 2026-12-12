@@ -60,7 +60,7 @@ choice! {
     /// How far a calibration has come.
     Status = "calib.status", "Calibration Status", "How far a calibration has come. Fitted is not approved." {
         Fitted = "fitted", "Fitted", "Computed from observations, not checked against others.";
-        Validated = "validated", "Validated", "Checked against observations that were not used to compute it; see the validation quality.";
+        Validated = "validated", "Validated", "Checked against observations that were not used to compute it, with an error within the limit set for it.";
         Approved = "approved", "Approved", "A person took responsibility for using it.";
         Invalidated = "invalidated", "Invalidated", "Must not be used any more; loading it fails.";
         Recalibrate = "recalibration_recommended", "Recalibration Recommended", "Still usable; a person asks for a new one.";

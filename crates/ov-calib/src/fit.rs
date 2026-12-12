@@ -402,6 +402,9 @@ pub struct Validation {
     /// The diameter of the discs of a circle target: their images' centres
     /// are predicted.
     pub disc: Option<Length>,
+    /// The largest root mean square error, in pixels, with which the
+    /// calibration counts as validated.
+    pub max_rms: f64,
 }
 
 impl Default for Validation {
@@ -409,6 +412,7 @@ impl Default for Validation {
         Self {
             placement: Placement::Fixed,
             disc: None,
+            max_rms: 0.5,
         }
     }
 }
@@ -517,9 +521,20 @@ pub fn validate(
             quality.rms, calibration.fit.rms
         ));
     }
+    let holds = quality.rms <= how.max_rms;
+    if !holds {
+        quality.warnings.push(format!(
+            "not validated: the RMS of {:.3} px exceeds the limit of {} px",
+            quality.rms, how.max_rms
+        ));
+    }
     let mut calibration = calibration.clone();
     calibration.validation = Some(quality);
-    calibration.status = Status::Validated;
+    calibration.status = if holds {
+        Status::Validated
+    } else {
+        Status::Fitted
+    };
     Ok(Estimate {
         calibration: calibration.sealed(),
         residuals,

@@ -1653,7 +1653,7 @@ mod tests {
         view.view = "elsewhere".into();
         let how = |placement| Validation {
             placement,
-            disc: None,
+            ..Validation::default()
         };
         let check = |placement| {
             validate(

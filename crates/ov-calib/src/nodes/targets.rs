@@ -516,6 +516,7 @@ fn observe(r: &mut Registrar) {
         |ctx| {
             let s = ObservationSet {
                 detection: crate::observation::Recipe::none(),
+                checking: crate::observation::Recipe::none(),
                 estimation: crate::observation::Recipe::none(),
                 name: get(ctx, "name")?,
                 target: get(ctx, "target")?,
