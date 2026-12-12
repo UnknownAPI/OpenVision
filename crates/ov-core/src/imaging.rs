@@ -280,7 +280,7 @@ fn resample_area(
 
 /// The bytes of one pixel of `format` with every channel `fill` (alpha
 /// opaque), saturated to the format's range.
-fn fill_pixel(format: PixelFormat, fill: f64) -> Vec<u8> {
+pub(crate) fn fill_pixel(format: PixelFormat, fill: f64) -> Vec<u8> {
     match format {
         PixelFormat::Gray8 => vec![fill.round().clamp(0.0, 255.0) as u8],
         PixelFormat::Rgb8 => vec![fill.round().clamp(0.0, 255.0) as u8; 3],

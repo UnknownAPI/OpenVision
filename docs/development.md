@@ -85,6 +85,7 @@ files opt out with a crate-level `allow`).
 | serde_json | core (agent tool arguments, re-exported), engine, cli, mcp | workflow/test files, reports, agent tool JSON | MIT OR Apache-2.0 |
 | thiserror | core, expr, engine | error types | MIT OR Apache-2.0 |
 | image (png, jpeg, bmp, pnm) | std | decoding image files | MIT OR Apache-2.0 |
+| nalgebra 0.33 (no default features, `std`) | std, calib | dense linear algebra: decompositions, solvers, least squares (ADR 0062). 0.33 is the last line for Rust 1.85 | Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
 | ts-rs (optional `ts` feature) | core, expr, engine, session | generates TypeScript types | MIT |
 | tauri, tauri-build | desktop | application shell | Apache-2.0 OR MIT |
