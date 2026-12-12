@@ -650,6 +650,120 @@ across two linked views (row 32), and a desktop scenario of registered
 images in linked views (row 33). They are planned together with the M6.5
 desktop scenarios, which reuse the same linked views.
 
+## Milestone 7 — Calibration and Precision Metrology
+
+Specification: [specifications/m7-calibration-precision-metrology.md](specifications/m7-calibration-precision-metrology.md)
+(received 2026-12-12). Branch `claude/m7-baseline`, draft PR #8, from `main`
+at `c5ea3d0`. Increments M7-A to M7-M as in the specification. Decisions:
+[ADR 0062](adr/0062-matrices-and-statistics.md),
+[ADR 0063](adr/0063-spatial-mappings-and-calibrations.md). Statuses: done,
+partial, blocked, unverified, proposed deferral, approved deferral, not
+started. Synthetic accuracy, reprojection accuracy and independent physical
+accuracy are named apart in the evidence.
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | The central engine remains independent of OpenCV. | not started | |
+| 2 | Calibration and spatial contracts are backend-independent. | not started | |
+| 3 | Existing workflows remain compatible. | not started | |
+| 4 | Optional calibration capabilities preserve unavailable workflow information. | not started | |
+| 5 | Strongly typed matrix representations are available. | not started | |
+| 6 | Matrix operations required for calibration are implemented. | not started | |
+| 7 | Relevant stable numerical solvers and decompositions are available. | not started | |
+| 8 | Covariance and relevant statistical operations are implemented. | not started | |
+| 9 | Numerical degeneracy and non-finite inputs are handled explicitly. | not started | |
+| 10 | Relevant M6 deferrals assigned to M7 are addressed. | not started | |
+| 11 | Physical quantities retain dimensional semantics. | not started | |
+| 12 | Pixel coordinates remain distinct from physical coordinates. | not started | |
+| 13 | Explicit length and area unit conversion is supported. | not started | |
+| 14 | Calibrated coordinate frames are supported. | not started | |
+| 15 | Static calibration and runtime fixtures remain distinct. | not started | |
+| 16 | Similarity and affine mappings are supported. | not started | |
+| 17 | Projective mappings are supported. | not started | |
+| 18 | Nonlinear optical mappings have coherent contracts. | not started | |
+| 19 | Forward and inverse mapping validity is explicit. | not started | |
+| 20 | Geometry transformation semantics are documented and tested. | not started | |
+| 21 | Persistent calibration target resources are supported. | not started | |
+| 22 | User-defined point correspondences are supported. | not started | |
+| 23 | Checkerboard targets are supported. | not started | |
+| 24 | Checkerboard detection and subpixel refinement are verified. | not started | |
+| 25 | Symmetric circle-grid detection is verified. | not started | |
+| 26 | Asymmetric circle-grid detection is verified. | not started | |
+| 27 | Marker or ChArUco target support is verified. | not started | |
+| 28 | Calibration observations preserve feature identities and provenance. | not started | |
+| 29 | Observation exclusion and correction are explicit. | not started | |
+| 30 | Calibration target and observation persistence are verified. | not started | |
+| 31 | Scale calibration is implemented. | not started | |
+| 32 | Similarity calibration is implemented. | not started | |
+| 33 | Affine calibration is implemented. | not started | |
+| 34 | Projective planar calibration is implemented. | not started | |
+| 35 | Calibration degeneracy is detected. | not started | |
+| 36 | Camera intrinsic parameters have typed representations. | not started | |
+| 37 | Radial distortion modeling is implemented. | not started | |
+| 38 | Tangential distortion modeling is implemented. | not started | |
+| 39 | Camera intrinsic estimation is implemented. | not started | |
+| 40 | Camera extrinsic estimation is implemented. | not started | |
+| 41 | Appropriate alternative optical-model support or explicit extension contracts exist. | not started | |
+| 42 | Pose ambiguity and invalid solutions are handled. | not started | |
+| 43 | Per-view and per-feature residuals are available. | not started | |
+| 44 | Calibration coverage diagnostics are available. | not started | |
+| 45 | Independent calibration validation is supported. | not started | |
+| 46 | Image undistortion is implemented. | not started | |
+| 47 | Direct point undistortion is implemented. | not started | |
+| 48 | Explicit remapping resources are supported. | not started | |
+| 49 | Reusable remapping caches are bounded and compatible. | not started | |
+| 50 | Perspective rectification is implemented. | not started | |
+| 51 | Physical rectified image sampling is explicit. | not started | |
+| 52 | Polar transformations are implemented. | not started | |
+| 53 | Categorical raster interpolation preserves labels. | not started | |
+| 54 | Valid-pixel and out-of-domain behavior is explicit. | not started | |
+| 55 | Spatial mappings remain correct after image correction. | not started | |
+| 56 | Calibrated point transformation is verified. | not started | |
+| 57 | Physical distance measurements are implemented. | not started | |
+| 58 | Physical width and gap measurements are implemented. | not started | |
+| 59 | Physical circle and diameter measurements are implemented. | not started | |
+| 60 | Physical ellipse measurements are implemented. | not started | |
+| 61 | Physical line and angle measurements are implemented. | not started | |
+| 62 | Appropriate physical rectangle measurements are implemented. | not started | |
+| 63 | Physical blob and region area measurements are implemented. | not started | |
+| 64 | Cell-boundary area semantics are available without breaking ADR 0061. | not started | |
+| 65 | Nonuniform physical-area mappings are verified. | not started | |
+| 66 | Calibrated geometry integrates with dynamic fixtures. | not started | |
+| 67 | Classical and AI-derived features share calibrated spatial contracts. | not started | |
+| 68 | Invalid measurements cannot produce apparently valid physical results. | not started | |
+| 69 | Structured measurement-quality information is available. | not started | |
+| 70 | Measurement uncertainty is distinct from calibration residual. | not started | |
+| 71 | Explicit uncertainty components can be represented. | not started | |
+| 72 | Appropriate covariance or uncertainty propagation is implemented. | not started | |
+| 73 | Expanded uncertainty is represented with explicit coverage assumptions. | not started | |
+| 74 | Unknown uncertainty remains explicit. | not started | |
+| 75 | Relevant reference-comparison and repeatability operations exist. | not started | |
+| 76 | Explicit tolerance and conformance decision policies are implemented. | not started | |
+| 77 | Indeterminate conformance is distinct from invalid execution. | not started | |
+| 78 | Calibration validity-domain refusal is implemented and verified. | not started | |
+| 79 | Persistent versioned calibration resources are implemented. | not started | |
+| 80 | Calibration compatibility and integrity checks are implemented. | not started | |
+| 81 | Workflows reference exact calibration versions. | not started | |
+| 82 | Calibration resources can be reused after restarting the application. | not started | |
+| 83 | Desktop calibration authoring is functional. | not started | |
+| 84 | Actual calibration target detection is accessible through the desktop. | not started | |
+| 85 | Calibration residuals and coverage are visualized. | not started | |
+| 86 | Calibration Manager functionality is verified. | not started | |
+| 87 | Interactive calibrated measurement tools are functional. | not started | |
+| 88 | Professional physical measurement inspectors are functional. | not started | |
+| 89 | CLI calibration functionality is verified. | not started | |
+| 90 | MCP calibration engineering is verified through actual protocol tests. | not started | |
+| 91 | A public calibration-related extension contribution is demonstrated. | not started | |
+| 92 | Deterministic planar and intrinsic calibration examples are verified. | not started | |
+| 93 | A real calibration-target example is independently validated where suitable data exists. | not started | |
+| 94 | Physical precision inspection is demonstrated with accurately disclosed reference evidence. | not started | |
+| 95 | Hybrid calibrated AI and classical measurement is demonstrated. | not started | |
+| 96 | Calibration failure and uncertainty-aware conformance examples are verified. | not started | |
+| 97 | Numerical accuracy, limitations and representative benchmarks are documented. | not started | |
+| 98 | Existing and new required tests and desktop scenarios pass. | not started | |
+| 99 | Required final CI jobs pass on the actual final branch head. | not started | |
+| 100 | Roadmap, handoff, specifications, documentation, acceptance review and remote branch are current. | not started | |
+
 ## Later milestones
 
 Revised 2026-12-09; plans, not commitments. Outline:
@@ -662,7 +776,7 @@ Milestone numbers are product milestones; the increments inside one
 | 5 | (now specified above) Professional viewer and overlay tooling (overlay construction nodes; contours, masks, heatmaps; measurement annotations; conditional styling; layers with order, visibility, grouping, opacity; selection and hit testing; extension primitives and renderers; development, diagnostic and production categories; programmatic retrieval), debugging (breakpoints, stepping), basic dataset playback |
 | 6 | (now specified above) Comprehensive classical computer vision and industrial inspection tools: optional OpenCV integration and packaging, a machine-readable coverage inventory, generated nodes, image/matrix interoperability, segmentation, blobs, contours, features, registration, pattern matching with prepared models, calipers, fitting, find line/circle, code reading ([specifications/m6-classical-vision.md](specifications/m6-classical-vision.md)); OpenCV coverage is a permanent requirement (product-vision.md) |
 | 6.5 | Deep Learning and AI Inference (renamed 2026-12-10; started 2026-12-11, see [Milestone 6.5](#milestone-65--deep-learning-and-ai-inference)): typed tensors and arrays, model resources (version, checksum, compatibility, pre- and postprocessing), inference backends behind an extension contract — local CPU and GPU, industrial PCs, workstations, embedded accelerators, inference servers, remote and cloud backends where explicitly configured, extension backends; local and offline first-class, remote only with explicit network, data and credential permission; classification, (oriented) detection, semantic and instance segmentation, anomaly models, keypoints, pose, embeddings, OCR, custom models as ordinary nodes reusing the classical representations ([later-milestones.md](specifications/later-milestones.md#65--deep-learning-and-ai-inference)) |
-| 7 | Calibration and precision metrology |
+| 7 | (now specified above) Calibration and precision metrology |
 | 8 | Dataset management (import, acquisition, metadata, immutable versions, partitions, quality checks, formats), annotation (labels, boxes, rotated boxes, polygons, masks, keypoints, poses, measurement ground truth, OCR text, anomaly and ignore regions, extension types; review and approval; workflow-driven labelling, propagation) on M4 geometry and overlays, scientific validation and reports |
 | 8.5 | Model training in separate workers (open-source frameworks, Anomalib: PatchCore, PaDiM, EfficientAD, FastFlow …), anomaly detection, transfer learning, experiment tracking, evaluation, export, quantisation, approval, controlled retraining, drift detection, AI-assisted labelling, active learning |
 | 9 | Advanced benchmarking, robustness and parameter optimisation |
