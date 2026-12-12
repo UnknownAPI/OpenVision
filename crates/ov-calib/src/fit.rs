@@ -340,6 +340,34 @@ pub(crate) struct Common {
     pub target: String,
     /// The largest any view's target states; `None` if one states nothing.
     pub target_uncertainty: Option<Length>,
+    /// One line for every blurred view.
+    pub blurred: Vec<String>,
+}
+
+/// A view whose edges are smeared over more than this many pixels (one
+/// standard deviation) is named. The detectors stay unbiased for an even
+/// blur, but focus and movement seldom blur evenly.
+const BLUR: f64 = 3.0;
+
+/// The blur a sharpness stands for: the steepest step of an edge smeared by
+/// a normal distribution is contrast / (σ·√2π).
+fn blur(sharpness: f64) -> f64 {
+    1.0 / (sharpness * std::f64::consts::TAU.sqrt())
+}
+
+fn blurred(views: &[Observation]) -> Vec<String> {
+    views
+        .iter()
+        .filter(|v| v.detected && v.included)
+        .filter_map(|v| Some((v, blur(v.sharpness.filter(|s| *s > 0.0)?))))
+        .filter(|(_, b)| *b > BLUR)
+        .map(|(v, b)| {
+            format!(
+                "view `{}` is blurred by about {b:.1} px: check the focus and that nothing moved",
+                v.view
+            )
+        })
+        .collect()
 }
 
 pub(crate) fn common(views: &[Observation]) -> Result<Common, NodeError> {
@@ -379,6 +407,7 @@ pub(crate) fn common(views: &[Observation]) -> Result<Common, NodeError> {
                 .filter(|v| v.detected)
                 .map(|v| v.target_uncertainty.as_ref()),
         ),
+        blurred: blurred(views),
     })
 }
 

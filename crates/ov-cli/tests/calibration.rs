@@ -247,6 +247,95 @@ fn a_camera_is_calibrated_and_compared() {
         "--to",
         "flat.png",
     ]);
+
+    // The plane one view shows, then the top of a part 8 mm thick on it.
+    d.yes(&[
+        "detect",
+        "p.ovobservations.json",
+        "view_02.png",
+        "--target",
+        "board.ovtarget.json",
+    ]);
+    let fit = [
+        "fit",
+        "p.ovobservations.json",
+        "--method",
+        "calib.planar.estimate",
+    ];
+    d.yes(&[&fit[..], &["--to", "flat.ovcalib.json"]].concat());
+    let lens = "camera=c.ovcalib.json";
+    d.yes(&[&fit[..], &["--file", lens, "--to", "p.ovcalib.json"]].concat());
+    let up = |from: &str, to: &str, height: &str| {
+        d.ov(&[
+            "at-height",
+            from,
+            "--height",
+            height,
+            "--uncertainty",
+            "0.1 mm",
+            "--to",
+            to,
+        ])
+    };
+    let (code, v) = up("p.ovcalib.json", "top.ovcalib.json", "8 mm");
+    assert_eq!(
+        (code, v["reference"].as_str()),
+        (0, Some("plane+8mm@1")),
+        "{v:#}"
+    );
+    let ends = [[10.0, 8.0], [40.0, 8.0]].map(|p| above(&truth, 1, p, 8.0));
+    let length = |c: &str| {
+        let v = d.yes(&[
+            "measure",
+            c,
+            "--tool",
+            "distance",
+            "--extrapolate",
+            "--sigma",
+            "0.05",
+            &ends[0],
+            &ends[1],
+        ]);
+        (
+            v["value"].as_f64().unwrap(),
+            v["uncertainty"].as_f64().unwrap(),
+        )
+    };
+    let (table, top) = (length("p.ovcalib.json"), length("top.ovcalib.json"));
+    assert!(table.0 > 30.8, "{table:?}");
+    assert!((top.0 - 30.0).abs() < 0.03, "{top:?}");
+    assert!(
+        top.1 > table.1,
+        "the height is uncertain: {top:?} {table:?}"
+    );
+    for (from, height, why) in [
+        ("flat.ovcalib.json", "8 mm", "no-camera-model"),
+        ("c.ovcalib.json", "8 mm", "no-measurement-plane"),
+        ("p.ovcalib.json", "9 m", "plane-behind-camera"),
+        ("p.ovcalib.json", "8 px", "invalid-argument"),
+    ] {
+        let (code, v) = up(from, "no.ovcalib.json", height);
+        assert_eq!((code, v["error"]["code"].as_str()), (2, Some(why)), "{v:#}");
+    }
+}
+
+/// Where the truth's lens shows a position `height` above a scene's plane.
+fn above(truth: &Value, scene: usize, p: [f64; 2], height: f64) -> String {
+    let n = |v: &Value| v.as_f64().unwrap();
+    let s = &truth["scenes"][scene];
+    let r = |i: usize| n(&s["rotation"][i]);
+    assert!(r(8) > 0.0, "the plane's z axis leads away from the camera");
+    let q = [0, 1, 2].map(|i| {
+        r(3 * i) * p[0] + r(3 * i + 1) * p[1] - r(3 * i + 2) * height + n(&s["translation"][i])
+    });
+    let c: Vec<f64> = truth["camera"].as_array().unwrap().iter().map(n).collect();
+    let [x, y] = [q[0] / q[2], q[1] / q[2]];
+    let (k1, k2, p1, p2) = (c[4], c[5], c[6], c[7]);
+    let r2 = x * x + y * y;
+    let k = 1.0 + r2 * (k1 + r2 * k2);
+    let u = x * k + 2.0 * p1 * x * y + p2 * (r2 + 2.0 * x * x);
+    let v = y * k + p1 * (r2 + 2.0 * y * y) + 2.0 * p2 * x * y;
+    format!("{},{}", c[0] * u + c[2], c[1] * v + c[3])
 }
 
 #[test]

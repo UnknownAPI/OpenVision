@@ -754,6 +754,7 @@ fn finish(f: Finish<'_>) -> Result<Estimate, NodeError> {
         Some(fitted.condition),
     );
     let warn = &mut quality.warnings;
+    warn.extend(common.blurred.iter().cloned());
     if fitted.freedom == 0 {
         warn.push(
             "no more positions than the model needs: the residuals are zero whatever the truth"

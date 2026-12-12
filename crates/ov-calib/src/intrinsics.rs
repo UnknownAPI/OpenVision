@@ -697,6 +697,17 @@ fn warnings(
             100.0 * coverage.hull
         ));
     }
+    let (c, r) = (coverage.columns, coverage.rows);
+    let empty = [0, c - 1, (r - 1) * c, r * c - 1]
+        .iter()
+        .filter(|i| coverage.counts[**i] == 0)
+        .count();
+    if empty > 0 && camera.is_distorted() {
+        out.push(format!(
+            "{empty} of the image's four corners have no position: the lens distorts most there"
+        ));
+    }
+    out.extend(f.common.blurred.iter().cloned());
     // The same place twice adds no geometry.
     let alike = (0..views.len())
         .flat_map(|i| (0..i).map(move |j| (i, j)))
@@ -914,6 +925,27 @@ mod tests {
         let e = run(&v[..4], &with(CameraModel::Brown)).unwrap();
         let w = e.estimate.calibration.fit.warnings.join("; ");
         assert!(w.contains("4 views"), "{w}");
+        // A target always in the middle, and one view out of focus.
+        let mut v: Vec<_> = v
+            .iter()
+            .map(|o| Observation {
+                excluded_ids: (0..o.ids.len())
+                    .filter(|i| {
+                        let p = o.image_points.xy[*i];
+                        !((300.0..980.0).contains(&p[0]) && (200.0..760.0).contains(&p[1]))
+                    })
+                    .map(|i| o.ids[i])
+                    .collect(),
+                sharpness: Some(0.35),
+                ..o.clone()
+            })
+            .collect();
+        v[2].sharpness = Some(0.1);
+        let e = run(&v, &with(CameraModel::Brown)).unwrap();
+        let w = e.estimate.calibration.fit.warnings.join("; ");
+        assert!(w.contains("4 of the image's four corners"), "{w}");
+        assert!(w.contains("is blurred by about 4.0 px"), "{w}");
+        assert_eq!(w.matches("blurred").count(), 1, "{w}");
     }
 
     #[test]

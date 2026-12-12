@@ -232,6 +232,26 @@ pub enum CalibrationAction {
         #[arg(long)]
         json: bool,
     },
+    /// The calibration for a surface parallel to its plane: the target lay on
+    /// the table, the part is measured on its top. Needs a plane computed
+    /// with a camera.
+    AtHeight {
+        calibration: PathBuf,
+        /// How much nearer to the camera the surface is (`5 mm`); negative:
+        /// further away.
+        #[arg(long, allow_hyphen_values = true)]
+        height: String,
+        /// The standard uncertainty of the height (`0.05 mm`).
+        #[arg(long)]
+        uncertainty: String,
+        /// The file to write (`*.ovcalib.json`).
+        #[arg(long)]
+        to: PathBuf,
+        #[arg(long)]
+        overwrite: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Write simulated pictures of a target (and of a flat part) with their
     /// truth, to try a calibration without a camera. They say nothing about
     /// a real one.
@@ -310,6 +330,7 @@ impl CalibrationAction {
             | Self::Correct { json, .. }
             | Self::Compare { json, .. }
             | Self::Status { json, .. }
+            | Self::AtHeight { json, .. }
             | Self::Simulate { json, .. }
             | Self::Workflow { json, .. } => *json,
         }
@@ -342,6 +363,24 @@ fn mode(overwrite: bool) -> Overwrite {
 /// project start at its file.
 fn here(path: &Path) -> Result<PathBuf, Failure> {
     std::path::absolute(path).map_err(|e| Failure::new("unreadable-file", e.to_string()))
+}
+
+/// `5 mm`.
+fn length(text: &str) -> Result<ov_calib::record::Length, Failure> {
+    let bad = || {
+        Failure::new(
+            "invalid-argument",
+            format!("`{text}` is no length like `5 mm`"),
+        )
+    };
+    let text = text.trim();
+    let at = text
+        .find(|c: char| c.is_ascii_alphabetic() || c == 'µ')
+        .ok_or_else(bad)?;
+    let (value, unit) = text.split_at(at);
+    let l = ov_calib::record::Length::new(value.trim().parse().map_err(|_| bad())?, unit);
+    l.metres().map_err(|_| bad())?;
+    Ok(l)
 }
 
 fn positions(texts: &[String]) -> Result<Vec<[f64; 2]>, Failure> {
@@ -948,6 +987,31 @@ fn carry_out(registry: Registry, action: CalibrationAction) -> Outcome {
                 print_json("openvision.calibration-status", &Marked { saved, status })?;
             } else {
                 println!("{} is {status}", saved.reference);
+            }
+            yes(true)
+        }
+        CalibrationAction::AtHeight {
+            calibration,
+            height,
+            uncertainty,
+            to,
+            overwrite,
+            json,
+        } => {
+            let c = read_calibration(&registry, &calibration)?
+                .at_height(&length(&height)?, &length(&uncertainty)?)
+                .map_err(|e| refused(e.code, e.message))?;
+            let saved = save_calibration(&registry, &c, &to, mode(overwrite))?;
+            if json {
+                print_json(
+                    "openvision.calibration-height",
+                    &Marked {
+                        saved,
+                        status: c.status.id().to_owned(),
+                    },
+                )?;
+            } else {
+                println!("{} written to {}", saved.reference, to.display());
             }
             yes(true)
         }
