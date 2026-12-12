@@ -19,6 +19,7 @@ use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId}
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
 use crate::overlay::{Overlay, OverlayDefinition, OverlayResolver, Placement};
 use crate::persistence::ResourceFormatDefinition;
+use crate::structs::StructureDefaults;
 use crate::types::{
     Capability, MAX_TYPE_DEPTH, ScalarRepr, Type, TypeCapabilities, TypeDefinition, TypeKind,
     UnitDefinition,
@@ -601,9 +602,19 @@ pub struct Registry {
     capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
     resource_formats: BTreeMap<TypeId, ResourceFormatDefinition>,
     backends: BTreeMap<String, crate::inference::RegisteredBackend>,
+    /// Computed when first asked for, and again after another extension.
+    structures: std::sync::OnceLock<StructureDefaults>,
 }
 
 impl Registry {
+    /// How structures are built from some of their fields, for nodes
+    /// ([`crate::ExecContext::structure`]).
+    pub fn structure_defaults(&self) -> StructureDefaults {
+        self.structures
+            .get_or_init(|| StructureDefaults::of(self))
+            .clone()
+    }
+
     /// The inference backends of every loaded extension, as a run hands
     /// them to nodes (ADR 0047).
     pub fn inference_backends(&self) -> crate::inference::InferenceBackends {
@@ -645,6 +656,7 @@ impl Registry {
             }
         }
 
+        self.structures = std::sync::OnceLock::new();
         let mut registrar = Registrar::default();
         extension.register(&mut registrar)?;
 

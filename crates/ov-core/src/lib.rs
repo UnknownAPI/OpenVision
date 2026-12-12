@@ -92,7 +92,9 @@ pub use render::{Rendered, render_overlays};
 pub use resources::Resources;
 /// The JSON library of agent tools, so extensions need no dependency of their own.
 pub use serde_json;
-pub use structs::{STRUCT_VALUE_PORT, struct_fields_node_id, struct_make_node_id};
+pub use structs::{
+    STRUCT_VALUE_PORT, StructureDefaults, struct_fields_node_id, struct_make_node_id,
+};
 pub use tensor::{
     DeviceTensor, Element, ElementType, FeatureMap, HISTOGRAM_BINS, HostData, HostSlice,
     MAX_FEATURE_MAP_SIDE, MAX_WINDOW, Quantization, Storage, Tensor, TensorError, TensorHistogram,
