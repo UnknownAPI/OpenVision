@@ -172,6 +172,13 @@ Waiting for the owner:
   remote compute, no model weights beyond the two MobileSAM files without
   asking, no local automation of the desktop application.
 
+What comes after (texts of the owner of 2026-12-13, nothing of it begun): M9
+needs its full specification first and takes in the foundations listed in
+[later-milestones.md](specifications/later-milestones.md#9--advanced-benchmarking-robustness-and-parameter-optimisation);
+M9.25 has two, the [UI/UX specification](specifications/m9.25-ui-ux-product-experience.md)
+and its [supplement](specifications/m9.25-integrated-engineering-experience.md).
+Rules for the interface that hold already: [ux/README.md](ux/README.md).
+
 What M8.5 added, and where to read on:
 
 - **Contracts** `ov_core::training` (SDK 0.14): training backends, sample
