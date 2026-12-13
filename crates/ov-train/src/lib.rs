@@ -11,7 +11,9 @@ pub mod experiment;
 pub mod models;
 pub mod prepare;
 pub mod remote;
+mod report;
 mod selectors;
+pub mod service;
 pub mod transfer;
 pub mod worker;
 

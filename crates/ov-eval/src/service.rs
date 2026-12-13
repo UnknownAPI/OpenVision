@@ -192,10 +192,12 @@ pub struct WrittenReport {
 
 /// The table: name, variant, fields, answer, an example and what it does.
 /// Everything that lists operations is made from it.
+#[macro_export]
+#[doc(hidden)]
 macro_rules! operations {
-    ($($(#[$meta:meta])* $name:ident $variant:ident $body:tt -> $answer:ty, $example:literal, $about:literal;)*) => {
+    (in $folder:tt; $($(#[$meta:meta])* $name:ident $variant:ident $body:tt -> $answer:ty, $example:literal, $about:literal;)*) => {
         /// What can be asked of a dataset.
-        #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "data/"))]
+        #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = $folder))]
         #[derive(Clone, Debug, Serialize, Deserialize)]
         #[serde(tag = "op", rename_all = "snake_case")]
         #[allow(clippy::large_enum_variant)]
@@ -204,7 +206,7 @@ macro_rules! operations {
         /// The answer of each operation, by its name.
         #[cfg(feature = "ts")]
         #[derive(ts_rs::TS)]
-        #[ts(export, export_to = "data/")]
+        #[ts(export, export_to = $folder)]
         #[allow(dead_code)]
         pub struct Answers { $(pub $name: $answer,)* }
 
@@ -216,7 +218,7 @@ macro_rules! operations {
         }
 
         /// Every operation: its name, what it does and an example.
-        pub const OPERATIONS: &[Operation] = &[$(Operation {
+        pub const OPERATIONS: &[$crate::service::Operation] = &[$($crate::service::Operation {
             name: stringify!($name), about: $about, example: $example,
         },)*];
 
@@ -237,6 +239,7 @@ pub struct Operation {
 }
 
 operations! {
+    in "data/";
     create Create {
         name: String,
         #[serde(default)]
@@ -617,7 +620,21 @@ impl Desk {
         folder.canonicalize().unwrap_or(folder)
     }
 
-    fn opened(&self, path: &Path) -> Result<Dataset> {
+    /// Whether this program may read a file that a dataset names.
+    pub fn allows(&self, file: &Path) -> bool {
+        let place = file.canonicalize().unwrap_or_default();
+        self.roots.is_empty() || self.roots.iter().any(|r| place.starts_with(r))
+    }
+
+    /// What runs may use.
+    pub fn host(&self) -> &RunHost {
+        &self.host
+    }
+
+    /// The dataset for work that takes long: opened on its own, so that
+    /// nobody waits for it. What it changes is on disk, and
+    /// [`Self::dataset`] sees it there.
+    pub fn separate(&self, path: &Path) -> Result<Dataset> {
         let dataset = Dataset::open(path, self.registry.clone())?;
         dataset.draft().reader().confine(&self.roots);
         Ok(dataset)
@@ -639,7 +656,7 @@ impl Desk {
             open.get(&Self::key(path)).cloned()
         };
         let Some(shared) = found else {
-            return Ok(self.keep(self.opened(path)?));
+            return Ok(self.keep(self.separate(path)?));
         };
         let outdated = read(&shared).outdated()?;
         if outdated {
@@ -745,8 +762,7 @@ impl Desk {
         use crate::definition::Predictions;
         let (Predictions::Workflow { path, .. } | Predictions::File { path }) =
             &study.record().definition.predictions;
-        let place = dataset.root().join(path).canonicalize().unwrap_or_default();
-        if self.roots.is_empty() || self.roots.iter().any(|r| place.starts_with(r)) {
+        if self.allows(&dataset.root().join(path)) {
             return Ok(());
         }
         error(
@@ -981,7 +997,7 @@ impl Desk {
                 to_json::<answers::study>(&view(&Study::open(&read(&shared), &study)?)?)
             }
             Request::CreateStudy { definition, run } => {
-                let dataset = self.opened(path)?;
+                let dataset = self.separate(path)?;
                 let here = Path::new(".");
                 let mut study = Study::create(&dataset, definition, here, &self.host, by, watch)?;
                 if run {
@@ -990,7 +1006,7 @@ impl Desk {
                 to_json::<answers::create_study>(&view(&study)?)
             }
             Request::RunStudy { study } => {
-                let dataset = self.opened(path)?;
+                let dataset = self.separate(path)?;
                 let mut study = Study::open(&dataset, &study)?;
                 self.may_read(&dataset, &study)?;
                 study.run(&dataset, &self.host, watch)?;
