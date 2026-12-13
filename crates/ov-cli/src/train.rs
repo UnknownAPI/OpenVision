@@ -255,7 +255,7 @@ pub enum TrainAction {
         /// A selector (`ov train do . '{"op":"selectors"}'` lists them):
         /// `openvision.margin` [default: at random].
         #[arg(long)]
-        by: Option<String>,
+        selector: Option<String>,
         /// The model that is asked: `m0001`.
         #[arg(long)]
         model: Option<String>,
@@ -545,7 +545,7 @@ impl TrainAction {
             Self::Select {
                 dataset,
                 budget,
-                by,
+                selector,
                 model,
                 second,
                 spread,
@@ -556,7 +556,7 @@ impl TrainAction {
             } => {
                 let asked = |id: Option<String>| id.map(|m| json!({"from": "model", "model": m}));
                 let fields = json!({
-                    "budget": budget, "by": by, "asked": asked(model), "second": asked(second),
+                    "budget": budget, "by": selector, "asked": asked(model), "second": asked(second),
                     "spread": spread, "query": query(condition.as_deref())?, "seed": seed,
                 });
                 let more = options.as_deref().map(given).transpose()?;

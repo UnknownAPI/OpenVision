@@ -2379,3 +2379,15 @@ fn bench(
     }
     Ok(ExitCode::SUCCESS)
 }
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory as _;
+
+    /// An argument that is there twice, or a default that cannot be read,
+    /// shows only when the command is used; here for all of them.
+    #[test]
+    fn every_command_can_be_parsed() {
+        super::Cli::command().debug_assert();
+    }
+}
