@@ -175,7 +175,7 @@ async function main() {
   check(tasks.includes('classification') && !tasks.includes('detection'), 'only the tasks this version has labels for can be chosen');
   await choose('train-task', 'classification');
   await choose('train-architecture', 'example.linear');
-  await has('train-form', 'example.linear');
+  await has('train-form', 'One weight per pixel and class');
   check((await text('train-kept')).includes('never sent to a training: test'), 'the locked part is said to stay out');
   await put('train-name', 'Sides');
   await put('parameter-epochs', '60');

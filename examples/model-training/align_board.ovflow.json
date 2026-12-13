@@ -1,0 +1,329 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "The board the right way up",
+  "description": "Finds the board by its pattern and puts it into its own frame, so that every board is seen alike, whichever way up it was photographed.",
+  "inputs": {
+    "image_path": {
+      "type": "core.string",
+      "description": "The picture.",
+      "default": "../real-world-showcase/cache/visa/extracted/pcb1/Data/Images/Normal/0000.JPG"
+    },
+    "pattern_path": {
+      "type": "core.string",
+      "description": "The board pattern of the showcase.",
+      "default": "../real-world-showcase/cache/patterns/pcb1_board.ovpattern.json"
+    }
+  },
+  "outputs": {
+    "board": {
+      "type": "core.image",
+      "description": "The board in its own frame.",
+      "source": {
+        "node": "board",
+        "port": "aligned"
+      }
+    },
+    "found": {
+      "type": "core.bool",
+      "description": "",
+      "source": {
+        "node": "locate",
+        "port": "found"
+      }
+    }
+  },
+  "subgraphs": {
+    "align_board": {
+      "name": "Align board",
+      "description": "Resamples an image into the board frame through the inverse of the board's pose: every board looks the same way up.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": "Board → image."
+        }
+      },
+      "outputs": {
+        "aligned": {
+          "type": "core.image",
+          "description": "The board in its own frame.",
+          "source": {
+            "node": "warp",
+            "port": "image"
+          }
+        }
+      },
+      "nodes": {
+        "affine": {
+          "type": "std.affine2d.from_transform",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "connection": {
+                "node": "inverse",
+                "port": "inverse"
+              }
+            }
+          }
+        },
+        "inverse": {
+          "type": "std.transform.invert",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "input": "pose"
+            }
+          }
+        },
+        "warp": {
+          "type": "opencv.imgproc.warp_affine",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "transform": {
+              "connection": {
+                "node": "affine",
+                "port": "affine"
+              }
+            },
+            "width": {
+              "const": 1000
+            },
+            "height": {
+              "const": 640
+            },
+            "origin_x": {
+              "const": -500
+            },
+            "origin_y": {
+              "const": -380
+            },
+            "pixel_size": {
+              "const": 1
+            },
+            "interpolation": {
+              "const": "linear"
+            }
+          }
+        }
+      }
+    },
+    "locate_board": {
+      "name": "Locate board",
+      "description": "Finds the board pattern at half resolution over ±180°; a pose only for one clear match.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "Gray image."
+        },
+        "min_score": {
+          "type": "core.float",
+          "description": ""
+        },
+        "model": {
+          "type": "std.pattern_model",
+          "description": "The board pattern."
+        }
+      },
+      "outputs": {
+        "best": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.pattern_match"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "best"
+          }
+        },
+        "found": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "found"
+          }
+        },
+        "outcome": {
+          "type": "std.match_outcome",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "outcome"
+          }
+        },
+        "pose": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.transform2d"
+            ]
+          },
+          "description": "Board frame → image frame.",
+          "source": {
+            "node": "find",
+            "port": "pose"
+          }
+        }
+      },
+      "nodes": {
+        "find": {
+          "type": "std.pattern.find_shape",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "small",
+                "port": "image"
+              }
+            },
+            "model": {
+              "input": "model"
+            },
+            "min_angle": {
+              "const": -180
+            },
+            "max_angle": {
+              "const": 180
+            },
+            "min_score": {
+              "input": "min_score"
+            },
+            "max_features": {
+              "const": 256
+            }
+          }
+        },
+        "small": {
+          "type": "std.image.resize",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "width": {
+              "const": 702
+            },
+            "height": {
+              "const": 535
+            },
+            "interpolation": {
+              "const": "area"
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "board": {
+      "call": "align_board",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        },
+        "pose": {
+          "connection": {
+            "node": "pose",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "load",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "load": {
+      "type": "std.image.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "image_path"
+        }
+      }
+    },
+    "locate": {
+      "call": "locate_board",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "pattern",
+            "port": "model"
+          }
+        },
+        "min_score": {
+          "const": 0.3
+        }
+      }
+    },
+    "pattern": {
+      "type": "std.pattern.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "pattern_path"
+        }
+      }
+    },
+    "pose": {
+      "type": "std.optional.require",
+      "type_version": 1,
+      "inputs": {
+        "optional": {
+          "connection": {
+            "node": "locate",
+            "port": "pose"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.imgproc.warp_affine"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.affine2d.from_transform",
+        "std.image.load",
+        "std.image.resize",
+        "std.image.to_grayscale",
+        "std.optional.require",
+        "std.pattern.find_shape",
+        "std.pattern.load",
+        "std.transform.invert"
+      ]
+    }
+  }
+}

@@ -176,6 +176,55 @@ fn run_produces_published_outputs_and_node_timings() {
 }
 
 #[test]
+fn a_published_image_is_saved_as_a_new_file() {
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("ov-cli-save");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let source = example(WORKFLOW).with_file_name("sample.ppm");
+    std::fs::copy(source, folder.join("sample.ppm")).unwrap();
+    let workflow = folder.join("gray.ovflow.json");
+    std::fs::write(
+        &workflow,
+        serde_json::json!({
+            "format": "openvision.workflow", "format_version": 5, "name": "Gray",
+            "outputs": {
+                "gray": {"type": "core.image", "source": {"node": "gray", "port": "image"}},
+            },
+            "nodes": {
+                "load": {"type": "std.image.load", "type_version": 1,
+                         "inputs": {"path": {"const": "sample.ppm"}}},
+                "gray": {"type": "std.image.to_grayscale", "type_version": 1,
+                         "inputs": {"image": {"connection": {"node": "load", "port": "image"}}}},
+            },
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let to = folder.join("gray.png");
+    let save = |what: &str| {
+        let assignment = format!("{what}={}", to.display());
+        let output = ov(&[
+            "run",
+            workflow.to_str().unwrap(),
+            "--save",
+            &assignment,
+            "--json",
+        ]);
+        (output.status.code(), stdout_json(&output))
+    };
+    let (code, report) = save("gray");
+    assert_eq!(code, Some(0), "{report}");
+    assert_eq!(&std::fs::read(&to).unwrap()[1..4], b"PNG");
+    // Nothing is replaced, and only what is published can be saved.
+    let (code, refusal) = save("gray");
+    assert_eq!(code, Some(2));
+    assert_eq!(refusal["error"]["code"], "resource-exists");
+    let (code, refusal) = save("grey");
+    assert_eq!(code, Some(2));
+    assert_eq!(refusal["error"]["code"], "unknown-output");
+}
+
+#[test]
 fn a_rejected_part_is_a_successful_run_with_pass_false() {
     let workflow = example(WORKFLOW);
     let output = ov(&[

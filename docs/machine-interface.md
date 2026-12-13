@@ -66,6 +66,7 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov validate <workflow> --json` | `openvision.validation` |
 | `ov patch <workflow> <patch> --json` | `openvision.patch-result` |
 | `ov run <workflow> --json` | `openvision.run` |
+| `ov run <workflow> --save <output>=<file.png> --json` | the same; a published image (`not-an-image`, `unknown-output` otherwise) is written as a new file (`resource-exists`) |
 | `ov run <workflow> --events --json` | `openvision.trace` ([tracing.md](tracing.md#identity-events)) |
 | `ov test <suite> --json` | `openvision.test-report` |
 | `ov bench <workflow> --json` | `openvision.benchmark` |

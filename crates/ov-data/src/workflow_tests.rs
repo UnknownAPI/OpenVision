@@ -561,3 +561,56 @@ fn a_thumbnail_is_small_and_kept() {
     std::fs::remove_file(draft.reader().image_file(&image).unwrap()).unwrap();
     assert_eq!(draft.reader().thumbnail(&image, 64).unwrap(), bytes);
 }
+
+#[test]
+fn a_changed_image_reaches_a_workflow_that_reads_files() {
+    let root = folder("changed-file");
+    let mut d = create(&root);
+    let ids = add_pictures(&mut d, &[&[(10, 20, 30)], &[(10, 20, 30), (70, 20, 30)]]);
+    let source = workflow(json!({
+        "format": "openvision.workflow", "format_version": 5, "name": "From a file",
+        "inputs": {"file": {"type": "core.string"}},
+        "outputs": {
+            "image": {"type": "core.image", "source": {"node": "load", "port": "image"}},
+        },
+        "nodes": {"load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"input": "file"}}}},
+    }));
+    let setup = serde_json::from_value(json!({"inputs": {"file": {"from": "image"}}})).unwrap();
+    let w = prepared(&d, &source, setup);
+    let state = d.draft();
+    let seen = unwatched(|watch| {
+        w.each_varied(
+            state.reader(),
+            &ids,
+            watch,
+            |id| state.get(id),
+            |_, image| {
+                let dark: Vec<u8> = image.data().iter().map(|v| v / 2).collect();
+                Ok(
+                    ov_core::Image::from_vec(image.width(), image.height(), image.format(), dark)
+                        .unwrap(),
+                )
+            },
+            |_, run| {
+                let (_, run) = run.unwrap();
+                let ov_core::Value::Image(image) =
+                    run.output(&InterfaceId::new("image").unwrap()).unwrap()
+                else {
+                    panic!("no image");
+                };
+                image.data().iter().copied().max().unwrap()
+            },
+        )
+    })
+    .unwrap();
+    assert_eq!(seen, [100, 100], "half as bright");
+    let mine = format!("openvision-{}-", std::process::id());
+    let left = std::fs::read_dir(std::env::temp_dir())
+        .unwrap()
+        .filter(|f| {
+            let name = f.as_ref().unwrap().file_name();
+            name.to_string_lossy().starts_with(&mine)
+        })
+        .count();
+    assert_eq!(left, 0, "files for one run are removed after it");
+}

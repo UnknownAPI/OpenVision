@@ -378,6 +378,43 @@ jobs:
           cargo run -p ov-cli --features onnx -- test examples/extension-decoder/decide_by_margin.ovtest.json
           cargo run -p ov-cli --features onnx -- test examples/calibration/defect_area.ovtest.json
 
+  # The PyTorch worker (ADR 0070): installed as a person would install it,
+  # from its lock file and for the processor. Its own tests, then every task
+  # from drawn pictures over training, export and proof to a study. The cases
+  # that begin with published weights say that they were skipped: nothing is
+  # fetched for them here.
+  training:
+    name: Training (PyTorch worker, processor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cached ONNX Runtime archive
+        uses: actions/cache/restore@v4
+        with:
+          path: native/onnxruntime/dist/archives
+          key: onnxruntime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/onnxruntime/manifest.json') }}
+      - name: Fetch and verify the pinned ONNX Runtime
+        run: bash native/onnxruntime/fetch.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: training
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.22"
+      - name: Install the worker from its lock file
+        run: |
+          cargo run -p ov-cli --features onnx -- train setup openvision.torch
+          cargo run -p ov-cli --features onnx -- train setup openvision.torch --yes
+      - name: Tests of the worker
+        working-directory: training/torch
+        run: .venv/bin/python -m unittest discover -s tests
+      - name: Every task from pictures to a study
+        run: |
+          . native/onnxruntime/env.sh
+          OV_REQUIRE_TRAINING=1 cargo test -p ov-cli --features onnx --test training -- --test-threads 2 --nocapture
+
   # The ONNX desktop scenarios (`pnpm e2e:onnx`, ADR 0057, ADR 0058): the
   # Model Manager imports, configures, saves and tests a model; the saved
   # workflow reopens at its exact version; replacement and undo; the

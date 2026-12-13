@@ -28,3 +28,8 @@ ov-std.workspace = true
 
 [lints]
 workspace = true
+
+# The test starts itself again as a worker.
+[[test]]
+name = "worker"
+harness = false

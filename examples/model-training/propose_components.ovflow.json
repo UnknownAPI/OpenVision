@@ -1,0 +1,775 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Where the components should be",
+  "description": "Finds the board by its pattern and says where its components are if it is a good one. It does not look whether they are there: an aid for annotating good boards, whose answers are proposals.",
+  "inputs": {
+    "image": {
+      "type": "core.image",
+      "description": "The picture."
+    },
+    "pattern_path": {
+      "type": "core.string",
+      "description": "The board pattern of the showcase.",
+      "default": "../real-world-showcase/cache/patterns/pcb1_board.ovpattern.json"
+    }
+  },
+  "outputs": {
+    "crystal": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "ai.turned_detection"
+        ]
+      },
+      "description": "Expected, not seen; the score is that of the board.",
+      "source": {
+        "node": "components",
+        "port": "crystal"
+      }
+    },
+    "pin": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "ai.turned_detection"
+        ]
+      },
+      "description": "Expected, not seen; the score is that of the board.",
+      "source": {
+        "node": "components",
+        "port": "pin"
+      }
+    },
+    "transducer": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "ai.turned_detection"
+        ]
+      },
+      "description": "Expected, not seen; the score is that of the board.",
+      "source": {
+        "node": "components",
+        "port": "transducer"
+      }
+    }
+  },
+  "variables": {
+    "crystal": {
+      "name": "crystal",
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.rotated_rectangle"
+        ]
+      },
+      "scope": "configuration",
+      "value": [
+        {
+          "center": {
+            "x": -2,
+            "y": 153,
+            "frame": "board"
+          },
+          "width": 222,
+          "height": 92,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        }
+      ],
+      "description": "In the frame of the board."
+    },
+    "pin": {
+      "name": "pin",
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.rotated_rectangle"
+        ]
+      },
+      "scope": "configuration",
+      "value": [
+        {
+          "center": {
+            "x": -80,
+            "y": -286,
+            "frame": "board"
+          },
+          "width": 28,
+          "height": 138,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        },
+        {
+          "center": {
+            "x": -30,
+            "y": -286,
+            "frame": "board"
+          },
+          "width": 28,
+          "height": 138,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        },
+        {
+          "center": {
+            "x": 23,
+            "y": -286,
+            "frame": "board"
+          },
+          "width": 28,
+          "height": 138,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        },
+        {
+          "center": {
+            "x": 77,
+            "y": -286,
+            "frame": "board"
+          },
+          "width": 28,
+          "height": 138,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        }
+      ],
+      "description": "In the frame of the board."
+    },
+    "transducer": {
+      "name": "transducer",
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.rotated_rectangle"
+        ]
+      },
+      "scope": "configuration",
+      "value": [
+        {
+          "center": {
+            "x": -272,
+            "y": 24,
+            "frame": "board"
+          },
+          "width": 352,
+          "height": 392,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        },
+        {
+          "center": {
+            "x": 276,
+            "y": 25,
+            "frame": "board"
+          },
+          "width": 354,
+          "height": 390,
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          }
+        }
+      ],
+      "description": "In the frame of the board."
+    }
+  },
+  "subgraphs": {
+    "locate_board": {
+      "name": "Locate board",
+      "description": "Finds the board pattern at half resolution over ±180°; a pose only for one clear match.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "Gray image."
+        },
+        "min_score": {
+          "type": "core.float",
+          "description": ""
+        },
+        "model": {
+          "type": "std.pattern_model",
+          "description": "The board pattern."
+        }
+      },
+      "outputs": {
+        "best": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.pattern_match"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "best"
+          }
+        },
+        "found": {
+          "type": "core.bool",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "found"
+          }
+        },
+        "outcome": {
+          "type": "std.match_outcome",
+          "description": "",
+          "source": {
+            "node": "find",
+            "port": "outcome"
+          }
+        },
+        "pose": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.transform2d"
+            ]
+          },
+          "description": "Board frame → image frame.",
+          "source": {
+            "node": "find",
+            "port": "pose"
+          }
+        }
+      },
+      "nodes": {
+        "find": {
+          "type": "std.pattern.find_shape",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "small",
+                "port": "image"
+              }
+            },
+            "model": {
+              "input": "model"
+            },
+            "min_angle": {
+              "const": -180
+            },
+            "max_angle": {
+              "const": 180
+            },
+            "min_score": {
+              "input": "min_score"
+            },
+            "max_features": {
+              "const": 256
+            }
+          }
+        },
+        "small": {
+          "type": "std.image.resize",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "input": "image"
+            },
+            "width": {
+              "const": 702
+            },
+            "height": {
+              "const": 535
+            },
+            "interpolation": {
+              "const": "area"
+            }
+          }
+        }
+      }
+    },
+    "nothing": {
+      "name": "Not found",
+      "description": "No board, no proposals.",
+      "inputs": {
+        "crystal": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.rotated_rectangle"
+            ]
+          },
+          "description": ""
+        },
+        "pin": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.rotated_rectangle"
+            ]
+          },
+          "description": ""
+        },
+        "transducer": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.rotated_rectangle"
+            ]
+          },
+          "description": ""
+        }
+      },
+      "outputs": {
+        "crystal": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "ai.turned_detection"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "no_crystal",
+            "port": "result"
+          }
+        },
+        "pin": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "ai.turned_detection"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "no_pin",
+            "port": "result"
+          }
+        },
+        "transducer": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "ai.turned_detection"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "no_transducer",
+            "port": "result"
+          }
+        }
+      },
+      "nodes": {
+        "no_crystal": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "[]"
+            }
+          },
+          "type_args": {
+            "t": {
+              "type": "core.list",
+              "args": [
+                "ai.turned_detection"
+              ]
+            }
+          }
+        },
+        "no_pin": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "[]"
+            }
+          },
+          "type_args": {
+            "t": {
+              "type": "core.list",
+              "args": [
+                "ai.turned_detection"
+              ]
+            }
+          }
+        },
+        "no_transducer": {
+          "type": "std.value.identity",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "expression": "[]"
+            }
+          },
+          "type_args": {
+            "t": {
+              "type": "core.list",
+              "args": [
+                "ai.turned_detection"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "place": {
+      "name": "Place",
+      "description": "From the board into the picture.",
+      "inputs": {
+        "label": {
+          "type": "core.string",
+          "description": ""
+        },
+        "pose": {
+          "type": "std.transform2d",
+          "description": ""
+        },
+        "rectangle": {
+          "type": "std.rotated_rectangle",
+          "description": ""
+        },
+        "score": {
+          "type": "core.float",
+          "description": ""
+        }
+      },
+      "outputs": {
+        "component": {
+          "type": "ai.turned_detection",
+          "description": "",
+          "source": {
+            "node": "said",
+            "port": "value"
+          }
+        }
+      },
+      "nodes": {
+        "placed": {
+          "type": "std.transform.apply_rotated_rectangle",
+          "type_version": 1,
+          "inputs": {
+            "transform": {
+              "input": "pose"
+            },
+            "rectangle": {
+              "input": "rectangle"
+            }
+          }
+        },
+        "said": {
+          "type": "ai.turned_detection.make",
+          "type_version": 1,
+          "inputs": {
+            "index": {
+              "const": 0
+            },
+            "class_id": {
+              "const": 0
+            },
+            "label": {
+              "input": "label"
+            },
+            "score": {
+              "input": "score"
+            },
+            "rectangle": {
+              "connection": {
+                "node": "placed",
+                "port": "rectangle"
+              }
+            }
+          }
+        }
+      }
+    },
+    "place_all": {
+      "name": "Place all",
+      "description": "The board was found.",
+      "inputs": {
+        "best": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.pattern_match"
+            ]
+          },
+          "description": ""
+        },
+        "crystal": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.rotated_rectangle"
+            ]
+          },
+          "description": ""
+        },
+        "pin": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.rotated_rectangle"
+            ]
+          },
+          "description": ""
+        },
+        "transducer": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "std.rotated_rectangle"
+            ]
+          },
+          "description": ""
+        }
+      },
+      "outputs": {
+        "crystal": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "ai.turned_detection"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "place_crystal",
+            "port": "component"
+          }
+        },
+        "pin": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "ai.turned_detection"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "place_pin",
+            "port": "component"
+          }
+        },
+        "transducer": {
+          "type": {
+            "type": "core.list",
+            "args": [
+              "ai.turned_detection"
+            ]
+          },
+          "description": "",
+          "source": {
+            "node": "place_transducer",
+            "port": "component"
+          }
+        }
+      },
+      "nodes": {
+        "board": {
+          "type": "std.optional.require",
+          "type_version": 1,
+          "inputs": {
+            "optional": {
+              "input": "best"
+            }
+          }
+        },
+        "match": {
+          "type": "std.pattern_match.fields",
+          "type_version": 1,
+          "inputs": {
+            "value": {
+              "connection": {
+                "node": "board",
+                "port": "value"
+              }
+            }
+          }
+        },
+        "place_crystal": {
+          "for_each": {
+            "body": "place",
+            "item": "rectangle",
+            "max_iterations": 8
+          },
+          "inputs": {
+            "items": {
+              "input": "crystal"
+            },
+            "pose": {
+              "connection": {
+                "node": "match",
+                "port": "pose"
+              }
+            },
+            "label": {
+              "const": "crystal"
+            },
+            "score": {
+              "connection": {
+                "node": "match",
+                "port": "score"
+              }
+            }
+          }
+        },
+        "place_pin": {
+          "for_each": {
+            "body": "place",
+            "item": "rectangle",
+            "max_iterations": 8
+          },
+          "inputs": {
+            "items": {
+              "input": "pin"
+            },
+            "pose": {
+              "connection": {
+                "node": "match",
+                "port": "pose"
+              }
+            },
+            "label": {
+              "const": "pin"
+            },
+            "score": {
+              "connection": {
+                "node": "match",
+                "port": "score"
+              }
+            }
+          }
+        },
+        "place_transducer": {
+          "for_each": {
+            "body": "place",
+            "item": "rectangle",
+            "max_iterations": 8
+          },
+          "inputs": {
+            "items": {
+              "input": "transducer"
+            },
+            "pose": {
+              "connection": {
+                "node": "match",
+                "port": "pose"
+              }
+            },
+            "label": {
+              "const": "transducer"
+            },
+            "score": {
+              "connection": {
+                "node": "match",
+                "port": "score"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "components": {
+      "if": {
+        "then": "place_all",
+        "else": "nothing"
+      },
+      "inputs": {
+        "condition": {
+          "connection": {
+            "node": "locate",
+            "port": "found"
+          }
+        },
+        "best": {
+          "connection": {
+            "node": "locate",
+            "port": "best"
+          }
+        },
+        "transducer": {
+          "variable": "transducer"
+        },
+        "crystal": {
+          "variable": "crystal"
+        },
+        "pin": {
+          "variable": "pin"
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "input": "image"
+        }
+      }
+    },
+    "locate": {
+      "call": "locate_board",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "pattern",
+            "port": "model"
+          }
+        },
+        "min_score": {
+          "const": 0.3
+        }
+      }
+    },
+    "pattern": {
+      "type": "std.pattern.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "pattern_path"
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.turned_detection.make"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.resize",
+        "std.image.to_grayscale",
+        "std.optional.require",
+        "std.pattern.find_shape",
+        "std.pattern.load",
+        "std.pattern_match.fields",
+        "std.transform.apply_rotated_rectangle",
+        "std.value.identity"
+      ]
+    }
+  }
+}

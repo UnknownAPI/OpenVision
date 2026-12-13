@@ -1,0 +1,113 @@
+{
+  "format": "openvision.layout",
+  "format_version": 4,
+  "viewport": {
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "pattern": {
+      "x": 0,
+      "y": 0
+    },
+    "gray": {
+      "x": 0,
+      "y": 170
+    },
+    "locate": {
+      "x": 320,
+      "y": 0
+    },
+    "components": {
+      "x": 640,
+      "y": 0
+    }
+  },
+  "subgraphs": {
+    "locate_board": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "small": {
+          "x": 0,
+          "y": 0
+        },
+        "find": {
+          "x": 0,
+          "y": 170
+        }
+      }
+    },
+    "place": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "placed": {
+          "x": 0,
+          "y": 0
+        },
+        "said": {
+          "x": 0,
+          "y": 170
+        }
+      }
+    },
+    "place_all": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "board": {
+          "x": 0,
+          "y": 0
+        },
+        "match": {
+          "x": 0,
+          "y": 170
+        },
+        "place_transducer": {
+          "x": 0,
+          "y": 340
+        },
+        "place_crystal": {
+          "x": 0,
+          "y": 510
+        },
+        "place_pin": {
+          "x": 0,
+          "y": 680
+        }
+      }
+    },
+    "nothing": {
+      "viewport": {
+        "x": 40,
+        "y": 40,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "no_transducer": {
+          "x": 0,
+          "y": 0
+        },
+        "no_crystal": {
+          "x": 0,
+          "y": 170
+        },
+        "no_pin": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    }
+  }
+}

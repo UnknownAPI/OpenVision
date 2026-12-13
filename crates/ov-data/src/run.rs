@@ -255,6 +255,32 @@ pub(crate) struct Extra<'a> {
     pub vary: Option<&'a Vary<'a>>,
 }
 
+/// An image file that exists for one run.
+struct Passing(PathBuf);
+
+impl Passing {
+    fn new(image: &Image) -> Result<Self> {
+        static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let bytes = crate::training::encode_png(image)?;
+        let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("openvision-{}-{n}.png", std::process::id()));
+        // Never a file that was there.
+        let mut file = std::fs::File::create_new(&path)
+            .map_err(|e| DataError::new("write-failed", format!("`{}`: {e}", path.display())))?;
+        let made = Self(path);
+        std::io::Write::write_all(&mut file, &bytes)
+            .map_err(|e| DataError::new("write-failed", e.to_string()))?;
+        Ok(made)
+    }
+}
+
+impl Drop for Passing {
+    fn drop(&mut self) {
+        // What cannot be removed stays in the folder for temporary files.
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 type Vary<'a> = dyn Fn(&Image) -> Result<Image> + Sync + 'a;
 
 /// What a caller provides for runs: limits and what nodes act on.
@@ -536,6 +562,7 @@ impl PreparedWorkflow {
         reader: &Reader,
         sample: &Sample,
         extra: &Extra<'_>,
+        passing: &mut Vec<Passing>,
     ) -> Result<Option<Value>> {
         let shapes = Shapes::new(&self.registry);
         let wrong = |e: String| DataError::new("invalid-input", e);
@@ -553,16 +580,21 @@ impl PreparedWorkflow {
                     );
                 };
                 if ty.is(&core_types::STRING) {
-                    if extra.vary.is_some() {
-                        return error(
-                            "unsupported-transform",
-                            "the workflow reads image files itself; a changed image can only go \
-                             to an input of type `core.image`",
-                        );
-                    }
-                    // Relative paths are resolved against the workflow.
-                    let file = reader.verify_image(image)?;
-                    let file = std::path::absolute(&file).unwrap_or(file);
+                    let file = match extra.vary {
+                        // The workflow reads the file itself: it gets one
+                        // with the changed image, for this run only.
+                        Some(vary) => {
+                            let file = Passing::new(&vary(&reader.pixels(image)?)?)?;
+                            let path = file.0.clone();
+                            passing.push(file);
+                            path
+                        }
+                        // Relative paths are resolved against the workflow.
+                        None => {
+                            let file = reader.verify_image(image)?;
+                            std::path::absolute(&file).unwrap_or(file)
+                        }
+                    };
                     Value::from(file.to_string_lossy().as_ref())
                 } else {
                     let pixels = reader.pixels(image)?;
@@ -649,8 +681,10 @@ impl PreparedWorkflow {
         cancel: &CancellationToken,
     ) -> Result<SampleRun> {
         let mut inputs = self.fixed.clone();
+        // Removed when the run is over.
+        let mut passing = Vec::new();
         for (id, (from, ty)) in &self.inputs {
-            if let Some(value) = self.input(from, ty, reader, sample, extra)? {
+            if let Some(value) = self.input(from, ty, reader, sample, extra, &mut passing)? {
                 inputs.insert(id.clone(), value);
             }
         }

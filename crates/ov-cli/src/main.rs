@@ -167,6 +167,10 @@ enum Command {
         /// (`openvision.trace`) instead of the nested report.
         #[arg(long)]
         events: bool,
+        /// Write an image the workflow publishes as a new PNG file.
+        /// Repeatable.
+        #[arg(long, value_name = "OUTPUT=FILE")]
+        save: Vec<String>,
         #[arg(long)]
         json: bool,
     },
@@ -726,8 +730,9 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             workflow,
             run,
             events,
+            save,
             json,
-        } => run_once(&registry, &workflow, &run, events, json),
+        } => run_once(&registry, &workflow, &run, events, &save, json),
         Command::Test { suite, json } => test(&registry, &suite, json),
         Command::Dataset {
             dataset,
@@ -2182,14 +2187,43 @@ fn run_once(
     path: &Path,
     args: &RunArgs,
     events: bool,
+    save: &[String],
     json: bool,
 ) -> Result<ExitCode, Failure> {
+    let save = save
+        .iter()
+        .map(|s| split_assignment(s))
+        .collect::<Result<Vec<_>, _>>()?;
     let (mut executor, inputs, mut options) = prepare(registry, path, args)?;
     // The journal of the example extension: an in-memory resource, so that
     // a workflow with an effect can be run and its effect seen.
     let journal = ov_ext_example::Journal::new();
     options.resources.insert(std::sync::Arc::clone(&journal));
     let report = executor.run(&inputs, &options);
+    for (id, file) in save {
+        match report.outputs.iter().find(|(o, _)| o.as_str() == id) {
+            Some((_, o)) => match &o.value {
+                Some(ov_core::Value::Image(image)) => {
+                    ov_calib_studio::save_png(image, Path::new(file))
+                        .map_err(|e| Failure::new(e.code, e.message))?;
+                }
+                Some(_) => {
+                    return Err(Failure::new(
+                        "not-an-image",
+                        format!("the output `{id}` is not an image"),
+                    ));
+                }
+                // The run failed, and the report says why.
+                None => {}
+            },
+            None => {
+                return Err(Failure::new(
+                    "unknown-output",
+                    format!("the workflow has no output `{id}`"),
+                ));
+            }
+        }
+    }
     if events {
         let trace = Trace {
             status: report.status,
