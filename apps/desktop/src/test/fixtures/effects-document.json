@@ -28,6 +28,7 @@
     "count_begin": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },
@@ -58,6 +59,7 @@
     "count_end": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },
@@ -88,6 +90,7 @@
     "guard": {
       "capabilities": {
         "deterministic": false,
+        "reads_files": false,
         "side_effects": true,
         "stateful": false
       },

@@ -365,7 +365,10 @@
         "outputs": {
           "result": "true"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -383,7 +386,10 @@
                 "outputs": {
                   "value": "10"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -400,7 +406,10 @@
                         "outputs": {
                           "result": "0"
                         },
-                        "status": "ok"
+                        "ready_ns": 0,
+                        "started_ns": 0,
+                        "status": "ok",
+                        "thread": 0
                       },
                       {
                         "duration_ns": 0,
@@ -410,9 +419,13 @@
                         "outputs": {
                           "result": "true"
                         },
-                        "status": "ok"
+                        "ready_ns": 0,
+                        "started_ns": 0,
+                        "status": "ok",
+                        "thread": 0
                       }
                     ],
+                    "started_ns": 0,
                     "status": "completed",
                     "subgraph": "judge"
                   }
@@ -423,7 +436,10 @@
                   "deviation": "0",
                   "ok": "true"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -433,9 +449,13 @@
                 "outputs": {
                   "result": "0"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "inspect_component"
           },
@@ -451,7 +471,10 @@
                 "outputs": {
                   "value": "10.1"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -468,7 +491,10 @@
                         "outputs": {
                           "result": "0.09999999999999964"
                         },
-                        "status": "ok"
+                        "ready_ns": 0,
+                        "started_ns": 0,
+                        "status": "ok",
+                        "thread": 0
                       },
                       {
                         "duration_ns": 0,
@@ -478,9 +504,13 @@
                         "outputs": {
                           "result": "true"
                         },
-                        "status": "ok"
+                        "ready_ns": 0,
+                        "started_ns": 0,
+                        "status": "ok",
+                        "thread": 0
                       }
                     ],
+                    "started_ns": 0,
                     "status": "completed",
                     "subgraph": "judge"
                   }
@@ -491,7 +521,10 @@
                   "deviation": "0.09999999999999964",
                   "ok": "true"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -501,9 +534,13 @@
                 "outputs": {
                   "result": "0.09999999999999964"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "inspect_component"
           },
@@ -519,7 +556,10 @@
                 "outputs": {
                   "value": "9.9"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -536,7 +576,10 @@
                         "outputs": {
                           "result": "-0.09999999999999964"
                         },
-                        "status": "ok"
+                        "ready_ns": 0,
+                        "started_ns": 0,
+                        "status": "ok",
+                        "thread": 0
                       },
                       {
                         "duration_ns": 0,
@@ -546,9 +589,13 @@
                         "outputs": {
                           "result": "true"
                         },
-                        "status": "ok"
+                        "ready_ns": 0,
+                        "started_ns": 0,
+                        "status": "ok",
+                        "thread": 0
                       }
                     ],
+                    "started_ns": 0,
                     "status": "completed",
                     "subgraph": "judge"
                   }
@@ -559,7 +606,10 @@
                   "deviation": "-0.09999999999999964",
                   "ok": "true"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -569,9 +619,13 @@
                 "outputs": {
                   "result": "0.09999999999999964"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "inspect_component"
           },
@@ -587,7 +641,10 @@
                 "outputs": {
                   "value": "10.05"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -604,7 +661,10 @@
                         "outputs": {
                           "result": "0.05000000000000071"
                         },
-                        "status": "ok"
+                        "ready_ns": 0,
+                        "started_ns": 0,
+                        "status": "ok",
+                        "thread": 0
                       },
                       {
                         "duration_ns": 0,
@@ -614,9 +674,13 @@
                         "outputs": {
                           "result": "true"
                         },
-                        "status": "ok"
+                        "ready_ns": 0,
+                        "started_ns": 0,
+                        "status": "ok",
+                        "thread": 0
                       }
                     ],
+                    "started_ns": 0,
                     "status": "completed",
                     "subgraph": "judge"
                   }
@@ -627,7 +691,10 @@
                   "deviation": "0.05000000000000071",
                   "ok": "true"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -637,9 +704,13 @@
                 "outputs": {
                   "result": "0.09999999999999964"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "inspect_component"
           }
@@ -652,7 +723,10 @@
           "ok": "[true, true, true, true]",
           "worst": "0.09999999999999964"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -662,7 +736,10 @@
         "outputs": {
           "result": "0"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -680,7 +757,10 @@
                 "outputs": {
                   "value": "10.1"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -690,7 +770,10 @@
                 "outputs": {
                   "value": "9.9"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -700,9 +783,13 @@
                 "outputs": {
                   "result": "10.0125"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "statistics"
           }
@@ -715,7 +802,10 @@
           "recovered": "false",
           "smallest": "9.9"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -725,7 +815,10 @@
         "outputs": {
           "value": "{count: 4, mean: 10.0125, smallest: 9.9, largest: 10.1, worst_deviation: 0.09999999999999964}"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -743,7 +836,10 @@
                 "outputs": {
                   "result": "true"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -753,9 +849,13 @@
                 "outputs": {
                   "result": "true"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "every_within"
           }
@@ -765,7 +865,10 @@
         "outputs": {
           "ok": "true"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -775,7 +878,10 @@
         "outputs": {
           "result": "true"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       }
     ],
     "outputs": {

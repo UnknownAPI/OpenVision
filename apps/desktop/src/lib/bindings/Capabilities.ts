@@ -18,4 +18,12 @@ deterministic: boolean,
 /**
  * Observable effects beyond its outputs (I/O, hardware, communication).
  */
-side_effects: boolean, };
+side_effects: boolean, 
+/**
+ * Its outputs depend on its inputs and on files, and on nothing else;
+ * every file it looked at is named to the context
+ * ([`ExecContext::resolve_path`], [`ExecContext::depends_on`]). Such a
+ * node is not `deterministic`, yet its result can be used again while the
+ * files are as they were (ADR 0075).
+ */
+reads_files: boolean, };

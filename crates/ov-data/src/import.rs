@@ -1063,10 +1063,8 @@ type Images = std::result::Result<Vec<Loaded>, Vec<ImportProblem>>;
 impl Place<'_> {
     /// Reads the images of some samples, several at a time.
     fn load(&self, samples: &[ImportedSample]) -> Vec<Images> {
-        let workers = std::thread::available_parallelism()
-            .map_or(1, usize::from)
-            .min(samples.len())
-            .clamp(1, 16);
+        let lease = ov_core::threads::lease(samples.len().clamp(1, 16) - 1);
+        let workers = lease.threads();
         let next = AtomicUsize::new(0);
         let mut done: Vec<(usize, Images)> = std::thread::scope(|scope| {
             let handles: Vec<_> = (0..workers)

@@ -9,7 +9,7 @@
 use ov_core::{NodeError, NodeId, NodeTypeId, SubgraphId};
 use serde::Serialize;
 
-use crate::execute::{ExecutionReport, NestedRun, NodeReport, nanos};
+use crate::execute::{ExecutionReport, NestedRun, NodeReport, busy, nanos};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -49,6 +49,13 @@ pub struct TraceEvent {
     /// `ok`, `failed`, `skipped` for a node; `completed`, `failed`,
     /// `cancelled` for a run.
     pub status: String,
+    /// When it started, since the start of the run; for a node also when
+    /// everything it depends on was there, and the thread it ran on.
+    pub started_ns: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ready_ns: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thread: Option<u32>,
     /// Time including everything inside.
     pub inclusive_ns: u64,
     /// Time without the children: for a node, without its subgraph runs;
@@ -93,6 +100,9 @@ fn walk_node(
         label: None,
         iteration: None,
         status: status_text(&report.status),
+        started_ns: nanos(report.started),
+        ready_ns: Some(nanos(report.ready)),
+        thread: Some(report.thread),
         inclusive_ns: nanos(report.duration),
         exclusive_ns: nanos(report.exclusive_duration),
         error: report.error.clone(),
@@ -127,7 +137,7 @@ fn walk_run(
         qualifier.push_str(&format!("@{position}"));
     }
     let path = format!("{node_path}[{qualifier}]");
-    let inside: std::time::Duration = run.nodes.iter().map(|node| node.duration).sum();
+    let inside = busy(&run.nodes);
     events.push(TraceEvent {
         id,
         parent: Some(parent),
@@ -140,6 +150,9 @@ fn walk_run(
         label: run.label.clone(),
         iteration: run.iteration,
         status: status_text(&run.status),
+        started_ns: nanos(run.started),
+        ready_ns: None,
+        thread: None,
         inclusive_ns: nanos(run.duration),
         exclusive_ns: nanos(run.duration.saturating_sub(inside)),
         error: None,

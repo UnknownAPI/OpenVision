@@ -50,9 +50,13 @@
                 "outputs": {
                   "result": "3"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "scale"
           }
@@ -62,7 +66,10 @@
         "outputs": {
           "y": "3"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -79,9 +86,13 @@
                 "outputs": {
                   "result": "30"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "scale"
           }
@@ -91,7 +102,10 @@
         "outputs": {
           "y": "30"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       }
     ],
     "outputs": {

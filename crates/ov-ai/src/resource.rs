@@ -1455,11 +1455,7 @@ pub(crate) fn register(r: &mut Registrar) {
                 "The model file's checksum required (`sha256:…`); empty: any.",
             ))
             .with_output(output("model", "Model", MODEL.into(), "The model."))
-            .with_capabilities(ov_core::Capabilities {
-                stateful: false,
-                deterministic: false,
-                side_effects: false,
-            }),
+            .with_capabilities(ov_core::Capabilities::READS_FILES),
         stateless(open),
     );
     r.register_node(

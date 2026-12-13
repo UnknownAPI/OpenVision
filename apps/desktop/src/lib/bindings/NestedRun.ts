@@ -15,7 +15,11 @@ label?: string,
 /**
  * Zero-based iteration, if a loop ran the subgraph.
  */
-iteration?: number | null, status: RunStatus, duration_ns: number, 
+iteration?: number | null, status: RunStatus, 
+/**
+ * When it started, since the start of the whole run.
+ */
+started_ns: number, duration_ns: number, 
 /**
  * One entry per node of the subgraph, in execution order.
  */

@@ -15,49 +15,76 @@
         "exclusive_duration_ns": 0,
         "node": "load",
         "node_type": "std.image.load",
-        "status": "failed"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "failed",
+        "thread": 0
       },
       {
         "duration_ns": 0,
         "exclusive_duration_ns": 0,
         "node": "gray",
         "node_type": "std.image.to_grayscale",
-        "status": "skipped"
+        "ready_ns": 0,
+        "skipped": "dependency",
+        "started_ns": 0,
+        "status": "skipped",
+        "thread": 0
       },
       {
         "duration_ns": 0,
         "exclusive_duration_ns": 0,
         "node": "invert",
         "node_type": "example.image.invert",
-        "status": "skipped"
+        "ready_ns": 0,
+        "skipped": "dependency",
+        "started_ns": 0,
+        "status": "skipped",
+        "thread": 0
       },
       {
         "duration_ns": 0,
         "exclusive_duration_ns": 0,
         "node": "threshold",
         "node_type": "std.image.threshold",
-        "status": "skipped"
+        "ready_ns": 0,
+        "skipped": "dependency",
+        "started_ns": 0,
+        "status": "skipped",
+        "thread": 0
       },
       {
         "duration_ns": 0,
         "exclusive_duration_ns": 0,
         "node": "count",
         "node_type": "std.image.count_nonzero",
-        "status": "skipped"
+        "ready_ns": 0,
+        "skipped": "dependency",
+        "started_ns": 0,
+        "status": "skipped",
+        "thread": 0
       },
       {
         "duration_ns": 0,
         "exclusive_duration_ns": 0,
         "node": "ratio",
         "node_type": "std.math.divide",
-        "status": "skipped"
+        "ready_ns": 0,
+        "skipped": "dependency",
+        "started_ns": 0,
+        "status": "skipped",
+        "thread": 0
       },
       {
         "duration_ns": 0,
         "exclusive_duration_ns": 0,
         "node": "compare",
         "node_type": "std.math.less_or_equal",
-        "status": "skipped"
+        "ready_ns": 0,
+        "skipped": "dependency",
+        "started_ns": 0,
+        "status": "skipped",
+        "thread": 0
       }
     ],
     "outputs": {

@@ -160,6 +160,7 @@ impl Extension for TestExtension {
                     stateful: true,
                     deterministic: true,
                     side_effects: false,
+                    reads_files: false,
                 }),
             std::sync::Arc::new(|| Ok(Box::new(Counter(0)) as Box<dyn Node>)),
         );
@@ -175,6 +176,7 @@ impl Extension for TestExtension {
                     stateful: true,
                     deterministic: true,
                     side_effects: false,
+                    reads_files: false,
                 }),
             std::sync::Arc::new(|| Ok(Box::new(Fragile(0)) as Box<dyn Node>)),
         );

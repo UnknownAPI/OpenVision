@@ -69,7 +69,10 @@
         "outputs": {
           "count": "1"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -79,7 +82,10 @@
         "outputs": {
           "value": "1"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -98,16 +104,24 @@
                 "exclusive_duration_ns": 0,
                 "node": "positive",
                 "node_type": "std.control.require",
-                "status": "failed"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "failed",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
                 "exclusive_duration_ns": 0,
                 "node": "root",
                 "node_type": "std.math.abs",
-                "status": "skipped"
+                "ready_ns": 0,
+                "skipped": "dependency",
+                "started_ns": 0,
+                "status": "skipped",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "failed",
             "subgraph": "root"
           },
@@ -123,7 +137,10 @@
                 "outputs": {
                   "count": "2"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -133,9 +150,13 @@
                 "outputs": {
                   "result": "0"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "zero"
           }
@@ -146,7 +167,10 @@
           "recovered": "true",
           "result": "0"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -156,7 +180,10 @@
         "outputs": {
           "value": "2"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -166,7 +193,10 @@
         "outputs": {
           "count": "3"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       }
     ],
     "outputs": {

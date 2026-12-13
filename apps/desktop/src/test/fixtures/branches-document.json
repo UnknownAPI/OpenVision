@@ -44,6 +44,7 @@
     "by_mode": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },
@@ -88,6 +89,7 @@
     "safe": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },

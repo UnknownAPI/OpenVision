@@ -301,6 +301,10 @@ macro_rules! map_host {
 }
 
 impl HostData {
+    /// Identifies the buffer: equal for tensors that share it.
+    pub(crate) fn address(&self) -> usize {
+        each_host!(self, v => Arc::as_ptr(v) as usize)
+    }
     pub fn element(&self) -> ElementType {
         match self {
             HostData::Bool(_) => ElementType::Bool,

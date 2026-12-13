@@ -81,7 +81,8 @@ fn zero_durations(value: &mut Value) {
     match value {
         Value::Object(map) => {
             for (key, child) in map.iter_mut() {
-                if key.ends_with("duration_ns") {
+                // Nor on which thread a step ran, nor when.
+                if key.ends_with("_ns") || key == "thread" {
                     *child = Value::from(0);
                 } else {
                     zero_durations(child);

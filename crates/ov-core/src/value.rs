@@ -50,6 +50,17 @@ pub trait CustomValue: Any + Send + Sync + fmt::Debug {
     fn compare(&self, _other: &dyn CustomValue) -> Option<Ordering> {
         None
     }
+    /// The identity of the value by its content: equal only for values no
+    /// node can tell apart. `None` (the default): the engine cannot know such
+    /// a value again when it enters a run from outside.
+    fn content_key(&self) -> Option<crate::identity::ContentKey> {
+        None
+    }
+    /// Counts what the value holds ([`crate::memory::MemoryReport::block`]).
+    /// `false` (the default): it does not say, and is reported as unmeasured.
+    fn memory(&self, _report: &mut crate::memory::MemoryReport) -> bool {
+        false
+    }
 }
 
 /// A variant of a registered enum type.
@@ -101,9 +112,13 @@ impl ListValue {
     pub fn items(&self) -> &[Value] {
         match &self.storage {
             Storage::Items(items) => items,
-            Storage::Packed { packed, items } => {
-                items.get_or_init(|| (0..packed.len()).map(|i| packed.item(i)).collect())
-            }
+            Storage::Packed { packed, items } => items.get_or_init(|| {
+                crate::memory::copied(
+                    crate::memory::CopyKind::Expanded,
+                    std::mem::size_of_val(&*packed.numbers),
+                );
+                (0..packed.len()).map(|i| packed.item(i)).collect()
+            }),
         }
     }
     pub fn len(&self) -> usize {
@@ -121,6 +136,21 @@ impl ListValue {
         match &self.storage {
             Storage::Items(_) => None,
             Storage::Packed { packed, .. } => Some(packed),
+        }
+    }
+    /// The items that exist as values: all of an ordinary list, those of a
+    /// packed one only after something asked for them.
+    pub(crate) fn built_items(&self) -> Option<&[Value]> {
+        match &self.storage {
+            Storage::Items(items) => Some(items),
+            Storage::Packed { items, .. } => items.get().map(|items| &**items),
+        }
+    }
+    /// The bytes of the packed numbers, for a packed list.
+    pub(crate) fn packed_bytes(&self) -> Option<u64> {
+        match &self.storage {
+            Storage::Items(_) => None,
+            Storage::Packed { packed, .. } => Some(std::mem::size_of_val(&*packed.numbers) as u64),
         }
     }
     /// The first `n` items (fewer if the list is shorter), without building

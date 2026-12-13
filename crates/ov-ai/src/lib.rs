@@ -898,11 +898,7 @@ impl Extension for AiExtension {
                     .with_default(Literal::String(String::new())),
                 )
                 .with_output(output("model", "Model", MODEL.into(), "The model."))
-                .with_capabilities(Capabilities {
-                    stateful: false,
-                    deterministic: false,
-                    side_effects: false,
-                }),
+                .with_capabilities(Capabilities::READS_FILES),
             Arc::new(|| Ok(Box::new(Load::default()) as Box<dyn Node>)),
         );
         r.register_node(

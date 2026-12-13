@@ -419,12 +419,8 @@ pub fn register(registrar: &mut Registrar) {
                 ),
             )
             .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE))
-            // Reads the file system: results depend on external state.
-            .with_capabilities(Capabilities {
-                stateful: false,
-                deterministic: false,
-                side_effects: false,
-            }),
+            // Reads the file system: results depend on the file.
+            .with_capabilities(Capabilities::READS_FILES),
         stateless(load),
     );
     registrar.register_node(

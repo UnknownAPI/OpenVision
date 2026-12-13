@@ -501,7 +501,7 @@ impl PreparedWorkflow {
         let usual = if uses_model {
             1
         } else {
-            std::thread::available_parallelism().map_or(1, |n| n.get().min(USUAL_WORKERS))
+            ov_core::threads::capacity().min(USUAL_WORKERS)
         };
         Ok(Self {
             plan: Arc::new(plan),

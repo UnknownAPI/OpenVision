@@ -1,24 +1,28 @@
-//! Sequential execution of a [`Plan`] with per-node instrumentation.
+//! Execution of a [`Plan`] with per-node instrumentation: what a run is given,
+//! what its report says, and the [`Executor`] that owns the nodes. How the
+//! steps are run is in [`crate::schedule`].
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::{Path, PathBuf};
-use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
 use ov_core::{
-    CancellationToken, Diagnostic, DiagnosticLevel, ExecContext, InterfaceId, Node, NodeError,
-    NodeErrorKind, NodeFactory, NodeId, NodeTypeId, PortId, Resources, SubgraphId, Value,
-    VariableId,
+    CancellationToken, ContentKey, Copies, Diagnostic, DiagnosticLevel, ExecContext, InterfaceId,
+    Node, NodeError, NodeFactory, NodeId, NodeTypeId, PortId, Resources, SubgraphId, Value,
+    VariableId, threads,
 };
 use serde::{Serialize, Serializer};
 
-use crate::compile::{Plan, PlanVariable, Source, Step, VariableKind};
-use crate::debug::{BreakWhen, DebugControl, DebugFrame};
+use crate::cache::{Cache, CacheOutcome};
+use crate::compile::{Plan, PlanVariable, Step, VariableKind};
+use crate::debug::{DebugControl, DebugFrame, FrameValues};
+use crate::schedule::{self, GraphState, Nodes, Prepared, RunValues};
 
 /// Per-run settings.
 #[derive(Clone, Debug, Default)]
@@ -44,6 +48,49 @@ pub struct RunOptions {
     /// How much diagnostic output nodes produce (ADR 0045); results never
     /// depend on it. `Full` by default.
     pub diagnostics: DiagnosticLevel,
+    /// How many steps may run at the same time; 0: as many as the process has
+    /// threads for ([`ov_core::threads`]), 1: one after the other. The result
+    /// is the same.
+    pub threads: usize,
+    /// Results of earlier runs to use again, and where those of this one are
+    /// kept (ADR 0075). `None`: everything is computed.
+    pub cache: Option<Arc<Cache>>,
+    /// The nodes whose results are wanted; only they and what they depend on
+    /// run. `None`: the whole workflow. A restricted run is not an inspection:
+    /// its report says so ([`ExecutionReport::partial`]).
+    pub target: Option<BTreeSet<NodeId>>,
+    /// What happens to nodes with effects.
+    pub effects: EffectPolicy,
+}
+
+/// What a run does with nodes that have effects.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EffectPolicy {
+    /// They run.
+    #[default]
+    Allow,
+    /// They are skipped, and so is what depends on them: for a run that only
+    /// looks (a preview, a trial).
+    Refuse,
+}
+
+/// Why a step did not run.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkipReason {
+    /// Something it depends on failed or was skipped.
+    Dependency,
+    /// The run was cancelled before it could start.
+    Cancelled,
+    /// The values supplied to the run are not usable.
+    InvalidInputs,
+    /// Nothing that was asked for needs it ([`RunOptions::target`]).
+    NotRequested,
+    /// It has effects and the run allows none ([`EffectPolicy::Refuse`]).
+    EffectsRefused,
 }
 
 /// How far a run has come: counts that only grow. They say what has
@@ -152,7 +199,7 @@ impl Default for Budget {
     }
 }
 
-/// What all graphs of one run share.
+/// What all graphs of one run share, on every thread of it.
 pub(crate) struct Shared {
     pub budget: Budget,
     pub diagnostics: DiagnosticLevel,
@@ -160,25 +207,154 @@ pub(crate) struct Shared {
     pub resources: Resources,
     pub progress: Option<Arc<RunProgress>>,
     pub debug: Option<Arc<DebugControl>>,
+    pub cancel: CancellationToken,
+    pub base_dir: PathBuf,
+    pub cache: Option<Arc<Cache>>,
+    pub effects: EffectPolicy,
+    /// How many threads may work on the run.
+    pub threads: usize,
+    /// No order in which loops run their iterations can reach a limit that
+    /// running them one after the other would not.
+    within_limits: bool,
+    /// Threads working on it beside the calling one.
+    helpers: AtomicUsize,
+    /// The threads that worked on it, in the order they came: their position
+    /// is their number in the report.
+    lanes: Mutex<Vec<ThreadId>>,
     started: Instant,
-    /// Time spent paused by the debugger, not counted against the budget
-    /// or in durations.
-    paused: Cell<Duration>,
-    operations: Cell<u64>,
-    iterations: Cell<u64>,
+    /// Time spent paused by the debugger in nanoseconds, not counted against
+    /// the budget or in durations.
+    paused: AtomicU64,
+    operations: AtomicU64,
+    iterations: AtomicU64,
     /// Node entries kept so far for nodes inside subgraphs.
-    entries: Cell<usize>,
+    entries: AtomicUsize,
     /// Whether a subgraph run was left out because of `max_entries`.
-    truncated: Cell<bool>,
+    truncated: AtomicBool,
+}
+
+/// Another thread for a run, until its job ends.
+pub(crate) struct Helper {
+    lease: threads::Lease,
+    place: HelperPlace,
+}
+
+struct HelperPlace(Arc<Shared>);
+
+impl Drop for HelperPlace {
+    fn drop(&mut self) {
+        self.0.helpers.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+impl Helper {
+    pub fn run(self, job: impl FnOnce() + Send + 'static) {
+        let Self { lease, place } = self;
+        threads::run_on(lease, move || {
+            let _place = place;
+            job();
+        });
+    }
 }
 
 impl Shared {
+    fn new(options: &RunOptions, plan: &Plan, started: Instant) -> Self {
+        let threads = match options.threads {
+            0 => threads::capacity(),
+            n => n,
+        };
+        Self {
+            budget: options.budget.clone(),
+            // A debug run keeps every diagnostic output: pausing to look at a
+            // node is what they are for (ADR 0045).
+            diagnostics: if options.debug.is_some() {
+                DiagnosticLevel::Full
+            } else {
+                options.diagnostics
+            },
+            trace: options.trace.clone(),
+            resources: options.resources.clone(),
+            progress: options.progress.clone(),
+            debug: options.debug.clone(),
+            cancel: options.cancel.clone(),
+            base_dir: options.base_dir.clone(),
+            cache: options.cache.clone(),
+            effects: options.effects,
+            threads,
+            within_limits: {
+                let most = plan.most();
+                let fits = |limit: Option<u64>, most| limit.is_none_or(|limit| most <= limit);
+                fits(options.budget.max_operations, most.operations)
+                    && fits(options.budget.max_loop_iterations, most.iterations)
+            },
+            helpers: AtomicUsize::new(0),
+            lanes: Mutex::new(vec![std::thread::current().id()]),
+            started,
+            paused: AtomicU64::new(0),
+            operations: AtomicU64::new(0),
+            iterations: AtomicU64::new(0),
+            entries: AtomicUsize::new(0),
+            truncated: AtomicBool::new(false),
+        }
+    }
+
+    /// Whether a loop may run iterations at the same time. An iteration that
+    /// follows a failed one is then run though it would not have been; where
+    /// that could use up a limit of the run, it must not happen.
+    pub fn may_race(&self) -> bool {
+        self.threads > 1 && self.debug.is_none() && self.within_limits
+    }
+
+    /// Time since the run started, without pauses.
+    pub fn elapsed(&self) -> Duration {
+        self.at(Instant::now())
+    }
+
+    /// The same for a moment.
+    pub fn at(&self, moment: Instant) -> Duration {
+        moment
+            .saturating_duration_since(self.started)
+            .saturating_sub(self.paused())
+    }
+
+    pub fn paused(&self) -> Duration {
+        Duration::from_nanos(self.paused.load(Ordering::Relaxed))
+    }
+
+    pub fn add_pause(&self, waited: Duration) {
+        self.paused.fetch_add(nanos(waited), Ordering::Relaxed);
+    }
+
+    /// The number of the current thread in this run; the calling one is 0.
+    pub fn thread(&self) -> u32 {
+        let this = std::thread::current().id();
+        let mut lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
+        let position = lanes.iter().position(|id| *id == this).unwrap_or_else(|| {
+            lanes.push(this);
+            lanes.len() - 1
+        });
+        u32::try_from(position).unwrap_or(u32::MAX)
+    }
+
+    /// Another thread for this run, if it may have one more and the process
+    /// has one free.
+    pub fn helper(self: &Arc<Self>) -> Option<Helper> {
+        let more = self.threads.saturating_sub(1);
+        // Counted first: whoever is over the limit takes it back.
+        let before = self.helpers.fetch_add(1, Ordering::AcqRel);
+        let place = HelperPlace(Arc::clone(self));
+        if before >= more {
+            return None;
+        }
+        let lease = threads::lease(1);
+        (lease.extra() == 1).then_some(Helper { lease, place })
+    }
+
     /// Accounts for one node about to execute.
-    fn charge(&self) -> Result<(), NodeError> {
-        let operations = self.operations.get().saturating_add(1);
-        self.operations.set(operations);
+    pub fn charge(&self) -> Result<(), NodeError> {
+        let operations = self.operations.fetch_add(1, Ordering::Relaxed) + 1;
         if let Some(progress) = &self.progress {
-            progress.operations.store(operations, Ordering::Relaxed);
+            progress.operations.fetch_max(operations, Ordering::Relaxed);
         }
         if let Some(limit) = self.budget.max_operations {
             if operations > limit {
@@ -188,7 +364,7 @@ impl Shared {
             }
         }
         if let Some(limit) = self.budget.max_duration {
-            if self.started.elapsed().saturating_sub(self.paused.get()) > limit {
+            if self.elapsed() > limit {
                 return Err(NodeError::budget(format!(
                     "the run is limited to {} ms",
                     limit.as_millis()
@@ -200,10 +376,9 @@ impl Shared {
 
     /// Accounts for one loop iteration about to start.
     pub fn charge_iteration(&self) -> Result<(), NodeError> {
-        let iterations = self.iterations.get().saturating_add(1);
-        self.iterations.set(iterations);
+        let iterations = self.iterations.fetch_add(1, Ordering::Relaxed) + 1;
         if let Some(progress) = &self.progress {
-            progress.iterations.store(iterations, Ordering::Relaxed);
+            progress.iterations.fetch_max(iterations, Ordering::Relaxed);
         }
         match self.budget.max_loop_iterations {
             Some(limit) if iterations > limit => Err(NodeError::budget(format!(
@@ -225,11 +400,20 @@ impl Shared {
 }
 
 /// The engine's side of a node execution, handed to nodes as their host.
-/// Structured operations use it to run their subgraphs in the same run.
+/// Structured operations use it to run their subgraphs in the same run. Every
+/// thread that works on a graph has its own.
 pub(crate) struct Host {
-    pub shared: Rc<Shared>,
+    pub shared: Arc<Shared>,
     /// Number of subgraphs around the graph being executed.
     pub depth: usize,
+    /// Where the graph is in the workflow, for the cache: empty, or the path
+    /// of the node that runs it with a slash.
+    pub place: String,
+    /// How the inputs of the node that is executing are recognised, in port
+    /// order (only with a cache).
+    pub input_keys: RefCell<Vec<Option<ContentKey>>>,
+    /// The files read by the nodes of subgraphs the executing node ran.
+    files: RefCell<BTreeSet<PathBuf>>,
     /// The subgraph runs of the node that is executing.
     pub nested: RefCell<Vec<NestedRun>>,
     /// Subgraph runs of the node that is executing which completed but
@@ -242,20 +426,75 @@ pub(crate) struct Host {
     pub frames: Vec<DebugFrame>,
     /// The values of each graph around this one when it ran the subgraph,
     /// outermost first, one per frame (debugger).
-    around: Vec<Rc<crate::debug::FrameValues>>,
+    pub around: Vec<Arc<FrameValues>>,
     /// The values of this graph as the structured operation executing now
     /// started (debugger only): what a pause inside it shows of this graph.
-    here: RefCell<Option<Rc<crate::debug::FrameValues>>>,
+    pub here: RefCell<Option<Arc<FrameValues>>>,
     /// The node of this graph that is executing.
     pub current: RefCell<Option<NodeId>>,
+    /// The number of the thread, once asked for.
+    thread: Cell<Option<u32>>,
 }
 
 impl Host {
+    pub fn new(shared: Arc<Shared>, depth: usize, place: String) -> Self {
+        Self {
+            shared,
+            depth,
+            place,
+            input_keys: RefCell::default(),
+            files: RefCell::default(),
+            nested: RefCell::default(),
+            omitted: Cell::new(0),
+            nested_time: Cell::new(Duration::ZERO),
+            frames: Vec::new(),
+            around: Vec::new(),
+            here: RefCell::new(None),
+            current: RefCell::new(None),
+            thread: Cell::new(None),
+        }
+    }
+
+    /// The number of this thread in the run.
+    pub fn thread(&self) -> u32 {
+        self.thread.get().unwrap_or_else(|| {
+            let number = self.shared.thread();
+            self.thread.set(Some(number));
+            number
+        })
+    }
+
+    /// Notes files something in this graph read.
+    pub fn named(&self, files: impl IntoIterator<Item = PathBuf>) {
+        self.files.borrow_mut().extend(files);
+    }
+
+    pub fn take_files(&self) -> BTreeSet<PathBuf> {
+        self.files.take()
+    }
+
+    /// Keeps the report of one subgraph run and counts its time as time the
+    /// node spent in subgraphs.
+    pub fn record(&self, run: NestedRun) {
+        self.spend(run.duration);
+        self.keep(run);
+    }
+
+    /// Counts time spent in subgraph runs: of several at once, the time from
+    /// the first to the last.
+    pub fn spend(&self, time: Duration) {
+        self.nested_time
+            .set(self.nested_time.get().saturating_add(time));
+    }
+
+    /// Counts a subgraph run that completed and whose report is not kept.
+    pub fn omit(&self) {
+        self.omitted.set(self.omitted.get().saturating_add(1));
+    }
+
     /// Keeps the report of one subgraph run, unless it is one more
     /// successful iteration than a report holds.
-    pub fn record(&self, mut run: NestedRun) {
-        self.nested_time
-            .set(self.nested_time.get().saturating_add(run.duration));
+    pub fn keep(&self, mut run: NestedRun) {
         let trace = &self.shared.trace;
         let mut nested = self.nested.borrow_mut();
         if run.status != RunStatus::Completed {
@@ -266,36 +505,18 @@ impl Host {
             nested.push(run);
             return;
         }
-        let entries = self.shared.entries.get().saturating_add(run.nodes.len());
+        let added = run.nodes.len();
+        let entries = self.shared.entries.load(Ordering::Relaxed) + added;
         let over = entries > trace.max_entries;
         let full = run.iteration.is_some() && nested.len() >= trace.max_iterations_per_node;
         if trace.level == TraceLevel::Minimal || full || over {
             if over && trace.level != TraceLevel::Minimal {
-                self.shared.truncated.set(true);
+                self.shared.truncated.store(true, Ordering::Relaxed);
             }
-            self.omitted.set(self.omitted.get().saturating_add(1));
+            self.omit();
         } else {
-            self.shared.entries.set(entries);
+            self.shared.entries.fetch_add(added, Ordering::Relaxed);
             nested.push(run);
-        }
-    }
-
-    fn new(
-        shared: Rc<Shared>,
-        depth: usize,
-        frames: Vec<DebugFrame>,
-        around: Vec<Rc<crate::debug::FrameValues>>,
-    ) -> Self {
-        Self {
-            shared,
-            depth,
-            nested: RefCell::new(Vec::new()),
-            omitted: Cell::new(0),
-            nested_time: Cell::new(Duration::ZERO),
-            frames,
-            around,
-            here: RefCell::new(None),
-            current: RefCell::new(None),
         }
     }
 }
@@ -315,6 +536,10 @@ pub struct NestedRun {
     #[cfg_attr(feature = "ts", ts(type = "number | null", optional))]
     pub iteration: Option<u64>,
     pub status: RunStatus,
+    /// When it started, since the start of the whole run.
+    #[serde(rename = "started_ns", serialize_with = "as_nanos")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub started: Duration,
     #[serde(rename = "duration_ns", serialize_with = "as_nanos")]
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub duration: Duration,
@@ -372,6 +597,16 @@ pub struct NodeReport {
     pub node: NodeId,
     pub node_type: NodeTypeId,
     pub status: NodeStatus,
+    /// When everything it depends on was there, since the start of the whole
+    /// run (pauses of the debugger left out, as in every time here).
+    #[serde(rename = "ready_ns", serialize_with = "as_nanos")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub ready: Duration,
+    /// When it started; from `ready` until then it waited for a thread or for
+    /// its turn.
+    #[serde(rename = "started_ns", serialize_with = "as_nanos")]
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub started: Duration,
     /// Time spent inside the node's `execute`, measured with a monotonic
     /// clock: for a structured operation this includes the subgraphs it
     /// ran (inclusive time). Zero for skipped nodes.
@@ -385,6 +620,23 @@ pub struct NodeReport {
     #[serde(rename = "exclusive_duration_ns", serialize_with = "as_nanos")]
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub exclusive_duration: Duration,
+    /// The thread it ran on, numbered within the run; 0 is the one that
+    /// called the engine.
+    pub thread: u32,
+    /// Bytes that were copied on its thread while it ran, by reason
+    /// ([`ov_core::memory`]); copies a library makes by itself are not seen.
+    #[serde(skip_serializing_if = "no_copies")]
+    #[cfg_attr(feature = "ts", ts(type = "{ [key in string]?: number }", optional))]
+    pub copies: Copies,
+    /// Why it did not run, for a skipped node.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub skipped: Option<SkipReason>,
+    /// With a cache: whether its result was taken from there, and if not,
+    /// why it ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub cache: Option<CacheOutcome>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<NodeError>,
     /// At trace level `debug`: a short text of every output value. Images
@@ -417,6 +669,34 @@ pub struct NodeReport {
     pub values: Vec<(PortId, Value)>,
 }
 
+impl NodeReport {
+    pub(crate) fn skipped(node: NodeId, node_type: NodeTypeId, reason: SkipReason) -> Self {
+        Self {
+            node,
+            node_type,
+            status: NodeStatus::Skipped,
+            ready: Duration::ZERO,
+            started: Duration::ZERO,
+            duration: Duration::ZERO,
+            exclusive_duration: Duration::ZERO,
+            thread: 0,
+            copies: Copies::default(),
+            skipped: Some(reason),
+            cache: None,
+            error: None,
+            outputs: BTreeMap::new(),
+            nested: Vec::new(),
+            nested_omitted: 0,
+            omitted_diagnostics: Vec::new(),
+            values: Vec::new(),
+        }
+    }
+}
+
+fn no_copies(copies: &Copies) -> bool {
+    copies.total() == 0
+}
+
 fn is_zero(value: &u64) -> bool {
     *value == 0
 }
@@ -443,13 +723,27 @@ pub struct ExecutionReport {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(type = "boolean", optional))]
     pub trace_truncated: bool,
+    /// Only a part of the workflow was asked for ([`RunOptions::target`]), or
+    /// nodes with effects were not allowed to run. The values are those of a
+    /// whole run; the report as a whole is not the result of an inspection.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(type = "boolean", optional))]
+    pub partial: bool,
 }
 
 impl ExecutionReport {
-    /// Sum of node execution times; `total_duration` minus this is engine
-    /// overhead (input gathering, conversions, bookkeeping).
+    /// Sum of node execution times. With several threads this can be more
+    /// than `total_duration`: use [`ExecutionReport::busy_duration`] for what
+    /// the run spent in nodes.
     pub fn node_duration(&self) -> Duration {
         self.nodes.iter().map(|node| node.duration).sum()
+    }
+
+    /// Time during which at least one node was executing; `total_duration`
+    /// minus this is engine overhead (input gathering, conversions,
+    /// bookkeeping).
+    pub fn busy_duration(&self) -> Duration {
+        busy(&self.nodes)
     }
 }
 
@@ -469,10 +763,27 @@ pub struct InstantiateError {
     pub error: Box<NodeError>,
 }
 
+/// Time during which at least one of `nodes` was executing.
+pub(crate) fn busy(nodes: &[NodeReport]) -> Duration {
+    let mut spans: Vec<(Duration, Duration)> = nodes
+        .iter()
+        .filter(|node| node.status != NodeStatus::Skipped)
+        .map(|node| (node.started, node.started + node.duration))
+        .collect();
+    spans.sort_unstable();
+    let (mut busy, mut until) = (Duration::ZERO, Duration::ZERO);
+    for (start, end) in spans {
+        busy += end.saturating_sub(start.max(until));
+        until = until.max(end);
+    }
+    busy
+}
+
 /// Receives nodes as they finish during [`Executor::run_observed`].
 ///
-/// Called on the executing thread, outside the node's timed section, for
-/// every node that was executed (not for skipped nodes). `outputs` holds the
+/// Called on the thread that called the engine, outside the node's timed
+/// section, for every node that was executed or whose result was used again
+/// (not for skipped nodes), in the order they finished. `outputs` holds the
 /// values of all output ports of a successful node and is empty for a failed
 /// one. Values are cheap to clone.
 pub trait RunObserver {
@@ -486,7 +797,7 @@ impl RunObserver for NoObserver {
 }
 
 /// The text a panic was raised with, when it has one.
-fn panic_message(payload: &(dyn Any + Send)) -> &str {
+pub(crate) fn panic_message(payload: &(dyn Any + Send)) -> &str {
     if let Some(text) = payload.downcast_ref::<&str>() {
         text
     } else if let Some(text) = payload.downcast_ref::<String>() {
@@ -510,7 +821,7 @@ impl Node for Poisoned {
 }
 
 /// A fresh instance for a node that panicked.
-fn replacement(factory: &dyn NodeFactory, reason: &str) -> Box<dyn Node> {
+pub(crate) fn replacement(factory: &dyn NodeFactory, reason: &str) -> Box<dyn Node> {
     match catch_unwind(AssertUnwindSafe(|| factory.create())) {
         Ok(Ok(node)) => node,
         _ => Box::new(Poisoned(reason.to_owned())),
@@ -521,10 +832,7 @@ fn replacement(factory: &dyn NodeFactory, reason: &str) -> Box<dyn Node> {
 /// persists between runs until [`Executor::reset`].
 pub struct Executor {
     plan: Arc<Plan>,
-    nodes: Vec<Box<dyn Node>>,
-    /// The steps whose node has executed since the last cleanup, in the
-    /// order of their first execution.
-    executed: Vec<usize>,
+    nodes: Nodes,
 }
 
 impl Executor {
@@ -542,9 +850,8 @@ impl Executor {
             nodes.push(node);
         }
         Ok(Self {
+            nodes: Nodes::new(nodes),
             plan,
-            nodes,
-            executed: Vec::new(),
         })
     }
 
@@ -552,19 +859,24 @@ impl Executor {
         &self.plan
     }
 
+    pub(crate) fn shared_plan(&self) -> &Arc<Plan> {
+        &self.plan
+    }
+
     /// Resets every node to its freshly created state.
     pub fn reset(&mut self) {
-        for node in &mut self.nodes {
+        for node in &mut self.nodes.objects {
             node.reset();
         }
     }
 
     /// Executes the plan once.
     ///
-    /// Nodes run in plan order on the calling thread. A failed node does not
-    /// abort the run: nodes that depend on it are skipped, independent nodes
-    /// still execute, and published outputs fed by a failed or skipped node
-    /// are reported as invalid.
+    /// Nodes run in plan order; independent ones may run at the same time
+    /// ([`RunOptions::threads`]), which changes no result. A failed node does
+    /// not abort the run: nodes that depend on it are skipped, independent
+    /// nodes still execute, and published outputs fed by a failed or skipped
+    /// node are reported as invalid.
     pub fn run(
         &mut self,
         inputs: &BTreeMap<InterfaceId, Value>,
@@ -696,44 +1008,51 @@ impl Executor {
                 Some(_) => {}
             }
         }
+        let wanted = match &options.target {
+            Some(target) => {
+                for node in target {
+                    if !self.plan.steps.iter().any(|step| step.node == *node) {
+                        diagnostics.push(
+                            Diagnostic::error(
+                                "unknown-target",
+                                "the workflow has no such node to run",
+                            )
+                            .at_node(node),
+                        );
+                    }
+                }
+                Some(self.plan.needed_for(target))
+            }
+            None => None,
+        };
+        let partial = wanted.is_some();
         let host = Host::new(
-            Rc::new(Shared {
-                budget: options.budget.clone(),
-                // A debug run keeps every diagnostic output: pausing to
-                // look at a node is what they are for (ADR 0045).
-                diagnostics: if options.debug.is_some() {
-                    DiagnosticLevel::Full
-                } else {
-                    options.diagnostics
-                },
-                trace: options.trace.clone(),
-                resources: options.resources.clone(),
-                progress: options.progress.clone(),
-                debug: options.debug.clone(),
-                started,
-                paused: Cell::new(Duration::ZERO),
-                operations: Cell::new(0),
-                iterations: Cell::new(0),
-                entries: Cell::new(0),
-                truncated: Cell::new(false),
-            }),
+            Arc::new(Shared::new(options, &self.plan, started)),
             0,
-            Vec::new(),
-            Vec::new(),
+            String::new(),
         );
         let mut report = self.run_steps(
             Prepared {
                 inputs: input_values,
+                input_keys: Vec::new(),
                 variables: variable_values,
-                diagnostics,
+                usable: diagnostics.is_empty(),
+                wanted,
+                known: None,
+                keeps: options.debug.is_some(),
             },
             &host,
-            &options.cancel,
-            &options.base_dir,
             observer,
-            started,
+            Duration::ZERO,
+            &mut Repeated::default(),
         );
-        report.trace_truncated = host.shared.truncated.get();
+        report.diagnostics = diagnostics;
+        report.partial = partial
+            || report
+                .nodes
+                .iter()
+                .any(|node| node.skipped == Some(SkipReason::EffectsRefused));
+        report.trace_truncated = host.shared.truncated.load(Ordering::Relaxed);
         if options.trace.level == TraceLevel::Minimal {
             report
                 .nodes
@@ -760,9 +1079,11 @@ impl Executor {
     /// A structured operation passes this on to the subgraphs it ran.
     pub(crate) fn finish(&mut self) -> Vec<(NodeId, NodeError)> {
         let mut failures = Vec::new();
-        for index in std::mem::take(&mut self.executed).into_iter().rev() {
-            let (Some(node), Some(step)) = (self.nodes.get_mut(index), self.plan.steps.get(index))
-            else {
+        for index in self.nodes.take_executed().into_iter().rev() {
+            let (Some(node), Some(step)) = (
+                self.nodes.objects.get_mut(index),
+                self.plan.steps.get(index),
+            ) else {
                 continue;
             };
             // Extension code: a panic here must not unwind into the host.
@@ -781,301 +1102,129 @@ impl Executor {
 
     /// Executes the plan as a subgraph of a run in progress. `inputs` are
     /// the values of the calling node's ports, already checked and
-    /// converted by the graph that contains it.
+    /// converted by the graph that contains it; `keys` say how they are
+    /// recognised.
     pub(crate) fn run_nested(
         &mut self,
         inputs: &[(PortId, Value)],
+        keys: &[Option<ContentKey>],
         parent: &Host,
         frame: (&SubgraphId, Option<&str>, Option<u64>),
-        cancel: &CancellationToken,
-        base_dir: &Path,
+        repeated: &mut Repeated,
     ) -> ExecutionReport {
-        let started = Instant::now();
+        let started = parent.shared.elapsed();
+        let position = |decl: &crate::compile::PlanInput| {
+            inputs
+                .iter()
+                .position(|(port, _)| port.as_str() == decl.id.as_str())
+        };
         let input_values = self
             .plan
             .inputs
             .iter()
-            .map(|decl| {
-                inputs
-                    .iter()
-                    .find(|(port, _)| port.as_str() == decl.id.as_str())
-                    .map(|(_, value)| value.clone())
-                    .or_else(|| decl.default.clone())
+            .map(|decl| match position(decl) {
+                Some(at) => Some(inputs[at].1.clone()),
+                None => decl.default.clone(),
             })
             .collect();
-        let around = match (&parent.shared.debug, parent.here.borrow().as_ref()) {
-            (Some(_), Some(here)) => {
-                let mut around = parent.around.clone();
-                around.push(Rc::clone(here));
-                around
-            }
-            _ => Vec::new(),
+        let input_keys = if parent.shared.cache.is_some() {
+            self.plan
+                .inputs
+                .iter()
+                .map(|decl| position(decl).and_then(|at| keys.get(at).copied().flatten()))
+                .collect()
+        } else {
+            Vec::new()
         };
-        let frames = match &parent.shared.debug {
-            // Only a debugged run needs to know where it is.
-            Some(_) => {
-                let (subgraph, label, iteration) = frame;
-                let mut frames = parent.frames.clone();
-                frames.push(DebugFrame {
-                    node: parent
-                        .current
-                        .borrow()
-                        .clone()
-                        .unwrap_or_else(|| subgraph_node(subgraph)),
-                    subgraph: subgraph.clone(),
-                    label: label.map(str::to_owned),
-                    iteration,
-                });
-                frames
+        let (subgraph, label, iteration) = frame;
+        let mut host = Host::new(
+            Arc::clone(&parent.shared),
+            parent.depth + 1,
+            match &parent.shared.cache {
+                Some(_) => format!(
+                    "{}{}[{}{}]/",
+                    parent.place,
+                    (parent.current.borrow().as_ref())
+                        .map_or(subgraph.as_str(), |node| node.as_str()),
+                    label.unwrap_or_default(),
+                    iteration.map(|i| i.to_string()).unwrap_or_default()
+                ),
+                None => String::new(),
+            },
+        );
+        host.thread = parent.thread.clone();
+        // Only a debugged run needs to know where it is.
+        if parent.shared.debug.is_some() {
+            if let Some(here) = parent.here.borrow().as_ref() {
+                host.around = parent.around.clone();
+                host.around.push(Arc::clone(here));
             }
-            None => Vec::new(),
-        };
-        let host = Host::new(Rc::clone(&parent.shared), parent.depth + 1, frames, around);
+            host.frames = parent.frames.clone();
+            host.frames.push(DebugFrame {
+                node: parent
+                    .current
+                    .borrow()
+                    .clone()
+                    .unwrap_or_else(|| subgraph_node(subgraph)),
+                subgraph: subgraph.clone(),
+                label: label.map(str::to_owned),
+                iteration,
+            });
+        }
         let prepared = Prepared {
             inputs: input_values,
+            input_keys,
             variables: self.plan.variables.iter().map(initial_value).collect(),
-            diagnostics: Vec::new(),
+            usable: true,
+            wanted: None,
+            known: repeated.known.clone(),
+            keeps: parent.shared.debug.is_some()
+                || (repeated.steps.is_some() && repeated.known.is_none()),
         };
-        self.run_steps(prepared, &host, cancel, base_dir, &mut NoObserver, started)
+        let report = self.run_steps(prepared, &host, &mut NoObserver, started, repeated);
+        parent.named(host.take_files());
+        report
     }
 
+    /// `started` is when the graph was entered, since the start of the run.
     fn run_steps(
         &mut self,
         prepared: Prepared,
         host: &Host,
-        cancel: &CancellationToken,
-        base_dir: &Path,
         observer: &mut dyn RunObserver,
-        started: Instant,
+        started: Duration,
+        repeated: &mut Repeated,
     ) -> ExecutionReport {
-        let Prepared {
-            inputs: input_values,
-            variables: variable_values,
-            diagnostics,
-        } = prepared;
-        let inputs_ok = diagnostics.is_empty();
-        let paused_at_start = host.shared.paused.get();
-
-        let mut values = RunValues {
-            variables: &self.plan.variables,
-            slots: vec![None; self.plan.slot_count],
-            inputs: input_values,
-            variable_values,
-        };
-        let mut reports: Vec<NodeReport> = Vec::with_capacity(self.plan.steps.len());
-        let mut cancelled = false;
-
-        for (index, step) in self.plan.steps.iter().enumerate() {
-            cancelled = cancelled || cancel.is_cancelled();
-            let blocked = !inputs_ok
-                || cancelled
-                || step
-                    .deps
-                    .iter()
-                    .any(|dep| reports[*dep].status != NodeStatus::Ok);
-            if blocked {
-                reports.push(NodeReport {
-                    node: step.node.clone(),
-                    node_type: step.node_type.clone(),
-                    status: NodeStatus::Skipped,
-                    duration: Duration::ZERO,
-                    exclusive_duration: Duration::ZERO,
-                    error: None,
-                    outputs: BTreeMap::new(),
-                    nested: Vec::new(),
-                    nested_omitted: 0,
-                    omitted_diagnostics: Vec::new(),
-                    values: Vec::new(),
-                });
-                continue;
-            }
-
-            if let Some(debug) = &host.shared.debug {
-                let waited = debug.reach(
-                    &host.frames,
-                    &host.around,
-                    &step.node,
-                    BreakWhen::Before,
-                    cancel,
-                    || frame_values(&self.plan, &reports, &values),
-                );
-                host.shared.paused.set(host.shared.paused.get() + waited);
-                // Cancelled while paused: the node does not run.
-                if cancel.is_cancelled() {
-                    cancelled = true;
-                    reports.push(NodeReport {
-                        node: step.node.clone(),
-                        node_type: step.node_type.clone(),
-                        status: NodeStatus::Skipped,
-                        duration: Duration::ZERO,
-                        exclusive_duration: Duration::ZERO,
-                        error: None,
-                        outputs: BTreeMap::new(),
-                        nested: Vec::new(),
-                        nested_omitted: 0,
-                        omitted_diagnostics: Vec::new(),
-                        values: Vec::new(),
-                    });
-                    continue;
-                }
-                *host.current.borrow_mut() = Some(step.node.clone());
-            }
-            let paused_before = host.shared.paused.get();
-            let gathered = host
-                .shared
-                .charge()
-                .and_then(|()| gather_inputs(step, &mut values));
-            // A pause inside the subgraphs this node runs shows this graph
-            // as it is now.
-            if host.shared.debug.is_some() && step.runs_bodies {
-                *host.here.borrow_mut() =
-                    Some(Rc::new(frame_values(&self.plan, &reports, &values)));
-            }
-            let mut produced: Vec<(PortId, Value)> = Vec::with_capacity(step.outputs.len());
-            if gathered.is_ok() && !self.executed.contains(&index) {
-                self.executed.push(index);
-            }
-            let node = &mut self.nodes[index];
-            let node_started = Instant::now();
-            // A diagnostic output something reads is filled at any level.
-            let level = step
-                .required_diagnostics
-                .map_or(host.shared.diagnostics, |required| {
-                    required.max(host.shared.diagnostics)
-                });
-            let result = gathered.and_then(|gathered| {
-                let ctx = ExecContext::new(&gathered, &mut produced, cancel, base_dir)
-                    .with_output_types(&step.output_types)
-                    .with_overlays(&self.plan.overlays)
-                    .with_structures(&self.plan.structures)
-                    .with_inference_backends(&self.plan.backends)
-                    .with_diagnostics(level)
-                    .with_host(host);
-                // Host resources are reachable only by nodes that declare
-                // side effects: what recomputation and effect ordering rely
-                // on is then enforced, not trusted.
-                let mut ctx = if step.side_effects {
-                    ctx.with_resources(&host.shared.resources)
-                } else {
-                    ctx.refusing_resources()
-                };
-                // A panic in extension code fails this node instead of
-                // unwinding through the engine and its host.
-                match catch_unwind(AssertUnwindSafe(|| node.execute(&mut ctx))) {
-                    Ok(result) => result,
-                    Err(payload) => {
-                        let message = format!("the node panicked: {}", panic_message(&*payload));
-                        // What the panic left of the node's state is
-                        // unknown: the instance is not used again.
-                        *node = replacement(step.factory.as_ref(), &message);
-                        Err(NodeError::internal(message))
-                    }
-                }
-            });
-            // Pauses inside a subgraph run of this node are not its time.
-            let duration = node_started
-                .elapsed()
-                .saturating_sub(host.shared.paused.get() - paused_before);
-            let result = result
-                .and_then(|()| {
-                    produced.iter().try_for_each(|(port, value)| match value {
-                        Value::List(list) => host
-                            .shared
-                            .check_collection(list.len(), &format!("output `{port}`")),
-                        _ => Ok(()),
-                    })
-                })
-                .and_then(|()| store_outputs(step, produced, &mut values.slots))
-                .map(|()| {
-                    // A `set`: the variable now holds what the node produced.
-                    let written = step
-                        .outputs
-                        .first()
-                        .and_then(|output| values.slots.get(output.slot).cloned().flatten());
-                    if let (Some(variable), Some(value)) = (step.writes, written) {
-                        if let Some(entry) = values.variable_values.get_mut(variable) {
-                            *entry = Some(Ok(value));
-                        }
-                    }
-                });
-
-            let (status, error) = match result {
-                Ok(()) => (NodeStatus::Ok, None),
-                Err(error) => {
-                    if error.kind == NodeErrorKind::Cancelled {
-                        cancelled = true;
-                    }
-                    (NodeStatus::Failed, Some(error))
-                }
-            };
-            let mut report = NodeReport {
-                node: step.node.clone(),
-                node_type: step.node_type.clone(),
-                status,
-                duration,
-                exclusive_duration: duration.saturating_sub(host.nested_time.take()),
-                error,
-                outputs: BTreeMap::new(),
-                nested: host.nested.take(),
-                nested_omitted: host.omitted.take(),
-                omitted_diagnostics: if status == NodeStatus::Ok {
-                    step.outputs
-                        .iter()
-                        .filter(|output| output.diagnostic.is_some_and(|needed| level < needed))
-                        .map(|output| output.port.clone())
-                        .collect()
-                } else {
-                    Vec::new()
-                },
-                values: Vec::new(),
-            };
-            let outputs: Vec<(&PortId, &Value)> = if status == NodeStatus::Ok {
-                step.outputs
-                    .iter()
-                    .filter_map(|output| Some((&output.port, values.slots[output.slot].as_ref()?)))
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            if host.shared.trace.level == TraceLevel::Debug {
-                let limit = host.shared.trace.max_value_chars;
-                for (port, value) in &outputs {
-                    let text = value.to_string();
-                    let text = match text.char_indices().nth(limit) {
-                        Some((end, _)) => format!("{}…", &text[..end]),
-                        None => text,
-                    };
-                    report.outputs.insert((*port).clone(), text);
-                }
-            }
-            observer.node_finished(&report, &outputs);
-            if host.depth > 0 && host.shared.trace.keep_nested_values {
-                report.values = outputs
-                    .iter()
-                    .map(|(port, value)| ((*port).clone(), (*value).clone()))
-                    .collect();
-            }
-            reports.push(report);
-            if let Some(debug) = &host.shared.debug {
-                if status == NodeStatus::Ok {
-                    let waited = debug.reach(
-                        &host.frames,
-                        &host.around,
-                        &step.node,
-                        BreakWhen::After,
-                        cancel,
-                        || frame_values(&self.plan, &reports, &values),
-                    );
-                    host.shared.paused.set(host.shared.paused.get() + waited);
-                    cancelled = cancelled || cancel.is_cancelled();
-                }
-            }
+        let usable = prepared.usable;
+        let mut state = schedule::run(&self.plan, &mut self.nodes, prepared, host, observer);
+        if let (Some(steps), None) = (&repeated.steps, &repeated.known) {
+            repeated.known = state.known_of(steps).map(Arc::new);
         }
+        let GraphState {
+            values: RunValues { slots, .. },
+            reports,
+            cancelled,
+            ..
+        } = state;
+        // Every step has a report when the graph is done.
+        let reports: Vec<NodeReport> = reports
+            .into_iter()
+            .zip(&self.plan.steps)
+            .map(|(report, step)| {
+                report.unwrap_or_else(|| {
+                    NodeReport::skipped(
+                        step.node.clone(),
+                        step.node_type.clone(),
+                        SkipReason::Dependency,
+                    )
+                })
+            })
+            .collect();
 
         let mut outputs = BTreeMap::new();
         for output in &self.plan.outputs {
             let producer = &reports[output.step];
-            let published = match (producer.status, values.slots[output.slot].as_ref()) {
+            let published = match (producer.status, slots[output.slot].as_ref()) {
                 (NodeStatus::Ok, Some(value)) => {
                     let converted = match &output.conversion {
                         Some(conversion) => conversion.apply(value),
@@ -1104,7 +1253,7 @@ impl Executor {
 
         let status = if cancelled {
             RunStatus::Cancelled
-        } else if !inputs_ok || reports.iter().any(|r| r.status == NodeStatus::Failed) {
+        } else if !usable || reports.iter().any(|r| r.status == NodeStatus::Failed) {
             RunStatus::Failed
         } else {
             RunStatus::Completed
@@ -1114,23 +1263,13 @@ impl Executor {
             status,
             outputs,
             nodes: reports,
-            total_duration: started
-                .elapsed()
-                .saturating_sub(host.shared.paused.get() - paused_at_start),
-            diagnostics,
+            total_duration: host.shared.elapsed().saturating_sub(started),
+            diagnostics: Vec::new(),
             trace_level: host.shared.trace.level,
             trace_truncated: false,
+            partial: false,
         }
     }
-}
-
-/// The values a run starts from.
-struct Prepared {
-    inputs: Vec<Option<Value>>,
-    /// The values of configuration variables, `None` for the others.
-    variables: Vec<Option<Result<Value, String>>>,
-    /// What is wrong with the values supplied. Nothing runs if anything is.
-    diagnostics: Vec<Diagnostic>,
 }
 
 fn invalid(unit: Option<String>, reason: String) -> PublishedValue {
@@ -1152,101 +1291,9 @@ fn initial_value(variable: &PlanVariable) -> Option<Result<Value, String>> {
     }
 }
 
-/// The values of one run: node outputs, workflow inputs and variables.
-struct RunValues<'a> {
-    variables: &'a [PlanVariable],
-    slots: Vec<Option<Value>>,
-    inputs: Vec<Option<Value>>,
-    /// `None` until evaluated. A variable is evaluated at most once per run
-    /// and a failure is remembered like a value.
-    variable_values: Vec<Option<Result<Value, String>>>,
-}
-
-impl RunValues<'_> {
-    fn read(&mut self, source: &Source) -> Result<Value, String> {
-        match source {
-            Source::Const(value) => Ok(value.clone()),
-            Source::Slot(slot) => self
-                .slots
-                .get(*slot)
-                .cloned()
-                .flatten()
-                .ok_or_else(|| "the source node produced no value".to_owned()),
-            Source::WorkflowInput(index) => self
-                .inputs
-                .get(*index)
-                .cloned()
-                .flatten()
-                .ok_or_else(|| "the workflow input has no value".to_owned()),
-            Source::Variable(index) => self.variable(*index),
-            Source::Expression(expression) => expression
-                .compiled
-                .evaluate(&mut |source: &Source| self.read(source))
-                .map_err(|error| format!("expression: {}", error.describe(&expression.text))),
-        }
-    }
-
-    /// Evaluates a variable and everything it reads, without recursion: the
-    /// length of a chain of variables is under the author's control.
-    fn variable(&mut self, index: usize) -> Result<Value, String> {
-        let variables = self.variables;
-        let mut pending = vec![index];
-        while let Some(&current) = pending.last() {
-            let Some(decl) = variables.get(current) else {
-                return Err("the plan refers to a variable it does not contain".to_owned());
-            };
-            if matches!(self.variable_values.get(current), Some(Some(_))) {
-                pending.pop();
-                continue;
-            }
-            let unevaluated: Vec<usize> = decl
-                .reads
-                .iter()
-                .copied()
-                .filter(|read| matches!(self.variable_values.get(*read), Some(None)))
-                .collect();
-            if !unevaluated.is_empty() {
-                pending.extend(unevaluated);
-                continue;
-            }
-            let result = match &decl.kind {
-                VariableKind::Computed { source, conversion } => {
-                    self.read_direct(source).and_then(|value| match conversion {
-                        Some(conversion) => conversion.apply(&value).map_err(|error| error.message),
-                        None => Ok(value),
-                    })
-                }
-                VariableKind::Constant
-                | VariableKind::Configuration { .. }
-                | VariableKind::State { .. } => Err("the variable has no value".to_owned()),
-            }
-            .map_err(|message| format!("variable `{}`: {message}", decl.id));
-            if let Some(entry) = self.variable_values.get_mut(current) {
-                *entry = Some(result);
-            }
-            pending.pop();
-        }
-        match self.variable_values.get(index) {
-            Some(Some(result)) => result.clone(),
-            _ => Err("the variable was not evaluated".to_owned()),
-        }
-    }
-
-    /// Reads a source whose variables have all been evaluated.
-    fn read_direct(&mut self, source: &Source) -> Result<Value, String> {
-        match source {
-            Source::Variable(index) => match self.variable_values.get(*index) {
-                Some(Some(result)) => result.clone(),
-                _ => Err("the variable was not evaluated".to_owned()),
-            },
-            other => self.read(other),
-        }
-    }
-}
-
-fn gather_inputs(
+pub(crate) fn gather_inputs(
     step: &Step,
-    values: &mut RunValues<'_>,
+    values: &mut RunValues,
 ) -> Result<Vec<(PortId, Value)>, NodeError> {
     let mut gathered = Vec::with_capacity(step.inputs.len());
     for input in &step.inputs {
@@ -1262,47 +1309,14 @@ fn gather_inputs(
     Ok(gathered)
 }
 
-/// Checks the node honoured its declared outputs and moves them into slots.
-fn store_outputs(
-    step: &Step,
-    produced: Vec<(PortId, Value)>,
-    slots: &mut [Option<Value>],
-) -> Result<(), NodeError> {
-    for (port, _) in &produced {
-        if !step.outputs.iter().any(|output| &output.port == port) {
-            return Err(NodeError::internal(format!(
-                "node type `{}` set undeclared output `{port}`",
-                step.node_type
-            )));
-        }
-    }
-    let mut produced = produced;
-    for output in &step.outputs {
-        let Some(position) = produced.iter().position(|(port, _)| port == &output.port) else {
-            return Err(NodeError::internal(format!(
-                "node type `{}` did not set output `{}`",
-                step.node_type, output.port
-            )));
-        };
-        let (_, value) = produced.swap_remove(position);
-        if !value.has_type(&output.ty) {
-            return Err(NodeError::internal(format!(
-                "node type `{}` set output `{}` to `{}` but declares `{}`",
-                step.node_type,
-                output.port,
-                value.value_type(),
-                output.ty
-            )));
-        }
-        if let Err(problem) = output.check.check(&value, &output.ty) {
-            return Err(NodeError::internal(format!(
-                "node type `{}` set output `{}` to a malformed value: {problem}",
-                step.node_type, output.port
-            )));
-        }
-        slots[output.slot] = Some(value);
-    }
-    Ok(())
+/// What runs of a graph one after the other have in common: the iterations of
+/// a loop.
+#[derive(Clone, Default)]
+pub(crate) struct Repeated {
+    /// The steps that give the same every time ([`Plan::invariant`]).
+    pub steps: Option<Arc<Vec<bool>>>,
+    /// What they gave, once the graph has run.
+    pub known: Option<Arc<schedule::Known>>,
 }
 
 /// A node id for a frame whose operation is unknown (never expected: the
@@ -1314,34 +1328,4 @@ fn subgraph_node(subgraph: &SubgraphId) -> NodeId {
 #[allow(clippy::expect_used)]
 fn unreachable_node() -> NodeId {
     NodeId::new("node").expect("`node` is a valid identifier")
-}
-
-/// The values of a graph that is executing: outputs of its nodes that
-/// have run, in run order, and its variables that hold a value.
-fn frame_values(
-    plan: &Plan,
-    reports: &[NodeReport],
-    values: &RunValues<'_>,
-) -> crate::debug::FrameValues {
-    let mut outputs = Vec::new();
-    for (step, report) in plan.steps.iter().zip(reports) {
-        if report.status != NodeStatus::Ok {
-            continue;
-        }
-        for output in &step.outputs {
-            if let Some(value) = values.slots.get(output.slot).cloned().flatten() {
-                outputs.push((step.node.clone(), output.port.clone(), value));
-            }
-        }
-    }
-    let variables = plan
-        .variables
-        .iter()
-        .zip(&values.variable_values)
-        .filter_map(|(decl, value)| match value {
-            Some(Ok(value)) => Some((decl.id.clone(), value.clone())),
-            _ => None,
-        })
-        .collect();
-    (outputs, variables)
 }

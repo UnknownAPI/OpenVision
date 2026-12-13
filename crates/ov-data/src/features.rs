@@ -357,12 +357,12 @@ pub fn parallel<T: Sync, R: Send>(
     watch: &Watch<'_>,
     work: impl Fn(&T) -> R + Sync,
 ) -> Result<Vec<R>> {
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(16));
+    let workers = ov_core::threads::capacity().min(16);
     parallel_with(items, workers, watch, || (), |(), item| work(item))
 }
 
 /// [`parallel`] on at most `workers` threads, each with something of its
-/// own that `begin` makes.
+/// own that `begin` makes, and on no more than the process has free.
 pub(crate) fn parallel_with<T: Sync, R: Send, S>(
     items: &[T],
     workers: usize,
@@ -370,7 +370,8 @@ pub(crate) fn parallel_with<T: Sync, R: Send, S>(
     begin: impl Fn() -> S + Sync,
     work: impl Fn(&mut S, &T) -> R + Sync,
 ) -> Result<Vec<R>> {
-    let workers = workers.min(items.len()).max(1);
+    let lease = ov_core::threads::lease(workers.min(items.len()).max(1) - 1);
+    let workers = lease.threads();
     let (next, done) = (AtomicUsize::new(0), AtomicU64::new(0));
     let total = items.len() as u64;
     let parts: Vec<_> = std::thread::scope(|scope| {

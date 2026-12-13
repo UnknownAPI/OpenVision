@@ -293,12 +293,9 @@ pub(crate) fn register(r: &mut Registrar) {
             "Tolerance",
             TOLERANCE,
         ))
-        // Reads the file system: results depend on external state.
-        .with_capabilities(ov_core::Capabilities {
-            stateful: false,
-            deterministic: false,
-            side_effects: false,
-        }),
+        // The result depends on the file, which `resolve_path` names: it may
+        // be kept for as long as the file stays what it was.
+        .with_capabilities(ov_core::Capabilities::READS_FILES),
         ov_core::stateless(load),
     );
 }

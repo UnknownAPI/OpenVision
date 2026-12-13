@@ -69,7 +69,10 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov run <workflow> --save <output>=<file.png> --json` | the same; a published image (`not-an-image`, `unknown-output` otherwise) is written as a new file (`resource-exists`) |
 | `ov run <workflow> --events --json` | `openvision.trace` ([tracing.md](tracing.md#identity-events)) |
 | `ov test <suite> --json` | `openvision.test-report` |
-| `ov bench <workflow> --json` | `openvision.benchmark` |
+| `ov bench <workflow> [--record <dir>] --json` | `openvision.benchmark`; with `--record` every measured time is kept as `b0001.json`, `b0002.json`, … ([ADR 0076](adr/0076-profiles.md)) |
+| `ov bench-compare <before> <after> --json` | `openvision.benchmark-comparison`: what makes two records not comparable, and whether a difference is shown; exit 1 when slower |
+| `ov plan <workflow> --json` | `openvision.plan` ([ADR 0073](adr/0073-the-plan-as-data.md)) |
+| `ov profile <workflow> [--trace-file <file>] --json` | `openvision.profile` ([ADR 0076](adr/0076-profiles.md)) |
 | `ov dataset <file> --json` | `openvision.dataset-summary` |
 | `ov batch <workflow> <dataset> [-i ID=VALUE] [-s ID=VALUE] --json` | `openvision.batch` version 3 ([datasets.md](datasets.md#batch-execution)) |
 | `ov pattern save <workflow> --output <id> --to <file> [--overwrite] --json` | `openvision.pattern-save` ([pattern-matching.md](pattern-matching.md#model-files)) |

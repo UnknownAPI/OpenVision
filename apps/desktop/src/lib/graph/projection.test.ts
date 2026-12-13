@@ -70,6 +70,9 @@ describe('projectGraph', () => {
     run.report.nodes.push({
       node: 'contrast',
       node_type: 'example.contrast_map',
+      ready_ns: 0,
+      started_ns: 0,
+      thread: 0,
       status: 'ok',
       duration_ns: 1,
       exclusive_duration_ns: 1,
@@ -110,7 +113,7 @@ describe('projectGraph', () => {
           { id: 'roi', display_name: 'Region', description: '', type: 'acme.region', default: null },
         ],
         outputs: [{ id: 'distance', display_name: 'Distance', description: '', type: 'acme.length' }],
-        capabilities: { stateful: false, deterministic: true, side_effects: false },
+        capabilities: { stateful: false, deterministic: true, side_effects: false, reads_files: false },
       },
     };
     const doc = fixtures.emptyDocument();

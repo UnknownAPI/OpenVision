@@ -31,4 +31,10 @@ trace_level: TraceLevel,
  * Whether subgraph runs were left out because the report reached
  * [`TraceOptions::max_entries`].
  */
-trace_truncated?: boolean, };
+trace_truncated?: boolean, 
+/**
+ * Only a part of the workflow was asked for ([`RunOptions::target`]), or
+ * nodes with effects were not allowed to run. The values are those of a
+ * whole run; the report as a whole is not the result of an inspection.
+ */
+partial?: boolean, };

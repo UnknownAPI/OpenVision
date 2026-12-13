@@ -13,11 +13,13 @@ pub mod data;
 pub mod diagnostics;
 pub mod function;
 pub mod id;
+pub mod identity;
 pub mod image;
 pub mod imaging;
 pub mod inference;
 pub mod mapping;
 pub mod mask;
+pub mod memory;
 pub mod node;
 pub mod overlay;
 pub mod persistence;
@@ -32,6 +34,7 @@ pub mod selection;
 pub mod structs;
 pub mod tensor;
 pub mod tensor_file;
+pub mod threads;
 pub mod training;
 pub mod types;
 pub mod value;
@@ -46,6 +49,7 @@ pub use id::{
     ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, SubgraphId,
     TypeId, TypeVarId, UnitId, VariableId, VariantId,
 };
+pub use identity::{ContentKey, KeyBuilder, content_key};
 pub use image::{
     Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
 };
@@ -60,6 +64,7 @@ pub use mapping::{
     MatrixMapping, PlaneMapping,
 };
 pub use mask::{MAX_MASK_SIDE, Mask, MaskError, MaskOp, Span};
+pub use memory::{Copies, CopyKind, MemoryKind, MemoryReport, MemoryUse};
 pub use node::{
     Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
     NodeError, NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,

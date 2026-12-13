@@ -838,7 +838,21 @@ pub struct RunRequest {
     /// How much diagnostic output nodes produce (ADR 0045): `Full` by
     /// default, as an editor shows everything.
     pub diagnostics: ov_core::DiagnosticLevel,
+    /// Uses what earlier runs of this session computed where nothing it
+    /// depends on has changed (ADR 0075). The results are the same; nodes
+    /// with effects or state always run.
+    pub reuse: bool,
+    /// Only these nodes and what they depend on run; `None`: all.
+    pub target: Option<std::collections::BTreeSet<NodeId>>,
+    /// Whether nodes with effects run.
+    pub effects: ov_engine::EffectPolicy,
+    /// How many steps may run at the same time; 0: as many as the process
+    /// has threads for.
+    pub threads: usize,
 }
+
+/// How much the results a session keeps for [`RunRequest::reuse`] may hold.
+const REUSE_LIMIT: u64 = 512 << 20;
 
 /// One open workflow document with its layout, history and last run.
 ///
@@ -892,9 +906,21 @@ pub struct Session {
     inputs_revision: u64,
     /// The number of runs begun; a run that is not the latest is obsolete.
     runs_begun: u64,
+    /// What runs computed, for those that may use it again.
+    cache: Arc<ov_engine::Cache>,
 }
 
 impl Session {
+    /// What the results kept for [`RunRequest::reuse`] hold and did so far.
+    pub fn reuse_statistics(&self) -> ov_engine::CacheStatistics {
+        self.cache.statistics()
+    }
+
+    /// Forgets the results of earlier runs.
+    pub fn forget_results(&self) {
+        self.cache.clear();
+    }
+
     /// Starts with a new, empty, unsaved workflow.
     /// The document as a save writes it: with `requires` brought up to date
     /// from the registry (see [`ov_engine::requirements`]). For writers
@@ -933,6 +959,7 @@ impl Session {
             resources: Resources::new(),
             inputs_revision: 0,
             runs_begun: 0,
+            cache: Arc::new(ov_engine::Cache::new(REUSE_LIMIT)),
         }
     }
 
@@ -1945,6 +1972,10 @@ impl Session {
                 progress: Some(progress),
                 debug: request.debug.clone(),
                 diagnostics: request.diagnostics,
+                threads: request.threads,
+                cache: request.reuse.then(|| Arc::clone(&self.cache)),
+                target: request.target.clone(),
+                effects: request.effects,
             },
         ))
     }

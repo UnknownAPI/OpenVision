@@ -195,6 +195,12 @@ pub struct Capabilities {
     pub deterministic: bool,
     /// Observable effects beyond its outputs (I/O, hardware, communication).
     pub side_effects: bool,
+    /// Its outputs depend on its inputs and on files, and on nothing else;
+    /// every file it looked at is named to the context
+    /// ([`ExecContext::resolve_path`], [`ExecContext::depends_on`]). Such a
+    /// node is not `deterministic`, yet its result can be used again while the
+    /// files are as they were (ADR 0075).
+    pub reads_files: bool,
 }
 
 impl Capabilities {
@@ -203,6 +209,16 @@ impl Capabilities {
         stateful: false,
         deterministic: true,
         side_effects: false,
+        reads_files: false,
+    };
+
+    /// Reads files it names to the context, and depends on nothing else
+    /// outside its inputs.
+    pub const READS_FILES: Capabilities = Capabilities {
+        stateful: false,
+        deterministic: false,
+        side_effects: false,
+        reads_files: true,
     };
 }
 
@@ -437,6 +453,7 @@ pub struct ExecContext<'a> {
     structures: Option<&'a StructureDefaults>,
     backends: Option<&'a crate::inference::InferenceBackends>,
     diagnostics: DiagnosticLevel,
+    files: std::cell::RefCell<Vec<PathBuf>>,
 }
 
 impl<'a> ExecContext<'a> {
@@ -461,7 +478,24 @@ impl<'a> ExecContext<'a> {
             structures: None,
             backends: None,
             diagnostics: DiagnosticLevel::Full,
+            files: std::cell::RefCell::default(),
         }
+    }
+
+    /// Names a file the result depends on, beside those of
+    /// [`ExecContext::resolve_path`]: one that belongs to another file (the
+    /// weights beside a model description).
+    pub fn depends_on(&self, path: impl Into<PathBuf>) {
+        let path = path.into();
+        let mut files = self.files.borrow_mut();
+        if !files.contains(&path) {
+            files.push(path);
+        }
+    }
+
+    /// The files named so far, in the order they were named.
+    pub fn named_files(&self) -> Vec<PathBuf> {
+        self.files.borrow().clone()
     }
 
     /// Sets how much diagnostic output the run asks for.
@@ -678,14 +712,17 @@ impl<'a> ExecContext<'a> {
     }
 
     /// Resolves a path from a workflow relative to the run's base directory.
-    /// Absolute paths are returned unchanged.
+    /// Absolute paths are returned unchanged. The result of the node counts as
+    /// depending on the file ([`ExecContext::depends_on`]).
     pub fn resolve_path(&self, path: &str) -> PathBuf {
         let path = Path::new(path);
-        if path.is_absolute() {
+        let full = if path.is_absolute() {
             path.to_path_buf()
         } else {
             self.base_dir.join(path)
-        }
+        };
+        self.depends_on(full.clone());
+        full
     }
 }
 

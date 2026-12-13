@@ -204,7 +204,10 @@
         "outputs": {
           "image": "Image(4x4 rgb8 in `image`)"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -214,7 +217,10 @@
         "outputs": {
           "image": "Image(4x4 gray8 in `image`)"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -224,7 +230,10 @@
         "outputs": {
           "image": "Image(4x4 gray8 in `image`)"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -234,7 +243,10 @@
         "outputs": {
           "image": "Image(4x4 gray8 in `image`)"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -245,7 +257,10 @@
           "count": "12",
           "total": "16"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -255,7 +270,10 @@
         "outputs": {
           "result": "0.75"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -265,7 +283,10 @@
         "outputs": {
           "result": "true"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       }
     ],
     "outputs": {

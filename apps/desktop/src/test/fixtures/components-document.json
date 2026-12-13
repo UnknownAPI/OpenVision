@@ -56,6 +56,7 @@
     "each": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },
@@ -145,6 +146,7 @@
     "stats": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },
@@ -198,6 +200,7 @@
     "verdict": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },
@@ -699,6 +702,7 @@
         "judge": {
           "capabilities": {
             "deterministic": true,
+            "reads_files": false,
             "side_effects": false,
             "stateful": false
           },

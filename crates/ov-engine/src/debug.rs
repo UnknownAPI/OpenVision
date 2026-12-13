@@ -20,7 +20,6 @@
 //! ends a pause at once.
 
 use std::collections::BTreeSet;
-use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -257,7 +256,7 @@ impl DebugControl {
     pub(crate) fn reach(
         &self,
         frames: &[DebugFrame],
-        around: &[Rc<FrameValues>],
+        around: &[Arc<FrameValues>],
         node: &NodeId,
         when: BreakWhen,
         cancel: &CancellationToken,

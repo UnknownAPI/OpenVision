@@ -18,21 +18,34 @@ pub struct BenchOptions {
 
 /// Summary statistics over a set of duration samples, in nanoseconds.
 /// Percentiles use the nearest-rank method.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(rename = "DurationStats"))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Stats {
     pub samples: usize,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub min_ns: u64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub max_ns: u64,
     pub mean_ns: f64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub median_ns: u64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub p95_ns: u64,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub p99_ns: u64,
 }
 
 impl Stats {
     /// Returns `None` for an empty sample set.
     pub fn from_samples(samples: &[Duration]) -> Option<Self> {
-        let mut sorted: Vec<u64> = samples.iter().copied().map(nanos).collect();
+        let samples: Vec<u64> = samples.iter().copied().map(nanos).collect();
+        Self::from_nanos(&samples)
+    }
+
+    /// The same of numbers of nanoseconds.
+    pub fn from_nanos(samples: &[u64]) -> Option<Self> {
+        let mut sorted = samples.to_vec();
         sorted.sort_unstable();
         let (first, last) = (*sorted.first()?, *sorted.last()?);
         let sum: f64 = sorted.iter().map(|v| *v as f64).sum();
@@ -65,6 +78,8 @@ pub struct BenchReport {
     pub iterations: u32,
     /// Wall time of a complete run.
     pub total: Stats,
+    /// The wall time of every measured run, in the order they ran.
+    pub samples_ns: Vec<u64>,
     /// Engine overhead per run: total minus time spent inside nodes.
     pub overhead: Stats,
     /// Per-node execution time, in execution order.
@@ -110,7 +125,7 @@ pub fn run_benchmark(
             continue;
         }
         totals.push(report.total_duration);
-        overheads.push(report.total_duration.saturating_sub(report.node_duration()));
+        overheads.push(report.total_duration.saturating_sub(report.busy_duration()));
         if per_node.is_empty() {
             per_node = report
                 .nodes
@@ -139,6 +154,7 @@ pub fn run_benchmark(
         warmup: options.warmup,
         iterations: options.iterations,
         total,
+        samples_ns: totals.iter().copied().map(nanos).collect(),
         overhead,
         nodes,
     })

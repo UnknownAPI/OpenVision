@@ -11,6 +11,7 @@
 
 mod calibration;
 mod data;
+mod performance;
 mod train;
 
 use std::collections::BTreeMap;
@@ -24,9 +25,8 @@ use ov_core::{
     Diagnostic, InterfaceId, Literal, Registry, SubgraphId, Type, Value, VariableId, core_types,
 };
 use ov_engine::{
-    BenchOptions, Budget, ExecutionReport, Executor, NodeReport, NodeStatus, PreparationBench,
-    RunOptions, RunStatus, Stats, Validity, VariableScope, WORKFLOW_FORMAT_VERSION, Workflow,
-    benchmark_preparation, compile, describe_diagnostic, run_benchmark, run_suite,
+    Budget, ExecutionReport, Executor, NodeReport, NodeStatus, RunOptions, RunStatus, Validity,
+    VariableScope, WORKFLOW_FORMAT_VERSION, Workflow, compile, describe_diagnostic, run_suite,
 };
 use ov_train::service::Installed;
 use serde::Serialize;
@@ -227,20 +227,15 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// What the compiled plan of a workflow is: what each step waits for and
+    /// why, what can run at the same time, whose results can be used again.
+    Plan(performance::PlanArgs),
+    /// Execute a workflow and say where its time and its memory went.
+    Profile(performance::ProfileArgs),
     /// Execute a workflow repeatedly and report timing statistics.
-    Bench {
-        workflow: PathBuf,
-        #[command(flatten)]
-        run: RunArgs,
-        /// Measured runs.
-        #[arg(long, default_value_t = 100)]
-        iterations: u32,
-        /// Unmeasured runs executed first.
-        #[arg(long, default_value_t = 10)]
-        warmup: u32,
-        #[arg(long)]
-        json: bool,
-    },
+    Bench(performance::BenchArgs),
+    /// Compare two records of `ov bench --record`. Exit code 1: slower.
+    BenchCompare(performance::CompareArgs),
     /// Pattern model files (`*.ovpattern.json`, docs/pattern-matching.md).
     Pattern {
         #[command(subcommand)]
@@ -417,6 +412,9 @@ struct RunArgs {
     /// results do not depend on it (ADR 0045).
     #[arg(long, value_enum, default_value_t = DiagnosticsArg::Full)]
     diagnostics: DiagnosticsArg,
+    /// The most threads the run may use [default: as many as the machine has].
+    #[arg(long, value_name = "N", default_value_t = 0, hide_default_value = true)]
+    threads: usize,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -465,7 +463,10 @@ impl Command {
             | Command::Test { json, .. }
             | Command::Dataset { json, .. }
             | Command::Batch { json, .. }
-            | Command::Bench { json, .. }
+            | Command::Plan(performance::PlanArgs { json, .. })
+            | Command::Profile(performance::ProfileArgs { json, .. })
+            | Command::Bench(performance::BenchArgs { json, .. })
+            | Command::BenchCompare(performance::CompareArgs { json, .. })
             | Command::Pattern {
                 action: PatternAction::Save { json, .. },
             }
@@ -766,13 +767,10 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             },
             json,
         ),
-        Command::Bench {
-            workflow,
-            run,
-            iterations,
-            warmup,
-            json,
-        } => bench(&registry, &workflow, &run, iterations, warmup, json),
+        Command::Plan(args) => performance::plan(&registry, &args),
+        Command::Profile(args) => performance::profile(&registry, &args),
+        Command::Bench(args) => performance::bench(&registry, &args),
+        Command::BenchCompare(args) => performance::compare(&args),
         Command::Pattern {
             action:
                 PatternAction::Save {
@@ -2041,6 +2039,7 @@ fn prepare(
             }
         },
         diagnostics: args.diagnostics.level(),
+        threads: args.threads,
         ..RunOptions::default()
     };
     Ok((Executor::new(plan)?, inputs, options))
@@ -2299,85 +2298,6 @@ fn test(registry: &Registry, suite: &Path, json: bool) -> Result<ExitCode, Failu
     } else {
         ExitCode::from(1)
     })
-}
-
-fn bench(
-    registry: &Registry,
-    path: &Path,
-    args: &RunArgs,
-    iterations: u32,
-    warmup: u32,
-    json: bool,
-) -> Result<ExitCode, Failure> {
-    let (mut executor, inputs, options) = prepare(registry, path, args)?;
-    let preparation = std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| benchmark_preparation(&text, registry, iterations));
-    let report = match run_benchmark(
-        &mut executor,
-        &inputs,
-        &options,
-        BenchOptions { warmup, iterations },
-    ) {
-        Ok(report) => report,
-        Err(ov_engine::BenchError::RunFailed { run, report }) => {
-            print_report(&report);
-            eprintln!("error: run {run} did not complete; nothing was measured");
-            return Ok(ExitCode::from(1));
-        }
-        Err(error) => return Err(error.into()),
-    };
-    if json {
-        #[derive(Serialize)]
-        struct Output<'a> {
-            #[serde(flatten)]
-            report: &'a ov_engine::BenchReport,
-            preparation: &'a Option<PreparationBench>,
-        }
-        print_json(
-            "openvision.benchmark",
-            &Output {
-                report: &report,
-                preparation: &preparation,
-            },
-        )?;
-        return Ok(ExitCode::SUCCESS);
-    }
-    println!(
-        "{} measured runs after {} warm-up runs",
-        report.iterations, report.warmup
-    );
-    println!(
-        "{:<28} {:>12} {:>12} {:>12} {:>12} {:>12} {:>12}",
-        "", "min", "mean", "median", "p95", "p99", "max"
-    );
-    let row = |label: &str, stats: &Stats| {
-        println!(
-            "{:<28} {:>12} {:>12} {:>12} {:>12} {:>12} {:>12}",
-            label,
-            millis(stats.min_ns as f64),
-            millis(stats.mean_ns),
-            millis(stats.median_ns as f64),
-            millis(stats.p95_ns as f64),
-            millis(stats.p99_ns as f64),
-            millis(stats.max_ns as f64),
-        );
-    };
-    for node in &report.nodes {
-        row(node.node.as_str(), &node.stats);
-    }
-    row("(engine overhead)", &report.overhead);
-    row("total", &report.total);
-    if let Some(preparation) = &preparation {
-        println!(
-            "one-time preparation ({} repetitions)",
-            preparation.iterations
-        );
-        row("parse document", &preparation.parse);
-        row("validate and plan", &preparation.compile);
-        row("create node objects", &preparation.instantiate);
-    }
-    Ok(ExitCode::SUCCESS)
 }
 
 #[cfg(test)]

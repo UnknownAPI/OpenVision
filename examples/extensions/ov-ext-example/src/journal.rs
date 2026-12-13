@@ -136,6 +136,7 @@ pub fn register(registrar: &mut Registrar) {
             stateful: false,
             deterministic: false,
             side_effects: true,
+            reads_files: false,
         }),
         Arc::new(AppendFactory),
     );
