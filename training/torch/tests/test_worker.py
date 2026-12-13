@@ -15,13 +15,17 @@ import unittest.mock
 from pathlib import Path
 
 import numpy
+import onnx
+import onnxruntime
 import torch
+from onnx import helper, numpy_helper
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 
-from openvision_train import anomaly, classify, data, text, train  # noqa: E402
+from openvision_train import anomaly, classify, data, export, text, train  # noqa: E402
+from openvision_train.architecture import KNOWN  # noqa: E402
 from openvision_train.detect import Decoded, overlap  # noqa: E402
 from openvision_train.files import sha256  # noqa: E402
 from openvision_train.protocol import Cancelled, Refused  # noqa: E402
@@ -314,6 +318,64 @@ class Training(Case):
         if not torch.cuda.is_available():
             self.refused("device-unavailable", lambda: self.run_it(parameters=self.parameters, device="cuda:0"))
         self.refused("unsupported-precision", lambda: self.run_it(parameters=self.parameters, precision="fp8"))
+
+
+class Anomalies(Case):
+    """The methods that begin with a known network, with a drawn one in its
+    place: what is computed is checked, not what a network knows."""
+
+    def network(self):
+        """Four convolutions whose maps have the names of SqueezeNet's."""
+        nodes, weights, last, channels = [], [], "data", 3
+        for name, to, stride in [("fire3", 12, 4), ("fire5", 16, 2), ("fire7", 16, 1), ("fire9", 24, 1)]:
+            w = self.random.normal(0, (2 / (9 * channels)) ** 0.5, (to, channels, 3, 3)).astype("float32")
+            weights.append(numpy_helper.from_array(w, f"{name}/w"))
+            nodes += [helper.make_node("Conv", [last, f"{name}/w"], [f"{name}/c"], kernel_shape=[3, 3], strides=[stride] * 2, pads=[1] * 4),
+                      helper.make_node("Relu", [f"{name}/c"], [f"{name}/concat_1"])]
+            last, channels = f"{name}/concat_1", to
+        values = [helper.make_tensor_value_info(n, onnx.TensorProto.FLOAT, None) for n in ("data", last)]
+        path = str(self.folder / "known.onnx")
+        onnx.save(helper.make_model(helper.make_graph(nodes, "known", values[:1], values[1:], weights), opset_imports=[helper.make_opsetid("", 17)]), path)
+        return path
+
+    def test_what_is_new_stands_out_and_the_file_says_the_same(self):
+        def good(picture, *_):
+            picture[20:44, 20:44] += 90
+            return {"normal": True}
+
+        def bad(picture, *_):
+            good(picture)
+            picture[28:36, 28:36] = [10, 200, 30]
+            return {"normal": False}
+
+        self.prepared("anomaly", [good] * 16 + [good, bad] * 3, classes=(), held=6, normalization=KNOWN["squeezenet1.0-12"]["normalization"])
+        start = {"id": "squeezenet1.0-12", "file": self.network()}
+        learned = {"epochs": 12, "learning_rate": 0.1, "optimizer": "sgd", "batch_size": 4}
+        for method, parameters in [("patchcore", {"share": 0.1}), ("padim", {"dimensions": 20}), ("stfpm", learned)]:
+            with self.subTest(method):
+                channel = Quiet()
+                job = self.job(self.folder / "data", method, method, parameters=parameters, initialization=start)
+                done = train.train(job, channel)
+                self.assertEqual(done["best"]["values"]["auroc"], 1.0)
+                losses = [m for m in channel.of("metrics") if "loss" in m["values"]]
+                self.assertEqual(bool(losses), method == "stfpm", "a loss only where something is learned step by step")
+                checkpoint = {"file": str(self.folder / method / done["best"]["file"]), "sha256": done["best"]["sha256"]}
+                made = export.export(job | {"checkpoint": checkpoint, "out": str(self.folder / method / "export")}, channel)
+                self.assertEqual(set(made["outputs"]), {"map", "score"})
+                self.assertEqual(bool(made["resources"]), method != "stfpm")
+                # The highest place of the map of a bad picture is its spot.
+                scores, places = [], []
+                session = onnxruntime.InferenceSession(str(self.folder / method / "export" / "model.onnx"))
+                for entry in made["references"]:
+                    feed = {"image": numpy.load(self.folder / method / "export" / entry["input"]["file"])}
+                    feed |= {n: numpy.load(self.folder / method / "export" / r["file"]) for n, r in made["resources"].items()}
+                    field, score = session.run(["map", "score"], feed)
+                    scores.append((float(score[0]), entry["sample"]))
+                    places.append(numpy.unravel_index(field.argmax(), field.shape))
+                worst = sorted(range(6), key=lambda i: -scores[i][0])[:3]
+                self.assertEqual(sorted(worst), [1, 3, 5], scores)
+                for i in worst:
+                    self.assertTrue(all(22 <= v < 42 for v in places[i]), places[i])
 
 
 class Protocol(Case):

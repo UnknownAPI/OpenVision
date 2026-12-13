@@ -85,7 +85,7 @@
         <li class="flex border-b hover:bg-accent">
           <button class={entry} onclick={() => train.computer(b.id)} data-testid="backend-{b.id}">
             <span class="block truncate">{b.name}</span>
-            <span class="block truncate text-muted-foreground">{b.remote ? 'another computer' : 'this computer'} · {b.architectures.length} architectures</span>
+            <span class="block truncate text-muted-foreground">{b.remote ? 'another computer' : 'this computer'} · {b.architectures.length} architecture{b.architectures.length === 1 ? '' : 's'}</span>
           </button>
         </li>
       {/each}

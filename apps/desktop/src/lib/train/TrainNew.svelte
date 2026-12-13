@@ -38,6 +38,12 @@
     if (!q?.condition) return '';
     return q.condition.is === 'partition' ? (q.condition.partition ?? null) : null;
   }
+  /** Something else, in words: several partitions by their names. */
+  function several(q: Query | undefined): string {
+    const c = q?.condition;
+    const names = c?.is === 'any' ? c.of.map((x) => partition({ condition: x })) : [];
+    return names.length > 0 && names.every((n) => n) ? names.join(' and ') : 'a filter of its own';
+  }
   const within = (p: string): Query => (p ? { condition: { is: 'partition', partition: p } satisfies Condition } : {});
   const whole = (text: string): number | undefined => (text.trim() !== '' && Number(text) > 0 ? Math.round(Number(text)) : undefined);
   function picture(part: Partial<NonNullable<Definition['picture']>>): void {
@@ -127,7 +133,7 @@
           {@const now = partition(d.data[part])}
           <label class={row}>{title}
             <select class="ov-select" value={now ?? '?'} onchange={(e) => about({ [part]: part === 'validation' && e.currentTarget.value === '' ? undefined : within(e.currentTarget.value) })} data-testid="train-{part}">
-              {#if now === null}<option value="?">a filter of its own</option>{/if}
+              {#if now === null}<option value="?">{several(d.data[part])}</option>{/if}
               <option value="">{part === 'training' ? 'all samples' : 'nothing'}</option>
               {#each partitions as p (p.id)}<option value={p.id} disabled={p.locked || p.role === 'test'}>{p.name}{p.locked ? ' (locked)' : p.role === 'test' ? ' (for tests)' : ''}</option>{/each}
             </select>
@@ -193,7 +199,7 @@
       </div>
       {#if start && start.source !== ''}<p class="ov-text text-muted-foreground">Source: {start.source}. Licence: {start.licence}.</p>{/if}
       {#if a.presets.length > 0}<div class={row}>Values for {#each a.presets as p (p.id)}<Button size="xs" variant="outline" onclick={() => preset(p.id)} data-testid="train-preset-{p.id}">{p.title}</Button>{/each}</div>{/if}
-      <div class="grid gap-1 md:grid-cols-2" data-testid="train-parameters"><Parameters fields={a.parameters} values={d.parameters ?? {}} usual={defaults} onchange={(id, v) => train.change({ parameters: withValue(d.parameters ?? {}, id, v) as Definition['parameters'] } as Partial<Definition>)} /></div>
+      <div class="grid gap-x-4 gap-y-1 md:grid-cols-2" data-testid="train-parameters"><Parameters fields={a.parameters} values={d.parameters ?? {}} usual={defaults} onchange={(id, v) => train.change({ parameters: withValue(d.parameters ?? {}, id, v) as Definition['parameters'] } as Partial<Definition>)} /></div>
       {#if a.metrics.length > 1}
         <label class={row}><span class={name}>The best one by</span><select class="ov-select" value={d.select ?? a.metrics[0]!.id} onchange={(e) => train.change({ select: e.currentTarget.value })} data-testid="train-select">{#each a.metrics as m (m.id)}<option value={m.id}>{m.title}</option>{/each}</select></label>
       {/if}
