@@ -9,6 +9,8 @@ import type { SampleId } from "./SampleId";
 import type { TestReference } from "./TestReference";
 import type { TrainingPart } from "./TrainingPart";
 import type { TrainingTask } from "./TrainingTask";
+import type { Trust } from "./Trust";
+import type { Unmarked } from "./Unmarked";
 
 /**
  * What a training program needs to know, and what is needed to say later
@@ -27,7 +29,7 @@ written_as: string, parameters: Record<string, unknown>,
 /**
  * The checksum of the list of all files, in `openvision-export.json`.
  */
-files: string, preprocessing?: ResourceLink, augmentation?: Augmentation, 
+files: string, preprocessing?: ResourceLink, trust: Trust, unmarked: Unmarked, augmentation?: Augmentation, 
 /**
  * Which sample every variation was made from, and how.
  */

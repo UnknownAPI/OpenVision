@@ -769,8 +769,8 @@ accuracy are named apart in the evidence.
 ## Milestone 8 — Dataset Management, Annotation and Scientific Validation
 
 Specification: [specifications/m8-dataset-annotation-validation.md](specifications/m8-dataset-annotation-validation.md)
-(received 2026-12-12). Branch `claude/m8-dataset-annotation-validation`, draft
-pull request. Increments M8-A to M8-P as in the specification. Statuses: done,
+(received 2026-12-12). Branch `claude/m8-dataset-annotation-validation`, merged as
+`4ac5953` (PR #9, 2026-12-13). Increments M8-A to M8-P as in the specification. Statuses: done,
 partial, blocked, unverified, deferred with explicit approval, deferred
 awaiting approval, not started. The built desktop application is driven in CI
 only.
@@ -897,6 +897,14 @@ only.
 | 118 | Real-world demonstrations and representative benchmarks are documented. | done (Windows local) | `examples/dataset-validation` (README, results), [benchmark-results.md](benchmark-results.md) |
 | 119 | Final regression tests and required CI pass on the actual final commit. | done (local and CI) | All commands locally and CI run 49088003704 (14 of 14 jobs) on the last code, `3673d41`; the run on the head, which only adds documents, is named in PR #9 |
 | 120 | The acceptance review, roadmap, handoff, documentation and remote branch are current. | done | [m8-acceptance-review.md](m8-acceptance-review.md), this table, [handoff.md](handoff.md), PR #9 |
+
+## Milestone 8.5 — Model Training, Fine-Tuning and Active Learning
+
+In progress since 2026-12-13, from `main` at `4ac5953`. Specification:
+[specifications/m8.5-model-training-active-learning.md](specifications/m8.5-model-training-active-learning.md).
+The 120 criteria are tracked one by one in
+[m8.5-acceptance-review.md](m8.5-acceptance-review.md); nothing is repeated
+here until the milestone is reviewed.
 
 ## Later milestones
 
