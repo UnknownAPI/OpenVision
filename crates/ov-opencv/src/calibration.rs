@@ -113,7 +113,7 @@ fn points(value: &Value, name: &str) -> Result<Vec<[f64; 2]>, NodeError> {
         .collect()
 }
 
-fn points_value(xy: &[[f64; 2]], frame: &str) -> Result<Value, NodeError> {
+pub(crate) fn points_value(xy: &[[f64; 2]], frame: &str) -> Result<Value, NodeError> {
     let layout = vec![
         PackedField::Number(FieldId::from_static("x")),
         PackedField::Number(FieldId::from_static("y")),

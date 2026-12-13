@@ -763,13 +763,7 @@ fn find_rectangle(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         .filter(|(_, i)| **i)
         .map(|(r, _)| *r)
         .collect();
-    let floats = |v: Vec<f64>| {
-        Value::list(
-            core_types::FLOAT.into(),
-            v.into_iter().map(Value::Float).collect(),
-        )
-        .map_err(|e| NodeError::internal(e.to_string()))
-    };
+    let floats = |v: Vec<f64>| -> Result<Value, NodeError> { Ok(Value::floats(v)) };
     let enums = |v: Vec<&'static str>| {
         Value::list(
             STATUS.into(),

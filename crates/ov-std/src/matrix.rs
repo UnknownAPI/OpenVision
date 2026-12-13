@@ -129,6 +129,9 @@ pub(crate) fn numbers(ctx: &ExecContext<'_>, port: &str) -> Result<Vec<f64>, Nod
     let Value::List(list) = ctx.input_value(port)? else {
         return Err(NodeError::internal(format!("`{port}` is not a list")));
     };
+    if let Some(numbers) = list.floats() {
+        return Ok(numbers.into_owned());
+    }
     list.items()
         .iter()
         .map(|v| match v {
@@ -154,11 +157,7 @@ pub(crate) fn finite_numbers(ctx: &ExecContext<'_>, port: &str) -> Result<Vec<f6
 }
 
 pub(crate) fn number_list(values: impl IntoIterator<Item = f64>) -> Result<Value, NodeError> {
-    Value::list(
-        core_types::FLOAT.into(),
-        values.into_iter().map(Value::Float).collect(),
-    )
-    .map_err(|e| NodeError::internal(e.to_string()))
+    Ok(Value::floats(values.into_iter().collect()))
 }
 
 pub(crate) fn optional_number(value: Option<f64>) -> Value {

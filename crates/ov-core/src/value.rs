@@ -10,6 +10,7 @@
 //! the place it is used (`Registry::value_from_literal`).
 
 use std::any::Any;
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -98,10 +99,38 @@ pub struct ListValue {
 #[derive(Clone, Debug)]
 enum Storage {
     Items(Arc<[Value]>),
-    Packed {
-        packed: Arc<PackedStructs>,
+    /// The numbers the items are made of, and the items once someone asked.
+    Compact {
+        rows: Rows,
         items: OnceLock<Arc<[Value]>>,
     },
+}
+
+#[derive(Clone, Debug)]
+enum Rows {
+    Structs(Arc<PackedStructs>),
+    Floats(Arc<[f64]>),
+}
+
+impl Rows {
+    fn len(&self) -> usize {
+        match self {
+            Rows::Structs(packed) => packed.len(),
+            Rows::Floats(numbers) => numbers.len(),
+        }
+    }
+    fn item(&self, i: usize) -> Value {
+        match self {
+            Rows::Structs(packed) => packed.item(i),
+            Rows::Floats(numbers) => Value::Float(numbers[i]),
+        }
+    }
+    fn bytes(&self) -> usize {
+        std::mem::size_of_val(match self {
+            Rows::Structs(packed) => &*packed.numbers,
+            Rows::Floats(numbers) => &**numbers,
+        })
+    }
 }
 
 impl ListValue {
@@ -113,19 +142,16 @@ impl ListValue {
     pub fn items(&self) -> &[Value] {
         match &self.storage {
             Storage::Items(items) => items,
-            Storage::Packed { packed, items } => items.get_or_init(|| {
-                crate::memory::copied(
-                    crate::memory::CopyKind::Expanded,
-                    std::mem::size_of_val(&*packed.numbers),
-                );
-                (0..packed.len()).map(|i| packed.item(i)).collect()
+            Storage::Compact { rows, items } => items.get_or_init(|| {
+                crate::memory::copied(crate::memory::CopyKind::Expanded, rows.bytes());
+                (0..rows.len()).map(|i| rows.item(i)).collect()
             }),
         }
     }
     pub fn len(&self) -> usize {
         match &self.storage {
             Storage::Items(items) => items.len(),
-            Storage::Packed { packed, .. } => packed.len(),
+            Storage::Compact { rows, .. } => rows.len(),
         }
     }
     pub fn is_empty(&self) -> bool {
@@ -135,59 +161,140 @@ impl ListValue {
     /// the numbers use it and never build the items.
     pub fn packed(&self) -> Option<&PackedStructs> {
         match &self.storage {
-            Storage::Items(_) => None,
-            Storage::Packed { packed, .. } => Some(packed),
+            Storage::Compact {
+                rows: Rows::Structs(packed),
+                ..
+            } => Some(packed),
+            _ => None,
+        }
+    }
+    /// The numbers of a list of `core.float`, which are there already when
+    /// the list was made by [`Value::floats`]. `None` for a list of anything
+    /// else.
+    pub fn floats(&self) -> Option<Cow<'_, [f64]>> {
+        match &self.storage {
+            Storage::Compact {
+                rows: Rows::Floats(numbers),
+                ..
+            } => Some(Cow::Borrowed(numbers)),
+            Storage::Items(items)
+                if self.element_type().id().map(TypeId::as_str) == Some("core.float") =>
+            {
+                let number = |item: &Value| match item {
+                    Value::Float(number) => Some(*number),
+                    _ => None,
+                };
+                items.iter().map(number).collect::<Option<_>>()
+            }
+            _ => None,
         }
     }
     /// The items that exist as values: all of an ordinary list, those of a
-    /// packed one only after something asked for them.
+    /// compact one only after something asked for them.
     pub(crate) fn built_items(&self) -> Option<&[Value]> {
         match &self.storage {
             Storage::Items(items) => Some(items),
-            Storage::Packed { items, .. } => items.get().map(|items| &**items),
+            Storage::Compact { items, .. } => items.get().map(|items| &**items),
         }
     }
-    /// The bytes of the packed numbers, for a packed list.
+    /// The bytes of the numbers of a compact list.
     pub(crate) fn packed_bytes(&self) -> Option<u64> {
         match &self.storage {
             Storage::Items(_) => None,
-            Storage::Packed { packed, .. } => Some(std::mem::size_of_val(&*packed.numbers) as u64),
+            Storage::Compact { rows, .. } => Some(rows.bytes() as u64),
         }
     }
-    /// The last item, without building the others of a packed list.
-    pub fn last(&self) -> Option<Value> {
-        match &self.storage {
-            Storage::Items(items) => items.last().cloned(),
-            Storage::Packed { packed, .. } => {
-                packed.len().checked_sub(1).map(|last| packed.item(last))
-            }
-        }
-    }
-    /// The first `n` items (fewer if the list is shorter), without building
-    /// the others of a packed list.
-    pub fn head(&self, n: usize) -> Vec<Value> {
-        match &self.storage {
-            Storage::Items(items) => items.iter().take(n).cloned().collect(),
-            Storage::Packed { packed, items } => match items.get() {
-                Some(items) => items.iter().take(n).cloned().collect(),
-                None => (0..packed.len().min(n)).map(|i| packed.item(i)).collect(),
+    /// Item `i`, without building the others of a compact list.
+    pub fn get(&self, i: usize) -> Option<Value> {
+        match self.built_items() {
+            Some(items) => items.get(i).cloned(),
+            None => match &self.storage {
+                Storage::Compact { rows, .. } if i < rows.len() => Some(rows.item(i)),
+                _ => None,
             },
         }
+    }
+    /// The last item, without building the others of a compact list.
+    pub fn last(&self) -> Option<Value> {
+        self.len().checked_sub(1).and_then(|last| self.get(last))
+    }
+    /// The first `n` items (fewer if the list is shorter), without building
+    /// the others of a compact list.
+    pub fn head(&self, n: usize) -> Vec<Value> {
+        (0..self.len().min(n)).filter_map(|i| self.get(i)).collect()
     }
 }
 
 /// A field of a packed structure ([`PackedStructs`]).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum PackedField {
     /// A `core.float` field, one number per item.
     Number(FieldId),
+    /// A `core.int` field, one number per item: a whole one that a float
+    /// holds exactly (up to 2^53).
+    Integer(FieldId),
+    /// A `core.bool` field, one number per item: 0 for false.
+    Flag(FieldId),
+    /// A quantity, one number per item: the magnitude, in the unit of the
+    /// quantity given here.
+    Quantity(FieldId, Arc<QuantityValue>),
+    /// A structure with fields of its own (a keypoint's position).
+    Struct(FieldId, TypeId, Arc<[PackedField]>),
     /// A field with the same value in every item (a point's frame).
     Constant(FieldId, Value),
 }
 
+impl PackedField {
+    /// How many numbers of a row it takes.
+    fn width(&self) -> usize {
+        match self {
+            PackedField::Constant(..) => 0,
+            PackedField::Struct(_, _, fields) => fields.iter().map(PackedField::width).sum(),
+            _ => 1,
+        }
+    }
+
+    fn id(&self) -> &FieldId {
+        match self {
+            PackedField::Number(id)
+            | PackedField::Integer(id)
+            | PackedField::Flag(id)
+            | PackedField::Quantity(id, _)
+            | PackedField::Struct(id, ..)
+            | PackedField::Constant(id, _) => id,
+        }
+    }
+
+    /// The field made of the numbers it takes from `row`.
+    fn value(&self, row: &[f64]) -> Value {
+        let number = || row.first().copied().unwrap_or(f64::NAN);
+        match self {
+            PackedField::Number(_) => Value::Float(number()),
+            PackedField::Integer(_) => Value::Int(number() as i64),
+            PackedField::Flag(_) => Value::Bool(number() != 0.0),
+            PackedField::Quantity(_, like) => {
+                Value::Quantity(Arc::new(like.with_magnitude(number())))
+            }
+            PackedField::Struct(_, ty, fields) => structure_of(ty, fields, row),
+            PackedField::Constant(_, value) => value.clone(),
+        }
+    }
+}
+
+fn structure_of(ty: &TypeId, layout: &[PackedField], mut row: &[f64]) -> Value {
+    let fields = layout.iter().map(|field| {
+        let (own, rest) = row.split_at(field.width().min(row.len()));
+        row = rest;
+        (field.id().clone(), field.value(own))
+    });
+    Value::structure(ty.clone(), fields.collect())
+}
+
 /// Items of one structure type stored as rows of numbers: the compact form
-/// of long point lists (outlines, contours, edge points). The layout lists
-/// every field of the structure in its definition order.
+/// of long lists of points (outlines, contours, edge points), keypoints and
+/// the like. The layout lists every field of the structure in its definition
+/// order.
 #[derive(Clone, Debug)]
 pub struct PackedStructs {
     element: TypeId,
@@ -197,7 +304,7 @@ pub struct PackedStructs {
     proven: Proven,
 }
 
-/// The invariants all items were found to satisfy, by their number (0: none).
+/// Whose rules all items were found to follow (0: nobody's).
 /// Items never change, so once is enough however many steps they pass.
 #[derive(Debug, Default)]
 struct Proven(AtomicU64);
@@ -209,14 +316,11 @@ impl Clone for Proven {
 }
 
 impl PackedStructs {
-    /// `numbers` holds one row per item, the `Number` fields in layout
-    /// order. `None` when the layout has no number field or the numbers do
-    /// not fill whole rows.
+    /// `numbers` holds one row per item: the numbers of every field, in layout
+    /// order. `None` when no field takes a number or the numbers do not fill
+    /// whole rows.
     pub fn new(element: TypeId, layout: Vec<PackedField>, numbers: Vec<f64>) -> Option<Self> {
-        let width = layout
-            .iter()
-            .filter(|f| matches!(f, PackedField::Number(_)))
-            .count();
+        let width = layout.iter().map(PackedField::width).sum();
         if width == 0 || numbers.len() % width != 0 {
             return None;
         }
@@ -228,26 +332,34 @@ impl PackedStructs {
             proven: Proven::default(),
         })
     }
-    /// Whether the items satisfy the invariants numbered `proof`.
-    pub(crate) fn is_proven(&self, proof: u64) -> bool {
-        self.proven.0.load(Relaxed) == proof
+    /// Whether the items were found to follow the rules numbered `rules`.
+    pub(crate) fn is_proven(&self, rules: u64) -> bool {
+        rules != 0 && self.proven.0.load(Relaxed) == rules
     }
-    pub(crate) fn set_proven(&self, proof: u64) {
-        self.proven.0.store(proof, Relaxed);
+    pub(crate) fn set_proven(&self, rules: u64) {
+        self.proven.0.store(rules, Relaxed);
     }
-    /// Shows `check` every item as a value, one at a time. The next item takes
+    /// Whether every field is a plain number or the same for all items.
+    pub(crate) fn is_flat(&self) -> bool {
+        let flat =
+            |f: &PackedField| matches!(f, PackedField::Number(_) | PackedField::Constant(..));
+        self.layout.iter().all(flat)
+    }
+    /// Shows `check` the first `n` items as values, one at a time. The next item takes
     /// the place of the last, so that nothing is allocated per item.
     pub(crate) fn visit<E>(
         &self,
+        n: usize,
         mut check: impl FnMut(usize, &Value) -> Result<(), E>,
     ) -> Result<(), E> {
         if self.is_empty() {
             return Ok(());
         }
         let mut item = self.item(0);
-        for i in 0..self.len() {
+        let flat = self.is_flat();
+        for i in 0..self.len().min(n) {
             let fields = match &mut item {
-                Value::Struct(value) => {
+                Value::Struct(value) if flat => {
                     Arc::get_mut(value).and_then(|value| Arc::get_mut(&mut value.fields))
                 }
                 _ => None,
@@ -263,7 +375,7 @@ impl PackedStructs {
                         }
                     }
                 }
-                // The check kept the last one.
+                // The check kept the last one, or there is more to replace.
                 None => item = self.item(i),
             }
             check(i, &item)?;
@@ -286,39 +398,39 @@ impl PackedStructs {
     pub fn row(&self, i: usize) -> &[f64] {
         &self.numbers[i * self.width..(i + 1) * self.width]
     }
-    /// The position in a row of number field `id`.
+    /// The position in a row of the number of field `id`; a field of a
+    /// structure field is named `position.x`.
     pub fn number_index(&self, id: &str) -> Option<usize> {
-        self.layout
-            .iter()
-            .filter_map(|f| match f {
-                PackedField::Number(field) => Some(field),
-                PackedField::Constant(..) => None,
-            })
-            .position(|field| field.as_str() == id)
+        fn find(layout: &[PackedField], id: &str) -> Option<usize> {
+            let (own, inner) = id.split_once('.').map_or((id, None), |(a, b)| (a, Some(b)));
+            let position = layout.iter().position(|f| f.id().as_str() == own)?;
+            let before: usize = layout[..position].iter().map(PackedField::width).sum();
+            match (&layout[position], inner) {
+                (PackedField::Struct(_, _, fields), Some(inner)) => {
+                    Some(before + find(fields, inner)?)
+                }
+                (PackedField::Struct(..) | PackedField::Constant(..), None) | (_, Some(_)) => None,
+                (_, None) => Some(before),
+            }
+        }
+        find(&self.layout, id)
     }
-    /// The value of constant field `id`.
+    /// The value of constant field `id`; a field of a structure field is
+    /// named `position.frame`.
     pub fn constant(&self, id: &str) -> Option<&Value> {
-        self.layout.iter().find_map(|f| match f {
-            PackedField::Constant(field, value) if field.as_str() == id => Some(value),
-            _ => None,
-        })
+        fn find<'a>(layout: &'a [PackedField], id: &str) -> Option<&'a Value> {
+            let (own, inner) = id.split_once('.').map_or((id, None), |(a, b)| (a, Some(b)));
+            match (layout.iter().find(|f| f.id().as_str() == own)?, inner) {
+                (PackedField::Constant(_, value), None) => Some(value),
+                (PackedField::Struct(_, _, fields), Some(inner)) => find(fields, inner),
+                _ => None,
+            }
+        }
+        find(&self.layout, id)
     }
     /// Item `i` as a structure value.
     pub(crate) fn item(&self, i: usize) -> Value {
-        let row = self.row(i);
-        let mut next = 0;
-        let fields = self
-            .layout
-            .iter()
-            .map(|f| match f {
-                PackedField::Number(id) => {
-                    next += 1;
-                    (id.clone(), Value::Float(row[next - 1]))
-                }
-                PackedField::Constant(id, value) => (id.clone(), value.clone()),
-            })
-            .collect::<Vec<_>>();
-        Value::structure(self.element.clone(), fields)
+        structure_of(&self.element, &self.layout, self.row(i))
     }
 }
 
@@ -538,8 +650,20 @@ impl Value {
     pub fn packed_list(packed: PackedStructs) -> Self {
         Value::List(Arc::new(ListValue {
             ty: Type::list(Type::Named(packed.element.clone())),
-            storage: Storage::Packed {
-                packed: Arc::new(packed),
+            storage: Storage::Compact {
+                rows: Rows::Structs(Arc::new(packed)),
+                items: OnceLock::new(),
+            },
+        }))
+    }
+
+    /// A list of `core.float`, eight bytes a number: the same value as
+    /// [`Value::list`] of them.
+    pub fn floats(numbers: Vec<f64>) -> Self {
+        Value::List(Arc::new(ListValue {
+            ty: Type::list(core_types::FLOAT.into()),
+            storage: Storage::Compact {
+                rows: Rows::Floats(Arc::from(numbers)),
                 items: OnceLock::new(),
             },
         }))
@@ -641,6 +765,9 @@ impl Value {
             (Value::List(a), Value::List(b)) if a.ty == b.ty => {
                 if a.len() != b.len() {
                     return Some(false);
+                }
+                if let (Some(a), Some(b)) = (a.floats(), b.floats()) {
+                    return Some(a == b);
                 }
                 let mut equal = true;
                 for (x, y) in a.items().iter().zip(b.items().iter()) {
@@ -1260,6 +1387,94 @@ mod tests {
         // Built once, then shared.
         assert!(std::ptr::eq(list.items().as_ptr(), list.items().as_ptr()));
         assert_eq!(packed(0).as_list().unwrap().len(), 0);
+    }
+
+    /// Every kind of field, also within another.
+    #[test]
+    fn packed_fields_of_every_kind_come_back_as_they_were() {
+        let id = FieldId::from_static;
+        let pixel = UnitDefinition::new(UnitId::from_static("px"), "px", "Pixel", 1.0);
+        let length = |v| Value::quantity(TypeId::from_static("test.length"), v, &pixel);
+        let Value::Quantity(like) = length(0.0) else {
+            panic!("not a quantity");
+        };
+        let spot = TypeId::from_static("test.spot");
+        let item = |n: i64| {
+            Value::structure(
+                spot.clone(),
+                vec![
+                    (id("rank"), Value::Int(n)),
+                    (id("position"), point(n as f64, 0.5)),
+                    (id("size"), length(n as f64 * 2.0)),
+                    (id("good"), Value::Bool(n % 2 == 1)),
+                ],
+            )
+        };
+        let position: Vec<PackedField> = vec![
+            PackedField::Number(id("x")),
+            PackedField::Number(id("y")),
+            PackedField::Constant(id("frame"), Value::String("image".into())),
+        ];
+        let layout = vec![
+            PackedField::Integer(id("rank")),
+            PackedField::Struct(
+                id("position"),
+                TypeId::from_static("test.point"),
+                position.into(),
+            ),
+            PackedField::Quantity(id("size"), like),
+            PackedField::Flag(id("good")),
+        ];
+        let numbers = (0..5).flat_map(|n| {
+            let n = f64::from(n);
+            [n, n, 0.5, n * 2.0, n % 2.0]
+        });
+        let packed = PackedStructs::new(spot.clone(), layout, numbers.collect()).unwrap();
+        let at = |name| packed.number_index(name);
+        assert_eq!(
+            [at("rank"), at("position.y"), at("size"), at("good")],
+            [Some(0), Some(2), Some(3), Some(4)]
+        );
+        assert_eq!(
+            [at("position"), at("position.frame"), at("rank.x")],
+            [None; 3]
+        );
+        assert!(packed.constant("position.frame").is_some());
+        let items = (0..5).map(item).collect();
+        let plain = Value::list(spot.clone().into(), items).unwrap();
+        let compact = Value::packed_list(packed);
+        assert_eq!(compact.try_eq(&plain), Some(true));
+        assert_eq!(format!("{compact}"), format!("{plain}"));
+    }
+
+    #[test]
+    fn a_list_of_numbers_is_the_list_of_its_items() {
+        let numbers: Vec<f64> = (0..100).map(|n| f64::from(n) / 4.0).collect();
+        let plain = Value::list(
+            core_types::FLOAT.into(),
+            numbers.iter().copied().map(Value::Float).collect(),
+        )
+        .unwrap();
+        let compact = Value::floats(numbers.clone());
+        assert_eq!(compact.value_type(), plain.value_type());
+        assert_eq!(compact.try_eq(&plain), Some(true));
+        assert_eq!(plain.try_eq(&Value::floats(vec![0.0; 100])), Some(false));
+        assert_eq!(format!("{compact}"), format!("{plain}"));
+        for value in [&compact, &plain] {
+            let list = value.as_list().unwrap();
+            assert_eq!(list.floats().as_deref(), Some(&numbers[..]));
+            assert_eq!(
+                list.last().unwrap().try_eq(&Value::Float(24.75)),
+                Some(true)
+            );
+            assert!(list.get(100).is_none());
+            assert_eq!(list.items().len(), 100);
+        }
+        // NaN equals nothing, also here.
+        let nan = Value::floats(vec![f64::NAN]);
+        assert_eq!(nan.try_eq(&nan), Some(false));
+        let words = Value::list(core_types::STRING.into(), vec!["a".into()]).unwrap();
+        assert!(words.as_list().unwrap().floats().is_none());
     }
 
     #[test]

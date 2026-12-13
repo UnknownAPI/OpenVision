@@ -1488,13 +1488,7 @@ fn set_width_outputs(
                 .collect(),
         )?,
     )?;
-    ctx.set_output(
-        "widths",
-        list(
-            core_types::FLOAT,
-            widths.into_iter().map(Value::Float).collect(),
-        )?,
-    )?;
+    ctx.set_output("widths", Value::floats(widths))?;
     ctx.set_output("statistics", statistics)?;
     ctx.set_output("all_within", Value::Bool(all_within))?;
     ctx.set_output(

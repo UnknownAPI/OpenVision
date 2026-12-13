@@ -4,11 +4,12 @@
 //! A function never returns a wrong value: what it cannot compute is an
 //! error, which fails the evaluation of the expression that called it.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 
 use ov_core::{
-    Capability, FunctionDefinition, FunctionError, FunctionId, Registrar, Type, TypeParameter,
-    TypeVarId, Value, core_types,
+    Capability, FunctionDefinition, FunctionError, FunctionId, ListValue, Registrar, Type,
+    TypeParameter, TypeVarId, Value, core_types,
 };
 
 type Outcome = Result<Value, FunctionError>;
@@ -381,7 +382,7 @@ pub fn register(r: &mut Registrar) {
         function("sum", float(), "Sum of the elements; 0 for an empty list.")
             .with_param("items", Type::list(float())),
         |args| match args {
-            [Value::List(list)] => floats(list.items()).map(|v| Value::Float(v.iter().sum())),
+            [Value::List(list)] => floats(list).map(|v| Value::Float(v.iter().sum())),
             _ => Err(bad_arguments()),
         },
     );
@@ -394,7 +395,7 @@ pub fn register(r: &mut Registrar) {
         .with_param("items", Type::list(float())),
         |args| match args {
             [Value::List(list)] => {
-                let values = floats(list.items())?;
+                let values = floats(list)?;
                 if values.is_empty() {
                     return Err(FunctionError::new("an empty list has no mean"));
                 }
@@ -576,14 +577,8 @@ fn register_text_and_lists(r: &mut Registrar) {
     );
 }
 
-fn floats(items: &[Value]) -> Result<Vec<f64>, FunctionError> {
-    items
-        .iter()
-        .map(|item| match item {
-            Value::Float(value) => Ok(*value),
-            _ => Err(bad_arguments()),
-        })
-        .collect()
+fn floats(list: &ListValue) -> Result<Cow<'_, [f64]>, FunctionError> {
+    list.floats().ok_or_else(bad_arguments)
 }
 
 #[cfg(test)]

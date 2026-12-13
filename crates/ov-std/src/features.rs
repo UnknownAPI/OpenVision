@@ -10,7 +10,7 @@
 //! here in Rust: deterministic, and available without OpenCV.
 
 use ov_core::{
-    EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, Literal,
+    EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, ListValue, Literal,
     NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
     PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition, TypeId,
     UnitDefinition, UnitId, Value, VariantId, core_types, stateless,
@@ -114,10 +114,44 @@ fn point_value(p: Pt, frame: &str) -> Value {
     )
 }
 
+fn invalid_list(what: &str) -> NodeError {
+    NodeError::internal(format!("{what}: not a list of points"))
+}
+
+/// The points of a packed list, or of the structure field `within` of its
+/// items (`position.`), without building the items.
+fn positions(list: &ListValue, within: &str) -> Option<(Vec<Pt>, String)> {
+    let packed = list.packed()?;
+    let at = |name: &str| packed.number_index(&format!("{within}{name}"));
+    let (x, y) = (at("x")?, at("y")?);
+    let Value::String(frame) = packed.constant(&format!("{within}frame"))? else {
+        return None;
+    };
+    let point = |i| {
+        let row = packed.row(i);
+        Pt {
+            x: row[x],
+            y: row[y],
+        }
+    };
+    let frame = if packed.is_empty() { "image" } else { &**frame };
+    Some(((0..packed.len()).map(point).collect(), frame.to_owned()))
+}
+
 /// The points of a list, all in one frame (`"image"` when empty).
 fn points_of(value: &Value, what: &str) -> Result<(Vec<Pt>, String), NodeError> {
     let mut frame: Option<String> = None;
     let mut points = Vec::new();
+    if let Some(list) = value.as_list().filter(|list| list.packed().is_some()) {
+        let (points, frame) = positions(list, "").ok_or_else(|| invalid_list(what))?;
+        if points.iter().any(|p| !(p.x.is_finite() && p.y.is_finite())) {
+            return Err(invalid(
+                "invalid-geometry",
+                format!("{what}: a point is not finite"),
+            ));
+        }
+        return Ok((points, frame));
+    }
     for item in items(value)? {
         let (p, fr) = point_of(item)?;
         if !(p.x.is_finite() && p.y.is_finite()) {
@@ -608,36 +642,52 @@ fn keypoint_position(value: &Value) -> Result<(Pt, String), NodeError> {
 
 fn matched_points_node(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let matches = items(ctx.input_value("matches")?)?;
-    let query = items(ctx.input_value("query_keypoints")?)?;
-    let train = items(ctx.input_value("train_keypoints")?)?;
+    // The positions of packed keypoints, or a look at each one picked.
+    let keypoints = |port: &str| -> Result<_, NodeError> {
+        let value = ctx.input_value(port)?;
+        let list = value
+            .as_list()
+            .ok_or_else(|| NodeError::internal("not a list"))?;
+        Ok((list, positions(list, "position.")))
+    };
+    let query = keypoints("query_keypoints")?;
+    let train = keypoints("train_keypoints")?;
     let only_best: bool = ctx.input("best_only")?;
     let (mut from, mut to) = (Vec::new(), Vec::new());
     for m in matches {
         if only_best && int(field(m, "rank")?)? != 0 {
             continue;
         }
-        let pick = |list: &[Value], index: i64, what: &str| -> Result<Value, NodeError> {
-            let (p, frame) = usize::try_from(index)
-                .ok()
-                .and_then(|i| list.get(i))
-                .ok_or_else(|| {
-                    invalid(
-                        "invalid-match-index",
-                        format!(
-                            "Matched Points: a match refers to {what} keypoint {index}, but there \
-                             are {}",
-                            list.len()
-                        ),
-                    )
-                })
-                .and_then(keypoint_position)?;
-            Ok(point_value(p, &frame))
+        type Keypoints<'a> = (&'a ListValue, Option<(Vec<Pt>, String)>);
+        let pick = |(list, positions): &Keypoints<'_>, index: i64, what: &str| {
+            let at = usize::try_from(index).ok().filter(|at| *at < list.len());
+            let at = at.ok_or_else(|| {
+                invalid(
+                    "invalid-match-index",
+                    format!(
+                        "Matched Points: a match refers to {what} keypoint {index}, but there \
+                         are {}",
+                        list.len()
+                    ),
+                )
+            })?;
+            match positions {
+                Some((points, frame)) => Ok((points[at], frame.clone())),
+                None => keypoint_position(&list.items()[at]),
+            }
         };
-        from.push(pick(query, int(field(m, "query_index")?)?, "query")?);
-        to.push(pick(train, int(field(m, "train_index")?)?, "train")?);
+        from.push(pick(&query, int(field(m, "query_index")?)?, "query")?);
+        to.push(pick(&train, int(field(m, "train_index")?)?, "train")?);
     }
-    ctx.set_output("query_points", list(POINT, from)?)?;
-    ctx.set_output("train_points", list(POINT, to)?)
+    let points = |all: Vec<(Pt, String)>| match all.first() {
+        Some((_, frame)) if all.iter().all(|(_, other)| other == frame) => {
+            let numbers = all.iter().flat_map(|(p, _)| [p.x, p.y]).collect();
+            crate::geometry::packed_xy(POINT, numbers, frame)
+        }
+        _ => list(POINT, all.iter().map(|(p, f)| point_value(*p, f)).collect()),
+    };
+    ctx.set_output("query_points", points(from)?)?;
+    ctx.set_output("train_points", points(to)?)
 }
 
 fn select_node(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {

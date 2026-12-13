@@ -220,30 +220,6 @@ impl fmt::Debug for Invariant {
     }
 }
 
-/// The invariants of one type in one registry, in registration order.
-#[derive(Clone, Debug)]
-pub struct InvariantsOfType {
-    list: Vec<Invariant>,
-    /// Never given twice in a process and never 0. A large value remembers it
-    /// to have been checked (ADR 0039).
-    pub(crate) number: u64,
-}
-
-impl InvariantsOfType {
-    pub(crate) fn new(list: Vec<Invariant>) -> Arc<Self> {
-        static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let number = 1 + LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Arc::new(Self { list, number })
-    }
-}
-
-impl std::ops::Deref for InvariantsOfType {
-    type Target = [Invariant];
-    fn deref(&self) -> &[Invariant] {
-        &self.list
-    }
-}
-
 /// Runs every check in order and returns the first violation.
 pub(crate) fn check_all(invariants: &[Invariant], value: &Value) -> Result<(), String> {
     invariants
@@ -560,12 +536,13 @@ pub enum ValueCheck {
     TypeOnly,
     Enum(Arc<[VariantId]>),
     Struct(Arc<[(FieldId, Type, ValueCheck)]>),
-    List(Box<ValueCheck>),
+    /// The check of every element, and which registry's rules it follows.
+    List(Box<ValueCheck>, u64),
     Optional(Box<ValueCheck>),
     /// The unit must be one of the type's, with the registered factor.
     Quantity(Arc<[UnitDefinition]>),
     /// The shape check, then the registered invariants of the type.
-    Invariants(Box<ValueCheck>, Arc<InvariantsOfType>),
+    Invariants(Box<ValueCheck>, Arc<[Invariant]>),
 }
 
 impl ValueCheck {
@@ -607,29 +584,29 @@ impl ValueCheck {
                 }
                 Ok(())
             }
-            (ValueCheck::List(element), Value::List(list)) => {
+            (ValueCheck::List(element, rules), Value::List(list)) => {
                 let ty = list.element_type();
                 if let Some(packed) = list.packed() {
-                    // Items of one layout differ in plain numbers only, so
-                    // one of them stands for the shape of all. Invariants are
-                    // about the numbers: every item is checked, but only by
-                    // the first step that sees the list.
-                    let (shape, invariants) = match &**element {
-                        ValueCheck::Invariants(shape, invariants) => (shape, Some(invariants)),
-                        _ => (element, None),
-                    };
-                    let name = |index: usize, e: String| format!("element {index}: {e}");
-                    if !packed.is_empty() {
-                        shape.check(&packed.item(0), ty).map_err(|e| name(0, e))?;
+                    // Items of one layout differ in numbers only, so one of
+                    // them stands for the shape of all. Invariants are about
+                    // the numbers: every item is checked, but only by the
+                    // first step that sees the list.
+                    if packed.is_proven(*rules) {
+                        return Ok(());
                     }
-                    if let Some(invariants) = invariants
-                        && !packed.is_proven(invariants.number)
-                    {
-                        packed.visit(|index, item| {
-                            check_all(invariants, item).map_err(|e| name(index, e))
-                        })?;
-                        packed.set_proven(invariants.number);
-                    }
+                    let plain = matches!(&**element, ValueCheck::Struct(_)) && packed.is_flat();
+                    packed.visit(if plain { 1 } else { usize::MAX }, |index, item| {
+                        match &**element {
+                            ValueCheck::Invariants(_, invariants)
+                                if index > 0 && packed.is_flat() =>
+                            {
+                                check_all(invariants, item)
+                            }
+                            check => check.check(item, ty),
+                        }
+                        .map_err(|e| format!("element {index}: {e}"))
+                    })?;
+                    packed.set_proven(*rules);
                     return Ok(());
                 }
                 for (index, item) in list.items().iter().enumerate() {
@@ -698,7 +675,10 @@ pub struct Registry {
     /// Every signature of every function, in registration order.
     functions: BTreeMap<FunctionId, Vec<RegisteredFunction>>,
     /// The invariants of structure types, in registration order.
-    invariants: BTreeMap<TypeId, Arc<InvariantsOfType>>,
+    invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
+    /// Which rules these are: never given twice in a process, never 0, new
+    /// with every extension. A large value remembers it was checked by them.
+    rules: u64,
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     plots: BTreeMap<TypeId, crate::plot::PlotDefinition>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
@@ -779,6 +759,8 @@ impl Registry {
 
         // Stage into a copy so a late failure cannot leave partial state.
         let mut staged = self.clone();
+        static RULES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        staged.rules = RULES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let own_types: BTreeSet<TypeId> = registrar.types.iter().map(|t| t.id.clone()).collect();
         let mut invariants: BTreeMap<TypeId, Vec<Invariant>> = BTreeMap::new();
         for invariant in registrar.invariants {
@@ -904,7 +886,7 @@ impl Registry {
             if !own.is_empty() {
                 staged
                     .invariants
-                    .insert(definition.id.clone(), InvariantsOfType::new(own));
+                    .insert(definition.id.clone(), Arc::from(own));
             }
             let definition = staged.validate_type(definition)?;
             staged.types.insert(definition.id.clone(), definition);
@@ -2144,7 +2126,7 @@ impl Registry {
                     // Lists and optionals verify their element type on
                     // construction, so nothing deeper needs checking.
                     (ValueCheck::TypeOnly, _) => ValueCheck::TypeOnly,
-                    (inner, TypeKind::List) => ValueCheck::List(Box::new(inner)),
+                    (inner, TypeKind::List) => ValueCheck::List(Box::new(inner), self.rules),
                     (inner, _) => ValueCheck::Optional(Box::new(inner)),
                 }
             }

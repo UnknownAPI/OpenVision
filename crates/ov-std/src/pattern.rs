@@ -165,12 +165,13 @@ fn train(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         _ => None,
     };
     // NCC is undefined on a flat template: refuse it here, not at matching.
-    let used: Vec<f64> = pixels
-        .data()
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| mask.as_ref().is_none_or(|m| m.data()[*i] != 0))
-        .map(|(_, v)| f64::from(*v))
+    let used: Vec<f64> = (0..pixels.height() as usize)
+        .flat_map(|y| {
+            let inside = mask.as_ref().map(|mask| mask.row(y));
+            (pixels.row(y).iter().enumerate())
+                .filter(move |(x, _)| inside.is_none_or(|mask| mask[*x] != 0))
+                .map(|(_, v)| f64::from(*v))
+        })
         .collect();
     let mean = used.iter().sum::<f64>() / used.len().max(1) as f64;
     let variance = used.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / used.len().max(1) as f64;

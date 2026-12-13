@@ -94,6 +94,9 @@ fn rebuild(value: &Value, seen: &mut Seen) -> Value {
                 .unwrap(),
             )
         }
+        Value::List(list) if list.element_type().id() == Some(&ov_core::core_types::FLOAT) => {
+            Value::floats(list.floats().unwrap().into_owned())
+        }
         Value::List(list) => Value::list(
             list.element_type().clone(),
             list.items().iter().map(|v| rebuild(v, seen)).collect(),
@@ -124,7 +127,10 @@ fn read(value: &Value) -> f64 {
         Value::Int(i) => *i as f64,
         Value::List(list) => match list.packed() {
             Some(packed) => (0..packed.len()).flat_map(|i| packed.row(i).iter()).sum(),
-            None => list.items().iter().map(read).sum(),
+            None => match list.floats() {
+                Some(numbers) => numbers.iter().sum(),
+                None => list.items().iter().map(read).sum(),
+            },
         },
         Value::Struct(s) => s.fields().iter().map(|(_, v)| read(v)).sum(),
         Value::Optional(o) => o.value().map_or(0.0, read),
@@ -147,12 +153,10 @@ fn retained(value: &Value, seen: &mut Seen) -> (usize, usize) {
         // Packed: the numbers and the layout; items not built are not held.
         Value::List(list) if list.packed().is_some() => {
             let packed = list.packed().unwrap();
-            let width = packed
-                .layout()
-                .iter()
-                .filter(|f| matches!(f, ov_core::PackedField::Number(_)))
-                .count();
-            let numbers = packed.len() * width * size_of::<f64>();
+            let numbers = match packed.is_empty() {
+                true => 0,
+                false => packed.len() * size_of_val(packed.row(0)),
+            };
             let layout = size_of_val(packed.layout());
             // The list, its packed storage, the numbers and the layout.
             (
@@ -160,6 +164,11 @@ fn retained(value: &Value, seen: &mut Seen) -> (usize, usize) {
                 1,
             )
         }
+        // Numbers (ADR 0039), as the standard nodes make them.
+        Value::List(list) if list.element_type().id() == Some(&ov_core::core_types::FLOAT) => (
+            2 * ARC + size_of_val(&**list) + list.len() * size_of::<f64>(),
+            1,
+        ),
         Value::List(list) => {
             let mut bytes = ARC + size_of_val(&**list) + size_of_val(list.items());
             let mut count = 1;

@@ -555,15 +555,8 @@ impl Context {
     }
 
     fn profile(&self, p: &Profile, judged: &Judged) -> Result<Value, NodeError> {
-        let floats = |v: &[Option<f64>]| {
-            Value::list(
-                core_types::FLOAT.into(),
-                v.iter()
-                    .map(|x| Value::Float(x.unwrap_or(f64::NAN)))
-                    .collect(),
-            )
-            .map_err(|e| NodeError::internal(e.to_string()))
-        };
+        let floats =
+            |v: &[Option<f64>]| Value::floats(v.iter().map(|x| x.unwrap_or(f64::NAN)).collect());
         Ok(Value::structure(
             PROFILE,
             vec![
@@ -572,10 +565,10 @@ impl Context {
                 f("length", Value::Float(self.placed.length)),
                 f("half_width", Value::Float(self.placed.width / 2.0)),
                 f("step", Value::Float(p.step)),
-                f("center", floats(&p.center)?),
-                f("projected", floats(&p.raw)?),
-                f("smoothed", floats(&p.smoothed)?),
-                f("gradient", floats(&p.gradient)?),
+                f("center", floats(&p.center)),
+                f("projected", floats(&p.raw)),
+                f("smoothed", floats(&p.smoothed)),
+                f("gradient", floats(&p.gradient)),
                 f("outside", Value::Int(p.outside as i64)),
                 f("min_contrast", Value::Float(judged.min_contrast)),
                 f(
@@ -1066,13 +1059,9 @@ fn profile_plot(value: &Value) -> Result<Plot, String> {
     let half = e(number(get("half_width")?))?;
     let min_contrast = e(number(get("min_contrast")?))?;
     let floats = |name: &str| -> Result<Vec<Option<f64>>, String> {
-        get(name)?
-            .as_list()
-            .ok_or_else(|| format!("`{name}` is not a list"))?
-            .items()
-            .iter()
-            .map(|v| e(number(v)).map(|x| x.is_finite().then_some(x)))
-            .collect()
+        let list = get(name)?.as_list().and_then(|list| list.floats());
+        let numbers = list.ok_or_else(|| format!("`{name}` is not a list of numbers"))?;
+        Ok((numbers.iter().map(|x| x.is_finite().then_some(*x))).collect())
     };
     let projected = floats("projected")?;
     let x: Vec<f64> = (0..projected.len()).map(|i| i as f64 * step).collect();
