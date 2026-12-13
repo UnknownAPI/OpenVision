@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-12.
+Last updated: 2026-12-13.
 
 ## Milestone 1 — first vertical slice
 
@@ -769,8 +769,8 @@ accuracy are named apart in the evidence.
 ## Milestone 8 — Dataset Management, Annotation and Scientific Validation
 
 Specification: [specifications/m8-dataset-annotation-validation.md](specifications/m8-dataset-annotation-validation.md)
-(received 2026-12-12). Branch `claude/m8-dataset-annotation-validation`, draft
-pull request. Increments M8-A to M8-P as in the specification. Statuses: done,
+(received 2026-12-12). Branch `claude/m8-dataset-annotation-validation`, merged as
+`4ac5953` (PR #9, 2026-12-13). Increments M8-A to M8-P as in the specification. Statuses: done,
 partial, blocked, unverified, deferred with explicit approval, deferred
 awaiting approval, not started. The built desktop application is driven in CI
 only.
@@ -898,9 +898,32 @@ only.
 | 119 | Final regression tests and required CI pass on the actual final commit. | done (local and CI) | All commands locally and CI run 49088003704 (14 of 14 jobs) on the last code, `3673d41`; the run on the head, which only adds documents, is named in PR #9 |
 | 120 | The acceptance review, roadmap, handoff, documentation and remote branch are current. | done | [m8-acceptance-review.md](m8-acceptance-review.md), this table, [handoff.md](handoff.md), PR #9 |
 
+## Milestone 8.5 — Model Training, Fine-Tuning and Active Learning
+
+From `main` at `4ac5953`, accepted by the owner on 2026-12-13 (PR #10).
+Specification:
+[specifications/m8.5-model-training-active-learning.md](specifications/m8.5-model-training-active-learning.md).
+The status of each of the 120 criteria, with evidence and limits, is in
+[m8.5-acceptance-review.md](m8.5-acceptance-review.md) and is not repeated here.
+
+| Subject | What there is |
+| --- | --- |
+| Contract | `ov_core::training`: a backend is registered by an extension like a node, and speaks a versioned protocol (ADR 0070); experiments, export, proof and approval (ADR 0071); choosing what to annotate (ADR 0072) |
+| Worker | `training/torch`: PyTorch in an environment of its own, installed only when asked for; eleven tasks; four anomaly methods. Nothing else of OpenVision knows Python |
+| Service | `ov-train`: experiments, checkpoints, ONNX export proven with OpenVision's own runtime, FP16 and INT8, approval, proposals, choice of samples, transfer to another computer; the same for CLI, MCP and the *Train* tab |
+| Real pictures | [examples/model-training](../examples/model-training/README.md): trained on licensed pictures, compared with classical and hybrid inspections |
+
+Accepted by the owner on 2026-12-13: 119 criteria done, one deferred. Not done:
+
+- **Training on a graphics card was never run.** Deferred with the owner's
+  approval (2026-12-13) to milestone 17 at the latest.
+- **No independent check took place.** The showcase session was asked and has not
+  answered. The reviews there are were made by this session and its helpers.
+- The physical validation deferred from M7 stays due no later than M12.
+
 ## Later milestones
 
-Revised 2026-12-09; plans, not commitments. Outline:
+Revised 2026-12-13; plans, not commitments. Outline:
 [specifications/later-milestones.md](specifications/later-milestones.md).
 Milestone numbers are product milestones; the increments inside one
 (M4.1–M4.8 and M4.V inside 4, M4.5.1–M4.5.7 inside 4.5) are not.
@@ -913,11 +936,18 @@ Milestone numbers are product milestones; the increments inside one
 | 7 | (now specified above) Calibration and precision metrology |
 | 8 | Dataset management (import, acquisition, metadata, immutable versions, partitions, quality checks, formats), annotation (labels, boxes, rotated boxes, polygons, masks, keypoints, poses, measurement ground truth, OCR text, anomaly and ignore regions, extension types; review and approval; workflow-driven labelling, propagation) on M4 geometry and overlays, scientific validation and reports |
 | 8.5 | Model training in separate workers (open-source frameworks, Anomalib: PatchCore, PaDiM, EfficientAD, FastFlow …), anomaly detection, transfer learning, experiment tracking, evaluation, export, quantisation, approval, controlled retraining, drift detection, AI-assisted labelling, active learning |
-| 9 | Advanced benchmarking, robustness and parameter optimisation |
+| 9 | Advanced benchmarking, robustness and parameter optimisation; the foundations of the engineering environment without a screen: index of a project, experiments with temporary overrides, execution of a part again, previews, recorded runs, one contract for background work; measured performance of the interface (added 2026-12-13). Full specification to be written before it begins |
+| 9.25 | UI/UX redesign, motion design and professional product experience ([specification](specifications/m9.25-ui-ux-product-experience.md), 150 criteria), and the integrated engineering experience ([supplement](specifications/m9.25-integrated-engineering-experience.md), 120 criteria): audit, design and motion system, workbench with documents beside each other, commands, graph, viewer, annotation; Project Explorer, comparison by meaning and Git, debugging, scratchpads, dragging, live previews, Task Center, Learning Center. All criteria open. Rules that hold already: [ux/README.md](ux/README.md) |
 | 9.5 | Embedded multimodal AI engineering assistant (provider-neutral, proposals as undoable batches, same tools as external agents) |
 | 10 | Optimised standalone runtime and model packaging; edge AI deployment (inference and inspection on embedded and edge devices, offline) |
 | 11 | Dynamic extension loading and isolation (C ABI, WebAssembly, external processes, Python); reusable visual function libraries (node groups, typed functions, templates, versioned components with dependencies, private libraries, import/export, packaging as extensions, per-function tests and benchmarks, agent discovery) |
-| 12+ | Industrial cameras, communication (PLC, fieldbus, robots), recipes, HMI, production deployment, advanced acceleration |
+| 12 | Industrial cameras and acquisition; at the latest here the physical validation deferred from M7 |
+| 13 | PLC, robots and industrial communication |
+| 14 | Recipes and production configuration |
+| 15 | Operator HMI designer |
+| 16 | Deployment, monitoring and traceability |
+| 17 | Advanced GPU and hardware acceleration |
+| 18 | 3D vision and point-cloud processing |
 
 ## Rejected approaches
 

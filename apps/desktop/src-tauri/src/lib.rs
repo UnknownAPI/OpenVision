@@ -934,7 +934,9 @@ fn image_response(
 
 /// The registry of statically linked extensions. Like the CLI's, this is a
 /// composition root: the only place in the application naming extensions.
-fn build_registry() -> Result<Registry, ov_core::RegistryError> {
+fn build_registry(
+    installed: &ov_train::service::Installed,
+) -> Result<Registry, ov_core::RegistryError> {
     let mut registry = Registry::with_core()?;
     registry.load(&ov_std::StdExtension)?;
     registry.load(&ov_ext_example::ExampleExtension)?;
@@ -947,7 +949,9 @@ fn build_registry() -> Result<Registry, ov_core::RegistryError> {
     registry.load(&ov_onnx::OnnxExtension)?;
     registry.load(&ov_data::DataExtension)?;
     registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_train::TrainExtension)?;
     registry.load(&ov_ext_example::ExampleDataExtension)?;
+    installed.load(&mut registry)?;
     Ok(registry)
 }
 
@@ -979,7 +983,9 @@ fn context() -> tauri::Context<tauri::Wry> {
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let registry = Arc::new(build_registry()?);
+    // Looking for training workers reads their manifests and starts none.
+    let installed = ov_train::service::Installed::find();
+    let registry = Arc::new(build_registry(&installed)?);
     let mut session = Session::new(registry.clone());
     // The in-memory journal of the example extension, so that workflows
     // using its node with an effect can run here.
@@ -1010,7 +1016,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::new(session, dataset))
         .manage(studio::StudioState::new(registry.clone()))
-        .manage(data::DataState::new(registry, host))
+        .manage(data::DataState::new(registry, host, installed))
         .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             // Converting pixels is CPU work: keep it off the UI thread.
@@ -1107,6 +1113,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             studio::calibration_check,
             data::data_author,
             data::data_ask,
+            data::train_ask,
             data::data_progress,
             data::data_cancel,
             data::data_find,
@@ -1129,7 +1136,7 @@ mod tests {
     fn state_after_run() -> (AppState, RunView) {
         let example = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../examples/foreground-ratio/foreground_ratio.ovflow.json");
-        let mut session = Session::new(Arc::new(build_registry().unwrap()));
+        let mut session = Session::new(Arc::new(build_registry(&Default::default()).unwrap()));
         session.open(&example).unwrap();
         let run = session.run().unwrap();
         let state = AppState::new(session, None);
@@ -1137,7 +1144,11 @@ mod tests {
     }
 
     fn data() -> data::DataState {
-        data::DataState::new(Arc::new(Registry::empty()), ov_data::RunHost::default())
+        data::DataState::new(
+            Arc::new(Registry::empty()),
+            ov_data::RunHost::default(),
+            Default::default(),
+        )
     }
 
     fn studio() -> studio::StudioState {
@@ -1154,7 +1165,7 @@ mod tests {
 
     #[test]
     fn the_registry_contains_the_standard_library_and_the_example_extension() {
-        let registry = build_registry().unwrap();
+        let registry = build_registry(&Default::default()).unwrap();
         assert!(
             registry
                 .node(&ov_core::NodeTypeId::new("std.image.threshold").unwrap())

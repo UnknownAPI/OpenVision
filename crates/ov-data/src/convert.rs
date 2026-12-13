@@ -74,7 +74,8 @@ pub enum Target {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         score: Option<String>,
-        /// The field with a transcription.
+        /// The field with a transcription; empty when the output is the text
+        /// itself.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         text: Option<String>,
@@ -86,6 +87,11 @@ pub enum Target {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         minimum_score: Option<f64>,
+        /// The field that says whether an item counts (`accepted` of a
+        /// class score): items where it is false are left out.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        accepted: Option<String>,
         /// Only the item with the highest score.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
@@ -175,11 +181,15 @@ fn present(value: Value) -> Option<Value> {
     }
 }
 
-/// The value a dotted path leads to; `None` when an optional part is absent.
+/// The value a dotted path leads to, itself for an empty one; `None` when an
+/// optional part is absent.
 fn field(value: &Value, path: &str) -> Made<Option<Value>> {
     let Some(mut at) = present(value.clone()) else {
         return Ok(None);
     };
+    if path.is_empty() {
+        return Ok(Some(at));
+    }
     for part in path.split('.') {
         let Some(next) = at.as_struct().and_then(|s| s.field(part).cloned()) else {
             return Err(flaw(
@@ -611,6 +621,7 @@ impl Converter<'_> {
             text: transcription,
             attributes,
             minimum_score,
+            accepted,
             best,
             pixels,
         } = target
@@ -679,6 +690,25 @@ impl Converter<'_> {
                 self.out.left_out += 1;
                 continue;
             }
+            let counts = match accepted.as_deref().map(|path| field(&item.value, path)) {
+                None | Some(Ok(Some(Value::Bool(true)))) => true,
+                Some(Ok(None | Some(Value::Bool(false)))) => false,
+                Some(Ok(Some(_))) => {
+                    self.note(flaw(
+                        "wrong-output-type",
+                        "what says whether an item counts is true or false",
+                    ));
+                    false
+                }
+                Some(Err(e)) => {
+                    self.note(e);
+                    false
+                }
+            };
+            if !counts {
+                self.out.left_out += 1;
+                continue;
+            }
             let make = || -> Made<Option<NewAnnotation>> {
                 let Some(class) =
                     self.class_of(item.label.as_deref(), class.as_deref(), classes)?
@@ -699,8 +729,18 @@ impl Converter<'_> {
                     Some(path) => field(&item.value, path)?.as_ref().and_then(text),
                     None => None,
                 };
+                // A text alone is what the whole picture says.
+                let whole = transcribed.is_some()
+                    && geometry.is_none()
+                    && ty.is_none()
+                    && class.types.is_empty()
+                    && text(&item.value).is_some();
+                let place = match whole {
+                    true => None,
+                    false => self.geometry(&item, &class, geometry.as_deref(), ty.as_ref())?,
+                };
                 Ok(Some(NewAnnotation {
-                    geometry: self.geometry(&item, &class, geometry.as_deref(), ty.as_ref())?,
+                    geometry: place,
                     class: class.id,
                     attributes: values,
                     text: transcribed.map(|text| TextContent {

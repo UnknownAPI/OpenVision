@@ -18,6 +18,7 @@ mod formats;
 mod import;
 mod interface;
 mod manifest;
+mod numbered;
 mod partition;
 mod propose;
 mod quality;
@@ -38,7 +39,8 @@ pub use convert::{
     ConversionProblem, Converted, OutputRule, PixelMeaning, Target, ValueRule, unit_factor,
 };
 pub use duplicates::{
-    DuplicateGroup, DuplicateReport, DuplicateRequest, LeakageReport, LeakageRequest, Nearness, Tie,
+    DuplicateGroup, DuplicateReport, DuplicateRequest, LeakageReport, LeakageRequest, Looks,
+    Nearness, Tie,
 };
 pub use edit::{
     AnnotationChange, ClassMigration, DataEdit, IMAGE_FRAME, LANDMARKS, MaskOperation,
@@ -54,13 +56,14 @@ pub use files::{FolderStore, Result, digest, error, now, pretty, read, read_json
 pub use formats::coco::{ResultFile, coco_results};
 pub use import::{
     Duplicate, Duplicates, FolderFiles, GroupRule, IMAGE_EXTENSIONS, ImportReport, ImportRequest,
-    suggest_format,
+    decode_image, suggest_format,
 };
 pub use interface::{InterfaceInput, InterfaceOutput, InterfaceVariable, WorkflowInterface};
 pub use manifest::{
     Author, EntryKind, Header, ImportRecord, LockChange, MAIN_FILE, MainFile, Partition,
     PartitionRole, PartitionUse, Purpose, SavedView, SplitRecord, StorageChoice, VersionRecord,
 };
+pub use numbered::Numbered;
 pub use partition::{Share, SplitMethod, SplitReport, SplitRequest, UseReport};
 pub use propose::{
     AssistRequest, Carrier, Existing, PropagateRequest, Proposal, ProposeRequest, SampleProblem,
@@ -81,12 +84,13 @@ pub use run::{
 pub use snapshot::{Reader, Snapshot, Watch, unwatched};
 pub use store::{Applied, Dataset, NewDataset, SampleChange, UNDO_LIMIT, folder_of, is_dataset};
 pub use training::{
-    Augmentation, LearnedClass, Prepared, TRAINING_FILE, TestReference, TrainingContract,
-    TrainingPart, TrainingRequest, TrainingTask,
+    Augmentation, DataChoice, LearnedClass, Prepared, SelectedData, TRAINING_FILE, TestReference,
+    TrainingContract, TrainingPart, TrainingRequest, Trust, Unmarked, WeakLabels, encode_png,
 };
 pub use transform::{AppliedStep, Recipe, Step, Variation, Varied, VariedAnnotations};
 pub use version::{Comparison, FreezeRequest, IntegrityReport, SampleDifference};
 
+pub use ov_core::training::TrainingTask;
 use ov_core::{
     Extension, ExtensionId, ExtensionManifest, Registrar, RegistryError, SDK_VERSION, Version,
 };

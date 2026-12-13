@@ -1406,7 +1406,14 @@ impl Change<'_> {
                     if sample.annotations.iter().any(goes) {
                         self.tx.sample(id)?.annotations.retain(|a| !goes(a));
                     }
-                    if *present && !had {
+                    // What a person labels as was proposed confirms it.
+                    let proposed: Vec<AnnotationId> = (sample.annotations.iter())
+                        .filter(|a| &a.class == class && live(a) && a.source.proposes())
+                        .map(|a| a.id.clone())
+                        .collect();
+                    if *present && !had && !proposed.is_empty() && !self.tx.by.agent {
+                        self.review(id, &proposed, ReviewState::Accepted, "")?;
+                    } else if *present && !had {
                         self.add(
                             id,
                             NewAnnotation {

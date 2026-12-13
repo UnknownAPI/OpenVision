@@ -1,0 +1,213 @@
+{
+  "category": "pcb1",
+  "data": {
+    "normal": 100,
+    "validation": 20,
+    "test": 100
+  },
+  "picture": [
+    320,
+    320
+  ],
+  "methods": {
+    "patchcore": {
+      "learns": false,
+      "seconds": 77.1822,
+      "epochs": null,
+      "bytes": 2931689,
+      "peak_memory_mb": null,
+      "thresholds": {
+        "from": "validation",
+        "image_threshold": 382.047,
+        "pictures": 10,
+        "pixel_threshold": 338.3981
+      },
+      "test": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.85,
+        "labels.accuracy_decided": 0.85,
+        "labels.balanced_accuracy": 0.85,
+        "labels.balanced_accuracy_decided": 0.85,
+        "labels.recall.defective": 0.74,
+        "labels.precision.defective": 0.9487,
+        "labels.f1.defective": 0.8315,
+        "labels.recall.good": 0.96,
+        "labels.precision.good": 0.7869,
+        "labels.f1.good": 0.8649,
+        "acceptance.agreement": 0.85,
+        "acceptance.false_acceptance": 0.26,
+        "acceptance.defect_recall": 0.74,
+        "acceptance.false_rejection": 0.04,
+        "acceptance.false_acceptance_decided": 0.26,
+        "acceptance.false_rejection_decided": 0.04,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.9156,
+        "score.average_precision": 0.9325,
+        "score.missing": 0,
+        "pixels.auroc": 0.9944,
+        "pixels.average_precision": 0.8714,
+        "time.median": 94.8607,
+        "time.p95": 163.0293,
+        "time.mean": 105.8195
+      }
+    },
+    "padim": {
+      "learns": false,
+      "seconds": 509.0404,
+      "epochs": null,
+      "bytes": 2929237,
+      "peak_memory_mb": null,
+      "thresholds": {
+        "from": "validation",
+        "image_threshold": 286.3288,
+        "pictures": 10,
+        "pixel_threshold": 196.6287
+      },
+      "test": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.79,
+        "labels.accuracy_decided": 0.79,
+        "labels.balanced_accuracy": 0.79,
+        "labels.balanced_accuracy_decided": 0.79,
+        "labels.recall.defective": 0.76,
+        "labels.precision.defective": 0.8085,
+        "labels.f1.defective": 0.7835,
+        "labels.recall.good": 0.82,
+        "labels.precision.good": 0.7736,
+        "labels.f1.good": 0.7961,
+        "acceptance.agreement": 0.79,
+        "acceptance.false_acceptance": 0.24,
+        "acceptance.defect_recall": 0.76,
+        "acceptance.false_rejection": 0.18,
+        "acceptance.false_acceptance_decided": 0.24,
+        "acceptance.false_rejection_decided": 0.18,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.8572,
+        "score.average_precision": 0.8676,
+        "score.missing": 0,
+        "pixels.auroc": 0.9787,
+        "pixels.average_precision": 0.3711,
+        "time.median": 108.8613,
+        "time.p95": 163.0478,
+        "time.mean": 135.9909
+      }
+    },
+    "stfpm": {
+      "learns": true,
+      "seconds": 1296.1594,
+      "epochs": 30,
+      "bytes": 5849547,
+      "peak_memory_mb": null,
+      "thresholds": {
+        "from": "validation",
+        "image_threshold": 0.4776,
+        "pictures": 10,
+        "pixel_threshold": 0.4575
+      },
+      "test": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.75,
+        "labels.accuracy_decided": 0.75,
+        "labels.balanced_accuracy": 0.75,
+        "labels.balanced_accuracy_decided": 0.75,
+        "labels.recall.defective": 0.62,
+        "labels.precision.defective": 0.8378,
+        "labels.f1.defective": 0.7126,
+        "labels.recall.good": 0.88,
+        "labels.precision.good": 0.6984,
+        "labels.f1.good": 0.7788,
+        "acceptance.agreement": 0.75,
+        "acceptance.false_acceptance": 0.38,
+        "acceptance.defect_recall": 0.62,
+        "acceptance.false_rejection": 0.12,
+        "acceptance.false_acceptance_decided": 0.38,
+        "acceptance.false_rejection_decided": 0.12,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.8788,
+        "score.average_precision": 0.8692,
+        "score.missing": 0,
+        "pixels.auroc": 0.972,
+        "pixels.average_precision": 0.5665,
+        "time.median": 79.6318,
+        "time.p95": 127.9579,
+        "time.mean": 88.4122
+      }
+    },
+    "autoencoder": {
+      "learns": true,
+      "seconds": 1157.772,
+      "epochs": 40,
+      "bytes": 1548015,
+      "peak_memory_mb": null,
+      "thresholds": {
+        "from": "validation",
+        "image_threshold": 0.2799,
+        "pictures": 10,
+        "pixel_threshold": 0.2379
+      },
+      "test": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.7,
+        "labels.accuracy_decided": 0.7,
+        "labels.balanced_accuracy": 0.7,
+        "labels.balanced_accuracy_decided": 0.7,
+        "labels.recall.defective": 0.54,
+        "labels.precision.defective": 0.7941,
+        "labels.f1.defective": 0.6429,
+        "labels.recall.good": 0.86,
+        "labels.precision.good": 0.6515,
+        "labels.f1.good": 0.7414,
+        "acceptance.agreement": 0.7,
+        "acceptance.false_acceptance": 0.46,
+        "acceptance.defect_recall": 0.54,
+        "acceptance.false_rejection": 0.14,
+        "acceptance.false_acceptance_decided": 0.46,
+        "acceptance.false_rejection_decided": 0.14,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.7864,
+        "score.average_precision": 0.7813,
+        "score.missing": 0,
+        "pixels.auroc": 0.8409,
+        "pixels.average_precision": 0.1173,
+        "time.median": 72.3274,
+        "time.p95": 114.1042,
+        "time.mean": 79.4123
+      }
+    }
+  },
+  "before": {
+    "image_auroc": 0.8468,
+    "at_threshold": {
+      "tp": 49,
+      "fp": 24,
+      "fn": 1,
+      "tn": 26,
+      "accuracy": 0.75,
+      "precision": 0.6712,
+      "recall": 0.98,
+      "f1": 0.7967,
+      "false_accept_rate": 0.02,
+      "false_reject_rate": 0.48
+    },
+    "pixel": {
+      "tp": 402681,
+      "pred": 2966685,
+      "truth": 785331,
+      "precision": 0.1357,
+      "recall": 0.5128,
+      "dice": 0.2146,
+      "iou": 0.1202
+    }
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

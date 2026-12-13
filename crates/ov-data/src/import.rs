@@ -114,7 +114,7 @@ fn describe_image(
 }
 
 /// The pixels of an image file, as the standard library reads them.
-pub(crate) fn decode_image(bytes: &[u8], place: &str) -> Result<Image> {
+pub fn decode_image(bytes: &[u8], place: &str) -> Result<Image> {
     let decoded = image::load_from_memory(bytes).map_err(|e| {
         DataError::new(
             "unsupported-image",

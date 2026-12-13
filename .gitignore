@@ -7,3 +7,5 @@ dist/
 /tools/tract-reference/target/
 /fixtures/pretrained/cache/
 fixtures/pretrained/workflows/.*.ovflow.json
+/training/*/.venv/
+__pycache__/

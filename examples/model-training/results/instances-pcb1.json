@@ -1,0 +1,192 @@
+{
+  "category": "pcb1",
+  "truth": "masks of VisA; instances are connected areas",
+  "instances": {
+    "values": {
+      "1": "bent",
+      "2": "melt",
+      "3": "scratch",
+      "4": "missing"
+    },
+    "instances": {
+      "test.damage": 58,
+      "test.melt": 71,
+      "train.damage": 40,
+      "train.melt": 49,
+      "validation.damage": 5,
+      "validation.melt": 16
+    }
+  },
+  "picture": [
+    512,
+    384
+  ],
+  "chosen_with_validation": "two_kinds",
+  "models": {
+    "two_kinds": {
+      "training_seconds": 2649.919,
+      "epochs": 24,
+      "best": {
+        "best": true,
+        "bytes": 103979379,
+        "epoch": 17,
+        "file": "checkpoints/epoch-00017.pt",
+        "sha256": "50e7d01c49751944edd81a981dfef117527625454c2a32f9711e609727af97d3",
+        "values": {
+          "f1": 0.32,
+          "loss": 3.9662,
+          "mask_iou": 0.6894,
+          "precision": 1,
+          "recall": 0.1905
+        }
+      },
+      "bytes": 34696524,
+      "largest_difference": {
+        "boxes": {
+          "allowed": 0.5111,
+          "largest": 0.00011,
+          "scale": 491.1119
+        },
+        "classes": {
+          "allowed": 0.021,
+          "largest": 0,
+          "scale": 1
+        },
+        "masks": {
+          "allowed": 0.021,
+          "largest": 0.000002,
+          "scale": 1
+        },
+        "scores": {
+          "allowed": 0.0207,
+          "largest": 0.0000013,
+          "scale": 0.7302
+        }
+      },
+      "limit": {
+        "chosen": 0.4,
+        "f1_of_the_validation_pictures": {
+          "0.1": 0.1951,
+          "0.15": 0.2424,
+          "0.2": 0.2963,
+          "0.3": 0.3077,
+          "0.4": 0.32,
+          "0.5": 0.32
+        }
+      },
+      "reached": 0.32,
+      "test_as_exported": {
+        "execution.invalid": 0,
+        "objects.recall": 0.0853,
+        "objects.precision": 0.9167,
+        "objects.recall.damage": 0.1379,
+        "objects.precision.damage": 1,
+        "objects.recall.melt": 0.0423,
+        "objects.precision.melt": 0.75,
+        "objects.false_per_image": 0.01,
+        "objects.average_precision": 0.0361,
+        "objects.average_precision_50": 0.0879,
+        "time.median": 338.6259,
+        "time.p95": 439.9165,
+        "time.mean": 347.8998
+      },
+      "test_any_kind": {
+        "execution.invalid": 0,
+        "objects.recall": 0.1163,
+        "objects.precision": 0.8333,
+        "objects.false_per_image": 0.03,
+        "objects.average_precision": 0.0405,
+        "objects.average_precision_50": 0.112,
+        "time.median": 349.5863,
+        "time.p95": 477.6072,
+        "time.mean": 359.125
+      }
+    },
+    "one_kind": {
+      "training_seconds": 5120.8179,
+      "epochs": 36,
+      "best": {
+        "best": true,
+        "bytes": 103978995,
+        "epoch": 22,
+        "file": "checkpoints/epoch-00022.pt",
+        "sha256": "8dea8bb9851895038b499847a358a80965bdcfbc545c23d769b07594f1046152",
+        "values": {
+          "f1": 0.3077,
+          "loss": 4.0004,
+          "mask_iou": 0.6763,
+          "precision": 0.8,
+          "recall": 0.1905
+        }
+      },
+      "bytes": 34696392,
+      "largest_difference": {
+        "boxes": {
+          "allowed": 0.5042,
+          "largest": 0.000061,
+          "scale": 484.1799
+        },
+        "classes": {
+          "allowed": 0.02,
+          "largest": 0,
+          "scale": 0
+        },
+        "masks": {
+          "allowed": 0.021,
+          "largest": 0.0000015,
+          "scale": 1
+        },
+        "scores": {
+          "allowed": 0.0207,
+          "largest": 6.6e-7,
+          "scale": 0.7408
+        }
+      },
+      "limit": {
+        "chosen": 0.4,
+        "f1_of_the_validation_pictures": {
+          "0.1": 0.1905,
+          "0.15": 0.2286,
+          "0.2": 0.2,
+          "0.3": 0.2222,
+          "0.4": 0.2308,
+          "0.5": 0.2308
+        }
+      },
+      "reached": 0.2308,
+      "test_as_exported": {
+        "execution.invalid": 0,
+        "objects.recall": 0.031,
+        "objects.precision": 0.2667,
+        "objects.recall.damage": 0.069,
+        "objects.precision.damage": 0.2667,
+        "objects.recall.melt": 0,
+        "objects.precision.melt": null,
+        "objects.false_per_image": 0.11,
+        "objects.average_precision": 0.0173,
+        "objects.average_precision_50": 0.0292,
+        "time.median": 303.5867,
+        "time.p95": 386.5085,
+        "time.mean": 314.9635
+      },
+      "test_any_kind": {
+        "execution.invalid": 0,
+        "objects.recall": 0.0853,
+        "objects.precision": 0.44,
+        "objects.false_per_image": 0.14,
+        "objects.average_precision": 0.0305,
+        "objects.average_precision_50": 0.0678,
+        "time.median": 267.4172,
+        "time.p95": 384.8756,
+        "time.mean": 282.5403
+      }
+    }
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

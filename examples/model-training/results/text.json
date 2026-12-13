@@ -1,0 +1,214 @@
+{
+  "data": {
+    "train": 2400,
+    "validation": 200,
+    "drawn": 200,
+    "test": 89,
+    "lines": 60
+  },
+  "training": {
+    "further": {
+      "seconds": 3503.6815,
+      "best": {
+        "best": true,
+        "bytes": 23466699,
+        "epoch": 7,
+        "file": "checkpoints/epoch-00007.pt",
+        "sha256": "a833188c455b1f4d592bc9dccbf7755194b54533f5a795ad4226214a87c7591f",
+        "values": {
+          "character_errors": 0,
+          "lines_right": 1,
+          "loss": 0.0004
+        }
+      }
+    },
+    "scratch": {
+      "seconds": 1068.5921,
+      "best": {
+        "best": true,
+        "bytes": 5058624,
+        "epoch": 8,
+        "file": "checkpoints/epoch-00008.pt",
+        "sha256": "06494a9c0cb5f840179895ef1c15f70d51f969cc03f839b06e55c047447e57da",
+        "values": {
+          "character_errors": 1,
+          "lines_right": 0,
+          "loss": 3.2737
+        }
+      }
+    }
+  },
+  "bytes": {
+    "further": 7874746,
+    "scratch": 1666996
+  },
+  "studies": {
+    "test": {
+      "published": {
+        "execution.invalid": 0,
+        "text.exact": 0.9663,
+        "text.character_error_rate": 0.0048,
+        "time.median": 34.4408,
+        "time.p95": 68.7046,
+        "time.mean": 41.3877,
+        "wrong": {
+          "HC-SR04 → HC-SRO4": 3
+        }
+      },
+      "trained": {
+        "execution.invalid": 0,
+        "text.exact": 1,
+        "text.character_error_rate": 0,
+        "time.median": 33.3144,
+        "time.p95": 56.0027,
+        "time.mean": 37.9457,
+        "wrong": {}
+      },
+      "scratch": {
+        "execution.invalid": 0,
+        "text.exact": 0,
+        "text.character_error_rate": 1,
+        "time.median": 25.9319,
+        "time.p95": 47.2672,
+        "time.mean": 26.4327,
+        "wrong": {
+          "HC-SR04 → ": 89
+        }
+      }
+    },
+    "drawn": {
+      "published": {
+        "execution.invalid": 0,
+        "text.exact": 0.82,
+        "text.character_error_rate": 0.0345,
+        "time.median": 34.9955,
+        "time.p95": 72.9119,
+        "time.mean": 40.0656,
+        "wrong": {
+          "CMOCHC0OC → CMOCHCOOC": 1,
+          "0J → OJ": 1,
+          "0O9Z0-5 → 009Z0-5": 1,
+          "MBWHB 0 T → MBWHB O T": 1,
+          "KO0KL/09080/OX → KOOKL/09080/OX": 1,
+          "13EO 217 → 13E0 217": 1,
+          "O-774-3T8K → 0-774-3T8K": 1,
+          "KT 2 J → KT2J": 1,
+          "20-D1OMH0 → 20-D1OMHO": 1,
+          "O6 → 06": 1,
+          "04N1O0-L-25072 → 04N100-L-25072": 1,
+          "LBN0GJ → LBNOGJ": 1
+        }
+      },
+      "trained": {
+        "execution.invalid": 0,
+        "text.exact": 0.985,
+        "text.character_error_rate": 0.0028,
+        "time.median": 24.0152,
+        "time.p95": 54.2778,
+        "time.mean": 27.4679,
+        "wrong": {
+          "0J → OJ": 1,
+          "KT 2 J → KT 2J": 1,
+          "00 → OO": 1
+        }
+      },
+      "scratch": {
+        "execution.invalid": 0,
+        "text.exact": 0,
+        "text.character_error_rate": 1,
+        "time.median": 52.0196,
+        "time.p95": 102.0896,
+        "time.mean": 51.0787,
+        "wrong": {
+          "TS → ": 1,
+          "W/2 → ": 1,
+          "9589 ORO OPWBS → ": 1,
+          "CMOCHC0OC → ": 1,
+          "552EXBZ48ZO → ": 1,
+          "ANU → ": 1,
+          "0J → ": 1,
+          "PHC8 → ": 1,
+          "KOTO6NA5 → ": 1,
+          "0-DOH-N20DA5 → ": 1,
+          "M-HLQSJA → ": 1,
+          "CF776 → ": 1
+        }
+      }
+    },
+    "lines": {
+      "published": {
+        "execution.invalid": 0,
+        "text.exact": 0.6667,
+        "text.character_error_rate": 0.2135,
+        "time.median": 45.0236,
+        "time.p95": 82.4069,
+        "time.mean": 57.4586,
+        "wrong": {
+          "LOT 2026-12-11 A → totroA": 1,
+          "SN: 4F7K-22891 → 3 4201": 1,
+          "EXP 03/2028 → x": 1,
+          "Part No. 7731-0042-B → Purt 6731-6042-8": 1,
+          "Batch 0815 Line 3 → Cat-bus1sLine 3": 1,
+          "Made in France → ": 1,
+          "24V DC 2.5A → 249D234": 1,
+          "QTY: 1200 PCS → O": 1,
+          "Ref. OV-6.5/42 → RE.0-15.42": 1,
+          "ISO 9001:2015 → 1S09002016": 1,
+          "The quick brown fox jumps over the lazy dog → jmovethe tay Hop": 1,
+          "Torque 12 Nm +/- 0.5 → Toque 1 Mn": 1
+        }
+      },
+      "trained": {
+        "execution.invalid": 0,
+        "text.exact": 0.3167,
+        "text.character_error_rate": 0.2222,
+        "time.median": 37.849,
+        "time.p95": 104.3931,
+        "time.mean": 48.2081,
+        "wrong": {
+          "Part No. 7731-0042-B → Part NO. 7731-0042-B": 2,
+          "Batch 0815 Line 3 → Batch 0815 Lin0 3": 1,
+          "The quick brown fox jumps over the lazy dog → The quick broWn fOX jumps Over the laZy dog": 1,
+          "Torque 12 Nm +/- 0.5 → Torque 12 NM +/- 0.5": 1,
+          "Weight: 2.75 kg → W0ight: 2.75 kg": 1,
+          "Voltage 230 V ~ 50 Hz → Voltage 230 V ~ 50 HZ": 1,
+          "Temperature max 85 C → Temperature maX 85 C": 1,
+          "SN: 4F7K-22891 → SN:4F7K-22891": 1,
+          "Batch 0815 Line 3 → Batch 0815 Lin 3": 1,
+          "24V DC 2.5A → 24V DC 25A": 1,
+          "QTY: 1200 PCS → QTY; 1200 PCS": 1,
+          "Ref. OV-6.5/42 → R0f. OV-6,5/42": 1
+        }
+      },
+      "scratch": {
+        "execution.invalid": 0,
+        "text.exact": 0,
+        "text.character_error_rate": 1,
+        "time.median": 30.2753,
+        "time.p95": 51.5256,
+        "time.mean": 28.9981,
+        "wrong": {
+          "LOT 2026-12-11 A → ": 3,
+          "SN: 4F7K-22891 → ": 3,
+          "EXP 03/2028 → ": 3,
+          "Part No. 7731-0042-B → ": 3,
+          "Batch 0815 Line 3 → ": 3,
+          "Made in France → ": 3,
+          "24V DC 2.5A → ": 3,
+          "QTY: 1200 PCS → ": 3,
+          "Ref. OV-6.5/42 → ": 3,
+          "ISO 9001:2015 → ": 3,
+          "The quick brown fox jumps over the lazy dog → ": 3,
+          "Torque 12 Nm +/- 0.5 → ": 3
+        }
+      }
+    }
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

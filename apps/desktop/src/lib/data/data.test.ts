@@ -62,6 +62,18 @@ describe('opening', () => {
   });
 });
 
+describe('a proposed label', () => {
+  it('is not shown as chosen, so that choosing it confirms it', async () => {
+    const [label] = backend.data.answers.sample!.annotations!;
+    Object.assign(label!, { state: 'proposed', source: 'model', score: 0.6 });
+    await opened('annotate');
+    await waitFor(() => expect(at('label-proposed-bad').textContent).toBe('proposed'));
+    expect((at('label-bad') as HTMLInputElement).checked).toBe(false);
+    await click('label-bad');
+    await waitFor(() => expect(edits()).toEqual([{ edit: 'label', samples: ['s000001'], class: 'bad', present: true }]));
+  });
+});
+
 describe('samples', () => {
   it('lists what the service finds, with what is known of one', async () => {
     await opened();

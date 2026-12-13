@@ -232,6 +232,34 @@ fn a_map_is_decoded_into_mask_scores_decision_and_peak() {
 }
 
 #[test]
+fn a_score_the_model_gives_itself_decides_instead_of_the_map() {
+    let r = registry();
+    let decode = |score: Value| {
+        run(
+            &r,
+            "ai.anomaly.decode",
+            &[
+                ("map", map()),
+                ("reference", reference()),
+                ("image_threshold", Value::Float(4.0)),
+                ("model_score", Value::some(score)),
+            ],
+        )
+    };
+    // The map's highest value is 5, the model's own score 3.5.
+    let out = decode(t(&[1], vec![3.5])).unwrap();
+    assert_eq!((f(&out["raw_score"]), f(&out["score"])), (3.5, 3.5));
+    assert!(matches!(out["anomalous"], Value::Bool(false)));
+    assert_eq!(xy(&out["peak"]), (15.0, 21.0), "the peak stays the map's");
+    for wrong in [t(&[2], vec![1.0, 2.0]), t(&[1], vec![f32::NAN])] {
+        assert_eq!(
+            decode(wrong).unwrap_err().code.as_deref(),
+            Some("invalid-shape")
+        );
+    }
+}
+
+#[test]
 fn only_inspected_cells_count() {
     let r = registry();
     // A map-sized mask that excludes cell (2, 0): the peak moves to (2, 1),

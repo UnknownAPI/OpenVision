@@ -228,7 +228,29 @@ fn decode(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             "no cell is inspected (or every value is NaN)".into(),
         ));
     };
-    let raw_score = if use_mean { sum / n as f64 } else { best };
+    let given = match ctx.input_value("model_score")? {
+        Value::Optional(o) => match o.value() {
+            Some(Value::Tensor(t)) => {
+                let v = floats(t, "the model's score")?;
+                match v[..] {
+                    [one] if one.is_finite() => Some(one),
+                    _ => {
+                        return Err(invalid(
+                            "invalid-shape",
+                            "the model's score is one finite number".into(),
+                        ));
+                    }
+                }
+            }
+            _ => None,
+        },
+        _ => None,
+    };
+    let raw_score = match given {
+        Some(score) => score,
+        None if use_mean => sum / n as f64,
+        None => best,
+    };
     let score = norm(raw_score);
     let spatial = placement(&reference)?;
     let (sx, sy) = (
@@ -479,6 +501,7 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             .with_input(float("pixel_threshold", "Pixel Threshold", 0.5, "A cell is anomalous at or above it (normalised)."))
             .with_input(float("image_threshold", "Image Threshold", 0.5, "The image is anomalous at or above it (normalised)."))
             .with_input(input("image_score", "Image Score", IMAGE_SCORE.into(), "How the image score is made.").with_default(Literal::String("max".into())))
+            .with_input(input("model_score", "Model Score", Type::optional(core_types::TENSOR.into()), "The image score a model computes itself, one number; it takes the place of Image Score. It covers the whole picture: an inspection mask does not change it.").with_default(Literal::Null))
             .with_input(input("inspection", "Inspection Mask", Type::optional(core_types::IMAGE.into()), "gray8, nonzero where to inspect (the map's or the reference's size); none: everywhere.").with_default(Literal::Null))
             .with_input(input("reference", "Reference", core_types::IMAGE.into(), "The image the model saw: the map is placed over it."))
             .with_output(output("map", "Map", core_types::IMAGE.into(), "gray32f normalised map."))

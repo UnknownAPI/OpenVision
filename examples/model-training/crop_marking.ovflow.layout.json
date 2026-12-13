@@ -1,0 +1,83 @@
+{
+  "format": "openvision.layout",
+  "format_version": 2,
+  "viewport": {
+    "x": 40.0,
+    "y": 40.0,
+    "zoom": 0.6
+  },
+  "nodes": {
+    "load": {
+      "x": 0,
+      "y": 0
+    },
+    "pattern": {
+      "x": 0,
+      "y": 170
+    },
+    "gray": {
+      "x": 0,
+      "y": 340
+    },
+    "locate": {
+      "x": 320,
+      "y": 0
+    },
+    "pose": {
+      "x": 320,
+      "y": 170
+    },
+    "board": {
+      "x": 320,
+      "y": 340
+    },
+    "crop": {
+      "x": 640,
+      "y": 0
+    },
+    "upright": {
+      "x": 640,
+      "y": 170
+    }
+  },
+  "subgraphs": {
+    "locate_board": {
+      "viewport": {
+        "x": 40.0,
+        "y": 40.0,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "small": {
+          "x": 0,
+          "y": 0
+        },
+        "find": {
+          "x": 0,
+          "y": 170
+        }
+      }
+    },
+    "align_board": {
+      "viewport": {
+        "x": 40.0,
+        "y": 40.0,
+        "zoom": 0.8
+      },
+      "nodes": {
+        "inverse": {
+          "x": 0,
+          "y": 0
+        },
+        "affine": {
+          "x": 0,
+          "y": 170
+        },
+        "warp": {
+          "x": 0,
+          "y": 340
+        }
+      }
+    }
+  }
+}

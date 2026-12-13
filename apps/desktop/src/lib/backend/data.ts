@@ -8,6 +8,8 @@ import type { DatasetEntry } from '$lib/bindings/data/DatasetEntry';
 import type { DrawRequest } from '$lib/bindings/data/DrawRequest';
 import type { Drawing } from '$lib/bindings/data/Drawing';
 import type { Request } from '$lib/bindings/data/Request';
+import type { Answers as TrainAnswers } from '$lib/bindings/training/Answers';
+import type { Request as TrainRequest } from '$lib/bindings/training/Request';
 import type { ImageInfo } from '$lib/bindings/ImageInfo';
 import type { Preview, Region, RegionRequest } from './preview';
 
@@ -23,6 +25,10 @@ export type Loose<T> = T extends (infer I)[]
     : T;
 
 export type Ask<O extends Op = Op> = { op: O } & Loose<Omit<Extract<Request, { op: O }>, 'op'>>;
+
+/** The same of the training service (`ov-train`). */
+export type TrainOp = TrainRequest['op'] & keyof TrainAnswers;
+export type TrainAsk<O extends TrainOp = TrainOp> = { op: O } & Loose<Omit<Extract<TrainRequest, { op: O }>, 'op'>>;
 
 export interface ShownSample {
   image: ImageInfo;
@@ -40,6 +46,8 @@ export interface DataApi {
    * can be cancelled.
    */
   ask<O extends Op>(path: string, version: string | null, request: Ask<O>, by: string, task?: number | null): Promise<Answers[O]>;
+  /** The same for experiments, models and the choice of samples. */
+  train<O extends TrainOp>(path: string, request: TrainAsk<O>, by: string, task?: number | null): Promise<TrainAnswers[O]>;
   progress(task: number): Promise<[number, number] | null>;
   cancel(task: number): Promise<void>;
   /** The datasets in a folder and its subfolders. */

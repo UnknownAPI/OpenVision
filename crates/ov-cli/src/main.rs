@@ -11,6 +11,7 @@
 
 mod calibration;
 mod data;
+mod train;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -27,6 +28,7 @@ use ov_engine::{
     RunOptions, RunStatus, Stats, Validity, VariableScope, WORKFLOW_FORMAT_VERSION, Workflow,
     benchmark_preparation, compile, describe_diagnostic, run_benchmark, run_suite,
 };
+use ov_train::service::Installed;
 use serde::Serialize;
 
 #[derive(Parser)]
@@ -104,6 +106,12 @@ enum Command {
         #[command(subcommand)]
         action: data::EvalAction,
     },
+    /// Train models on a dataset, prove, evaluate and release them, and
+    /// choose samples worth a review (docs/training.md).
+    Train {
+        #[command(subcommand)]
+        action: train::TrainAction,
+    },
     /// Describe a workflow: interface, nodes with resolved types, order,
     /// diagnostics, content hash.
     Inspect {
@@ -159,6 +167,10 @@ enum Command {
         /// (`openvision.trace`) instead of the nested report.
         #[arg(long)]
         events: bool,
+        /// Write an image the workflow publishes as a new PNG file.
+        /// Repeatable.
+        #[arg(long, value_name = "OUTPUT=FILE")]
+        save: Vec<String>,
         #[arg(long)]
         json: bool,
     },
@@ -468,6 +480,7 @@ impl Command {
             Command::Calibration { action } => action.json(),
             Command::Data { action } => action.json(),
             Command::Eval { action } => action.json(),
+            Command::Train { action } => action.json(),
             Command::Migrate { .. } => false,
             // Always one JSON document.
             Command::Tool { .. } => true,
@@ -640,7 +653,7 @@ fn read(path: &Path) -> Result<String, Failure> {
 
 /// Builds the registry of statically linked extensions. This composition is
 /// the only place that names concrete extensions.
-fn build_registry() -> Result<Registry, Failure> {
+fn build_registry(installed: &Installed) -> Result<Registry, Failure> {
     let mut registry = Registry::with_core()?;
     registry.load(&ov_std::StdExtension)?;
     registry.load(&ov_ext_example::ExampleExtension)?;
@@ -653,12 +666,19 @@ fn build_registry() -> Result<Registry, Failure> {
     registry.load(&ov_onnx::OnnxExtension)?;
     registry.load(&ov_data::DataExtension)?;
     registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_train::TrainExtension)?;
     registry.load(&ov_ext_example::ExampleDataExtension)?;
+    installed.load(&mut registry)?;
     Ok(registry)
 }
 
 fn dispatch(command: Command) -> Result<ExitCode, Failure> {
-    let registry = build_registry()?;
+    // Looking for training workers reads their manifests and starts none.
+    let installed = match &command {
+        Command::Train { .. } => Installed::find(),
+        _ => Installed::default(),
+    };
+    let registry = build_registry(&installed)?;
     match command {
         Command::Nodes { json } => nodes(&registry, json),
         Command::Types { json } => types(&registry, json),
@@ -681,6 +701,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Calibration { action } => calibration::calibration(registry, action),
         Command::Data { action } => data::data(registry, action),
         Command::Eval { action } => data::eval(registry, action),
+        Command::Train { action } => train::train(registry, installed, action),
         Command::Inspect {
             workflow,
             json,
@@ -709,8 +730,9 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             workflow,
             run,
             events,
+            save,
             json,
-        } => run_once(&registry, &workflow, &run, events, json),
+        } => run_once(&registry, &workflow, &run, events, &save, json),
         Command::Test { suite, json } => test(&registry, &suite, json),
         Command::Dataset {
             dataset,
@@ -1922,7 +1944,8 @@ fn migrate(path: &Path, write: bool) -> Result<ExitCode, Failure> {
     }
     std::fs::copy(path, &backup)
         .map_err(|error| Failure(format!("cannot write {}: {error}", backup.display())))?;
-    workflow.requires = ov_engine::requirements::requirements(&workflow, &build_registry()?);
+    workflow.requires =
+        ov_engine::requirements::requirements(&workflow, &build_registry(&Installed::default())?);
     workflow.save(path)?;
     println!(
         "upgraded {} from format version {} to {}; original kept as {}",
@@ -2164,14 +2187,43 @@ fn run_once(
     path: &Path,
     args: &RunArgs,
     events: bool,
+    save: &[String],
     json: bool,
 ) -> Result<ExitCode, Failure> {
+    let save = save
+        .iter()
+        .map(|s| split_assignment(s))
+        .collect::<Result<Vec<_>, _>>()?;
     let (mut executor, inputs, mut options) = prepare(registry, path, args)?;
     // The journal of the example extension: an in-memory resource, so that
     // a workflow with an effect can be run and its effect seen.
     let journal = ov_ext_example::Journal::new();
     options.resources.insert(std::sync::Arc::clone(&journal));
     let report = executor.run(&inputs, &options);
+    for (id, file) in save {
+        match report.outputs.iter().find(|(o, _)| o.as_str() == id) {
+            Some((_, o)) => match &o.value {
+                Some(ov_core::Value::Image(image)) => {
+                    ov_calib_studio::save_png(image, Path::new(file))
+                        .map_err(|e| Failure::new(e.code, e.message))?;
+                }
+                Some(_) => {
+                    return Err(Failure::new(
+                        "not-an-image",
+                        format!("the output `{id}` is not an image"),
+                    ));
+                }
+                // The run failed, and the report says why.
+                None => {}
+            },
+            None => {
+                return Err(Failure::new(
+                    "unknown-output",
+                    format!("the workflow has no output `{id}`"),
+                ));
+            }
+        }
+    }
     if events {
         let trace = Trace {
             status: report.status,
@@ -2326,4 +2378,16 @@ fn bench(
         row("create node objects", &preparation.instantiate);
     }
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory as _;
+
+    /// An argument that is there twice, or a default that cannot be read,
+    /// shows only when the command is used; here for all of them.
+    #[test]
+    fn every_command_can_be_parsed() {
+        super::Cli::command().debug_assert();
+    }
 }

@@ -293,6 +293,30 @@ fn prototype_masks_and_overlapping_instances() {
         [255, 255, 0, 255, 255, 0],
         "each keeps its mask"
     );
+    assert!(matches!(out["empty"], Value::Int(0)));
+    // A mask without a cell is nowhere: left out when asked to, and counted
+    // either way.
+    let blank = t(
+        &[2, 2, 3],
+        a.iter().map(|&v| v as f32).chain([0.2; 6]).collect(),
+    );
+    for (drop, count) in [(false, 2), (true, 1)] {
+        let inputs = [
+            ("masks", blank.clone()),
+            ("scores", t(&[2], vec![0.6, 0.9])),
+            ("drop_empty", Value::Bool(drop)),
+            ("reference", reference()),
+        ];
+        let out = run(&r, "ai.segment.instances", &inputs).unwrap();
+        assert!(matches!(out["count"], Value::Int(n) if n == count));
+        assert!(matches!(out["empty"], Value::Int(1)));
+        let Value::List(left) = &out["instances"] else {
+            panic!()
+        };
+        let first = field(&left.items()[0], "cells");
+        assert!(matches!(first, Value::Int(n) if n == if drop { 4 } else { 0 }));
+        assert!(matches!(field(&left.items()[0], "index"), Value::Int(0)));
+    }
     // B's cells are columns 1–2 of the grid: reference pixels 2–6, frame 12–16.
     let bounds = field(&items[0], "bounds");
     assert!(matches!(field(&bounds, "width"), Value::Float(w) if w == 4.0));

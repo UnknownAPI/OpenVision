@@ -65,7 +65,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 13, 0);
+pub const SDK_VERSION: Version = Version::new(0, 14, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -251,9 +251,34 @@ pub struct Registrar {
     capabilities: Vec<ExtensionCapability>,
     resource_formats: Vec<ResourceFormatDefinition>,
     backends: Vec<Arc<dyn crate::inference::InferenceBackend>>,
+    training: Vec<Arc<dyn crate::training::TrainingBackend>>,
+    selectors: Vec<Arc<dyn crate::selection::SampleSelector>>,
 }
 
 impl Registrar {
+    /// Contributes something that trains models (ADR 0070). Its id, from
+    /// [`TrainingBackend::describe`](crate::training::TrainingBackend::describe),
+    /// is in the extension's namespace and unique in the registry. Declare
+    /// it in every build: one that cannot work now says why through
+    /// `environment`.
+    pub fn register_training_backend(
+        &mut self,
+        backend: Arc<dyn crate::training::TrainingBackend>,
+    ) {
+        self.training.push(backend);
+    }
+
+    /// Contributes a way to say which samples a person should look at next
+    /// (ADR 0072). Its id, from
+    /// [`SampleSelector::describe`](crate::selection::SampleSelector::describe),
+    /// is in the extension's namespace and unique in the registry.
+    pub fn register_sample_selector(
+        &mut self,
+        selector: Arc<dyn crate::selection::SampleSelector>,
+    ) {
+        self.selectors.push(selector);
+    }
+
     /// Contributes an inference runtime (ADR 0047). Its id, from
     /// [`InferenceBackend::describe`](crate::inference::InferenceBackend::describe),
     /// is in the extension's namespace (`example.reference` for an
@@ -414,6 +439,10 @@ pub enum RegistryError {
         contribution: String,
         reason: String,
     },
+    #[error("invalid training backend `{backend}`: {reason}")]
+    InvalidTrainingBackend { backend: String, reason: String },
+    #[error("invalid sample selector `{selector}`: {reason}")]
+    InvalidSelector { selector: String, reason: String },
     #[error("invalid inference backend `{backend}`: {reason}")]
     InvalidBackend { backend: String, reason: String },
     #[error("invalid definition of function `{function}`: {reason}")]
@@ -598,6 +627,20 @@ pub struct RegisteredNode {
 /// The most overlays [`Registry::overlays_of`] returns for one value.
 pub const MAX_OVERLAYS: usize = 1000;
 
+/// Why an id does not suit a backend of an extension.
+fn misnamed(id: &str, extension: &ExtensionId) -> Option<String> {
+    let namespace = extension.as_str().split('.').next().unwrap_or_default();
+    let well_formed = id.split('.').all(|part| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    });
+    (!well_formed || !id.starts_with(&format!("{namespace}."))).then(|| {
+        format!("a backend of extension `{extension}` is named `{namespace}.…` in lowercase words")
+    })
+}
+
 /// The set of loaded extensions and everything they registered.
 #[derive(Clone, Default)]
 pub struct Registry {
@@ -617,6 +660,8 @@ pub struct Registry {
     capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
     resource_formats: BTreeMap<TypeId, ResourceFormatDefinition>,
     backends: BTreeMap<String, crate::inference::RegisteredBackend>,
+    training: crate::training::TrainingBackends,
+    selectors: crate::selection::SampleSelectors,
     /// Computed when first asked for, and again after another extension.
     structures: std::sync::OnceLock<StructureDefaults>,
 }
@@ -634,6 +679,16 @@ impl Registry {
     /// them to nodes (ADR 0047).
     pub fn inference_backends(&self) -> crate::inference::InferenceBackends {
         crate::inference::InferenceBackends::new(self.backends.clone())
+    }
+
+    /// What can train models (ADR 0070).
+    pub fn training_backends(&self) -> &crate::training::TrainingBackends {
+        &self.training
+    }
+
+    /// What can say which samples are worth a look (ADR 0072).
+    pub fn sample_selectors(&self) -> &crate::selection::SampleSelectors {
+        &self.selectors
     }
 
     /// A registry with nothing loaded — not even the core types.
@@ -829,20 +884,10 @@ impl Registry {
                     reason: e.message,
                 })?;
             let id = description.id.clone();
-            let namespace = manifest.id.as_str().split('.').next().unwrap_or_default();
-            let well_formed = id.split('.').all(|part| {
-                !part.is_empty()
-                    && part
-                        .chars()
-                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
-            });
-            if !well_formed || !id.starts_with(&format!("{namespace}.")) {
+            if let Some(reason) = misnamed(&id, &manifest.id) {
                 return Err(RegistryError::InvalidBackend {
                     backend: id,
-                    reason: format!(
-                        "a backend of extension `{}` is named `{namespace}.…` in lowercase words",
-                        manifest.id
-                    ),
+                    reason,
                 });
             }
             if description.formats.is_empty() {
@@ -864,6 +909,44 @@ impl Registry {
                     backend,
                 },
             );
+        }
+        for backend in registrar.training {
+            let invalid = |backend: String, reason: String| RegistryError::InvalidTrainingBackend {
+                backend,
+                reason,
+            };
+            let description = crate::training::contained("?", || Ok(backend.describe()))
+                .map_err(|e| invalid("?".into(), e.message))?;
+            let id = description.id;
+            if let Some(reason) = misnamed(&id, &manifest.id) {
+                return Err(invalid(id, reason));
+            }
+            if staged.training.0.contains_key(&id) {
+                return Err(invalid(
+                    id,
+                    "a backend of this id is already registered".into(),
+                ));
+            }
+            staged.training.0.insert(id, backend);
+        }
+        for selector in registrar.selectors {
+            let invalid = |selector: String, reason: String| RegistryError::InvalidSelector {
+                selector,
+                reason,
+            };
+            let id = crate::selection::contained("?", || Ok(selector.describe()))
+                .map_err(|e| invalid("?".into(), e.message))?
+                .id;
+            if let Some(reason) = misnamed(&id, &manifest.id) {
+                return Err(invalid(id, reason));
+            }
+            if staged.selectors.0.contains_key(&id) {
+                return Err(invalid(
+                    id,
+                    "a selector of this id is already registered".into(),
+                ));
+            }
+            staged.selectors.0.insert(id, selector);
         }
         for contribution in registrar.data {
             let invalid = |reason: String| RegistryError::InvalidData {

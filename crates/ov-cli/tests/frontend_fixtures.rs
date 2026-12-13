@@ -15,6 +15,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../ov-train/tests/common/mod.rs"]
+mod training;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -1013,6 +1016,143 @@ fn dataset_fixtures_match_the_service() {
     check_file("data-answers.json", &json_of(&answers), &mut stale);
     drop(desk);
     std::fs::remove_dir_all(&dir).unwrap();
+    assert!(stale.is_empty(), "out of date: {stale:?}; see above");
+}
+
+/// What is true only on this computer or on this day, in answers about
+/// training.
+fn steady_training(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, v) in map.iter_mut() {
+                match key.as_str() {
+                    "peak_memory_mb" | "bytes" | "pictures_mb" if v.is_number() => *v = 1000.into(),
+                    "beat" | "started" | "ended" if !v.is_null() => *v = 1_797_000_000.into(),
+                    "seconds" | "milliseconds" | "remaining_seconds" | "training_seconds"
+                        if v.is_number() =>
+                    {
+                        *v = 2.into();
+                    }
+                    "largest" | "difference" => *v = 0.into(),
+                    "threads" if v.is_number() => *v = 8.into(),
+                    "process" if v.is_number() => *v = 4242.into(),
+                    // Named by what is in it, the dataset's identifier too.
+                    "folder" if v.as_str().is_some_and(|f| f.starts_with("prepared/")) => {
+                        *v = "prepared/0f0f0f0f0f0f0f0f".into();
+                    }
+                    "host" | "system" => *v = "a computer".into(),
+                    _ => steady_training(v),
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(steady_training),
+        Value::String(s) if s.starts_with("sha256:") || (s.len() == 64 && s.is_ascii()) => {
+            *s = format!("sha256:{}", "0f".repeat(32));
+        }
+        Value::Number(n) if n.is_f64() => {
+            // Not every mathematical library ends with the same digit.
+            let v = n.as_f64().unwrap();
+            *value = format!("{v:.2e}").parse::<f64>().unwrap().into();
+        }
+        _ => {}
+    }
+}
+
+/// What the training service answers the Training Studio: two experiments
+/// of the example backend, a proven model with a study, and a choice of
+/// samples.
+#[test]
+fn training_fixtures_match_the_service() {
+    use ov_data::{RunHost, unwatched};
+    use ov_eval::service::Desk;
+    use ov_train::service::{Installed, TrainingDesk};
+    use serde_json::json;
+    let root = training::folder();
+    drop(training::dataset(&root.0));
+    let (path, by) = (root.0.join("sides"), training::me());
+    let desk = Desk::new(training::registry(), RunHost::default());
+    let trainer = TrainingDesk::new(Installed::default());
+    let ask = |request: Value| {
+        let name = request.to_string();
+        let request = serde_json::from_value(request).unwrap();
+        unwatched(|watch| trainer.ask(&desk, &path, request, &by, watch))
+            .unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let of_data = |request: Value| {
+        let request = serde_json::from_value(request).unwrap();
+        unwatched(|watch| desk.ask(&path, None, request, &by, watch)).unwrap()
+    };
+    let mut answers = serde_json::Map::new();
+    let mut keep = |name: &str, answer: Value| {
+        answers.insert(name.to_owned(), answer);
+    };
+    for op in ["backends", "selectors", "tasks"] {
+        keep(op, ask(json!({"op": op})));
+    }
+    keep(
+        "environment",
+        ask(json!({"op": "environment", "backend": "example.training"})),
+    );
+    keep(
+        "architecture",
+        ask(
+            json!({"op": "architecture", "backend": "example.training", "architecture": "example.linear"}),
+        ),
+    );
+    let mut definition = ask(json!({"op": "outline", "task": "classification"}));
+    keep("outline", definition.clone());
+    definition["parameters"]["epochs"] = json!(8);
+    definition["picture"] = json!({"width": 10, "height": 8, "fit": "stretch"});
+    keep(
+        "review",
+        ask(json!({"op": "review", "definition": definition, "thorough": true})),
+    );
+    keep(
+        "create",
+        ask(json!({"op": "create", "definition": definition})),
+    );
+    ask(json!({"op": "run", "experiment": "t0001"}));
+    let faster = json!([{"path": "parameters.learning_rate", "value": 0.1}]);
+    ask(json!({"op": "duplicate", "experiment": "t0001", "changes": faster}));
+    ask(json!({"op": "run", "experiment": "t0002"}));
+    ask(json!({"op": "export", "experiment": "t0001"}));
+    let test = json!({"condition": {"is": "partition", "partition": "test"}});
+    ask(json!({"op": "evaluate", "model": "m0001", "query": test}));
+    ask(json!({"op": "duplicate", "experiment": "t0001", "changes": []}));
+    for op in ["experiments", "models"] {
+        keep(op, ask(json!({"op": op})));
+    }
+    for op in ["experiment", "curves", "configuration"] {
+        keep(op, ask(json!({"op": op, "experiment": "t0001"})));
+    }
+    keep("log", json!(["epoch 1 of 8", "epoch 2 of 8"]));
+    keep("model", ask(json!({"op": "model", "model": "m0001"})));
+    let both = ["t0001", "t0002"];
+    keep(
+        "compare",
+        ask(json!({"op": "compare", "experiments": both})),
+    );
+    // Samples nobody has looked at, for the choice of what to look at next.
+    let free = json!([
+        "s000001", "s000002", "s000003", "s000004", "s000005", "s000006"
+    ]);
+    for class in ["left", "right"] {
+        of_data(json!({"op": "edit", "edit": {
+            "edit": "label", "samples": free, "class": class, "present": false}}));
+    }
+    keep(
+        "select",
+        ask(json!({"op": "select", "name": "First look", "budget": 3, "seed": 1})),
+    );
+    keep("selections", ask(json!({"op": "selections"})));
+    keep("overview", of_data(json!({"op": "overview"})));
+
+    let mut answers = Value::Object(answers);
+    steady(&mut answers, &root.0.to_string_lossy().replace('\\', "/"));
+    steady_training(&mut answers);
+    rounded(&mut answers);
+    let mut stale = Vec::new();
+    check_file("training-answers.json", &json_of(&answers), &mut stale);
     assert!(stale.is_empty(), "out of date: {stale:?}; see above");
 }
 

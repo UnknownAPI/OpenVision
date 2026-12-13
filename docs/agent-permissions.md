@@ -18,6 +18,15 @@ it allows.
 | `run` (default) | Executing workflows, test suites and benchmarks within the limits. | `run_workflow`, `run_tests`, `benchmark_workflow`, `run_batch`, `calibration_run`, `check_calibration`, `data_run` (tries proposals, explores by a workflow's vectors; stores nothing) |
 | `write` (`full`) | Writing workflow and dataset files under the roots. | `save_workflow`, `new_from_template`, `edit_dataset`, `calibration_save`, `set_calibration_status`, `data_change` |
 
+Training is none of these. `--allow-training`, together with `write`, adds
+`train_execute`: checking a definition thoroughly, training, exporting and
+making variants. These take minutes to hours of the whole computer, so
+whoever starts the server says so separately; without it a call is refused
+with `training-not-allowed`. The other training tools follow the profiles:
+`train_operations` and `train_ask` (`read`), `train_run` (`run`: evaluating,
+choosing samples), `train_configure` (`write`: writing definitions down,
+cancelling). See [mcp.md](mcp.md#training).
+
 A tool the profile does not allow is not listed (`tools/list`). Called
 anyway, it is refused with `permission-denied`. Both are tested
 (`the_profile_limits_what_is_listed_and_what_may_be_called`,
@@ -44,7 +53,12 @@ Changes of a versioned dataset through MCP are recorded as an agent's. Some
 are refused whatever the profile (`person-required`): confirming an
 annotation or a sample, changing or removing a confirmed annotation,
 unlocking a partition, undoing, discarding a draft, deleting a study. Choosing
-a threshold on a locked partition is refused to everybody. Every path a
+a threshold on a locked partition is refused to everybody. The same goes for
+training: releasing or retiring a model, deleting experiments, checkpoints,
+models and selections, and giving leave to send pictures to another computer
+are a person's, with every flag. Installing a training environment is no
+operation at all, only a command of `ov`. Training on a locked partition is
+refused to everybody. Every path a
 request names, and every linked image and workflow a dataset or study names,
 must lie under a root.
 
@@ -89,7 +103,8 @@ A test suite has no budget yet ([mcp.md](mcp.md#limitations)).
 
 ## No shell, no secrets
 
-- No tool starts a process, evaluates code or reaches the network. The
+- Apart from `train_execute` (which starts an installed training worker, and
+  needs its own flag), no tool starts a process, evaluates code or reaches the network. The
   expression language has no loops and no I/O.
 - The server reads no environment variables. No tool returns the environment,
   configuration files or anything outside the roots. `server_info` reports

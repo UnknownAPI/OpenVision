@@ -75,7 +75,7 @@ pub fn check_model(
     let schema = serde_json::to_value(session.schema()).unwrap_or_default();
     if let Some(r) = &record
         && !r.schema.is_null()
-        && (schema["inputs"] != r.schema["inputs"] || schema["outputs"] != r.schema["outputs"])
+        && !session.schema().agrees_with(&r.schema)
     {
         return no(
             answer,

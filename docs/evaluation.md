@@ -60,7 +60,7 @@ contain. A run that failed counts as wrong.
 | `acceptance.*` | defective accepted and good rejected, of all and, as `*_decided`, of the decided; sent to a person; undecided | hand calculation |
 | `score.*` | AUROC, average precision, samples without a score; curves | the published example of scikit-learn, counting of all pairs |
 | `objects.*` | recall and precision at an overlap, average precision at an overlap of 50 % and over 50–95 %, false ones per picture, for boxes, rotated boxes, polygons and masks | a second implementation, a published example |
-| `areas.*` | IoU, Dice, precision and recall of pixels by class, mean IoU, regions seen, false regions; curves of pixel scores | hand calculation, a published example |
+| `areas.*` | IoU, Dice, precision and recall of pixels by class, mean IoU, regions seen, false regions; curves of pixel scores (a map of another size counts where it lies in the image) | hand calculation, a published example |
 | `landmarks.*`, `poses.*` | share within a distance, mean error, angle with symmetry | hand calculation |
 | `text.*` | exact, characters wrong, before and after a stated normalisation | known distances |
 | `measurement.*` | bias, errors, stated uncertainty | hand calculation |
@@ -114,7 +114,9 @@ for production.
 Levels run the same samples under changed pictures: turned, moved, darker,
 blurred, noisy, covered … by built-in and extension transformations with a
 seed. Annotations follow the picture; what is cut off or covered is left out
-and counted. Every condition has numbers of its own. They say what a change of
+and counted. A workflow that takes an image gets the changed one; a workflow
+that takes a path gets a temporary PNG file of it. Every condition has numbers
+of its own. They say what a change of
 the picture does to the workflow, not how a real camera or lamp behaves.
 
 ## Measurement systems

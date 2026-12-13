@@ -1,0 +1,368 @@
+{
+  "category": "pcb1",
+  "data": {
+    "training": {
+      "good": 40,
+      "defective": 40
+    },
+    "validation": {
+      "good": 10,
+      "defective": 10
+    },
+    "test": {
+      "good": 50,
+      "defective": 50
+    }
+  },
+  "picture": [
+    448,
+    352
+  ],
+  "check": {
+    "problems": 13
+  },
+  "training_seconds": 1774.891,
+  "best": {
+    "best": true,
+    "bytes": 103375260,
+    "epoch": 13,
+    "file": "checkpoints/epoch-00013.pt",
+    "sha256": "4ced81d54075fe61c97572678a4dea0dc782e8cf18ecbb51a9f5eb2ba0bd6fe3",
+    "values": {
+      "loss": 0.8965,
+      "mean_iou": 0.7728
+    }
+  },
+  "bytes": 34484065,
+  "largest_difference": {
+    "scores": {
+      "allowed": 0.0118,
+      "largest": 0.0000052,
+      "scale": 6.8009
+    }
+  },
+  "test": {
+    "execution.invalid": 0,
+    "areas.iou.defect": 0.6865,
+    "areas.dice.defect": 0.8141,
+    "areas.precision.defect": 0.7484,
+    "areas.recall.defect": 0.8925,
+    "areas.accuracy": 0.9979,
+    "areas.region_recall": 0.78,
+    "areas.false_regions_per_image": 0.01,
+    "areas.false_area": 2355.97,
+    "areas.missed_area": 844.51,
+    "time.median": 109.7052,
+    "time.p95": 156.8277,
+    "time.mean": 115.8466
+  },
+  "measured": [
+    {
+      "picture": "pcb1/anomaly/022",
+      "drawn_px2": 3140,
+      "found_px2": 5197.1288,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/017",
+      "drawn_px2": 2948,
+      "found_px2": 6146.0843,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/064",
+      "drawn_px2": 3151,
+      "found_px2": 2758.3626,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/071",
+      "drawn_px2": 7847,
+      "found_px2": 5270.8819,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/052",
+      "drawn_px2": 2384,
+      "found_px2": 1214.4662,
+      "outlines": 2
+    },
+    {
+      "picture": "pcb1/anomaly/094",
+      "drawn_px2": 3657,
+      "found_px2": 7616.2276,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/066",
+      "drawn_px2": 3321,
+      "found_px2": 7350.7168,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/050",
+      "drawn_px2": 95936,
+      "found_px2": 107817.0685,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/080",
+      "drawn_px2": 2707,
+      "found_px2": 5216.7963,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/040",
+      "drawn_px2": 74447,
+      "found_px2": 88951.0483,
+      "outlines": 2
+    },
+    {
+      "picture": "pcb1/anomaly/045",
+      "drawn_px2": 118584,
+      "found_px2": 132735.7525,
+      "outlines": 2
+    },
+    {
+      "picture": "pcb1/anomaly/021",
+      "drawn_px2": 2627,
+      "found_px2": 6957.3674,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/033",
+      "drawn_px2": 2393,
+      "found_px2": 2699.3602,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/009",
+      "drawn_px2": 4769,
+      "found_px2": 11539.8878,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/079",
+      "drawn_px2": 1960,
+      "found_px2": 2330.5952,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/028",
+      "drawn_px2": 2106,
+      "found_px2": 5610.1457,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/098",
+      "drawn_px2": 2807,
+      "found_px2": 6564.018,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/078",
+      "drawn_px2": 1628,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "pcb1/anomaly/010",
+      "drawn_px2": 5153,
+      "found_px2": 13654.1408,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/000",
+      "drawn_px2": 1524,
+      "found_px2": 2861.6168,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/043",
+      "drawn_px2": 191178,
+      "found_px2": 201035.9577,
+      "outlines": 2
+    },
+    {
+      "picture": "pcb1/anomaly/038",
+      "drawn_px2": 2517,
+      "found_px2": 4951.2855,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/004",
+      "drawn_px2": 2201,
+      "found_px2": 6623.0204,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/083",
+      "drawn_px2": 1573,
+      "found_px2": 3087.7927,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/076",
+      "drawn_px2": 1604,
+      "found_px2": 1848.7421,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/018",
+      "drawn_px2": 2331,
+      "found_px2": 6214.9204,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/014",
+      "drawn_px2": 4636,
+      "found_px2": 15758.56,
+      "outlines": 2
+    },
+    {
+      "picture": "pcb1/anomaly/053",
+      "drawn_px2": 28033,
+      "found_px2": 49040.8355,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/063",
+      "drawn_px2": 2919,
+      "found_px2": 1175.1313,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/093",
+      "drawn_px2": 2885,
+      "found_px2": 9258.4613,
+      "outlines": 2
+    },
+    {
+      "picture": "pcb1/anomaly/034",
+      "drawn_px2": 4049,
+      "found_px2": 7650.6457,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/027",
+      "drawn_px2": 3761,
+      "found_px2": 3613.8975,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/099",
+      "drawn_px2": 3418,
+      "found_px2": 6426.3457,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/059",
+      "drawn_px2": 79992,
+      "found_px2": 52458.0584,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/003",
+      "drawn_px2": 1618,
+      "found_px2": 5162.7108,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/074",
+      "drawn_px2": 2715,
+      "found_px2": 4125.2518,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/086",
+      "drawn_px2": 4149,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "pcb1/anomaly/054",
+      "drawn_px2": 59252,
+      "found_px2": 67739.6823,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/037",
+      "drawn_px2": 1661,
+      "found_px2": 2374.847,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/057",
+      "drawn_px2": 3573,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "pcb1/anomaly/047",
+      "drawn_px2": 2769,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "pcb1/anomaly/031",
+      "drawn_px2": 3409,
+      "found_px2": 3805.6554,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/072",
+      "drawn_px2": 1360,
+      "found_px2": 4887.3662,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/011",
+      "drawn_px2": 3890,
+      "found_px2": 8127.5818,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/087",
+      "drawn_px2": 2328,
+      "found_px2": 5206.9626,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/092",
+      "drawn_px2": 7044,
+      "found_px2": 4553.0192,
+      "outlines": 1
+    },
+    {
+      "picture": "pcb1/anomaly/067",
+      "drawn_px2": 2151,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "pcb1/anomaly/085",
+      "drawn_px2": 2282,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "pcb1/anomaly/049",
+      "drawn_px2": 10459,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "pcb1/anomaly/024",
+      "drawn_px2": 2485,
+      "found_px2": 5310.2168,
+      "outlines": 1
+    }
+  ],
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

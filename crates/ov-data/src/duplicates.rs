@@ -177,6 +177,23 @@ fn near_pairs(
     Ok((found.into_iter().flat_map(|(p, _)| p).collect(), usual))
 }
 
+/// How samples look, to say which are nearly the same.
+pub struct Looks {
+    of: BTreeMap<SampleId, Arc<ImageFeatures>>,
+    near: Nearness,
+}
+
+impl Looks {
+    /// Whether two samples show nearly the same picture. What cannot be
+    /// read looks like nothing else.
+    pub fn alike(&self, a: &SampleId, b: &SampleId) -> bool {
+        let Some((a, b)) = self.of.get(a).zip(self.of.get(b)) else {
+            return false;
+        };
+        a.distance(b) <= self.near.bits && a.likeness(b).is_some_and(|l| l >= self.near.likeness)
+    }
+}
+
 /// Why samples that look alike are meant to, if somebody said so.
 fn intended(snapshot: &Snapshot, members: &[&Pictured]) -> Option<String> {
     let ids: BTreeSet<&SampleId> = members.iter().map(|p| &p.sample).collect();
@@ -201,6 +218,22 @@ fn intended(snapshot: &Snapshot, members: &[&Pictured]) -> Option<String> {
 }
 
 impl Snapshot {
+    /// How the first image of every named sample looks.
+    pub fn looks(&self, samples: &[SampleId], near: Nearness, watch: &Watch<'_>) -> Result<Looks> {
+        let mut images = Vec::new();
+        for id in samples {
+            if let Some(image) = self.get(id)?.images.first() {
+                images.push((id.clone(), image.clone()));
+            }
+        }
+        let all: Vec<ImageRef> = images.iter().map(|(_, i)| i.clone()).collect();
+        let features = self.features(&all, watch)?;
+        let of = (images.into_iter())
+            .filter_map(|(id, i)| Some((id, features.all.get(&i.sha256)?.clone())))
+            .collect();
+        Ok(Looks { of, near })
+    }
+
     /// Samples with the same or nearly the same images.
     pub fn duplicates(
         &self,

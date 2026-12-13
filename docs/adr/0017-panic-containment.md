@@ -86,6 +86,11 @@ Contributions to datasets and studies (formats, stores, checks, analyses,
 metrics, transformations, reports, ADR 0066 to 0068) are called contained
 (`ov_core::data`): a panic is the error `contribution-panicked`.
 
+Training backends and sample selectors (ADR 0070, 0072) are called through
+`ov_core::training::contained` and `SampleSelectors::rate`: a panic is
+`training-backend-panicked` or `selector-panicked`. A worker process that
+crashes is `worker-ended`.
+
 ## Not contained
 
 - Aborts: stack overflow, out of memory, a panic while panicking, a panic

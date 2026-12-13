@@ -29,7 +29,28 @@ pub struct Common {
     #[arg(long)]
     agent: bool,
     #[arg(long)]
-    json: bool,
+    pub(super) json: bool,
+}
+
+impl Common {
+    pub(super) fn author(&self) -> Author {
+        let name = (self.by.clone())
+            .or_else(|| std::env::var("OV_AUTHOR").ok())
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| "ov".into());
+        Author {
+            name,
+            agent: self.agent,
+        }
+    }
+}
+
+/// What workflows run with.
+pub(super) fn run_host() -> RunHost {
+    RunHost {
+        resources: ov_core::Resources::new().with(ov_ext_example::Journal::new()),
+        ..RunHost::default()
+    }
 }
 
 #[derive(clap::Args)]
@@ -438,12 +459,12 @@ struct Asked {
     common: Common,
 }
 
-fn text(path: &Path) -> String {
+pub(super) fn text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
 /// JSON given on the command line or in a file.
-fn given(argument: &str) -> Result<Value, Failure> {
+pub(super) fn given(argument: &str) -> Result<Value, Failure> {
     let held;
     let text = match argument.strip_prefix('@') {
         Some(file) => {
@@ -467,7 +488,7 @@ fn settings(all: &[String]) -> Result<Value, Failure> {
     Ok(out.into())
 }
 
-fn query(condition: Option<&str>) -> Result<Value, Failure> {
+pub(super) fn query(condition: Option<&str>) -> Result<Value, Failure> {
     Ok(match condition {
         Some(c) => json!({ "condition": given(c)? }),
         None => json!({}),
@@ -479,7 +500,7 @@ fn near(args: &NearArgs) -> Value {
 }
 
 /// A request from its parts; what is null is left out, and `more` wins.
-fn request(op: &str, mut fields: Value, more: Option<Value>) -> Value {
+pub(super) fn request(op: &str, mut fields: Value, more: Option<Value>) -> Value {
     fields["op"] = op.into();
     if let Some(all) = fields.as_object_mut() {
         if let Some(Value::Object(more)) = more {
@@ -1008,20 +1029,8 @@ fn ask(registry: Registry, asked: Asked) -> Result<ExitCode, Failure> {
     } = asked;
     let request: Request = serde_json::from_value(request)
         .map_err(|e| Failure::new("invalid-argument", e.to_string()))?;
-    let name = common
-        .by
-        .or_else(|| std::env::var("OV_AUTHOR").ok())
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| "ov".into());
-    let by = Author {
-        name,
-        agent: common.agent,
-    };
-    let host = RunHost {
-        resources: ov_core::Resources::new().with(ov_ext_example::Journal::new()),
-        ..RunHost::default()
-    };
-    let desk = Desk::new(Arc::new(registry), host);
+    let by = common.author();
+    let desk = Desk::new(Arc::new(registry), run_host());
     let op = request.name();
     let progress = Progress::new();
     let watch = Watch {
@@ -1038,7 +1047,7 @@ fn ask(registry: Registry, asked: Asked) -> Result<ExitCode, Failure> {
     give(op, &answer, common.json, is_yes(op, &answer))
 }
 
-fn coded(e: DataError) -> Failure {
+pub(super) fn coded(e: DataError) -> Failure {
     Failure::new(e.code, e.message)
 }
 
@@ -1061,6 +1070,16 @@ fn is_yes(op: &str, answer: &Value) -> bool {
 }
 
 fn give(op: &str, answer: &Value, json: bool, yes: bool) -> Result<ExitCode, Failure> {
+    give_as("data", op, answer, json, yes)
+}
+
+pub(super) fn give_as(
+    of: &str,
+    op: &str,
+    answer: &Value,
+    json: bool,
+    yes: bool,
+) -> Result<ExitCode, Failure> {
     if json {
         // An answer that is no object has no room for the schema.
         let document = match answer {
@@ -1068,7 +1087,7 @@ fn give(op: &str, answer: &Value, json: bool, yes: bool) -> Result<ExitCode, Fai
             other => json!({ "answer": other }),
         };
         print_json(
-            &format!("openvision.data.{}", op.replace('_', "-")),
+            &format!("openvision.{of}.{}", op.replace('_', "-")),
             &document,
         )?;
     } else {
@@ -1080,20 +1099,20 @@ fn give(op: &str, answer: &Value, json: bool, yes: bool) -> Result<ExitCode, Fai
 }
 
 /// How far a long operation is, on a terminal's standard error.
-struct Progress {
+pub(super) struct Progress {
     shown: std::sync::Mutex<Option<Instant>>,
     terminal: bool,
 }
 
 impl Progress {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             shown: std::sync::Mutex::new(None),
             terminal: std::io::stderr().is_terminal(),
         }
     }
 
-    fn show(&self, done: u64, total: u64) {
+    pub(super) fn show(&self, done: u64, total: u64) {
         if !self.terminal {
             return;
         }
@@ -1107,7 +1126,7 @@ impl Progress {
         }
     }
 
-    fn clear(&self) {
+    pub(super) fn clear(&self) {
         if self.shown.lock().is_ok_and(|s| s.is_some()) {
             eprint!("\r{:40}\r", "");
         }

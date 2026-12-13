@@ -136,7 +136,7 @@ impl AgentService {
         }
     }
 
-    fn desk(&mut self) -> &Desk {
+    pub(crate) fn desk(&mut self) -> &Desk {
         let (registry, config) = (&self.registry, &self.config);
         self.data.get_or_insert_with(|| {
             let host = RunHost {
@@ -212,23 +212,7 @@ impl AgentService {
         {
             *edit = "left out; ask again with `apply`".into();
         }
-        let size = answer.to_string().len();
-        if size > MOST {
-            return Err(ToolError::new(
-                "answer-too-large",
-                format!(
-                    "the answer has {size} bytes, more than {MOST}; ask for a page, fewer \
-                     variables or a narrower query{}",
-                    if permission == Permission::Write {
-                        "; what was asked has been carried out"
-                    } else {
-                        ""
-                    }
-                ),
-            ));
-        }
-        let out = json!({"op": op, "answer": answer});
-        Ok(result(tool, out))
+        bounded(tool, op, &answer, permission == Permission::Write)
     }
 
     fn data_image(&mut self, args: &Args) -> Result<ToolOutput, ToolError> {
@@ -266,6 +250,31 @@ impl AgentService {
             images: vec![PngImage { base64 }],
         })
     }
+}
+
+/// The result of a tool, unless it is more than an agent can read.
+pub(crate) fn bounded(
+    tool: &str,
+    op: &str,
+    answer: &Value,
+    wrote: bool,
+) -> Result<Value, ToolError> {
+    let size = answer.to_string().len();
+    if size > MOST {
+        let done = if wrote {
+            "; what was asked has been carried out"
+        } else {
+            ""
+        };
+        return Err(ToolError::new(
+            "answer-too-large",
+            format!(
+                "the answer has {size} bytes, more than {MOST}; ask for a page, fewer \
+                 variables or a narrower query{done}"
+            ),
+        ));
+    }
+    Ok(result(tool, json!({"op": op, "answer": answer})))
 }
 
 fn data_operations(args: &Args) -> Result<Value, ToolError> {

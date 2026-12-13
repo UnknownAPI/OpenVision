@@ -24,6 +24,9 @@ pub enum Permission {
     Run,
     /// Write workflow files under the roots.
     Write,
+    /// Use the computer for a training. No profile contains it: it is given
+    /// for itself, to a server that may write.
+    Train,
 }
 
 impl Permission {
@@ -33,6 +36,7 @@ impl Permission {
             Permission::Edit => "edit",
             Permission::Run => "run",
             Permission::Write => "write",
+            Permission::Train => "train",
         }
     }
 
@@ -55,6 +59,8 @@ pub struct Config {
     pub roots: Vec<PathBuf>,
     /// The highest permission granted.
     pub profile: Permission,
+    /// Whether an agent may train models.
+    pub allow_training: bool,
     pub max_documents: usize,
     /// The longest side of an image preview.
     pub max_preview_dimension: u32,
@@ -85,6 +91,7 @@ impl Config {
         Ok(Self {
             roots: canonical,
             profile,
+            allow_training: false,
             max_documents: 8,
             max_preview_dimension: 1024,
             max_run_duration_ms: 60_000,
@@ -104,12 +111,24 @@ impl Config {
     }
 
     pub fn allows(&self, permission: Permission) -> bool {
-        permission <= self.profile
+        match permission {
+            Permission::Train => self.allow_training && self.profile >= Permission::Write,
+            asked => asked <= self.profile,
+        }
     }
 
     pub fn require(&self, permission: Permission, tool: &str) -> Result<(), ToolError> {
         if self.allows(permission) {
             return Ok(());
+        }
+        if permission == Permission::Train {
+            return Err(ToolError::new(
+                "training-not-allowed",
+                format!(
+                    "`{tool}` uses the computer for long: this server must be started with \
+                     `--profile write --allow-training` by a person who wants that"
+                ),
+            ));
         }
         Err(ToolError::new(
             "permission-denied",

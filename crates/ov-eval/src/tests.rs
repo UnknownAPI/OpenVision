@@ -95,6 +95,45 @@ fn near(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-9, "{a} is not {b}");
 }
 
+/// The finder with its pixels changed by one more node.
+fn other_pixels(root: &Path, nodes: serde_json::Value) -> String {
+    let path = finder(root, 128);
+    let mut w: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    w["nodes"]["other"] = nodes;
+    w["outputs"]["pixels"]["source"]["node"] = json!("other");
+    std::fs::write(&path, w.to_string()).unwrap();
+    path
+}
+
+#[test]
+fn scores_of_pixels_count_where_they_lie_in_the_image() {
+    let root = folder();
+    let d = dataset(&root, &PLATES);
+    let mask = json!({"connection": {"node": "mask", "port": "image"}});
+    let seen = |node: serde_json::Value| {
+        let mut study = create(&d, definition(&other_pixels(&root, node)));
+        let level = run(&d, &mut study).levels.remove(0);
+        let auroc = level.metric("pixels.auroc").and_then(|m| m.value.value());
+        (number(&level, "execution.invalid"), auroc)
+    };
+    let sized = |w: u32, h: u32, how: &str| {
+        json!({"type": "std.image.resize", "type_version": 1, "inputs": {
+            "image": mask, "width": {"const": w}, "height": {"const": h},
+            "interpolation": {"const": how}}})
+    };
+    let (marked, others) = (2300.0, 6.0 * 10800.0 - 2300.0);
+    let right = (1900.0 * (others - 16.0) + 0.5 * (1900.0 * 16.0 + 400.0 * (others - 16.0)))
+        / (marked * others);
+    // Twice the size says the same.
+    let (invalid, twice) = seen(sized(240, 180, "nearest"));
+    assert_eq!(invalid, 0.0);
+    near(twice.unwrap(), right);
+    // A third of it says nearly the same.
+    let (invalid, small) = seen(sized(40, 30, "area"));
+    assert_eq!(invalid, 0.0);
+    assert!((small.unwrap() - right).abs() < 0.02, "{small:?} {right}");
+}
+
 #[test]
 fn a_study_says_what_was_right_and_out_of_how_many() {
     let root = folder();

@@ -35,7 +35,8 @@ label?: string,
  */
 score?: string, 
 /**
- * The field with a transcription.
+ * The field with a transcription; empty when the output is the text
+ * itself.
  */
 text?: string, 
 /**
@@ -46,6 +47,11 @@ attributes?: { [key in string]: string },
  * Items below it are left out; items without a score stay.
  */
 minimum_score?: number, 
+/**
+ * The field that says whether an item counts (`accepted` of a
+ * class score): items where it is false are left out.
+ */
+accepted?: string, 
 /**
  * Only the item with the highest score.
  */

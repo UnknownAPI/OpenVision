@@ -3,6 +3,8 @@ import type { Augmentation } from "./Augmentation";
 import type { FieldValue } from "./FieldValue";
 import type { Query } from "./Query";
 import type { TrainingTask } from "./TrainingTask";
+import type { Trust } from "./Trust";
+import type { Unmarked } from "./Unmarked";
 
 export type TrainingRequest = { task: TrainingTask, 
 /**
@@ -30,4 +32,4 @@ classes?: { [key in string]: string | null },
  * The workflow that prepares an image for the model, so that training
  * and inspection do the same. It is named, not carried out.
  */
-preprocessing?: string, augmentation?: Augmentation, };
+preprocessing?: string, trust?: Trust, unmarked?: Unmarked, augmentation?: Augmentation, };

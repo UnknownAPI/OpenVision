@@ -19,7 +19,9 @@ use ov_core::{
 use crate::{MODEL, ModelValue, ierr};
 
 pub const FILE_FORMAT: &str = "openvision.model";
-pub const FILE_FORMAT_VERSION: u32 = 1;
+/// Version 2 added `constant_inputs`; a model without any is still written
+/// as version 1, which earlier readers know.
+pub const FILE_FORMAT_VERSION: u32 = 2;
 pub const SUFFIX: &str = ".ovmodel.json";
 /// What a model is for.
 pub const TASK: TypeId = TypeId::from_static("ai.task");
@@ -44,6 +46,16 @@ pub struct FileRecord {
     pub bytes: u64,
 }
 
+/// An input of the model that is the same for every picture: a memory of
+/// good pictures, means, a covariance (ADR 0071). The tensor is a `.npy` file
+/// of the resource; `ai.infer` gives it to the model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConstantInput {
+    /// The model's input.
+    pub input: String,
+    pub file: FileRecord,
+}
+
 /// What a model resource says about a model (ADR 0049).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModelRecord {
@@ -58,6 +70,7 @@ pub struct ModelRecord {
     pub sha256: String,
     pub bytes: u64,
     pub external: Vec<FileRecord>,
+    pub constants: Vec<ConstantInput>,
     pub labels: Vec<String>,
     /// The schema a backend read when the model was described.
     pub schema: Json,
@@ -89,15 +102,20 @@ fn valid_id(id: &str) -> bool {
 }
 
 impl ModelRecord {
+    /// The files beside the model file.
+    fn companions(&self) -> impl Iterator<Item = &FileRecord> {
+        (self.external.iter()).chain(self.constants.iter().map(|c| &c.file))
+    }
+
     fn to_json(&self) -> Json {
         let files = |list: &[FileRecord]| {
             list.iter()
                 .map(|f| json!({"file": f.file, "sha256": f.sha256, "bytes": f.bytes}))
                 .collect::<Vec<_>>()
         };
-        json!({
+        let mut doc = json!({
             "format": FILE_FORMAT,
-            "format_version": FILE_FORMAT_VERSION,
+            "format_version": 1,
             "id": self.id,
             "version": self.version,
             "name": self.name,
@@ -111,7 +129,17 @@ impl ModelRecord {
             "preprocessing": self.preprocessing,
             "postprocessing": self.postprocessing,
             "provenance": self.provenance,
-        })
+        });
+        if !self.constants.is_empty() {
+            doc["format_version"] = Json::from(FILE_FORMAT_VERSION);
+            doc["constant_inputs"] = (self.constants.iter())
+                .map(|c| {
+                    json!({"input": c.input, "file": c.file.file, "sha256": c.file.sha256,
+                        "bytes": c.file.bytes})
+                })
+                .collect();
+        }
+        doc
     }
 
     fn from_json(doc: &Json) -> Result<(ModelRecord, String), ResourceError> {
@@ -149,6 +177,16 @@ impl ModelRecord {
                 .map(|a| a.iter().map(file).collect::<Result<Vec<_>, _>>())
                 .transpose()?
                 .unwrap_or_default(),
+            constants: (doc.get("constant_inputs").and_then(Json::as_array))
+                .into_iter()
+                .flatten()
+                .map(|v| {
+                    Ok(ConstantInput {
+                        input: text(v, "input")?,
+                        file: file(v)?,
+                    })
+                })
+                .collect::<Result<_, ResourceError>>()?,
             labels: doc
                 .get("labels")
                 .and_then(Json::as_array)
@@ -230,6 +268,8 @@ pub struct Description {
     pub provenance: BTreeMap<String, String>,
     pub preprocessing: Json,
     pub postprocessing: Json,
+    /// Inputs that are the same for every picture.
+    pub constants: BTreeMap<String, ov_core::Tensor>,
     /// A backend id; empty: the first available one that reads the format.
     pub backend: String,
 }
@@ -283,6 +323,7 @@ pub fn describe_artifact(
         contained("inspect", || backend.inspect(&artifact)).and_then(|r| r)?;
     check_preprocessing(&d.preprocessing, &schema)?;
     check_postprocessing(&d.postprocessing, &schema)?;
+    let constants = check_constants(&d.constants, &d.preprocessing, &schema)?;
     let mut external = Vec::new();
     for file in &schema.external_files {
         let bytes = artifact.companion(file)?;
@@ -324,6 +365,7 @@ pub fn describe_artifact(
         sha256: artifact.checksum.clone(),
         bytes: artifact.bytes.len() as u64,
         external,
+        constants,
         labels: d.labels,
         schema: serde_json::to_value(&schema).unwrap_or(Json::Null),
         preprocessing: d.preprocessing,
@@ -333,7 +375,41 @@ pub fn describe_artifact(
     Ok(ModelValue {
         artifact,
         record: Some(Arc::new(record)),
+        constants: Arc::new(d.constants),
     })
+}
+
+/// Constant inputs must be inputs of the model with the shape it declares,
+/// and not the one the picture goes to.
+fn check_constants(
+    constants: &BTreeMap<String, ov_core::Tensor>,
+    preprocessing: &Json,
+    schema: &ModelSchema,
+) -> Result<Vec<ConstantInput>, InferenceError> {
+    let picture = preprocessing.get("input").and_then(Json::as_str);
+    constants
+        .iter()
+        .map(|(name, tensor)| {
+            let invalid = |m: String| InferenceError::new("invalid-constant-input", m);
+            let input = (schema.inputs.iter().find(|i| &i.name == name))
+                .filter(|_| picture != Some(name))
+                .ok_or_else(|| invalid(format!("`{name}` is not an input a constant can go to")))?;
+            (ModelSchema {
+                inputs: vec![input.clone()],
+                ..schema.clone()
+            })
+            .check_inputs(&BTreeMap::from([(name.clone(), tensor.clone())]))?;
+            let bytes = tensor.to_npy().map_err(|e| invalid(e.to_string()))?;
+            Ok(ConstantInput {
+                input: name.clone(),
+                file: FileRecord {
+                    file: String::new(),
+                    sha256: sha256_text(&bytes),
+                    bytes: bytes.len() as u64,
+                },
+            })
+        })
+        .collect()
 }
 
 fn describe(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -363,6 +439,7 @@ fn describe(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         provenance,
         preprocessing: json_object(ctx, "preprocessing")?,
         postprocessing: json_object(ctx, "postprocessing")?,
+        constants: (*model.constants).clone(),
         backend: requested.to_string(),
     };
     let value = describe_artifact(model.artifact, ctx.inference_backends(), d).map_err(ierr)?;
@@ -399,6 +476,7 @@ pub fn source_options() -> Json {
             "notes": text("Anything else (restrictions, attribution)."),
             "preprocessing": crate::preprocess::Preprocessing::schema(),
             "postprocessing": crate::presets::Postprocessing::schema(),
+            "constant_inputs": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Model inputs that are the same for every picture (a memory of good pictures, means): input name → a `.npy` file beside the model. They become part of the resource, and `ai.infer` gives them to the model."},
             "backend": text("A backend id; empty: the first available one that reads the format.")
         }
     })
@@ -467,6 +545,14 @@ impl ov_core::ResourceSource for ModelSource {
                 labels.pop();
             }
         }
+        let mut constants = BTreeMap::new();
+        for (input, file) in object("constant_inputs")?.as_object().into_iter().flatten() {
+            let name = (file.as_str())
+                .ok_or_else(|| bad(format!("`constant_inputs.{input}` is not a file name")))?;
+            let tensor = ov_core::Tensor::from_npy(&(request.companion)(name)?)
+                .map_err(|e| ResourceError::new(e.code(), format!("`{name}`: {e}")))?;
+            constants.insert(input.clone(), tensor);
+        }
         let task = match text("task")? {
             t if t.is_empty() => "custom".to_string(),
             t => t,
@@ -487,6 +573,7 @@ impl ov_core::ResourceSource for ModelSource {
             provenance,
             preprocessing: object("preprocessing")?,
             postprocessing: object("postprocessing")?,
+            constants,
             backend: text("backend")?,
         };
         let to_resource = |e: InferenceError| ResourceError::new(e.code, e.message);
@@ -606,7 +693,7 @@ fn resource_identity(main: &std::path::Path) -> Option<Vec<FileIdentity>> {
     let dir = main.parent()?;
     let mut ids = vec![identity(main)?];
     for name in
-        std::iter::once(artifact.as_str()).chain(record.external.iter().map(|f| f.file.as_str()))
+        std::iter::once(artifact.as_str()).chain((record.companions()).map(|f| f.file.as_str()))
     {
         if !ov_core::persistence::is_plain_file_name(name) {
             return None;
@@ -757,6 +844,14 @@ impl ResourceCodec for ModelCodec {
             )
         })?;
         let artifact_name = format!("{stem}{}", record.suffix);
+        // Named after the resource, so that two versions of a model can lie
+        // in one folder.
+        let mut record = record.clone();
+        for c in &mut record.constants {
+            let plain = |ch: char| if ch.is_ascii_alphanumeric() { ch } else { '_' };
+            let input: String = c.input.chars().map(plain).collect();
+            c.file.file = format!("{stem}.{input}.npy");
+        }
         let mut doc = record.to_json();
         doc["artifact"]["file"] = Json::from(artifact_name.clone());
         let main = serde_json::to_vec_pretty(&doc)
@@ -781,6 +876,16 @@ impl ResourceCodec for ModelCodec {
             }
             files.push(ResourceFile {
                 name: f.file.clone(),
+                bytes,
+            });
+        }
+        for c in &record.constants {
+            let bytes = (model.constants.get(&c.input))
+                .ok_or_else(|| ResourceError::new("invalid-model-file", "a tensor is missing"))?
+                .to_npy()
+                .map_err(|e| ResourceError::new(e.code(), e.to_string()))?;
+            files.push(ResourceFile {
+                name: c.file.file.clone(),
                 bytes,
             });
         }
@@ -831,6 +936,14 @@ impl ResourceCodec for ModelCodec {
             verify(&f.file, &data, &f.sha256)?;
             verified.insert(f.file.clone(), Arc::new(data));
         }
+        let mut constants = BTreeMap::new();
+        for c in &record.constants {
+            let data = companion(&c.file.file)?;
+            verify(&c.file.file, &data, &c.file.sha256)?;
+            let tensor = ov_core::Tensor::from_npy(&data)
+                .map_err(|e| ResourceError::new(e.code(), format!("`{}`: {e}", c.file.file)))?;
+            constants.insert(c.input.clone(), tensor);
+        }
         let verified = Arc::new(verified);
         let reader: CompanionReader = Arc::new(move |name: &str| {
             verified.get(name).map(|d| d.to_vec()).ok_or_else(|| {
@@ -850,14 +963,15 @@ impl ResourceCodec for ModelCodec {
         Ok(Value::custom(ModelValue {
             artifact,
             record: Some(Arc::new(record)),
+            constants: Arc::new(constants),
         }))
     }
 
     fn summarize(&self, value: &Value) -> ResourceSummary {
         let mut details = BTreeMap::new();
-        let Some(record) = value
+        let Some((model, record)) = value
             .downcast_ref::<ModelValue>()
-            .and_then(|m| m.record.clone())
+            .and_then(|m| Some((m, m.record.clone()?)))
         else {
             return ResourceSummary {
                 tables: Vec::new(),
@@ -961,10 +1075,24 @@ impl ResourceCodec for ModelCodec {
         ]];
         files.extend(
             record
-                .external
-                .iter()
+                .companions()
                 .map(|f| vec![f.file.clone(), f.bytes.to_string(), f.sha256.clone()]),
         );
+        if !record.constants.is_empty() {
+            let rows = (model.constants.iter()).map(|(input, t)| {
+                let shape: Vec<String> = t.shape().iter().map(usize::to_string).collect();
+                vec![
+                    input.clone(),
+                    t.element().name().into(),
+                    format!("[{}]", shape.join(" × ")),
+                ]
+            });
+            tables.push(SummaryTable::new(
+                "Constant inputs",
+                &["input", "element", "shape"],
+                rows,
+            ));
+        }
         tables.push(SummaryTable::new(
             "Files",
             &["file", "bytes", "sha256"],
@@ -991,8 +1119,8 @@ pub fn format() -> ResourceFormatDefinition {
         FILE_FORMAT_VERSION,
         SUFFIX,
         "A model: a JSON description (id, version, task, labels, schema, provenance, \
-         pre- and postprocessing configuration) with the model file and its external data \
-         beside it, each verified by SHA-256 when read.",
+         pre- and postprocessing configuration) with the model file, its external data and the \
+         tensors of its constant inputs beside it, each verified by SHA-256 when read.",
         Arc::new(ModelCodec),
     )
     .with_max_bytes(8 * 1024 * 1024 * 1024)

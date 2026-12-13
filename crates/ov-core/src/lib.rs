@@ -28,9 +28,11 @@ pub mod registry;
 pub mod remap;
 pub mod render;
 pub mod resources;
+pub mod selection;
 pub mod structs;
 pub mod tensor;
 pub mod tensor_file;
+pub mod training;
 pub mod types;
 pub mod value;
 

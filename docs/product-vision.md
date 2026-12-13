@@ -135,3 +135,45 @@ export; cameras, PLCs, robots and fieldbuses. In particular (added
 
 Milestones 1–4 exist (see the README); the [roadmap](roadmap.md) is the
 authoritative statement of status.
+
+## An engineering environment, not a set of tools
+
+Added 2026-12-13; planned for M9 and M9.25 in
+[specifications/m9.25-integrated-engineering-experience.md](specifications/m9.25-integrated-engineering-experience.md).
+Algorithms and editors are not enough. An engineer also has to organise whole
+projects, see what a change means, find out why an inspection failed, try
+something without endangering what works, and learn what is unfamiliar. Eight
+capabilities serve that, and they are parts of one product:
+
+1. **Projects**: resources with an identity of their own, what uses what, and
+   whether the project is whole. A single workflow file still needs none.
+2. **Comparison by meaning**: what changed in the inspection, apart from what
+   was only moved on the canvas; Git for those who use it.
+3. **Debugging** from a wrong result back to the node, the image and the
+   number it came from, on recorded evidence.
+4. **Scratchpads**: an experiment leaves the workflow as it is until a person
+   takes it over.
+5. **Dragging between workspaces**: what is dragged is a resource with its
+   type, not a text or a copy of its pixels.
+6. **Live previews** by the real algorithms, never mistaken for a result.
+7. **One place for work in the background**, which says the truth about what
+   can be paused and what has stopped.
+8. **Learning** in context and offline.
+
+They share identities, commands, services and ways of interaction. Each
+exists without a screen first.
+
+### How it should feel
+
+Modern, neutral, calm and precise: the picture, the graph and the numbers come
+first, and what surrounds them is quiet. The depth of a professional platform,
+with one thing to do at a time in view. *Alive without being noisy, intelligent
+without being unpredictable, powerful without being overwhelming.* Twenty
+principles and the rules every new piece of interface follows are in
+[ux/README.md](ux/README.md); the redesign is M9.25
+([specifications/m9.25-ui-ux-product-experience.md](specifications/m9.25-ui-ux-product-experience.md)).
+Whether it is pleasant is judged by people, not by tests.
+
+The principle behind all of it: *make simple tasks effortless, make complex
+tasks accessible, and make every interaction feel responsive, intentional and
+coherent.*

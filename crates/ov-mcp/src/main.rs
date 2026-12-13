@@ -2,12 +2,14 @@
 //!
 //! ```text
 //! ov-mcp [--root DIR]... [--profile read|edit|run|write]
+//!        [--allow-training]
 //!        [--max-run-duration-ms N] [--max-run-operations N] [--max-documents N]
 //! ```
 //!
 //! Every path a tool names must lie under a root (default: the current
 //! directory). The profile limits what tools may do (default `run`: no
-//! file is written). The protocol goes over stdin and stdout; messages for
+//! file is written). No profile allows training models: that takes
+//! `--profile write --allow-training`. The protocol goes over stdin and stdout; messages for
 //! people go to stderr.
 
 use std::path::PathBuf;
@@ -17,7 +19,7 @@ use ov_mcp::{AgentService, Config, McpServer, Permission};
 use rmcp::ServiceExt;
 
 const USAGE: &str = "usage: ov-mcp [--root DIR]... [--profile read|edit|run|write] \
-[--max-run-duration-ms N] [--max-run-operations N] [--max-documents N]";
+[--allow-training] [--max-run-duration-ms N] [--max-run-operations N] [--max-documents N]";
 
 fn number(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<u64, String> {
     let text = args.next().ok_or(format!("{flag} needs a number"))?;
@@ -28,6 +30,7 @@ fn number(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<u64, St
 fn parse() -> Result<Config, String> {
     let mut roots = Vec::new();
     let mut profile = Permission::Run;
+    let mut training = false;
     let (mut duration, mut operations, mut documents) = (None, None, None);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -40,6 +43,7 @@ fn parse() -> Result<Config, String> {
                 profile = Permission::parse_profile(&name)
                     .ok_or_else(|| format!("unknown profile `{name}`"))?;
             }
+            "--allow-training" => training = true,
             "--max-run-duration-ms" => duration = Some(number(&mut args, &arg)?),
             "--max-run-operations" => operations = Some(number(&mut args, &arg)?),
             "--max-documents" => documents = Some(number(&mut args, &arg)?),
@@ -50,7 +54,11 @@ fn parse() -> Result<Config, String> {
     if roots.is_empty() {
         roots.push(std::env::current_dir().map_err(|e| e.to_string())?);
     }
+    if training && profile < Permission::Write {
+        return Err("--allow-training needs --profile write: a training writes files".into());
+    }
     let mut config = Config::new(&roots, profile)?;
+    config.allow_training = training;
     if let Some(duration) = duration {
         config.max_run_duration_ms = duration;
     }
@@ -72,7 +80,9 @@ async fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let registry = match ov_mcp::registry() {
+    // Looking for training workers reads their manifests and starts none.
+    let installed = ov_train::service::Installed::find();
+    let registry = match ov_mcp::registry_with(&installed) {
         Ok(registry) => registry,
         Err(error) => {
             eprintln!("cannot load the extensions: {error}");
@@ -80,9 +90,14 @@ async fn main() -> ExitCode {
         }
     };
     eprintln!(
-        "ov-mcp {}: profile `{}`, roots {}",
+        "ov-mcp {}: profile `{}`{}, roots {}",
         env!("CARGO_PKG_VERSION"),
         config.profile.name(),
+        if config.allow_training {
+            " with training"
+        } else {
+            ""
+        },
         config
             .roots
             .iter()
@@ -90,7 +105,7 @@ async fn main() -> ExitCode {
             .collect::<Vec<_>>()
             .join(", ")
     );
-    let server = McpServer::new(AgentService::new(registry, config));
+    let server = McpServer::new(AgentService::new(registry, config).with_training(installed));
     let running = match server.serve(rmcp::transport::stdio()).await {
         Ok(running) => running,
         Err(error) => {

@@ -68,6 +68,7 @@ jobs:
           cargo test -p ov-session --features ts export_bindings
           cargo test -p ov-calib-studio --features ts export_bindings
           cargo test -p ov-eval --features ts export_bindings
+          cargo test -p ov-train --features ts export_bindings
           git diff --exit-code -- apps/desktop/src/lib/bindings
 
   # The optional OpenCV extension (ADR 0034, docs/opencv.md) with the
@@ -378,6 +379,53 @@ jobs:
           cargo run -p ov-cli --features onnx -- test examples/extension-decoder/decide_by_margin.ovtest.json
           cargo run -p ov-cli --features onnx -- test examples/calibration/defect_area.ovtest.json
 
+  # The PyTorch worker (ADR 0070): installed as a person would install it,
+  # from its lock file and for the processor. Its own tests, then every task
+  # from drawn pictures over training, export and proof to a study. The cases
+  # that begin with published weights say that they were skipped: nothing is
+  # fetched for them here.
+  training:
+    name: Training (PyTorch worker, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cached ONNX Runtime archive
+        uses: actions/cache/restore@v4
+        with:
+          path: native/onnxruntime/dist/archives
+          key: onnxruntime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/onnxruntime/manifest.json') }}
+      - name: Fetch and verify the pinned ONNX Runtime
+        run: bash native/onnxruntime/fetch.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: training
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.22"
+      - name: Install the worker from its lock file
+        run: |
+          cargo run -p ov-cli --features onnx -- train setup openvision.torch && exit 1 || test $? -eq 1
+          cargo run -p ov-cli --features onnx -- train setup openvision.torch --yes
+      - name: Tests of the worker
+        working-directory: training/torch
+        run: |
+          python=.venv/bin/python
+          [ -x $python ] || python=.venv/Scripts/python.exe
+          $python -W ignore -m unittest discover -s tests
+      - name: Every task from pictures to a study
+        run: |
+          . native/onnxruntime/env.sh
+          OV_REQUIRE_TRAINING=1 cargo test -p ov-cli --features onnx --test training -- --test-threads 2 --nocapture
+
   # The ONNX desktop scenarios (`pnpm e2e:onnx`, ADR 0057, ADR 0058): the
   # Model Manager imports, configures, saves and tests a model; the saved
   # workflow reopens at its exact version; replacement and undo; the
@@ -668,6 +716,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/dataset-studio.mjs
+      - name: End-to-end Training Studio (experiment, comparison, model, evaluation, choice of samples)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/training.mjs
       - name: End-to-end OpenCV workflow without OpenCV (placeholder, saved intact)
         if: runner.os == 'Windows' && !cancelled()
         env:

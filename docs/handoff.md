@@ -3,14 +3,15 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-13 (M8 complete; the owner authorised merging PR #9 once CI is green on its head. Next: M8.5, model training).
+Last updated: 2026-12-13 (M8.5 accepted by the owner, merged with PR #10 once its CI has passed; M9 begins).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–7 and the real-world showcase | `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m8-dataset-annotation-validation` | Milestone 8, implemented | from `main`; PR #9; the owner authorised the merge on 2026-12-13 once CI is green on its head |
+| `main` | Milestones 1–8 and the real-world showcase | `4ac5953`: PR #9 (M8), merged 2026-12-13 with the owner's approval, parents `af8accd` and `c4222c4`; its tree equals the M8 head; CI run 49090192932 on that head passed 14 of 14 jobs. Before: `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
+| `claude/m8.5-model-training-active-learning` | Milestone 8.5, accepted 2026-12-13 | from `main` at `4ac5953`; PR #10, merged with the owner's approval after CI on its last commit; deleting the branch needs the owner's approval |
+| `claude/m8-dataset-annotation-validation` | merged work (PR #9) | still on the remote; deleting it needs the owner's approval |
 | `claude/m7-baseline` | merged work (PR #8) | still on the remote; deleting it needs the owner's approval |
 | `claude/m6.5-deep-learning-inference`, `claude/real-world-industrial-showcase` | merged work (PR #6, PR #7) | still on the remote; deleting them needs the owner's approval |
 | `claude/m6-classical-vision` | merged work (PR #5) | still on the remote; deleting it needs the owner's approval |
@@ -157,15 +158,42 @@ Last updated: 2026-12-13 (M8 complete; the owner authorised merging PR #9 once C
 
 ## Next task
 
-**Milestone 8.5** (training, fine-tuning, active learning), on a branch of its
-own from `main` after the merge of M8
-([m8-acceptance-review.md](m8-acceptance-review.md): 120 of 120).
+**Milestone 9** (performance, execution, optimisation), from `main` after the
+merge of M8.5, on `claude/m9-performance-engineering-optimization`, with a draft
+PR. The owner allowed beginning it on 2026-12-13, not merging it, and not M9.25.
 
-Waiting for the owner:
+**Milestone 8.5** is accepted: 119 of 120 criteria, and training on a graphics
+card deferred to
+[M17 at the latest](specifications/later-milestones.md#17--training-on-a-graphics-card-owed-by-m85)
+([acceptance review](m8.5-acceptance-review.md)). What its numbers on the locked
+pictures are worth:
+[README](../examples/model-training/README.md#what-the-locked-pictures-were-used-for).
 
-- nothing: on 2026-12-13 the owner allowed the two MobileSAM files, closed
-  M6.5 95, and authorised the merge of PR #9 once its conditions hold, and
-  M8.5 right after it.
+Waiting for the owner: nothing. Standing limits: no paid or remote compute, no
+model weights beyond the two MobileSAM files without asking, no local automation
+of the desktop application.
+
+M9.25 has two texts, the [UI/UX specification](specifications/m9.25-ui-ux-product-experience.md)
+and its [supplement](specifications/m9.25-integrated-engineering-experience.md).
+Rules for the interface that hold already: [ux/README.md](ux/README.md).
+
+What M8.5 added, and where to read on:
+
+- **Contracts** `ov_core::training` (SDK 0.14): training backends, sample
+  selectors. `ov-ext-example` has one of each.
+- **`crates/ov-train`**: finds and speaks to workers, experiments, models and
+  their proof, the choice of samples, remote workers (ADR 0070 to 0072,
+  training.md, training-worker.md). `service` is the one table of operations
+  behind `ov train`, the MCP tools `train_*` and the desktop.
+- **`training/torch`**: the optional PyTorch worker, twelve architectures. Its
+  environment is installed by `ov train setup openvision.torch --yes` from
+  `uv.lock` and belongs to the folder, not to the system.
+- **`ov-data`**: `training.rs` (contracts, trust in proposals, unmarked
+  pictures), `numbered.rs` (a number is given once).
+- **`ov-ai`**: `ai.detect.rotated`; `drop_empty` of `ai.segment.instances`.
+- **Desktop**: `src/lib/train`, scenario `e2e/training.mjs` (CI only).
+- **Examples**: `examples/model-training`, results in `results/`. The pictures
+  and models are in `cache/`, which is not committed.
 
 What M8 added, and where to read on:
 

@@ -1,0 +1,699 @@
+{
+  "pictures": "the 50 good and 50 defective held-out pictures of the showcase",
+  "classical": {
+    "outcomes": {
+      "good→good": 45,
+      "good→unknown": 3,
+      "good→bad": 2,
+      "defective→good": 28,
+      "defective→manual_review": 4,
+      "defective→bad": 10,
+      "defective→unknown": 8
+    },
+    "training": "none: limits set by hand with 20 tuning pictures"
+  },
+  "model_with_fixed_statistics": {
+    "image_auroc": 0.8468,
+    "at_threshold": {
+      "tp": 49,
+      "fp": 24,
+      "fn": 1,
+      "tn": 26,
+      "accuracy": 0.75,
+      "precision": 0.6712,
+      "recall": 0.98,
+      "f1": 0.7967,
+      "false_accept_rate": 0.02,
+      "false_reject_rate": 0.48
+    },
+    "outcomes": {
+      "good → manual_review": 7,
+      "good → good": 19,
+      "good → bad": 24,
+      "defective → bad": 49,
+      "defective → good": 1
+    },
+    "pixel": {
+      "tp": 402681,
+      "pred": 2966685,
+      "truth": 785331,
+      "precision": 0.1357,
+      "recall": 0.5128,
+      "dice": 0.2146,
+      "iou": 0.1202
+    },
+    "invalid": 0
+  },
+  "hybrid_with_fixed_statistics": {
+    "image_auroc": 0.914,
+    "at_threshold": {
+      "tp": 48,
+      "fp": 12,
+      "fn": 2,
+      "tn": 38,
+      "accuracy": 0.86,
+      "precision": 0.8,
+      "recall": 0.96,
+      "f1": 0.8727,
+      "false_accept_rate": 0.04,
+      "false_reject_rate": 0.24
+    },
+    "outcomes": {
+      "good → bad": 7,
+      "good → good": 33,
+      "good → unknown": 3,
+      "good → manual_review": 7,
+      "defective → bad": 40,
+      "defective → unknown": 8,
+      "defective → manual_review": 1,
+      "defective → good": 1
+    },
+    "pixel": {
+      "tp": 407063,
+      "pred": 829700,
+      "truth": 566464,
+      "precision": 0.4906,
+      "recall": 0.7186,
+      "dice": 0.5831,
+      "iou": 0.4115
+    },
+    "invalid": 0,
+    "not_localized": 11
+  },
+  "trained_on_pictures_as_taken": {
+    "patchcore": {
+      "learns": false,
+      "seconds": 77.1822,
+      "epochs": null,
+      "bytes": 2931689,
+      "peak_memory_mb": null,
+      "thresholds": {
+        "from": "validation",
+        "image_threshold": 382.047,
+        "pictures": 10,
+        "pixel_threshold": 338.3981
+      },
+      "test": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.85,
+        "labels.accuracy_decided": 0.85,
+        "labels.balanced_accuracy": 0.85,
+        "labels.balanced_accuracy_decided": 0.85,
+        "labels.recall.defective": 0.74,
+        "labels.precision.defective": 0.9487,
+        "labels.f1.defective": 0.8315,
+        "labels.recall.good": 0.96,
+        "labels.precision.good": 0.7869,
+        "labels.f1.good": 0.8649,
+        "acceptance.agreement": 0.85,
+        "acceptance.false_acceptance": 0.26,
+        "acceptance.defect_recall": 0.74,
+        "acceptance.false_rejection": 0.04,
+        "acceptance.false_acceptance_decided": 0.26,
+        "acceptance.false_rejection_decided": 0.04,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.9156,
+        "score.average_precision": 0.9325,
+        "score.missing": 0,
+        "pixels.auroc": 0.9944,
+        "pixels.average_precision": 0.8714,
+        "time.median": 94.8607,
+        "time.p95": 163.0293,
+        "time.mean": 105.8195
+      }
+    },
+    "padim": {
+      "learns": false,
+      "seconds": 509.0404,
+      "epochs": null,
+      "bytes": 2929237,
+      "peak_memory_mb": null,
+      "thresholds": {
+        "from": "validation",
+        "image_threshold": 286.3288,
+        "pictures": 10,
+        "pixel_threshold": 196.6287
+      },
+      "test": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.79,
+        "labels.accuracy_decided": 0.79,
+        "labels.balanced_accuracy": 0.79,
+        "labels.balanced_accuracy_decided": 0.79,
+        "labels.recall.defective": 0.76,
+        "labels.precision.defective": 0.8085,
+        "labels.f1.defective": 0.7835,
+        "labels.recall.good": 0.82,
+        "labels.precision.good": 0.7736,
+        "labels.f1.good": 0.7961,
+        "acceptance.agreement": 0.79,
+        "acceptance.false_acceptance": 0.24,
+        "acceptance.defect_recall": 0.76,
+        "acceptance.false_rejection": 0.18,
+        "acceptance.false_acceptance_decided": 0.24,
+        "acceptance.false_rejection_decided": 0.18,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.8572,
+        "score.average_precision": 0.8676,
+        "score.missing": 0,
+        "pixels.auroc": 0.9787,
+        "pixels.average_precision": 0.3711,
+        "time.median": 108.8613,
+        "time.p95": 163.0478,
+        "time.mean": 135.9909
+      }
+    },
+    "stfpm": {
+      "learns": true,
+      "seconds": 1296.1594,
+      "epochs": 30,
+      "bytes": 5849547,
+      "peak_memory_mb": null,
+      "thresholds": {
+        "from": "validation",
+        "image_threshold": 0.4776,
+        "pictures": 10,
+        "pixel_threshold": 0.4575
+      },
+      "test": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.75,
+        "labels.accuracy_decided": 0.75,
+        "labels.balanced_accuracy": 0.75,
+        "labels.balanced_accuracy_decided": 0.75,
+        "labels.recall.defective": 0.62,
+        "labels.precision.defective": 0.8378,
+        "labels.f1.defective": 0.7126,
+        "labels.recall.good": 0.88,
+        "labels.precision.good": 0.6984,
+        "labels.f1.good": 0.7788,
+        "acceptance.agreement": 0.75,
+        "acceptance.false_acceptance": 0.38,
+        "acceptance.defect_recall": 0.62,
+        "acceptance.false_rejection": 0.12,
+        "acceptance.false_acceptance_decided": 0.38,
+        "acceptance.false_rejection_decided": 0.12,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.8788,
+        "score.average_precision": 0.8692,
+        "score.missing": 0,
+        "pixels.auroc": 0.972,
+        "pixels.average_precision": 0.5665,
+        "time.median": 79.6318,
+        "time.p95": 127.9579,
+        "time.mean": 88.4122
+      }
+    },
+    "autoencoder": {
+      "learns": true,
+      "seconds": 1157.772,
+      "epochs": 40,
+      "bytes": 1548015,
+      "peak_memory_mb": null,
+      "thresholds": {
+        "from": "validation",
+        "image_threshold": 0.2799,
+        "pictures": 10,
+        "pixel_threshold": 0.2379
+      },
+      "test": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.7,
+        "labels.accuracy_decided": 0.7,
+        "labels.balanced_accuracy": 0.7,
+        "labels.balanced_accuracy_decided": 0.7,
+        "labels.recall.defective": 0.54,
+        "labels.precision.defective": 0.7941,
+        "labels.f1.defective": 0.6429,
+        "labels.recall.good": 0.86,
+        "labels.precision.good": 0.6515,
+        "labels.f1.good": 0.7414,
+        "acceptance.agreement": 0.7,
+        "acceptance.false_acceptance": 0.46,
+        "acceptance.defect_recall": 0.54,
+        "acceptance.false_rejection": 0.14,
+        "acceptance.false_acceptance_decided": 0.46,
+        "acceptance.false_rejection_decided": 0.14,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.7864,
+        "score.average_precision": 0.7813,
+        "score.missing": 0,
+        "pixels.auroc": 0.8409,
+        "pixels.average_precision": 0.1173,
+        "time.median": 72.3274,
+        "time.p95": 114.1042,
+        "time.mean": 79.4123
+      }
+    }
+  },
+  "trained_on_aligned_boards": {
+    "patchcore": {
+      "training_seconds": 78.6219,
+      "validation_auroc": 0.95,
+      "bytes": 2931689,
+      "test_where_found": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.8539,
+        "labels.accuracy_decided": 0.8539,
+        "labels.balanced_accuracy": 0.8592,
+        "labels.balanced_accuracy_decided": 0.8592,
+        "labels.recall.defective": 0.9524,
+        "labels.precision.defective": 0.7843,
+        "labels.f1.defective": 0.8602,
+        "labels.recall.good": 0.766,
+        "labels.precision.good": 0.9474,
+        "labels.f1.good": 0.8471,
+        "acceptance.agreement": 0.8539,
+        "acceptance.false_acceptance": 0.0476,
+        "acceptance.defect_recall": 0.9524,
+        "acceptance.false_rejection": 0.234,
+        "acceptance.false_acceptance_decided": 0.0476,
+        "acceptance.false_rejection_decided": 0.234,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.9681,
+        "score.average_precision": 0.972,
+        "score.missing": 0,
+        "pixels.auroc": 0.9884,
+        "pixels.average_precision": 0.7749,
+        "time.median": 82.0626,
+        "time.p95": 111.4288,
+        "time.mean": 86.7623
+      }
+    },
+    "padim": {
+      "training_seconds": 119.8923,
+      "validation_auroc": 0.9875,
+      "bytes": 2929237,
+      "test_where_found": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.9438,
+        "labels.accuracy_decided": 0.9438,
+        "labels.balanced_accuracy": 0.9455,
+        "labels.balanced_accuracy_decided": 0.9455,
+        "labels.recall.defective": 0.9762,
+        "labels.precision.defective": 0.9111,
+        "labels.f1.defective": 0.9425,
+        "labels.recall.good": 0.9149,
+        "labels.precision.good": 0.9773,
+        "labels.f1.good": 0.9451,
+        "acceptance.agreement": 0.9438,
+        "acceptance.false_acceptance": 0.0238,
+        "acceptance.defect_recall": 0.9762,
+        "acceptance.false_rejection": 0.0851,
+        "acceptance.false_acceptance_decided": 0.0238,
+        "acceptance.false_rejection_decided": 0.0851,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.9889,
+        "score.average_precision": 0.9882,
+        "score.missing": 0,
+        "pixels.auroc": 0.9878,
+        "pixels.average_precision": 0.7575,
+        "time.median": 83.8512,
+        "time.p95": 119.5657,
+        "time.mean": 118.9928
+      }
+    },
+    "stfpm": {
+      "training_seconds": 1917.3791,
+      "validation_auroc": 0.9125,
+      "bytes": 5849547,
+      "test_where_found": {
+        "execution.invalid": 0,
+        "labels.accuracy": 0.6966,
+        "labels.accuracy_decided": 0.6966,
+        "labels.balanced_accuracy": 0.695,
+        "labels.balanced_accuracy_decided": 0.695,
+        "labels.recall.defective": 0.6667,
+        "labels.precision.defective": 0.6829,
+        "labels.f1.defective": 0.6747,
+        "labels.recall.good": 0.7234,
+        "labels.precision.good": 0.7083,
+        "labels.f1.good": 0.7158,
+        "acceptance.agreement": 0.6966,
+        "acceptance.false_acceptance": 0.3333,
+        "acceptance.defect_recall": 0.6667,
+        "acceptance.false_rejection": 0.2766,
+        "acceptance.false_acceptance_decided": 0.3333,
+        "acceptance.false_rejection_decided": 0.2766,
+        "acceptance.review": 0,
+        "acceptance.undecided": 0,
+        "score.auroc": 0.8278,
+        "score.average_precision": 0.814,
+        "score.missing": 0,
+        "pixels.auroc": 0.9514,
+        "pixels.average_precision": 0.5411,
+        "time.median": 68.6761,
+        "time.p95": 97.7848,
+        "time.mean": 74.0751
+      }
+    }
+  },
+  "hybrid": {
+    "method": "padim",
+    "chosen_by": "AUROC of the validation pictures",
+    "boards_not_found": [
+      {
+        "picture": "pcb1/normal/0796",
+        "expected": "good"
+      },
+      {
+        "picture": "pcb1/normal/0690",
+        "expected": "good"
+      },
+      {
+        "picture": "pcb1/normal/0800",
+        "expected": "good"
+      },
+      {
+        "picture": "pcb1/anomaly/009",
+        "expected": "defective"
+      },
+      {
+        "picture": "pcb1/anomaly/043",
+        "expected": "defective"
+      },
+      {
+        "picture": "pcb1/anomaly/083",
+        "expected": "defective"
+      },
+      {
+        "picture": "pcb1/anomaly/063",
+        "expected": "defective"
+      },
+      {
+        "picture": "pcb1/anomaly/034",
+        "expected": "defective"
+      },
+      {
+        "picture": "pcb1/anomaly/037",
+        "expected": "defective"
+      },
+      {
+        "picture": "pcb1/anomaly/049",
+        "expected": "defective"
+      },
+      {
+        "picture": "pcb1/anomaly/024",
+        "expected": "defective"
+      }
+    ],
+    "whole_inspection": {
+      "execution.invalid": 0.11,
+      "labels.accuracy": 0.84,
+      "labels.accuracy_decided": 0.9438,
+      "labels.balanced_accuracy": 0.84,
+      "labels.balanced_accuracy_decided": 0.9455,
+      "labels.recall.defective": 0.82,
+      "labels.precision.defective": 0.9111,
+      "labels.f1.defective": 0.8632,
+      "labels.recall.good": 0.86,
+      "labels.precision.good": 0.9773,
+      "labels.f1.good": 0.9149,
+      "acceptance.agreement": 0.84,
+      "acceptance.false_acceptance": 0.02,
+      "acceptance.defect_recall": 0.82,
+      "acceptance.false_rejection": 0.08,
+      "acceptance.false_acceptance_decided": 0.0238,
+      "acceptance.false_rejection_decided": 0.0851,
+      "acceptance.review": 0,
+      "acceptance.undecided": 0.11,
+      "score.auroc": 0.9889,
+      "score.average_precision": 0.9882,
+      "score.missing": 0.11,
+      "time.median": 618.7232,
+      "time.p95": 721.7524,
+      "time.mean": 647.3062
+    },
+    "measured": [
+      {
+        "picture": "pcb1/anomaly/022",
+        "drawn_px2": 3208,
+        "found_px2": 2262.7579,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/017",
+        "drawn_px2": 3015,
+        "found_px2": 1732.899,
+        "outlines": 3
+      },
+      {
+        "picture": "pcb1/anomaly/064",
+        "drawn_px2": 3257,
+        "found_px2": 8460.3692,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/071",
+        "drawn_px2": 8330,
+        "found_px2": 13211.7264,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/052",
+        "drawn_px2": 2497,
+        "found_px2": 4223.6699,
+        "outlines": 4
+      },
+      {
+        "picture": "pcb1/anomaly/094",
+        "drawn_px2": 4175,
+        "found_px2": 3937.025,
+        "outlines": 4
+      },
+      {
+        "picture": "pcb1/anomaly/066",
+        "drawn_px2": 3436,
+        "found_px2": 2857.7633,
+        "outlines": 3
+      },
+      {
+        "picture": "pcb1/anomaly/050",
+        "drawn_px2": 96352,
+        "found_px2": 88909.8806,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/080",
+        "drawn_px2": 2767,
+        "found_px2": 484.2562,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/040",
+        "drawn_px2": 75102,
+        "found_px2": 68399.5657,
+        "outlines": 6
+      },
+      {
+        "picture": "pcb1/anomaly/045",
+        "drawn_px2": 119292,
+        "found_px2": 115064.0608,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/021",
+        "drawn_px2": 2728,
+        "found_px2": 8102.063,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/033",
+        "drawn_px2": 2443,
+        "found_px2": 1715.5266,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/079",
+        "drawn_px2": 2027,
+        "found_px2": 1878.3931,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/028",
+        "drawn_px2": 2226,
+        "found_px2": 2521.1726,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/098",
+        "drawn_px2": 3146,
+        "found_px2": 2536.3735,
+        "outlines": 3
+      },
+      {
+        "picture": "pcb1/anomaly/078",
+        "drawn_px2": 1685,
+        "found_px2": 4115.0923,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/010",
+        "drawn_px2": 5152,
+        "found_px2": 36449.5114,
+        "outlines": 17
+      },
+      {
+        "picture": "pcb1/anomaly/000",
+        "drawn_px2": 1526,
+        "found_px2": 5359.392,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/038",
+        "drawn_px2": 2582,
+        "found_px2": 4245.3855,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/004",
+        "drawn_px2": 2202,
+        "found_px2": 10823.0185,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/076",
+        "drawn_px2": 1659,
+        "found_px2": 2353.9631,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/018",
+        "drawn_px2": 2414,
+        "found_px2": 7070.5755,
+        "outlines": 9
+      },
+      {
+        "picture": "pcb1/anomaly/014",
+        "drawn_px2": 4645,
+        "found_px2": 39830.6189,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/053",
+        "drawn_px2": 28434,
+        "found_px2": 3552.6602,
+        "outlines": 6
+      },
+      {
+        "picture": "pcb1/anomaly/093",
+        "drawn_px2": 3503,
+        "found_px2": 4508.1433,
+        "outlines": 3
+      },
+      {
+        "picture": "pcb1/anomaly/027",
+        "drawn_px2": 3994,
+        "found_px2": 1706.8404,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/099",
+        "drawn_px2": 3684,
+        "found_px2": 9244.2997,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/059",
+        "drawn_px2": 80540,
+        "found_px2": 66679.696,
+        "outlines": 4
+      },
+      {
+        "picture": "pcb1/anomaly/003",
+        "drawn_px2": 1615,
+        "found_px2": 17869.7068,
+        "outlines": 3
+      },
+      {
+        "picture": "pcb1/anomaly/074",
+        "drawn_px2": 2897,
+        "found_px2": 8768.7296,
+        "outlines": 5
+      },
+      {
+        "picture": "pcb1/anomaly/086",
+        "drawn_px2": 4510,
+        "found_px2": 5389.7937,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/054",
+        "drawn_px2": 59621,
+        "found_px2": 81739.4137,
+        "outlines": 21
+      },
+      {
+        "picture": "pcb1/anomaly/057",
+        "drawn_px2": 3863,
+        "found_px2": 4158.5233,
+        "outlines": 2
+      },
+      {
+        "picture": "pcb1/anomaly/047",
+        "drawn_px2": 2896,
+        "found_px2": 4382.1933,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/031",
+        "drawn_px2": 3761,
+        "found_px2": 1789.3594,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/072",
+        "drawn_px2": 1425,
+        "found_px2": 5680.7818,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/011",
+        "drawn_px2": 3896,
+        "found_px2": 16406.0803,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/087",
+        "drawn_px2": 2745,
+        "found_px2": 5533.1162,
+        "outlines": 1
+      },
+      {
+        "picture": "pcb1/anomaly/092",
+        "drawn_px2": 8327,
+        "found_px2": 13283.3876,
+        "outlines": 4
+      },
+      {
+        "picture": "pcb1/anomaly/067",
+        "drawn_px2": 2219,
+        "found_px2": 1941.3681,
+        "outlines": 3
+      },
+      {
+        "picture": "pcb1/anomaly/085",
+        "drawn_px2": 2540,
+        "found_px2": 4340.9338,
+        "outlines": 4
+      }
+    ]
+  },
+  "labels_needed": {
+    "classical": "none",
+    "anomaly_models": "100 good pictures, 20 labelled ones for the limit"
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

@@ -452,6 +452,7 @@ fn instances(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     };
     let mask_threshold: f64 = ctx.input("mask_threshold")?;
     let score_threshold: f64 = ctx.input("score_threshold")?;
+    let drop_empty: bool = ctx.input("drop_empty")?;
     let spatial = placement(&reference)?;
     let frame = spatial.frame.to_string();
     let (sx, sy) = (
@@ -461,7 +462,8 @@ fn instances(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let mut order: Vec<usize> = (0..n).filter(|&i| scores[i] >= score_threshold).collect();
     order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]).then(a.cmp(&b)));
     let mut items = Vec::new();
-    for (index, &i) in order.iter().enumerate() {
+    let mut empty = 0;
+    for &i in &order {
         let cells = &values[i * w * h..(i + 1) * w * h];
         let mut mask = vec![0u8; w * h];
         let (mut x0, mut y0, mut x1, mut y1, mut area) = (usize::MAX, usize::MAX, 0, 0, 0i64);
@@ -474,6 +476,12 @@ fn instances(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
                 x1 = x1.max(x + 1);
                 y1 = y1.max(y + 1);
                 area += 1;
+            }
+        }
+        if area == 0 {
+            empty += 1;
+            if drop_empty {
+                continue;
             }
         }
         // Bounds of the mask's cells in the frame (through the reference).
@@ -529,7 +537,10 @@ fn instances(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         items.push(Value::structure(
             INSTANCE,
             vec![
-                (FieldId::from_static("index"), Value::Int(index as i64)),
+                (
+                    FieldId::from_static("index"),
+                    Value::Int(items.len() as i64),
+                ),
                 (FieldId::from_static("class_id"), Value::Int(class as i64)),
                 (
                     FieldId::from_static("label"),
@@ -546,6 +557,7 @@ fn instances(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         ));
     }
     ctx.set_output("count", Value::Int(items.len() as i64))?;
+    ctx.set_output("empty", Value::Int(empty))?;
     ctx.set_output("instances", list(INSTANCE, items)?)
 }
 
@@ -895,6 +907,16 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             )
             .with_default(Literal::Float(0.0)),
         )
+        .with_input(
+            input(
+                "drop_empty",
+                "Drop Empty",
+                core_types::BOOL.into(),
+                "Leave out instances whose mask has no cell: they are nowhere. `empty` says how \
+                 many there were.",
+            )
+            .with_default(Literal::Bool(false)),
+        )
         .with_input(reference())
         .with_output(output(
             "instances",
@@ -907,6 +929,12 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             "Count",
             core_types::INT.into(),
             "How many.",
+        ))
+        .with_output(output(
+            "empty",
+            "Without Cells",
+            core_types::INT.into(),
+            "How many had a mask without any cell, dropped or not.",
         )),
         stateless(instances),
     );

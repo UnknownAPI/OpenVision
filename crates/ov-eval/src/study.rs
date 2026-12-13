@@ -24,11 +24,11 @@ use ov_core::data::{
     Annotation, AnnotationSchema, ClassRole, DataError, ResourceLink, ReviewState, Sample,
     SampleId, Shapes, Source,
 };
-use ov_core::{Image, NodeErrorKind, Registry, SDK_VERSION, Value};
+use ov_core::{DEFAULT_IMAGE_FRAME, Image, NodeErrorKind, Registry, SDK_VERSION, Value};
 use ov_data::{
-    Author, ConversionProblem, Dataset, NewAnnotation, OutputRule, PreparedWorkflow, Purpose,
-    Result, RunHost, SampleRun, Snapshot, Target, ValueRule, Variation, Watch, WorkflowSource,
-    coco_results, digest, error, now, parallel, pretty, read, read_json, replace,
+    Author, ConversionProblem, Dataset, NewAnnotation, Numbered, OutputRule, PreparedWorkflow,
+    Purpose, Result, RunHost, SampleRun, Snapshot, Target, ValueRule, Variation, Watch,
+    WorkflowSource, coco_results, digest, error, now, parallel, pretty, read, read_json, replace,
 };
 use ov_engine::RunStatus;
 use ov_metrics::curves::BinnedScores;
@@ -214,7 +214,7 @@ impl Study {
         }
         let mut warnings = used.warnings;
         warnings.extend(prepared.warnings);
-        let (id, folder) = reserve(&dataset.root().join(STUDIES))?;
+        let (id, folder) = NUMBERS.take(&dataset.root().join(STUDIES))?;
         let study = Self {
             record: StudyRecord {
                 format: FORMAT.into(),
@@ -273,7 +273,7 @@ impl Study {
     /// read with the reason.
     pub fn list(dataset: &Dataset) -> Result<(Vec<StudyRecord>, Vec<BrokenStudy>)> {
         let (mut found, mut broken) = (Vec::new(), Vec::new());
-        for id in ids(&dataset.root().join(STUDIES)) {
+        for id in NUMBERS.ids(&dataset.root().join(STUDIES)) {
             match Self::open(dataset, &id) {
                 Ok(s) => found.push(s.record),
                 Err(e) => broken.push((id, e)),
@@ -647,38 +647,10 @@ fn membership(samples: &[SampleId]) -> String {
     digest(text.as_bytes())
 }
 
-fn ids(folder: &Path) -> Vec<String> {
-    let mut all: Vec<(u64, String)> = std::fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .filter_map(|e| {
-            let name = e.ok()?.file_name().into_string().ok()?;
-            Some((name.strip_prefix('e')?.parse().ok()?, name))
-        })
-        .collect();
-    all.sort();
-    all.into_iter().map(|(_, name)| name).collect()
-}
-
-/// Takes the next free number, also when another program does the same.
-fn reserve(folder: &Path) -> Result<(String, PathBuf)> {
-    let io = |e: std::io::Error| DataError::new("io", format!("cannot create the study: {e}"));
-    std::fs::create_dir_all(folder).map_err(io)?;
-    let mut number = ids(folder)
-        .last()
-        .and_then(|n| n[1..].parse::<u64>().ok())
-        .unwrap_or(0);
-    loop {
-        number += 1;
-        let id = format!("e{number:04}");
-        let place = folder.join(&id);
-        match std::fs::create_dir(&place) {
-            Ok(()) => return Ok((id, place)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(io(e)),
-        }
-    }
-}
+const NUMBERS: Numbered = Numbered {
+    letter: 'e',
+    extension: "",
+};
 
 /// A path as seen from a folder, with `/`; absolute when there is no way.
 fn relative(path: &Path, folder: &Path) -> String {
@@ -1212,17 +1184,50 @@ impl Runner<'_> {
             );
         };
         let (w, h) = self.judge.size(sample, variation);
-        if (scores.width(), scores.height()) != (w, h) {
+        let spatial = scores.spatial();
+        if &*spatial.frame != DEFAULT_IMAGE_FRAME {
+            return error(
+                "wrong-coordinate-frame",
+                format!(
+                    "the image of scores is in frame `{}`, not in that of the inspected image",
+                    spatial.frame
+                ),
+            );
+        }
+        let map = spatial.to_frame;
+        let in_place = map.is_translation() && map.tx == 0.0 && map.ty == 0.0;
+        if in_place && (scores.width(), scores.height()) != (w, h) {
             return error(
                 "raster-mismatch",
                 format!(
-                    "the image of scores has {} × {} pixels, the inspected image {w} × {h}; \
-                     resize the scores in the workflow",
+                    "the image of scores has {} × {} pixels and does not say where they lie in \
+                     the inspected image of {w} × {h}",
                     scores.width(),
                     scores.height()
                 ),
             );
         }
+        let Some(back) = map.inverse() else {
+            return error("raster-mismatch", "the image of scores has no extent");
+        };
+        // A model sees the image at a size of its own. A pixel has the score
+        // of the one it lies in, and the lowest where the model saw nothing:
+        // a defect there was missed.
+        let score_at = |x: u32, y: u32| {
+            if in_place {
+                return scores.scalar_at(x, y);
+            }
+            let (u, v) = back.apply(f64::from(x) + 0.5, f64::from(y) + 0.5);
+            let inside = u >= 0.0
+                && v >= 0.0
+                && u < f64::from(scores.width())
+                && v < f64::from(scores.height());
+            if inside {
+                scores.scalar_at(u as u32, v as u32)
+            } else {
+                Some(rule.lower)
+            }
+        };
         let visible = self.level.recipe.minimum_visible();
         let (truth, _) = self.judge.truth(sample, variation, visible)?;
         let (defects, ignored) = self.judge.defects(&truth, (w, h))?;
@@ -1237,7 +1242,7 @@ impl Runner<'_> {
                 if mark == 2 {
                     continue;
                 }
-                let Some(score) = scores.scalar_at(x, y) else {
+                let Some(score) = score_at(x, y) else {
                     return error("wrong-output-type", "an image of scores has one channel");
                 };
                 out.add(score, mark == 1)

@@ -1227,3 +1227,11 @@ measures records, **not a collection of real pictures**.
   measured separately.
 - The time the desktop needs to paint was not measured: the built application
   runs in CI only.
+
+## Milestone 8.5: training and trained models
+
+Times, sizes and memory of training, export and inspection on the processor, for
+four architectures and five whole inspections of the same board:
+[examples/model-training](../examples/model-training/README.md#how-long-it-takes);
+the numbers as measured are in `results/benchmark.json` there. No graphics card
+was measured.

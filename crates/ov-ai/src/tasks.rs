@@ -37,7 +37,7 @@ fn activate(ctx: &ExecContext<'_>, v: Vec<f64>) -> Result<(Vec<f64>, String), No
     })
 }
 
-fn strings(ctx: &ExecContext<'_>, port: &str) -> Result<Vec<String>, NodeError> {
+pub(crate) fn strings(ctx: &ExecContext<'_>, port: &str) -> Result<Vec<String>, NodeError> {
     match ctx.input_value(port)? {
         Value::List(l) => Ok(l
             .items()
@@ -805,5 +805,6 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             )),
         stateless(detect),
     );
+    crate::rotated::register(r)?;
     Ok(())
 }

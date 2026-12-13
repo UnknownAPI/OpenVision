@@ -884,3 +884,73 @@ fn an_answer_is_kept_for_the_same_inputs_only() {
     assert_eq!(ask(a, 2), (false, vec![4.0, 8.0, 12.0]));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn constant_inputs_travel_with_the_model_and_reach_it() {
+    let source = folder("constants");
+    let h = Harness::new(source.clone());
+    let artifact = h
+        .model("affine.exmodel.json")
+        .downcast_ref::<ov_ai::ModelValue>()
+        .unwrap()
+        .artifact
+        .clone();
+    let describe = |input: &str, value: Tensor| {
+        ov_ai::resource::describe_artifact(
+            artifact.clone(),
+            &h.backends,
+            ov_ai::resource::Description {
+                id: "example.affine".into(),
+                version: "1".into(),
+                task: "custom".into(),
+                preprocessing: ov_core::serde_json::json!({}),
+                postprocessing: ov_core::serde_json::json!({}),
+                constants: BTreeMap::from([(input.to_string(), value)]),
+                ..Default::default()
+            },
+        )
+    };
+    let scale = floats(&[3], vec![1.0, 10.0, 100.0]);
+    let model = Value::custom(describe("scale", scale.clone()).unwrap());
+    let store = source.join("models");
+    assert_eq!(
+        save(&model, &store, "affine-1"),
+        [
+            "affine-1.ovmodel.json",
+            "affine-1.exmodel.json",
+            "bias.npy",
+            "affine-1.scale.npy"
+        ]
+    );
+    let open = || {
+        h.run(
+            "ai.model.open",
+            &[("path", Value::from("models/affine-1.ovmodel.json"))],
+        )
+    };
+    let opened = open().unwrap()["model"].clone();
+    let x = floats(&[2, 3], vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    let only = Value::custom(TensorMap(BTreeMap::from([("x".into(), x.clone())])));
+    let total = |inputs: Value| {
+        let out = h
+            .run("ai.infer", &[("model", opened.clone()), ("inputs", inputs)])
+            .unwrap();
+        tensor_of(&out["outputs"], "total")
+    };
+    assert_eq!(total(only), [322.5, 655.5]);
+    // A tensor of the workflow goes before the model's own.
+    let ones = floats(&[3], vec![1.0; 3]);
+    assert_eq!(total(inputs(x, ones)), [7.5, 16.5]);
+    // Verified like every file of a resource.
+    let file = store.join("affine-1.scale.npy");
+    let mut bytes = std::fs::read(&file).unwrap();
+    *bytes.last_mut().unwrap() ^= 1;
+    std::fs::write(&file, bytes).unwrap();
+    let err = open().unwrap_err();
+    assert_eq!(err.code.as_deref(), Some("checksum-mismatch"));
+    // Not an unknown input, not another shape.
+    let err = describe("gain", scale).err().unwrap();
+    assert_eq!(err.code, "invalid-constant-input");
+    let err = describe("scale", floats(&[2], vec![1.0; 2])).err().unwrap();
+    assert_eq!(err.code, "input-mismatch");
+}

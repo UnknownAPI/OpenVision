@@ -1,0 +1,111 @@
+{
+  "category": "pcb1",
+  "labels": "weak: proposed by a classical workflow, reviewed by nobody",
+  "data": {
+    "pictures": 160,
+    "proposals": {
+      "checksum": "sha256:7ec8b50d8dfa041ca849914def730e226dc883dc61e67a83c622281b57e9da0f",
+      "classes": {
+        "crystal": 310,
+        "pin": 1240,
+        "transducer": 620
+      },
+      "folder": "prepared/97324cb3f3a22d1d",
+      "reused": false,
+      "training": 320,
+      "validation": 0,
+      "warnings": [
+        "there is no validation part",
+        "5 training samples are examples without anything to find",
+        "1085 labels were accepted by nobody and count as weak labels"
+      ]
+    },
+    "held_back": {
+      "good": 50,
+      "defective": 100
+    }
+  },
+  "picture": [
+    512,
+    384
+  ],
+  "training_seconds": 2709.8975,
+  "bytes": 3009045,
+  "largest_difference": {
+    "boxes": {
+      "allowed": 0.5279,
+      "largest": 0.0001,
+      "scale": 507.8659
+    },
+    "classes": {
+      "allowed": 0.022,
+      "largest": 0,
+      "scale": 2
+    },
+    "scores": {
+      "allowed": 0.021,
+      "largest": 0,
+      "scale": 0.985
+    }
+  },
+  "agreement_with_the_classical_workflow": {
+    "boards": 47,
+    "expected": 329,
+    "found": 317,
+    "other": 0,
+    "distance": {
+      "median": 3.304,
+      "p95": 8.6943,
+      "largest": 14.8221
+    }
+  },
+  "against_visa": {
+    "missing_components": {
+      "not_reported": 8,
+      "reported_anyway": 1
+    },
+    "other_components_of_defective_boards": {
+      "found": 421,
+      "not_found": 82
+    },
+    "partly_marked_left_out": 90,
+    "boards_not_located": 17,
+    "reported_though_missing": [
+      {
+        "board": "pcb1/anomaly/059",
+        "component": "transducer",
+        "score": 0.5987
+      }
+    ]
+  },
+  "calipers": {
+    "boards": 50,
+    "failed": 0,
+    "measured": {
+      "by_detection": 47,
+      "by_pattern": 46,
+      "by_both": 44
+    },
+    "spacing_px": {
+      "by_detection": {
+        "mean": 560.4888,
+        "deviation": 4.7255
+      },
+      "by_pattern": {
+        "mean": 560.2055,
+        "deviation": 5.2427
+      }
+    },
+    "difference_px": {
+      "median": 1.0978,
+      "largest": 14.8551
+    }
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

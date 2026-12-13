@@ -21,4 +21,12 @@ independent: number, partitions: Record<string, number>,
 /**
  * Annotations of every class, after the mapping.
  */
-classes: Record<string, number>, };
+classes: Record<string, number>, 
+/**
+ * How many of these annotations nobody accepted (weak labels).
+ */
+weak: number, 
+/**
+ * SHA-256 over the ids of the samples in their order.
+ */
+membership: string, };

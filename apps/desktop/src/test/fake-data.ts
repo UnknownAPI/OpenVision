@@ -3,20 +3,26 @@
 // `crates/ov-cli/tests/frontend_fixtures.rs`). It changes nothing: a test
 // that needs another answer sets it.
 import type { Answers } from '$lib/bindings/data/Answers';
+import type { Answers as TrainAnswers } from '$lib/bindings/training/Answers';
 import type { DatasetEntry } from '$lib/bindings/data/DatasetEntry';
 import type { Drawing } from '$lib/bindings/data/Drawing';
 import type { DrawRequest } from '$lib/bindings/data/DrawRequest';
 import type { ImageInfo } from '$lib/bindings/ImageInfo';
-import type { Ask, DataApi, Op, ShownSample } from '$lib/backend/data';
+import type { Ask, DataApi, Op, ShownSample, TrainAsk, TrainOp } from '$lib/backend/data';
 import type { Preview, Region, RegionRequest } from '$lib/backend/preview';
 import answersJson from './fixtures/data-answers.json';
+import trainingJson from './fixtures/training-answers.json';
 
 type Known = Partial<Answers> & { result_drawing?: Drawing };
+/** The same of the training service, for a dataset of its own. */
+type KnownTraining = Partial<TrainAnswers> & Pick<Answers, 'overview'>;
+export const trainAnswers = (): KnownTraining => structuredClone(trainingJson) as unknown as KnownTraining;
 export const dataAnswers = (): Known => structuredClone(answersJson) as unknown as Known;
 
 export class FakeData implements DataApi {
   calls: [op: string, request: unknown, version: string | null][] = [];
   answers = dataAnswers();
+  training = trainAnswers();
   /** When set, the operation is refused with this once. */
   failures = new Map<string, unknown>();
   picked: string | null = 'C:/sets/pictures';
@@ -50,6 +56,23 @@ export class FakeData implements DataApi {
     const answer = this.answers[op === 'create' ? 'overview' : op];
     if (answer === undefined) throw { kind: 'not-in-the-fixtures', message: op };
     return structuredClone(answer) as Answers[O];
+  }
+  /** What makes something answers with what was made in the fixtures. */
+  async train<O extends TrainOp>(_path: string, request: TrainAsk<O>): Promise<TrainAnswers[O]> {
+    await Promise.resolve();
+    this.calls.push([request.op, request, null]);
+    await this.held.get(request.op);
+    const refused = this.failures.get(request.op);
+    if (refused !== undefined) {
+      this.failures.delete(request.op);
+      throw refused;
+    }
+    const likes: Partial<Record<TrainOp, TrainOp>> = { duplicate: 'create', repeat: 'create', export: 'model', variant: 'model', verify: 'model', approve: 'model', retire: 'model', queue: 'select', decide: 'select', propose: 'select', read_configuration: 'configuration' };
+    const silent: TrainOp[] = ['start', 'cancel', 'delete_experiment', 'delete_model', 'delete_selection', 'delete_checkpoint', 'evaluate', 'transfer', 'report', 'sweep'];
+    const op: TrainOp = request.op;
+    const answer = this.training[op] ?? this.training[likes[op] ?? op];
+    if (answer === undefined && !silent.includes(op)) throw { kind: 'not-in-the-fixtures', message: op };
+    return structuredClone(answer ?? {}) as TrainAnswers[O];
   }
   progress = () => Promise.resolve<[number, number] | null>([1, 2]);
   cancel = (task: number) => {

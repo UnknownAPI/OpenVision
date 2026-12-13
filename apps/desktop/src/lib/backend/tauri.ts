@@ -114,6 +114,7 @@ const studio: StudioApi = {
 const data: DataApi = {
   author: () => call<string>('data_author'),
   ask: (path, version, request, by, task = null) => call('data_ask', { path, version, request, by, task }),
+  train: (path, request, by, task = null) => call('train_ask', { path, request, by, task }),
   progress: (task) => call<[number, number] | null>('data_progress', { task }),
   cancel: (task) => call<void>('data_cancel', { task }),
   find: (folder) => call('data_find', { folder }),
