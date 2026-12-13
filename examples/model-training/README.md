@@ -1,0 +1,177 @@
+# Training on real pictures
+
+Scripts that prepare data, train, export, evaluate and choose with `ov train`,
+as a person or a program would. Guide: [docs/training.md](../../docs/training.md).
+
+| Script | Demonstration | Pictures |
+| --- | --- | --- |
+| `classification.mjs` | A: good and defective parts | VisA candle, pcb1 |
+| `components.mjs` | B: components of a board the general detector does not know | pcb1 |
+| `segmentation.mjs` | C: where the defect is, and its area by the classical tools | pcb1, candle |
+| `instances.mjs` | D: every defect by itself | pcb1 |
+| `anomaly.mjs` | E: what is normal, learned from 100 good parts in four ways | pcb1 and others |
+| `text.mjs` | F: a reader adapted to printed codes | drawn codes, markings of pcb1 |
+| `active.mjs` | G: which 40 pictures are worth a label | candle |
+| `hybrid.mjs`, `orientation.mjs` | H: classical, trained, and both together | pcb1 |
+| `benchmark.mjs` | How long the steps take | those of A, B, C, E |
+
+## Running
+
+The pictures are those of the showcase: fetch them and make its resources as
+[its README](../real-world-showcase/README.md#reproducing) says. Known networks
+are fetched by `fixtures/pretrained/fetch.mjs`, which names source, size and
+licence. Then, from the repository root:
+
+```sh
+. native/opencv/env.sh && . native/onnxruntime/env.sh
+cargo build --release -p ov-cli --features opencv,onnx
+target/release/ov train setup openvision.torch --yes      # says first what it fetches
+node examples/model-training/classification.mjs candle    # OV=<path of ov> if it is elsewhere
+```
+
+`KEEP=1` uses what is trained already. Datasets, experiments and models go to
+`cache/`, which Git ignores; `results/` holds what the scripts found.
+
+## How to read the numbers
+
+- Everything ran on one laptop processor (Intel Core Ultra 7 356H). **No
+  graphics card took part**, and several trainings ran side by side: times say
+  how long it took then, not how fast it is.
+- The test pictures are the 50 good and 50 defective ones the showcase held
+  out. They are locked: no worker got them, and no threshold was chosen with
+  them. They have been looked at in earlier milestones, so the differences
+  between our own approaches are fairer than any single number.
+- 100 pictures are few: one more mistake is 2 points of a rate.
+- The pictures are VisA's (CC BY 4.0). They show what this data shows; no
+  production line was inspected, and nothing was measured in millimetres.
+
+## A. Good or defective
+
+40 defective and 240 good candles to learn from, 70 to validate with.
+
+| Network | Right, mean of both classes | Defective accepted | Good rejected | Training | File |
+| --- | --- | --- | --- | --- | --- |
+| Small residual network, random weights | 0.96 | 2 of 50 | 2 of 50 | 2 min | 1.2 MB |
+| The same, pictures varied | 0.73 | 5 of 50 | 22 of 50 | 13 min | 1.2 MB |
+| From SqueezeNet (ImageNet) | 0.84 | 15 of 50 | 1 of 50 | 5 min | 2.9 MB |
+| The first one as INT8 | 0.94 | 6 of 50 | 0 of 50 | | 0.34 MB |
+
+The same studies with changed pictures (share of both classes recognised; 0.5 is
+guessing):
+
+| Condition | Random weights | Pictures varied | From SqueezeNet |
+| --- | --- | --- | --- |
+| as taken | 0.96 | 0.73 | 0.84 |
+| turned by 10° | 0.85 | 0.73 | 0.50 |
+| turned by 180° | 0.50 | 0.72 | 0.43 |
+| moved by 60 px | 0.81 | 0.66 | 0.50 |
+| smaller, 0.8 | 0.74 | 0.68 | 0.50 |
+| noise | 0.67 | 0.74 | 0.84 |
+| blurred | 0.88 | 0.73 | 0.85 |
+| darker | 0.50 | 0.53 | 0.82 |
+| brighter | 0.50 | 0.74 | 0.80 |
+| less contrast | 0.50 | 0.59 | 0.84 |
+| 5 % covered | 0.85 | 0.76 | 0.84 |
+
+The best network on the pictures as taken is worthless under another lamp.
+Varied pictures make it steady and worse. None of the three is fit for a line
+whose light changes; the table says so before anybody finds out there.
+
+## B. Components of a board
+
+Nobody has drawn boxes of VisA's components. A classical workflow proposed
+2170 on 160 good boards, **reviewed by nobody**; the detector learned from them
+as weak labels.
+
+- **Agreement** with that workflow on good boards it never saw: 317 of 329
+  components, median distance 3.3 px. This compares two methods; it is no
+  accuracy.
+- **Ground truth**: VisA's people marked 9 components as missing. 8 were not
+  reported, 1 was reported all the same. Of the other components on defective
+  boards 421 were found and 82 were not. On 17 boards the classical workflow
+  found no board to compare with.
+- **As a fixture** for calipers on the rims of the two transducers: 47 of 50
+  boards measured from the detector's positions, 46 from the pattern. The
+  spacing is 560.5 ± 4.7 px against 560.2 ± 5.2 px, median difference of a
+  board 1.1 px.
+
+A detector that does not find every component that is there cannot say that one
+is missing without being wrong often.
+
+## C. Where the defect is
+
+40 defective pictures with VisA's masks and 40 good ones to learn from.
+
+| | pcb1 | candle |
+| --- | --- | --- |
+| Overlap with the drawn areas (Dice) | 0.81 | 0.48 |
+| Defects seen | 78 % | 60 % |
+| False areas per picture | 0.01 | 0.04 |
+| Training | 30 min | 55 min |
+
+The classical contour tools measured the areas (`measured` in the results). The
+median area found is 1.9 times the drawn one on pcb1 and 2.7 times on candle:
+the areas say where to look, not how large a defect is. Nothing was found on 7
+and 13 of the 50 defective pictures.
+
+## D. Every defect by itself
+
+89 defects of two kinds to learn from are too few. With the score limit chosen
+on the validation pictures the model finds **12 %** of the test defects, 83 % of
+what it reports is right. That the task itself works is tested with drawn parts
+in `crates/ov-cli/tests/training.rs` (average precision of at least 0.9 at half
+overlap); on this data segmentation (C) is the better choice.
+
+## E and H. What is normal, and the whole inspection
+
+100 good boards to learn from; the limit is the highest score of 10 good
+validation pictures. Decisions at that limit, on all 100 test pictures:
+
+| pcb1 | AUROC | Defective accepted | Good rejected | Without a decision |
+| --- | --- | --- | --- | --- |
+| Classical rules (showcase) | — | 28 of 50 | 2 of 50 | 15 |
+| Fixed statistics of features (showcase) | 0.85 | 1 of 50 | 24 of 50 | 7 |
+| Board aligned, then fixed statistics (showcase) | 0.91 | 1 of 50 | 7 of 50 | 19 |
+| PatchCore, trained here | 0.92 | 13 of 50 | 2 of 50 | 0 |
+| PaDiM | 0.86 | 12 of 50 | 9 of 50 | 0 |
+| Student and teacher | 0.88 | 19 of 50 | 6 of 50 | 0 |
+| Reconstruction | 0.79 | 23 of 50 | 7 of 50 | 0 |
+| **Board aligned, then PaDiM** | **0.99** | **1 of 50** | **4 of 50** | **11** |
+
+The last row is the hybrid: a classical workflow finds the board and turns it
+the right way up, and a model trained on such boards judges it. PaDiM was
+chosen with the validation pictures. 11 boards were not found, 8 of them
+defective; they are invalid runs, never good ones. Its AUROC is that of the 89
+boards that were found. "Without a decision" counts *unknown* and *manual
+review* for the showcase.
+
+Where the defect is (average precision of the pixels, 1 is best): PatchCore
+0.87, student and teacher 0.57, PaDiM 0.37 on the pictures as taken; 0.76 for
+PaDiM and 0.77 for PatchCore on aligned boards.
+
+**Is it the defect?** In pcb1 nearly all defective boards lie upside down
+([what gives the label away](../dataset-validation/README.md#what-gives-the-label-away-b)),
+and light and shadow turn with the board. `orientation.mjs` compares only
+boards that lay upside down, 11 good and 41 defective ones. The aligned PaDiM
+still tells them apart with an AUROC of 0.97, PatchCore with 0.96, so most of it
+is the defect. Good boards that lay upside down do get somewhat higher scores
+(0.70 and 0.61; 0.5 would be none). For the student and teacher it is 0.76, and
+only 0.70 is left for the defect: that model follows the orientation. 11 good
+boards are too few for more than that.
+
+## F. A reader for printed codes
+
+PP-OCRv5 was trained further with 2400 drawn codes in which O and 0 stand in
+every place. Lines read exactly, nothing corrected afterwards:
+
+| | Published | Trained further |
+| --- | --- | --- |
+| Markings of 89 boards | 0.97 (HC-SR04 read as HC-SRO4 three times) | 1.00 |
+| 200 drawn codes it never saw | 0.82 | 0.985 |
+| 60 ordinary lines of print | **0.67** | **0.32** |
+
+It has forgotten: small letters turn into capitals, *e* into 0, full stops into
+commas.
+Use it for codes of this kind only, next to the published one. A reader from
+random weights had learned nothing after the same 8 epochs (0.00). The marking
+is the same text on every board, so 89 boards are one word read 89 times.

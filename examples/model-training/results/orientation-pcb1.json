@@ -1,0 +1,42 @@
+{
+  "question": "does the score follow the orientation instead of the defect? 0.5: not at all",
+  "methods": {
+    "patchcore": {
+      "all": 0.9681,
+      "good_boards": {
+        "upright": 36,
+        "upside_down": 11
+      },
+      "good_upside_down_higher_than_good_upright": 0.6086,
+      "defective_boards_upside_down": 41,
+      "defective_higher_than_good_among_upside_down": 0.9623
+    },
+    "padim": {
+      "all": 0.9889,
+      "good_boards": {
+        "upright": 36,
+        "upside_down": 11
+      },
+      "good_upside_down_higher_than_good_upright": 0.7045,
+      "defective_boards_upside_down": 41,
+      "defective_higher_than_good_among_upside_down": 0.9667
+    },
+    "stfpm": {
+      "all": 0.8278,
+      "good_boards": {
+        "upright": 36,
+        "upside_down": 11
+      },
+      "good_upside_down_higher_than_good_upright": 0.7601,
+      "defective_boards_upside_down": 41,
+      "defective_higher_than_good_among_upside_down": 0.6984
+    }
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}
