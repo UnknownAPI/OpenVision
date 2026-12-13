@@ -306,3 +306,21 @@ gates, advanced acceleration (GPU, NPU, FPGA). Enterprise deployment and traceab
 several people, remote execution, history of deployments, audit. Agents get no access to
 hardware or deployment unless a later permission class explicitly allows
 it.
+
+## 17 — training on a graphics card, owed by M8.5
+
+Deferred with the owner's approval on 2026-12-13 (criterion 77 of
+[M8.5](../m8.5-acceptance-review.md)); earlier if suitable hardware is there. No
+paid computer, account or driver is covered by that approval. To be shown on a
+real device:
+
+- weights really change there, and tensors really lie there;
+- the same training on processor and card, compared number by number;
+- mixed precision where the device has it;
+- memory of the device and throughput;
+- cancelling, writing a checkpoint, going on from it;
+- export, and inference with the exported file here;
+- a training with representative real pictures.
+
+Until then it stays as it is: a strict request without a device is refused and
+never falls back to the processor, and nothing is claimed.

@@ -3,14 +3,14 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-13 (M8 merged; M8.5, model training and active learning, begun).
+Last updated: 2026-12-13 (M8.5 accepted by the owner, merged with PR #10 once its CI has passed; M9 begins).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
 | `main` | Milestones 1–8 and the real-world showcase | `4ac5953`: PR #9 (M8), merged 2026-12-13 with the owner's approval, parents `af8accd` and `c4222c4`; its tree equals the M8 head; CI run 49090192932 on that head passed 14 of 14 jobs. Before: `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m8.5-model-training-active-learning` | Milestone 8.5, in progress | from `main` at `4ac5953`; draft PR; not to be merged without the owner |
+| `claude/m8.5-model-training-active-learning` | Milestone 8.5, accepted 2026-12-13 | from `main` at `4ac5953`; PR #10, merged with the owner's approval after CI on its last commit; deleting the branch needs the owner's approval |
 | `claude/m8-dataset-annotation-validation` | merged work (PR #9) | still on the remote; deleting it needs the owner's approval |
 | `claude/m7-baseline` | merged work (PR #8) | still on the remote; deleting it needs the owner's approval |
 | `claude/m6.5-deep-learning-inference`, `claude/real-world-industrial-showcase` | merged work (PR #6, PR #7) | still on the remote; deleting them needs the owner's approval |
@@ -158,24 +158,22 @@ Last updated: 2026-12-13 (M8 merged; M8.5, model training and active learning, b
 
 ## Next task
 
-**Milestone 8.5** (training, fine-tuning, active learning) on
-`claude/m8.5-model-training-active-learning`:
-[specification](specifications/m8.5-model-training-active-learning.md) with the
-design direction and the order of work,
-[acceptance review](m8.5-acceptance-review.md) with the state of every
-criterion. M8 is finished ([m8-acceptance-review.md](m8-acceptance-review.md):
-120 of 120).
+**Milestone 9** (performance, execution, optimisation), from `main` after the
+merge of M8.5, on `claude/m9-performance-engineering-optimization`, with a draft
+PR. The owner allowed beginning it on 2026-12-13, not merging it, and not M9.25.
 
-Waiting for the owner:
+**Milestone 8.5** is accepted: 119 of 120 criteria, and training on a graphics
+card deferred to
+[M17 at the latest](specifications/later-milestones.md#17--training-on-a-graphics-card-owed-by-m85)
+([acceptance review](m8.5-acceptance-review.md)). What its numbers on the locked
+pictures are worth:
+[README](../examples/model-training/README.md#what-the-locked-pictures-were-used-for).
 
-- nothing. Standing limits for M8.5: no merge of its PR, no M9, no paid or
-  remote compute, no model weights beyond the two MobileSAM files without
-  asking, no local automation of the desktop application.
+Waiting for the owner: nothing. Standing limits: no paid or remote compute, no
+model weights beyond the two MobileSAM files without asking, no local automation
+of the desktop application.
 
-What comes after (texts of the owner of 2026-12-13, nothing of it begun): M9
-needs its full specification first and takes in the foundations listed in
-[later-milestones.md](specifications/later-milestones.md#9--advanced-benchmarking-robustness-and-parameter-optimisation);
-M9.25 has two, the [UI/UX specification](specifications/m9.25-ui-ux-product-experience.md)
+M9.25 has two texts, the [UI/UX specification](specifications/m9.25-ui-ux-product-experience.md)
 and its [supplement](specifications/m9.25-integrated-engineering-experience.md).
 Rules for the interface that hold already: [ux/README.md](ux/README.md).
 

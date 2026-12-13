@@ -41,6 +41,8 @@ node examples/model-training/classification.mjs candle    # OV=<path of ov> if i
   out. They are locked: no worker got them, and no threshold was chosen with
   them. They have been looked at in earlier milestones, so the differences
   between our own approaches are fairer than any single number.
+  [What the locked pictures were used for](#what-the-locked-pictures-were-used-for)
+  says where that went further than it should have.
 - 100 pictures are few: one more mistake is 2 points of a rate.
 - The pictures are VisA's (CC BY 4.0). They show what this data shows; no
   production line was inspected, and nothing was measured in millimetres.
@@ -72,6 +74,19 @@ guessing):
 | brighter | 0.50 | 0.74 | 0.80 |
 | less contrast | 0.50 | 0.59 | 0.84 |
 | 5 % covered | 0.85 | 0.76 | 0.84 |
+
+**INT8.** ONNX Runtime 1.32 static quantisation in QDQ form; ranges from 100
+training pictures (named in the results), none of another part. Convolutions and
+matrix products only. Weights are signed integers of **7 bits** (−64 to 64), one
+scale per channel; activations unsigned, 8 bits, one scale per tensor. On 8 pictures
+to validate with, the scores differ by at most 0.13 where the largest is 2.8.
+Verified here on the processor named above, and with drawn pictures in CI on x86
+(Windows, Linux) and arm64 (macOS); other processors are not covered by that. **It
+is not faster here**: the model alone takes 1.0 to 1.2 ms as FP32 and 1.2 ms as
+INT8 (three times 100 runs). What it saves is space. The first INT8 file had
+weights of 8 bits and accepted 6 defective candles and rejected none. It no
+longer exists: the script deleted it when it made the new one. Its numbers are in
+the history of this repository (`3c1c609`).
 
 The best network on the pictures as taken is worthless under another lamp.
 Varied pictures make it steady and worse. None of the three is fit for a line
@@ -153,7 +168,28 @@ the right way up, and a model trained on such boards judges it. PaDiM was
 chosen with the validation pictures. 11 boards were not found, 8 of them
 defective; they are invalid runs, never good ones. Its AUROC is that of the 89
 boards that were found. "Without a decision" counts *unknown* and *manual
-review* for the showcase.
+review* for the showcase, and invalid runs for the hybrid.
+
+Everything the hybrid did with the 100 pictures:
+
+| | Accepted | Rejected | Invalid: board not found | Unknown | Manual review |
+| --- | --- | --- | --- | --- | --- |
+| 50 good | 43 | 4 | 3 | 0 | 0 |
+| 50 defective | 1 | 41 | 8 | 0 | 0 |
+
+| | |
+| --- | --- |
+| Decided | 89 of 100 |
+| Right, of those it decided | 84 of 89 (94.4 %) |
+| **Right, of all** | **84 of 100** |
+| Defective accepted | 1 of 50 (2 %); of those decided 1 of 42 (2.4 %) |
+| Good rejected | 4 of 50 (8 %); of those decided 4 of 47 (8.5 %) |
+| Defects found, of all | 41 of 50 (82 %) |
+| Invalid runs | 11 of 100 |
+
+"1 defective accepted" holds only if somebody looks at the 11 boards it did not
+find. Eight of them are defective, so a board that is not found is a warning of
+its own.
 
 Where the defect is (average precision of the pixels, 1 is best): PatchCore
 0.87, student and teacher 0.57, PaDiM 0.37 on the pictures as taken; 0.76 for
@@ -225,6 +261,33 @@ pointing the same way happen by chance in one of 16 cases, three strategies were
 compared, and it is one product with one network. With 48 labels random was
 better than it once. **The reviewer was simulated**: VisA's label was given for
 every chosen picture. Nothing here says how much time a person saves.
+
+## What the locked pictures were used for
+
+No worker ever got a locked picture, no limit and no range was computed with
+one, and where a script chooses between models it does so with the validation
+pictures (hybrid, instances). But people and programs saw results on them while
+the work went on, and that had consequences. The numbers on these 100 pictures
+are therefore **evidence of development, not an independent test**:
+
+- **Classical rules and the alignment of the board** come from the showcase, whose
+  results on the same pictures were known. The hybrid is built on them.
+- **Classification of candles.** A third training, from SqueezeNet with varied
+  pictures, reached 0.50 on the locked pictures, which is guessing. It was
+  replaced by *random weights, varied pictures* after that was seen; its numbers
+  are in the history (`b6b08af`), not in the results. Which model became INT8 was changed at the same time,
+  from that one to the best one (the best with the validation pictures, too).
+- **Instances.** The second training (one kind, more epochs) was made because the
+  first was poor on the locked pictures. The validation pictures chose between
+  them, and chose the first.
+- **Active learning.** The four strategies are compared on the locked pictures. To
+  call one the best is a choice made with them.
+- **INT8 with 7 bits** was decided by a wrong answer in CI on drawn pictures, not
+  by these results. They were seen before and after.
+
+The same training settings were kept for all products and methods of
+[E](#e-and-h-what-is-normal-and-the-whole-inspection); nothing was tuned per
+product. An independent number needs pictures nobody has looked at.
 
 ## How long it takes
 

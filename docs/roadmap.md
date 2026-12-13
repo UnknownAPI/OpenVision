@@ -900,7 +900,7 @@ only.
 
 ## Milestone 8.5 — Model Training, Fine-Tuning and Active Learning
 
-From `main` at `4ac5953`, begun 2026-12-13, waiting for the owner's review.
+From `main` at `4ac5953`, accepted by the owner on 2026-12-13 (PR #10).
 Specification:
 [specifications/m8.5-model-training-active-learning.md](specifications/m8.5-model-training-active-learning.md).
 The status of each of the 120 criteria, with evidence and limits, is in
@@ -913,13 +913,12 @@ The status of each of the 120 criteria, with evidence and limits, is in
 | Service | `ov-train`: experiments, checkpoints, ONNX export proven with OpenVision's own runtime, FP16 and INT8, approval, proposals, choice of samples, transfer to another computer; the same for CLI, MCP and the *Train* tab |
 | Real pictures | [examples/model-training](../examples/model-training/README.md): trained on licensed pictures, compared with classical and hybrid inspections |
 
-Not done, for the owner to decide:
+Accepted by the owner on 2026-12-13: 119 criteria done, one deferred. Not done:
 
-- **Training on a graphics card was never run.** The path exists and a strict
-  request is refused without a device, but there is no CUDA device here.
-  Proposed: verify it in milestone 17, or earlier on a computer that has one.
-- **The showcase session was asked for an independent check and has not
-  answered.** The reviews there are were made by this session and its helpers.
+- **Training on a graphics card was never run.** Deferred with the owner's
+  approval (2026-12-13) to milestone 17 at the latest.
+- **No independent check took place.** The showcase session was asked and has not
+  answered. The reviews there are were made by this session and its helpers.
 - The physical validation deferred from M7 stays due no later than M12.
 
 ## Later milestones
