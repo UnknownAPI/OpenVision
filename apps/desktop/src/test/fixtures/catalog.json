@@ -84,7 +84,7 @@
       "id": "example.reference",
       "limitations": [
         "f32 only",
-        "four operations: add, multiply, relu, sum_last"
+        "five operations: add, multiply, relu, sum_last, linear"
       ],
       "name": "Example reference interpreter",
       "quantized_models": false,

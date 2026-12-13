@@ -1,0 +1,3073 @@
+{
+ "architectures": [
+  {
+   "id": "openvision.torch.classifier",
+   "version": "1",
+   "title": "Residual classifier",
+   "description": "A small residual network with random weights, or the layers of a known model with a new last layer. One vector of the whole picture decides.",
+   "tasks": [
+    "classification",
+    "multi_label"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "Channels of the first map; every further map has twice as many. Only for random weights.",
+     "default": 16,
+     "minimum": 4,
+     "maximum": 128
+    },
+    {
+     "id": "blocks",
+     "name": "Blocks",
+     "kind": "integer",
+     "description": "Residual blocks per map. Only for random weights.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 4
+    },
+    {
+     "id": "dropout",
+     "name": "Dropout",
+     "kind": "number",
+     "description": "",
+     "default": 0.1,
+     "minimum": 0,
+     "maximum": 0.9
+    },
+    {
+     "id": "smoothing",
+     "name": "Label smoothing",
+     "kind": "number",
+     "description": "Only for one class of several.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "balance",
+     "name": "Balance classes",
+     "kind": "boolean",
+     "default": true,
+     "description": "Rare classes count as much as frequent ones."
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "balanced_accuracy",
+     "title": "Mean share recognised per class",
+     "better": "higher"
+    },
+    {
+     "id": "accuracy",
+     "title": "Share recognised",
+     "better": "higher"
+    },
+    {
+     "id": "f1",
+     "title": "Mean F1 per class (several classes)",
+     "better": "higher"
+    },
+    {
+     "id": "all_right",
+     "title": "Pictures with every class right (several classes)",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "squeezenet1.0-12",
+     "title": "SqueezeNet 1.0, ImageNet",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/squeezenet1.0-12",
+     "normalization": {
+      "channels": "bgr",
+      "scale": 1,
+      "mean": [
+       104,
+       117,
+       123
+      ],
+      "std": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "quick",
+     "title": "Quick try",
+     "parameters": {
+      "epochs": 10,
+      "width": 8
+     }
+    },
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {}
+    },
+    {
+     "id": "fine_tune",
+     "title": "New last layer, then little changes",
+     "initialization": "squeezenet1.0-12",
+     "parameters": {
+      "epochs": 15,
+      "learning_rate": 0.001,
+      "encoder_rate": 0.1
+     }
+    },
+    {
+     "id": "head_only",
+     "title": "Only a new last layer",
+     "initialization": "squeezenet1.0-12",
+     "parameters": {
+      "epochs": 15,
+      "learning_rate": 0.005,
+      "freeze": "encoder"
+     }
+    }
+   ],
+   "needs": [
+    "a class for every picture"
+   ],
+   "size": {
+    "multiple": 1,
+    "width": 224,
+    "height": 224,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": []
+  },
+  {
+   "id": "openvision.torch.embedding",
+   "version": "1",
+   "title": "Vectors by contrast",
+   "description": "Learns vectors in which pictures of one class are near each other (supervised contrastive learning), to find similar parts and to recognise classes added later.",
+   "tasks": [
+    "embedding"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "Channels of the first map; every further map has twice as many. Only for random weights.",
+     "default": 16,
+     "minimum": 4,
+     "maximum": 128
+    },
+    {
+     "id": "blocks",
+     "name": "Blocks",
+     "kind": "integer",
+     "description": "Residual blocks per map. Only for random weights.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 4
+    },
+    {
+     "id": "dimension",
+     "name": "Dimension",
+     "kind": "integer",
+     "description": "",
+     "default": 64,
+     "minimum": 2,
+     "maximum": 1024
+    },
+    {
+     "id": "temperature",
+     "name": "Temperature",
+     "kind": "number",
+     "description": "Smaller: the hardest pairs count more.",
+     "default": 0.1,
+     "minimum": 0.01,
+     "maximum": 1
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "recall_at_1",
+     "title": "Share whose nearest other picture has the same class",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "squeezenet1.0-12",
+     "title": "SqueezeNet 1.0, ImageNet",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/squeezenet1.0-12",
+     "normalization": {
+      "channels": "bgr",
+      "scale": 1,
+      "mean": [
+       104,
+       117,
+       123
+      ],
+      "std": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "batch_size": 32
+     }
+    }
+   ],
+   "needs": [
+    "a class for every picture"
+   ],
+   "size": {
+    "multiple": 1,
+    "width": 128,
+    "height": 128,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "A batch must hold several pictures of one class."
+   ]
+  },
+  {
+   "id": "openvision.torch.detector",
+   "version": "1",
+   "title": "Detector by centres",
+   "description": "Finds things by their centres on a map a quarter of the picture's size, without anchors (the idea of CenterNet).",
+   "tasks": [
+    "detection"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "Channels of the first map; every further map has twice as many. Only for random weights.",
+     "default": 16,
+     "minimum": 4,
+     "maximum": 128
+    },
+    {
+     "id": "blocks",
+     "name": "Blocks",
+     "kind": "integer",
+     "description": "Residual blocks per map. Only for random weights.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 4
+    },
+    {
+     "id": "decoder_width",
+     "name": "Width of the decoder",
+     "kind": "integer",
+     "description": "",
+     "default": 32,
+     "minimum": 8,
+     "maximum": 256
+    },
+    {
+     "id": "most",
+     "name": "Most things",
+     "kind": "integer",
+     "description": "The most things of one picture.",
+     "default": 50,
+     "minimum": 1,
+     "maximum": 1000
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "f1",
+     "title": "Found and right at a score of 0.5; right is a centre within half of the smaller side",
+     "better": "higher"
+    },
+    {
+     "id": "recall",
+     "title": "Share of the things found",
+     "better": "higher"
+    },
+    {
+     "id": "precision",
+     "title": "Share of the finds that are right",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "quick",
+     "title": "Quick try",
+     "parameters": {
+      "epochs": 15,
+      "width": 8,
+      "decoder_width": 16
+     }
+    },
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "epochs": 80
+     }
+    },
+    {
+     "id": "fine_tune",
+     "title": "From ResNet-50",
+     "initialization": "fcn-resnet50-12",
+     "parameters": {
+      "epochs": 25,
+      "encoder_rate": 0.1,
+      "batch_size": 4
+     }
+    }
+   ],
+   "needs": [
+    "boxes or other geometry of every thing"
+   ],
+   "size": {
+    "multiple": 16,
+    "width": 256,
+    "height": 256,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "Two things of one class whose centres are in one cell are one.",
+    "Things much smaller than two cells are hard to find."
+   ]
+  },
+  {
+   "id": "openvision.torch.rotated_detector",
+   "version": "1",
+   "title": "Detector of turned rectangles",
+   "description": "Finds things by their centres on a map a quarter of the picture's size, without anchors (the idea of CenterNet). Gives the direction, too: of an axis, or for poses of a whole turn.",
+   "tasks": [
+    "rotated_detection",
+    "pose"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "Channels of the first map; every further map has twice as many. Only for random weights.",
+     "default": 16,
+     "minimum": 4,
+     "maximum": 128
+    },
+    {
+     "id": "blocks",
+     "name": "Blocks",
+     "kind": "integer",
+     "description": "Residual blocks per map. Only for random weights.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 4
+    },
+    {
+     "id": "decoder_width",
+     "name": "Width of the decoder",
+     "kind": "integer",
+     "description": "",
+     "default": 32,
+     "minimum": 8,
+     "maximum": 256
+    },
+    {
+     "id": "most",
+     "name": "Most things",
+     "kind": "integer",
+     "description": "The most things of one picture.",
+     "default": 50,
+     "minimum": 1,
+     "maximum": 1000
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "f1",
+     "title": "Found and right at a score of 0.5; right is a centre within half of the smaller side",
+     "better": "higher"
+    },
+    {
+     "id": "recall",
+     "title": "Share of the things found",
+     "better": "higher"
+    },
+    {
+     "id": "precision",
+     "title": "Share of the finds that are right",
+     "better": "higher"
+    },
+    {
+     "id": "angle_error",
+     "title": "Mean error of the direction in degrees",
+     "better": "lower"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "quick",
+     "title": "Quick try",
+     "parameters": {
+      "epochs": 15,
+      "width": 8,
+      "decoder_width": 16
+     }
+    },
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "epochs": 80
+     }
+    },
+    {
+     "id": "fine_tune",
+     "title": "From ResNet-50",
+     "initialization": "fcn-resnet50-12",
+     "parameters": {
+      "epochs": 25,
+      "encoder_rate": 0.1,
+      "batch_size": 4
+     }
+    }
+   ],
+   "needs": [
+    "turned rectangles"
+   ],
+   "size": {
+    "multiple": 16,
+    "width": 256,
+    "height": 256,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "Two things of one class whose centres are in one cell are one.",
+    "Things much smaller than two cells are hard to find."
+   ]
+  },
+  {
+   "id": "openvision.torch.instances",
+   "version": "1",
+   "title": "Areas of single things",
+   "description": "Finds things by their centres on a map a quarter of the picture's size, without anchors (the idea of CenterNet). Every thing mixes common maps into its own area (the idea of YOLACT).",
+   "tasks": [
+    "instance_segmentation"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "Channels of the first map; every further map has twice as many. Only for random weights.",
+     "default": 16,
+     "minimum": 4,
+     "maximum": 128
+    },
+    {
+     "id": "blocks",
+     "name": "Blocks",
+     "kind": "integer",
+     "description": "Residual blocks per map. Only for random weights.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 4
+    },
+    {
+     "id": "decoder_width",
+     "name": "Width of the decoder",
+     "kind": "integer",
+     "description": "",
+     "default": 32,
+     "minimum": 8,
+     "maximum": 256
+    },
+    {
+     "id": "most",
+     "name": "Most things",
+     "kind": "integer",
+     "description": "The most things of one picture.",
+     "default": 50,
+     "minimum": 1,
+     "maximum": 1000
+    },
+    {
+     "id": "prototypes",
+     "name": "Common maps",
+     "kind": "integer",
+     "description": "",
+     "default": 16,
+     "minimum": 2,
+     "maximum": 128
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "f1",
+     "title": "Found and right at a score of 0.5; right is a centre within half of the smaller side",
+     "better": "higher"
+    },
+    {
+     "id": "recall",
+     "title": "Share of the things found",
+     "better": "higher"
+    },
+    {
+     "id": "precision",
+     "title": "Share of the finds that are right",
+     "better": "higher"
+    },
+    {
+     "id": "mask_iou",
+     "title": "Mean overlap of the areas of things found",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "quick",
+     "title": "Quick try",
+     "parameters": {
+      "epochs": 15,
+      "width": 8,
+      "decoder_width": 16
+     }
+    },
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "epochs": 80
+     }
+    },
+    {
+     "id": "fine_tune",
+     "title": "From ResNet-50",
+     "initialization": "fcn-resnet50-12",
+     "parameters": {
+      "epochs": 25,
+      "encoder_rate": 0.1,
+      "batch_size": 4
+     }
+    }
+   ],
+   "needs": [
+    "an area of every thing"
+   ],
+   "size": {
+    "multiple": 16,
+    "width": 256,
+    "height": 256,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "Two things of one class whose centres are in one cell are one.",
+    "Things much smaller than two cells are hard to find.",
+    "Areas have a quarter of the resolution of the picture."
+   ]
+  },
+  {
+   "id": "openvision.torch.segmenter",
+   "version": "1",
+   "title": "Encoder and decoder",
+   "description": "Gives every pixel a class: an encoder whose maps a decoder brings together again (the idea of U-Net).",
+   "tasks": [
+    "semantic_segmentation"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "Channels of the first map; every further map has twice as many. Only for random weights.",
+     "default": 16,
+     "minimum": 4,
+     "maximum": 128
+    },
+    {
+     "id": "blocks",
+     "name": "Blocks",
+     "kind": "integer",
+     "description": "Residual blocks per map. Only for random weights.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 4
+    },
+    {
+     "id": "decoder_width",
+     "name": "Width of the decoder",
+     "kind": "integer",
+     "description": "",
+     "default": 32,
+     "minimum": 8,
+     "maximum": 256
+    },
+    {
+     "id": "balance",
+     "name": "Balance",
+     "kind": "number",
+     "description": "How much rare classes count more: 0 not at all, 1 as if all were equally frequent.",
+     "default": 0.5,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "mean_iou",
+     "title": "Mean overlap of the classes, without the background",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "quick",
+     "title": "Quick try",
+     "parameters": {
+      "epochs": 10,
+      "width": 8,
+      "decoder_width": 16
+     }
+    },
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "epochs": 60
+     }
+    },
+    {
+     "id": "fine_tune",
+     "title": "From ResNet-50",
+     "initialization": "fcn-resnet50-12",
+     "parameters": {
+      "epochs": 20,
+      "encoder_rate": 0.1,
+      "batch_size": 4
+     }
+    }
+   ],
+   "needs": [
+    "areas of the classes; what has no area is background"
+   ],
+   "size": {
+    "multiple": 16,
+    "width": 256,
+    "height": 256,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": []
+  },
+  {
+   "id": "openvision.torch.points",
+   "version": "1",
+   "title": "Points by maps",
+   "description": "Finds the same named points in every picture: one map per point, highest where the point is.",
+   "tasks": [
+    "keypoints"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "Channels of the first map; every further map has twice as many. Only for random weights.",
+     "default": 16,
+     "minimum": 4,
+     "maximum": 128
+    },
+    {
+     "id": "blocks",
+     "name": "Blocks",
+     "kind": "integer",
+     "description": "Residual blocks per map. Only for random weights.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 4
+    },
+    {
+     "id": "decoder_width",
+     "name": "Width of the decoder",
+     "kind": "integer",
+     "description": "",
+     "default": 32,
+     "minimum": 8,
+     "maximum": 256
+    },
+    {
+     "id": "spread",
+     "name": "Spread",
+     "kind": "number",
+     "description": "Of the hill around a point, in cells of the map.",
+     "default": 1.5,
+     "minimum": 0.5,
+     "maximum": 10
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "mean_error",
+     "title": "Mean distance in pixels of the prepared picture",
+     "better": "lower"
+    },
+    {
+     "id": "found",
+     "title": "Share within 5 % of the longer side",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "epochs": 60
+     }
+    }
+   ],
+   "needs": [
+    "one set of landmarks per picture"
+   ],
+   "size": {
+    "multiple": 16,
+    "width": 192,
+    "height": 192,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "One object per picture.",
+    "A point that cannot be seen is still given a place, with a low score."
+   ]
+  },
+  {
+   "id": "openvision.torch.patchcore",
+   "version": "1",
+   "title": "PatchCore",
+   "description": "Remembers cells of good pictures, as a known network sees them, and measures how far a new cell is from the nearest one (Roth et al., 2022; here with the ResNet-50 of FCN or SqueezeNet instead of WideResNet-50).",
+   "tasks": [
+    "anomaly"
+   ],
+   "parameters": [
+    {
+     "id": "share",
+     "name": "Share kept",
+     "kind": "number",
+     "description": "Of the cells, chosen far from each other.",
+     "default": 0.02,
+     "minimum": 0.0001,
+     "maximum": 1
+    },
+    {
+     "id": "most_cells",
+     "name": "Most cells",
+     "kind": "integer",
+     "description": "Before the selection, at random. More need more memory.",
+     "default": 100000,
+     "minimum": 100,
+     "maximum": 5000000
+    },
+    {
+     "id": "around",
+     "name": "Surroundings",
+     "kind": "integer",
+     "description": "Cells are averaged over so many neighbours in both directions (odd).",
+     "default": 3,
+     "minimum": 1,
+     "maximum": 9
+    },
+    {
+     "id": "neighbours",
+     "name": "Neighbours",
+     "kind": "integer",
+     "description": "Of the nearest remembered cell, to weigh the score of the picture.",
+     "default": 9,
+     "minimum": 1,
+     "maximum": 100
+    },
+    {
+     "id": "blur",
+     "name": "Smoothing",
+     "kind": "number",
+     "description": "Sigma of the Gaussian over the map, in pixels of the prepared picture.",
+     "default": 4,
+     "minimum": 0,
+     "maximum": 50
+    }
+   ],
+   "metrics": [
+    {
+     "id": "auroc",
+     "title": "Share of pairs of a good and a bad validation picture in the right order",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "squeezenet1.0-12",
+     "title": "SqueezeNet 1.0, ImageNet",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/squeezenet1.0-12",
+     "normalization": {
+      "channels": "bgr",
+      "scale": 1,
+      "mean": [
+       104,
+       117,
+       123
+      ],
+      "std": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "learns": false,
+   "presets": [
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {}
+    },
+    {
+     "id": "small",
+     "title": "Small memory",
+     "parameters": {
+      "share": 0.005,
+      "most_cells": 50000
+     }
+    }
+   ],
+   "needs": [
+    "good pictures to learn from; good and bad ones to validate with"
+   ],
+   "size": {
+    "multiple": 8,
+    "width": 256,
+    "height": 256,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32"
+   ],
+   "exports": [
+    "onnx"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "The memory has to be read with the model.",
+    "Where a thing lies does not matter: a right part at a wrong place is not found."
+   ]
+  },
+  {
+   "id": "openvision.torch.padim",
+   "version": "1",
+   "title": "PaDiM",
+   "description": "For every place of the picture, the mean and covariance of what a known network sees in good pictures, and the Mahalanobis distance from it (Defard et al., 2021).",
+   "tasks": [
+    "anomaly"
+   ],
+   "parameters": [
+    {
+     "id": "dimensions",
+     "name": "Dimensions",
+     "kind": "integer",
+     "description": "Of all channels, chosen at random.",
+     "default": 100,
+     "minimum": 2,
+     "maximum": 1000
+    },
+    {
+     "id": "regularization",
+     "name": "Regularisation",
+     "kind": "number",
+     "description": "Added to every variance.",
+     "default": 0.01,
+     "minimum": 0.000001,
+     "maximum": 10
+    },
+    {
+     "id": "memory_mb",
+     "name": "Memory for statistics",
+     "kind": "integer",
+     "description": "",
+     "default": 4096,
+     "minimum": 16,
+     "maximum": 1000000,
+     "unit": "MB"
+    },
+    {
+     "id": "blur",
+     "name": "Smoothing",
+     "kind": "number",
+     "description": "Sigma of the Gaussian over the map, in pixels of the prepared picture.",
+     "default": 4,
+     "minimum": 0,
+     "maximum": 50
+    }
+   ],
+   "metrics": [
+    {
+     "id": "auroc",
+     "title": "Share of pairs of a good and a bad validation picture in the right order",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    },
+    {
+     "id": "squeezenet1.0-12",
+     "title": "SqueezeNet 1.0, ImageNet",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/squeezenet1.0-12",
+     "normalization": {
+      "channels": "bgr",
+      "scale": 1,
+      "mean": [
+       104,
+       117,
+       123
+      ],
+      "std": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "learns": false,
+   "presets": [
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {}
+    }
+   ],
+   "needs": [
+    "good pictures to learn from; good and bad ones to validate with"
+   ],
+   "size": {
+    "multiple": 8,
+    "width": 256,
+    "height": 256,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32"
+   ],
+   "exports": [
+    "onnx"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "Parts must always lie alike: align them first.",
+    "Fewer good pictures than dimensions: the covariance is mostly regularisation."
+   ]
+  },
+  {
+   "id": "openvision.torch.stfpm",
+   "version": "1",
+   "title": "Student and teacher",
+   "description": "A network learns to see in good pictures what a known one sees. Where it cannot, something is new (STFPM, Wang et al., 2021; here with the named network instead of ResNet-18).",
+   "tasks": [
+    "anomaly"
+   ],
+   "parameters": [
+    {
+     "id": "blur",
+     "name": "Smoothing",
+     "kind": "number",
+     "description": "Sigma of the Gaussian over the map, in pixels of the prepared picture.",
+     "default": 4,
+     "minimum": 0,
+     "maximum": 50
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "auroc",
+     "title": "Share of pairs of a good and a bad validation picture in the right order",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "squeezenet1.0-12",
+     "title": "SqueezeNet 1.0, ImageNet",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/squeezenet1.0-12",
+     "normalization": {
+      "channels": "bgr",
+      "scale": 1,
+      "mean": [
+       104,
+       117,
+       123
+      ],
+      "std": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "id": "fcn-resnet50-12",
+     "title": "ResNet-50 of FCN (COCO, VOC classes)",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/onnxmodelzoo/fcn-resnet50-12",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.485,
+       0.456,
+       0.406
+      ],
+      "std": [
+       0.229,
+       0.224,
+       0.225
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "epochs": 40,
+      "optimizer": "sgd",
+      "learning_rate": 0.4,
+      "weight_decay": 0.0001
+     }
+    }
+   ],
+   "needs": [
+    "good pictures to learn from; good and bad ones to validate with"
+   ],
+   "size": {
+    "multiple": 8,
+    "width": 256,
+    "height": 256,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": []
+  },
+  {
+   "id": "openvision.torch.autoencoder",
+   "version": "1",
+   "title": "Reconstruction",
+   "description": "A network learns to draw good pictures from a short description. What it cannot draw stands out.",
+   "tasks": [
+    "anomaly"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "",
+     "default": 32,
+     "minimum": 4,
+     "maximum": 256
+    },
+    {
+     "id": "code",
+     "name": "Description",
+     "kind": "integer",
+     "description": "Channels of the smallest map.",
+     "default": 32,
+     "minimum": 1,
+     "maximum": 512
+    },
+    {
+     "id": "blur",
+     "name": "Smoothing",
+     "kind": "number",
+     "description": "Sigma of the Gaussian over the map, in pixels of the prepared picture.",
+     "default": 4,
+     "minimum": 0,
+     "maximum": 50
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "auroc",
+     "title": "Share of pairs of a good and a bad validation picture in the right order",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "rgb",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "std": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     }
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "epochs": 80
+     }
+    }
+   ],
+   "needs": [
+    "good pictures to learn from; good and bad ones to validate with"
+   ],
+   "size": {
+    "multiple": 16,
+    "width": 256,
+    "height": 256,
+    "fixed": true
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "Draws some defects as well; simple surfaces suit it best."
+   ]
+  },
+  {
+   "id": "openvision.torch.reader",
+   "version": "1",
+   "title": "Reader of one line",
+   "description": "Reads one line of text, left to right: a small network with random weights, or PP-OCRv5 to adapt to a typeface.",
+   "tasks": [
+    "text"
+   ],
+   "parameters": [
+    {
+     "id": "width",
+     "name": "Width",
+     "kind": "integer",
+     "description": "Channels of the first map. Only for random weights.",
+     "default": 24,
+     "minimum": 4,
+     "maximum": 128
+    },
+    {
+     "id": "epochs",
+     "name": "Epochs",
+     "kind": "integer",
+     "description": "How often every training picture is seen.",
+     "default": 30,
+     "minimum": 1,
+     "maximum": 10000
+    },
+    {
+     "id": "batch_size",
+     "name": "Batch size",
+     "kind": "integer",
+     "description": "Pictures per step.",
+     "default": 8,
+     "minimum": 1,
+     "maximum": 1024
+    },
+    {
+     "id": "accumulate",
+     "name": "Accumulated batches",
+     "kind": "integer",
+     "description": "Batches whose gradients make one step: a larger batch in the same memory.",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    {
+     "id": "learning_rate",
+     "name": "Learning rate",
+     "kind": "number",
+     "description": "",
+     "default": 0.002,
+     "minimum": 0,
+     "maximum": 10
+    },
+    {
+     "id": "encoder_rate",
+     "name": "Rate of the encoder",
+     "kind": "number",
+     "description": "The learning rate of the encoder, as a share of the learning rate.",
+     "default": 1,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "optimizer",
+     "name": "Optimizer",
+     "kind": "choice",
+     "description": "",
+     "default": "adamw",
+     "allowed": [
+      "adamw",
+      "adam",
+      "sgd"
+     ]
+    },
+    {
+     "id": "weight_decay",
+     "name": "Weight decay",
+     "kind": "number",
+     "description": "",
+     "default": 0.0005,
+     "minimum": 0,
+     "maximum": 1
+    },
+    {
+     "id": "scheduler",
+     "name": "Schedule",
+     "kind": "choice",
+     "description": "How the learning rate falls. `steps`: to a tenth after 60 % and 85 %.",
+     "default": "cosine",
+     "allowed": [
+      "cosine",
+      "constant",
+      "steps"
+     ]
+    },
+    {
+     "id": "warmup",
+     "name": "Warm-up",
+     "kind": "number",
+     "description": "The share of the training over which the rate rises from 0.",
+     "default": 0.05,
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    {
+     "id": "clip",
+     "name": "Gradient limit",
+     "kind": "number",
+     "description": "The largest norm of the gradients; 0: none.",
+     "default": 10,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    {
+     "id": "freeze",
+     "name": "Frozen",
+     "kind": "choice",
+     "description": "Weights that stay as they are.",
+     "default": "nothing",
+     "allowed": [
+      "nothing",
+      "encoder"
+     ]
+    },
+    {
+     "id": "patience",
+     "name": "Patience",
+     "kind": "integer",
+     "description": "Stops after so many validations without progress; 0: never.",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    {
+     "id": "validate_every",
+     "name": "Validate every",
+     "kind": "integer",
+     "description": "",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    },
+    {
+     "id": "checkpoint_every",
+     "name": "Checkpoint every",
+     "kind": "integer",
+     "description": "The last and the best one are always kept.",
+     "default": 5,
+     "minimum": 1,
+     "maximum": 10000,
+     "unit": "epochs"
+    }
+   ],
+   "metrics": [
+    {
+     "id": "character_errors",
+     "title": "Wrong, missing and added characters, of all",
+     "better": "lower"
+    },
+    {
+     "id": "lines_right",
+     "title": "Lines without an error",
+     "better": "higher"
+    }
+   ],
+   "initializations": [
+    {
+     "id": "random",
+     "title": "Random weights",
+     "licence": "",
+     "source": "",
+     "normalization": {
+      "channels": "bgr",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "std": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     }
+    },
+    {
+     "id": "en_PP-OCRv5_mobile_rec",
+     "title": "PP-OCRv5 mobile, English",
+     "licence": "Apache-2.0",
+     "source": "huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx",
+     "normalization": {
+      "channels": "bgr",
+      "scale": 0.00392156862745098,
+      "mean": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "std": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     },
+     "characters": "its dictionary, in its order"
+    }
+   ],
+   "learns": true,
+   "presets": [
+    {
+     "id": "usual",
+     "title": "Usual",
+     "parameters": {
+      "epochs": 60
+     }
+    },
+    {
+     "id": "fine_tune",
+     "title": "Adapt PP-OCRv5",
+     "initialization": "en_PP-OCRv5_mobile_rec",
+     "parameters": {
+      "epochs": 20,
+      "learning_rate": 0.0003
+     }
+    }
+   ],
+   "needs": [
+    "the text of every picture"
+   ],
+   "size": {
+    "multiple": 1,
+    "width": 320,
+    "height": 48,
+    "fixed": false
+   },
+   "precisions": [
+    "fp32",
+    "bf16",
+    "fp16"
+   ],
+   "exports": [
+    "onnx",
+    "onnx-int8",
+    "onnx-fp16"
+   ],
+   "licence": "Apache-2.0",
+   "limitations": [
+    "A network that was read from a file keeps its characters."
+   ]
+  }
+ ]
+}

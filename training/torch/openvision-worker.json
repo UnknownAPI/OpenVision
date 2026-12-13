@@ -1,0 +1,43 @@
+{
+  "format": "openvision.training-worker",
+  "format_version": 1,
+  "protocol": 1,
+  "id": "openvision.torch",
+  "name": "PyTorch",
+  "version": "0.1.0",
+  "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+  "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+  "remote": false,
+  "resumes": true,
+  "limitations": [
+    "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+    "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+    "The same numbers again are promised for one computer and one device only."
+  ],
+  "command": {
+    "windows": [".venv/Scripts/python.exe", "-I", "worker.py"],
+    "unix": [".venv/bin/python", "-I", "worker.py"]
+  },
+  "environment": ["CUDA_VISIBLE_DEVICES", "OMP_NUM_THREADS", "LD_LIBRARY_PATH"],
+  "architectures": "architectures.json",
+  "setup": [
+    {
+      "id": "cpu",
+      "title": "For the processor",
+      "command": ["uv", "sync", "--frozen", "--extra", "cpu"],
+      "needs": "uv (https://docs.astral.sh/uv/)",
+      "sources": ["https://pypi.org", "https://download.pytorch.org/whl/cpu", "https://github.com/astral-sh/python-build-standalone"],
+      "download_mb": 250,
+      "disk_mb": 900
+    },
+    {
+      "id": "cuda",
+      "title": "For NVIDIA graphics cards (CUDA 13.2)",
+      "command": ["uv", "sync", "--frozen", "--extra", "cuda"],
+      "needs": "uv (https://docs.astral.sh/uv/) and a driver that supports CUDA 13.2",
+      "sources": ["https://pypi.org", "https://download.pytorch.org/whl/cu132", "https://github.com/astral-sh/python-build-standalone"],
+      "download_mb": 2600,
+      "disk_mb": 5000
+    }
+  ]
+}

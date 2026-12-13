@@ -297,19 +297,27 @@ impl Architecture {
     /// Every parameter with its value: the given ones checked, the others
     /// as usual.
     pub fn complete(&self, given: &Parameters) -> Result<Parameters, DataError> {
-        let refused = |m: String| DataError::new("invalid-parameter", m);
-        let mut all: Parameters = (self.parameters.iter())
-            .map(|p| (p.field.id.clone(), p.default.clone()))
-            .collect();
-        for (id, value) in given {
-            let Some(p) = self.parameters.iter().find(|p| &p.field.id == id) else {
-                return Err(refused(format!("`{}` has no parameter `{id}`", self.id)));
-            };
-            p.check(value).map_err(refused)?;
-            all.insert(id.clone(), value.clone());
-        }
-        Ok(all)
+        complete(&self.id, &self.parameters, given)
     }
+}
+
+pub(crate) fn complete(
+    owner: &str,
+    parameters: &[TrainingParameter],
+    given: &Parameters,
+) -> Result<Parameters, DataError> {
+    let refused = |m: String| DataError::new("invalid-parameter", m);
+    let mut all: Parameters = (parameters.iter())
+        .map(|p| (p.field.id.clone(), p.default.clone()))
+        .collect();
+    for (id, value) in given {
+        let Some(p) = parameters.iter().find(|p| &p.field.id == id) else {
+            return Err(refused(format!("`{owner}` has no parameter `{id}`")));
+        };
+        p.check(value).map_err(refused)?;
+        all.insert(id.clone(), value.clone());
+    }
+    Ok(all)
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "training/"))]

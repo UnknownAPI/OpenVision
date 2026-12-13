@@ -1,0 +1,30 @@
+[package]
+name = "ov-train"
+description = "The headless training service: worker processes, prepared data, experiments, exported models and their approval, and the selection of samples for review."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs", "ov-core/ts", "ov-data/ts", "ov-eval/ts"]
+
+[dependencies]
+ov-ai.workspace = true
+ov-core.workspace = true
+ov-data.workspace = true
+ov-engine.workspace = true
+ov-eval.workspace = true
+ov-metrics.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+image.workspace = true
+ov-ext-example.workspace = true
+ov-std.workspace = true
+
+[lints]
+workspace = true

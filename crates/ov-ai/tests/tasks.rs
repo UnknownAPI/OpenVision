@@ -306,3 +306,68 @@ fn detections_are_filtered_suppressed_and_placed_in_the_frame() {
     .unwrap_err();
     assert_eq!(err.code.as_deref(), Some("shape-mismatch"));
 }
+
+#[test]
+fn turned_boxes_become_rotated_rectangles_in_the_frame() {
+    let r = registry();
+    // One pixel of what the model saw is 2 × 1 of frame `part`.
+    let mut spatial = ImageSpatial::at("part", 100.0, 50.0);
+    spatial.to_frame.a = 2.0;
+    let reference = |spatial: &ImageSpatial| {
+        Value::Image(
+            Image::from_vec(64, 64, PixelFormat::Gray8, vec![0; 64 * 64])
+                .unwrap()
+                .with_spatial(spatial.clone()),
+        )
+    };
+    let quarter = std::f32::consts::FRAC_PI_2;
+    // A, nearly A again, and B turned by 90°.
+    let boxes = t(
+        &[3, 5],
+        vec![
+            20.0, 20.0, 10.0, 4.0, 0.0, 20.5, 20.0, 10.0, 4.0, 0.0, 40.0, 30.0, 10.0, 4.0, quarter,
+        ],
+    );
+    let detect = |scores: Vec<f32>, classes: Vec<f32>, spatial: &ImageSpatial| {
+        let inputs = [
+            ("boxes", boxes.clone()),
+            ("scores", t(&[scores.len()], scores)),
+            ("classes", Value::some(t(&[classes.len()], classes))),
+            ("labels", texts(&["pin"])),
+            ("reference", reference(spatial)),
+        ];
+        run(&r, "ai.detect.rotated", &inputs)
+    };
+    let out = detect(vec![0.9, 0.8, 0.7], vec![0.0, 0.0, 1.0], &spatial).unwrap();
+    assert_eq!(f(&out["count"]), 2.0, "the second is the first again");
+    let found = items(&out["detections"]);
+    assert_eq!(s(field(&found[0], "label")), "pin");
+    assert_eq!(s(field(&found[1], "label")), "1", "a class without a name");
+    let rectangles = items(&out["rectangles"]);
+    let shape = |v: &Value| {
+        let c = field(v, "center");
+        let angle = field(v, "angle").as_quantity().unwrap().magnitude();
+        [
+            f(field(c, "x")),
+            f(field(c, "y")),
+            f(field(v, "width")),
+            f(field(v, "height")),
+            angle,
+        ]
+    };
+    let near = |v: &Value, expected: [f64; 5]| {
+        for (a, b) in shape(v).iter().zip(expected) {
+            assert!((a - b).abs() < 1e-4, "{:?} is not {expected:?}", shape(v));
+        }
+    };
+    near(&rectangles[0], [140.0, 70.0, 20.0, 4.0, 0.0]);
+    near(&rectangles[1], [180.0, 80.0, 10.0, 8.0, 90.0]);
+    // Another class is another thing.
+    let out = detect(vec![0.9, 0.8, 0.7], vec![0.0, 1.0, 1.0], &spatial).unwrap();
+    assert_eq!(f(&out["count"]), 3.0);
+    // Nothing found is an answer; a wrong count of scores is none.
+    let out = detect(vec![0.1; 3], vec![0.0; 3], &spatial).unwrap();
+    assert_eq!(f(&out["count"]), 0.0);
+    let err = detect(vec![0.9; 2], vec![0.0; 2], &spatial).unwrap_err();
+    assert_eq!(err.code.as_deref(), Some("shape-mismatch"));
+}

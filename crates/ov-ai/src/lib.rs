@@ -42,6 +42,7 @@ pub mod preprocess;
 pub mod presets;
 pub mod prompts;
 pub mod resource;
+pub mod rotated;
 pub mod segment;
 pub mod tasks;
 pub mod vision;
@@ -61,6 +62,8 @@ pub struct ModelValue {
     pub artifact: ModelArtifact,
     /// For a described model or a model resource: what it is (ADR 0049).
     pub record: Option<Arc<resource::ModelRecord>>,
+    /// Inputs that are the same for every picture, from its resource.
+    pub constants: Arc<BTreeMap<String, Tensor>>,
 }
 
 impl CustomValue for ModelValue {
@@ -321,6 +324,7 @@ impl Node for Load {
             Value::custom(ModelValue {
                 artifact,
                 record: None,
+                constants: Arc::default(),
             }),
         )
     }
@@ -588,7 +592,12 @@ impl Node for Infer {
     fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         let value = model_value(ctx)?;
         let model = value.artifact.clone();
-        let inputs = map_input(ctx, "inputs")?;
+        let mut inputs = map_input(ctx, "inputs")?;
+        // What the resource brings with it; a tensor the workflow gives goes
+        // before.
+        for (name, tensor) in value.constants.iter() {
+            (inputs.0.entry(name.clone())).or_insert_with(|| tensor.clone());
+        }
         let requested: Arc<str> = ctx.input("backend")?;
         let device: Arc<str> = ctx.input("device")?;
         let threads: i64 = ctx.input("threads")?;

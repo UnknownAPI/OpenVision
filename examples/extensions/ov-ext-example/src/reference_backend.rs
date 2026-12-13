@@ -21,7 +21,8 @@
 //!
 //! Operations: `add`, `multiply` (same shape, or the right operand one
 //! value or one row of the last axis), `relu`, `sum_last` (sum over the last
-//! axis). Constants are `.npy` files beside the model, read through the
+//! axis), `linear` (every input of the batch as one row, times a matrix with
+//! one row per output, plus a vector). Constants are `.npy` files beside the model, read through the
 //! artifact's confined companion reader.
 
 use std::collections::BTreeMap;
@@ -141,7 +142,10 @@ fn parse(model: &ModelArtifact) -> Result<Program, InferenceError> {
         .iter()
         .map(|s| {
             let op = s["op"].as_str().unwrap_or_default().to_string();
-            if !matches!(op.as_str(), "add" | "multiply" | "relu" | "sum_last") {
+            if !matches!(
+                op.as_str(),
+                "add" | "multiply" | "relu" | "sum_last" | "linear"
+            ) {
                 return Err(InferenceError::new(
                     "unsupported-operator",
                     format!("operation `{op}` is not one this backend runs"),
@@ -195,10 +199,10 @@ fn step(op: &str, args: &[&Tensor], names: &[String]) -> Result<Tensor, Inferenc
         args.get(i).copied().ok_or_else(|| {
             invalid(format!(
                 "`{op}` needs {} inputs",
-                if op == "add" || op == "multiply" {
-                    2
-                } else {
-                    1
+                match op {
+                    "add" | "multiply" => 2,
+                    "linear" => 3,
+                    _ => 1,
                 }
             ))
         })
@@ -247,6 +251,34 @@ fn step(op: &str, args: &[&Tensor], names: &[String]) -> Result<Tensor, Inferenc
                     .map(|v| v.max(0.0))
                     .collect(),
             )
+        }
+        "linear" => {
+            let (a, w, b) = (arg(0)?, arg(1)?, arg(2)?);
+            let (x, weight, bias) = (
+                floats(a, name(0))?,
+                floats(w, name(1))?,
+                floats(b, name(2))?,
+            );
+            let batch = a.shape().first().copied().unwrap_or(1).max(1);
+            let width = x.len() / batch;
+            if bias.is_empty() || width == 0 || w.shape() != [bias.len(), width] {
+                return Err(InferenceError::new(
+                    "input-mismatch",
+                    format!(
+                        "`linear` cannot multiply {:?} and {:?}",
+                        a.shape(),
+                        w.shape()
+                    ),
+                ));
+            }
+            let mut out = Vec::with_capacity(batch * bias.len());
+            for row in x.chunks(width) {
+                for (w, b) in weight.chunks(width).zip(&bias) {
+                    let sum: f64 = w.iter().zip(row).map(|(w, x)| f64::from(w * x)).sum();
+                    out.push((sum + f64::from(*b)) as f32);
+                }
+            }
+            tensor(&[batch, bias.len()], out)
         }
         _ => {
             let a = arg(0)?;
@@ -351,7 +383,7 @@ impl InferenceBackend for ReferenceBackend {
             remote: false,
             limitations: vec![
                 "f32 only".into(),
-                "four operations: add, multiply, relu, sum_last".into(),
+                "five operations: add, multiply, relu, sum_last, linear".into(),
             ],
         }
     }

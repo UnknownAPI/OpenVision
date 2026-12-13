@@ -19,6 +19,7 @@ pub mod reference_backend;
 pub mod remote_loopback;
 pub mod shift;
 pub mod tolerance_file;
+pub mod training_backend;
 
 pub use annulus::ExampleSpatialExtension;
 pub use calibration::ExampleCalibrationExtension;
@@ -121,6 +122,7 @@ impl Extension for ExampleExtension {
         tolerance_file::register(registrar);
         histogram::register(registrar);
         margin_decoder::register(registrar)?;
+        training_backend::register(registrar);
         reference_backend::register(registrar);
         dimensions::register(registrar)
     }

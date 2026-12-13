@@ -1,0 +1,44 @@
+[project]
+name = "openvision-train-torch"
+version = "0.1.0"
+description = "The PyTorch training worker of OpenVision"
+license = "Apache-2.0"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "numpy>=2.1",
+    "onnx>=1.19",
+    "onnxruntime>=1.22",
+    "pillow>=11",
+]
+
+[project.optional-dependencies]
+cpu = ["torch>=2.8"]
+cuda = ["torch>=2.8"]
+
+
+[tool.uv]
+# The worker is run from this folder (`worker.py`); it is not a package.
+package = false
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cuda", extra = "cuda", marker = "sys_platform != 'darwin'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true

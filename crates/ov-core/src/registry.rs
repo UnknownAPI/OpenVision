@@ -252,6 +252,7 @@ pub struct Registrar {
     resource_formats: Vec<ResourceFormatDefinition>,
     backends: Vec<Arc<dyn crate::inference::InferenceBackend>>,
     training: Vec<Arc<dyn crate::training::TrainingBackend>>,
+    selectors: Vec<Arc<dyn crate::selection::SampleSelector>>,
 }
 
 impl Registrar {
@@ -265,6 +266,17 @@ impl Registrar {
         backend: Arc<dyn crate::training::TrainingBackend>,
     ) {
         self.training.push(backend);
+    }
+
+    /// Contributes a way to say which samples a person should look at next
+    /// (ADR 0072). Its id, from
+    /// [`SampleSelector::describe`](crate::selection::SampleSelector::describe),
+    /// is in the extension's namespace and unique in the registry.
+    pub fn register_sample_selector(
+        &mut self,
+        selector: Arc<dyn crate::selection::SampleSelector>,
+    ) {
+        self.selectors.push(selector);
     }
 
     /// Contributes an inference runtime (ADR 0047). Its id, from
@@ -429,6 +441,8 @@ pub enum RegistryError {
     },
     #[error("invalid training backend `{backend}`: {reason}")]
     InvalidTrainingBackend { backend: String, reason: String },
+    #[error("invalid sample selector `{selector}`: {reason}")]
+    InvalidSelector { selector: String, reason: String },
     #[error("invalid inference backend `{backend}`: {reason}")]
     InvalidBackend { backend: String, reason: String },
     #[error("invalid definition of function `{function}`: {reason}")]
@@ -647,6 +661,7 @@ pub struct Registry {
     resource_formats: BTreeMap<TypeId, ResourceFormatDefinition>,
     backends: BTreeMap<String, crate::inference::RegisteredBackend>,
     training: crate::training::TrainingBackends,
+    selectors: crate::selection::SampleSelectors,
     /// Computed when first asked for, and again after another extension.
     structures: std::sync::OnceLock<StructureDefaults>,
 }
@@ -669,6 +684,11 @@ impl Registry {
     /// What can train models (ADR 0070).
     pub fn training_backends(&self) -> &crate::training::TrainingBackends {
         &self.training
+    }
+
+    /// What can say which samples are worth a look (ADR 0072).
+    pub fn sample_selectors(&self) -> &crate::selection::SampleSelectors {
+        &self.selectors
     }
 
     /// A registry with nothing loaded — not even the core types.
@@ -908,6 +928,25 @@ impl Registry {
                 ));
             }
             staged.training.0.insert(id, backend);
+        }
+        for selector in registrar.selectors {
+            let invalid = |selector: String, reason: String| RegistryError::InvalidSelector {
+                selector,
+                reason,
+            };
+            let id = crate::selection::contained("?", || Ok(selector.describe()))
+                .map_err(|e| invalid("?".into(), e.message))?
+                .id;
+            if let Some(reason) = misnamed(&id, &manifest.id) {
+                return Err(invalid(id, reason));
+            }
+            if staged.selectors.0.contains_key(&id) {
+                return Err(invalid(
+                    id,
+                    "a selector of this id is already registered".into(),
+                ));
+            }
+            staged.selectors.0.insert(id, selector);
         }
         for contribution in registrar.data {
             let invalid = |reason: String| RegistryError::InvalidData {

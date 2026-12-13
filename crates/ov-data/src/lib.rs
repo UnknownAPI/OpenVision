@@ -38,7 +38,8 @@ pub use convert::{
     ConversionProblem, Converted, OutputRule, PixelMeaning, Target, ValueRule, unit_factor,
 };
 pub use duplicates::{
-    DuplicateGroup, DuplicateReport, DuplicateRequest, LeakageReport, LeakageRequest, Nearness, Tie,
+    DuplicateGroup, DuplicateReport, DuplicateRequest, LeakageReport, LeakageRequest, Looks,
+    Nearness, Tie,
 };
 pub use edit::{
     AnnotationChange, ClassMigration, DataEdit, IMAGE_FRAME, LANDMARKS, MaskOperation,
@@ -54,7 +55,7 @@ pub use files::{FolderStore, Result, digest, error, now, pretty, read, read_json
 pub use formats::coco::{ResultFile, coco_results};
 pub use import::{
     Duplicate, Duplicates, FolderFiles, GroupRule, IMAGE_EXTENSIONS, ImportReport, ImportRequest,
-    suggest_format,
+    decode_image, suggest_format,
 };
 pub use interface::{InterfaceInput, InterfaceOutput, InterfaceVariable, WorkflowInterface};
 pub use manifest::{

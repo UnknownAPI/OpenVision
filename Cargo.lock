@@ -2798,6 +2798,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ov-train"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "ov-ai",
+ "ov-core",
+ "ov-data",
+ "ov-engine",
+ "ov-eval",
+ "ov-ext-example",
+ "ov-metrics",
+ "ov-std",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "pango"
 version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
