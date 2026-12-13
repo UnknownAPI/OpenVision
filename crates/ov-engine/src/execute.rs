@@ -61,6 +61,54 @@ pub struct RunOptions {
     pub target: Option<BTreeSet<NodeId>>,
     /// What happens to nodes with effects.
     pub effects: EffectPolicy,
+    /// A node of the workflow's own graph that does not run: what it would
+    /// have read is kept instead ([`InputProbe`]).
+    pub probe: Option<Arc<InputProbe>>,
+}
+
+/// Finds what a node reads without running it: for a preview that gives it
+/// something else, or to run it alone. The run that carries it fails at the
+/// node with `probed`; what the node depends on has run.
+#[derive(Debug)]
+pub struct InputProbe {
+    node: NodeId,
+    found: Mutex<Option<Vec<(PortId, Value)>>>,
+}
+
+impl InputProbe {
+    pub fn new(node: NodeId) -> Arc<Self> {
+        Arc::new(Self {
+            node,
+            found: Mutex::new(None),
+        })
+    }
+
+    /// The value of every input port, with defaults; once. `None` when the
+    /// run did not come that far.
+    pub fn take(&self) -> Option<Vec<(PortId, Value)>> {
+        self.lock().take()
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Vec<(PortId, Value)>>> {
+        self.found.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn is_of(&self, node: &NodeId) -> bool {
+        node == &self.node
+    }
+
+    /// Keeps `inputs` when they are those of the node.
+    pub(crate) fn stop(
+        &self,
+        node: &NodeId,
+        inputs: Vec<(PortId, Value)>,
+    ) -> Result<Vec<(PortId, Value)>, NodeError> {
+        if node != &self.node {
+            return Ok(inputs);
+        }
+        *self.lock() = Some(inputs);
+        Err(NodeError::processing("only what it reads was asked for").with_code("probed"))
+    }
 }
 
 /// What a run does with nodes that have effects.
@@ -211,6 +259,7 @@ pub(crate) struct Shared {
     pub base_dir: PathBuf,
     pub cache: Option<Arc<Cache>>,
     pub effects: EffectPolicy,
+    pub probe: Option<Arc<InputProbe>>,
     /// How many threads may work on the run.
     pub threads: usize,
     /// No order in which loops run their iterations can reach a limit that
@@ -280,6 +329,7 @@ impl Shared {
             base_dir: options.base_dir.clone(),
             cache: options.cache.clone(),
             effects: options.effects,
+            probe: options.probe.clone(),
             threads,
             within_limits: {
                 let most = plan.most();

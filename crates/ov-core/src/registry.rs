@@ -254,6 +254,7 @@ pub struct Registrar {
     training: Vec<Arc<dyn crate::training::TrainingBackend>>,
     selectors: Vec<Arc<dyn crate::selection::SampleSelector>>,
     strategies: Vec<Arc<dyn crate::search::SearchStrategy>>,
+    previews: Vec<(NodeTypeId, Arc<dyn crate::preview::ReducedPreview>)>,
 }
 
 impl Registrar {
@@ -286,6 +287,17 @@ impl Registrar {
     /// is in the extension's namespace and unique in the registry.
     pub fn register_search_strategy(&mut self, strategy: Arc<dyn crate::search::SearchStrategy>) {
         self.strategies.push(strategy);
+    }
+
+    /// Says how a node of this extension can be shown on a smaller picture
+    /// while somebody tries its parameters (ADR 0079). Without it, it is
+    /// never approximated.
+    pub fn register_reduced_preview(
+        &mut self,
+        node: NodeTypeId,
+        preview: Arc<dyn crate::preview::ReducedPreview>,
+    ) {
+        self.previews.push((node, preview));
     }
 
     /// Contributes an inference runtime (ADR 0047). Its id, from
@@ -701,6 +713,7 @@ pub struct Registry {
     training: crate::training::TrainingBackends,
     selectors: crate::selection::SampleSelectors,
     strategies: crate::search::SearchStrategies,
+    previews: BTreeMap<NodeTypeId, Arc<dyn crate::preview::ReducedPreview>>,
     /// Computed when first asked for, and again after another extension.
     structures: std::sync::OnceLock<StructureDefaults>,
 }
@@ -728,6 +741,14 @@ impl Registry {
     /// What can say which samples are worth a look (ADR 0072).
     pub fn sample_selectors(&self) -> &crate::selection::SampleSelectors {
         &self.selectors
+    }
+
+    /// How a node can be shown on a smaller picture, if it can (ADR 0079).
+    pub fn reduced_preview(
+        &self,
+        node: &NodeTypeId,
+    ) -> Option<&Arc<dyn crate::preview::ReducedPreview>> {
+        self.previews.get(node)
     }
 
     /// What can choose the next trials of an optimization (ADR 0077).
@@ -1165,6 +1186,18 @@ impl Registry {
             staged
                 .capabilities
                 .insert(manifest.id.clone(), registrar.capabilities);
+        }
+        for (node, preview) in registrar.previews {
+            let own = (staged.nodes.get(&node)).is_some_and(|n| n.extension == manifest.id);
+            if !own {
+                return Err(RegistryError::InvalidNode {
+                    node,
+                    reason: "a preview can only be registered by the extension that registers \
+                             the node"
+                        .into(),
+                });
+            }
+            staged.previews.insert(node, preview);
         }
         staged.extensions.insert(manifest.id.clone(), manifest);
         *self = staged;

@@ -323,7 +323,7 @@ impl Default for Affine2 {
 /// to show lengths and areas in physical units. Isotropic and without lens
 /// distortion; formal calibration with uncertainty is Milestone 7.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
 pub struct ImageCalibration {
     /// Identifies the calibration (a name, a serial, a file). Not empty.
     pub id: String,

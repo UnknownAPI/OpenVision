@@ -15,6 +15,7 @@ pub mod plan;
 pub mod profile;
 pub mod projection;
 pub mod record;
+pub mod recording;
 pub mod requirements;
 pub mod resource_files;
 mod schedule;
@@ -36,9 +37,9 @@ pub use debug::{
     FrameValues, MAX_WATCHES, PausePoint, PauseReason, Watched,
 };
 pub use execute::{
-    Budget, EffectPolicy, ExecutionReport, Executor, InstantiateError, NestedRun, NodeReport,
-    NodeStatus, PublishedValue, RunObserver, RunOptions, RunProgress, RunStatus, SkipReason,
-    TraceLevel, TraceOptions, Validity,
+    Budget, EffectPolicy, ExecutionReport, Executor, InputProbe, InstantiateError, NestedRun,
+    NodeReport, NodeStatus, PublishedValue, RunObserver, RunOptions, RunProgress, RunStatus,
+    SkipReason, TraceLevel, TraceOptions, Validity,
 };
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
@@ -58,6 +59,10 @@ pub use projection::{
 pub use record::{
     BenchmarkRecord, Incomparable, Machine, RecordComparison, Verdict, compare_records,
 };
+pub use recording::{
+    AgainError, Collected, Moment, Recorded, RecordedOutput, RecordedValue, RecordedValues,
+    Recording, RecordingPolicy, ValueDifference,
+};
 pub use resource_files::{
     Overwrite, ResourceInfo, create_resource, create_starter, export_resource, format_by_id,
     format_for_path, import_resource, inspect_resource, preview_resource, starter_workflow,
@@ -65,7 +70,9 @@ pub use resource_files::{
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };
-pub use trace::{TraceEvent, TraceEventKind, events as trace_events};
+pub use trace::{
+    TraceEvent, TraceEventKind, TracePage, TraceQuery, events as trace_events, find as find_events,
+};
 pub use workflow::{
     Binding, BodyChoices, BodyEditError, BodyRole, ExtensionRequirement, ForEachOperation, Graph,
     GraphMut, IfOperation, MatchCase, MatchOperation, Migration, NodeDocument, NodeInstance,

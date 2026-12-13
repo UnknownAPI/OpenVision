@@ -124,6 +124,7 @@ impl Extension for OpenCvExtension {
             pattern::register(registrar);
             warp::register(registrar);
             generated::register(registrar);
+            reduced_previews(registrar);
         }
         let capability = match backend() {
             Some(version) => {
@@ -140,6 +141,39 @@ impl Extension for OpenCvExtension {
             capability.with_node_types(NODE_TYPES.iter().map(|id| NodeTypeId::from_static(id))),
         );
         Ok(())
+    }
+}
+
+/// Filters whose windows are given in pixels can be shown on a smaller
+/// picture while somebody tries them (ADR 0079).
+#[cfg(feature = "native")]
+fn reduced_previews(registrar: &mut Registrar) {
+    use ov_core::{PortId, preview::ScaledInputs};
+    let ports = |ids: &[&'static str]| -> Vec<PortId> {
+        ids.iter().copied().map(PortId::from_static).collect()
+    };
+    let filters: [(&str, &[&'static str], &[&'static str]); 7] = [
+        (
+            "opencv.imgproc.gaussian_blur",
+            &["kernel_size", "sigma"],
+            &[],
+        ),
+        ("opencv.imgproc.median_blur", &["kernel_size"], &[]),
+        ("opencv.imgproc.box_blur", &["kernel_size"], &[]),
+        ("opencv.imgproc.threshold", &[], &[]),
+        ("opencv.imgproc.erode", &["kernel_size"], &["image"]),
+        ("opencv.imgproc.dilate", &["kernel_size"], &["image"]),
+        ("opencv.imgproc.morphology", &["kernel_size"], &["image"]),
+    ];
+    for (node, lengths, masks) in filters {
+        registrar.register_reduced_preview(
+            NodeTypeId::from_static(node),
+            std::sync::Arc::new(ScaledInputs {
+                lengths: ports(lengths),
+                areas: Vec::new(),
+                masks: ports(masks),
+            }),
+        );
     }
 }
 

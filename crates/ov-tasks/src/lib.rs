@@ -13,6 +13,7 @@
 //! program that uses the folder sees the tasks of the others and can ask
 //! them to stop.
 
+mod latest;
 mod record;
 mod store;
 
@@ -28,6 +29,7 @@ use ov_data::{Result, Watch, error, now};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use latest::{Latest, LatestCounts};
 pub use record::{
     Priority, Program, TaskFailure, TaskNeeds, TaskProgress, TaskRecord, TaskSpec, TaskStatus,
 };

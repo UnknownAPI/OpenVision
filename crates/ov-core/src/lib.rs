@@ -25,6 +25,7 @@ pub mod node;
 pub mod overlay;
 pub mod persistence;
 pub mod plot;
+pub mod preview;
 pub mod quantity;
 pub mod raster;
 pub mod registry;

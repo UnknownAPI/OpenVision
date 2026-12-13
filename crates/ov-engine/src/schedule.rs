@@ -284,7 +284,8 @@ impl GraphState {
     }
 
     /// Why a step does not run, if it does not.
-    fn blocked(&mut self, index: usize, shared: &Shared) -> Option<SkipReason> {
+    fn blocked(&mut self, index: usize, host: &Host) -> Option<SkipReason> {
+        let shared = &host.shared;
         let plan = Arc::clone(&self.values.plan);
         let step = &plan.steps[index];
         if self.wanted.as_ref().is_some_and(|wanted| !wanted[index]) {
@@ -305,7 +306,10 @@ impl GraphState {
         if failed {
             return Some(SkipReason::Dependency);
         }
-        (step.capabilities.side_effects && shared.effects == EffectPolicy::Refuse)
+        // One whose inputs are asked for will not run.
+        let probed =
+            host.depth == 0 && (shared.probe.as_ref()).is_some_and(|probe| probe.is_of(&step.node));
+        (step.capabilities.side_effects && shared.effects == EffectPolicy::Refuse && !probed)
             .then_some(SkipReason::EffectsRefused)
     }
 
@@ -322,7 +326,7 @@ impl GraphState {
     /// Gathers what a step needs. `None`: it does not run, its report is
     /// there (skipped, or taken from the cache).
     fn prepare(&mut self, index: usize, host: &Host, began: Duration) -> Option<Invocation> {
-        if let Some(reason) = self.blocked(index, &host.shared) {
+        if let Some(reason) = self.blocked(index, host) {
             self.skip(index, reason);
             return None;
         }
@@ -347,6 +351,10 @@ impl GraphState {
             .shared
             .charge()
             .and_then(|()| gather_inputs(step, &mut self.values));
+        let inputs = match &host.shared.probe {
+            Some(probe) if host.depth == 0 => inputs.and_then(|i| probe.stop(&step.node, i)),
+            _ => inputs,
+        };
         let mut input_keys = Vec::new();
         let mut ticket = None;
         if let (Some(cache), Ok(gathered)) = (&host.shared.cache, &inputs) {
@@ -963,7 +971,7 @@ fn in_turn(
 ) -> GraphState {
     for (index, step) in plan.steps.iter().enumerate() {
         if let Some(debug) = &host.shared.debug {
-            if let Some(reason) = state.blocked(index, &host.shared) {
+            if let Some(reason) = state.blocked(index, host) {
                 state.skip(index, reason);
                 state.done_with(index);
                 continue;

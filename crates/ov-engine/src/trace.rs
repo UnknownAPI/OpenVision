@@ -7,11 +7,11 @@
 //! told apart without rebuilding the tree.
 
 use ov_core::{NodeError, NodeId, NodeTypeId, SubgraphId};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::execute::{ExecutionReport, NestedRun, NodeReport, busy, nanos};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TraceEventKind {
     /// One execution of a node (or the decision to skip it).
@@ -21,7 +21,7 @@ pub enum TraceEventKind {
 }
 
 /// One node execution or subgraph run of a run report.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TraceEvent {
     /// Position in the list; events are in the order things happened,
     /// parents before their children.
@@ -36,15 +36,15 @@ pub struct TraceEvent {
     pub path: String,
     /// Number of subgraph runs around it.
     pub depth: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node_type: Option<NodeTypeId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subgraph: Option<SubgraphId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iteration: Option<u64>,
     /// `ok`, `failed`, `skipped` for a node; `completed`, `failed`,
     /// `cancelled` for a run.
@@ -52,19 +52,19 @@ pub struct TraceEvent {
     /// When it started, since the start of the run; for a node also when
     /// everything it depends on was there, and the thread it ran on.
     pub started_ns: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready_ns: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread: Option<u32>,
     /// Time including everything inside.
     pub inclusive_ns: u64,
     /// Time without the children: for a node, without its subgraph runs;
     /// for a run, without its nodes (the engine's own work).
     pub exclusive_ns: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<NodeError>,
     /// Subgraph runs of a node that completed and were not recorded.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub omitted: u64,
 }
 
@@ -79,88 +79,100 @@ fn status_text<T: Serialize>(status: &T) -> String {
     }
 }
 
-fn walk_node(
-    report: &NodeReport,
-    parent: Option<usize>,
-    prefix: &str,
-    depth: usize,
-    events: &mut Vec<TraceEvent>,
-) {
-    let id = events.len();
-    let path = format!("{prefix}{}", report.node);
-    events.push(TraceEvent {
-        id,
-        parent,
-        kind: TraceEventKind::Node,
-        path: path.clone(),
-        depth,
-        node: Some(report.node.clone()),
-        node_type: Some(report.node_type.clone()),
-        subgraph: None,
-        label: None,
-        iteration: None,
-        status: status_text(&report.status),
-        started_ns: nanos(report.started),
-        ready_ns: Some(nanos(report.ready)),
-        thread: Some(report.thread),
-        inclusive_ns: nanos(report.duration),
-        exclusive_ns: nanos(report.exclusive_duration),
-        error: report.error.clone(),
-        omitted: report.nested_omitted,
-    });
-    // Runs with the same label and no iteration (the attempts of a `try`
-    // that has one) are told apart by their position.
-    for (position, run) in report.nested.iter().enumerate() {
-        let twin = report.nested.iter().enumerate().any(|(other, earlier)| {
-            other != position && earlier.label == run.label && earlier.iteration == run.iteration
-        });
-        walk_run(run, id, &path, depth, twin.then_some(position), events);
-    }
+/// Walks a report and hands on every event, with the report of the node it
+/// is about.
+struct Walk<'s, 'r> {
+    next: usize,
+    see: &'s mut dyn FnMut(TraceEvent, Option<&'r NodeReport>),
 }
 
-fn walk_run(
-    run: &NestedRun,
-    parent: usize,
-    node_path: &str,
-    depth: usize,
-    position: Option<usize>,
-    events: &mut Vec<TraceEvent>,
-) {
-    let id = events.len();
-    let mut qualifier = match (&run.label, run.iteration) {
-        (Some(label), Some(iteration)) => format!("{label}#{iteration}"),
-        (Some(label), None) => label.clone(),
-        (None, Some(iteration)) => iteration.to_string(),
-        (None, None) => run.subgraph.to_string(),
-    };
-    if let Some(position) = position {
-        qualifier.push_str(&format!("@{position}"));
+impl<'r> Walk<'_, 'r> {
+    fn push(&mut self, mut event: TraceEvent, node: Option<&'r NodeReport>) -> usize {
+        let id = self.next;
+        event.id = id;
+        self.next += 1;
+        (self.see)(event, node);
+        id
     }
-    let path = format!("{node_path}[{qualifier}]");
-    let inside = busy(&run.nodes);
-    events.push(TraceEvent {
-        id,
-        parent: Some(parent),
-        kind: TraceEventKind::Run,
-        path: path.clone(),
-        depth: depth + 1,
-        node: None,
-        node_type: None,
-        subgraph: Some(run.subgraph.clone()),
-        label: run.label.clone(),
-        iteration: run.iteration,
-        status: status_text(&run.status),
-        started_ns: nanos(run.started),
-        ready_ns: None,
-        thread: None,
-        inclusive_ns: nanos(run.duration),
-        exclusive_ns: nanos(run.duration.saturating_sub(inside)),
-        error: None,
-        omitted: 0,
-    });
-    let prefix = format!("{path}/");
-    for node in &run.nodes {
-        walk_node(node, Some(id), &prefix, depth + 1, events);
+
+    fn node(&mut self, report: &'r NodeReport, parent: Option<usize>, prefix: &str, depth: usize) {
+        let path = format!("{prefix}{}", report.node);
+        let event = TraceEvent {
+            id: 0,
+            parent,
+            kind: TraceEventKind::Node,
+            path: path.clone(),
+            depth,
+            node: Some(report.node.clone()),
+            node_type: Some(report.node_type.clone()),
+            subgraph: None,
+            label: None,
+            iteration: None,
+            status: status_text(&report.status),
+            started_ns: nanos(report.started),
+            ready_ns: Some(nanos(report.ready)),
+            thread: Some(report.thread),
+            inclusive_ns: nanos(report.duration),
+            exclusive_ns: nanos(report.exclusive_duration),
+            error: report.error.clone(),
+            omitted: report.nested_omitted,
+        };
+        let id = self.push(event, Some(report));
+        // Runs with the same label and no iteration (the attempts of a `try`
+        // that has one) are told apart by their position.
+        for (position, run) in report.nested.iter().enumerate() {
+            let twin = run.iteration.is_none()
+                && report.nested.iter().enumerate().any(|(other, earlier)| {
+                    other != position && earlier.label == run.label && earlier.iteration.is_none()
+                });
+            self.run(run, id, &path, depth, twin.then_some(position));
+        }
+    }
+
+    fn run(
+        &mut self,
+        run: &'r NestedRun,
+        parent: usize,
+        node_path: &str,
+        depth: usize,
+        position: Option<usize>,
+    ) {
+        let mut qualifier = match (&run.label, run.iteration) {
+            (Some(label), Some(iteration)) => format!("{label}#{iteration}"),
+            (Some(label), None) => label.clone(),
+            (None, Some(iteration)) => iteration.to_string(),
+            (None, None) => run.subgraph.to_string(),
+        };
+        if let Some(position) = position {
+            qualifier.push_str(&format!("@{position}"));
+        }
+        let path = format!("{node_path}[{qualifier}]");
+        let inside = busy(&run.nodes);
+        let event = TraceEvent {
+            id: 0,
+            parent: Some(parent),
+            kind: TraceEventKind::Run,
+            path: path.clone(),
+            depth: depth + 1,
+            node: None,
+            node_type: None,
+            subgraph: Some(run.subgraph.clone()),
+            label: run.label.clone(),
+            iteration: run.iteration,
+            status: status_text(&run.status),
+            started_ns: nanos(run.started),
+            ready_ns: None,
+            thread: None,
+            inclusive_ns: nanos(run.duration),
+            exclusive_ns: nanos(run.duration.saturating_sub(inside)),
+            error: None,
+            omitted: 0,
+        };
+        let id = self.push(event, None);
+        let prefix = format!("{path}/");
+        for node in &run.nodes {
+            self.node(node, Some(id), &prefix, depth + 1);
+        }
     }
 }
 
@@ -168,8 +180,92 @@ fn walk_run(
 /// identity, parent and timing.
 pub fn events(report: &ExecutionReport) -> Vec<TraceEvent> {
     let mut events = Vec::new();
-    for node in &report.nodes {
-        walk_node(node, None, "", 0, &mut events);
-    }
+    visit(report, &mut |event, _| events.push(event));
     events
+}
+
+/// The same one by one, with the report of each node.
+pub(crate) fn visit<'r>(
+    report: &'r ExecutionReport,
+    see: &mut dyn FnMut(TraceEvent, Option<&'r NodeReport>),
+) {
+    let mut walk = Walk { next: 0, see };
+    for node in &report.nodes {
+        walk.node(node, None, "", 0);
+    }
+}
+
+/// Which events are asked for, so that nobody has to read a whole trace to
+/// find one component that failed.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TraceQuery {
+    /// Only this event and what happened inside it, by its path.
+    pub inside: Option<String>,
+    pub node: Option<NodeId>,
+    pub subgraph: Option<SubgraphId>,
+    /// `failed`, `ok`, `skipped`, `completed`, `cancelled`.
+    pub status: Option<String>,
+    /// In this iteration of the innermost loop around.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub iteration: Option<u64>,
+    /// At most so many subgraph runs around: 0 is the workflow's own graph.
+    pub max_depth: Option<usize>,
+    /// Events after this one.
+    pub after: Option<usize>,
+    /// 0: 200.
+    pub limit: usize,
+}
+
+/// Some events, and whether there are more.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TracePage {
+    /// How many fit the query, all pages together.
+    pub total: usize,
+    pub events: Vec<TraceEvent>,
+    /// What to give as `after` for the next page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next: Option<usize>,
+}
+
+/// The events of a trace that fit `query`.
+pub fn find(events: &[TraceEvent], query: &TraceQuery) -> TracePage {
+    let limit = if query.limit == 0 { 200 } else { query.limit };
+    // The iteration a thing happened in is that of the run around it.
+    let iteration = |event: &TraceEvent| {
+        let mut at = Some(event);
+        while let Some(event) = at {
+            if event.iteration.is_some() {
+                return event.iteration;
+            }
+            at = event.parent.and_then(|id| events.get(id));
+        }
+        None
+    };
+    let inside = |event: &TraceEvent| {
+        query.inside.as_deref().is_none_or(|path| {
+            (event.path.strip_prefix(path))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['[', '/']))
+        })
+    };
+    let fits = |event: &&TraceEvent| {
+        inside(event)
+            && (query.node.is_none() || query.node == event.node)
+            && (query.subgraph.is_none() || query.subgraph == event.subgraph)
+            && query.status.as_ref().is_none_or(|s| *s == event.status)
+            && query.max_depth.is_none_or(|d| event.depth <= d)
+            && (query.iteration.is_none() || query.iteration == iteration(event))
+    };
+    let total = events.iter().filter(fits).count();
+    let mut rest = (events.iter())
+        .filter(fits)
+        .skip_while(|e| query.after.is_some_and(|after| e.id <= after));
+    let page: Vec<TraceEvent> = rest.by_ref().take(limit).cloned().collect();
+    let next = rest.next().and(page.last().map(|e| e.id));
+    TracePage {
+        total,
+        events: page,
+        next,
+    }
 }

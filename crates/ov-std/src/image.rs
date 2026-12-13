@@ -436,6 +436,13 @@ pub fn register(registrar: &mut Registrar) {
         .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE)),
         stateless(to_grayscale),
     );
+    // What they do to a pixel needs no other: a smaller picture shows it.
+    for node in ["std.image.to_grayscale", "std.image.threshold"] {
+        registrar.register_reduced_preview(
+            NodeTypeId::from_static(node),
+            std::sync::Arc::new(ov_core::preview::ScaledInputs::default()),
+        );
+    }
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.threshold"), "Threshold")
             .with_description(
