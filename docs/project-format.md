@@ -191,4 +191,5 @@ my-project/
 Directories are created when first needed. Large resources (images, models)
 will be content-addressed and referenced by hash. Once a manifest exists, the
 project root becomes the default base directory. The manifest format (TOML is
-proposed) is **open**.
+proposed) is **open**; it is decided with the projects of
+[M9 and M9.25](specifications/m9.25-integrated-engineering-experience.md#design-direction).

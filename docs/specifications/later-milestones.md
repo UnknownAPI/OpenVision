@@ -193,6 +193,40 @@ Throughput and jitter, memory and allocation tracking, robustness studies
 (perturbations, repeatability, reproducibility), parameter optimisation
 against a dataset, regression baselines.
 
+Technical foundations of the engineering environment (added 2026-12-13,
+[m9.25-integrated-engineering-experience.md](m9.25-integrated-engineering-experience.md)). M9 makes them work without a screen, with CLI, MCP and headless
+tests; M9.25 gives them their place in the workbench:
+
+- identities and an index of the resources of a project: who uses what, found
+  without loading the resources;
+- experiments beside a workflow: a base revision, temporary overrides, what
+  was run and what came of it, and promotion that notices a changed base;
+- execution of a part of a workflow again after a change, and what of the
+  earlier run stays valid (purity, effects and state decide);
+- previews as requests with a level (exact, approximate, part of the
+  workflow), a budget and an identity, of which only the newest counts;
+- recorded runs with a retention policy, looked at again without executing
+  anything; conditional breakpoints in the existing expression language;
+- one contract for long-running work: states, progress, cancellation that is
+  asked for and confirmed, results, limits for how much runs at once;
+- measured costs of all of it.
+
+M9 has no full specification yet; it gets one before its first increment and
+takes these in.
+
+## 9.25 — professional UI/UX and the integrated engineering experience
+
+The redesigned workbench. Two documents belong to it:
+
+- the **UI/UX specification** (design system, interaction, motion, its own
+  acceptance criteria). The owner refers to it as existing; **it is not in
+  this repository** and has to be added before M9.25 begins;
+- the supplement
+  [m9.25-integrated-engineering-experience.md](m9.25-integrated-engineering-experience.md): projects,
+  comparison of versions and Git, debugging, scratchpads, dragging between
+  workspaces, live previews, background tasks, learning. 120 criteria of its
+  own.
+
 ## 9.5 — embedded multimodal AI engineering assistant
 
 A provider-neutral model interface with providers as extensions; a
@@ -200,6 +234,10 @@ proposal workflow in the desktop (reviewed, applied as one undoable
 batch); the assistant uses the same application services and tools as
 external agents (M4.5), with permissions, approval and audit. Never
 required: the platform works fully without a model.
+
+It stands on M9 and M9.25: the index of a project, comparison by meaning,
+experiments and their promotion by a person, recorded runs, tasks, and the
+local documentation, which explains without a model, too.
 
 ## 10 — optimised standalone runtime and model packaging
 
@@ -220,6 +258,9 @@ event-driven and streaming execution.
   company libraries; import and export; packaging visual functions as
   extensions; independent tests and benchmarks per function; discovery and
   reuse by agents through the catalog.
+- **More of an extension than nodes** (from the M9.25 supplement): resource
+  types, tools of the debugger, previews and learning content contributed by
+  extensions; dependencies between projects and shared, versioned libraries.
 - Approved M6.5 deferral (criterion 92): an independent inference-related
   extension, loaded dynamically, with its own overlays and inspector
   contributions, through the public backend contracts. The engine stays
@@ -242,6 +283,8 @@ Due no later than M12: the physical validation deferred from M7
 
 Industrial cameras (GenICam and vendor SDKs), PLC and fieldbus
 communication, robots, recipes, HMI, production deployment with release
-gates, advanced acceleration (GPU, NPU, FPGA). Agents get no access to
+gates, advanced acceleration (GPU, NPU, FPGA). Enterprise deployment and traceability
+(M16) extends the projects of M9.25: rules of an organisation, approval by
+several people, remote execution, history of deployments, audit. Agents get no access to
 hardware or deployment unless a later permission class explicitly allows
 it.

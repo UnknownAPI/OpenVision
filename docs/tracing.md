@@ -174,9 +174,9 @@ no kind of operation.
   expression is visible through the nodes that read it; a state variable
   through its `set` nodes.
 - Image previews of values inside subgraphs (texts only).
-- Breakpoints, stepping, pausing. The engine has one hook during a run,
-  `RunObserver::node_finished` for the nodes of the workflow's own graph;
-  nothing can suspend a run.
+- Recorded runs: only the last report is kept, and nothing is replayed.
+  Breakpoints, stepping and pausing exist for debug runs
+  ([debugging.md](debugging.md)).
 - A stream of events while the run executes; progress is the two counters.
 - A profiling level; memory or allocation figures.
 - Interrupting a node that does not poll for cancellation.
