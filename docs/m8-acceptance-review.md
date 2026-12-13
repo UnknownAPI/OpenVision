@@ -108,8 +108,9 @@ This is the register of what M8 leaves open.
   document, up to 60 s, and reports a slow start. Later runs have two or three
   in 25 starts, of 5 to 13 s, on the same machine where the others take under 3.
   The old limit would have failed them too, so it is a slow start and no hang.
-  Why it is slow is not known; the note now says where the time went. No
-  scenario is repeated, and no check was made weaker.
+  The note now says where the time went: of 18.7 s in run 49088003704, 17.8 pass
+  before the browser component asks for the first script, and 0.9 in OpenVision.
+  Why the component takes so long on that machine is not known. No scenario is repeated, and no check was made weaker.
 
 ## Independent verification
 
@@ -123,25 +124,32 @@ project.
 
 ## Verification
 
-Windows 11, 2026-12-12. Rust on `eaf48a1`; after it only the desktop, its
-scenarios and documents changed. Frontend on `ee6499e`.
+Windows 11, 2026-12-13, on `3673d41`. After it only documents changed.
 
 | What | Result |
 | --- | --- |
 | `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings` | clean |
-| `cargo test --workspace` | 1243 passed, 0 failed, 1 ignored (it only prints a comparison) |
-| `pnpm check`, `pnpm test`, `pnpm build` | clean; 374 tests in 44 files passed |
+| `cargo test --workspace` | 1245 passed, 0 failed, 1 ignored (it only prints a comparison) |
+| `pnpm check`, `pnpm test`, `pnpm build` | clean; 375 tests in 44 files passed. A run beside a Rust build had one test time out after 5 s |
 | Example suites without native libraries | 23 of 23 passed |
 | `ov-opencv` with OpenCV 4.14.0 | 344 tests passed, clippy clean |
 | `ov-onnx` with ONNX Runtime; hybrid tests | 18 and 7 passed |
 | `ov-mcp` with OpenCV | 49 passed |
 | Suites with OpenCV and ONNX Runtime | 22 of 22 passed |
+| MobileSAM on seven prompts (`interactive.mjs`) | as recorded; only the times differ |
+| Regression of the showcase (`cross-check.mjs`, release build) | the same as on `802e2d0`: 8 suites, 300 of 300 outcomes of three held-out evaluations, 100 of 100 transducer measurements, 3 MCP checks |
 
 **Desktop.** The built application is driven in CI only, as the owner asked.
-Run 49032908656 on `ee6499e`: 14 of 14 jobs; `dataset-studio.mjs` passed with 34
-checks, `hidpi.mjs` with 109. Its first complete run found a fault, now fixed: a
-dataset opened again stayed in the editor instead of showing its samples.
-Nobody has looked at the screenshots CI made.
+Run 49088003704 on `3673d41`: 14 of 14 jobs. Its log shows 25 scenarios with 652
+checks in the Windows desktop job, and in the job with ONNX Runtime 98 checks of
+`onnx.mjs` and 46 of `dataset-studio.mjs --prompts`. The latter fetched
+MobileSAM and points with it: an object by a click, a second click that says
+what is not meant, Enter, save, open again. An earlier complete run found a
+fault, now fixed: a dataset opened again stayed in the editor instead of showing
+its samples. The two screenshots of the MobileSAM part after refining and after
+opening again were looked at by the assistant that wrote this, not by a person:
+the area covers the marked object, the excluded one is not in it, and after
+opening again it is listed as accepted.
 
 **Correction.** Reports before `93b3e73` said that CI ran `calibration.mjs` and
 `inference.mjs`. It did not. Since then a test fails when a scenario of
