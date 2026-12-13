@@ -475,8 +475,11 @@ fn learns(
         [60, 20, 20],
     );
     let mut all = settings.to_vec();
-    if task != "text" {
-        all.extend(["picture.width=96", "picture.height=96"]);
+    match task {
+        "text" => {}
+        // Smaller than the pictures: the map has to find its way back.
+        "anomaly" => all.extend(["picture.width=80", "picture.height=80"]),
+        _ => all.extend(["picture.width=96", "picture.height=96"]),
     }
     let id = format!("openvision.torch.{architecture}");
     for numbers in through(&d, task, &id, &all, variants) {

@@ -60,7 +60,7 @@ contain. A run that failed counts as wrong.
 | `acceptance.*` | defective accepted and good rejected, of all and, as `*_decided`, of the decided; sent to a person; undecided | hand calculation |
 | `score.*` | AUROC, average precision, samples without a score; curves | the published example of scikit-learn, counting of all pairs |
 | `objects.*` | recall and precision at an overlap, average precision at an overlap of 50 % and over 50–95 %, false ones per picture, for boxes, rotated boxes, polygons and masks | a second implementation, a published example |
-| `areas.*` | IoU, Dice, precision and recall of pixels by class, mean IoU, regions seen, false regions; curves of pixel scores | hand calculation, a published example |
+| `areas.*` | IoU, Dice, precision and recall of pixels by class, mean IoU, regions seen, false regions; curves of pixel scores (a map of another size counts where it lies in the image) | hand calculation, a published example |
 | `landmarks.*`, `poses.*` | share within a distance, mean error, angle with symmetry | hand calculation |
 | `text.*` | exact, characters wrong, before and after a stated normalisation | known distances |
 | `measurement.*` | bias, errors, stated uncertainty | hand calculation |

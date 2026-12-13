@@ -281,8 +281,8 @@ export const plain = (v) =>
 
 /** A study of a workflow that is no model of the dataset, under the same
  * rules as `like`, the study of a model, or with others for objects. */
-export function studied(dataset, like, workflow, name, objects = {}) {
-  const definition = asked(dataset, like);
+export function studied(dataset, like, workflow, name, objects = {}, change = (d) => d) {
+  const definition = change(asked(dataset, like));
   definition.options = { ...definition.options, objects: { ...definition.options?.objects, ...objects } };
   const file = save(join(cache, 'definitions', `${Date.now()}-other.json`), { ...definition, name, predictions: { ...definition.predictions, path: workflow.replaceAll('\\', '/') } });
   const { record: { id } } = ov('eval', 'run', dataset, `@${file}`);

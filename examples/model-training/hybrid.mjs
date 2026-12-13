@@ -85,7 +85,13 @@ whole.subgraphs = { ...whole.subgraphs, ...align.subgraphs };
 whole.inputs.pattern_path = align.inputs.pattern_path;
 whole.name = 'Board found and turned, then judged by the trained model';
 const workflow = save(join(dataset, best.model.workflow, '..', 'whole.ovflow.json'), whole);
-const application = studied(raw, like, workflow, `hybrid, ${way}`);
+// Its map is one of the board, not of the picture: what the pixels are worth
+// is measured on the aligned boards above.
+const application = studied(raw, like, workflow, `hybrid, ${way}`, {}, (d) => {
+  delete d.predictions.read.pixel_score;
+  for (const o of d.predictions.outputs) delete o.becomes.pixels;
+  return d;
+});
 
 const report = (file) => json(join(repo, 'examples/real-world-showcase/reports/results', file));
 const classical = report('pcb-pcb1-evaluation.json').tried;
