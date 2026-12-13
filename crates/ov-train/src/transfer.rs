@@ -1,11 +1,14 @@
 //! Leave to send prepared pictures to another computer (ADR 0070). A person
 //! gives it for one backend and one prepared data set, named by its
-//! checksum: other pictures, or the same ones changed, need a new one.
+//! checksum: other pictures, or the same ones changed, need a new one, and
+//! so does another file the training begins with.
 
 use std::path::PathBuf;
 
-use ov_core::training::{PreparedData, TrainingBackend, TrainingBackends, contained};
-use ov_data::{Author, Dataset, Result, Watch, error, now, pretty, read_json, replace};
+use ov_core::training::{PreparedData, TrainingBackend, TrainingBackends, WeightsFile, contained};
+use ov_data::{
+    Author, Dataset, Result, Watch, digest, error, now, pretty, read, read_json, replace,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::experiment::{Trial, folder_bytes, store};
@@ -20,6 +23,11 @@ pub struct Transfer {
     pub place: String,
     /// SHA-256 of the prepared data.
     pub data: String,
+    /// SHA-256 of the model file the training begins with, which is sent,
+    /// too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub weights: Option<String>,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub pictures: u64,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
@@ -45,7 +53,20 @@ pub fn allowed(dataset: &Dataset) -> Result<Vec<Transfer>> {
     read_json(&file)
 }
 
-fn about(backend: &dyn TrainingBackend, prepared: &Prepared) -> Result<Option<Transfer>> {
+impl Transfer {
+    /// Whether what was allowed is enough for what is wanted.
+    fn covers(&self, wanted: &Self) -> bool {
+        self.backend == wanted.backend
+            && self.data == wanted.data
+            && (wanted.weights.is_none() || self.weights == wanted.weights)
+    }
+}
+
+fn about(
+    backend: &dyn TrainingBackend,
+    prepared: &Prepared,
+    weights: Option<&WeightsFile>,
+) -> Result<Option<Transfer>> {
     let description = contained("?", || Ok(backend.describe()))?;
     if !description.remote {
         return Ok(None);
@@ -56,7 +77,15 @@ fn about(backend: &dyn TrainingBackend, prepared: &Prepared) -> Result<Option<Tr
         place: description.description,
         data: prepared.checksum.clone(),
         pictures: (parts.training.len() + parts.validation.len()) as u64,
-        bytes: folder_bytes(prepared.folder()),
+        bytes: folder_bytes(prepared.folder())
+            + weights.map_or(0, |w| std::fs::metadata(&w.file).map_or(0, |m| m.len())),
+        weights: match weights {
+            Some(w) => Some(match &w.sha256 {
+                Some(known) => known.clone(),
+                None => digest(&read(std::path::Path::new(&w.file))?),
+            }),
+            None => None,
+        },
         by: None,
         at: String::new(),
     }))
@@ -68,21 +97,25 @@ pub(crate) fn check(
     dataset: &Dataset,
     backend: &dyn TrainingBackend,
     prepared: &Prepared,
+    weights: Option<&WeightsFile>,
 ) -> Result<()> {
-    let Some(wanted) = about(backend, prepared)? else {
+    let Some(wanted) = about(backend, prepared, weights)? else {
         return Ok(());
     };
-    let known = |t: &Transfer| t.backend == wanted.backend && t.data == wanted.data;
-    if allowed(dataset)?.iter().any(known) {
+    if allowed(dataset)?.iter().any(|t| t.covers(&wanted)) {
         return Ok(());
     }
     error(
         "transfer-not-allowed",
         format!(
-            "`{}` is on another computer: {} pictures ({:.1} MB) would leave this one, and \
+            "`{}` is on another computer: {} pictures{} ({:.1} MB) would leave this one, and \
              nobody has allowed it",
             wanted.backend,
             wanted.pictures,
+            match &wanted.weights {
+                Some(_) => " and the model file it begins with",
+                None => "",
+            },
             wanted.bytes as f64 / 1e6
         ),
     )
@@ -106,13 +139,12 @@ pub fn transfer(
         );
     }
     let trial = Trial::open(dataset, experiment)?;
-    let (backend, prepared) = trial.prepare_now(dataset, backends, by, watch)?;
-    let Some(mut wanted) = about(&*backend, &prepared)? else {
+    let (backend, prepared, weights) = trial.prepare_now(dataset, backends, by, watch)?;
+    let Some(mut wanted) = about(&*backend, &prepared, weights.as_ref())? else {
         return Ok(None);
     };
     let mut all = allowed(dataset)?;
-    let known = |t: &&Transfer| t.backend == wanted.backend && t.data == wanted.data;
-    if let Some(before) = all.iter().find(known) {
+    if let Some(before) = all.iter().find(|t| t.covers(&wanted)) {
         return Ok(Some(before.clone()));
     }
     if allow {
@@ -130,4 +162,30 @@ pub fn forbid(dataset: &Dataset, backend: &str, data: &str) -> Result<Vec<Transf
     all.retain(|t| t.backend != backend || t.data != data);
     replace(&file(dataset), &pretty(&all)?)?;
     Ok(all)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leave_for_pictures_is_none_for_a_model_file() {
+        let of = |data: &str, weights: Option<&str>| Transfer {
+            backend: "elsewhere".into(),
+            place: String::new(),
+            data: data.into(),
+            weights: weights.map(String::from),
+            pictures: 1,
+            bytes: 1,
+            by: None,
+            at: String::new(),
+        };
+        assert!(of("a", None).covers(&of("a", None)));
+        assert!(!of("a", None).covers(&of("b", None)));
+        assert!(!of("a", None).covers(&of("a", Some("w"))));
+        assert!(!of("a", Some("v")).covers(&of("a", Some("w"))));
+        assert!(of("a", Some("w")).covers(&of("a", Some("w"))));
+        // Less than was allowed.
+        assert!(of("a", Some("w")).covers(&of("a", None)));
+    }
 }

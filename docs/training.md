@@ -90,14 +90,20 @@ validation samples. Before anything is read:
 
 - **Locked partitions are refused** (`partition-locked`). The partitions
   named in `data.test` are written into the contract and nothing of them is
-  read. The worker gets no path to them.
+  read. The worker gets no path to them. What counts is the lock of today,
+  also when the version is older: a sample that has moved into a locked
+  partition since, or a copy of its picture, is refused in every version, for
+  training, export and variants alike.
 - **Proposals are not labels.** Only ground truth counts: what a person drew
   or accepted, and what was imported as such. `data.trust.reviewed_only` is
   stricter. `data.trust.weak` lets unreviewed proposals in deliberately,
   above a score and with a weight; the contract and the model say how many,
-  and they never validate.
+  and they never validate. The weight scales what a picture adds to the loss.
+  PatchCore and PaDiM have no loss and weigh nothing; their log says so.
 - Samples nobody has looked at are left out or refused
   (`data.unmarked`); they are never taken for good ones without being told.
+  To validate an anomaly model, a sample whose only fault is of a class left
+  out (`data.classes`) is left out, too.
 - Pictures in both parts, or nearly the same ones, are warned about.
 - An anomaly model learns from good samples only (`abnormal-in-training`).
 
@@ -166,6 +172,10 @@ earlier version again.
 
 `variant` makes an `fp16` or `int8` model as a version of its own with its
 own proof and studies. Ranges of `int8` come from **training** pictures only.
+Its weights have 7 bits: with 8, x86 processors without VNNI cut sums off, and
+the same file found nothing on one computer that was right on another (seen in
+CI). A study of an `int8` model holds for the kind of processor it ran on:
+repeat it on the computer of the inspection.
 Its numbers are expected to differ; they are written down, and a study says
 what that costs. PatchCore and PaDiM have no variants: their distances lose
 their meaning.
@@ -213,13 +223,14 @@ owner writes).
 
 Nothing is sent because a job was started. `ov train transfer plates t0001`
 says what would be sent, how much and where to; `--allow` gives leave for
-this data and this backend, by checksum. Programs cannot give it
-(`person-required`). What is verified is the protocol between two programs
+this data and this backend, by checksum, and for the model file the training
+begins with, if there is one. Programs cannot give it (`person-required`).
+From a training, only files in `checkpoints/` are taken back. What is verified is the protocol between two programs
 on one computer, not a network, and no service that costs money.
 
 ## Cleaning up
 
 `ov train do plates '{"op":"clean"}'` names prepared pictures no experiment
-needs and what interrupted exports left; with `"delete": true` a person
+needs and what interrupted exports left, none while an experiment is worked on; with `"delete": true` a person
 deletes them. Experiments, checkpoints, models and selections are deleted by
 people only, and a number is never given again.

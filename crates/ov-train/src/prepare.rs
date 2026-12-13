@@ -666,6 +666,8 @@ pub fn prepare(
     let data = dataset.select_training(&plan.choice, by, watch)?;
     let key = digest(&pretty(&json!({
         "format": PREPARED_VERSION,
+        // Counts changes of what is chosen for the same plan.
+        "rules": 2,
         "dataset": data.contract.dataset,
         "plan": plan,
     }))?);

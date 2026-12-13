@@ -55,6 +55,10 @@ class _Method:
         if any(not s.normal for s in c.data.parts["training"]):
             raise Refused("abnormal-in-training", "a picture to learn from is not good")
 
+    def all_alike(self):
+        if any(s.weight != 1 for s in self.c.data.parts["training"]):
+            self.c.channel.log("this method remembers pictures and weighs none: proposals count as much as what a person said")
+
     def limits(self):
         """The highest scores of good pictures kept aside: a beginning for
         a threshold, not a tuned one."""
@@ -158,6 +162,7 @@ def spread_out(f, count, seed, step):
 class PatchCore(_Method):
     def __init__(self, c):
         super().__init__(c)
+        self.all_alike()
         maps = [m for m in KNOWN[c.initialization["id"]]["pyramid"]][1:]
         self.maps = Maps(graph(c, maps), c["around"]).to(c.device).eval()
         self.bank = None
@@ -215,6 +220,7 @@ class Distance(nn.Module):
 class Padim(_Method):
     def __init__(self, c):
         super().__init__(c)
+        self.all_alike()
         maps = KNOWN[c.initialization["id"]]["pyramid"]
         self.maps = Maps(graph(c, maps), 1).to(c.device).eval()
         if len(c.data.parts["training"]) < 2:
@@ -319,9 +325,11 @@ class Student(_Learned):
     def loss(self, samples, x):
         with torch.no_grad():
             teacher = self.teacher(x)
+        trust = torch.tensor([s.weight for s in samples], device=x.device)
         loss = 0.0
         for t, s in zip(teacher, self.module(x)):
-            loss = loss + 0.5 * ((F.normalize(t, dim=1) - F.normalize(s.float(), dim=1)) ** 2).sum(1).mean()
+            each = 0.5 * ((F.normalize(t, dim=1) - F.normalize(s.float(), dim=1)) ** 2).sum(1).mean((1, 2))
+            loss = loss + (each * trust).mean()
         return loss, {}
 
     def module_for_export(self):
@@ -345,7 +353,8 @@ class Reconstruction(_Learned):
         self.module = Autoencoder(c.channels, c["width"], c["code"])
 
     def loss(self, samples, x):
-        return ((self.module(x).float() - x) ** 2).mean(), {}
+        each = ((self.module(x).float() - x) ** 2).mean((1, 2, 3))
+        return (each * torch.tensor([s.weight for s in samples], device=x.device)).mean(), {}
 
     def module_for_export(self):
         return Rebuilt(self.module, self.c["blur"]).to(self.c.device).eval()

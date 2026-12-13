@@ -304,7 +304,10 @@ def _int8(c, source, path, name, count):
         # The small differences an anomaly map is made of would not survive
         # 256 steps, and good pictures do not show how large they can be.
         fine = [n.name for n in onnx.load(ready).graph.node if "/smooth/" in n.name]
-        quantize_static(ready, path, Pictures(), nodes_to_exclude=fine, quant_format=QuantFormat.QDQ, per_channel=True, activation_type=QuantType.QUInt8,
+        # Weights of 7 bits: x86 processors without VNNI add two products in
+        # 16 bits, and what does not fit is cut off. The same file would give
+        # other answers on another computer.
+        quantize_static(ready, path, Pictures(), nodes_to_exclude=fine, quant_format=QuantFormat.QDQ, per_channel=True, reduce_range=True, activation_type=QuantType.QUInt8,
                         weight_type=QuantType.QInt8, op_types_to_quantize=QUANTIZED)
         # What compares the picture with something sees the picture itself,
         # not one cut off at the brightest of the good ones.

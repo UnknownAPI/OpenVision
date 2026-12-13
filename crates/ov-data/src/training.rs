@@ -74,7 +74,7 @@ impl Served for TrainingTask {
             Self::Classification | Self::MultiLabel | Self::Embedding => {
                 role == Some(ClassRole::Label)
             }
-            Self::Anomaly => true,
+            Self::Anomaly => role.is_some_and(|r| self.learns(r)),
             Self::Text => a.text.as_ref().is_some_and(|t| !t.unreadable),
             Self::Keypoints => a
                 .geometry
@@ -699,6 +699,60 @@ impl DataChoice {
 }
 
 impl Dataset {
+    /// Refuses samples that are in a locked partition by now, and copies of
+    /// their pictures. The version a model learns from may be older than the
+    /// lock, and a sample may have moved since.
+    fn refuse_locked<'s>(
+        &self,
+        samples: impl Iterator<Item = &'s Sample>,
+        watch: &Watch<'_>,
+    ) -> Result<()> {
+        let now = self.snapshot(None)?;
+        let locked = |s: &Sample| {
+            let id = s.partition.as_deref()?;
+            now.header().partition(id).filter(|p| p.locked)
+        };
+        if !now.header().partitions.iter().any(|p| p.locked) {
+            return Ok(());
+        }
+        let (mut ids, mut pictures) = (BTreeSet::new(), BTreeSet::new());
+        for s in samples {
+            ids.insert(s.id.clone());
+            pictures.extend(s.images.iter().map(|i| i.sha256.clone()));
+        }
+        let (mut same, mut copies) = (BTreeMap::new(), BTreeMap::new());
+        now.for_each(watch, |s| {
+            if let Some(p) = locked(s) {
+                let copy = || s.images.iter().any(|i| pictures.contains(&i.sha256));
+                if ids.contains(&s.id) {
+                    *same.entry(p.id.clone()).or_insert(0u64) += 1;
+                } else if copy() {
+                    *copies.entry(p.id.clone()).or_insert(0u64) += 1;
+                }
+            }
+            Ok(())
+        })?;
+        if let Some((id, n)) = same.first_key_value() {
+            return error(
+                "partition-locked",
+                format!(
+                    "{n} of the samples are in partition `{id}` by now, which is locked and \
+                     serves evaluation only"
+                ),
+            );
+        }
+        if let Some((id, n)) = copies.first_key_value() {
+            return error(
+                "partition-locked",
+                format!(
+                    "{n} pictures of the locked partition `{id}` are among the samples under \
+                     another id: what is learned from would be tested on"
+                ),
+            );
+        }
+        Ok(())
+    }
+
     /// Chooses what a model learns from: samples, annotations, classes and
     /// variations, with the contract that says so. Locked partitions are
     /// refused. Nothing is written and no use is recorded.
@@ -737,6 +791,7 @@ impl Dataset {
             Some(query) => chosen(&snapshot, query, &choice.trust, false, watch)?,
             None => Vec::new(),
         };
+        self.refuse_locked(training.iter().chain(&validation), watch)?;
         warnings.extend(choice.check_parts(&training, &validation, schema)?);
         if !training.iter().any(|s| choice.serves(s, schema)) {
             return error(
@@ -921,6 +976,16 @@ impl DataChoice {
         all.any(|a| self.task.served_by(a, schema))
     }
 
+    /// Whether an annotation says that something is wrong, with a class that
+    /// is left out.
+    fn hides(&self, a: &Annotation, schema: &AnnotationSchema) -> bool {
+        matches!(self.classes.get(&a.class), Some(None))
+            && schema.class(&a.class).is_some_and(|c| {
+                TrainingTask::Anomaly.learns(c.role)
+                    && !(c.role == ClassRole::Label && c.acceptance == Acceptance::Accept)
+            })
+    }
+
     /// Leaves out samples of which nobody said what they show.
     fn leave_out(
         &self,
@@ -936,9 +1001,14 @@ impl DataChoice {
             self.task,
             T::Classification | T::Embedding | T::Text | T::Keypoints
         );
-        let (mut unsaid, mut empty) = (0, 0);
+        let (mut unsaid, mut empty, mut unlearned) = (0, 0, 0);
         samples.retain(|s| {
-            if self.task == T::Anomaly || self.serves(s, schema) {
+            // Without what is wrong with it, it would pass for a good one.
+            if self.task == T::Anomaly && s.annotations.iter().any(|a| self.hides(a, schema)) {
+                unlearned += 1;
+                return false;
+            }
+            if self.serves(s, schema) {
                 return true;
             }
             let background = match self.unmarked {
@@ -957,6 +1027,12 @@ impl DataChoice {
             warnings.push(format!(
                 "{unsaid} {part} samples were left out: nothing of this task is annotated on them, \
                  and that does not say that there is nothing"
+            ));
+        }
+        if unlearned > 0 {
+            warnings.push(format!(
+                "{unlearned} {part} samples were left out: what is wrong with them is of a class \
+                 that is not learned"
             ));
         }
         if empty > 0 {
@@ -1140,6 +1216,69 @@ mod tests {
         assert_eq!(c.training.samples, 2);
         // The abnormal one is kept to validate with.
         assert_eq!(c.validation.unwrap().classes["bad"], 1);
+
+        let choose = |d: &Dataset, r: &TrainingRequest| {
+            unwatched(|w| d.select_training(&r.choice(), &me(), w))
+                .unwrap()
+                .contract
+        };
+        // Without the class that says what is wrong it is no good one.
+        for class in ["bad", "scratch"] {
+            r.classes = BTreeMap::from([(class.to_owned(), None)]);
+            let c = choose(&d, &r);
+            assert_eq!(c.validation.as_ref().unwrap().samples, 1, "{class}");
+            let said = |w: &String| w.contains("of a class that is not learned");
+            assert!(c.warnings.iter().any(said), "{:?}", c.warnings);
+        }
+        // Neither is one of which nobody said anything.
+        r.classes.clear();
+        let bare = DataEdit::RemoveAnnotations {
+            sample: SampleId::numbered(6),
+            annotations: (d
+                .draft()
+                .get(&SampleId::numbered(6))
+                .unwrap()
+                .annotations
+                .iter())
+            .map(|a| a.id.clone())
+            .collect(),
+        };
+        d.apply(&bare, &me(), None).unwrap();
+        let request = FreezeRequest {
+            message: "bare".into(),
+            ..FreezeRequest::default()
+        };
+        unwatched(|w| d.freeze(&request, &me(), w)).unwrap();
+        r.version = "v0002".into();
+        let c = choose(&d, &r);
+        assert_eq!(c.validation.unwrap().samples, 1);
+        r.unmarked = Unmarked::Background;
+        let c = choose(&d, &r);
+        assert_eq!(c.validation.unwrap().samples, 2);
+    }
+
+    #[test]
+    fn what_is_locked_by_now_is_learned_from_in_no_version() {
+        let (root, mut d) = plates();
+        let r = request(&root, TrainingTask::Detection);
+        let choose = |d: &Dataset| unwatched(|w| d.select_training(&r.choice(), &me(), w));
+        choose(&d).unwrap();
+        // One sample of version 1 is put aside for the last test.
+        let moved = DataEdit::SetPartition {
+            samples: crate::Selection::from(&SampleId::numbered(5)),
+            partition: Some("test".into()),
+        };
+        d.apply(&moved, &me(), None).unwrap();
+        choose(&d).unwrap();
+        let lock = DataEdit::LockPartition {
+            partition: "test".into(),
+            locked: true,
+            reason: "for the last test".into(),
+        };
+        d.apply(&lock, &me(), None).unwrap();
+        let refused = choose(&d).unwrap_err();
+        assert_eq!(refused.code, "partition-locked");
+        assert!(refused.message.contains("`test` by now"), "{refused:?}");
     }
 
     #[test]

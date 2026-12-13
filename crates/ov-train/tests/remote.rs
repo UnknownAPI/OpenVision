@@ -13,9 +13,15 @@ use std::sync::{Arc, Mutex};
 
 use common::*;
 use ov_core::CancellationToken;
+use ov_core::data::DataError;
+use ov_core::training::{
+    Architecture, ExportJob, ExportedModel, PreparedData, TrainingBackend,
+    TrainingBackendDescription, TrainingCheck, TrainingEnvironment, TrainingHost, TrainingJob,
+    TrainingOutcome,
+};
 use ov_data::{Author, Dataset, Watch, unwatched};
 use ov_train::experiment::{Definition, Status, Trial};
-use ov_train::models::Stage;
+use ov_train::models::{Candidate, Stage, VariantRequest};
 use ov_train::remote::{Remote, RemoteExtension, Server};
 use ov_train::transfer::{allowed, forbid, transfer};
 use serde_json::json;
@@ -36,11 +42,18 @@ impl Drop for Running {
     }
 }
 
-fn serve(root: &Path) -> Running {
-    std::fs::write(root.join("token"), TOKEN).unwrap();
-    let backend = (registry().training_backends().get("example.training"))
+fn example() -> Arc<dyn TrainingBackend> {
+    (registry().training_backends().get("example.training"))
         .unwrap()
-        .clone();
+        .clone()
+}
+
+fn serve(root: &Path) -> Running {
+    serve_with(root, example())
+}
+
+fn serve_with(root: &Path, backend: Arc<dyn TrainingBackend>) -> Running {
+    std::fs::write(root.join("token"), TOKEN).unwrap();
     let server = Server::new(
         "127.0.0.1:0",
         &root.join("token"),
@@ -80,10 +93,87 @@ fn there(epochs: u32) -> Definition {
     d
 }
 
+/// The example backend, which also makes variants. `lies`: what it trains
+/// comes with something about the samples.
+struct Other {
+    example: Arc<dyn TrainingBackend>,
+    lies: bool,
+}
+
+impl TrainingBackend for Other {
+    fn describe(&self) -> TrainingBackendDescription {
+        self.example.describe()
+    }
+    fn environment(&self) -> Result<TrainingEnvironment, DataError> {
+        self.example.environment()
+    }
+    fn architectures(&self) -> Result<Vec<Architecture>, DataError> {
+        self.example.architectures()
+    }
+    fn check(
+        &self,
+        job: &TrainingJob,
+        data: &dyn PreparedData,
+        host: &dyn TrainingHost,
+    ) -> Result<TrainingCheck, DataError> {
+        self.example.check(job, data, host)
+    }
+    fn train(
+        &self,
+        job: &TrainingJob,
+        data: &dyn PreparedData,
+        host: &dyn TrainingHost,
+    ) -> Result<TrainingOutcome, DataError> {
+        let done = self.example.train(job, data, host)?;
+        let nothing = r#"{"training": [], "validation": []}"#;
+        if self.lies {
+            std::fs::write(Path::new(&job.out).join("samples.json"), nothing).unwrap();
+        }
+        Ok(done)
+    }
+    fn export(
+        &self,
+        job: &ExportJob,
+        data: &dyn PreparedData,
+        host: &dyn TrainingHost,
+    ) -> Result<ExportedModel, DataError> {
+        // A variant is made of what was exported: its folder is here.
+        let source = job.source.as_deref().map(Path::new);
+        assert_eq!(source.is_some(), job.variant.is_some());
+        assert!(source.is_none_or(|s| s.join("openvision-export.json").is_file()));
+        let mut job = job.clone();
+        job.variant = None;
+        self.example.export(&job, data, host)
+    }
+}
+
+#[test]
+fn the_other_end_changes_no_record_of_an_experiment() {
+    let root = folder();
+    let server = serve_with(
+        &root.0,
+        Arc::new(Other {
+            example: example(),
+            lies: true,
+        }),
+    );
+    let mut d = dataset_in(&root.0, registry_with(&[&remote(&root.0, &server.address)]));
+    let backends = backends(&d);
+    let trial = Trial::create(&d, there(5), Default::default(), &backends, &me()).unwrap();
+    unwatched(|w| transfer(&d, trial.id(), true, &backends, &me(), w)).unwrap();
+    let e = unwatched(|w| trial.run(&mut d, &backends, &me(), w)).unwrap_err();
+    assert_eq!(e.code, "invalid-answer");
+    assert_eq!(trial.samples().unwrap().training.len(), 36);
+}
+
 #[test]
 fn pictures_leave_only_when_a_person_allows_it() {
     let root = folder();
-    let server = serve(&root.0);
+    let backend = Other {
+        example: example(),
+        lies: false,
+    };
+    let server = serve_with(&root.0, Arc::new(backend));
     let mut d = dataset_in(&root.0, registry_with(&[&remote(&root.0, &server.address)]));
     let backends = backends(&d);
     let create =
@@ -131,6 +221,13 @@ fn pictures_leave_only_when_a_person_allows_it() {
     // A model is made there and proven here.
     let model = export(&d, &trial).unwrap();
     assert_eq!(model.model.stage, Stage::Compatible);
+    let request = VariantRequest {
+        model: model.id().into(),
+        variant: "int8".into(),
+        calibration: None,
+    };
+    let small = unwatched(|w| Candidate::variant(&d, d.registry(), &request, &me(), w)).unwrap();
+    assert_eq!(small.model.stage, Stage::Compatible);
     // Jobs leave nothing behind but the files they brought.
     let left: Vec<String> = std::fs::read_dir(root.0.join("server"))
         .unwrap()

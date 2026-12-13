@@ -70,7 +70,8 @@ class Lines:
         flat = torch.tensor([v for one in t for v in one], dtype=torch.long)
         if flat.numel() and int(flat.max()) >= y.shape[2]:
             raise Refused("wrong-characters", f"{int(flat.max())} characters for a network of {y.shape[2]}")
-        return F.ctc_loss(y, flat, steps, sizes, zero_infinity=True), {}
+        each = F.ctc_loss(y, flat, steps, sizes, reduction="none", zero_infinity=True) / sizes.clamp(min=1).to(y.device)
+        return (each * torch.tensor([s.weight for s in samples], device=y.device)).mean(), {}
 
     def read(self, y):
         out = []

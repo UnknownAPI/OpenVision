@@ -12,7 +12,12 @@ place: string,
 /**
  * SHA-256 of the prepared data.
  */
-data: string, pictures: number, bytes: number, 
+data: string, 
+/**
+ * SHA-256 of the model file the training begins with, which is sent,
+ * too.
+ */
+weights?: string, pictures: number, bytes: number, 
 /**
  * Who allowed it; nobody has yet when left out.
  */

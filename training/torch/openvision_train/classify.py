@@ -124,6 +124,7 @@ class Vectors:
         if not bool((count > 0).any()):
             return (v * 0).sum(), {}
         each = -(share * same).sum(1) / count.clamp(min=1)
+        each = each * torch.tensor([s.weight for s in samples], device=v.device)
         return each[count > 0].mean(), {}
 
     def measure(self, samples):

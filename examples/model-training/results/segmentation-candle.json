@@ -1,0 +1,515 @@
+{
+  "category": "candle",
+  "data": {
+    "training": {
+      "good": 40,
+      "defective": 40
+    },
+    "validation": {
+      "good": 10,
+      "defective": 10
+    },
+    "test": {
+      "good": 50,
+      "defective": 50
+    }
+  },
+  "picture": [
+    448,
+    352
+  ],
+  "check": {
+    "problems": 27
+  },
+  "training_seconds": 3322.4275,
+  "best": {
+    "best": true,
+    "bytes": 103375260,
+    "epoch": 14,
+    "file": "checkpoints/epoch-00014.pt",
+    "sha256": "fcc7edb5b5ea64c1ae3444e7a0da9b4ed47a543a18554df47b2098e30302ca0f",
+    "values": {
+      "loss": 0.995,
+      "mean_iou": 0.3258
+    }
+  },
+  "bytes": 34484065,
+  "largest_difference": {
+    "scores": {
+      "allowed": 0.01,
+      "largest": 0.000019,
+      "scale": 4.9564
+    }
+  },
+  "test": {
+    "execution.invalid": 0,
+    "areas.iou.defect": 0.3144,
+    "areas.dice.defect": 0.4784,
+    "areas.precision.defect": 0.3642,
+    "areas.recall.defect": 0.697,
+    "areas.accuracy": 0.9984,
+    "areas.region_recall": 0.6,
+    "areas.false_regions_per_image": 0.04,
+    "areas.false_area": 1927.05,
+    "areas.missed_area": 479.87,
+    "time.median": 319.8029,
+    "time.p95": 764.8515,
+    "time.mean": 375.2915
+  },
+  "missed": {
+    "results": [
+      {
+        "areas": {
+          "classes": {
+            "defect": {
+              "false_negatives": 140,
+              "false_positives": 0,
+              "true_negatives": 1499572,
+              "true_positives": 0
+            }
+          },
+          "counted": 1499712,
+          "false_regions": 0,
+          "regions": 1,
+          "regions_seen": 0,
+          "right": 1499572
+        },
+        "duration_ms": 263.3333,
+        "expected": [
+          "defective"
+        ],
+        "expected_acceptance": "reject",
+        "group": "s000151",
+        "level": 0,
+        "partition": "test",
+        "predicted": [],
+        "sample": "s000151",
+        "state": "valid"
+      },
+      {
+        "areas": {
+          "classes": {
+            "defect": {
+              "false_negatives": 151,
+              "false_positives": 0,
+              "true_negatives": 1499561,
+              "true_positives": 0
+            }
+          },
+          "counted": 1499712,
+          "false_regions": 0,
+          "regions": 1,
+          "regions_seen": 0,
+          "right": 1499561
+        },
+        "duration_ms": 298.8541,
+        "expected": [
+          "defective"
+        ],
+        "expected_acceptance": "reject",
+        "group": "s000154",
+        "level": 0,
+        "partition": "test",
+        "predicted": [],
+        "sample": "s000154",
+        "state": "valid"
+      },
+      {
+        "areas": {
+          "classes": {
+            "defect": {
+              "false_negatives": 342,
+              "false_positives": 22,
+              "true_negatives": 1499275,
+              "true_positives": 73
+            }
+          },
+          "counted": 1499712,
+          "false_regions": 0,
+          "regions": 1,
+          "regions_seen": 0,
+          "right": 1499348
+        },
+        "duration_ms": 253.2724,
+        "expected": [
+          "defective"
+        ],
+        "expected_acceptance": "reject",
+        "group": "s000158",
+        "level": 0,
+        "partition": "test",
+        "predicted": [],
+        "sample": "s000158",
+        "state": "valid"
+      },
+      {
+        "areas": {
+          "classes": {
+            "defect": {
+              "false_negatives": 124,
+              "false_positives": 0,
+              "true_negatives": 1499588,
+              "true_positives": 0
+            }
+          },
+          "counted": 1499712,
+          "false_regions": 0,
+          "regions": 1,
+          "regions_seen": 0,
+          "right": 1499588
+        },
+        "duration_ms": 269.344,
+        "expected": [
+          "defective"
+        ],
+        "expected_acceptance": "reject",
+        "group": "s000159",
+        "level": 0,
+        "partition": "test",
+        "predicted": [],
+        "sample": "s000159",
+        "state": "valid"
+      },
+      {
+        "areas": {
+          "classes": {
+            "defect": {
+              "false_negatives": 5799,
+              "false_positives": 0,
+              "true_negatives": 1493913,
+              "true_positives": 0
+            }
+          },
+          "counted": 1499712,
+          "false_regions": 0,
+          "regions": 1,
+          "regions_seen": 0,
+          "right": 1493913
+        },
+        "duration_ms": 327.9674,
+        "expected": [
+          "defective"
+        ],
+        "expected_acceptance": "reject",
+        "group": "s000160",
+        "level": 0,
+        "partition": "test",
+        "predicted": [],
+        "sample": "s000160",
+        "state": "valid"
+      }
+    ],
+    "schema": "openvision.data.results",
+    "schema_version": 1,
+    "total": 20
+  },
+  "measured": [
+    {
+      "picture": "candle/anomaly/044",
+      "drawn_px2": 140,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/010",
+      "drawn_px2": 4701,
+      "found_px2": 10249.5292,
+      "outlines": 3
+    },
+    {
+      "picture": "candle/anomaly/088",
+      "drawn_px2": 13050,
+      "found_px2": 19133.9225,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/057",
+      "drawn_px2": 151,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/078",
+      "drawn_px2": 1112,
+      "found_px2": 6269.7174,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/074",
+      "drawn_px2": 3427,
+      "found_px2": 11080.7209,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/063",
+      "drawn_px2": 10834,
+      "found_px2": 18423.8316,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/020",
+      "drawn_px2": 415,
+      "found_px2": 33.0275,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/052",
+      "drawn_px2": 124,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/062",
+      "drawn_px2": 5799,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/053",
+      "drawn_px2": 1686,
+      "found_px2": 4502.747,
+      "outlines": 2
+    },
+    {
+      "picture": "candle/anomaly/098",
+      "drawn_px2": 18387,
+      "found_px2": 9908.2452,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/072",
+      "drawn_px2": 1318,
+      "found_px2": 13612.828,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/008",
+      "drawn_px2": 2234,
+      "found_px2": 6412.8365,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/077",
+      "drawn_px2": 1406,
+      "found_px2": 10348.6117,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/080",
+      "drawn_px2": 1280,
+      "found_px2": 2609.1712,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/013",
+      "drawn_px2": 1495,
+      "found_px2": 5240.3608,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/093",
+      "drawn_px2": 3733,
+      "found_px2": 18434.8407,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/041",
+      "drawn_px2": 480,
+      "found_px2": 2218.346,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/051",
+      "drawn_px2": 88,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/025",
+      "drawn_px2": 2068,
+      "found_px2": 5097.2417,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/026",
+      "drawn_px2": 2858,
+      "found_px2": 5427.5166,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/071",
+      "drawn_px2": 913,
+      "found_px2": 6941.2763,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/015",
+      "drawn_px2": 1736,
+      "found_px2": 3677.0599,
+      "outlines": 2
+    },
+    {
+      "picture": "candle/anomaly/032",
+      "drawn_px2": 930,
+      "found_px2": 10117.4193,
+      "outlines": 2
+    },
+    {
+      "picture": "candle/anomaly/034",
+      "drawn_px2": 3702,
+      "found_px2": 3016.5102,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/055",
+      "drawn_px2": 141,
+      "found_px2": 842.2008,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/049",
+      "drawn_px2": 130,
+      "found_px2": 462.3848,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/035",
+      "drawn_px2": 2230,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/043",
+      "drawn_px2": 111,
+      "found_px2": 478.8985,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/094",
+      "drawn_px2": 20344,
+      "found_px2": 16238.513,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/058",
+      "drawn_px2": 37,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/004",
+      "drawn_px2": 4993,
+      "found_px2": 9561.4567,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/056",
+      "drawn_px2": 44,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/075",
+      "drawn_px2": 736,
+      "found_px2": 8036.6878,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/036",
+      "drawn_px2": 1865,
+      "found_px2": 1965.1353,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/016",
+      "drawn_px2": 1066,
+      "found_px2": 5031.1868,
+      "outlines": 2
+    },
+    {
+      "picture": "candle/anomaly/047",
+      "drawn_px2": 52,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/073",
+      "drawn_px2": 440,
+      "found_px2": 6814.6709,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/048",
+      "drawn_px2": 54,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/050",
+      "drawn_px2": 2761,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/031",
+      "drawn_px2": 2366,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/092",
+      "drawn_px2": 4454,
+      "found_px2": 2922.9323,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/033",
+      "drawn_px2": 2400,
+      "found_px2": 0,
+      "outlines": 0
+    },
+    {
+      "picture": "candle/anomaly/024",
+      "drawn_px2": 1830,
+      "found_px2": 3330.2713,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/066",
+      "drawn_px2": 13415,
+      "found_px2": 16684.3841,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/096",
+      "drawn_px2": 3223,
+      "found_px2": 15231.1748,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/085",
+      "drawn_px2": 7973,
+      "found_px2": 16089.8894,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/045",
+      "drawn_px2": 70,
+      "found_px2": 357.7977,
+      "outlines": 1
+    },
+    {
+      "picture": "candle/anomaly/095",
+      "drawn_px2": 3573,
+      "found_px2": 6979.8083,
+      "outlines": 1
+    }
+  ],
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

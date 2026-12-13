@@ -127,7 +127,7 @@ struct Sent {
     bytes: u64,
 }
 
-fn sound(path: &str) -> bool {
+pub(crate) fn sound(path: &str) -> bool {
     !path.is_empty()
         && !path.contains([':', '\\'])
         && Path::new(path)
@@ -289,15 +289,21 @@ impl Luggage {
         Ok(())
     }
 
-    /// Replaces the paths of a job by names, and lists the files.
-    fn job(&mut self, job: &mut TrainingJob) -> Result<()> {
-        let folder = PathBuf::from(&job.data);
-        for about in files_of("data", &folder)? {
+    /// Every file of a folder, which the other end finds as a folder again.
+    fn pack_folder(&mut self, part: &str, named: &mut String) -> Result<()> {
+        let folder = PathBuf::from(&*named);
+        for about in files_of(part, &folder)? {
             let place = folder.join(&about.path);
             (self.places).insert((about.part.clone(), about.path.clone()), place);
             self.files.push(about);
         }
-        job.data = String::new();
+        *named = String::new();
+        Ok(())
+    }
+
+    /// Replaces the paths of a job by names, and lists the files.
+    fn job(&mut self, job: &mut TrainingJob) -> Result<()> {
+        self.pack_folder("data", &mut job.data)?;
         job.out = String::new();
         if let Some(w) = &mut job.initialization.weights {
             self.pack("weights", &mut w.file)?;
@@ -428,7 +434,10 @@ impl Remote {
                     std::thread::sleep(Duration::from_millis(100));
                 }
             });
-            let result = listen(&mut wire, out, host);
+            // A training brings its checkpoints. What else is in the folder of
+            // an experiment is written by this computer only.
+            let takes = |path: &str| operation != "train" || path.starts_with("checkpoints/");
+            let result = listen(&mut wire, out, &takes, host);
             over.store(true, Ordering::Relaxed);
             let _ = talker.join();
             result
@@ -442,7 +451,12 @@ fn part<T: serde::de::DeserializeOwned>(answer: &Json, name: &str) -> Result<T> 
         .map_err(|e| DataError::new("invalid-answer", format!("`{name}`: {e}")))
 }
 
-fn listen(wire: &mut Wire, out: &Path, host: &dyn TrainingHost) -> Result<Json> {
+fn listen(
+    wire: &mut Wire,
+    out: &Path,
+    takes: &dyn Fn(&str) -> bool,
+    host: &dyn TrainingHost,
+) -> Result<Json> {
     loop {
         let message = wire.hear()?;
         match message["type"].as_str().unwrap_or_default() {
@@ -457,7 +471,7 @@ fn listen(wire: &mut Wire, out: &Path, host: &dyn TrainingHost) -> Result<Json> 
                     return error("invalid-answer", "too many files came back");
                 }
                 for about in &files {
-                    if !sound(&about.path) || about.bytes > MOST_FILE {
+                    if !sound(&about.path) || !takes(&about.path) || about.bytes > MOST_FILE {
                         return error(
                             "invalid-answer",
                             format!("`{}` is not a file of the result", about.path),
@@ -551,7 +565,7 @@ impl TrainingBackend for Remote {
         luggage.job(&mut job.job)?;
         luggage.pack("checkpoint", &mut job.checkpoint.file)?;
         if let Some(source) = &mut job.source {
-            luggage.pack("source", source)?;
+            luggage.pack_folder("source", source)?;
         }
         let result = self.work("export", &as_json(&job)?, &luggage, &out, host)?;
         part(&json!({"model": result}), "model")
@@ -827,7 +841,7 @@ impl Server {
             settle(&mut job.job)?;
             job.checkpoint.file = named(folder, "checkpoint", &job.checkpoint.file)?;
             if let Some(source) = &mut job.source {
-                *source = named(folder, "source", source)?;
+                *source = text(folder.join("source"));
             }
             return as_json(&contained(&self.id, || {
                 self.backend.export(&job, data, host)

@@ -39,10 +39,13 @@ class Areas:
     def loss(self, samples, x):
         y, t = self.module(x).float(), self.target(samples)
         known = t != IGNORE
-        cross = F.cross_entropy(y, t, self.weight, ignore_index=IGNORE)
+        trust = torch.tensor([s.weight for s in samples], device=y.device).view(-1, 1, 1)
+        each = F.cross_entropy(y, t, self.weight, ignore_index=IGNORE, reduction="none")
+        cross = (each * trust).sum() / self.weight[t[known]].sum().clamp(min=1e-12)
+        known = known * trust
         p = y.softmax(1) * known[:, None]
-        one = F.one_hot(t.masked_fill(~known, 0), self.classes).permute(0, 3, 1, 2) * known[:, None]
-        both, all = (p * one).sum((0, 2, 3)), (p + one).sum((0, 2, 3))
+        one = F.one_hot(t.masked_fill(t == IGNORE, 0), self.classes).permute(0, 3, 1, 2)
+        both, all = (p * one).sum((0, 2, 3)), (p + one * known[:, None]).sum((0, 2, 3))
         dice = 1 - ((2 * both[1:] + 1) / (all[1:] + 1)).mean()
         return cross + dice, {"cross_entropy": float(cross.detach()), "dice": float(dice.detach())}
 
@@ -149,7 +152,8 @@ class Points:
 
     def loss(self, samples, x):
         y, (t, known) = self.module(x).float(), self.target(samples)
-        return ((y - t) ** 2 * known * (1 + 20 * t)).mean(), {}
+        trust = torch.tensor([s.weight for s in samples], device=y.device).view(-1, 1, 1, 1)
+        return ((y - t) ** 2 * known * trust * (1 + 20 * t)).mean(), {}
 
     def positions(self, y):
         """Where every map is highest, [N, K, 2], and how high."""

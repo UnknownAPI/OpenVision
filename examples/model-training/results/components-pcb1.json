@@ -4,13 +4,13 @@
   "data": {
     "pictures": 160,
     "proposals": {
-      "checksum": "sha256:618d7c60ca17d5c148da9d07d517ff6dcf9afb116329f897ba18a0d2005978bd",
+      "checksum": "sha256:7ec8b50d8dfa041ca849914def730e226dc883dc61e67a83c622281b57e9da0f",
       "classes": {
         "crystal": 310,
         "pin": 1240,
         "transducer": 620
       },
-      "folder": "prepared/b600df231728a545",
+      "folder": "prepared/97324cb3f3a22d1d",
       "reused": false,
       "training": 320,
       "validation": 0,
@@ -29,13 +29,13 @@
     512,
     384
   ],
-  "training_seconds": 2210.5578,
+  "training_seconds": 2709.8975,
   "bytes": 3009045,
   "largest_difference": {
     "boxes": {
-      "allowed": 0.5302,
+      "allowed": 0.5279,
       "largest": 0.0001,
-      "scale": 510.2274
+      "scale": 507.8659
     },
     "classes": {
       "allowed": 0.022,
@@ -45,18 +45,18 @@
     "scores": {
       "allowed": 0.021,
       "largest": 0,
-      "scale": 0.9943
+      "scale": 0.985
     }
   },
   "agreement_with_the_classical_workflow": {
     "boards": 47,
     "expected": 329,
-    "found": 313,
+    "found": 317,
     "other": 0,
     "distance": {
-      "median": 3.1733,
-      "p95": 8.5659,
-      "largest": 15.2846
+      "median": 3.304,
+      "p95": 8.6943,
+      "largest": 14.8221
     }
   },
   "against_visa": {
@@ -65,8 +65,8 @@
       "reported_anyway": 1
     },
     "other_components_of_defective_boards": {
-      "found": 392,
-      "not_found": 111
+      "found": 421,
+      "not_found": 82
     },
     "partly_marked_left_out": 90,
     "boards_not_located": 17,
@@ -74,7 +74,7 @@
       {
         "board": "pcb1/anomaly/059",
         "component": "transducer",
-        "score": 0.8056
+        "score": 0.5987
       }
     ]
   },
@@ -82,23 +82,23 @@
     "boards": 50,
     "failed": 0,
     "measured": {
-      "by_detection": 43,
+      "by_detection": 47,
       "by_pattern": 46,
-      "by_both": 41
+      "by_both": 44
     },
     "spacing_px": {
       "by_detection": {
-        "mean": 560.4951,
-        "deviation": 4.8733
+        "mean": 560.4888,
+        "deviation": 4.7255
       },
       "by_pattern": {
-        "mean": 560.5738,
-        "deviation": 5.1617
+        "mean": 560.2055,
+        "deviation": 5.2427
       }
     },
     "difference_px": {
-      "median": 1.1265,
-      "largest": 15.008
+      "median": 1.0978,
+      "largest": 14.8551
     }
   },
   "computer": {

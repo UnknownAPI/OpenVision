@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -30,6 +31,11 @@ const FORMAT: &str = "openvision.training-experiment";
 const FORMAT_VERSION: u32 = 1;
 /// Somebody who works on an experiment says so more often than this.
 const ALIVE: Duration = Duration::from_secs(60);
+/// How often whoever works on an experiment says so at least.
+const BEAT: Duration = Duration::from_secs(5);
+/// How long a training must seem gone before another one takes its turn: a
+/// computer that was asleep wakes both.
+const SURE: Duration = Duration::from_secs(2);
 /// What is kept of the log and of the events.
 const MOST_LOG: u64 = 4 << 20;
 const MOST_EVENTS: u64 = 64 << 20;
@@ -419,6 +425,12 @@ fn weights(
                 characters.push(last.to_owned());
             }
         }
+        if !crate::remote::sound(artifact) {
+            return error(
+                "invalid-resource",
+                format!("`{file}` names a model file outside its folder"),
+            );
+        }
         path = path.with_file_name(artifact);
     }
     if known.characters.is_some() && characters.is_empty() {
@@ -602,7 +614,8 @@ impl Trial {
         let (contract, check, environment) = if thorough {
             let environment = contained(&definition.backend, || backend.environment())?;
             let (prepared, _) = prepare(dataset, &plan, &store(dataset).join(PREPARED), by, watch)?;
-            crate::transfer::check(dataset, &*backend, &prepared)?;
+            let weights = initialization.weights.as_ref();
+            crate::transfer::check(dataset, &*backend, &prepared, weights)?;
             let out = store(dataset).join(PREPARED).join("check");
             let job = definition.job(&a, &prepared, &out, initialization, None)?;
             let host = Quiet(watch);
@@ -807,27 +820,37 @@ impl Trial {
         by: &Author,
         watch: &Watch<'_>,
     ) -> Result<State> {
-        let state = self.state()?;
-        if !matches!(state.status, Status::Draft | Status::Queued) {
-            return error(
-                "experiment-ran",
-                format!(
-                    "`{}` was run already: what came of it is not overwritten. Duplicate it, or \
-                     resume it in a new experiment",
-                    self.id()
-                ),
-            );
-        }
-        let recorder = Recorder::begin(self, state, watch, Status::Queued)?;
-        let done = self
-            .turn(dataset, &recorder)
-            .and_then(|_turn| self.work(dataset, backends, by, &recorder));
+        let (recorder, _) = Recorder::begin(self, watch, Status::Queued, |state| {
+            if state.status.active() {
+                return error(
+                    "experiment-busy",
+                    format!("`{}` is waiting or running already", self.id()),
+                );
+            }
+            if state.status != Status::Draft {
+                return error(
+                    "experiment-ran",
+                    format!(
+                        "`{}` was run already: what came of it is not overwritten. Duplicate \
+                         it, or resume it in a new experiment",
+                        self.id()
+                    ),
+                );
+            }
+            Ok(())
+        })?;
+        let done = recorder.beating(|| {
+            let _turn = self.turn(dataset, &recorder)?;
+            self.work(dataset, backends, by, &recorder)
+        });
+        let done = recorder.reason(done);
         recorder.end(done)
     }
 
     /// Waits until no other training of this dataset runs.
     fn turn(&self, dataset: &Dataset, recorder: &Recorder<'_>) -> Result<Turn> {
         let place = store(dataset).join("running");
+        let mut silent: Option<Instant> = None;
         loop {
             match std::fs::OpenOptions::new()
                 .write(true)
@@ -837,7 +860,7 @@ impl Trial {
                 Ok(mut file) => {
                     file.write_all(self.id().as_bytes())
                         .map_err(io("write", &place))?;
-                    return Ok(Turn(place));
+                    return Ok(Turn(place, self.id().to_owned()));
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                     let other = std::fs::read_to_string(&place).unwrap_or_default();
@@ -849,8 +872,11 @@ impl Trial {
                     let fresh = std::fs::metadata(&place)
                         .and_then(|m| m.modified())
                         .is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(5)));
-                    if !fresh && active() != Some(true) {
+                    if fresh || active() == Some(true) {
+                        silent = None;
+                    } else if silent.get_or_insert_with(Instant::now).elapsed() > SURE {
                         let _ = std::fs::remove_file(&place);
+                        silent = None;
                         continue;
                     }
                 }
@@ -897,7 +923,8 @@ impl Trial {
         drop(data);
         recorder.change(|s| s.data = Some(used(&prepared, a.learns)))?;
 
-        crate::transfer::check(dataset, &*backend, &prepared)?;
+        let weights = initialization.weights.as_ref();
+        crate::transfer::check(dataset, &*backend, &prepared, weights)?;
         let resume = match &definition.resume {
             Some(r) => Some(Self::open(dataset, &r.experiment)?.resumable(r, &prepared)?),
             None => None,
@@ -929,12 +956,12 @@ impl Trial {
         backends: &TrainingBackends,
         by: &Author,
         watch: &Watch<'_>,
-    ) -> Result<(Arc<dyn TrainingBackend>, Prepared)> {
+    ) -> Result<(Arc<dyn TrainingBackend>, Prepared, Option<WeightsFile>)> {
         let d = self.definition();
         let (backend, a) = architecture(backends, &d.backend, &d.architecture)?;
-        let (plan, _) = d.plan(dataset.root(), &a)?;
+        let (plan, begins) = d.plan(dataset.root(), &a)?;
         let (prepared, _) = prepare(dataset, &plan, &store(dataset).join(PREPARED), by, watch)?;
-        Ok((backend, prepared))
+        Ok((backend, prepared, begins.weights))
     }
 
     /// A checkpoint another training of the same data may go on from.
@@ -1047,17 +1074,31 @@ impl Trial {
 }
 
 /// Prepared pictures no experiment of the dataset names any more.
+/// None while an experiment is worked on: it may be about to use them.
 pub fn unused_pictures(dataset: &Dataset) -> Vec<PathBuf> {
     let store = store(dataset);
-    let used: BTreeSet<PathBuf> = (Trial::list(dataset).iter())
-        .filter_map(|t| Some(store.join(t.state().ok()?.data?.folder)))
+    let states: Vec<State> = (Trial::list(dataset).iter())
+        .filter_map(|t| t.state().ok())
         .collect();
+    if states.iter().any(|s| s.status.active()) {
+        return Vec::new();
+    }
+    let used: BTreeSet<PathBuf> = (states.into_iter())
+        .filter_map(|s| Some(store.join(s.data?.folder)))
+        .collect();
+    // Somebody may be writing it for a review.
+    let fresh = |p: &Path| {
+        p.extension().is_some_and(|e| e == "partial")
+            && std::fs::metadata(p.join("images"))
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t.elapsed().is_ok_and(|e| e < ALIVE))
+    };
     (std::fs::read_dir(store.join(PREPARED))
         .into_iter()
         .flatten())
     .flatten()
     .map(|e| e.path())
-    .filter(|p| p.is_dir() && !used.contains(p))
+    .filter(|p| p.is_dir() && !used.contains(p) && !fresh(p))
     .collect()
 }
 
@@ -1107,11 +1148,59 @@ fn used(prepared: &Prepared, learns: bool) -> DataUsed {
 }
 
 /// The right to train, given back when it is dropped.
-struct Turn(PathBuf);
+struct Turn(PathBuf, String);
 
 impl Drop for Turn {
     fn drop(&mut self) {
+        // Another one's, when this one was taken for gone.
+        if std::fs::read_to_string(&self.0).is_ok_and(|id| id == self.1) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+}
+
+/// The right to look at the state of an experiment and to change it, for as
+/// long as that takes: of two programs that begin the same work, one does.
+struct Claim(PathBuf);
+
+impl Claim {
+    fn take(folder: &Path) -> Result<Self> {
+        let place = folder.join("claim");
+        let asked = Instant::now();
+        loop {
+            let made = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&place);
+            let Err(e) = made else {
+                return Ok(Self(place));
+            };
+            let left = std::fs::metadata(&place)
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t.elapsed().is_ok_and(|e| e > ALIVE));
+            if left {
+                let _ = std::fs::remove_file(&place);
+            }
+            if asked.elapsed() > Duration::from_secs(5) {
+                return Err(io("write", &place)(e));
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+impl Drop for Claim {
+    fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Says that a thread may end, also when the work beside it panics.
+struct Over<'a>(&'a AtomicBool);
+
+impl Drop for Over<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
     }
 }
 
@@ -1173,12 +1262,18 @@ fn appended(path: &Path) -> Result<(std::fs::File, u64)> {
 }
 
 impl<'a> Recorder<'a> {
+    /// Begins work on an experiment `may` agrees to. Also answers the state
+    /// it was in.
     pub(crate) fn begin(
         trial: &'a Trial,
-        mut state: State,
         watch: &'a Watch<'a>,
         status: Status,
-    ) -> Result<Self> {
+        may: impl FnOnce(&State) -> Result<()>,
+    ) -> Result<(Self, State)> {
+        let _claim = Claim::take(&trial.folder)?;
+        let mut state = trial.state()?;
+        may(&state)?;
+        let was = state.clone();
         let _ = std::fs::remove_file(trial.marker());
         let (events, event_bytes) = appended(&trial.folder.join("events.jsonl"))?;
         let (log, log_bytes) = appended(&trial.folder.join("log.txt"))?;
@@ -1189,7 +1284,7 @@ impl<'a> Recorder<'a> {
         state.started.get_or_insert_with(now);
         state.progress = None;
         trial.save(&state)?;
-        Ok(Self {
+        let recorder = Self {
             trial,
             watch,
             began: Instant::now(),
@@ -1208,7 +1303,37 @@ impl<'a> Recorder<'a> {
                 pace: None,
                 failed: None,
             }),
+        };
+        Ok((recorder, was))
+    }
+
+    /// Works, and says meanwhile that somebody is here: not everything that
+    /// takes long reports its progress.
+    pub(crate) fn beating<T>(&self, work: impl FnOnce() -> T) -> T {
+        let over = AtomicBool::new(false);
+        let (trial, kept, before, began) = (self.trial, &self.kept, self.before, self.began);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !over.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(50));
+                    let mut kept = kept.lock().unwrap_or_else(PoisonError::into_inner);
+                    if kept.saved.elapsed() > BEAT && !over.load(Ordering::Relaxed) {
+                        kept.state.beat = seconds_now();
+                        kept.state.seconds = before + began.elapsed().as_secs_f64();
+                        kept.saved = Instant::now();
+                        let _ = trial.save(&kept.state);
+                    }
+                }
+            });
+            let _over = Over(&over);
+            work()
         })
+    }
+
+    /// Why it really ended: a backend that is stopped because a limit was
+    /// passed says only that it was stopped.
+    pub(crate) fn reason<T>(&self, done: Result<T>) -> Result<T> {
+        done.map_err(|e| self.kept().failed.clone().unwrap_or(e))
     }
 
     fn kept(&self) -> MutexGuard<'_, Kept> {

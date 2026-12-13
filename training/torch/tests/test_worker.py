@@ -220,6 +220,55 @@ class Meaning(Case):
         bad = lambda image: {"scores": numpy.where(good(image)["scores"] > 0, numpy.nan, 0)}  # noqa: E731
         self.refused("export-differs", export.compare, e, bad, c, samples, (float("inf"), 0.0))
 
+    def test_what_is_trusted_half_teaches_half(self):
+        box = {"objects": [{"class": 0, "box": [5, 7, 24, 21]}]}
+        turned = {"objects": [{"class": 0, "rotated": [15, 14, 20, 9, 0.4]}]}
+        marks = {"objects": [{"points": [[20.3, 33.8, 2]]}]}
+
+        def area(_picture, i, folder):
+            mask = numpy.zeros((64, 64), "uint8")
+            mask[8:30, 8:30] = 1
+            Image.fromarray(mask).save(folder / f"masks/{i}.png")
+            return {"mask": f"masks/{i}.png"}
+
+        def thing(picture, i, folder):
+            return {"objects": [{"class": 0, "box": [8, 8, 30, 30], "mask": area(picture, i, folder)["mask"]}]}
+
+        for task, name, make, more, also in [
+            ("detection", "detector", lambda *_: box, {}, {"decoder_width": 8}),
+            ("rotated_detection", "rotated_detector", lambda *_: turned, {}, {"decoder_width": 8}),
+            ("instance_segmentation", "instances", thing, {}, {"decoder_width": 8}),
+            ("semantic_segmentation", "segmenter", area, {}, {"decoder_width": 8}),
+            ("keypoints", "points", lambda *_: marks, {"points": ["a"]}, {"decoder_width": 8}),
+            ("text", "reader", lambda *_: {"text": "AAB"}, {"characters": ["A", "B"]}, {}),
+            ("anomaly", "autoencoder", lambda *_: {"normal": True}, {}, {}),
+        ]:
+            with self.subTest(name):
+                folder = self.prepared(task, [make], classes=("stain",), **more)
+                learner, c = self.learner(folder, name, width=4, **also)
+                learner.module.eval()
+                samples = c.data.parts["training"]
+                whole, parts = learner.loss(samples, c.tensor(samples))
+                samples[0].weight = 0.5
+                half, _ = learner.loss(samples, c.tensor(samples))
+                # The overlap of areas is a share: one sample alone counts whole.
+                dice = parts["dice"] if name == "segmenter" else 0.0
+                self.assertAlmostEqual(float(half) - dice, (float(whole) - dice) / 2, delta=2e-3)
+
+    def test_small_numbers_fit_every_processor(self):
+        folder = self.prepared("classification", [sides] * 4)
+        _, c = self.learner(folder, "classifier", width=4)
+        source, small = str(self.folder / "source.onnx"), str(self.folder / "small.onnx")
+        net = torch.nn.Sequential(torch.nn.Conv2d(3, 4, 3), torch.nn.ReLU(), torch.nn.Flatten(), torch.nn.Linear(4 * 62 * 62, 2))
+        torch.onnx.export(net, (torch.zeros(1, 3, 64, 64),), source, input_names=["image"], output_names=["scores"], opset_version=17, dynamo=False)
+        export._int8(c, source, small, "image", 4)
+        model = onnx.load(small)
+        stored = {t.name: numpy_helper.to_array(t) for t in model.graph.initializer}
+        weights = [w for w in stored.values() if w.dtype == numpy.int8 and w.ndim > 1]
+        self.assertEqual(len(weights), 2)
+        # Two products with the largest input are added in 16 bits.
+        self.assertLessEqual(max(int(abs(w.astype(int)).max()) for w in weights) * 255 * 2, 32767)
+
     def test_overlap(self):
         a = torch.tensor([[0.0, 0, 10, 10]])
         b = torch.tensor([[0.0, 0, 10, 10], [5, 0, 15, 10], [20, 20, 30, 30]])
@@ -309,6 +358,29 @@ class Training(Case):
         a, b = (train.load(str(self.folder / n / r["last"]["file"]))["module"] for n, r in (("whole", whole), ("parts", rest)))
         for name in a:
             self.assertTrue(torch.allclose(a[name].float(), b[name].float(), atol=1e-6), name)
+
+    def test_it_goes_on_in_a_folder_of_its_own(self):
+        whole = self.run_it("whole", parameters=self.parameters)
+        with self.assertRaises(Cancelled):
+            self.run_it("first", Quiet(cancel_after=10), parameters=self.parameters)
+        # More than are kept were written: some are gone.
+        entry = self.channel.of("checkpoint")[-1]
+        self.assertGreater(len(self.channel.of("checkpoint_removed")), 0)
+        resume = {"file": str(self.folder / "first" / entry["file"]), "sha256": entry["sha256"]}
+        before = {p.name: sha256(p) for p in (self.folder / "first/checkpoints").iterdir()}
+        rest = self.run_it("second", parameters=self.parameters, resume=resume)
+        self.assertEqual(rest["last"]["epoch"], 6)
+        self.assertEqual(rest["best"]["epoch"], whole["best"]["epoch"])
+        for e in (rest["best"], rest["last"]):
+            self.assertEqual(sha256(self.folder / "second" / e["file"]), e["sha256"])
+        # What it went on from is as it was.
+        self.assertEqual(before, {p.name: sha256(p) for p in (self.folder / "first/checkpoints").iterdir()})
+        # Only one file came along: the best one is chosen anew.
+        (self.folder / "alone").mkdir()
+        alone = self.folder / "alone" / Path(entry["file"]).name
+        alone.write_bytes((self.folder / "first" / entry["file"]).read_bytes())
+        rest = self.run_it("third", parameters=self.parameters, resume={"file": str(alone), "sha256": entry["sha256"]})
+        self.assertTrue((self.folder / "third" / rest["best"]["file"]).is_file())
 
     def test_another_training_is_not_gone_on_with(self):
         done = self.run_it(parameters=self.parameters)

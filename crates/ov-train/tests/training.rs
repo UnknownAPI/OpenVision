@@ -8,9 +8,9 @@ mod common;
 use common::*;
 use ov_core::CancellationToken;
 use ov_core::data::SampleId;
-use ov_data::{Author, Condition, Dataset, RunHost, Watch, unwatched};
+use ov_data::{Author, Condition, DataEdit, Dataset, RunHost, Watch, unwatched};
 use ov_train::experiment::{Definition, Status, Trial};
-use ov_train::models::{Candidate, Stage, VariantRequest};
+use ov_train::models::{Candidate, ExportRequest, Stage, VariantRequest};
 use serde_json::{Value, json};
 
 #[test]
@@ -145,6 +145,126 @@ fn a_locked_partition_is_never_learned_from() {
             assert_ne!(sample.partition.as_deref(), Some("test"));
         }
     }
+}
+
+fn lock(d: &mut Dataset, partition: &str) {
+    let lock = DataEdit::LockPartition {
+        partition: partition.into(),
+        locked: true,
+        reason: "for a test".into(),
+    };
+    d.apply(&lock, &me(), None).unwrap();
+}
+
+fn variant(d: &Dataset, model: &Candidate) -> ov_data::Result<Candidate> {
+    let request = VariantRequest {
+        model: model.id().into(),
+        variant: "int8".into(),
+        calibration: None,
+    };
+    unwatched(|w| Candidate::variant(d, d.registry(), &request, &me(), w))
+}
+
+/// The lock is younger than the version, the training and the model.
+#[test]
+fn what_was_locked_since_reaches_no_worker() {
+    let root = folder();
+    let mut d = dataset(&root.0);
+    let trial = trained(&mut d, definition(json!({"epochs": 5})));
+    let model = export(&d, &trial).unwrap();
+    lock(&mut d, "validation");
+    let x = definition(json!({"epochs": 5}));
+    let all = backends(&d);
+    let review = unwatched(|w| Trial::review(&d, x.clone(), &all, true, &me(), w));
+    assert_eq!(review.unwrap_err().code, "partition-locked");
+    let next = Trial::create(&d, x, Default::default(), &all, &me()).unwrap();
+    let run = unwatched(|w| next.run(&mut d, &all, &me(), w));
+    assert_eq!(run.unwrap_err().code, "partition-locked");
+    assert!(next.state().unwrap().data.is_none());
+    assert_eq!(export(&d, &trial).unwrap_err().code, "partition-locked");
+    assert_eq!(variant(&d, &model).unwrap_err().code, "partition-locked");
+    assert_eq!(trial.state().unwrap().status, Status::Exported);
+}
+
+#[test]
+fn a_version_is_no_way_to_another_folder() {
+    let root = folder();
+    let mut d = dataset(&root.0);
+    let trial = trained(&mut d, definition(json!({"epochs": 5})));
+    for (model, version) in [
+        (None, Some("/../../../evil")),
+        (None, Some("..")),
+        (None, Some("1\\..\\evil")),
+        (Some("a/../../evil"), None),
+    ] {
+        let request = ExportRequest {
+            experiment: trial.id().into(),
+            checkpoint: None,
+            model: model.map(String::from),
+            version: version.map(String::from),
+        };
+        let made = unwatched(|w| Candidate::export(&d, d.registry(), &request, &me(), w));
+        assert_eq!(made.unwrap_err().code, "invalid-name");
+    }
+    assert!(Candidate::list(&d).is_empty());
+}
+
+/// Two programs are asked to run the same experiment while a third one
+/// trains.
+#[test]
+fn an_experiment_is_run_once() {
+    let root = folder();
+    let mut d = dataset(&root.0);
+    let all = backends(&d);
+    let create = |d: &Dataset, epochs: u32| {
+        let x = definition(json!({"epochs": epochs}));
+        Trial::create(d, x, Default::default(), &all, &me()).unwrap()
+    };
+    let (long, short) = (create(&d, 100_000), create(&d, 3));
+    let path = d.root().to_path_buf();
+    let in_thread = |trial: &Trial| {
+        let (trial, path, all) = (trial.clone(), path.clone(), all.clone());
+        std::thread::spawn(move || {
+            let mut d = Dataset::open(&path, registry()).unwrap();
+            unwatched(|w| trial.run(&mut d, &all, &me(), w))
+        })
+    };
+    let until = |trial: &Trial, status: Status| {
+        while trial.state().unwrap().status != status {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    let first = in_thread(&long);
+    until(&long, Status::Running);
+    let both = [in_thread(&short), in_thread(&short)];
+    until(&short, Status::Queued);
+    let third = unwatched(|w| short.run(&mut d, &all, &me(), w));
+    assert_eq!(third.unwrap_err().code, "experiment-busy");
+    long.cancel().unwrap();
+    assert_eq!(first.join().unwrap().unwrap_err().code, "cancelled");
+    let done = both.map(|t| t.join().unwrap().map_err(|e| e.code));
+    assert_eq!(done.iter().filter(|r| r.is_ok()).count(), 1, "{done:?}");
+    assert!(
+        done.iter()
+            .any(|r| matches!(r, Err(c) if c == "experiment-busy"))
+    );
+    assert_eq!(short.state().unwrap().status, Status::Completed);
+}
+
+#[test]
+fn too_much_on_the_disk_is_told_as_that() {
+    let root = folder();
+    let mut d = dataset(&root.0);
+    let all = backends(&d);
+    let mut x = definition(json!({"epochs": 100_000}));
+    x.budget.disk_mb = Some(1);
+    let trial = Trial::create(&d, x, Default::default(), &all, &me()).unwrap();
+    std::fs::write(trial.folder().join("large"), vec![0; 3 << 20]).unwrap();
+    let failed = unwatched(|w| trial.run(&mut d, &all, &me(), w)).unwrap_err();
+    assert_eq!(failed.code, "disk-budget-exceeded");
+    let state = trial.state().unwrap();
+    assert_eq!(state.status, Status::Failed);
+    assert_eq!(state.failure.unwrap().code, "disk-budget-exceeded");
 }
 
 #[test]

@@ -67,8 +67,8 @@
     {@const t = train.transfer}
     <section class="flex flex-col gap-2 border border-amber-500/60 p-3" data-testid="experiment-transfer">
       <p class="font-semibold">This training runs on another computer. Its pictures would leave this one.</p>
-      <p>{t.pictures} pictures, {size(t.bytes)}, to {t.place}. Parts kept for tests are not among them.</p>
-      <Button class="self-start" size="sm" variant="outline" onclick={() => train.allowTransfer()} data-testid="experiment-transfer-allow">Send these pictures there and train</Button>
+      <p>{t.pictures} pictures{t.weights ? ' and the model file it begins with' : ''}, {size(t.bytes)}, to {t.place}. Parts kept for tests are not among them.</p>
+      <Button class="self-start" size="sm" variant="outline" onclick={() => train.allowTransfer()} data-testid="experiment-transfer-allow">Send them there and train</Button>
     </section>
   {/if}
 

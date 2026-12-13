@@ -392,11 +392,9 @@ impl Candidate {
     ) -> Result<Self> {
         let trial = Trial::open(dataset, &request.experiment)?;
         let state = trial.state()?;
-        if !matches!(state.status, Status::Completed | Status::Exported) {
-            return error(
-                "not-trained",
-                format!("`{}` was not trained to its end", trial.id()),
-            );
+        at_rest(&trial, &state)?;
+        for name in [&request.model, &request.version].into_iter().flatten() {
+            plain(name)?;
         }
         let checkpoint = trial
             .checkpoint(&state, request.checkpoint.as_deref(), true)?
@@ -424,9 +422,11 @@ impl Candidate {
         let definition = trial.definition();
         let backends = registry.training_backends();
         let (_, a) = architecture(backends, &definition.backend, &definition.architecture)?;
-        let recorder = Recorder::begin(&trial, state.clone(), watch, Status::Exporting)?;
-        let done = (|| {
+        let (recorder, state) =
+            Recorder::begin(&trial, watch, Status::Exporting, |s| at_rest(&trial, s))?;
+        let done = recorder.beating(|| {
             let (plan, prepared) = trial.prepared(dataset, &a)?;
+            dataset.select_training(&plan.choice, by, watch)?;
             let (id, folder) = NUMBERS.take(&shelf(dataset))?;
             let out = folder.join("export");
             let job = ExportJob {
@@ -468,7 +468,8 @@ impl Candidate {
                 let _ = remove(&folder);
             }
             candidate
-        })();
+        });
+        let done = recorder.reason(done);
         // What was trained stays trained, whatever became of the export.
         match done {
             Ok(candidate) => {
@@ -502,7 +503,8 @@ impl Candidate {
             );
         }
         let trial = Trial::open(dataset, &m.from.experiment)?;
-        let state = trial.state()?;
+        at_rest(&trial, &trial.state()?)?;
+        plain(&request.variant)?;
         let backends = registry.training_backends();
         let (_, a) = architecture(backends, &m.from.backend, &m.from.architecture)?;
         let version = format!("{}-{}", m.version, request.variant);
@@ -514,9 +516,11 @@ impl Candidate {
                 format!("there is a version {version} of `{}` already", m.model),
             );
         }
-        let recorder = Recorder::begin(&trial, state.clone(), watch, Status::Exporting)?;
-        let done = (|| {
+        let (recorder, state) =
+            Recorder::begin(&trial, watch, Status::Exporting, |s| at_rest(&trial, s))?;
+        let done = recorder.beating(|| {
             let (plan, prepared) = trial.prepared(dataset, &a)?;
+            dataset.select_training(&plan.choice, by, watch)?;
             let (id, folder) = NUMBERS.take(&shelf(dataset))?;
             let job = ExportJob {
                 job: trial.job(&a, &prepared, &folder.join("export"), &state)?,
@@ -547,7 +551,8 @@ impl Candidate {
                 let _ = remove(&folder);
             }
             candidate
-        })();
+        });
+        let done = recorder.reason(done);
         recorder.back(state.status, done.as_ref().err())?;
         done
     }
@@ -757,6 +762,13 @@ impl Candidate {
             let found = (out.iter())
                 .map(|(n, t)| Ok((n.clone(), Numbers::of(t)?)))
                 .collect::<Result<BTreeMap<_, _>>>()?;
+            if i == 0 {
+                let missing = expected.keys().filter(|n| !found.contains_key(*n));
+                (check.problems).extend(missing.map(|n| format!("the file has no output `{n}`")));
+                if expected.is_empty() {
+                    (check.problems).push("the backend gave no answers to compare with".into());
+                }
+            }
             judge.compare(expected, &found, &mut check.outputs, &mut check.problems);
             check.pictures += 1;
         }
@@ -1186,7 +1198,8 @@ impl New<'_> {
         std::fs::create_dir_all(&out)
             .map_err(|e| DataError::new("io", format!("cannot create a folder: {e}")))?;
         let backend = backends.get(&self.from.backend)?.clone();
-        crate::transfer::check(self.dataset, &*backend, prepared)?;
+        let weights = job.job.initialization.weights.as_ref();
+        crate::transfer::check(self.dataset, &*backend, prepared, weights)?;
         let export = contained(&self.from.backend, || {
             backend.export(job, prepared, recorder)
         })?;
@@ -1241,6 +1254,41 @@ impl New<'_> {
         candidate.save()?;
         Ok(candidate)
     }
+}
+
+/// Whether a model can be made of an experiment now.
+fn at_rest(trial: &Trial, state: &crate::experiment::State) -> Result<()> {
+    if state.status.active() {
+        return error(
+            "experiment-busy",
+            format!("`{}` is being worked on", trial.id()),
+        );
+    }
+    if !state.status.trained() {
+        return error(
+            "not-trained",
+            format!("`{}` was not trained to its end", trial.id()),
+        );
+    }
+    Ok(())
+}
+
+/// A name that becomes part of the name of a file.
+fn plain(name: &str) -> Result<()> {
+    let first = name
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric());
+    let rest = name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || ".-_+".contains(c));
+    if first && rest && name.len() <= 100 {
+        return Ok(());
+    }
+    error(
+        "invalid-name",
+        format!("`{name}`: letters, digits and `. - _ +` only, and no more than 100 of them"),
+    )
 }
 
 /// The numbers of a tensor, whatever their kind.

@@ -3,6 +3,7 @@
 import math
 import os
 import platform
+import shutil
 import sys
 import time
 
@@ -243,6 +244,33 @@ class Keeper:
             return self.metric != "loss" and loss is not None and old is not None and loss < old
         return value > self.best["value"] if self.better == "higher" else value < self.best["value"]
 
+    def take_over(self, state, file):
+        """The best checkpoint so far comes along when a training goes on in
+        another folder; `file` is the one it goes on from."""
+        there = os.path.dirname(os.path.abspath(file))
+        best = state["best"]
+        if os.path.normcase(there) == os.path.normcase(os.path.abspath(self.folder)):
+            self.best, self.kept = best, state["kept"]
+            return
+        if not best:
+            return
+        name = os.path.basename(best["file"])
+        old, new = os.path.join(there, name), os.path.join(self.folder, name)
+        # The best one so far may be the one that was read; its checksum is
+        # not in itself.
+        known = best.get("sha256")
+        if not os.path.isfile(old) or (known is None and name != os.path.basename(file)) or (known and sha256(old) != known):
+            self.c.channel.log(f"the best checkpoint before, of epoch {best['epoch']}, is not here: the best one is chosen among the epochs from now on")
+            return
+        try:
+            shutil.copyfile(old, new + ".partial")
+            os.replace(new + ".partial", new)
+        except OSError as e:
+            raise Refused("checkpoint-failed", f"the checkpoint could not be written: {e}") from None
+        entry = {"file": f"checkpoints/{name}", "epoch": best["epoch"], "sha256": sha256(new), "bytes": os.path.getsize(new), "values": best["values"]}
+        self.best, self.kept = entry | {"value": best["value"]}, [entry]
+        self.c.channel.send("checkpoint", best=True, **entry)
+
     def write(self, state, epoch, values, best):
         name = f"epoch-{epoch:05d}.pt" if epoch is not None else "prepared.pt"
         path = os.path.join(self.folder, name)
@@ -261,7 +289,10 @@ class Keeper:
             if old is None:
                 break
             self.kept.remove(old)
-            os.remove(os.path.join(self.c.job["out"], *old["file"].split("/")))
+            try:
+                os.remove(os.path.join(self.c.job["out"], *old["file"].split("/")))
+            except FileNotFoundError:
+                pass
             self.c.channel.send("checkpoint_removed", file=old["file"])
         self.c.channel.send("checkpoint", best=best, **entry)
         return entry
@@ -326,7 +357,7 @@ def _learn(a, c, learner, begun):
         scaler.load_state_dict(state["scaler"])
         torch.set_rng_state(state["random"])
         epoch, waited, spent = state["epoch"], state["waited"], state["seconds"]
-        keeper.best, keeper.kept = state["best"], state["kept"]
+        keeper.take_over(state, job["resume"]["file"])
         channel.log(f"goes on after epoch {epoch}")
     best_before = dict(keeper.best) if keeper.best else None
     limit = job.get("budget", {}).get("seconds")

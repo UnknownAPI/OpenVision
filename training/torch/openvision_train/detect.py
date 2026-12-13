@@ -131,17 +131,20 @@ class Things:
         top = heat == 1
         # The focal loss of CenterNet: next to a centre a high score is
         # forgiven.
-        focal = -torch.where(top, (1 - p) ** 2 * torch.log(p), (1 - heat) ** 4 * p**2 * torch.log(1 - p)).sum()
-        parts = {"centres": focal / max(len(rows), 1)}
+        focal = -torch.where(top, (1 - p) ** 2 * torch.log(p), (1 - heat) ** 4 * p**2 * torch.log(1 - p)).sum((1, 2, 3))
+        trust = torch.tensor([s.weight for s in samples], device=x.device)
+        parts = {"centres": (focal * trust).sum() / max(len(rows), 1)}
         i, r, c = torch.nonzero(owner >= 0, as_tuple=True)
         if len(i):
             t = torch.tensor(rows, dtype=torch.float32)[owner[i, r, c]].to(x.device)
             at = lambda name: out[name][i.to(x.device), :, r.to(x.device), c.to(x.device)]  # noqa: E731
             place = torch.stack([t[:, 0] - (c.to(x.device) + 0.5), t[:, 1] - (r.to(x.device) + 0.5)], 1)
-            parts["offset"] = F.smooth_l1_loss(at("offset"), place, beta=0.1)
-            parts["size"] = F.smooth_l1_loss(at("size"), t[:, 2:4], beta=0.1)
+            mine = trust[i.to(x.device)][:, None]
+            far = lambda a, b: (F.smooth_l1_loss(a, b, beta=0.1, reduction="none") * mine).mean()  # noqa: E731
+            parts["offset"] = far(at("offset"), place)
+            parts["size"] = far(at("size"), t[:, 2:4])
             if self.rotated:
-                parts["angle"] = F.smooth_l1_loss(self._doubled(at("angle")), t[:, 4:6], beta=0.1)
+                parts["angle"] = far(self._doubled(at("angle")), t[:, 4:6])
             if self.instances:
                 parts["areas"] = self._areas(samples, out, at("coefficients"), t)
         return sum(parts.values()), {k: float(v.detach()) for k, v in parts.items()}
@@ -169,7 +172,7 @@ class Things:
             b = lambda v: v.view(-1, 1, 1)  # noqa: E731
             inside = ((xs - b(cx)).abs() <= b(bw) / 2 + 1) & ((ys - b(cy)).abs() <= b(bh) / 2 + 1)
             each = F.binary_cross_entropy_with_logits(y, truth, reduction="none") * inside
-            loss = loss + (each.sum((1, 2)) / inside.sum((1, 2)).clamp(min=1)).sum()
+            loss = loss + s.weight * (each.sum((1, 2)) / inside.sum((1, 2)).clamp(min=1)).sum()
             count += len(rows)
         return loss / max(count, 1)
 
