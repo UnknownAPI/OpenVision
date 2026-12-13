@@ -291,6 +291,9 @@ await scenario(
     await tools.until('the change', async () => (await revision()) > was);
     check((await revision()) === was + 1, 'sixty movements of the hand are one change of the workflow');
 
+    await page.key('s', { code: 'KeyS', keyCode: 83, modifiers: 2 });
+    await page.waitFor(`${q('save-state')}.innerText.includes('Saved')`, 'the change to be saved');
+
     console.log('while something computes');
     await open('busy.ovflow.json', `document.querySelectorAll('.ov-node').length === 41`);
     await page.pause(500);

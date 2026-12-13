@@ -124,6 +124,7 @@ pub const NODE_TYPES: &[&str] = &[
     "opencv.photo.denoise",
     "opencv.photo.edge_preserving",
     "opencv.photo.inpaint",
+    "opencv.video.background",
     "opencv.video.find_transform_ecc",
 ];
 

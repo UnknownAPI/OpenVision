@@ -21,6 +21,7 @@ opencv = { version = "0.102", default-features = false, features = ["imgproc", "
 # itself depends on ov-core only.
 ov-std.workspace = true
 ov-calib.workspace = true
+ov-engine.workspace = true
 # The generator (tools/codegen.rs) runs as a test; not a dependency of the
 # extension itself.
 serde.workspace = true

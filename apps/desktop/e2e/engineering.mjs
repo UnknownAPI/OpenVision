@@ -116,7 +116,7 @@ await scenario(
     await click('tab-results');
     check((await result('count')) === String(above(200)), 'kept, it is the workflow’s result');
     const changed = await reuseOf();
-    check(changed.tone === 'used again' && changed.mask === 'computed: changed: threshold', `only what changed was computed: ${JSON.stringify(changed)}`);
+    check(['tone', 'mask', 'count'].every((n) => changed[n] === 'used again'), `what was computed while trying is not computed a second time: ${JSON.stringify(changed)}`);
     await page.click('[aria-label="Undo"]');
     await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'one step to undo all of it');
     check(true, 'many values tried are one change');
@@ -126,6 +126,16 @@ await scenario(
       await click('tab-results');
       return seen;
     }
+
+    // A value nobody tried yet.
+    await select('mask');
+    await page.fill(`${tid('inspector-input-threshold')} input`, '199');
+    await until('the new value', async () => (await text('node-mask')).includes('199'));
+    await runIt();
+    const other = await reuseOf();
+    check(other.tone === 'used again' && other.mask === 'computed: changed: threshold', `only what changed was computed: ${JSON.stringify(other)}`);
+    await page.click('[aria-label="Undo"]');
+    await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'the value as it was');
 
     console.log('a breakpoint with a condition, watches');
     await select('mask');

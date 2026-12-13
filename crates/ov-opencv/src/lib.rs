@@ -35,6 +35,8 @@ mod pattern;
 #[cfg(feature = "native")]
 mod regions;
 #[cfg(feature = "native")]
+mod stateful;
+#[cfg(feature = "native")]
 mod warp;
 // Written by tools/codegen.rs from nodes.json (docs/opencv-node-generation.md).
 #[rustfmt::skip]
@@ -119,6 +121,7 @@ impl Extension for OpenCvExtension {
             colour::register(registrar);
             frequency::register(registrar);
             regions::register(registrar);
+            stateful::register(registrar);
             features::register(registrar);
             flann::register(registrar);
             pattern::register(registrar);

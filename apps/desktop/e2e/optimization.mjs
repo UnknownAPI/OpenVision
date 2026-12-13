@@ -166,8 +166,8 @@ await scenario(
     await put('objective-metric', 'acceptance.false_rejection');
     await put('optimize-trials', '5000');
     // Every value is another one, so that it cannot end by having tried all.
-    await put('vary-from', '-1000000');
-    await put('vary-to', '1000000');
+    await put('vary-from', '0');
+    await put('vary-to', '9999');
     await click('optimize-start');
     await there('tasks-open', 30_000);
     await click('tasks-open');

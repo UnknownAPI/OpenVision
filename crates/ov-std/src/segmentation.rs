@@ -1951,7 +1951,7 @@ fn range_input(id: &'static str, name: &str, default: f64, description: &str) ->
         .with_default(Literal::Float(default))
 }
 
-fn connectivity_input(ctx: &ExecContext<'_>) -> Result<Connectivity, NodeError> {
+pub(crate) fn connectivity_input(ctx: &ExecContext<'_>) -> Result<Connectivity, NodeError> {
     Ok(match ctx.input_variant("connectivity")? {
         "four" => Connectivity::Four,
         _ => Connectivity::Eight,

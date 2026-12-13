@@ -1175,6 +1175,21 @@
       ]
     },
     {
+      "module": "video",
+      "operation": "createBackgroundSubtractorMOG2",
+      "node": "opencv.video.background",
+      "status": "supported",
+      "strategy": "custom adapter",
+      "parameters": "history, variance threshold, shadows, learning rate; keeps its model from run to run (src/stateful.rs), starts again when size, format or parameters change or on Reset; frames seen are an output",
+      "platforms": [
+        "windows-x64"
+      ],
+      "tests": [
+        "it_learns_the_scene_and_marks_exactly_what_is_new",
+        "it_forgets_when_asked_or_made_for_something_else_and_not_for_a_refused_image"
+      ]
+    },
+    {
       "module": "core",
       "operation": "meanStdDev",
       "nodes": [

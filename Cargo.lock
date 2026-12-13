@@ -2776,6 +2776,7 @@ dependencies = [
  "opencv",
  "ov-calib",
  "ov-core",
+ "ov-engine",
  "ov-std",
  "serde",
  "serde_json",

@@ -62,7 +62,10 @@ fn main() {
             spread(times.collect())
         };
         let moved = measure(&mut |s, i| {
-            let at = Position { x: i as f64, y: 0.0 };
+            let at = Position {
+                x: i as f64,
+                y: 0.0,
+            };
             s.update_layout(LayoutUpdate::MoveNodes {
                 positions: BTreeMap::from([(id.clone(), at)]),
             });

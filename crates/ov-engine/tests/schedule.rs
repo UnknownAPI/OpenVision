@@ -7,9 +7,8 @@
 mod structured;
 
 use std::collections::BTreeMap;
-use std::time::Duration;
 
-use ov_core::{CancellationToken, NodeId, Value};
+use ov_core::{CancellationToken, NodeId, PortId, Value};
 use ov_engine::{
     Budget, EffectPolicy, ExecutionReport, Executor, NodeStatus, RunOptions, RunStatus, SkipReason,
     Workflow, compile,
@@ -349,14 +348,15 @@ fn cancelling_stops_every_thread() {
         cancel: cancel.clone(),
         ..with_threads(4)
     };
+    /// Cancels as soon as the first node is done, however slow the machine.
+    struct CancelFirst(CancellationToken);
+    impl ov_engine::RunObserver for CancelFirst {
+        fn node_finished(&mut self, _: &ov_engine::NodeReport, _: &[(&PortId, &Value)]) {
+            self.0.cancel();
+        }
+    }
     let mut executor = executor(&wf, &registry);
-    let report = std::thread::scope(|scope| {
-        scope.spawn(|| {
-            std::thread::sleep(Duration::from_millis(20));
-            cancel.cancel();
-        });
-        executor.run(&BTreeMap::new(), &options)
-    });
+    let report = executor.run_observed(&BTreeMap::new(), &options, &mut CancelFirst(cancel));
     assert_eq!(report.status, RunStatus::Cancelled);
     let skipped = (report.nodes.iter())
         .filter(|node| node.skipped == Some(SkipReason::Cancelled))
