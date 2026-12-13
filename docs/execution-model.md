@@ -431,7 +431,7 @@ one real run ([debugging.md](debugging.md)).
 
 ## Codes of datasets and studies
 
-The services `ov-data` and `ov-eval` answer a refusal with `code` and
+The services `ov-data`, `ov-eval` and `ov-train` answer a refusal with `code` and
 `message`; the command line, MCP and the desktop pass both on. Findings of
 checks, problems of an import and losses of an export have codes of the same
 kind.
@@ -451,4 +451,13 @@ kind.
 | `parts-overlap`, `abnormal-in-training`, `nothing-to-learn` | training data |
 | `wrong-output-type`, `prompt-not-supported`, `missing-input`, `contribution-panicked`, `wrong-contribution`, `unsupported-transform`, `not-representable` | a workflow or an extension in the services |
 | `study-changed`, `study-incomplete`, `no-samples`, `no-scores`, `no-readings`, `mixed-units`, `mixed-tolerances`, `nothing-in-common`, `too-many-runs`, `metric-failed`, `evaluation-failed`, `invalid-report` | studies and measurements |
+| `unknown-training-backend`, `unknown-architecture`, `environment-missing`, `unsupported-worker`, `unsupported-protocol`, `worker-ended`, `worker-failed`, `worker-error`, `invalid-answer`, `training-backend-panicked` | a training backend is not there, not installed, or ended ([training-worker.md](training-worker.md)) |
+| `unknown-experiment`, `experiment-ran`, `experiment-busy`, `not-running`, `not-trained`, `too-many-experiments`, `data-changed`, `disk-budget-exceeded`, `memory-budget`, `interrupted` | an experiment |
+| `device-unavailable`, `unsupported-precision`, `wrong-task`, `invalid-size`, `missing-weights`, `missing-characters`, `unknown-initialization`, `weights-changed`, `wrong-normalization`, `nothing-to-train`, `too-few-classes`, `too-few-samples` | a training cannot begin as it was asked for |
+| `loss-not-finite`, `unknown-checkpoint`, `checkpoint-changed`, `invalid-checkpoint`, `incompatible-checkpoint` | while it learns, or goes on from a checkpoint |
+| `no-area`, `no-direction`, `not-one-thing`, `several-classes`, `no-known-text`, `no-image`, `preprocessing-failed` | a sample that cannot be prepared for the task; counted in the contract |
+| `export-failed`, `export-differs`, `unsupported-variant`, `unknown-model`, `model-exists`, `model-changed`, `model-approved`, `not-compatible`, `not-evaluated`, `wrong-stage`, `wrong-model`, `wrong-study`, `no-direct-evaluation` | a model, its proof and its release |
+| `transfer-not-allowed`, `remote-not-local`, `remote-unreachable`, `remote-silent`, `remote-failed`, `invalid-address`, `invalid-token`, `wrong-token` | training on another computer |
+| `unknown-selector`, `unknown-selection`, `invalid-selection`, `nothing-annotated`, `selector-panicked` | choosing samples |
+| `training-not-allowed` (MCP) | the server was not started with `--allow-training` |
 | `answer-too-large` (MCP) | more than 200 000 bytes for an agent |

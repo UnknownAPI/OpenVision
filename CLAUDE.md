@@ -62,6 +62,7 @@ Generated files are never edited by hand:
 cargo test -p ov-session --features ts export_bindings               # src/lib/bindings
 cargo test -p ov-calib-studio --features ts export_bindings          # src/lib/bindings (the studio's)
 cargo test -p ov-eval --features ts export_bindings                  # src/lib/bindings (datasets, studies)
+cargo test -p ov-train --features ts export_bindings                 # src/lib/bindings (training)
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/fixtures
 ```
 
@@ -229,6 +230,19 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   do that. A metric that cannot be computed is undefined with its reason, never
   0. Expected values in `ov-metrics` tests come from a publication, by hand or
   from a second implementation (`REFERENCES.md`).
+- Training (ADR 0070 to 0072, docs/training.md): an operation exists once, in
+  `ov_train::service`. The service chooses and prepares the data; a backend
+  never sees a locked partition and no frontend names an architecture. A
+  training metric promotes no model: OpenVision proves the file with its own
+  runtime, a study evaluates it, a person releases it. A number (`t0001`,
+  `m0001`, `e0001`, `s0001`) is never given twice (`ov_data::Numbered`).
+  Nothing outside `training/torch` knows Python or PyTorch, and nothing may
+  require them. Its tests: `cargo run -p ov-cli --features onnx -- train setup
+  openvision.torch --yes` once, then `python -m unittest discover -s tests` in
+  `training/torch`, and `OV_REQUIRE_TRAINING=1 cargo test -p ov-cli --features
+  onnx --test training` (about a quarter of an hour; also in CI).
+  `architectures.json` is generated (`OV_UPDATE_GENERATED=1` with the worker's
+  tests). Real trainings: `examples/model-training`, results in `results/`.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow
@@ -274,8 +288,9 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twenty-four scenarios (`dataset-studio.mjs` annotates and
-  evaluates a dataset; `datasets.mjs` answers file dialogs
+- `pnpm e2e` runs twenty-five scenarios (`dataset-studio.mjs` annotates and
+  evaluates a dataset; `training.mjs` trains, compares, exports, evaluates and
+  opens a model with the example backend, and chooses samples; `datasets.mjs` answers file dialogs
   through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2
   and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;

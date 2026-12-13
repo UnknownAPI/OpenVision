@@ -826,7 +826,7 @@ pub fn contained<T>(id: &str, work: impl FnOnce() -> Result<T, DataError>) -> Re
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| {
         Err(DataError::new(
             "training-backend-panicked",
-            format!("the training backend `{id}` panicked"),
+            format!("`{id}` panicked"),
         ))
     })
 }

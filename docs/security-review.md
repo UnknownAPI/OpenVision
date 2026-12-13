@@ -40,6 +40,21 @@ may be lost.
 | A strict GPU request silently on the CPU | A session on a non-CPU device runs every node there or is refused (`device-unsupported-model`); only `prefer`/`automatic` fall back, recorded | ADR 0060; `a_gpu_session_runs_every_node_on_the_gpu_or_is_refused`; `verify.mjs devices` |
 | Native code writing into a protocol stream | `ov --json` isolates a run with a plugin in a child process; `ov-mcp` registers no plugin | ADR 0060 |
 
+## Training (M8.5)
+
+| Threat | Protection | Evidence |
+| --- | --- | --- |
+| A dataset, workflow or model bringing a program with it | Workers are found beside the program and in `OV_TRAINING_WORKERS` only, never in the current folder or an opened file | `find` (`ov-train/src/worker.rs`) |
+| Code in a checkpoint or in weights to begin with | Checkpoints are read with `weights_only`; networks come from ONNX files and are rebuilt from their operators; nothing of a model repository is run | `graph.py`, `train.py`; `test_worker.py` |
+| Something fetched unasked | The worker opens no connection; weights are files the user has, checked by SHA-256; `setup` names addresses and sizes and needs `--yes` | `test_worker.py` |
+| Pictures leaving the computer | A remote backend needs a person's leave for that backend and that data, by checksum; both ends accept the own computer only, so that another one needs a tunnel | `ov-train/tests/remote.rs` |
+| Locked samples in a training | Refused before anything is read; the worker's folder does not contain them | `a_locked_partition_is_never_learned_from` |
+| Agents training or releasing | `--allow-training`; releasing, deleting and sending need a person | `ov-mcp/tests/training.rs` |
+| Processes left behind | The worker ends when its input closes, and with its children after a cancellation it does not answer | `ov-train/tests/worker.rs` |
+
+**A worker is not a sandbox.** It runs with the rights of the user; the clean
+environment and the working folder prevent accidents only.
+
 ## Not protected, or not verified
 
 - Exploits of ONNX Runtime, its providers, GPU drivers or OpenCV through a

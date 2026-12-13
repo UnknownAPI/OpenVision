@@ -46,6 +46,9 @@ Generated files — regenerate, never edit:
 cargo test -p ov-session --features ts export_bindings
 cargo test -p ov-calib-studio --features ts export_bindings
 cargo test -p ov-eval --features ts export_bindings
+cargo test -p ov-train --features ts export_bindings
+# what the PyTorch worker says it can train
+(cd training/torch && OV_UPDATE_GENERATED=1 .venv/Scripts/python -m unittest discover -s tests)
 # frontend test fixtures in apps/desktop/src/test/fixtures
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures
 ```
@@ -68,6 +71,7 @@ crates/ov-calib-studio      the calibration studio as a headless service
 crates/ov-metrics           metrics and statistics as pure functions
 crates/ov-data              datasets, annotations, versions (headless service)
 crates/ov-eval              evaluation studies, reports, the table of operations
+crates/ov-train             training: workers, experiments, models, choice of samples
 crates/ov-cli               `ov` binary
 apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelte)
 examples/extensions         example extensions (SDK only)
@@ -76,6 +80,8 @@ examples/dimensional-inspection   demo of structures, enums, variables, expressi
 examples/dataset-validation real pictures annotated, evaluated and stressed; templates for physical studies
 examples/calibration        seven calibration demonstrations, simulated pictures and OpenCV's sample photographs
 examples/fixtured-inspection     demo of fixtures, part-frame ROIs, calibration and tolerances (images from make_images.py)
+examples/model-training     models trained on real pictures, with their results
+training/torch              the optional training worker (Python, PyTorch)
 docs/                       documentation and ADRs
 ```
 
@@ -105,6 +111,12 @@ files opt out with a crate-level `allow`).
 | rxing 0.9.4 (features qrcode, datamatrix, oned, decoders, encoders, multi_barcode_readers, encoding_rs) | codes | decoding QR, Data Matrix and 1D codes (ADR 0044) | Apache-2.0 |
 | ort =2.0.0-rc.15 (optional, `runtime` feature of ov-onnx; features `std`, `load-dynamic`, `api-24`, `half`; no default features, so nothing is downloaded) | onnx | Rust bindings to ONNX Runtime, loading the library at run time (ADR 0048); brings ort-sys (MIT OR Apache-2.0), libloading 0.9 (ISC), smallvec (MIT OR Apache-2.0), zerocopy (BSD-2-Clause OR Apache-2.0 OR MIT) | MIT OR Apache-2.0 |
 | half 2.1 (optional, with ort) | onnx | f16 and bf16 elements passed to and from ONNX Runtime | MIT OR Apache-2.0 |
+
+The training worker has dependencies of its own, which no build and no
+inspection needs: Python, PyTorch, ONNX, ONNX Script, ONNX Runtime, NumPy and
+Pillow, pinned in `training/torch/uv.lock` and listed with their licences in
+[training/torch/LICENCES.md](../training/torch/LICENCES.md). Nothing installs
+them unasked (`ov train setup openvision.torch`).
 
 Data from other projects in this repository:
 

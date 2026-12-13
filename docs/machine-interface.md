@@ -95,6 +95,8 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov calibration workflow <project> --to <file> --json` | `openvision.calibration-workflow` |
 | `ov data <command> … --json` | `openvision.data.<operation>`: the answer of one operation of the dataset and evaluation service ([dataset-studio.md](dataset-studio.md)); an answer that is a list or a number is in `answer`. Exit 1: `check` or `leakage` found errors, `verify` a changed file, `propose` samples it failed on |
 | `ov eval <command> … --json` | the same service, for studies ([evaluation.md](evaluation.md)); exit 1 for `run` and `show` unless every criterion is met |
+| `ov train <command> … --json` | `openvision.training.<operation>`: the service of training, models and review queues ([training.md](training.md)); exit 1 when a training does not end, a model is not proven, an environment cannot work, or `setup` was not told `--yes`. `train run` sends progress to stderr |
+| `ov train operations --json` | every operation with an example for `ov train do` |
 | `ov data operations --json` | `openvision.data.operations`: every operation with an example for `ov data do` |
 | `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 

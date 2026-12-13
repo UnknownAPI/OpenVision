@@ -2,6 +2,7 @@
 
 export type Cleaned = { 
 /**
- * Prepared pictures no experiment needs.
+ * Prepared pictures no experiment needs, and what interrupted exports
+ * left behind.
  */
 folders: Array<string>, bytes: number, deleted: boolean, };

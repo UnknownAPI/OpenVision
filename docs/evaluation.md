@@ -114,7 +114,9 @@ for production.
 Levels run the same samples under changed pictures: turned, moved, darker,
 blurred, noisy, covered … by built-in and extension transformations with a
 seed. Annotations follow the picture; what is cut off or covered is left out
-and counted. Every condition has numbers of its own. They say what a change of
+and counted. A workflow that takes an image gets the changed one; a workflow
+that takes a path gets a temporary PNG file of it. Every condition has numbers
+of its own. They say what a change of
 the picture does to the workflow, not how a real camera or lamp behaves.
 
 ## Measurement systems

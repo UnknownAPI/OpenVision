@@ -142,6 +142,22 @@ The server lists only the tools its profile allows. Every tool carries
 nothing on disk, so they need only `read`; with the read profile nothing has
 run, and they answer `no-run` or `stale-image`.
 
+### Training
+
+| Tool | Permission | |
+| --- | --- | --- |
+| `train_operations` | read | Every operation on training backends, experiments, models and the choice of samples, with an example and the tool that carries it out, or `person` where only a person can. |
+| `train_ask` | read | An operation that changes nothing: backends, environment, architectures, what can be learned from a dataset, a definition to begin with, experiments with curves, comparisons, models with their evidence, review queues. |
+| `train_run` | run | Evaluates a model with a study, proves it again, chooses samples worth a review, writes what a model says as proposals. |
+| `train_configure` | write | Writes experiments down, copies, sweeps, cancels; skips or defers samples of a queue. |
+| `train_execute` | `--profile write --allow-training` | Checks thoroughly, trains, exports, makes variants. `start` returns at once; `train_ask` with `experiment` says how far it is. |
+
+Each takes the `dataset` and a `request` as `train_operations` shows
+it. What agents cannot do whatever the flags:
+[agent-permissions.md](agent-permissions.md). Tested over the protocol in
+`crates/ov-mcp/tests/training.rs`, with the example backend and no language
+model.
+
 ### Inspection views
 
 `inspect_workflow` takes `view`. All views are derived from the document and

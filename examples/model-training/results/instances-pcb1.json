@@ -1,0 +1,82 @@
+{
+  "category": "pcb1",
+  "truth": "masks of VisA; instances are connected areas",
+  "values": {
+    "1": "bent",
+    "2": "melt",
+    "3": "scratch",
+    "4": "missing"
+  },
+  "instances": {
+    "test.damage": 58,
+    "test.melt": 71,
+    "train.damage": 40,
+    "train.melt": 49,
+    "validation.damage": 5,
+    "validation.melt": 16
+  },
+  "picture": [
+    512,
+    384
+  ],
+  "training_seconds": 2594.5461,
+  "best": {
+    "best": true,
+    "bytes": 103979379,
+    "epoch": 17,
+    "file": "checkpoints/epoch-00017.pt",
+    "sha256": "50e7d01c49751944edd81a981dfef117527625454c2a32f9711e609727af97d3",
+    "values": {
+      "f1": 0.32,
+      "loss": 3.9662,
+      "mask_iou": 0.6894,
+      "precision": 1,
+      "recall": 0.1905
+    }
+  },
+  "bytes": 34696524,
+  "largest_difference": {
+    "boxes": {
+      "allowed": 0.5111,
+      "largest": 0.0001,
+      "scale": 491.1119
+    },
+    "classes": {
+      "allowed": 0.021,
+      "largest": 0,
+      "scale": 1
+    },
+    "masks": {
+      "allowed": 0.021,
+      "largest": 0,
+      "scale": 1
+    },
+    "scores": {
+      "allowed": 0.0207,
+      "largest": 0,
+      "scale": 0.7302
+    }
+  },
+  "test": {
+    "execution.invalid": 0,
+    "objects.recall": 0.0853,
+    "objects.precision": 0.9167,
+    "objects.recall.damage": 0.1379,
+    "objects.precision.damage": 1,
+    "objects.recall.melt": 0.0423,
+    "objects.precision.melt": 0.75,
+    "objects.false_per_image": 0.01,
+    "objects.average_precision": 0.0361,
+    "objects.average_precision_50": 0.0879,
+    "time.median": 418.2926,
+    "time.p95": 847.1678,
+    "time.mean": 470.5351
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}
