@@ -37,33 +37,46 @@ else {
   ov('data', 'freeze', dataset, '-m', 'VisA masks, one instance per connected area', '--allow-errors');
   save(told, found);
 }
-const trained = train(dataset, 'instance_segmentation', 'openvision.torch.instances', {
-  ...start('fcn-resnet50-12'),
-  ...variations(20),
-  name: 'Each defect by itself',
-  'parameters.epochs': 24,
-  'parameters.learning_rate': 0.001,
-  'parameters.encoder_rate': 0.1,
-  'parameters.batch_size': 4,
-  'picture.width': 512,
-  'picture.height': 384,
-});
-const model = exported(dataset, trained.id);
-// Few examples make a model that is seldom sure. From which score on
-// something counts is chosen with the validation pictures, never with the
-// test ones.
-const usual = evaluated(dataset, model.id);
-const asModel = join(dataset, model.workflow);
-const limited = (limit) => {
-  const workflow = json(asModel);
-  workflow.name = `${workflow.name}, from ${limit}`;
-  for (const node of Object.values(workflow.nodes)) if ('score_threshold' in node.inputs) node.inputs.score_threshold = { const: limit };
-  return save(join(dirname(asModel), `from-${limit}.ovflow.json`), workflow);
+// Once with the two kinds of defects apart, once as one kind: 89 examples
+// are few, and what a defect is and what kind it is are two questions.
+const usual = { ...start('fcn-resnet50-12'), 'parameters.learning_rate': 0.001, 'parameters.encoder_rate': 0.1, 'parameters.batch_size': 4, 'picture.width': 512, 'picture.height': 384 };
+const more = variations(180);
+more['data.augmentation'].copies = 3;
+const tries = {
+  two_kinds: { ...usual, ...variations(20), name: 'Each defect by itself', 'parameters.epochs': 24 },
+  one_kind: { ...usual, ...more, name: 'Each defect by itself, one kind', 'parameters.epochs': 36, 'data.classes': { melt: 'damage' } },
 };
-const look = evaluated(dataset, model.id, part('validation'));
 const f1 = (m) => (2 * m['objects.precision'] * m['objects.recall']) / (m['objects.precision'] + m['objects.recall']) || 0;
-const limits = Object.fromEntries([0.1, 0.15, 0.2, 0.3, 0.4, 0.5].map((limit) => [limit, f1(studied(dataset, look.study, limited(limit), `from ${limit}`).metrics)]));
-const [limit] = Object.entries(limits).sort(([, a], [, b]) => b - a)[0];
-const { study, metrics } = studied(dataset, usual.study, limited(Number(limit)), `from ${limit}, the test`);
-const sample = ov('eval', 'results', dataset, study, '--limit', '3');
-results(`instances-${category}`, { category, truth: 'masks of VisA; instances are connected areas', ...found, picture: [512, 384], training_seconds: trained.seconds, best: trained.state.checkpoints.find((c) => c.best), bytes: model.bytes, largest_difference: model.verification.outputs, test_from_0_5: usual.metrics, limit: { chosen: Number(limit), f1_of_the_validation_pictures: limits }, test: metrics, examples: sample.rows ?? sample.answer });
+// Few examples make a model that is seldom sure. From which score on
+// something counts, and which model, is chosen with the validation pictures,
+// never with the test ones. A kind that was mistaken is no miss here.
+const any = { any_class: true };
+const models = {};
+for (const [kind, set] of Object.entries(tries)) {
+  const trained = train(dataset, 'instance_segmentation', 'openvision.torch.instances', set);
+  const model = exported(dataset, trained.id);
+  const asModel = join(dataset, model.workflow);
+  const limited = (limit) => {
+    const workflow = json(asModel);
+    workflow.name = `${workflow.name}, from ${limit}`;
+    for (const node of Object.values(workflow.nodes)) if ('score_threshold' in node.inputs) Object.assign(node.inputs, { score_threshold: { const: limit }, drop_empty: { const: true } });
+    return save(join(dirname(asModel), `from-${limit}.ovflow.json`), workflow);
+  };
+  const look = evaluated(dataset, model.id, part('validation'));
+  const limits = Object.fromEntries([0.1, 0.15, 0.2, 0.3, 0.4, 0.5].map((limit) => [limit, f1(studied(dataset, look.study, limited(limit), `${kind} from ${limit}`, any).metrics)]));
+  const [limit, reached] = Object.entries(limits).sort(([, a], [, b]) => b - a)[0];
+  const test = evaluated(dataset, model.id);
+  models[kind] = {
+    training_seconds: trained.seconds,
+    epochs: trained.definition.parameters.epochs,
+    best: trained.state.checkpoints.find((c) => c.best),
+    bytes: model.bytes,
+    largest_difference: model.verification.outputs,
+    limit: { chosen: Number(limit), f1_of_the_validation_pictures: limits },
+    reached,
+    test_as_exported: test.metrics,
+    test_any_kind: studied(dataset, test.study, limited(Number(limit)), `${kind} from ${limit}, the test`, any).metrics,
+  };
+}
+const chosen = Object.entries(models).sort(([, a], [, b]) => b.reached - a.reached)[0][0];
+results(`instances-${category}`, { category, truth: 'masks of VisA; instances are connected areas', instances: found, picture: [512, 384], chosen_with_validation: chosen, models });

@@ -176,7 +176,8 @@ export const computer = () => ({
   device: 'cpu',
 });
 export const round = (value, digits = 4) =>
-  JSON.parse(JSON.stringify(value, (_, v) => (typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(digits)) : v)));
+  // A small difference is not none.
+  JSON.parse(JSON.stringify(value, (_, v) => (typeof v === 'number' && !Number.isInteger(v) ? Number(Math.abs(v) < 0.001 ? v.toPrecision(2) : v.toFixed(digits)) : v)));
 export const results = (name, value) => {
   say('wrote', save(join(here, 'results', `${name}.json`), round({ ...value, computer: computer() })));
 };
@@ -279,9 +280,10 @@ export const plain = (v) =>
   : v;
 
 /** A study of a workflow that is no model of the dataset, under the same
- * rules as `like`, the study of a model. */
-export function studied(dataset, like, workflow, name) {
+ * rules as `like`, the study of a model, or with others for objects. */
+export function studied(dataset, like, workflow, name, objects = {}) {
   const definition = asked(dataset, like);
+  definition.options = { ...definition.options, objects: { ...definition.options?.objects, ...objects } };
   const file = save(join(cache, 'definitions', `${Date.now()}-other.json`), { ...definition, name, predictions: { ...definition.predictions, path: workflow.replaceAll('\\', '/') } });
   const { record: { id } } = ov('eval', 'run', dataset, `@${file}`);
   const metrics = numbers(dataset, id);

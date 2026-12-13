@@ -243,7 +243,7 @@ class Things:
         elif self.instances:
             decoder = {"decoder": "ai.segment.instances",
                        "outputs": {"masks": "masks", "scores": "scores", "classes": "classes"},
-                       "parameters": common | {"mask_threshold": 0.5}, "publish": ["instances", "count"]}
+                       "parameters": common | {"mask_threshold": 0.5, "drop_empty": True}, "publish": ["instances", "count"]}
         else:
             decoder = {"decoder": "ai.detect",
                        "outputs": {"boxes": "boxes", "scores": "scores", "classes": "classes"},

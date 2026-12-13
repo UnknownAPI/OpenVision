@@ -199,7 +199,8 @@ and its external data, each with its SHA-256.
 - **Instances.**
   - `ai.segment.prototypes`: prototype × coefficient masks.
   - `ai.segment.instances`: `ai.instance`s, each with its own mask; they
-    may overlap.
+    may overlap. `drop_empty` leaves out those whose mask has no cell;
+    `empty` counts them either way.
   - `ai.instances.flatten`: one label image with an explicit overlap
     policy: `score`, `order` or `reject`.
 - **Classical tools on AI masks.** `std.segment.label` and
