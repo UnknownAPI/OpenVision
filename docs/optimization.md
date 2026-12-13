@@ -8,7 +8,7 @@ it is; what you get is a patch. Why it is built this way:
 ## A first search
 
 You need a dataset with a frozen version ([dataset-studio.md](dataset-studio.md))
-and a workflow. `ov optimize parameters inspect.ovwf.json` lists what could be
+and a workflow. `ov optimize parameters inspect.ovflow.json` lists what could be
 varied. Then write down what you want:
 
 ```json
@@ -19,7 +19,7 @@ varied. Then write down what you want:
     "version": "v0001",
     "query": {"condition": {"is": "partition", "partition": "val"}},
     "predictions": {
-      "from": "workflow", "path": "inspect.ovwf.json",
+      "from": "workflow", "path": "inspect.ovflow.json",
       "outputs": [{"output": "accepted", "becomes": {"as": "annotations", "classes": {"true": "good", "false": "bad"}}}]
     }
   },
@@ -42,7 +42,7 @@ ov optimize trials plates o0001 --usable
 ov optimize compare plates o0001 1 17        # sample by sample
 ov optimize select plates o0001 17 "no dust" --patch better.ovpatch.json
 ov optimize evaluate plates o0001 17 --where '{"is":"partition","partition":"test"}'
-ov patch inspect.ovwf.json better.ovpatch.json
+ov patch inspect.ovflow.json better.ovpatch.json
 ```
 
 The first trial is the workflow with the settings it has. Interrupt a search,
