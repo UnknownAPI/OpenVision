@@ -1143,3 +1143,87 @@ the largest error of the seven:
   up to 2.8 mm of 30 mm under 41° of tilt, and by 23 µm even without tilt.
 - *Stated u* is for a pixel at the middle of the image. Pixels on the far side
   of a tilted plane are larger.
+
+## Milestone 8: datasets, annotation, evaluation
+
+`cargo run --release -p ov-cli --example m8_bench`, Windows 11, Intel Core
+Ultra 7 356H, 31 GiB, 2026-12-12, at `5cb5191`. Through the dataset service,
+without the desktop. *Median / 95th percentile* in milliseconds; one number
+where the operation ran once. Other programs were open, and light work on the
+same machine ran during the runs, so single values scatter (an earlier run
+of the largest size took 164 s for the import).
+
+### M8: many samples
+
+Records with labels, metadata and boxes; the pictures are 8 × 6 pixels. This
+measures records, **not a collection of real pictures**.
+
+| Operation | 1 000 | 10 000 | 100 000 |
+| --- | ---: | ---: | ---: |
+| import with labels, metadata and boxes | 520.5 | 7330 | 100122 |
+| freeze a version | 40.4 | 249.8 | 2246 |
+| open the dataset and read it whole | 5.50 / 9.60 | 40.1 / 40.1 | 374.2 / 389.2 |
+| the first hundred | 0.61 / 0.81 | 0.55 / 0.73 | 0.66 / 0.96 |
+| a hundred somewhere in the middle | 0.58 / 0.72 | 0.42 / 0.54 | 0.69 / 0.93 |
+| filter: partition, camera and label | 0.33 / 0.50 | 0.74 / 0.96 | 7.72 / 9.95 |
+| sort by a number | 0.82 / 1.14 | 2.09 / 3.64 | 21.8 / 24.3 |
+| count by camera | 0.75 / 1.11 | 1.41 / 2.16 | 15.6 / 18.4 |
+| one sample with its annotations | 0.19 / 0.30 | 0.10 / 0.15 | 8.29 / 9.17 |
+| change one label | 1.77 / 2.82 | 2.24 / 3.70 | 9.91 / 13.0 |
+| draw a rectangle | 2.02 / 2.86 | 1.70 / 2.86 | 5.32 / 35.2 |
+| undo | 1.87 / 2.39 | 1.65 / 2.06 | 4.12 / 23.5 |
+| tag a tenth of them at once | 6.41 / 8.46 | 20.5 / 21.2 | 344.1 / 434.9 |
+| freeze after these changes | 23.9 | 197.5 | 4923 |
+| compare the two versions | 2.80 / 3.03 | 20.2 / 20.9 | 3371 / 3384 |
+| check every annotation | 5.20 / 5.20 | 42.1 / 42.1 | 2154 / 2154 |
+| find identical images | 0.99 / 0.99 | 9.84 / 9.84 | 1666 / 1666 |
+| divide into three partitions (preview) | 4.32 / 4.32 | 35.3 / 35.3 | 2131 / 2131 |
+| export as COCO without images | 20.1 | 184.5 | 3225 |
+| study: compare, 30 metrics, intervals | 2178 | 5759 | 22445 |
+| show the study: metrics, confusion matrix, curves | 0.80 / 1.18 | 0.86 / 1.27 | 0.58 / 0.66 |
+| results: the wrong labels | 4.91 / 5.58 | 29.1 / 36.2 | 302.5 / 310.7 |
+| one result with both annotations | 1.58 / 1.96 | 11.4 / 12.3 | 120.7 / 125.1 |
+| every threshold on the score | 2.93 / 3.04 | 28.7 / 29.1 | 295.9 / 301.5 |
+| **peak memory of the process** | 55 MiB | 411 MiB | 2154 MiB |
+| on disk: `objects` | 2.0 MiB | 19.8 MiB | 197.8 MiB |
+| on disk: `history` | 1.8 MiB | 14.9 MiB | 145.8 MiB |
+| on disk: `cache` | 0.9 MiB | 9.3 MiB | 93.1 MiB |
+| on disk: `studies` | 1.1 MiB | 10.0 MiB | 99.3 MiB |
+
+- The import is dominated by writing one small file per picture.
+- Opening means reading one row per sample; that and the memory grow with the
+  number of samples (20 to 40 kB each while a study is evaluated). More than
+  100 000 was not tried. Paging, filters and sorting stay below 40 ms.
+- Comparing two versions reads both when many shards changed: here every
+  tenth sample was tagged, so all of them.
+
+### M8: pictures of a size
+
+24 generated pictures of each size.
+
+| Operation | 640 × 480 | 1920 × 1200 | 4096 × 3000 |
+| --- | ---: | ---: | ---: |
+| import 24 images | 358.4 | 149.2 | 177.6 |
+| thumbnail, made | 2.78 / 3.55 | 5.30 / 6.35 | 18.3 / 19.4 |
+| thumbnail, from the cache | 0.21 / 0.39 | 0.15 / 0.21 | 0.14 / 0.18 |
+| proposals for one image, stored | 15.6 / 19.9 | 67.0 / 75.1 | 205.6 / 227.0 |
+| assisted annotation: the area in a box | 1.81 / 2.38 | 13.0 / 14.3 | 66.0 / 70.0 |
+| one stroke of the brush on an area | 6.15 / 11.4 | 10.4 / 32.2 | 18.3 / 21.9 |
+| move a corner of a polygon with many points | 5.51 / 8.56 | 9.50 / 11.9 | 38.4 / 97.3 |
+| what the editor draws over it | 4.54 / 5.44 | 11.6 / 13.2 | 26.5 / 27.5 |
+| write the area as JSON | 0.001 / 0.002 | 0.002 / 0.003 | 0.006 / 0.008 |
+| near duplicates: every image looked at | 45.2 | 92.5 | 324.6 |
+| study of all images: run, compare, metrics | 1074 | 2092 | 5241 |
+| the same under three rotations | 2887 | 6244 | 21525 |
+| **peak memory of the process** | 198 MiB | 468 MiB | 1647 MiB |
+| on disk: `objects` | 8.7 MiB | 56.6 MiB | 290.7 MiB |
+| on disk: `history` | 7.4 MiB | 17.9 MiB | 44.4 MiB |
+| on disk: `cache` | 0.6 MiB | 0.4 MiB | 0.4 MiB |
+| on disk: `studies` | 6.3 MiB | 15.2 MiB | 37.6 MiB |
+
+- The polygon has 132, 336 and 848 vertices.
+- A study keeps as many pictures at once as it has workers (4), so its memory
+  depends on their size. That it does not grow with their number was not
+  measured separately.
+- The time the desktop needs to paint was not measured: the built application
+  runs in CI only.

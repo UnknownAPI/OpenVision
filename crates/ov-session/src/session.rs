@@ -57,6 +57,9 @@ pub struct Catalog {
     /// Resource formats (ADR 0042) with the type they save and, when they
     /// have one, the source files they are created from (ADR 0057).
     pub resource_formats: Vec<CatalogResourceFormat>,
+    /// What extensions add to datasets and evaluation
+    /// (`Registrar::register_data`): formats, checks, metrics …
+    pub data: Vec<ov_core::data::DataContributionDescription>,
 }
 
 /// A resource format with the type it saves.
@@ -987,6 +990,7 @@ impl Session {
                     format: f.format.clone(),
                 })
                 .collect(),
+            data: self.registry.data().describe(),
         }
     }
 

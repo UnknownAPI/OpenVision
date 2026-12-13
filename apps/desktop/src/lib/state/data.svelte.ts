@@ -1,0 +1,499 @@
+// The Dataset Studio's state: what the service says of the open dataset,
+// what the person looks at and selected. Nothing here knows how a dataset
+// works; every question and change is an operation of the service, changes
+// one at a time and with the revision they were made for.
+
+import type { Answers } from '$lib/bindings/data/Answers';
+import type { Applied } from '$lib/bindings/data/Applied';
+import type { ClassDefinition } from '$lib/bindings/data/ClassDefinition';
+import type { Condition } from '$lib/bindings/data/Condition';
+import type { DataContributionDescription } from '$lib/bindings/data/DataContributionDescription';
+import type { DataEdit } from '$lib/bindings/data/DataEdit';
+import type { DatasetEntry } from '$lib/bindings/data/DatasetEntry';
+import type { GroupCount } from '$lib/bindings/data/GroupCount';
+import type { Overview } from '$lib/bindings/data/Overview';
+import type { Query } from '$lib/bindings/data/Query';
+import type { ResourceLink } from '$lib/bindings/data/ResourceLink';
+import type { Row } from '$lib/bindings/data/Row';
+import type { SavedView } from '$lib/bindings/data/SavedView';
+import type { Selection } from '$lib/bindings/data/Selection';
+import type { Sort } from '$lib/bindings/data/Sort';
+import { toBackendError, type BackendError } from '$lib/backend/api';
+import type { Ask, DataApi, Loose, Op } from '$lib/backend/data';
+import { AnnotateModel } from './annotate.svelte';
+import type { AppModel } from './app.svelte';
+import { EvaluateModel } from './evaluate.svelte';
+import { WorkflowChoice } from './workflow-choice.svelte';
+
+export type DataTab = 'samples' | 'annotate' | 'setup' | 'assist' | 'quality' | 'evaluate';
+
+const PAGE = 100;
+/** Pages of rows kept; the rest is asked for again when scrolled to. */
+const MAX_PAGES = 30;
+const MAX_THUMBNAILS = 600;
+const THUMBNAIL = 160;
+const AT_ONCE = 4;
+const POLL_MS = 200;
+const RECENT = 'openvision.datasets.recent';
+const AUTHOR = 'openvision.datasets.author';
+
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function store(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Remembered for this window only.
+  }
+}
+
+/** What fulfils every condition. */
+function all(of: Condition[]): Query {
+  if (of.length === 0) return {};
+  return { condition: of.length === 1 ? of[0]! : { is: 'all', of: [...of] } };
+}
+
+export class DataModel {
+  readonly app: AppModel;
+  readonly annotate: AnnotateModel;
+  readonly evaluate: EvaluateModel;
+  /** The workflow that proposes annotations. */
+  readonly proposing: WorkflowChoice;
+
+  /** Whether the studio takes the window in place of the graph. */
+  open = $state(false);
+  tab = $state<DataTab>('samples');
+  path = $state<string | null>(null);
+  author = $state('');
+  recent = $state.raw<string[]>([]);
+  found = $state.raw<DatasetEntry[]>([]);
+  /** The version shown; `null`: the draft, the only one that can be changed. */
+  version = $state<string | null>(null);
+  overview = $state.raw<Overview | null>(null);
+  contributions = $state.raw<DataContributionDescription[]>([]);
+  error = $state.raw<BackendError | null>(null);
+  notice = $state<string | null>(null);
+  busy = $state.raw<{ label: string; done: number; total: number; task: number } | null>(null);
+
+  conditions = $state.raw<Condition[]>([]);
+  sort = $state.raw<Sort[]>([]);
+  groupBy = $state<string | null>(null);
+  /** The group looked at. */
+  inGroup = $state.raw<GroupCount | null>(null);
+  total = $state(0);
+  groups = $state.raw<GroupCount[]>([]);
+  /** Rows by page; replaced as a whole when what is shown changes. */
+  pages = $state.raw<ReadonlyMap<number, Row[]>>(new Map());
+
+  selected = $state.raw<ReadonlySet<string>>(new Set());
+  /** Every sample the query finds, whatever is on screen. */
+  allSelected = $state(false);
+  /** The last sample clicked: where a range selection begins. */
+  anchor = $state<number | null>(null);
+
+  readonly draft = $derived(this.version === null);
+  readonly query = $derived<Query>(all(this.conditions));
+  readonly classes = $derived<ReadonlyMap<string, ClassDefinition>>(new Map((this.overview?.header.schema.classes ?? []).map((c) => [c.id, c])));
+
+  #turn: Promise<unknown> = Promise.resolve();
+  #asked = 0;
+  #task = 0;
+  #loading = new Set<string>();
+  #thumbnails = new Map<string, string>();
+  #waiting: (() => void)[] = [];
+  #running = 0;
+
+  constructor(app: AppModel) {
+    this.app = app;
+    this.annotate = new AnnotateModel(this);
+    this.evaluate = new EvaluateModel(this);
+    this.proposing = new WorkflowChoice(this);
+  }
+
+  get api(): DataApi {
+    return this.app.backend.data;
+  }
+
+  className(id: string): string {
+    return this.classes.get(id)?.name || id;
+  }
+
+  // Asking -----------------------------------------------------------------
+
+  /** One question about the open dataset; errors are the caller's. */
+  ask<O extends Op>(request: Ask<O>, version: string | null = this.version, task: number | null = null): Promise<Answers[O]> {
+    if (this.path === null) return Promise.reject(new Error('no dataset is open'));
+    return this.api.ask(this.path, version, request, this.author, task);
+  }
+
+  /** Runs `action` and shows what went wrong. True when it worked. */
+  async guard(action: () => Promise<void>): Promise<boolean> {
+    this.error = null;
+    try {
+      await action();
+      return true;
+    } catch (e) {
+      this.error = toBackendError(e);
+      return false;
+    }
+  }
+
+  /** A question whose answer is shown, or `null` and the error. */
+  async answer<O extends Op>(request: Ask<O>, version: string | null = this.version): Promise<Answers[O] | null> {
+    let found: Answers[O] | null = null;
+    await this.guard(async () => {
+      found = await this.ask(request, version);
+    });
+    return found;
+  }
+
+  /** A number to cancel an operation by. */
+  newTask(): number {
+    return ++this.#task;
+  }
+
+  /** A long operation: shows how far it is, and can be cancelled. */
+  async long<O extends Op>(label: string, request: Ask<O>, version: string | null = this.version): Promise<Answers[O] | null> {
+    if (this.busy) return null;
+    const task = this.newTask();
+    this.busy = { label, done: 0, total: 0, task };
+    const poll = setInterval(() => {
+      void this.api.progress(task).then((p) => {
+        if (p && this.busy?.task === task) this.busy = { label, done: p[0], total: p[1], task };
+      });
+    }, POLL_MS);
+    let found: Answers[O] | null = null;
+    await this.guard(async () => {
+      found = await this.ask(request, version, task);
+    });
+    clearInterval(poll);
+    this.busy = null;
+    return found;
+  }
+
+  cancel(): void {
+    if (this.busy) void this.api.cancel(this.busy.task);
+  }
+
+  // Opening ----------------------------------------------------------------
+
+  async enter(): Promise<void> {
+    this.open = true;
+    if (this.author === '') this.author = stored(AUTHOR) ?? (await this.api.author().catch(() => ''));
+    if (this.recent.length === 0) {
+      try {
+        const list: unknown = JSON.parse(stored(RECENT) ?? '[]');
+        if (Array.isArray(list)) this.recent = list.filter((p): p is string => typeof p === 'string');
+      } catch {
+        this.recent = [];
+      }
+    }
+  }
+  leave(): void {
+    this.open = false;
+  }
+  setAuthor(name: string): void {
+    this.author = name.trim();
+    store(AUTHOR, this.author);
+  }
+
+  async openAt(path: string): Promise<boolean> {
+    return this.guard(async () => {
+      const overview = await this.api.ask(path, null, { op: 'overview' }, this.author);
+      this.#accept(overview);
+      this.contributions = await this.ask({ op: 'contributions' });
+      await this.reload();
+    });
+  }
+
+  #accept(overview: Overview): void {
+    const other = this.path !== overview.path;
+    this.path = overview.path;
+    this.overview = overview;
+    if (!other) return;
+    this.tab = 'samples';
+    this.notice = null;
+    this.version = null;
+    this.conditions = [];
+    this.sort = [];
+    this.groupBy = null;
+    this.inGroup = null;
+    this.clearSelection();
+    this.#forgetThumbnails();
+    this.annotate.reset();
+    this.evaluate.reset();
+    this.recent = [overview.path, ...this.recent.filter((p) => p !== overview.path)].slice(0, 8);
+    store(RECENT, JSON.stringify(this.recent));
+  }
+
+  async openDialog(): Promise<void> {
+    const folder = await this.app.backend.pickFolder();
+    if (folder === null) return;
+    const found = await this.api.find(folder);
+    if (found.length === 1) await this.openAt(found[0]!.path);
+    else {
+      this.found = found;
+      if (found.length === 0) this.notice = 'There is no dataset in that folder.';
+    }
+  }
+
+  async create(name: string, license: string): Promise<void> {
+    const folder = await this.app.backend.pickFolder();
+    if (folder === null) return;
+    await this.guard(async () => {
+      const overview = await this.api.ask(folder, null, { op: 'create', name, license }, this.author);
+      await this.openAt(overview.path);
+      this.tab = 'setup';
+    });
+  }
+
+  close(): void {
+    if (this.path !== null) void this.api.close(this.path);
+    this.path = null;
+    this.overview = null;
+    this.pages = new Map();
+    this.total = 0;
+    this.#forgetThumbnails();
+    this.annotate.reset();
+    this.evaluate.reset();
+  }
+
+  async show(version: string | null): Promise<void> {
+    this.version = version;
+    this.clearSelection();
+    await this.refresh();
+  }
+
+  // Samples ----------------------------------------------------------------
+
+  /** Asks again for everything on screen. */
+  async refresh(): Promise<void> {
+    await this.guard(async () => {
+      this.overview = await this.ask({ op: 'overview' });
+      await this.reload();
+      await this.annotate.refresh();
+    });
+  }
+
+  /** The first page of what the filter finds now. */
+  async reload(): Promise<void> {
+    const turn = ++this.#asked;
+    const page = await this.ask(this.#request(0));
+    if (turn !== this.#asked) return;
+    this.total = page.total;
+    this.groups = page.groups;
+    this.pages = new Map([[0, page.rows]]);
+    this.#loading.clear();
+  }
+
+  #request(page: number): Ask<'page'> {
+    return {
+      op: 'page',
+      query: this.query as Loose<Query>,
+      sort: this.sort,
+      ...(this.groupBy ? { group_by: this.groupBy } : {}),
+      ...(this.groupBy && this.inGroup ? { in_group: this.inGroup.value } : {}),
+      offset: page * PAGE,
+      limit: PAGE,
+    };
+  }
+
+  row(index: number): Row | undefined {
+    return this.pages.get(Math.floor(index / PAGE))?.[index % PAGE];
+  }
+
+  /** Sees to it that the rows of a range are asked for. */
+  need(from: number, to: number): void {
+    const last = Math.min(to, this.total - 1);
+    for (let page = Math.floor(from / PAGE); page <= Math.floor(last / PAGE); page++) {
+      const turn = this.#asked;
+      const key = `${turn}/${page}`;
+      if (page < 0 || this.pages.has(page) || this.#loading.has(key)) continue;
+      this.#loading.add(key);
+      this.ask(this.#request(page))
+        .then((answer) => {
+          if (turn !== this.#asked) return;
+          const next = new Map(this.pages);
+          next.set(page, answer.rows);
+          // The page furthest from the one asked for goes first.
+          while (next.size > MAX_PAGES) {
+            const far = [...next.keys()].reduce((a, b) => (Math.abs(a - page) >= Math.abs(b - page) ? a : b));
+            next.delete(far);
+          }
+          this.pages = next;
+        })
+        .catch((e: unknown) => (this.error = toBackendError(e)))
+        .finally(() => this.#loading.delete(key));
+    }
+  }
+
+  async filter(conditions: Condition[]): Promise<void> {
+    this.conditions = conditions;
+    this.inGroup = null;
+    this.clearSelection();
+    await this.guard(() => this.reload());
+  }
+  async order(sort: Sort[]): Promise<void> {
+    this.sort = sort;
+    await this.guard(() => this.reload());
+  }
+  async group(by: string | null, group: GroupCount | null = null): Promise<void> {
+    this.groupBy = by;
+    this.inGroup = group;
+    this.clearSelection();
+    await this.guard(() => this.reload());
+  }
+  async applyView(view: SavedView): Promise<void> {
+    const c = view.query.condition;
+    this.conditions = c === undefined ? [] : c.is === 'all' ? c.of : [c];
+    this.sort = view.sort ?? [];
+    this.groupBy = view.group_by ?? null;
+    this.inGroup = null;
+    this.clearSelection();
+    await this.guard(() => this.reload());
+  }
+
+  // Selection --------------------------------------------------------------
+
+  clearSelection(): void {
+    this.selected = new Set();
+    this.allSelected = false;
+    this.anchor = null;
+  }
+  selectAll(): void {
+    this.selected = new Set();
+    this.allSelected = true;
+  }
+  /** A click on a row: alone, added, or the range from the last one. */
+  /** Asks for a calibration file and names it by its checksum. */
+  async pickCalibration(): Promise<ResourceLink | null> {
+    const path = await this.api.pickFile('Calibration', ['json']);
+    return path === null ? null : await this.answer({ op: 'resource', path });
+  }
+
+  pick(index: number, how: 'one' | 'toggle' | 'range'): void {
+    const row = this.row(index);
+    if (!row) return;
+    this.allSelected = false;
+    const next = new Set(how === 'one' ? [] : this.selected);
+    if (how === 'range' && this.anchor !== null) {
+      for (let i = Math.min(this.anchor, index); i <= Math.max(this.anchor, index); i++) {
+        const at = this.row(i);
+        if (at) next.add(at.id);
+      }
+    } else {
+      if (!next.delete(row.id)) next.add(row.id);
+      this.anchor = index;
+    }
+    this.selected = next;
+  }
+  readonly selectedCount = $derived(this.allSelected ? this.total : this.selected.size);
+
+  /** What a change of the selected samples is made to. */
+  get selection(): Selection {
+    if (!this.allSelected) return [...this.selected];
+    const group = this.inGroup;
+    const grouped: Condition[] = group && this.groupBy ? [{ is: 'grouped', by: this.groupBy, ...(group.value === null ? {} : { value: group.value }) }] : [];
+    return { query: all([...this.conditions, ...grouped]) };
+  }
+
+  // Changing ---------------------------------------------------------------
+
+  /** Changes are sent one at a time, each with the revision it follows. */
+  inOrder<T>(action: () => Promise<T>): Promise<T> {
+    const next = this.#turn.then(action, action);
+    this.#turn = next.catch(() => {});
+    return next;
+  }
+
+  /** One change of the draft: all of it or nothing, one step to undo. */
+  async edit(edit: Loose<DataEdit>): Promise<Applied | null> {
+    let applied: Applied | null = null;
+    await this.inOrder(() =>
+      this.guard(async () => {
+        applied = await this.ask({ op: 'edit', edit, expected_revision: this.overview?.revision });
+        await this.#changed(applied);
+      }),
+    );
+    return applied;
+  }
+
+  async #changed(applied: Applied): Promise<void> {
+    this.overview = await this.ask({ op: 'overview' });
+    // The rows on screen are asked for again where they are.
+    const turn = ++this.#asked;
+    const shown = [...this.pages.keys()];
+    const pages = await Promise.all((shown.length ? shown : [0]).map((p) => this.ask(this.#request(p)).then((a) => [p, a] as const)));
+    if (turn === this.#asked && pages[0]) {
+      this.total = pages[0][1].total;
+      this.groups = pages[0][1].groups;
+      this.pages = new Map(pages.filter(([, a]) => a.rows.length > 0).map(([p, a]) => [p, a.rows]));
+    }
+    await this.annotate.refresh(applied);
+  }
+
+  undo(): Promise<boolean> {
+    return this.#step('undo');
+  }
+  redo(): Promise<boolean> {
+    return this.#step('redo');
+  }
+  #step(op: 'undo' | 'redo'): Promise<boolean> {
+    return this.inOrder(() =>
+      this.guard(async () => {
+        const applied = await this.ask<'undo' | 'redo'>({ op }, null);
+        await this.#changed(applied);
+      }),
+    );
+  }
+
+  async freeze(message: string, allowErrors: boolean, manage: boolean): Promise<string | null> {
+    const record = await this.long('Freezing a version', { op: 'freeze', message, allow_errors: allowErrors, manage_images: manage }, null);
+    if (!record) return null;
+    this.notice = `Version ${record.id} holds ${record.samples} samples and never changes.`;
+    await this.refresh();
+    return record.id;
+  }
+
+  // Thumbnails -------------------------------------------------------------
+
+  /** An object URL of a sample's small picture; a few are made at a time. */
+  async thumbnail(sample: string, sha256: string): Promise<string | null> {
+    const known = this.#thumbnails.get(sha256);
+    if (known !== undefined) {
+      this.#thumbnails.delete(sha256);
+      this.#thumbnails.set(sha256, known);
+      return known;
+    }
+    const [path, version] = [this.path, this.version];
+    if (path === null) return null;
+    if (this.#running >= AT_ONCE) await new Promise<void>((go) => this.#waiting.push(go));
+    this.#running += 1;
+    try {
+      const png = await this.api.thumbnail(path, version, sample, THUMBNAIL);
+      if (path !== this.path) return null;
+      const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+      this.#thumbnails.set(sha256, url);
+      const first = this.#thumbnails.keys().next().value;
+      if (this.#thumbnails.size > MAX_THUMBNAILS && first !== undefined) {
+        URL.revokeObjectURL(this.#thumbnails.get(first)!);
+        this.#thumbnails.delete(first);
+      }
+      return url;
+    } catch {
+      return null;
+    } finally {
+      this.#running -= 1;
+      this.#waiting.shift()?.();
+    }
+  }
+  #forgetThumbnails(): void {
+    for (const url of this.#thumbnails.values()) URL.revokeObjectURL(url);
+    this.#thumbnails.clear();
+  }
+}

@@ -265,6 +265,22 @@ async function part1(page) {
     await page.click(tid('overlay-toggle-center'));
     await viewer.settled('only the selected node’s overlays', 'v.layers.every((layer) => layer.selection)');
   }
+
+  console.log('maximised in the window');
+  const panel = (await viewer.settled('the viewer in its panel', 'v.image !== null')).area.width;
+  await page.click(tid('viewer-maximise'));
+  let v = await viewer.settled('the whole window', `Math.abs(v.area.width - innerWidth) <= 1 && Math.abs(v.canvas.width - v.area.width * v.devicePixelRatio) <= 1`);
+  check(v.area.width > 2 * panel, `the picture has the width of the window: ${v.area.width} instead of ${panel} CSS px`);
+  await page.click('[aria-label="Fit"]');
+  v = await viewer.settled('the picture fitted', `v.view.scale * ${WIDTH} > v.area.width / 3`);
+  const there = viewer.toScreen(v, 37.5, 51.5);
+  await hover(there);
+  v = await viewer.settled('the readout', `v.sample?.x === 37 && v.sample?.y === 51 && v.sample.values !== null`);
+  check(v.sample.values[0] === value(37, 51), 'the pointer still names the pixel under it');
+  await shot('82-maximised');
+  await key('Escape', 'Escape', 27);
+  await viewer.settled('the panel again', `v.area.width === ${panel}`);
+  check(true, 'Escape brings the rest of the window back');
 }
 
 async function part2(page) {

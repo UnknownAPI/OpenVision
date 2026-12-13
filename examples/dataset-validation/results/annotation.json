@@ -1,0 +1,53 @@
+{
+  "about": "Capsules of VisA (CC BY 4.0). The review follows rules written in scripts/annotation.mjs; what it accepted is an example, no ground truth.",
+  "version": {"id":"v0001","manifest":"f44ec855fa302411295bfcb2e3081b69cf15a52ed07dd67c07359c3abf1fcdf4","samples":41,"annotations":941},
+  "proposals": {"classical":{"pictures":41,"capsules":861},"learned":{"pictures":19,"areas":19}},
+  "review": {"accepted":696,"rejected":165,"corrected":1},
+  "check": {"errors":0,"warnings":0},
+  "partitions": {"train":25,"validation":8,"test":8},
+  "split": {"seed":8,"by":"class","units":40},
+  "leakage": {
+    "errors": 0,
+    "warnings": 0,
+    "looked_at": [
+      "identical images",
+      "parts (the samples' groups)",
+      "samples made from others",
+      "recorded uses of test partitions",
+      "images that look nearly the same"
+    ],
+    "not_looked_at": ["41 samples do not say which part they show","near duplicates are candidates for a person to look at, not findings"]
+  },
+  "training": [
+    {
+      "task": "classification",
+      "written_as": "openvision.format.yolo",
+      "samples": 33,
+      "annotations": 33,
+      "read_back": 33,
+      "classes": ["Good","Defective"],
+      "losses": [],
+      "warnings": []
+    },
+    {
+      "task": "detection",
+      "written_as": "openvision.format.yolo",
+      "samples": 33,
+      "annotations": 563,
+      "read_back": 563,
+      "classes": ["Capsule"],
+      "losses": [],
+      "warnings": []
+    },
+    {
+      "task": "semantic_segmentation",
+      "written_as": "openvision.format.masks",
+      "samples": 33,
+      "annotations": 16,
+      "read_back": 16,
+      "classes": ["Damage"],
+      "losses": [],
+      "warnings": ["13 training samples have nothing to learn for this task; they count as examples without any"]
+    }
+  ]
+}

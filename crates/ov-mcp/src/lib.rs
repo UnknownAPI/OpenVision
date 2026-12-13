@@ -9,6 +9,7 @@
 
 mod calibration;
 pub mod config;
+mod data;
 pub mod error;
 pub mod png;
 pub mod server;
@@ -41,5 +42,8 @@ pub fn registry() -> Result<Arc<ov_core::Registry>, ov_core::RegistryError> {
     // provider is native code that may write to it (ADR 0060).
     ov_onnx::disable_plugins();
     registry.load(&ov_onnx::OnnxExtension)?;
+    registry.load(&ov_data::DataExtension)?;
+    registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_ext_example::ExampleDataExtension)?;
     Ok(Arc::new(registry))
 }

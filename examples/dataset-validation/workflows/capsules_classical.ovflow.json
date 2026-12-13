@@ -1,0 +1,305 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Find capsules",
+  "description": "Derived by scripts/derive-workflows.mjs. VisA Capsules: every capsule in the image is segmented (Lab colour distance from the background), touching capsules are separated by a distance-transform watershed, and each capsule is inspected by the same reusable function (geometry, intensity, surface inside its own mask). Capsules the separation could not resolve are reported as touching and never judged good. Work is at half resolution (750 × 500); measurements are image-space pixels at that resolution. Per-capsule statuses and the image outcome are an illustrative policy: VisA labels only whole images.",
+  "inputs": {
+    "background": {
+      "type": "core.string",
+      "description": "Background colour (sRGB hex).",
+      "default": "#55585c"
+    },
+    "distance_threshold": {
+      "type": "core.float",
+      "description": "Lab ΔE from the background above which a pixel belongs to a capsule.",
+      "default": 38
+    },
+    "image": {
+      "type": "core.image",
+      "description": "The image to inspect."
+    },
+    "seed_distance": {
+      "type": "core.float",
+      "description": "Distance to the background (px) that makes a pixel a capsule core (watershed seed).",
+      "default": 14
+    }
+  },
+  "outputs": {
+    "capsules": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.blob"
+        ]
+      },
+      "description": "Everything that stands out from the background, touching capsules separated.",
+      "source": {
+        "node": "components",
+        "port": "blobs"
+      }
+    }
+  },
+  "nodes": {
+    "background_mask": {
+      "type": "opencv.core.bitwise_not",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "grown",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "closed": {
+      "type": "opencv.imgproc.morphology",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "foreground",
+            "port": "image"
+          }
+        },
+        "kernel_size": {
+          "const": 11
+        },
+        "operation": {
+          "const": "close"
+        },
+        "shape": {
+          "const": "ellipse"
+        }
+      }
+    },
+    "components": {
+      "type": "std.segment.blobs",
+      "type_version": 1,
+      "inputs": {
+        "intensity": {
+          "expression": "$gray.image"
+        },
+        "labels": {
+          "connection": {
+            "node": "separated",
+            "port": "labels"
+          }
+        },
+        "max_area": {
+          "const": 100000
+        },
+        "min_area": {
+          "const": 500
+        },
+        "order": {
+          "const": "area_descending"
+        }
+      }
+    },
+    "cores": {
+      "type": "opencv.core.in_range",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "depth",
+            "port": "image"
+          }
+        },
+        "lower": {
+          "input": "seed_distance"
+        },
+        "upper": {
+          "const": 1000
+        }
+      }
+    },
+    "depth": {
+      "type": "opencv.imgproc.distance_transform",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "opened",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "distance": {
+      "type": "opencv.imgproc.colour_distance",
+      "type_version": 1,
+      "inputs": {
+        "colour": {
+          "input": "background"
+        },
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        },
+        "space": {
+          "const": "lab"
+        }
+      }
+    },
+    "foreground": {
+      "type": "opencv.core.in_range",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "smooth",
+            "port": "image"
+          }
+        },
+        "lower": {
+          "input": "distance_threshold"
+        },
+        "upper": {
+          "const": 1000
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "grown": {
+      "type": "opencv.imgproc.dilate",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "opened",
+            "port": "image"
+          }
+        },
+        "kernel_size": {
+          "const": 9
+        }
+      }
+    },
+    "markers": {
+      "type": "std.segment.markers",
+      "type_version": 1,
+      "inputs": {
+        "background": {
+          "expression": "$background_mask.image"
+        },
+        "seeds": {
+          "connection": {
+            "node": "cores",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "opened": {
+      "type": "opencv.imgproc.morphology",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "closed",
+            "port": "image"
+          }
+        },
+        "kernel_size": {
+          "const": 7
+        },
+        "operation": {
+          "const": "open"
+        },
+        "shape": {
+          "const": "ellipse"
+        }
+      }
+    },
+    "separated": {
+      "type": "opencv.imgproc.watershed",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "small",
+            "port": "image"
+          }
+        },
+        "markers": {
+          "connection": {
+            "node": "markers",
+            "port": "markers"
+          }
+        }
+      }
+    },
+    "small": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "height": {
+          "const": 500
+        },
+        "image": {
+          "input": "image"
+        },
+        "interpolation": {
+          "const": "area"
+        },
+        "width": {
+          "const": 750
+        }
+      }
+    },
+    "smooth": {
+      "type": "opencv.imgproc.gaussian_blur",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "distance",
+            "port": "distance"
+          }
+        },
+        "kernel_size": {
+          "const": 5
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.opencv": {
+      "version": "0.1.0",
+      "node_types": [
+        "opencv.core.bitwise_not",
+        "opencv.core.in_range",
+        "opencv.imgproc.colour_distance",
+        "opencv.imgproc.dilate",
+        "opencv.imgproc.distance_transform",
+        "opencv.imgproc.gaussian_blur",
+        "opencv.imgproc.morphology",
+        "opencv.imgproc.watershed"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.resize",
+        "std.image.to_grayscale",
+        "std.segment.blobs",
+        "std.segment.markers"
+      ]
+    }
+  }
+}

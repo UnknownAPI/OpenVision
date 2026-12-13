@@ -145,6 +145,7 @@ fn every_example_workflow_opens_validates_and_saves_unchanged() {
             "reference_inference.ovflow.json",
             "refusal.ovflow.json",
             "segment_and_measure.ovflow.json",
+            "segment_at_points.ovflow.json",
             "segment_parts.ovflow.json",
             "tensor_preprocessing.ovflow.json",
             "thick_part.ovflow.json",

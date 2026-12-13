@@ -1,5 +1,9 @@
 # Datasets and batch execution
 
+> These are the simple lists `ov batch` runs on. Versioned datasets with
+> annotations, quality checks and studies are something else:
+> [dataset-studio.md](dataset-studio.md), [evaluation.md](evaluation.md).
+
 A **dataset** is a list of image samples kept beside workflows, for
 browsing, classifying by hand and running an inspection over many parts.
 A **batch** runs one workflow once per sample and says, for each, whether

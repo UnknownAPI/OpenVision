@@ -5,18 +5,13 @@ programming IDE, a headless execution engine and an extension SDK. The goal is
 a tool comparable in purpose to commercial vision suites, in which users are
 never limited to the functionality the original developers shipped.
 
-**Status: three milestones done, the fourth (spatial foundations)
-implemented and verified headless.** A headless engine with a CLI, and a
-desktop editor that builds, validates and runs workflows on top of it,
-with reusable subgraphs, branches, bounded loops, state, handled failures,
-patches and nested traces, and now units, geometry, coordinate frames,
-fixtures, regions of interest, overlays and calibrated measurements. Both
-are small and real; there is no camera, no lens calibration and no
-production runtime yet: see [docs/roadmap.md](docs/roadmap.md) for exactly
-what is and is not implemented (including which Milestone 4 criteria still
-await a check in the desktop on Windows), and
-[docs/desktop.md](docs/desktop.md#limitations) for the editor's
-limitations.
+**Status: milestones 1 to 7 are done, milestone 8 (datasets, annotation and
+evaluation) is implemented and awaits acceptance.** There is a headless engine
+with a CLI and an MCP server, and a desktop editor on top of them. There is no
+camera interface, no training and no production runtime yet, and no statement
+about physical accuracy on a real set-up. [docs/roadmap.md](docs/roadmap.md)
+says exactly what is and is not implemented,
+[docs/desktop.md](docs/desktop.md#limitations) the limits of the editor.
 
 ## What works today
 
@@ -45,7 +40,13 @@ limitations.
   grayscale / threshold / crop, geometry, frames, fixtures, regions,
   measurements) and an independent example extension that adds its own
   types, functions and an annulus region with overlay and handles.
-- A CLI: `ov nodes | types | functions | inspect | validate | patch | run | test | bench | migrate`,
+- Classical vision (own and, optionally, OpenCV), camera calibration with
+  uncertainties, and inference through an optional ONNX Runtime.
+- Datasets with immutable versions, an annotation editor, partitions, quality
+  checks and evaluation with confidence intervals
+  ([docs/dataset-studio.md](docs/dataset-studio.md),
+  [docs/evaluation.md](docs/evaluation.md)).
+- A CLI: `ov nodes | types | functions | inspect | validate | patch | run | test | bench | migrate | calibration | data | eval | …`,
   with JSON output for programs ([docs/machine-interface.md](docs/machine-interface.md)).
 - A headless editing session (`ov-session`): edit commands, undo/redo,
   validation, layout sidecar, runs with intermediate results.

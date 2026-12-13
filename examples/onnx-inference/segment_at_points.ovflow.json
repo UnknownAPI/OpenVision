@@ -1,0 +1,306 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Segment at Points (constructed segmenter)",
+  "description": "An assistant for annotation: the points a person gives and the image go to a promptable ONNX model, its mask comes back on the image. The model is constructed, not trained (nearest grey value, see ov_onnx::fixtures::point_segmenter); a trained one with image, points and labels as inputs is used the same way (docs/dataset-studio.md).",
+  "inputs": {
+    "box": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.rectangle"
+        ]
+      },
+      "description": "A box around it."
+    },
+    "image": {
+      "type": "core.image",
+      "description": "The image to annotate."
+    },
+    "negative": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.point2d"
+        ]
+      },
+      "description": "Points beside it.",
+      "default": []
+    },
+    "positive": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.point2d"
+        ]
+      },
+      "description": "Points on the object."
+    }
+  },
+  "outputs": {
+    "mask": {
+      "type": "core.image",
+      "description": "The object’s pixels, 0/255.",
+      "source": {
+        "node": "mask",
+        "port": "mask"
+      }
+    }
+  },
+  "nodes": {
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "element": {
+          "const": "f32"
+        },
+        "tensor": {
+          "connection": {
+            "node": "tensor",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "infer": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "backend": {
+          "const": "openvision.onnx"
+        },
+        "inputs": {
+          "connection": {
+            "node": "with_labels",
+            "port": "map"
+          }
+        },
+        "model": {
+          "connection": {
+            "node": "model",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "logits": {
+      "type": "std.tensor.squeeze",
+      "type_version": 1,
+      "inputs": {
+        "axes": {
+          "const": [
+            0
+          ]
+        },
+        "tensor": {
+          "connection": {
+            "node": "masks",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "mask": {
+      "type": "ai.segment.semantic",
+      "type_version": 1,
+      "inputs": {
+        "min_score": {
+          "const": 1e-6
+        },
+        "reference": {
+          "connection": {
+            "node": "seen",
+            "port": "image"
+          }
+        },
+        "scores": {
+          "connection": {
+            "node": "logits",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "masks": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "infer",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "masks"
+        }
+      }
+    },
+    "model": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "point_segmenter.onnx"
+        }
+      }
+    },
+    "prompts": {
+      "type": "ai.prompts.to_tensors",
+      "type_version": 1,
+      "inputs": {
+        "box": {
+          "input": "box"
+        },
+        "negative": {
+          "input": "negative"
+        },
+        "padding": {
+          "const": -1
+        },
+        "positive": {
+          "input": "positive"
+        },
+        "reference": {
+          "connection": {
+            "node": "seen",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "seen": {
+      "type": "std.image.letterbox",
+      "type_version": 1,
+      "inputs": {
+        "fill": {
+          "const": 0
+        },
+        "height": {
+          "const": 128
+        },
+        "image": {
+          "input": "image"
+        },
+        "width": {
+          "const": 128
+        }
+      }
+    },
+    "tensor": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "batch": {
+          "const": true
+        },
+        "image": {
+          "connection": {
+            "node": "seen",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        }
+      }
+    },
+    "unit": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "scale": {
+          "const": 0.00392156862745098
+        },
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "with_image": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "unit",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "with_labels": {
+      "type": "ai.tensor_map.insert",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "with_points",
+            "port": "map"
+          }
+        },
+        "name": {
+          "const": "point_labels"
+        },
+        "tensor": {
+          "connection": {
+            "node": "prompts",
+            "port": "labels"
+          }
+        }
+      }
+    },
+    "with_points": {
+      "type": "ai.tensor_map.insert",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "with_image",
+            "port": "map"
+          }
+        },
+        "name": {
+          "const": "point_coords"
+        },
+        "tensor": {
+          "connection": {
+            "node": "prompts",
+            "port": "points"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.ai": {
+      "version": "0.1.0",
+      "node_types": [
+        "ai.infer",
+        "ai.model.load",
+        "ai.prompts.to_tensors",
+        "ai.segment.semantic",
+        "ai.tensor_map.get",
+        "ai.tensor_map.insert",
+        "ai.tensor_map.single"
+      ]
+    },
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.image.letterbox",
+        "std.tensor.cast",
+        "std.tensor.from_image",
+        "std.tensor.scale_offset",
+        "std.tensor.squeeze"
+      ]
+    }
+  }
+}

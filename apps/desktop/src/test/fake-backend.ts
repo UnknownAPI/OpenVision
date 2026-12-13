@@ -87,6 +87,7 @@ import spatialHandlesJson from './fixtures/spatial-handles.json';
 import spatialRunJson from './fixtures/spatial-run.json';
 import variablesDocumentJson from './fixtures/variables-document.json';
 
+import { FakeData } from './fake-data';
 import { FakeStudio } from './fake-studio';
 
 const clone = <T>(value: unknown): T => structuredClone(value) as T;
@@ -150,6 +151,7 @@ export type Call = [method: string, ...args: unknown[]];
 
 export class FakeBackend implements Backend {
   studio = new FakeStudio();
+  data = new FakeData();
 
   calls: Call[] = [];
   catalog = fixtures.catalog();

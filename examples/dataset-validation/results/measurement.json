@@ -1,0 +1,103 @@
+{
+  "about": "Statistics checked on readings with known variances, and a calibrated measurement on simulated pictures. No statement about a physical measurement system.",
+  "statistics": {
+    "studies": 200,
+    "layout": {"parts":10,"operators":3,"repeats":3},
+    "greatest_relative_difference_from_independent_sums": 7.4e-11,
+    "variances": {
+      "part": {"known_variance":0.04000000000000001,"mean_estimate":0.038236,"ratio":0.956},
+      "operator": {"known_variance":0.0016,"mean_estimate":0.0015998,"ratio":1},
+      "interaction": {"known_variance":0.0009,"mean_estimate":0.00092633,"ratio":1.029},
+      "repeatability": {"known_variance":0.0025000000000000005,"mean_estimate":0.0024938,"ratio":0.998}
+    },
+    "example": {
+      "interaction_kept": true,
+      "distinct_categories": 4,
+      "gauge": {
+        "standard_deviation": 0.05673645247455307,
+        "percent_of_study_variation": 30.277544593445203,
+        "percent_of_tolerance": 28.368226237276538,
+        "truncated": false
+      }
+    }
+  },
+  "pictures": {
+    "readings": 90,
+    "missing": 0,
+    "bias_mm": -0.0037761297339596804,
+    "root_mean_square_mm": 0.004159746308641233,
+    "largest_mm": 0.00776093220063423,
+    "within_two_stated_uncertainties": [90,90],
+    "median_stated_uncertainty_mm": 0.0051196002353204074,
+    "linearity": {
+      "count": 90,
+      "degrees_of_freedom": 88,
+      "intercept": -0.014338918699140071,
+      "intercept_p_value": {"value":0.15680420237850656},
+      "intercept_standard_error": {"value":0.010040596649203109},
+      "intercept_t": {"value":-1.4280942856396992},
+      "r_squared": {"value":0.012424332820099896},
+      "residual_standard_deviation": {"value":0.0017535220381877754},
+      "slope": 0.0010559621078856734,
+      "slope_p_value": {"value":0.29559471650093905},
+      "slope_standard_error": {"value":0.001003588440238716},
+      "slope_t": {"value":1.052186399869751},
+      "x_mean": 10.003
+    },
+    "components": {
+      "gauge_repeatability_reproducibility": {
+        "standard_deviation": 0.0019449560114014484,
+        "percent_of_study_variation": 1.0007316412052958,
+        "percent_of_tolerance": 2.917434017102183,
+        "truncated": false
+      },
+      "repeatability": {
+        "standard_deviation": 0.0014142039195515032,
+        "percent_of_study_variation": 0.7276455617070642,
+        "percent_of_tolerance": 2.121305879327262,
+        "truncated": false
+      },
+      "reproducibility": {
+        "standard_deviation": 0.00133524573027282,
+        "percent_of_study_variation": 0.6870194715126027,
+        "percent_of_tolerance": 2.002868595409237,
+        "truncated": false
+      },
+      "operator": {
+        "standard_deviation": 0.00133524573027282,
+        "percent_of_study_variation": 0.6870194715126027,
+        "percent_of_tolerance": 2.002868595409237,
+        "truncated": false
+      },
+      "part_to_part": {
+        "standard_deviation": 0.1943436720424838,
+        "percent_of_study_variation": 99.99499255553894,
+        "percent_of_tolerance": 291.5155080637267,
+        "truncated": false
+      },
+      "total": {
+        "standard_deviation": 0.19435340418125632,
+        "percent_of_study_variation": 100.00000000000001,
+        "percent_of_tolerance": 291.53010627188553,
+        "truncated": false
+      }
+    },
+    "distinct_categories": 140,
+    "decisions": {
+      "conforming": {"fail":0,"indeterminate":0,"invalid":0,"pass":54},
+      "false_acceptance": {"denominator":36,"metric":{"value":0},"numerator":0},
+      "false_acceptance_of_decided": {"denominator":36,"metric":{"value":0},"numerator":0},
+      "false_rejection": {"denominator":54,"metric":{"value":0},"numerator":0},
+      "false_rejection_of_decided": {"denominator":54,"metric":{"value":0},"numerator":0},
+      "indeterminate": {"denominator":90,"metric":{"value":0},"numerator":0},
+      "invalid": {"denominator":90,"metric":{"value":0},"numerator":0},
+      "nonconforming": {"fail":36,"indeterminate":0,"invalid":0,"pass":0},
+      "nonconforming_of_passed": {"denominator":54,"metric":{"value":0},"numerator":0},
+      "without_reference": {"fail":0,"indeterminate":0,"invalid":0,"pass":0}
+    },
+    "notes": [
+      "The references are synthetic: they show how the analysis and the workflow work, not how well a real system measures.",
+      "90 readings are of 10 parts: repeats of a part are not independent samples of the production."
+    ]
+  }
+}

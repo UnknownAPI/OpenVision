@@ -9,6 +9,7 @@ pub mod calibration;
 pub mod check;
 pub mod component_result;
 pub mod contrast;
+pub mod datasets;
 pub mod dimensions;
 pub mod force;
 pub mod histogram;
@@ -21,6 +22,7 @@ pub mod tolerance_file;
 
 pub use annulus::ExampleSpatialExtension;
 pub use calibration::ExampleCalibrationExtension;
+pub use datasets::ExampleDataExtension;
 pub use journal::Journal;
 
 use ov_core::{

@@ -1,0 +1,613 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "Segment with MobileSAM",
+  "description": "An assistant for annotation with a trained promptable model: points on an object, points beside it, a box and a mask to improve become the object’s mask. The encoder sees the whole image once; its answer is kept (Keep Results), so that further points only run the decoder. The files are fetched with `node fixtures/pretrained/fetch.mjs mobilesam`. 8-bit images, grey or colour.",
+  "inputs": {
+    "image": {
+      "type": "core.image",
+      "description": "The image to annotate."
+    },
+    "positive": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.point2d"
+        ]
+      },
+      "description": "Points on the object.",
+      "default": []
+    },
+    "negative": {
+      "type": {
+        "type": "core.list",
+        "args": [
+          "std.point2d"
+        ]
+      },
+      "description": "Points beside it.",
+      "default": []
+    },
+    "box": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.rectangle"
+        ]
+      },
+      "description": "A box around it."
+    },
+    "mask": {
+      "type": {
+        "type": "core.optional",
+        "args": [
+          "std.mask"
+        ]
+      },
+      "description": "An earlier mask to improve. The decoder was trained with its own scores of an earlier round; a mask stands in for them with ±8."
+    }
+  },
+  "outputs": {
+    "mask": {
+      "type": "core.image",
+      "description": "The object’s pixels, 0/255: where the decoder’s score is above 0.",
+      "source": {
+        "node": "object",
+        "port": "mask"
+      }
+    },
+    "quality": {
+      "type": "core.float",
+      "description": "The overlap (IoU) the model expects of its mask: its own estimate, not a probability.",
+      "source": {
+        "node": "quality",
+        "port": "value"
+      }
+    },
+    "reused": {
+      "type": "core.bool",
+      "description": "Whether the image had been encoded before.",
+      "source": {
+        "node": "encode",
+        "port": "reused"
+      }
+    },
+    "embedding": {
+      "type": "core.tensor",
+      "description": "What the encoder makes of the image, [1, 256, 64, 64].",
+      "source": {
+        "node": "embedding",
+        "port": "tensor"
+      }
+    },
+    "low_res": {
+      "type": "core.tensor",
+      "description": "The decoder’s scores before they are brought to the size of the image.",
+      "source": {
+        "node": "low_res",
+        "port": "tensor"
+      }
+    },
+    "scores": {
+      "type": "core.tensor",
+      "description": "The decoder’s scores at the size of the image: above 0 is the object. Not probabilities.",
+      "source": {
+        "node": "logits",
+        "port": "tensor"
+      }
+    }
+  },
+  "nodes": {
+    "info": {
+      "type": "std.image.info",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "input": "image"
+        }
+      }
+    },
+    "seen": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "input": "image"
+        },
+        "width": {
+          "expression": "max(1, floor($info.width * 1024.0 / max($info.width, $info.height) + 0.5))"
+        },
+        "height": {
+          "expression": "max(1, floor($info.height * 1024.0 / max($info.width, $info.height) + 0.5))"
+        }
+      }
+    },
+    "seen_size": {
+      "type": "std.image.info",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "seen",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "pixels": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "seen",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "colours": {
+      "type": "std.tensor.slice",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "pixels",
+            "port": "tensor"
+          }
+        },
+        "axis": {
+          "const": 2
+        },
+        "start": {
+          "const": 0
+        },
+        "end": {
+          "const": 3
+        }
+      }
+    },
+    "rgb": {
+      "type": "std.tensor.broadcast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "colours",
+            "port": "tensor"
+          }
+        },
+        "shape": {
+          "expression": "[$seen_size.height, $seen_size.width, 3]"
+        }
+      }
+    },
+    "as_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "rgb",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "encoder_input": {
+      "type": "ai.tensor_map.single",
+      "type_version": 1,
+      "inputs": {
+        "name": {
+          "const": "input_image"
+        },
+        "tensor": {
+          "connection": {
+            "node": "as_float",
+            "port": "tensor"
+          }
+        }
+      }
+    },
+    "encoder": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "../cache/mobilesam/mobile_sam_image_encoder.onnx"
+        }
+      }
+    },
+    "encode": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "encoder",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "encoder_input",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        },
+        "keep": {
+          "const": 4
+        }
+      }
+    },
+    "embedding": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "encode",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "image_embeddings"
+        }
+      }
+    },
+    "prompts": {
+      "type": "ai.prompts.to_tensors",
+      "type_version": 1,
+      "inputs": {
+        "positive": {
+          "input": "positive"
+        },
+        "negative": {
+          "input": "negative"
+        },
+        "box": {
+          "input": "box"
+        },
+        "reference": {
+          "connection": {
+            "node": "seen",
+            "port": "image"
+          }
+        },
+        "padding": {
+          "const": -1
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "input": "image"
+        }
+      }
+    },
+    "nothing": {
+      "type": "std.image.threshold",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "threshold": {
+          "const": 255
+        }
+      }
+    },
+    "no_mask": {
+      "type": "std.mask.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "nothing",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "earlier": {
+      "type": "std.mask.to_image",
+      "type_version": 1,
+      "inputs": {
+        "mask": {
+          "expression": "@mask ?? $no_mask.mask"
+        },
+        "image": {
+          "input": "image"
+        }
+      }
+    },
+    "quarter": {
+      "type": "std.image.resize",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "earlier",
+            "port": "image"
+          }
+        },
+        "width": {
+          "expression": "max(1, ceil($seen_size.width / 4.0))"
+        },
+        "height": {
+          "expression": "max(1, ceil($seen_size.height / 4.0))"
+        }
+      }
+    },
+    "quarter_size": {
+      "type": "std.image.info",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "quarter",
+            "port": "image"
+          }
+        }
+      }
+    },
+    "square": {
+      "type": "std.image.pad",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "quarter",
+            "port": "image"
+          }
+        },
+        "right": {
+          "expression": "256 - $quarter_size.width"
+        },
+        "bottom": {
+          "expression": "256 - $quarter_size.height"
+        },
+        "fill": {
+          "const": 0
+        }
+      }
+    },
+    "mask_pixels": {
+      "type": "std.tensor.from_image",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "square",
+            "port": "image"
+          }
+        },
+        "layout": {
+          "const": "chw"
+        },
+        "batch": {
+          "const": true
+        }
+      }
+    },
+    "mask_float": {
+      "type": "std.tensor.cast",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "mask_pixels",
+            "port": "tensor"
+          }
+        },
+        "element": {
+          "const": "f32"
+        }
+      }
+    },
+    "mask_logits": {
+      "type": "std.tensor.scale_offset",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "mask_float",
+            "port": "tensor"
+          }
+        },
+        "scale": {
+          "const": 0.06274509803921569
+        },
+        "offset": {
+          "const": -8
+        }
+      }
+    },
+    "has_mask": {
+      "type": "std.tensor.from_values",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "expression": "[if is_some(@mask) then 1.0 else 0.0]"
+        },
+        "shape": {
+          "const": [
+            1
+          ]
+        }
+      }
+    },
+    "size": {
+      "type": "std.tensor.from_values",
+      "type_version": 1,
+      "inputs": {
+        "values": {
+          "expression": "[$info.height * 1.0, $info.width * 1.0]"
+        },
+        "shape": {
+          "const": [
+            2
+          ]
+        }
+      }
+    },
+    "decoder_input": {
+      "type": "ai.tensor_map.make",
+      "type_version": 1,
+      "inputs": {
+        "names": {
+          "const": [
+            "image_embeddings",
+            "point_coords",
+            "point_labels",
+            "mask_input",
+            "has_mask_input",
+            "orig_im_size"
+          ]
+        },
+        "tensors": {
+          "expression": "[$embedding.tensor, $prompts.points, $prompts.labels, $mask_logits.tensor, $has_mask.tensor, $size.tensor]"
+        }
+      }
+    },
+    "decoder": {
+      "type": "ai.model.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "const": "../cache/mobilesam/sam_mask_decoder_single.onnx"
+        }
+      }
+    },
+    "decode": {
+      "type": "ai.infer",
+      "type_version": 1,
+      "inputs": {
+        "model": {
+          "connection": {
+            "node": "decoder",
+            "port": "model"
+          }
+        },
+        "inputs": {
+          "connection": {
+            "node": "decoder_input",
+            "port": "map"
+          }
+        },
+        "backend": {
+          "const": "openvision.onnx"
+        }
+      }
+    },
+    "masks": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "decode",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "masks"
+        }
+      }
+    },
+    "logits": {
+      "type": "std.tensor.squeeze",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "masks",
+            "port": "tensor"
+          }
+        },
+        "axes": {
+          "const": [
+            0
+          ]
+        }
+      }
+    },
+    "low_res": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "decode",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "low_res_masks"
+        }
+      }
+    },
+    "object": {
+      "type": "ai.segment.semantic",
+      "type_version": 1,
+      "inputs": {
+        "scores": {
+          "connection": {
+            "node": "logits",
+            "port": "tensor"
+          }
+        },
+        "min_score": {
+          "const": 0.000001
+        },
+        "reference": {
+          "input": "image"
+        }
+      }
+    },
+    "quality_tensor": {
+      "type": "ai.tensor_map.get",
+      "type_version": 1,
+      "inputs": {
+        "map": {
+          "connection": {
+            "node": "decode",
+            "port": "outputs"
+          }
+        },
+        "name": {
+          "const": "iou_predictions"
+        }
+      }
+    },
+    "quality": {
+      "type": "std.tensor.element_at",
+      "type_version": 1,
+      "inputs": {
+        "tensor": {
+          "connection": {
+            "node": "quality_tensor",
+            "port": "tensor"
+          }
+        },
+        "index": {
+          "const": [
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

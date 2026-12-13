@@ -2596,7 +2596,9 @@ dependencies = [
  "ov-calib-studio",
  "ov-codes",
  "ov-core",
+ "ov-data",
  "ov-engine",
+ "ov-eval",
  "ov-ext-example",
  "ov-onnx",
  "ov-opencv",
@@ -2626,6 +2628,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ov-data"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "ov-core",
+ "ov-engine",
+ "ov-metrics",
+ "ov-session",
+ "ov-std",
+ "png 0.18.1",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "ov-desktop"
 version = "0.1.0"
 dependencies = [
@@ -2634,7 +2652,9 @@ dependencies = [
  "ov-calib-studio",
  "ov-codes",
  "ov-core",
+ "ov-data",
  "ov-engine",
+ "ov-eval",
  "ov-ext-example",
  "ov-onnx",
  "ov-opencv",
@@ -2656,6 +2676,23 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
+name = "ov-eval"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "ov-core",
+ "ov-data",
+ "ov-engine",
+ "ov-ext-example",
+ "ov-metrics",
+ "ov-session",
+ "ov-std",
+ "serde",
+ "serde_json",
  "ts-rs",
 ]
 
@@ -2685,7 +2722,9 @@ dependencies = [
  "ov-calib-studio",
  "ov-codes",
  "ov-core",
+ "ov-data",
  "ov-engine",
+ "ov-eval",
  "ov-ext-example",
  "ov-onnx",
  "ov-opencv",
@@ -2696,6 +2735,16 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "ov-metrics"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ts-rs",
 ]
 
 [[package]]

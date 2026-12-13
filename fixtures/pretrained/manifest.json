@@ -276,6 +276,38 @@
           "sha256": "5c4314658b3360ef9466b2cda3333b9e9d14184d83a274f1885380125228867b"
         }
       ]
+    },
+    {
+      "id": "mobilesam",
+      "role": "pretrained-verification",
+      "task": "interactive segmentation",
+      "name": "MobileSAM (ViT-T encoder and single-mask decoder)",
+      "model": "mobile_sam_image_encoder.onnx",
+      "model_sha256": "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749",
+      "model_bytes": 28157093,
+      "opset": null,
+      "producer": "pytorch",
+      "inputs": "encoder: input_image f32 [height, width, 3], RGB 0 to 255, longer side already 1024 (it normalises and pads itself). decoder: image_embeddings f32 [1,256,64,64], point_coords f32 [1,n,2], point_labels f32 [1,n] (1 object, 0 beside it, 2 and 3 corners of a box, -1 padding), mask_input f32 [1,1,256,256], has_mask_input f32 [1], orig_im_size f32 [2] (height, width)",
+      "outputs": "encoder: image_embeddings f32 [1,256,64,64]. decoder: masks f32 [1,1,height,width], iou_predictions f32 [1,1], low_res_masks f32 [1,1,256,256]",
+      "labels": "none: one mask, logits (> 0 is the object); iou_predictions is the estimated quality of the mask, not a probability",
+      "origin": "MobileSAM by Chaoning Zhang et al. (github.com/ChaoningZhang/MobileSAM), weights dhkim2810/MobileSAM; exported to ONNX by Acly (huggingface.co/Acly/MobileSAM, revision 0d3b403339b4674a82493d5e97964dd78089ddc8); fetched from the mirror t9749/mobilesam-onnx, whose two files have the checksums of the original export.",
+      "licence": "apache-2.0 (weights and code of MobileSAM); mit (the ONNX export, Acly)",
+      "licence_notes": "Notices: fixtures/pretrained/licences/mobilesam.md. The export scripts beside the models were read, never run. SA-1B, the data SAM was trained on, has terms of its own; not stated for derived weights.",
+      "redistribution": "not redistributed",
+      "files": [
+        {
+          "name": "mobile_sam_image_encoder.onnx",
+          "url": "https://huggingface.co/t9749/mobilesam-onnx/resolve/5c378f4561c10ef3af2c798cac4447b9adc62e63/mobile_sam_image_encoder.onnx",
+          "size": 28157093,
+          "sha256": "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749"
+        },
+        {
+          "name": "sam_mask_decoder_single.onnx",
+          "url": "https://huggingface.co/t9749/mobilesam-onnx/resolve/5c378f4561c10ef3af2c798cac4447b9adc62e63/sam_mask_decoder_single.onnx",
+          "size": 16501323,
+          "sha256": "93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d"
+        }
+      ]
     }
   ]
 }

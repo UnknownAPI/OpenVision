@@ -40,6 +40,7 @@ import type { SavedCalibration } from '$lib/bindings/SavedCalibration';
 import type { StudioView } from '$lib/bindings/StudioView';
 import type { TransformedPoint } from '$lib/bindings/TransformedPoint';
 import { decodePreview, decodeRegion, type RegionRequest } from './preview';
+import type { DataApi, ShownSample } from './data';
 import type { ShownView, StudioApi, TaskDone } from './studio';
 
 /**
@@ -110,8 +111,33 @@ const studio: StudioApi = {
   fetchRegion: async (handle, region) => decodeRegion(await pixels(`studio/${handle}`, regionQuery(region))),
 };
 
+const data: DataApi = {
+  author: () => call<string>('data_author'),
+  ask: (path, version, request, by, task = null) => call('data_ask', { path, version, request, by, task }),
+  progress: (task) => call<[number, number] | null>('data_progress', { task }),
+  cancel: (task) => call<void>('data_cancel', { task }),
+  find: (folder) => call('data_find', { folder }),
+  close: (path) => call<void>('data_close', { path }),
+  thumbnail: (path, version, sample, side) => call<ArrayBuffer>('data_thumbnail', { path, version, sample, side }),
+  show: (path, version, of, hidden, pane) => call<ShownSample>('data_show', { path, version, of, hidden, pane }),
+  fetchPreview: async (handle, max) => decodePreview(await pixels(`data/${handle}`, `max=${max}`)),
+  fetchRegion: async (handle, region) => decodeRegion(await pixels(`data/${handle}`, regionQuery(region))),
+  async pickFile(name, extensions) {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
+    const selected = await open({ multiple: false, directory: false, filters: extensions.length > 0 ? [{ name, extensions }] : [] });
+    return typeof selected === 'string' ? selected : null;
+  },
+  async pickTarget(suggested) {
+    const answer = await scripted<string>();
+    if (answer !== undefined) return answer;
+    return save({ defaultPath: suggested });
+  },
+};
+
 export const tauriBackend: Backend = {
   studio,
+  data,
   getCatalog: () => call<Catalog>('get_catalog'),
   getDocument: () => call<DocumentState>('get_document'),
   newDocument: () => call<DocumentState>('new_document'),

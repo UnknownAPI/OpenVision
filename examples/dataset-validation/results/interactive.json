@@ -1,0 +1,218 @@
+{
+  "about": "MobileSAM as an assistant for annotation on pictures of VisA (CC BY 4.0), through ov-mcp. Overlaps with the masks of VisA's authors (visa) are against an independent reference; brighter_than_100 is a check of geometry against a threshold; the other figures are descriptions. No person reviewed these masks.",
+  "steps": [
+    {
+      "step": "separated",
+      "picture": "candle/Data/Images/Normal/0000.JPG",
+      "prompts": {"positive":[[250,180]]},
+      "area": 134575,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 2296,
+      "answered_after_ms": 2676,
+      "brighter_than_100": 0.9888
+    },
+    {
+      "step": "separated_on_the_wick",
+      "picture": "candle/Data/Images/Normal/0000.JPG",
+      "prompts": {"positive":[[343,330]]},
+      "area": 134380,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 408,
+      "answered_after_ms": 433,
+      "same_as_before": 0.9967
+    },
+    {
+      "step": "adjacent",
+      "picture": "capsules/Data/Images/Normal/000.JPG",
+      "prompts": {"positive":[[510,465]]},
+      "area": 19108,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 796,
+      "answered_after_ms": 842
+    },
+    {
+      "step": "touching_upper",
+      "picture": "capsules/Data/Images/Normal/000.JPG",
+      "prompts": {"positive":[[930,145]]},
+      "area": 18563,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 239,
+      "answered_after_ms": 287
+    },
+    {
+      "step": "touching_lower",
+      "picture": "capsules/Data/Images/Normal/000.JPG",
+      "prompts": {"positive":[[1020,330]]},
+      "area": 19201,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 174,
+      "answered_after_ms": 205,
+      "overlap_with_upper": 0
+    },
+    {
+      "step": "ring_first",
+      "picture": "pcb1/Data/Images/Normal/0000.JPG",
+      "prompts": {"positive":[[238,560]]},
+      "area": 110505,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 790,
+      "answered_after_ms": 839
+    },
+    {
+      "step": "ring_hole",
+      "picture": "pcb1/Data/Images/Normal/0000.JPG",
+      "prompts": {"positive":[[238,560],[553,575]],"negative":[[395,580]],"mask":"the previous suggestion"},
+      "area": 50950,
+      "holes": 3,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 269,
+      "answered_after_ms": 309
+    },
+    {
+      "step": "ambiguous_shadow",
+      "picture": "macaroni1/Data/Images/Normal/0000.JPG",
+      "prompts": {"positive":[[330,360]]},
+      "area": 1268986,
+      "holes": 7,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 753,
+      "answered_after_ms": 799
+    },
+    {
+      "step": "macaroni",
+      "picture": "macaroni1/Data/Images/Normal/0000.JPG",
+      "prompts": {"positive":[[500,330]]},
+      "area": 55365,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 352,
+      "answered_after_ms": 379
+    },
+    {
+      "step": "board",
+      "picture": "pcb1/Data/Images/Normal/0000.JPG",
+      "prompts": {"corners":[[188,318],[1143,738]]},
+      "area": 398543,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 186,
+      "answered_after_ms": 218
+    },
+    {
+      "step": "board_without_sensor",
+      "picture": "pcb1/Data/Images/Normal/0000.JPG",
+      "prompts": {"positive":[[640,540],[400,570]],"negative":[[945,560]]},
+      "area": 261305,
+      "holes": 2,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 181,
+      "answered_after_ms": 213
+    },
+    {
+      "step": "board_refined",
+      "picture": "pcb1/Data/Images/Normal/0000.JPG",
+      "prompts": {"positive":[[640,540],[400,570]],"negative":[[945,560],[1112,350]],"mask":"the previous suggestion"},
+      "area": 260553,
+      "holes": 1,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 435,
+      "answered_after_ms": 467,
+      "before": 0.9849
+    },
+    {
+      "step": "melted_capsule",
+      "picture": "capsules/Data/Images/Anomaly/057.JPG",
+      "prompts": {"corners":[[324,141],[501,368]]},
+      "area": 27973,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 895,
+      "answered_after_ms": 942,
+      "visa": 0.9632
+    },
+    {
+      "step": "transducer_left",
+      "picture": "pcb1/Data/Images/Anomaly/043.JPG",
+      "prompts": {"positive":[[405,535]]},
+      "area": 393732,
+      "holes": 0,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 722,
+      "answered_after_ms": 768
+    },
+    {
+      "step": "both_transducers_by_box",
+      "picture": "pcb1/Data/Images/Anomaly/043.JPG",
+      "prompts": {"corners":[[239,361],[1133,717]]},
+      "area": 320384,
+      "holes": 25,
+      "positive_inside": true,
+      "negative_outside": true,
+      "run_ms": 411,
+      "answered_after_ms": 444,
+      "visa": 0.5966
+    }
+  ],
+  "switching": [
+    {"picture":"pcb","ms":596,"same":true},
+    {"picture":"candle","ms":200,"same":true},
+    {"picture":"capsules","ms":183,"same":true},
+    {"picture":"pcb","ms":192,"same":true},
+    {"picture":"capsules","ms":183,"same":true},
+    {"picture":"candle","ms":216,"same":true},
+    {"picture":"macaroni","ms":1167,"same":true},
+    {"picture":"pcb_defect","ms":1190,"same":true},
+    {"picture":"capsule_defect","ms":1126,"same":true},
+    {"picture":"candle","ms":589,"same":true}
+  ],
+  "asked_at_once": "four questions about three pictures at once: each got the mask of its own picture",
+  "latency_ms": {
+    "first_after_start": 2302,
+    "another_picture": 723,
+    "known_picture": {"median":191,"slowest_of_20":481},
+    "with": "ONNX Runtime on the CPU, release build, one machine; the first answer also reads the models and makes their sessions"
+  },
+  "memory_mb": {"before_the_first_question":16,"after_one_picture":403,"after_six_pictures":734},
+  "proposal": {
+    "stored_by_the_agent": "proposed",
+    "accepting_as_the_agent": "person-required",
+    "after_reopening": "the same mask, still proposed",
+    "accepted": "by a script with the name of a person: the protocol was checked, nobody looked at the mask",
+    "provenance": {
+      "source": "model",
+      "resources": [
+        {"kind":"workflow","name":"Segment with MobileSAM","checksum":"fnv1a64:8c024bf8eb897edb"},
+        {"kind":"file","name":"mobile_sam_image_encoder.onnx","checksum":"sha256:580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749"},
+        {"kind":"file","name":"sam_mask_decoder_single.onnx","checksum":"sha256:93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d"}
+      ],
+      "configuration": {
+        "input:box": {"from":"box"},
+        "input:image": {"from":"image"},
+        "input:mask": {"from":"mask"},
+        "input:negative": {"from":"negative_points"},
+        "input:positive": {"from":"positive_points"},
+        "prompts": {"corners":null,"mask":true,"negative":[[945,560],[1112,350]],"positive":[[640,540],[400,570]]}
+      }
+    }
+  }
+}

@@ -7,6 +7,7 @@
   import Inspector from '$lib/panels/Inspector.svelte';
   import NodeLibrary from '$lib/panels/NodeLibrary.svelte';
   import StatusBar from '$lib/panels/StatusBar.svelte';
+  import DatasetStudio from '$lib/data/DatasetStudio.svelte';
   import CalibrationStudio from '$lib/studio/CalibrationStudio.svelte';
   import Toolbar from '$lib/panels/Toolbar.svelte';
   import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
@@ -33,7 +34,13 @@
 
   function keydown(event: KeyboardEvent) {
     // The studio has its own shortcuts; none may change the graph behind it.
-    if (model.studio.open) return;
+    if (model.studio.open || model.data.open) return;
+    // Wherever the focus is; the viewer takes its own Escapes first.
+    if (event.key === 'Escape' && model.viewerMaximised && !event.defaultPrevented) {
+      event.preventDefault();
+      model.viewerMaximised = false;
+      return;
+    }
     if (event.key === 'F5') {
       event.preventDefault();
       // Ctrl+F5 debugs; with Shift it pauses before the first node.
@@ -123,6 +130,8 @@
   {/if}
   {#if model.studio.open}
     <CalibrationStudio {model} />
+  {:else if model.data.open}
+    <DatasetStudio {model} />
   {:else}
   <Resizable.PaneGroup direction="horizontal" class="min-h-0 flex-1">
     <Resizable.Pane defaultSize={17} minSize={10}>
@@ -146,7 +155,8 @@
         <Resizable.Pane defaultSize={58} minSize={15}><Inspector {model} /></Resizable.Pane>
         <Resizable.Handle />
         <Resizable.Pane defaultSize={42} minSize={15}>
-          <div class="flex h-full min-h-0">
+          <!-- Maximised it lies over the rest, which stays as it is. -->
+          <div class={model.viewerMaximised ? 'fixed inset-0 z-40 flex bg-background' : 'flex h-full min-h-0'} data-testid="viewer-panes">
             <div class="min-w-0 flex-1"><ImageViewer {model} /></div>
             {#if model.comparing}
               <div class="min-w-0 flex-1 border-l" data-testid="compare-pane"><ImageViewer {model} pane="compare" /></div>

@@ -2,6 +2,6 @@
 
 /**
  * What an application does with parts of an outcome. Only a description
- * for people and programs: a batch never routes parts.
+ * for people and programs: OpenVision never routes parts.
  */
 export type Acceptance = "accept" | "reject" | "rework" | "review" | "undecided";

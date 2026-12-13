@@ -506,3 +506,109 @@ fn boxes_are_converted_and_suppressed_as_computed_by_hand() {
     .unwrap_err();
     assert_eq!(err.code.as_deref(), Some("shape-mismatch"));
 }
+
+/// Points and a box given on a 100 × 50 image reach the model in the pixels
+/// of its 200 × 200 letterbox: twice as large, 50 rows down, and half a
+/// pixel less, as whole numbers are the centres of pixels there.
+#[test]
+fn prompts_reach_the_model_where_they_were_given() {
+    let r = registry();
+    let source = Value::Image(Image::from_vec(100, 50, PixelFormat::Gray8, vec![9; 5000]).unwrap());
+    let seen = run(
+        &r,
+        "std.image.letterbox",
+        &[
+            ("image", source),
+            ("width", Value::Int(200)),
+            ("height", Value::Int(200)),
+        ],
+    )
+    .unwrap()["image"]
+        .clone();
+    let point = |x: f64, y: f64, frame: &str| {
+        run(
+            &r,
+            "std.point2d.make",
+            &[
+                ("x", Value::Float(x)),
+                ("y", Value::Float(y)),
+                ("frame", Value::from(frame)),
+            ],
+        )
+        .unwrap()["value"]
+            .clone()
+    };
+    let points =
+        |p: Vec<Value>| Value::list(TypeId::new("std.point2d").unwrap().into(), p).unwrap();
+    let encode = |inputs: &[(&str, Value)]| {
+        let mut all = vec![("reference", seen.clone())];
+        all.extend(inputs.iter().cloned());
+        run(&r, "ai.prompts.to_tensors", &all)
+    };
+    let numbers = |v: &Value| match v {
+        Value::Tensor(t) => (
+            t.shape().to_vec(),
+            t.head(t.len())
+                .unwrap()
+                .iter()
+                .map(|e| e.as_f64())
+                .collect::<Vec<_>>(),
+        ),
+        other => panic!("{other:?}"),
+    };
+    let none = points(vec![]);
+    let one = points(vec![point(10.0, 20.0, "image")]);
+    let out = encode(&[
+        ("positive", one.clone()),
+        ("negative", points(vec![point(0.25, 0.0, "image")])),
+    ])
+    .unwrap();
+    assert_eq!(
+        numbers(&out["points"]),
+        (vec![1, 2, 2], vec![19.5, 89.5, 0.0, 49.5])
+    );
+    assert_eq!(numbers(&out["labels"]), (vec![1, 2], vec![1.0, 0.0]));
+
+    // With padding, and counted from the corner.
+    let padded = Value::some(Value::Int(-1));
+    let out = encode(&[
+        ("positive", one.clone()),
+        ("padding", padded.clone()),
+        ("offset", Value::Float(0.0)),
+    ])
+    .unwrap();
+    assert_eq!(numbers(&out["points"]).1, [20.0, 90.0, 0.0, 0.0]);
+    assert_eq!(numbers(&out["labels"]).1, [1.0, -1.0]);
+
+    let rectangle = run(
+        &r,
+        "std.rectangle.make",
+        &[
+            ("center", point(50.0, 25.0, "image")),
+            ("width", Value::Float(20.0)),
+            ("height", Value::Float(10.0)),
+        ],
+    )
+    .unwrap()["value"]
+        .clone();
+    // A box takes the place of the padding.
+    let out = encode(&[
+        ("positive", none.clone()),
+        ("box", Value::some(rectangle)),
+        ("padding", padded),
+    ])
+    .unwrap();
+    assert_eq!(numbers(&out["points"]).1, [79.5, 89.5, 119.5, 109.5]);
+    assert_eq!(numbers(&out["labels"]).1, [2.0, 3.0]);
+
+    let code = |e: ov_core::NodeError| e.code.unwrap().to_string();
+    assert_eq!(
+        code(encode(&[("positive", none)]).unwrap_err()),
+        "no-prompt"
+    );
+    let elsewhere = points(vec![point(1.0, 1.0, "table")]);
+    assert_eq!(
+        code(encode(&[("positive", elsewhere)]).unwrap_err()),
+        "frame-mismatch"
+    );
+}

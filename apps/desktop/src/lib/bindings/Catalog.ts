@@ -9,6 +9,7 @@ import type { CatalogResourceFormat } from "./CatalogResourceFormat";
 import type { ExtensionManifest } from "./ExtensionManifest";
 import type { LanguageInfo } from "./LanguageInfo";
 import type { TypeDefinition } from "./TypeDefinition";
+import type { DataContributionDescription } from "./data/DataContributionDescription";
 
 /**
  * Everything registered with the backend, for a frontend to render from.
@@ -48,4 +49,9 @@ backends: Array<BackendReport>,
  * Resource formats (ADR 0042) with the type they save and, when they
  * have one, the source files they are created from (ADR 0057).
  */
-resource_formats: Array<CatalogResourceFormat>, };
+resource_formats: Array<CatalogResourceFormat>, 
+/**
+ * What extensions add to datasets and evaluation
+ * (`Registrar::register_data`): formats, checks, metrics …
+ */
+data: Array<DataContributionDescription>, };

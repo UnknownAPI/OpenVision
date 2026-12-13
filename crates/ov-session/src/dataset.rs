@@ -78,20 +78,7 @@ impl Expected {
     }
 }
 
-/// What an application does with parts of an outcome. Only a description
-/// for people and programs: a batch never routes parts.
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Acceptance {
-    Accept,
-    Reject,
-    Rework,
-    Review,
-    /// The outcome makes no acceptance decision.
-    #[default]
-    Undecided,
-}
+pub use ov_core::data::Acceptance;
 
 /// An inspection outcome an application defines (good, bad, to clean,
 /// unknown …). A workflow classifies a part by publishing the outcome's

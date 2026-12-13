@@ -1,0 +1,28 @@
+[package]
+name = "ov-data"
+description = "The headless dataset service: storage, immutable versions, queries, edits, annotation, import and export, partitions, quality, proposals, for the command line, agents and the desktop."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs", "ov-core/ts", "ov-engine/ts", "ov-metrics/ts"]
+
+[dependencies]
+ov-core.workspace = true
+ov-engine.workspace = true
+ov-metrics.workspace = true
+image.workspace = true
+png.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+ov-std.workspace = true
+ov-session.workspace = true
+
+[lints]
+workspace = true

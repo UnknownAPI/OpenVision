@@ -44,6 +44,8 @@ Generated files — regenerate, never edit:
 ```sh
 # TypeScript types in apps/desktop/src/lib/bindings
 cargo test -p ov-session --features ts export_bindings
+cargo test -p ov-calib-studio --features ts export_bindings
+cargo test -p ov-eval --features ts export_bindings
 # frontend test fixtures in apps/desktop/src/test/fixtures
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures
 ```
@@ -51,8 +53,7 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures
 CI (`.github/workflows/ci.yml`) runs three independent jobs: `headless`
 (format, Clippy, tests, example suite, bindings up to date), `frontend`
 (check, test, build) and `desktop` (Clippy, adapter tests, application
-build, end-to-end on Windows). The workflow has not been executed yet:
-nothing has been pushed to a remote.
+build, end-to-end on Windows). It runs on every push to a pull request.
 
 ## Layout
 
@@ -64,11 +65,15 @@ crates/ov-std               standard node library (an extension)
 crates/ov-session           editing session for frontends
 crates/ov-calib             calibration and physical measurement (an extension)
 crates/ov-calib-studio      the calibration studio as a headless service
+crates/ov-metrics           metrics and statistics as pure functions
+crates/ov-data              datasets, annotations, versions (headless service)
+crates/ov-eval              evaluation studies, reports, the table of operations
 crates/ov-cli               `ov` binary
 apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelte)
 examples/extensions         example extensions (SDK only)
 examples/foreground-ratio   demo workflow, test suite and image
 examples/dimensional-inspection   demo of structures, enums, variables, expressions and extension types
+examples/dataset-validation real pictures annotated, evaluated and stressed; templates for physical studies
 examples/calibration        seven calibration demonstrations, simulated pictures and OpenCV's sample photographs
 examples/fixtured-inspection     demo of fixtures, part-frame ROIs, calibration and tolerances (images from make_images.py)
 docs/                       documentation and ADRs
@@ -88,6 +93,7 @@ files opt out with a crate-level `allow`).
 | serde_json | core (agent tool arguments, re-exported), engine, cli, mcp | workflow/test files, reports, agent tool JSON | MIT OR Apache-2.0 |
 | thiserror | core, expr, engine | error types | MIT OR Apache-2.0 |
 | image (png, jpeg, bmp, pnm) | std | decoding image files | MIT OR Apache-2.0 |
+| png | ov-data | label images whose pixel values must not be converted (palette, 1 to 16 bits); a dependency of `image` already | MIT OR Apache-2.0 |
 | nalgebra 0.33 (no default features, `std`) | std, calib | dense linear algebra: decompositions, solvers, least squares (ADR 0062). 0.33 is the last line for Rust 1.85 | Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
 | ts-rs (optional `ts` feature) | core, expr, engine, session | generates TypeScript types | MIT |

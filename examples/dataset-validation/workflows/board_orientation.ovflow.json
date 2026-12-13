@@ -1,0 +1,254 @@
+{
+  "format": "openvision.workflow",
+  "format_version": 5,
+  "name": "How the board lies",
+  "description": "Derived by scripts/derive-workflows.mjs: the localisation of the showcase alone. `upside_down` and `not_found` say nothing about a defect.",
+  "inputs": {
+    "image": {
+      "type": "core.image",
+      "description": "The image to inspect."
+    },
+    "min_score": {
+      "type": "core.float",
+      "description": "Pattern score for a localisation.",
+      "default": 0.3
+    },
+    "pattern_path": {
+      "type": "core.string",
+      "default": "../../real-world-showcase/cache/patterns/pcb1_board.ovpattern.json"
+    }
+  },
+  "outputs": {
+    "orientation": {
+      "type": "core.string",
+      "description": "upright, upside_down or not_found.",
+      "source": {
+        "node": "lies",
+        "port": "result"
+      }
+    }
+  },
+  "subgraphs": {
+    "locate_board": {
+      "name": "Locate board",
+      "description": "Finds the board pattern at half resolution over ±180°; a pose only for one clear match.",
+      "inputs": {
+        "image": {
+          "type": "core.image",
+          "description": "Gray image."
+        },
+        "min_score": {
+          "type": "core.float"
+        },
+        "model": {
+          "type": "std.pattern_model",
+          "description": "The board pattern."
+        }
+      },
+      "outputs": {
+        "best": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.pattern_match"
+            ]
+          },
+          "source": {
+            "node": "find",
+            "port": "best"
+          }
+        },
+        "found": {
+          "type": "core.bool",
+          "source": {
+            "node": "find",
+            "port": "found"
+          }
+        },
+        "outcome": {
+          "type": "std.match_outcome",
+          "source": {
+            "node": "find",
+            "port": "outcome"
+          }
+        },
+        "pose": {
+          "type": {
+            "type": "core.optional",
+            "args": [
+              "std.transform2d"
+            ]
+          },
+          "description": "Board frame → image frame.",
+          "source": {
+            "node": "find",
+            "port": "pose"
+          }
+        }
+      },
+      "nodes": {
+        "find": {
+          "type": "std.pattern.find_shape",
+          "type_version": 1,
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "small",
+                "port": "image"
+              }
+            },
+            "max_angle": {
+              "const": 180
+            },
+            "max_features": {
+              "const": 256
+            },
+            "min_angle": {
+              "const": -180
+            },
+            "min_score": {
+              "input": "min_score"
+            },
+            "model": {
+              "input": "model"
+            }
+          }
+        },
+        "small": {
+          "type": "std.image.resize",
+          "type_version": 1,
+          "inputs": {
+            "height": {
+              "const": 535
+            },
+            "image": {
+              "input": "image"
+            },
+            "interpolation": {
+              "const": "area"
+            },
+            "width": {
+              "const": 702
+            }
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "degrees": {
+      "type": "std.angle.to_number",
+      "type_version": 1,
+      "inputs": {
+        "unit": {
+          "const": "deg"
+        },
+        "value": {
+          "connection": {
+            "node": "fields",
+            "port": "angle"
+          }
+        }
+      }
+    },
+    "fields": {
+      "type": "std.transform2d.fields",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "connection": {
+            "node": "pose",
+            "port": "value"
+          }
+        }
+      }
+    },
+    "gray": {
+      "type": "std.image.to_grayscale",
+      "type_version": 1,
+      "inputs": {
+        "image": {
+          "input": "image"
+        }
+      }
+    },
+    "lies": {
+      "type": "std.value.identity",
+      "type_version": 1,
+      "inputs": {
+        "value": {
+          "expression": "if not $locate.found then \"not_found\" else if $degrees.number > 90.0 or $degrees.number < -90.0 then \"upside_down\" else \"upright\""
+        }
+      }
+    },
+    "locate": {
+      "call": "locate_board",
+      "inputs": {
+        "image": {
+          "connection": {
+            "node": "gray",
+            "port": "image"
+          }
+        },
+        "min_score": {
+          "input": "min_score"
+        },
+        "model": {
+          "connection": {
+            "node": "pattern",
+            "port": "model"
+          }
+        }
+      }
+    },
+    "pattern": {
+      "type": "std.pattern.load",
+      "type_version": 1,
+      "inputs": {
+        "path": {
+          "input": "pattern_path"
+        }
+      }
+    },
+    "pose": {
+      "type": "std.optional.unwrap_or",
+      "type_version": 1,
+      "inputs": {
+        "fallback": {
+          "const": {
+            "angle": {
+              "unit": "deg",
+              "value": 0
+            },
+            "from": "board",
+            "scale": 1,
+            "to": "image",
+            "x": 0,
+            "y": 0
+          }
+        },
+        "optional": {
+          "connection": {
+            "node": "locate",
+            "port": "pose"
+          }
+        }
+      }
+    }
+  },
+  "requires": {
+    "openvision.std": {
+      "version": "0.3.0",
+      "node_types": [
+        "std.angle.to_number",
+        "std.image.resize",
+        "std.image.to_grayscale",
+        "std.optional.unwrap_or",
+        "std.pattern.find_shape",
+        "std.pattern.load",
+        "std.transform2d.fields",
+        "std.value.identity"
+      ]
+    }
+  }
+}

@@ -61,6 +61,7 @@ Generated files are never edited by hand:
 ```sh
 cargo test -p ov-session --features ts export_bindings               # src/lib/bindings
 cargo test -p ov-calib-studio --features ts export_bindings          # src/lib/bindings (the studio's)
+cargo test -p ov-eval --features ts export_bindings                  # src/lib/bindings (datasets, studies)
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/fixtures
 ```
 
@@ -202,7 +203,9 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `examples/hybrid-ai/segment_and_measure.ovtest.json` needs
   `--features opencv,onnx` (both env scripts). The desktop scenarios
   `e2e/onnx.mjs` (Model Manager, exact versions, examples and a dataset
-  against the CLI) are not part of `pnpm e2e`: run them with
+  against the CLI) and `e2e/dataset-studio.mjs --prompts` (pointing at things
+  with a constructed model and, if `node fixtures/pretrained/fetch.mjs
+  mobilesam` fetched it, with MobileSAM) are not part of `pnpm e2e`: run them with
   `pnpm e2e:onnx` after `pnpm tauri build --debug --no-bundle --features onnx`
   and `cargo build -p ov-cli --features onnx`. The test
   models are generated (`cargo run -p ov-onnx --example make_fixtures`),
@@ -219,6 +222,13 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `OV_UPDATE_GENERATED=1 cargo test -p ov-opencv --test generation`.
   A neighbourhood operation lends images with `interop::lend` (padded rows
   copied); `lend_pointwise` only for operations that read no neighbour.
+- Datasets and studies (ADR 0066 to 0068): an operation exists once, in
+  `ov_eval::service`; CLI, MCP and desktop only pass requests on. Frozen
+  versions never change. What a workflow or model made is ground truth only
+  after a person accepted it (`Annotation::is_truth`); nothing lets a program
+  do that. A metric that cannot be computed is undefined with its reason, never
+  0. Expected values in `ov-metrics` tests come from a publication, by hand or
+  from a second implementation (`REFERENCES.md`).
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow
@@ -264,7 +274,8 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twenty-three scenarios (`datasets.mjs` answers file dialogs
+- `pnpm e2e` runs twenty-four scenarios (`dataset-studio.mjs` annotates and
+  evaluates a dataset; `datasets.mjs` answers file dialogs
   through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2
   and the system's own at odd and even window sizes; `roi-editing.mjs` and `large-image.mjs`
   drive the image viewer through the read-only test interface;

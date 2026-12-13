@@ -41,6 +41,10 @@ Notes for meaningful numbers:
 physical measurement and rectification at three image sizes, and compares
 mapping positions with rectifying the image.
 
+`cargo run --release -p ov-cli --example m8_bench -- samples 10000` measures a
+dataset of so many small records, `-- images 1920x1200` annotation and
+evaluation on pictures of a size ([results](benchmark-results.md)).
+
 ## Planned
 
 Throughput and jitter, memory / allocation / copy tracking, queue-wait and

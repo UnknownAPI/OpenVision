@@ -8,7 +8,7 @@
 </script>
 
 <footer class="flex h-6 shrink-0 items-center gap-3 border-t bg-panel px-2 text-[11px] text-muted-foreground" data-testid="status-bar">
-  <span class="max-w-[40%] truncate" title={doc?.path ?? ''}>{doc?.path ?? 'Untitled (not saved)'}</span>
+  <span class="max-w-[40%] truncate" title={doc?.path ?? ''} data-testid="document-path" data-loaded={doc !== null}>{doc?.path ?? 'Untitled (not saved)'}</span>
   {#if doc}
     <!-- Showcase: "Saved (layout changed)" read as "the layout was saved". The
          workflow and the editor layout (positions, view, run values) are

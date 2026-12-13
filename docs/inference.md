@@ -211,6 +211,34 @@ and its external data, each with its SHA-256.
   parts of 256 cells, at (64, 48) and (16, 80), worked out by hand; a
   wrong expected count gives a valid `ok = false`.
 
+### Prompts
+
+`ai.prompts.to_tensors` turns points on an object, points beside it and a box
+around it, all in the frame, into the tensors a promptable segmentation model
+takes: positions in the pixels of the image the model sees and a label for
+each. The numbers of the labels are inputs; the defaults are those of the
+Segment Anything exports. An assistant for annotation is a workflow with such
+inputs and a mask as output
+([dataset-studio.md](dataset-studio.md#proposals)).
+`fixtures/pretrained/workflows/segment_mobilesam.ovflow.json` is one with
+MobileSAM, a trained model (45 MB, Apache-2.0 and MIT, fetched with
+`node fixtures/pretrained/fetch.mjs mobilesam`);
+`examples/onnx-inference/segment_at_points.ovflow.json` one with a small model
+constructed for tests.
+
+Three numbers of such a model are often confused. Its **scores** say object
+above 0 and are no probabilities. Its **estimated quality** (`iou_predictions`)
+is what it expects the overlap with the truth to be; it can be above 1 and is
+not measured. Neither is calibrated.
+
+**An image is encoded once.** `ai.infer` keeps answers when *Keep Results* is
+above 0 and gives one again when the model (by checksum), backend, device,
+options and every input tensor, bit for bit, are the same. Since the input is
+the prepared picture, another picture, size or preprocessing is another
+question by itself. *Reused* says whether it happened. At most 64 answers and
+512 MiB per node are kept, the least recently used goes first, and
+`Executor::reset` forgets them.
+
 ## Anomaly detection (ADR 0053)
 
 - **References are resources.** Statistics or memory banks are tensor

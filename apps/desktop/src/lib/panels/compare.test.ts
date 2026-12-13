@@ -265,3 +265,16 @@ describe('raster overlays', () => {
     viewer.unmount();
   });
 });
+
+describe('a maximised viewer', () => {
+  it('comes and goes with F or its button, and leaves Escape to the window', async () => {
+    const { model, primary } = await setUp();
+    const canvas = primary.container.querySelector('[role="application"]')!;
+    await fireEvent.keyDown(canvas, { key: 'f' });
+    expect(model.viewerMaximised).toBe(true);
+    // Nothing here takes it, so it goes on to the window (App.svelte).
+    expect(await fireEvent.keyDown(canvas, { key: 'Escape' })).toBe(true);
+    await fireEvent.click(screen.getByTestId('viewer-maximise'));
+    expect(model.viewerMaximised).toBe(false);
+  });
+});

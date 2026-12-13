@@ -37,7 +37,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
       - name: Clippy (TypeScript binding derives)
-        run: cargo clippy -p ov-session --features ts --all-targets -- -D warnings
+        run: cargo clippy -p ov-session -p ov-eval --features ov-session/ts,ov-eval/ts --all-targets -- -D warnings
       - name: Tests
         run: cargo test
       - name: Example workflow test suites
@@ -67,6 +67,7 @@ jobs:
         run: |
           cargo test -p ov-session --features ts export_bindings
           cargo test -p ov-calib-studio --features ts export_bindings
+          cargo test -p ov-eval --features ts export_bindings
           git diff --exit-code -- apps/desktop/src/lib/bindings
 
   # The optional OpenCV extension (ADR 0034, docs/opencv.md) with the
@@ -383,7 +384,11 @@ jobs:
   # classification, detection, segmentation and anomaly examples and a
   # dataset batch against `ov run` / `ov batch`. Built with the pinned
   # runtime of native/onnxruntime/manifest.json. The pretrained preset
-  # scenario is skipped here (no model cache on the runner).
+  # scenario is skipped here (no model cache on the runner). The Dataset
+  # Studio once more with `--prompts`: an object pointed at is found by the
+  # constructed model and by MobileSAM (45 MB, checked against the checksums
+  # of fixtures/pretrained/manifest.json). When its host cannot be reached
+  # the scenario says that the trained model was not run.
   onnx-desktop:
     name: ONNX desktop end-to-end (Windows)
     runs-on: windows-latest
@@ -427,6 +432,16 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      - name: Cached MobileSAM
+        uses: actions/cache@v4
+        with:
+          path: fixtures/pretrained/cache/mobilesam
+          key: mobilesam-580f5fb6-93915fc7
+          enableCrossOsArchive: true
+      - name: Fetch and verify MobileSAM
+        id: mobilesam
+        continue-on-error: true
+        run: node fixtures/pretrained/fetch.mjs mobilesam
       - name: End-to-end ONNX scenarios
         working-directory: apps/desktop
         env:
@@ -648,6 +663,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/calibration.mjs
+      - name: End-to-end Dataset Studio (import, annotation, proposals, version, evaluation, readings)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/dataset-studio.mjs
       - name: End-to-end OpenCV workflow without OpenCV (placeholder, saved intact)
         if: runner.os == 'Windows' && !cancelled()
         env:

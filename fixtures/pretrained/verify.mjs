@@ -2,7 +2,7 @@
 // Verifies OpenVision on published pretrained models (M6.5) against
 // independent references, on the files fetch.mjs acquired:
 //
-//   node fixtures/pretrained/verify.mjs [classification] [detection] [segmentation] [ocr]
+//   node fixtures/pretrained/verify.mjs [classification] [detection] [segmentation] [ocr] [interactive] …
 //
 // Needs `ov` built with ONNX Runtime (`cargo build --release -p ov-cli
 // --features onnx`, then `. native/onnxruntime/env.sh`) and, for the
@@ -87,10 +87,10 @@ function fields(item) {
 }
 
 /** Runs a model with tract; returns its outputs by name. */
-function tractRun(model, outDir, inputs) {
+function tractRun(model, outDir, inputs, only) {
   ensureTract();
   mkdirSync(outDir, { recursive: true });
-  run(tract, [model, outDir, ...Object.entries(inputs).map(([k, v]) => `${k}=${v}`)]);
+  run(tract, [model, outDir, ...(only ? [`only=${only}`] : []), ...Object.entries(inputs).map(([k, v]) => `${k}=${v}`)]);
   return (name) => readNpy(join(outDir, `${name.replace(/[/:]/g, '_')}.npy`));
 }
 
@@ -1208,7 +1208,142 @@ function devices() {
   }
 }
 
-const tasks = { classification, detection, segmentation, ocr, presets, anomaly, instances, devices };
+// ---------------------------------------------------------------- interactive segmentation
+
+/** A bilinear resize of one plane of floats (half-pixel centres, edges clamped), as PyTorch's `interpolate`. */
+function planeResize(plane, width, height, w, h) {
+  const axis = (out, len) =>
+    Array.from({ length: out }, (_, i) => {
+      const f = Math.min(len - 1, Math.max(0, (i + 0.5) * (len / out) - 0.5));
+      const k = Math.floor(f);
+      return [k, Math.min(k + 1, len - 1), f - k];
+    });
+  const xs = axis(w, width);
+  const ys = axis(h, height);
+  const out = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) {
+    const [y0, y1, fy] = ys[j];
+    for (let i = 0; i < w; i++) {
+      const [x0, x1, fx] = xs[i];
+      const row = (y) => plane[y * width + x0] * (1 - fx) + plane[y * width + x1] * fx;
+      out[j * w + i] = row(y0) * (1 - fy) + row(y1) * fy;
+    }
+  }
+  return out;
+}
+
+/**
+ * MobileSAM: preprocessing, the coordinates of the prompts, both models and
+ * the way back to the image, each against a reference written here from the
+ * definitions of Segment Anything (longer side 1024, zero padding right and
+ * below, points scaled with the image, a padding point without a box).
+ */
+function interactive() {
+  const task = 'interactive';
+  const committed = JSON.parse(readFileSync(join(here, 'workflows', 'segment_mobilesam.ovflow.json'), 'utf8'));
+  // The same workflow with the image from a file and more of it published.
+  const text = JSON.stringify(committed.nodes).replaceAll('{"input":"image"}', '{"connection":{"node":"file","port":"image"}}');
+  const derived = { ...committed, nodes: JSON.parse(text) };
+  derived.nodes.file = { type: 'std.image.load', type_version: 1, inputs: { path: { input: 'image_path' } } };
+  derived.nodes.file_pixels = { type: 'std.tensor.from_image', type_version: 1, inputs: { image: { connection: { node: 'file', port: 'image' } } } };
+  const { image: _, ...others } = committed.inputs;
+  derived.inputs = { image_path: { type: 'core.string' }, ...others };
+  const tensor = (node) => ({ type: 'core.tensor', source: { node, port: 'tensor' } });
+  derived.outputs = {
+    ...derived.outputs, decoded: tensor('file_pixels'), pixels: tensor('as_float'), mask_input: tensor('mask_logits'),
+    points: { type: 'core.tensor', source: { node: 'prompts', port: 'points' } }, labels: { type: 'core.tensor', source: { node: 'prompts', port: 'labels' } },
+  };
+  const workflow = join(here, 'workflows', '.segment_mobilesam_file.ovflow.json');
+  writeFileSync(workflow, JSON.stringify(derived));
+  const models = join(cache, 'mobilesam');
+  const point = ([x, y]) => ({ x, y });
+  // Places seen in the pictures: on an animal, beside it, around it.
+  const plans = {
+    'black_cat_sofa.jpg': { at: [0.5, 0.5], beside: [0.05, 0.05], box: [0.2, 0.2, 0.8, 0.8] },
+    'golden_retrievers.jpg': { at: [0.4, 0.5], beside: [0.95, 0.05], box: [0.1, 0.2, 0.6, 0.9] },
+  };
+  for (const image of IMAGES.filter((i) => plans[i.file])) {
+    const { width: W, height: H } = image;
+    const plan = plans[image.file];
+    const place = ([x, y]) => [Math.round(x * W) + 0.25, Math.round(y * H) + 0.75];
+    const scale = 1024 / Math.max(W, H);
+    const [w, h] = [Math.floor(W * scale + 0.5), Math.floor(H * scale + 0.5)];
+    const corners = [[plan.box[0] * W, plan.box[1] * H], [plan.box[2] * W, plan.box[3] * H]].map((p) => p.map(Math.round));
+    const cases = {
+      point: { positive: [place(plan.at)], negative: [] },
+      negative: { positive: [place(plan.at)], negative: [place(plan.beside)] },
+      box: { positive: [], negative: [], corners },
+    };
+    let encoded;
+    for (const [name, prompts] of Object.entries(cases)) {
+      const dir = join(work, task, image.file, name);
+      const inputs = {
+        image_path: join(cache, 'images-cc0', image.file),
+        positive: prompts.positive.map(point), negative: prompts.negative.map(point),
+      };
+      if (prompts.corners) {
+        const [[x0, y0], [x1, y1]] = prompts.corners;
+        inputs.box = { center: point([(x0 + x1) / 2, (y0 + y1) / 2]), width: x1 - x0, height: y1 - y0 };
+      }
+      const said = `${image.file}, ${name}`;
+      if (!encoded) {
+        const decoded = exportTensor(workflow, inputs, 'decoded', dir);
+        const reference = Float32Array.from(bilinearResize(decoded.data, W, H, w, h));
+        const pixels = exportTensor(workflow, inputs, 'pixels', dir);
+        const d = maxAbsDiff(pixels.data, reference);
+        check(task, `${image.file}: RGB 0 to 255 with the longer side 1024 equals the reference, not normalised`, JSON.stringify(pixels.shape) === JSON.stringify([h, w, 3]) && d.max <= 1, { shape: pixels.shape, max_abs: d.max });
+        const embedding = exportTensor(workflow, inputs, 'embedding', dir);
+        const theirs = tractRun(join(models, 'mobile_sam_image_encoder.onnx'), join(dir, 'tract_encoder'), { input_image: join(dir, 'pixels.npy') })('image_embeddings');
+        const e = maxAbsDiff(embedding.data, theirs.data);
+        check(task, `${image.file}: the encoder in ONNX Runtime equals tract`, e.max < 1e-3, { max_abs: e.max, shape: embedding.shape });
+        encoded = join(dir, 'embedding.npy');
+      }
+      // Segment Anything scales every coordinate by the ratio of the sizes and
+      // counts pixels from their centres; here 0 is the edge of the first one.
+      const coords = [...prompts.positive, ...prompts.negative, ...(prompts.corners ?? [[-0, -0]])];
+      const expected = coords.flatMap(([x, y]) => [x * (w / W) - 0.5, y * (h / H) - 0.5]);
+      const labels = [...prompts.positive.map(() => 1), ...prompts.negative.map(() => 0), ...(prompts.corners ? [2, 3] : [-1])];
+      const points = exportTensor(workflow, inputs, 'points', dir);
+      const given = exportTensor(workflow, inputs, 'labels', dir);
+      // The padding point has no place: the model ignores where it is.
+      const compared = prompts.corners ? expected.length : expected.length - 2;
+      const p = Math.max(0, ...expected.slice(0, compared).map((v, i) => Math.abs(v - points.data[i])));
+      check(task, `${said}: points and labels equal Segment Anything's transform`, p < 1e-3 && JSON.stringify([...given.data]) === JSON.stringify(labels), { max_abs_px: p, labels: [...given.data] });
+      const mask_input = exportTensor(workflow, inputs, 'mask_input', dir);
+      check(task, `${said}: without an earlier mask nothing is set`, mask_input.data.every((v) => v < 0), {});
+      writeNpy(join(dir, 'has.npy'), [1], Float32Array.of(0));
+      writeNpy(join(dir, 'size.npy'), [2], Float32Array.of(H, W));
+      const low = exportTensor(workflow, inputs, 'low_res', dir);
+      const decode = tractRun(join(models, 'sam_mask_decoder_single.onnx'), join(dir, 'tract_decoder'), {
+        image_embeddings: encoded, point_coords: join(dir, 'points.npy'), point_labels: join(dir, 'labels.npy'),
+        mask_input: join(dir, 'mask_input.npy'), has_mask_input: join(dir, 'has.npy'), orig_im_size: join(dir, 'size.npy'),
+      }, 'low_res_masks');
+      const l = maxAbsDiff(low.data, decode('low_res_masks').data);
+      check(task, `${said}: the decoder in ONNX Runtime equals tract`, l.max < 1e-2, { max_abs_logit: l.max });
+      // Back to the image: 256 to 1024, without the padding, to its size.
+      const scores = exportTensor(workflow, inputs, 'scores', dir);
+      const big = planeResize(low.data, 256, 256, 1024, 1024);
+      const cut = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) cut.set(big.subarray(y * 1024, y * 1024 + w), y * w);
+      const full = planeResize(cut, w, h, W, H);
+      let [same, inside, either, both] = [0, 0, 0, 0];
+      for (let i = 0; i < full.length; i++) {
+        const [a, b] = [scores.data[i] > 0, full[i] > 0];
+        same += a === b;
+        inside += a;
+        either += a || b;
+        both += a && b;
+      }
+      const s = maxAbsDiff(scores.data, full);
+      check(task, `${said}: the mask lies where the reference puts it`, both / either > 0.999, { iou: both / either, max_abs_logit: s.max, pixels: inside, of: full.length });
+      const ran = runWorkflow(workflow, inputs).outputs;
+      const at = (q) => scores.data[Math.floor(q[1]) * W + Math.floor(q[0])] > 0;
+      check(task, `${said}: what was pointed at is in, what was excluded is out`, prompts.positive.every(at) && !prompts.negative.some(at), { estimated_quality: ran.quality.value });
+    }
+  }
+}
+
+const tasks = { classification, detection, segmentation, ocr, presets, anomaly, instances, devices, interactive };
 try {
   report.runtime = run(ov, ['backends']).trim();
 } catch (e) {

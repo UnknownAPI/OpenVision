@@ -20,12 +20,14 @@
 // Small dense matrices (3 × 3) read best with indices.
 #![allow(clippy::needless_range_loop)]
 
-use std::f64::consts::PI;
+use std::f64::consts::{FRAC_PI_2, PI};
 
+use ov_core::mapping::Conic;
 use ov_core::{
-    EnumVariant, ExecContext, FieldDefinition, FieldId, InputDefinition, Literal, NodeDefinition,
-    NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition, PortId, Registrar,
-    RegistryError, Shape, Type, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
+    EnumVariant, ExecContext, FieldDefinition, FieldId, Gesture, HandleRole, InputDefinition,
+    Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
+    PortId, Registrar, RegistryError, Shape, Type, TypeDefinition, TypeId, Value, VariantId,
+    core_types, stateless,
 };
 
 use crate::geometry::{CIRCLE, LINE, POINT, VECTOR};
@@ -971,12 +973,50 @@ fn ellipse_overlay(value: &Value) -> Result<Overlay, String> {
         .as_quantity()
         .map(|q| q.base_value())
         .ok_or("no angle")?;
+    let (sin, cos) = angle.sin_cos();
     Ok(Overlay::new(frame)
         .with_shape(Shape::Polyline {
             points: ellipse_points(x, y, a, b, angle),
             closed: true,
         })
-        .with_shape(Shape::Point { x, y }))
+        .with_shape(Shape::Point { x, y })
+        .with_handle("center", "Centre", x, y)
+        .with_role(HandleRole::Move)
+        .with_handle("major", "Major axis", x + a * cos, y + a * sin)
+        .with_role(HandleRole::Rotate)
+        .with_handle("minor", "Minor axis", x - b * sin, y + b * cos)
+        .with_role(HandleRole::Resize))
+}
+
+/// The ellipse with a handle moved. The longer axis is always the major
+/// one: pulling the minor axis past it exchanges them.
+fn move_ellipse(value: &Value, handle: &str, x: f64, y: f64) -> Result<Value, String> {
+    let part = |v: &Value, name: &str| field(v, name).cloned().map_err(|e| e.message);
+    let real = |v: &Value, name: &str| number(&part(v, name)?).map_err(|e| e.message);
+    let center = part(value, "center")?;
+    let frame = text(&part(&center, "frame")?)
+        .map_err(|e| e.message)?
+        .to_string();
+    let mut e = Conic {
+        center: [real(&center, "x")?, real(&center, "y")?],
+        a: real(value, "semi_major")?,
+        b: real(value, "semi_minor")?,
+        angle: part(value, "angle")?
+            .as_quantity()
+            .map(|q| q.base_value())
+            .ok_or("no angle")?,
+    };
+    let (dx, dy) = (x - e.center[0], y - e.center[1]);
+    match handle {
+        "center" => e.center = [x, y],
+        "major" => (e.a, e.angle) = (dx.hypot(dy), dy.atan2(dx)),
+        "minor" => e.b = (-dx * e.angle.sin() + dy * e.angle.cos()).abs(),
+        other => return Err(format!("there is no handle `{other}`")),
+    }
+    if e.b > e.a {
+        (e.a, e.b, e.angle) = (e.b, e.a, e.angle + FRAC_PI_2);
+    }
+    crate::annotate::ellipse_value(&e, &frame)
 }
 
 fn check_ellipse(value: &Value) -> Result<(), String> {
@@ -1093,7 +1133,25 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         ],
     ));
     r.register_invariant(ELLIPSE, "Semi-Major ≥ Semi-Minor > 0.", check_ellipse);
-    r.register_overlay(OverlayDefinition::new(ELLIPSE, ellipse_overlay));
+    r.register_overlay(
+        OverlayDefinition::new(ELLIPSE, ellipse_overlay)
+            .with_handles(move_ellipse)
+            .with_mapping(crate::annotate::map_shape)
+            // Corner to corner of the box around an upright ellipse.
+            .with_creation(Gesture::Drag, |frame, points| {
+                let [[x0, y0], [x1, y1]] = points else {
+                    return Err("an ellipse is dragged from corner to corner".into());
+                };
+                let (u, v) = ((x1 - x0).abs() / 2.0, (y1 - y0).abs() / 2.0);
+                let conic = Conic {
+                    center: [(x0 + x1) / 2.0, (y0 + y1) / 2.0],
+                    a: u.max(v),
+                    b: u.min(v),
+                    angle: if v > u { FRAC_PI_2 } else { 0.0 },
+                };
+                crate::annotate::ellipse_value(&conic, frame)
+            }),
+    );
     r.register_type(TypeDefinition::enumeration(
         METHOD,
         "Fit Method",

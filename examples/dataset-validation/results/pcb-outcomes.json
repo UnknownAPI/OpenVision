@@ -1,0 +1,98 @@
+{
+  "about": "The 100 held-out boards of VisA PCB1 (50 good, 50 defective by VisA's table) in the four studies of pcb.json, counted without OpenVision. The six metrics of every study agree with these counts.",
+  "mapping": {"accepted":["good"],"rejected":["defective"],"neither":["manual_review","unknown","no_outcome","invalid","missing"]},
+  "inspections": {
+    "orientation_only": {
+      "study": "e0001",
+      "expected": {"good":50,"defective":50},
+      "confusion": {
+        "good": {"good":36,"defective":14,"manual_review":0,"unknown":0,"no_outcome":0,"invalid":0,"missing":0},
+        "defective": {"good":1,"defective":49,"manual_review":0,"unknown":0,"no_outcome":0,"invalid":0,"missing":0}
+      },
+      "outcomes": {"accepted":37,"rejected":63,"manual_review":0,"unknown":0,"no_outcome":0,"invalid":0,"missing":0},
+      "coverage": {"count":100,"of":100,"value":1},
+      "of_all_boards": {
+        "defective_accepted": {"count":1,"of":50,"value":0.02},
+        "good_rejected": {"count":14,"of":50,"value":0.28},
+        "defective_not_rejected": {"count":1,"of":50,"value":0.02},
+        "recognised": {"good":{"count":36,"of":50,"value":0.72},"defective":{"count":49,"of":50,"value":0.98}},
+        "balanced_accuracy": 0.85
+      },
+      "of_the_decided": {
+        "defective_accepted": {"count":1,"of":50,"value":0.02},
+        "good_rejected": {"count":14,"of":50,"value":0.28},
+        "recognised": {"good":{"count":36,"of":50,"value":0.72},"defective":{"count":49,"of":50,"value":0.98}},
+        "balanced_accuracy": 0.85
+      }
+    },
+    "classical": {
+      "study": "e0002",
+      "expected": {"good":50,"defective":50},
+      "confusion": {
+        "good": {"good":44,"defective":3,"manual_review":0,"unknown":3,"no_outcome":0,"invalid":0,"missing":0},
+        "defective": {"good":25,"defective":13,"manual_review":4,"unknown":8,"no_outcome":0,"invalid":0,"missing":0}
+      },
+      "outcomes": {"accepted":69,"rejected":16,"manual_review":4,"unknown":11,"no_outcome":0,"invalid":0,"missing":0},
+      "coverage": {"count":85,"of":100,"value":0.85},
+      "of_all_boards": {
+        "defective_accepted": {"count":25,"of":50,"value":0.5},
+        "good_rejected": {"count":3,"of":50,"value":0.06},
+        "defective_not_rejected": {"count":37,"of":50,"value":0.74},
+        "recognised": {"good":{"count":44,"of":50,"value":0.88},"defective":{"count":13,"of":50,"value":0.26}},
+        "balanced_accuracy": 0.57
+      },
+      "of_the_decided": {
+        "defective_accepted": {"count":25,"of":38,"value":0.657895},
+        "good_rejected": {"count":3,"of":47,"value":0.0638298},
+        "recognised": {"good":{"count":44,"of":47,"value":0.93617},"defective":{"count":13,"of":38,"value":0.342105}},
+        "balanced_accuracy": 0.639137
+      }
+    },
+    "learned": {
+      "study": "e0003",
+      "expected": {"good":50,"defective":50},
+      "confusion": {
+        "good": {"good":19,"defective":24,"manual_review":7,"unknown":0,"no_outcome":0,"invalid":0,"missing":0},
+        "defective": {"good":1,"defective":49,"manual_review":0,"unknown":0,"no_outcome":0,"invalid":0,"missing":0}
+      },
+      "outcomes": {"accepted":20,"rejected":73,"manual_review":7,"unknown":0,"no_outcome":0,"invalid":0,"missing":0},
+      "coverage": {"count":93,"of":100,"value":0.93},
+      "of_all_boards": {
+        "defective_accepted": {"count":1,"of":50,"value":0.02},
+        "good_rejected": {"count":24,"of":50,"value":0.48},
+        "defective_not_rejected": {"count":1,"of":50,"value":0.02},
+        "recognised": {"good":{"count":19,"of":50,"value":0.38},"defective":{"count":49,"of":50,"value":0.98}},
+        "balanced_accuracy": 0.68
+      },
+      "of_the_decided": {
+        "defective_accepted": {"count":1,"of":50,"value":0.02},
+        "good_rejected": {"count":24,"of":43,"value":0.55814},
+        "recognised": {"good":{"count":19,"of":43,"value":0.44186},"defective":{"count":49,"of":50,"value":0.98}},
+        "balanced_accuracy": 0.71093
+      }
+    },
+    "hybrid": {
+      "study": "e0004",
+      "expected": {"good":50,"defective":50},
+      "confusion": {
+        "good": {"good":33,"defective":7,"manual_review":7,"unknown":3,"no_outcome":0,"invalid":0,"missing":0},
+        "defective": {"good":1,"defective":40,"manual_review":1,"unknown":8,"no_outcome":0,"invalid":0,"missing":0}
+      },
+      "outcomes": {"accepted":34,"rejected":47,"manual_review":8,"unknown":11,"no_outcome":0,"invalid":0,"missing":0},
+      "coverage": {"count":81,"of":100,"value":0.81},
+      "of_all_boards": {
+        "defective_accepted": {"count":1,"of":50,"value":0.02},
+        "good_rejected": {"count":7,"of":50,"value":0.14},
+        "defective_not_rejected": {"count":10,"of":50,"value":0.2},
+        "recognised": {"good":{"count":33,"of":50,"value":0.66},"defective":{"count":40,"of":50,"value":0.8}},
+        "balanced_accuracy": 0.73
+      },
+      "of_the_decided": {
+        "defective_accepted": {"count":1,"of":41,"value":0.0243902},
+        "good_rejected": {"count":7,"of":40,"value":0.175},
+        "recognised": {"good":{"count":33,"of":40,"value":0.825},"defective":{"count":40,"of":41,"value":0.97561}},
+        "balanced_accuracy": 0.900305
+      }
+    }
+  }
+}

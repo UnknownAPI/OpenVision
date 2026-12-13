@@ -1,0 +1,22 @@
+[package]
+name = "ov-metrics"
+description = "Evaluation metrics and statistics: classification, detection, segmentation, pose, text, measurement and gauge studies. Pure functions, no knowledge of OpenVision."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs"]
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

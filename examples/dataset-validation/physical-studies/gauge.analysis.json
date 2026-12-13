@@ -1,0 +1,1 @@
+{ "gauge": { "factor": "operator", "layout": "crossed", "options": { "interaction_alpha": 0.25, "study_factor": 6.0, "tolerance": null } }, "linearity": true, "stability": true, "confidence": 0.95 }

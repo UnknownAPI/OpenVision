@@ -40,6 +40,7 @@ pub mod overlay;
 pub mod post;
 pub mod preprocess;
 pub mod presets;
+pub mod prompts;
 pub mod resource;
 pub mod segment;
 pub mod tasks;
@@ -234,6 +235,17 @@ pub fn read_model(
     format: &str,
     backends: &ov_core::InferenceBackends,
 ) -> Result<ModelArtifact, InferenceError> {
+    read_model_again(path, format, backends, None)
+}
+
+/// [`read_model`], where the file may still hold what `last` held: then its
+/// checksum is known and not computed again.
+fn read_model_again(
+    path: &Path,
+    format: &str,
+    backends: &ov_core::InferenceBackends,
+    last: Option<&ModelArtifact>,
+) -> Result<ModelArtifact, InferenceError> {
     let name = path
         .file_name()
         .and_then(|n| n.to_str())
@@ -241,7 +253,10 @@ pub fn read_model(
         .to_string();
     let format = format_of(&name, format, backends)?;
     let bytes = read_bounded(path, MAX_MODEL_BYTES, "model")?;
-    let checksum = ov_core::checksum::sha256_text(&bytes);
+    let checksum = match last {
+        Some(last) if last.bytes[..] == bytes[..] => last.checksum.clone(),
+        _ => ov_core::checksum::sha256_text(&bytes),
+    };
     let folder: PathBuf = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let reader: CompanionReader = Arc::new(move |file: &str| {
         if !is_plain_file_name(file) {
@@ -286,18 +301,33 @@ pub fn format_of(
     })
 }
 
-fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
-    let path: Arc<str> = ctx.input("path")?;
-    let format: Arc<str> = ctx.input("format")?;
-    let full = ctx.resolve_path(&path);
-    let artifact = read_model(&full, &format, ctx.inference_backends()).map_err(ierr)?;
-    ctx.set_output(
-        "model",
-        Value::custom(ModelValue {
-            artifact,
-            record: None,
-        }),
-    )
+/// `ai.model.load`: reads the file in every run, and remembers what it held.
+#[derive(Default)]
+struct Load {
+    last: Option<ModelArtifact>,
+}
+
+impl Node for Load {
+    fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
+        let path: Arc<str> = ctx.input("path")?;
+        let format: Arc<str> = ctx.input("format")?;
+        let full = ctx.resolve_path(&path);
+        let last = self.last.take();
+        let artifact = read_model_again(&full, &format, ctx.inference_backends(), last.as_ref())
+            .map_err(ierr)?;
+        self.last = Some(artifact.clone());
+        ctx.set_output(
+            "model",
+            Value::custom(ModelValue {
+                artifact,
+                record: None,
+            }),
+        )
+    }
+
+    fn reset(&mut self) {
+        self.last = None;
+    }
 }
 
 fn spec_value(spec: &TensorSpec) -> Result<Value, NodeError> {
@@ -455,9 +485,72 @@ struct SessionKey {
 struct Infer {
     /// Most recently used last.
     sessions: Vec<(SessionKey, Box<dyn InferenceSession>)>,
+    /// What the model said to earlier inputs, most recently used last; empty
+    /// unless `keep` asks for it.
+    kept: Vec<Kept>,
+}
+
+/// The most bytes of inputs and outputs one node keeps.
+const KEPT_BYTES: u64 = 512 * 1024 * 1024;
+
+/// An earlier answer. It is given again only for the same model, backend,
+/// device and options, and inputs that are the same bit for bit: nothing has
+/// to be told that an image, its preprocessing or its place changed.
+struct Kept {
+    key: SessionKey,
+    /// What the model resource says the model reads and gives: an answer was
+    /// checked against it.
+    schema: Option<ov_core::serde_json::Value>,
+    inputs: TensorMap,
+    outputs: TensorMap,
+    execution: ov_core::ExecutionInfo,
+    bytes: u64,
+}
+
+impl Kept {
+    fn answers(
+        &self,
+        key: &SessionKey,
+        schema: Option<&ov_core::serde_json::Value>,
+        inputs: &TensorMap,
+    ) -> bool {
+        self.key == *key
+            && self.schema.as_ref() == schema
+            && self.inputs.0.len() == inputs.0.len()
+            && self
+                .inputs
+                .0
+                .iter()
+                .zip(&inputs.0)
+                .all(|((a, x), (b, y))| a == b && x.same_bits(y))
+    }
 }
 
 impl Infer {
+    /// An earlier answer to the same question, if there is one.
+    fn recall(
+        &mut self,
+        key: &SessionKey,
+        schema: Option<&ov_core::serde_json::Value>,
+        inputs: &TensorMap,
+    ) -> Option<&Kept> {
+        let at = self
+            .kept
+            .iter()
+            .position(|k| k.answers(key, schema, inputs))?;
+        let found = self.kept.remove(at);
+        self.kept.push(found);
+        self.kept.last()
+    }
+
+    /// Keeps the newest `most` answers, and no more bytes than allowed.
+    fn forget_beyond(&mut self, most: usize) {
+        let mut bytes: u64 = self.kept.iter().map(|k| k.bytes).sum();
+        while self.kept.len() > most || (bytes > KEPT_BYTES && !self.kept.is_empty()) {
+            bytes -= self.kept.remove(0).bytes;
+        }
+    }
+
     fn has(&self, key: &SessionKey) -> bool {
         self.sessions.iter().any(|(k, _)| k == key)
     }
@@ -576,7 +669,24 @@ impl Node for Infer {
         } else {
             key
         };
+        let keep: i64 = ctx.input("keep")?;
+        let keep = usize::try_from(keep)
+            .ok()
+            .filter(|k| *k <= 64)
+            .ok_or_else(|| {
+                NodeError::invalid_input("keep must be 0 to 64").with_code("invalid-options")
+            })?;
+        self.forget_beyond(keep);
         let session_options = key.options.clone();
+        let kept_key = key.clone();
+        let schema = value.record.as_ref().map(|r| &r.schema);
+        let earlier = self
+            .recall(&kept_key, schema, &inputs)
+            .map(|k| (k.outputs.clone(), k.execution.clone()));
+        ctx.set_output("reused", Value::Bool(earlier.is_some()))?;
+        if let Some((outputs, execution)) = earlier {
+            return publish(ctx, id, outputs, execution, choice.requested, fallback);
+        }
         let session = self
             .session(key, || prepare(&session_options))
             .map_err(ierr)?;
@@ -608,24 +718,49 @@ impl Node for Infer {
             .check_outputs(&outputs, symbols)
             .map_err(ierr)?;
         let execution = session.execution();
-        ctx.set_output("outputs", Value::custom(TensorMap(outputs)))?;
-        ctx.set_output("backend", Value::from(id))?;
-        ctx.set_output("device", Value::from(execution.device))?;
-        ctx.set_output(
-            "provider",
-            Value::from(execution.provider.unwrap_or_default()),
-        )?;
-        let notes = execution.notes.into_iter().map(Value::from).collect();
-        let notes = Value::list(core_types::STRING.into(), notes)
-            .map_err(|e| NodeError::internal(e.to_string()))?;
-        ctx.set_output("notes", notes)?;
-        ctx.set_output("requested", Value::from(choice.requested))?;
-        ctx.set_output("fallback", Value::from(fallback.unwrap_or_default()))
+        let outputs = TensorMap(outputs);
+        if keep > 0 {
+            let size = |m: &TensorMap| m.0.values().map(Tensor::byte_len).sum::<u64>();
+            self.kept.push(Kept {
+                key: kept_key,
+                schema: schema.cloned(),
+                bytes: size(&inputs) + size(&outputs),
+                inputs,
+                outputs: outputs.clone(),
+                execution: execution.clone(),
+            });
+            self.forget_beyond(keep);
+        }
+        publish(ctx, id, outputs, execution, choice.requested, fallback)
     }
 
     fn reset(&mut self) {
         self.sessions.clear();
+        self.kept.clear();
     }
+}
+
+fn publish(
+    ctx: &mut ExecContext<'_>,
+    backend: String,
+    outputs: TensorMap,
+    execution: ov_core::ExecutionInfo,
+    requested: String,
+    fallback: Option<String>,
+) -> Result<(), NodeError> {
+    ctx.set_output("outputs", Value::custom(outputs))?;
+    ctx.set_output("backend", Value::from(backend))?;
+    ctx.set_output("device", Value::from(execution.device))?;
+    ctx.set_output(
+        "provider",
+        Value::from(execution.provider.unwrap_or_default()),
+    )?;
+    let notes = execution.notes.into_iter().map(Value::from).collect();
+    let notes = Value::list(core_types::STRING.into(), notes)
+        .map_err(|e| NodeError::internal(e.to_string()))?;
+    ctx.set_output("notes", notes)?;
+    ctx.set_output("requested", Value::from(requested))?;
+    ctx.set_output("fallback", Value::from(fallback.unwrap_or_default()))
 }
 
 pub struct AiExtension;
@@ -697,6 +832,7 @@ impl Extension for AiExtension {
         r.register_struct_nodes(&spec, CATEGORY)?;
         resource::register(r);
         post::register(r);
+        prompts::register(r);
         tasks::register(r)?;
         segment::register(r)?;
         anomaly::register(r)?;
@@ -762,7 +898,7 @@ impl Extension for AiExtension {
                     deterministic: false,
                     side_effects: false,
                 }),
-            stateless(load),
+            Arc::new(|| Ok(Box::new(Load::default()) as Box<dyn Node>)),
         );
         r.register_node(
             NodeDefinition::new(NodeTypeId::from_static("ai.model.inspect"), "Inspect Model")
@@ -924,13 +1060,18 @@ impl Extension for AiExtension {
                     input("threads", "Threads", core_types::INT.into(), "Threads for one inference; 0: the backend's choice.")
                         .with_default(Literal::Int(0)),
                 )
+                .with_input(
+                    input("keep", "Keep Results", core_types::INT.into(), "How many answers are kept (0 to 64, at most 512 MiB): the same inputs, bit for bit, to the same model on the same device are then not computed again. For a slow part that gets the same image many times, such as the image encoder of a promptable model.")
+                        .with_default(Literal::Int(0)),
+                )
                 .with_output(output("outputs", "Outputs", TENSOR_MAP.into(), "The model's outputs by name."))
                 .with_output(output("backend", "Backend", text(), "The backend that ran it."))
                 .with_output(output("device", "Device", text(), "The device it actually ran on."))
                 .with_output(output("provider", "Provider", text(), "The execution provider, where the backend has one."))
                 .with_output(output("notes", "Notes", Type::list(text()), "What the backend can say about how it ran (placement, fallbacks); never more than it knows."))
                 .with_output(output("requested", "Requested", text(), "The policy, in words (`prefer cuda:0`)."))
-                .with_output(output("fallback", "Fallback", text(), "Why the device differs from the one requested; empty when it does not.")),
+                .with_output(output("fallback", "Fallback", text(), "Why the device differs from the one requested; empty when it does not."))
+                .with_output(output("reused", "Reused", core_types::BOOL.into(), "Whether this is a kept answer (Keep Results): nothing was computed.")),
             Arc::new(|| Ok(Box::new(Infer::default()) as Box<dyn Node>)),
         );
         Ok(())
