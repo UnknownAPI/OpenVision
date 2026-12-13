@@ -110,7 +110,7 @@ fn scores_of_pixels_count_where_they_lie_in_the_image() {
     let root = folder();
     let d = dataset(&root, &PLATES);
     let mask = json!({"connection": {"node": "mask", "port": "image"}});
-    let mut seen = |node: serde_json::Value| {
+    let seen = |node: serde_json::Value| {
         let mut study = create(&d, definition(&other_pixels(&root, node)));
         let level = run(&d, &mut study).levels.remove(0);
         let auroc = level.metric("pixels.auroc").and_then(|m| m.value.value());
