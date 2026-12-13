@@ -18,7 +18,8 @@ fixed in the same change.
 | 5 — professional vision studio | [m5-vision-studio.md](m5-vision-studio.md) | in progress |
 | 7 — calibration and precision metrology | [m7-calibration-precision-metrology.md](m7-calibration-precision-metrology.md) | done, merged (PR #8, `af8accd`) |
 | 8 — datasets, annotation and scientific validation | [m8-dataset-annotation-validation.md](m8-dataset-annotation-validation.md) | done, merged (PR #9, `4ac5953`) |
-| 8.5 — model training, fine-tuning and active learning | [m8.5-model-training-active-learning.md](m8.5-model-training-active-learning.md) | in progress |
+| 8.5 — model training, fine-tuning and active learning | [m8.5-model-training-active-learning.md](m8.5-model-training-active-learning.md) | done, merged (PR #10, `969cf89`) |
+| 9 — performance, execution and engineering optimisation | [m9-performance-execution-engineering-optimization.md](m9-performance-execution-engineering-optimization.md) | in progress |
 | 9.25 — integrated engineering experience (supplement) | [m9.25-integrated-engineering-experience.md](m9.25-integrated-engineering-experience.md) | planned |
 | 9.25 — UI/UX redesign, motion and product experience | [m9.25-ui-ux-product-experience.md](m9.25-ui-ux-product-experience.md) | planned; permanent rules in [../ux/README.md](../ux/README.md) |
 | 6 and later (revised 2026-12-13) | [later-milestones.md](later-milestones.md) | planned |

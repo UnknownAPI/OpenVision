@@ -900,7 +900,8 @@ only.
 
 ## Milestone 8.5 — Model Training, Fine-Tuning and Active Learning
 
-From `main` at `4ac5953`, accepted by the owner on 2026-12-13 (PR #10).
+From `main` at `4ac5953`, accepted by the owner on 2026-12-13 and merged as
+`969cf89` (PR #10).
 Specification:
 [specifications/m8.5-model-training-active-learning.md](specifications/m8.5-model-training-active-learning.md).
 The status of each of the 120 criteria, with evidence and limits, is in
@@ -921,6 +922,13 @@ Accepted by the owner on 2026-12-13: 119 criteria done, one deferred. Not done:
   answered. The reviews there are were made by this session and its helpers.
 - The physical validation deferred from M7 stays due no later than M12.
 
+## Milestone 9 — Performance, Execution and Engineering Optimisation
+
+In progress, from `main` at `969cf89`. Specification:
+[specifications/m9-performance-execution-engineering-optimization.md](specifications/m9-performance-execution-engineering-optimization.md).
+The status of each of the 150 criteria, with evidence and limits, is in
+[m9-acceptance-review.md](m9-acceptance-review.md) and is not repeated here.
+
 ## Later milestones
 
 Revised 2026-12-13; plans, not commitments. Outline:
@@ -936,7 +944,7 @@ Milestone numbers are product milestones; the increments inside one
 | 7 | (now specified above) Calibration and precision metrology |
 | 8 | Dataset management (import, acquisition, metadata, immutable versions, partitions, quality checks, formats), annotation (labels, boxes, rotated boxes, polygons, masks, keypoints, poses, measurement ground truth, OCR text, anomaly and ignore regions, extension types; review and approval; workflow-driven labelling, propagation) on M4 geometry and overlays, scientific validation and reports |
 | 8.5 | Model training in separate workers (open-source frameworks, Anomalib: PatchCore, PaDiM, EfficientAD, FastFlow …), anomaly detection, transfer learning, experiment tracking, evaluation, export, quantisation, approval, controlled retraining, drift detection, AI-assisted labelling, active learning |
-| 9 | Advanced benchmarking, robustness and parameter optimisation; the foundations of the engineering environment without a screen: index of a project, experiments with temporary overrides, execution of a part again, previews, recorded runs, one contract for background work; measured performance of the interface (added 2026-12-13). Full specification to be written before it begins |
+| 9 | Advanced benchmarking, robustness and parameter optimisation; the foundations of the engineering environment without a screen: index of a project, experiments with temporary overrides, execution of a part again, previews, recorded runs, one contract for background work; measured performance of the interface (now specified above) |
 | 9.25 | UI/UX redesign, motion design and professional product experience ([specification](specifications/m9.25-ui-ux-product-experience.md), 150 criteria), and the integrated engineering experience ([supplement](specifications/m9.25-integrated-engineering-experience.md), 120 criteria): audit, design and motion system, workbench with documents beside each other, commands, graph, viewer, annotation; Project Explorer, comparison by meaning and Git, debugging, scratchpads, dragging, live previews, Task Center, Learning Center. All criteria open. Rules that hold already: [ux/README.md](ux/README.md) |
 | 9.5 | Embedded multimodal AI engineering assistant (provider-neutral, proposals as undoable batches, same tools as external agents) |
 | 10 | Optimised standalone runtime and model packaging; edge AI deployment (inference and inspection on embedded and edge devices, offline) |

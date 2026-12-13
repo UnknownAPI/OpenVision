@@ -1,0 +1,44 @@
+# Performance measurements
+
+How long OpenVision takes, measured so that two builds can be compared.
+
+```sh
+cd examples/performance
+node measure.mjs <name> before=path/to/ov after=path/to/other/ov
+node measure.mjs try label=path/to/ov --rounds 1 --iterations 5 --only "PCB"
+```
+
+`workloads.mjs` lists the workflows: the examples of this repository, generated
+ones (many components, long chains, independent branches) and trained or
+pretrained models on real pictures. What needs a file that is not there is left
+out, and the result says so. Generated pictures and workflows are written to
+`cache/`, which is not committed.
+
+## What a number means
+
+- A **round** is one process that runs a workload 3 times without counting and
+  then 15 times; its value is the median of the 15. There are 7 rounds per
+  build, and the builds take turns within a round, so that a computer that gets
+  slower does so for all of them.
+- The **number** of a build is the median of its rounds. A difference is only
+  called one when a Mann-Whitney test over the rounds gives p < 0.05.
+- `cold_process_ms` is the first run of a new process, with loading the workflow
+  and the models.
+- Every single measurement is in the result file, with the processor, the
+  memory, the version and the commit.
+
+Only release builds with the same features are compared, with nothing else
+running that needs the processor.
+
+## Results
+
+| File | What was compared |
+| --- | --- |
+| `results/baseline.json` | M8.5 with itself, before any change of M9 |
+
+Comparing a build with itself shows what the method cannot tell apart. In 22
+workloads it called one difference real (1 %, p = 0.004) that cannot be. With
+22 questions at p < 0.05 about one such answer is expected, so a change of one or
+two percent in a single workload is no evidence of anything. Three workloads with
+models vary more than that from round to round (the marking of a board by 14 %
+between two equal builds).

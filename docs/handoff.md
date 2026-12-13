@@ -3,14 +3,15 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-13 (M8.5 accepted by the owner, merged with PR #10 once its CI has passed; M9 begins).
+Last updated: 2026-12-13 (M8.5 merged with PR #10 as `969cf89`; M9 in progress).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–8 and the real-world showcase | `4ac5953`: PR #9 (M8), merged 2026-12-13 with the owner's approval, parents `af8accd` and `c4222c4`; its tree equals the M8 head; CI run 49090192932 on that head passed 14 of 14 jobs. Before: `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m8.5-model-training-active-learning` | Milestone 8.5, accepted 2026-12-13 | from `main` at `4ac5953`; PR #10, merged with the owner's approval after CI on its last commit; deleting the branch needs the owner's approval |
+| `main` | Milestones 1–8.5 and the real-world showcase | `969cf89`: PR #10 (M8.5), merged 2026-12-13 with the owner's approval, parents `4ac5953` and `b49ac08`; its tree equals the M8.5 head; CI run 49143801101 on that head passed 17 of 17 jobs. Before: `4ac5953`: PR #9 (M8), merged 2026-12-13 with the owner's approval, parents `af8accd` and `c4222c4`; its tree equals the M8 head; CI run 49090192932 on that head passed 14 of 14 jobs. Before: `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
+| `claude/m9-performance-engineering-optimization` | Milestone 9, in progress | from `main` at `969cf89`, the baseline commit of M9; draft PR; merging needs the owner's separate approval |
+| `claude/m8.5-model-training-active-learning` | merged work (PR #10) | still on the remote; deleting it needs the owner's approval |
 | `claude/m8-dataset-annotation-validation` | merged work (PR #9) | still on the remote; deleting it needs the owner's approval |
 | `claude/m7-baseline` | merged work (PR #8) | still on the remote; deleting it needs the owner's approval |
 | `claude/m6.5-deep-learning-inference`, `claude/real-world-industrial-showcase` | merged work (PR #6, PR #7) | still on the remote; deleting them needs the owner's approval |
@@ -158,9 +159,13 @@ Last updated: 2026-12-13 (M8.5 accepted by the owner, merged with PR #10 once it
 
 ## Next task
 
-**Milestone 9** (performance, execution, optimisation), from `main` after the
-merge of M8.5, on `claude/m9-performance-engineering-optimization`, with a draft
-PR. The owner allowed beginning it on 2026-12-13, not merging it, and not M9.25.
+**Milestone 9** (performance, execution, optimisation), from `main` at
+`969cf89`, on `claude/m9-performance-engineering-optimization`, with a draft PR.
+The owner allowed beginning it on 2026-12-13, not merging it, and not M9.25.
+[Specification](specifications/m9-performance-execution-engineering-optimization.md),
+[state of each criterion](m9-acceptance-review.md). What M6 left for it: its
+criteria 13 (template for stateful OpenCV operations), 25 (non-maximum
+suppression as a node) and 27 (region growing).
 
 **Milestone 8.5** is accepted: 119 of 120 criteria, and training on a graphics
 card deferred to
