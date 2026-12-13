@@ -46,7 +46,7 @@ describe('AppModel', () => {
 
     // With the revision of the document the edit was made on.
     expect(backend.callsTo('applyEdit')).toEqual([[command, shown]]);
-    expect(model.doc).toBe(backend.doc);
+    expect(model.doc).toEqual(backend.doc);
     expect(model.doc?.dirty).toBe(true);
     const row = model.graph.nodes.find((n) => n.id === 'threshold')?.data.inputs.find((p) => p.id === 'threshold');
     expect(row).toMatchObject({ kind: 'const', detail: '200' });

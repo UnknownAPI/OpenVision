@@ -25,6 +25,7 @@
   import GroupFrameView from './GroupFrame.svelte';
   import CommentNote from './CommentNote.svelte';
   import { arrange, type Arrangement } from './arrange';
+  import { DRAW_ALL_UP_TO, selectNodes, showEdges, showNodes } from './flow';
   import { groupFrames } from './groups';
 
   let { model }: { model: AppModel } = $props();
@@ -84,14 +85,13 @@
 
   // Redraw from backend state, keeping what Svelte Flow measured and the
   // current selection.
+  function redraw(graph: typeof model.graph) {
+    nodes = showNodes(nodes, graph.nodes);
+    edges = showEdges(edges, graph.edges);
+  }
   $effect(() => {
     const graph = model.graph;
-    const previous = new Map(untrack(() => nodes).map((node) => [node.id, node]));
-    nodes = graph.nodes.map((node) => {
-      const old = previous.get(node.id);
-      return { ...old, ...node, selected: old?.selected ?? false };
-    });
-    edges = graph.edges.map((edge) => ({ ...edge }));
+    untrack(() => redraw(graph));
   });
 
   // A different document or a different graph of it: take its stored viewport.
@@ -106,7 +106,7 @@
   $effect(() => {
     void model.selectionEpoch;
     const selected = new Set(untrack(() => model.selection));
-    nodes = untrack(() => nodes).map((node) => ({ ...node, selected: selected.has(node.id) }));
+    nodes = selectNodes(untrack(() => nodes), selected);
   });
 
   // Svelte Flow calls this from inside one of its effects. Without `untrack`
@@ -146,9 +146,12 @@
     return false;
   }
 
-  function moved(dragged: Node[]) {
+  async function moved(dragged: Node[]) {
     const positions = Object.fromEntries(dragged.map((node) => [node.id, { ...node.position }]));
-    void model.updateLayout({ op: 'move_nodes', positions });
+    await model.updateLayout({ op: 'move_nodes', positions });
+    // Where the document has them, also when it did not change: a movement
+    // that was refused, or one that rounds to the place it came from.
+    redraw(model.graph);
   }
 
   function viewportMoved(next: Viewport) {
@@ -203,6 +206,7 @@
     forceColorMode={model.theme}
     minZoom={0.1}
     maxZoom={3}
+    onlyRenderVisibleElements={nodes.length > DRAW_ALL_UP_TO}
     deleteKey={['Delete', 'Backspace']}
     onbeforeconnect={connect}
     onconnectstart={(_event, { nodeId, handleId, handleType }) => {
@@ -218,7 +222,7 @@
         : mayConnect(candidate.source, candidate.sourceHandle);
     }}
     onbeforedelete={remove}
-    onnodedragstop={({ nodes: dragged }) => moved(dragged)}
+    onnodedragstop={({ nodes: dragged }) => void moved(dragged)}
     onselectionchange={({ nodes: selected }) => selectionChanged(selected)}
     onmoveend={(_event, next) => viewportMoved(next)}
   >

@@ -51,6 +51,7 @@ import type { TypeMap } from '$lib/types';
 import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
 import type { Overlay } from '$lib/bindings/Overlay';
 import { freshGroupId } from '$lib/graph/groups';
+import { share } from '$lib/share';
 import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
 
 export type Theme = 'dark' | 'light';
@@ -105,7 +106,18 @@ export function editLabel(target: EditTarget): string {
 
 export class AppModel {
   catalog = $state.raw<Catalog | null>(null);
-  doc = $state.raw<DocumentState | null>(null);
+  #doc = $state.raw<DocumentState | null>(null);
+  /**
+   * The document as the backend last answered. Parts of it that are what
+   * they were are the same objects as before (`$lib/share`), so that a change
+   * of one node draws one node.
+   */
+  get doc(): DocumentState | null {
+    return this.#doc;
+  }
+  set doc(next: DocumentState | null) {
+    this.#doc = share(this.#doc, next);
+  }
   run = $state.raw<RunView | null>(null);
   running = $state(false);
   /** The most recent failed operation, shown until dismissed or superseded. */
@@ -279,6 +291,7 @@ export class AppModel {
   /** Inputs, outputs, variables and nodes of the graph that is shown. */
   current = $derived.by<GraphContent | null>(() => (this.doc ? graphOf(this.doc, this.scope) : null));
 
+  #drawn: Graph = { nodes: [], edges: [] };
   /** What the canvas and the inspector draw, derived from backend state. */
   graph = $derived.by<Graph>(() => {
     if (!this.doc) return { nodes: [], edges: [] };
@@ -289,7 +302,9 @@ export class AppModel {
       node.data.breakpoints = this.debug.at(node.id);
       node.data.paused = paused?.node === node.id ? paused.when : null;
     }
-    return graph;
+    // A node that shows what it showed is the same object as before.
+    this.#drawn = share(this.#drawn, graph);
+    return this.#drawn;
   });
 
   diagnostics = $derived<Diagnostic[]>(this.doc?.diagnostics ?? []);

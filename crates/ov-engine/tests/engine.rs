@@ -747,6 +747,8 @@ fn observer_sees_intermediate_values_of_executed_nodes_only() {
     ]);
     let mut seen = Collect(Vec::new());
     executor(&wf).run_observed(&no_inputs(), &RunOptions::default(), &mut seen);
+    // They depend on nothing of each other: either may finish first.
+    seen.0.sort();
     assert_eq!(
         seen.0,
         vec![

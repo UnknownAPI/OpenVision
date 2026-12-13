@@ -298,6 +298,13 @@ export function projectGraph(
   const published = new Set(Object.values(content.outputs).map((o) => edgeId(o!.source.node, o!.source.port)));
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
+  const problems = new Map<NodeId, typeof doc.diagnostics>();
+  for (const d of doc.diagnostics) {
+    if (d.location.node == null || (d.location.subgraph ?? null) !== subgraph) continue;
+    const known = problems.get(d.location.node);
+    if (known) known.push(d);
+    else problems.set(d.location.node, [d]);
+  }
 
   for (const [nodeId, instance] of Object.entries(content.nodes)) {
     if (!instance) continue;
@@ -307,9 +314,7 @@ export function projectGraph(
     const entry = instance.type === undefined ? undefined : definitions.get(instance.type);
     const definition = entry?.definition ?? content.definitions[nodeId];
     const typeId = instance.type ?? definition?.id ?? 'operation';
-    const diagnostics = doc.diagnostics.filter(
-      (d) => d.location.node === nodeId && (d.location.subgraph ?? null) === subgraph,
-    );
+    const diagnostics = problems.get(nodeId) ?? [];
     const portHasError = (port: PortId) =>
       diagnostics.some((d) => d.severity === 'error' && d.location.port === port);
     const bindings = instance.inputs ?? {};

@@ -34,7 +34,7 @@ threads of its own is counted (`occupy`).
 
 **Steps run when what they wait for is over.** The thread that called `run` is
 thread 0: it takes steps like the others and is the only one that calls the
-observer, in the order of the plan. Helpers are invited only when there is more
+observer, in the order the steps end. Helpers are invited only when there is more
 than one step worth it: what a step took in earlier runs is remembered with the
 plan, and below 50 µs it is not worth a thread. Where the plan has no branches,
 or a run may use one thread, or is debugged, steps run in turn as before.
