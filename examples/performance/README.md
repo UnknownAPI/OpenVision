@@ -35,6 +35,7 @@ running that needs the processor.
 | File | What was compared |
 | --- | --- |
 | `results/baseline.json` | M8.5 with itself, before any change of M9 |
+| `results/previews.json` | `previews.mjs`: how long a preview takes after a setting was moved ([performance.md](../../docs/performance.md#previews)) |
 
 Comparing a build with itself shows what the method cannot tell apart. In 22
 workloads it called one difference real (1 %, p = 0.004) that cannot be. With

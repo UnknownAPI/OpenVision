@@ -1,0 +1,113 @@
+// What a run left behind: a profile, a recording, work in the background.
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Answers } from '$lib/bindings/workbench/Answers';
+import type { TaskRecord } from '$lib/bindings/tasks/TaskRecord';
+import { registerBuiltins } from '$lib/extensibility/builtins';
+import { formatBytes } from '$lib/format';
+import { AppModel } from '$lib/state/app.svelte';
+import { FakeBackend } from '../../test/fake-backend';
+import known from '../../test/fixtures/workbench-answers.json';
+import ProfileSummary from './ProfileSummary.svelte';
+import Recordings from './Recordings.svelte';
+import Tasks from './Tasks.svelte';
+
+beforeAll(registerBuiltins);
+let backend: FakeBackend;
+let model: AppModel;
+
+beforeEach(async () => {
+  backend = new FakeBackend();
+  backend.files = { ...backend.files, ...(structuredClone(known) as unknown as Partial<Answers>) };
+  model = new AppModel(backend);
+  await model.init();
+});
+const text = (id: string) => screen.getByTestId(id).textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+describe('a profile', () => {
+  it('names the nodes with the most work and says what the numbers are of', async () => {
+    render(ProfileSummary, { model });
+    expect(screen.queryByTestId('profile')).toBeNull();
+    await fireEvent.click(screen.getByTestId('profile-measure'));
+    await waitFor(() => expect(text('profile-work-threshold')).toContain('60 %'));
+    expect(text('profile-work-threshold')).toContain('makes the run longer');
+    expect(text('profile-work-count')).toContain('others take longer meanwhile');
+    // A test is not built for speed, and that is said beside every number.
+    expect(document.body.textContent).toContain('not an optimized build');
+    expect(text('profile-memory')).toContain('images');
+    await fireEvent.click(screen.getByTestId('profile-work-threshold'));
+    expect(model.selection).toEqual(['threshold']);
+  });
+
+  it('says when the workflow has changed since', async () => {
+    render(ProfileSummary, { model });
+    await fireEvent.click(screen.getByTestId('profile-measure'));
+    await waitFor(() => expect(screen.getByTestId('profile')).toBeTruthy());
+    expect(document.body.textContent).not.toContain('earlier revision');
+    await model.edit([{ op: 'rename_workflow', name: 'x' } as never]);
+    await waitFor(() => expect(document.body.textContent).toContain('earlier revision'));
+  });
+});
+
+describe('a recording', () => {
+  it('begins with what failed, and shows what there was then', async () => {
+    backend.folderPath = 'C:/runs/one';
+    render(Recordings, { model });
+    await fireEvent.click(screen.getByTestId('open-recording'));
+    await waitFor(() => expect(screen.getByTestId('recording')).toBeTruthy());
+    const failed = backend.files.events!.events;
+    await waitFor(() => expect(screen.getByTestId(`event-${failed[0]!.path}`)).toBeTruthy());
+    expect(failed.every((e) => e.status === 'failed')).toBe(true);
+    expect(backend.callsTo('workbench')).toContainEqual([{ op: 'events', recording: 'C:/runs/one', query: { limit: 100, status: 'failed' } }]);
+    await fireEvent.click(screen.getByTestId(`event-${failed[0]!.path}`));
+    await waitFor(() => expect(screen.getByTestId('moment')).toBeTruthy());
+    // Looking runs nothing.
+    expect(backend.callsTo('runWorkflow')).toEqual([]);
+  });
+
+  it('is made where the person says, and opened', async () => {
+    backend.data.target = 'C:/runs/two';
+    render(Recordings, { model });
+    await fireEvent.click(screen.getByTestId('record-run'));
+    await waitFor(() => expect(backend.callsTo('recordWorkflow')).toEqual([['C:/runs/two']]));
+    await waitFor(() => expect(screen.getByTestId('recording')).toBeTruthy());
+  });
+});
+
+describe('work in the background', () => {
+  const task = (over: Partial<TaskRecord>): TaskRecord =>
+    ({
+      id: 'k0001',
+      kind: 'optimization.run',
+      title: 'Search o0001',
+      by: { name: 'Ada' },
+      status: 'running',
+      program: { name: 'ov', process: 2 },
+      created: 2,
+      seconds: 3,
+      progress: { done: 4, of: 16 },
+      ...over,
+    }) as unknown as TaskRecord;
+
+  it('takes no place while there is none', () => {
+    render(Tasks, { model });
+    expect(screen.queryByTestId('tasks-open')).toBeNull();
+  });
+
+  it('is shown whichever program does it, and can be stopped', async () => {
+    await model.data.openAt('C:/sets/plates');
+    backend.files.tasks = { tasks: [task({}), task({ id: 'k0000', status: 'completed' })], active: 1, waiting: 0 } as unknown as Answers['tasks'];
+    backend.files.task_cancel = task({ status: 'cancelling' });
+    render(Tasks, { model });
+    await waitFor(() => expect(text('tasks-open')).toBe('1 in the background'));
+    await fireEvent.click(screen.getByTestId('tasks-open'));
+    expect(text('task-k0001')).toContain('4 of 16');
+    expect(screen.queryByTestId('task-stop-k0000')).toBeNull();
+    await fireEvent.click(screen.getByTestId('task-stop-k0001'));
+    await waitFor(() => expect(backend.callsTo('workbench')).toContainEqual([{ op: 'task_cancel', folder: 'C:/sets/plates', task: 'k0001' }]));
+  });
+});
+
+it('writes sizes in three digits', () => {
+  expect([0, 999, 1000, 12_600_000, 314_000_000].map(formatBytes)).toEqual(['0 B', '999 B', '1 kB', '12.6 MB', '314 MB']);
+});

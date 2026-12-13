@@ -163,15 +163,7 @@ pub fn profile(registry: &Registry, args: &ProfileArgs) -> Result<ExitCode, Fail
     let report = executor.run(&inputs, &options);
     let mut profile = Profile::new(executor.plan(), &report, None);
     let (watched, _) = watch(&mut executor, &inputs, &options);
-    profile.memory = watched.memory;
-    for node in &mut profile.nodes {
-        node.output_memory = (watched.nodes.iter())
-            .find(|other| other.path == node.path)
-            .and_then(|other| other.output_memory);
-    }
-    profile
-        .not_measured
-        .retain(|missing| missing.what != "memory of values");
+    profile.take_memory(watched);
     if let Some(path) = &args.trace_file {
         write_new(path, &serde_json::to_string(&chrome_trace(&report))?)?;
         eprintln!("trace written to {}", path.display());

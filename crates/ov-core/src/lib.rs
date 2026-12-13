@@ -79,10 +79,10 @@ pub use overlay::{
     OverlaySupport, PartsFn, PlaceFn, Placement, RemoveFn, Shape, ShapeMap,
 };
 pub use persistence::{
-    CompanionFiles, MAX_SUMMARY_ROWS, ReadResource, ResourceCodec, ResourceError, ResourceFile,
-    ResourceFormat, ResourceFormatDefinition, ResourceLoader, ResourcePin, ResourceSource,
-    ResourceSourceDescription, ResourceSummary, SourcePreset, SourceRequest, StarterRequest,
-    SummaryTable, read_resource,
+    CompanionFiles, MAX_SUMMARY_ROWS, ReadResource, ResourceCodec, ResourceDifference,
+    ResourceError, ResourceFile, ResourceFormat, ResourceFormatDefinition, ResourceLoader,
+    ResourcePin, ResourceSource, ResourceSourceDescription, ResourceSummary, SourcePreset,
+    SourceRequest, StarterRequest, SummaryTable, read_resource,
 };
 pub use plot::{
     MAX_PLOT_POINTS, MAX_PLOTS, MarkerState, Plot, PlotAxis, PlotDefinition, PlotEntry, PlotLevel,

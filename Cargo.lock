@@ -2607,6 +2607,7 @@ dependencies = [
  "ov-session",
  "ov-std",
  "ov-train",
+ "ov-workbench",
  "serde",
  "serde_json",
 ]
@@ -2665,6 +2666,7 @@ dependencies = [
  "ov-session",
  "ov-std",
  "ov-train",
+ "ov-workbench",
  "serde",
  "serde_json",
  "tauri",
@@ -2696,6 +2698,7 @@ dependencies = [
  "ov-metrics",
  "ov-session",
  "ov-std",
+ "ov-tasks",
  "serde",
  "serde_json",
  "ts-rs",
@@ -2738,6 +2741,7 @@ dependencies = [
  "ov-session",
  "ov-std",
  "ov-train",
+ "ov-workbench",
  "rmcp",
  "serde",
  "serde_json",
@@ -2791,6 +2795,7 @@ dependencies = [
  "ov-metrics",
  "ov-session",
  "ov-std",
+ "ov-tasks",
  "serde",
  "serde_json",
  "ts-rs",
@@ -2848,6 +2853,24 @@ dependencies = [
  "ov-ext-example",
  "ov-metrics",
  "ov-std",
+ "ov-tasks",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
+name = "ov-workbench"
+version = "0.1.0"
+dependencies = [
+ "ov-core",
+ "ov-data",
+ "ov-engine",
+ "ov-eval",
+ "ov-ext-example",
+ "ov-session",
+ "ov-std",
+ "ov-tasks",
  "serde",
  "serde_json",
  "ts-rs",

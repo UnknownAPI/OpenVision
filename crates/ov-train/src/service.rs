@@ -20,8 +20,9 @@ use ov_data::{
 };
 use ov_eval::operations;
 use ov_eval::service::{Desk, PathUse};
+use ov_tasks::{Long, tracked};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::active::{Asked, Decided, Queue, SelectRequest, Selection, SelectionLine};
 use crate::compare::{
@@ -552,7 +553,10 @@ impl TrainingDesk {
             Request::Run { experiment } => {
                 let mut dataset = desk.separate(path)?;
                 let trial = checked(desk, &dataset, &experiment)?;
-                to_json::<answers::run>(&trial.run(&mut dataset, backends, by, watch)?)
+                let state = tracked(path, training(&trial, by), watch, |watch| {
+                    trial.run(&mut dataset, backends, by, watch)
+                })?;
+                to_json::<answers::run>(&state)
             }
             Request::Start { experiment } => {
                 to_json::<answers::start>(&self.start(desk, path, &experiment, by)?)
@@ -563,7 +567,12 @@ impl TrainingDesk {
                     || matches!(other, Request::Transfer { .. });
                 if long {
                     let mut dataset = desk.separate(path)?;
-                    return work(desk, &mut dataset, other, by, watch);
+                    let Some(long) = task_of(&other, by) else {
+                        return work(desk, &mut dataset, other, by, watch);
+                    };
+                    return tracked(path, long, watch, |watch| {
+                        work(desk, &mut dataset, other, by, watch)
+                    });
                 }
                 let shared = desk.dataset(path)?;
                 let dataset = read(&shared);
@@ -621,7 +630,9 @@ impl TrainingDesk {
                 progress: &|_, _| {},
             };
             // What goes wrong is in the state and the log of the experiment.
-            let _ = worker.run(&mut dataset, registry.training_backends(), &by, &watch);
+            let _ = tracked(&id.0, training(&worker, &by), &watch, |watch| {
+                worker.run(&mut dataset, registry.training_backends(), &by, watch)
+            });
             let mut running = running.lock().unwrap_or_else(PoisonError::into_inner);
             running.remove(&id);
         });
@@ -1056,6 +1067,39 @@ fn look(
         }
         other => error("internal", format!("`{}` is not a look", other.name())),
     }
+}
+
+/// A training as a task: others see that it runs and can stop it.
+fn training<'a>(trial: &Trial, by: &'a Author) -> Long<'a> {
+    let definition = trial.definition();
+    Long {
+        kind: "training.run",
+        title: format!("Training {} {}", trial.id(), definition.name),
+        by,
+        backend: Some(definition.backend.clone()),
+        // One training of a dataset after the other, whichever program runs it.
+        own_queue: Some("its turn among the trainings"),
+        result: json!({ "experiment": trial.id() }),
+    }
+}
+
+/// The same for other work that writes something others wait for.
+fn task_of<'a>(request: &Request, by: &'a Author) -> Option<Long<'a>> {
+    let (kind, title) = match request {
+        Request::Export(r) => ("training.export", format!("Model from {}", r.experiment)),
+        Request::Variant(r) => ("model.variant", format!("Variant of {}", r.model)),
+        Request::Evaluate(r) => ("model.evaluate", format!("Evaluation of {}", r.model)),
+        Request::Select(_) => ("samples.select", "Choice of samples".to_owned()),
+        _ => return None,
+    };
+    Some(Long {
+        kind,
+        title,
+        by,
+        backend: None,
+        own_queue: None,
+        result: Value::Null,
+    })
 }
 
 /// What runs a model or a training.

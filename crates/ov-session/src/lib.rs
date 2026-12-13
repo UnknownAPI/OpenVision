@@ -62,8 +62,8 @@ pub use layout::{
 };
 /// The debugger of `ov-engine`, as a frontend drives it through a session.
 pub use ov_engine::{
-    BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, Overwrite, PauseReason,
-    ResourceInfo,
+    BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, DebugSettings, Overwrite,
+    PauseReason, ResourceInfo,
 };
 pub use patch::{
     ChangeSummary, PATCH_FORMAT, PATCH_FORMAT_VERSION, PATCH_RESULT_SCHEMA,

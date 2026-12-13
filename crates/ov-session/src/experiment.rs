@@ -20,8 +20,8 @@ use ov_core::{
     CancellationToken, InterfaceId, Literal, Registry, Resources, SubgraphId, VariableId,
 };
 use ov_engine::{
-    EffectPolicy, Graph, NodeInstance, NodeKind, RecordedOutput, Recording, RecordingPolicy,
-    Workflow, content_hash, write_replacing,
+    Budget, EffectPolicy, Graph, NodeInstance, NodeKind, RecordedOutput, Recording,
+    RecordingPolicy, Workflow, content_hash, write_replacing,
 };
 use serde::{Deserialize, Serialize};
 
@@ -173,6 +173,7 @@ pub struct Experiment {
     inputs: BTreeMap<InterfaceId, Literal>,
     variables: BTreeMap<VariableId, Literal>,
     simulated: bool,
+    budget: Budget,
     runs: Vec<ExperimentRun>,
 }
 
@@ -188,6 +189,7 @@ impl Experiment {
             inputs: BTreeMap::new(),
             variables: BTreeMap::new(),
             simulated: false,
+            budget: Budget::default(),
             runs: Vec::new(),
         }
     }
@@ -229,6 +231,19 @@ impl Experiment {
         self.variables = variables;
     }
 
+    pub fn inputs(&self) -> &BTreeMap<InterfaceId, Literal> {
+        &self.inputs
+    }
+
+    pub fn variables(&self) -> &BTreeMap<VariableId, Literal> {
+        &self.variables
+    }
+
+    /// What each run from here on may use at most.
+    pub fn limit_runs(&mut self, budget: Budget) {
+        self.budget = budget;
+    }
+
     /// Gives nodes with effects something to act on that is not the real
     /// thing, and lets them run. Without this they do not.
     ///
@@ -265,6 +280,7 @@ impl Experiment {
             inputs: self.inputs.clone(),
             variables: self.variables.clone(),
             cancel: Some(cancel),
+            budget: self.budget.clone(),
             reuse: true,
             effects: if self.simulated {
                 EffectPolicy::Allow
@@ -839,6 +855,7 @@ impl Experiment {
             inputs: file.inputs,
             variables: file.variables,
             simulated: false,
+            budget: Budget::default(),
             runs: file.runs,
         })
     }

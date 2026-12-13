@@ -1,0 +1,84 @@
+# Experiments and previews
+
+Two ways to see what a change does without changing the workflow. A **preview**
+answers at once and leaves nothing. An **experiment** is a copy one works on
+for as long as it takes, with runs to compare, from which chosen changes are
+taken over on purpose. Both use the engine that inspects parts. Why:
+[ADR 0079](adr/0079-experiments-and-previews.md).
+
+## Experiments
+
+```sh
+ov experiment create part.ovflow.json filter.ovexp.json --name "other filter"
+ov experiment change filter.ovexp.json --set threshold.threshold=90 -i image_path=a.png
+ov experiment run filter.ovexp.json --base     # the workflow as it was
+ov experiment run filter.ovexp.json            # the copy
+ov experiment compare filter.ovexp.json 1 2
+ov experiment promotion filter.ovexp.json      # what could be taken over, as a patch
+ov experiment promote filter.ovexp.json --change 0 --expect-hash <content_hash>
+```
+
+- The workflow stays as it is until `promote`. The copy has no file of its own
+  that could be confused with it: an experiment is a `*.ovexp.json` (format
+  `openvision.experiment`, version 1) with the base, the copy, the values and
+  the outputs of its runs.
+- **No effects.** Nodes that write files, switch outputs or reach a network do
+  not run. A program can give an experiment resources of its own that simulate
+  them (`Experiment::simulate_with`).
+- What the document has computed already is used again where nothing that
+  matters changed ([performance.md](performance.md#results-used-again)).
+- `compare` goes by the identity of values, not by how they are printed. It
+  says whether both runs had the same values given.
+
+**Taking over.** `promotion` compares the base, the experiment and the workflow
+as it is now. A change is `ready`, `done` (the workflow says the same already),
+or in `conflict` with what was changed in the workflow meanwhile. Conflicts are
+never resolved silently. The chosen changes are one patch of ordinary edit
+commands; they must compile, and they are one undo step in the editor.
+`promote` writes the file only if it is as it was when `promotion` was asked.
+A good result on a few images is no proof: a study on a dataset is
+([evaluation.md](evaluation.md)).
+
+An agent can do all of this but `promote`.
+
+## Previews
+
+```sh
+ov preview part.ovflow.json --node threshold --set threshold.threshold=90 \
+    -i image_path=a.png --to seen.png
+```
+
+| Level | What is done | |
+| --- | --- | --- |
+| `visual` | what the node draws from its settings; nothing runs | |
+| `approximate` | the node alone on a smaller picture | never a measurement |
+| `exact` | the node and what it needs | |
+| `downstream` | what the changes may reach | |
+| `full` | everything but effects | the only one that can be `authoritative` |
+
+The answer says what was done: `level`, `reduction`, `ran`, `reused`,
+`latency_ns`, `temporary`, and `authoritative` only for a `full` preview that
+left nothing out.
+
+**Approximate** needs the author of the node to say how its settings change
+with the size of the picture (`ReducedPreview`,
+[extension-sdk.md](extension-sdk.md#reduced-previews)). A node without that, or
+a length that would vanish at the smaller size, is refused
+(`preview-not-approximable`), not guessed. Grayscale, thresholds and the
+smoothing and morphology nodes of OpenCV have it. Calibrated measurements do
+not and will not.
+
+**Expensive steps before the one being tried** run once: moving a threshold
+after a model does not run the model again, as long as its result fits into the
+cache.
+
+**In an editor** a new preview cancels the one before, and an answer that is
+late or of another revision is refused (`superseded`). A step that cannot
+look at its cancellation is finished first. There is no promise of real time;
+measured latencies are in [performance.md](performance.md#previews).
+
+## Interfaces
+
+`Experiment`, `Session::preview`, `Session::begin_preview` in `ov-session`; the
+operations `preview` and `experiment…` of `ov_workbench` for the command line
+and MCP ([mcp.md](mcp.md#work-on-workflow-files)).

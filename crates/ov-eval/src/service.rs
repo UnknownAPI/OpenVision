@@ -26,8 +26,9 @@ use ov_data::{
     TrainingRequest, UseReport, Variable, VersionRecord, Watch, WorkflowInterface, WorkflowSetup,
     WorkflowSource, error, folder_of, is_dataset, replace, resource_link,
 };
+use ov_tasks::{Long, tracked};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::compare::{CompareRequest, StudyComparison, compare};
 use crate::{
@@ -594,6 +595,24 @@ fn person(by: &Author, what: &str) -> Result<()> {
     Ok(())
 }
 
+/// An operation others should see: how far it is, and that they can stop it.
+fn long<'a>(kind: &'static str, title: String, by: &'a Author, result: Value) -> Long<'a> {
+    Long {
+        kind,
+        title,
+        by,
+        backend: None,
+        own_queue: None,
+        result,
+    }
+}
+
+fn study_run<'a>(study: &Study, by: &'a Author) -> Long<'a> {
+    let record = study.record();
+    let title = format!("Study {} {}", record.id, record.definition.name);
+    long("study.run", title, by, json!({ "study": record.id }))
+}
+
 impl Desk {
     pub fn new(registry: Arc<Registry>, host: RunHost) -> Self {
         Self {
@@ -885,14 +904,32 @@ impl Desk {
             }
             Request::Import(r) => {
                 self.inside_only(&r)?;
-                let mut dataset = write(&shared);
-                let report = dataset.import(&r, by, watch)?;
-                to_json::<answers::import>(&Imported {
-                    report,
-                    revision: dataset.revision(),
+                let long = long(
+                    "data.import",
+                    format!("Import {}", r.source),
+                    by,
+                    Value::Null,
+                );
+                tracked(path, long, watch, |watch| {
+                    let mut dataset = write(&shared);
+                    let report = dataset.import(&r, by, watch)?;
+                    to_json::<answers::import>(&Imported {
+                        report,
+                        revision: dataset.revision(),
+                    })
                 })
             }
-            Request::Export(r) => to_json::<answers::export>(&read(&shared).export(&r, watch)?),
+            Request::Export(r) => {
+                let long = long(
+                    "data.export",
+                    format!("Export to {}", r.target),
+                    by,
+                    Value::Null,
+                );
+                tracked(path, long, watch, |watch| {
+                    to_json::<answers::export>(&read(&shared).export(&r, watch)?)
+                })
+            }
             Request::Freeze(r) => {
                 to_json::<answers::freeze>(&write(&shared).freeze(&r, by, watch)?)
             }
@@ -989,9 +1026,14 @@ impl Desk {
                 let made = draft.propagate(shapes, workflow.as_ref(), &request, watch)?;
                 self.proposed(&shared, revision, made, apply, by)
             }
-            Request::PrepareTraining(r) => to_json::<answers::prepare_training>(
-                &write(&shared).prepare_training(&r, by, watch)?,
-            ),
+            Request::PrepareTraining(r) => {
+                let title = format!("Training data in {}", r.target);
+                let long = long("data.prepare-training", title, by, Value::Null);
+                tracked(path, long, watch, |watch| {
+                    let made = write(&shared).prepare_training(&r, by, watch)?;
+                    to_json::<answers::prepare_training>(&made)
+                })
+            }
             Request::Studies {} => to_json::<answers::studies>(&studies(&read(&shared))?),
             Request::Study { study } => {
                 to_json::<answers::study>(&view(&Study::open(&read(&shared), &study)?)?)
@@ -1001,7 +1043,9 @@ impl Desk {
                 let here = Path::new(".");
                 let mut study = Study::create(&dataset, definition, here, &self.host, by, watch)?;
                 if run {
-                    study.run(&dataset, &self.host, watch)?;
+                    tracked(path, study_run(&study, by), watch, |watch| {
+                        study.run(&dataset, &self.host, watch)
+                    })?;
                 }
                 to_json::<answers::create_study>(&view(&study)?)
             }
@@ -1009,7 +1053,9 @@ impl Desk {
                 let dataset = self.separate(path)?;
                 let mut study = Study::open(&dataset, &study)?;
                 self.may_read(&dataset, &study)?;
-                study.run(&dataset, &self.host, watch)?;
+                tracked(path, study_run(&study, by), watch, |watch| {
+                    study.run(&dataset, &self.host, watch)
+                })?;
                 to_json::<answers::run_study>(&view(&study)?)
             }
             Request::DeleteStudy { study } => {
@@ -1223,7 +1269,6 @@ mod tests {
     use super::*;
     use crate::testing::{Plate, dataset, finder, folder, me, registry};
     use ov_data::unwatched;
-    use serde_json::json;
 
     fn desk() -> Desk {
         Desk::new(registry(), RunHost::default())

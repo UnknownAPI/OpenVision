@@ -57,6 +57,10 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl DataState {
+    pub(crate) fn registry(&self) -> Arc<Registry> {
+        self.desk.registry().clone()
+    }
+
     pub fn new(registry: Arc<Registry>, host: RunHost, installed: Installed) -> Self {
         Self {
             desk: Desk::new(registry, host),

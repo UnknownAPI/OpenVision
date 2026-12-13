@@ -5,12 +5,15 @@
 import { untrack } from 'svelte';
 import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
+import type { Patch } from '$lib/bindings/data/Patch';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
 import { ResourceModel } from './resource-manager.svelte';
 import { DataModel } from './data.svelte';
 import { StudioModel } from './studio.svelte';
 import { DebugModel } from './debug.svelte';
+import { TasksModel } from './tasks.svelte';
+import { TryModel } from './trying.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
@@ -197,6 +200,14 @@ export class AppModel {
   readonly data: DataModel = new DataModel(this);
   /** Breakpoints and the debug run in progress. */
   readonly debug: DebugModel = new DebugModel(this);
+  /** Runs use what did not change since an earlier run again (docs/performance.md); automatic ones always do. */
+  reuse = $state(false);
+  /** Work in the background, of every program. */
+  readonly tasks: TasksModel = new TasksModel(this);
+  /** Values tried without changing the workflow. */
+  readonly trying: TryModel = new TryModel(this);
+  /** What results are shown of: the last run, or it with a preview in it. */
+  readonly shownResults = $derived<RunView | null>(this.trying.over(this.run));
 
   constructor(backend: Backend) {
     this.#backend = backend;
@@ -271,7 +282,7 @@ export class AppModel {
   /** What the canvas and the inspector draw, derived from backend state. */
   graph = $derived.by<Graph>(() => {
     if (!this.doc) return { nodes: [], edges: [] };
-    const graph = projectGraph(this.doc, this.definitions, this.run, this.types, this.scope, this.nestedRun);
+    const graph = projectGraph(this.doc, this.definitions, this.scope === null ? this.shownResults : this.run, this.types, this.scope, this.nestedRun);
     // Breakpoints and the paused node are the editor's, not the document's.
     const paused = this.debug.pausedHere ? this.debug.paused : null;
     for (const node of graph.nodes) {
@@ -338,6 +349,7 @@ export class AppModel {
   }
 
   #replaceDocument(doc: DocumentState): void {
+    this.trying.discard();
     this.doc = doc;
     this.scopePath = [];
     this.run = null;
@@ -399,6 +411,19 @@ export class AppModel {
     const target = path ?? (await this.#backend.pickOpenPath());
     if (!target) return;
     await this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target)));
+  }
+
+  /**
+   * Opens `path` with `patch` as one change that is not saved: the person
+   * looks at it and decides. Refused when the file is no longer the one the
+   * patch was written for.
+   */
+  async openWith(path: string, patch: Patch): Promise<boolean> {
+    if (!(await this.#confirmDiscard())) return false;
+    return this.#guard(async () => {
+      this.#replaceDocument(await this.#backend.openDocument(path));
+      this.#accept(await this.#backend.applyPatch(patch));
+    });
   }
 
   /**
@@ -491,6 +516,10 @@ export class AppModel {
   /** A snapshot arrived: a subgraph that was open may be gone (undo, removal). */
   #accept(doc: DocumentState): void {
     this.doc = doc;
+    const tried = this.trying.node;
+    if (tried !== null && doc.workflow.nodes[tried] === undefined) this.trying.discard();
+    // What is tried stands on a document that is another now.
+    else if (tried !== null) this.trying.look();
     const known = this.scopePath.findIndex((id) => doc.workflow.subgraphs?.[id] === undefined);
     if (known >= 0) {
       this.scopePath = this.scopePath.slice(0, known);
@@ -836,6 +865,8 @@ export class AppModel {
     this.running = true;
     this.progress = null;
     const debug = options.debug ?? null;
+    // A run shows its own results.
+    if (!options.automatic) this.trying.discard();
     this.debug.active = debug !== null;
     this.debug.paused = null;
     if (debug) this.bottomTab = 'debug';
@@ -854,8 +885,8 @@ export class AppModel {
     const ok = await this.#guard(async () => {
       try {
         this.run = debug
-          ? await this.#backend.debugWorkflow(this.debug.live, debug.pauseAtStart, debug.runTo ?? null)
-          : await this.#backend.runWorkflow();
+          ? await this.#backend.debugWorkflow(this.debug.settings(debug.pauseAtStart), debug.runTo ?? null)
+          : await this.#backend.runWorkflow(this.reuse || options.automatic === true);
       } catch (error) {
         if (toBackendError(error).kind !== 'superseded') throw error;
         superseded = true;
@@ -972,7 +1003,7 @@ export class AppModel {
     // While a debug run waits in this graph: what it has computed so far.
     const paused = this.debug.outputsOf(node);
     if (paused !== null) return paused;
-    return outputsAt(this.run, this.pathOf(node));
+    return outputsAt(this.shownResults, this.pathOf(node));
   }
 
   /** Draws, or stops drawing, the overlays of one output over the image. */
@@ -1031,6 +1062,8 @@ export class AppModel {
       const variable = this.current?.variables?.[target.id];
       return variable && variable.scope !== 'execution' && variable.value !== undefined ? variable.value : null;
     }
+    const tried = target.scope === null ? this.trying.valueOf(target.node, target.port) : undefined;
+    if (tried !== undefined) return tried;
     const binding = this.current?.nodes[target.node]?.inputs?.[target.port];
     return binding && 'const' in binding ? binding.const : null;
   });
@@ -1043,6 +1076,10 @@ export class AppModel {
       const variable = this.current?.variables?.[target.id];
       if (!variable) return Promise.resolve(false);
       return this.edit({ op: 'set_variable', id: target.id, variable: { ...variable, value } });
+    }
+    if (target.scope === null && this.trying.node === target.node) {
+      this.trying.set(target.port, value);
+      return Promise.resolve(true);
     }
     return this.setConstant(target.node, target.port, value);
   }

@@ -42,6 +42,11 @@ continued says so itself: an optimization and a study resume from their files.
 for a pause, runs one at a time, asks the running one to stop and forgets those
 in between.
 
+**One line where the work is done** (`tracked`). The services of datasets,
+studies, optimizations and trainings make their long operations tasks, so that
+they are tasks whoever asks. A program has one `Tasks` per folder. Where no
+record can be written, the work is done all the same.
+
 ## Consequences
 
 - A program sees and can stop tasks of another program using the same folder,

@@ -17,6 +17,13 @@ import { readFileSync } from 'node:fs';
 import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import { resolve } from 'node:path';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
+import type { DebugSettings } from '$lib/bindings/DebugSettings';
+import type { Patch } from '$lib/bindings/data/Patch';
+import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
+import type { PreviewView } from '$lib/bindings/PreviewView';
+import type { WatchView } from '$lib/bindings/WatchView';
+import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
+import type { WorkbenchAsk, WorkbenchOp } from '$lib/backend/api';
 import type { DebugCommand } from '$lib/bindings/DebugCommand';
 import type { PauseView } from '$lib/bindings/PauseView';
 import { BackendError, type Backend } from '$lib/backend/api';
@@ -345,7 +352,7 @@ export class FakeBackend implements Backend {
     });
   /** When set, `runWorkflow` waits for it before answering. */
   runGate: Promise<void> | null = null;
-  runWorkflow = () => this.#answer('runWorkflow', [], () => this.#runOnce()).then((run) => run);
+  runWorkflow = (reuse = false) => this.#answer('runWorkflow', reuse ? [true] : [], () => this.#runOnce()).then((run) => run);
   async #runOnce(): Promise<RunView> {
     const revision = this.doc.revision;
     const inputs_revision = this.doc.inputs_revision;
@@ -361,8 +368,8 @@ export class FakeBackend implements Backend {
   /** Where the fake debug run waits. */
   pausedAt: PauseView | null = null;
   #resume: (() => void) | null = null;
-  debugWorkflow = (breakpoints: Breakpoint[], pauseAtStart: boolean, runTo: Breakpoint | null = null) =>
-    this.#answer('debugWorkflow', [breakpoints, pauseAtStart, runTo], () => this.#debugOnce()).then((run) => run);
+  debugWorkflow = (settings: DebugSettings, runTo: Breakpoint | null = null) =>
+    this.#answer('debugWorkflow', [settings, runTo], () => this.#debugOnce()).then((run) => run);
   async #debugOnce(): Promise<RunView> {
     this.pausedAt = this.pauses.shift() ?? null;
     if (this.pausedAt) await new Promise<void>((resolve) => (this.#resume = resolve));
@@ -381,7 +388,29 @@ export class FakeBackend implements Backend {
       }
       return true;
     });
-  setBreakpoints = (breakpoints: Breakpoint[]) => this.#answer('setBreakpoints', [breakpoints], () => undefined);
+  setDebugSettings = (settings: DebugSettings) => this.#answer('setDebugSettings', [settings], () => undefined);
+  /** What `debugEvaluate` answers, by the expression. */
+  expressions = new Map<string, WatchView>();
+  debugEvaluate = (text: string) => this.#answer('debugEvaluate', [text], () => this.expressions.get(text) ?? { expression: text, depth: 0, problem: 'unknown name' });
+  /** What `preview` answers; without it a node has no preview. Tests may hold an answer back. */
+  onPreview: ((request: PreviewRequest) => PreviewView | Promise<PreviewView>) | null = null;
+  preview = (request: PreviewRequest) =>
+    this.#answer('preview', [request], () => {
+      if (!this.onPreview) throw { kind: 'preview', message: 'nothing to show', diagnostics: [] };
+      return this.onPreview(request);
+    }).then((view) => view);
+  cancelPreview = () => this.#answer('cancelPreview', [], () => undefined);
+  applyPatch = (patch: Patch) => this.#answer('applyPatch', [patch], () => (this.doc = { ...this.doc, revision: this.doc.revision + 1, dirty: true, can_undo: true }));
+  /** Answers of the operations on files, of a profile and of a recording. */
+  files: Partial<WorkbenchAnswers> = { tasks: { tasks: [], active: 0, waiting: 0 } };
+  profileWorkflow = () => this.#answer('profileWorkflow', [], () => this.files.profile!);
+  recordWorkflow = (to: string) => this.#answer('recordWorkflow', [to], () => this.files.record!);
+  workbench = <O extends WorkbenchOp>(request: WorkbenchAsk<O>): Promise<WorkbenchAnswers[O]> =>
+    this.#answer('workbench', [request], () => {
+      const answer = this.files[request.op as O];
+      if (answer === undefined) throw { kind: 'not-in-the-fixtures', message: request.op, diagnostics: [] };
+      return answer as WorkbenchAnswers[O];
+    });
   /** As the backend: moves on to the next pause (the one at the target, in a test). */
   debugRunTo = (target: Breakpoint) =>
     this.#answer('debugRunTo', [target], () => {

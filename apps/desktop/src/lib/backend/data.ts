@@ -8,6 +8,8 @@ import type { DatasetEntry } from '$lib/bindings/data/DatasetEntry';
 import type { DrawRequest } from '$lib/bindings/data/DrawRequest';
 import type { Drawing } from '$lib/bindings/data/Drawing';
 import type { Request } from '$lib/bindings/data/Request';
+import type { Answers as OptimizeAnswers } from '$lib/bindings/optimization/Answers';
+import type { Request as OptimizeRequest } from '$lib/bindings/optimization/Request';
 import type { Answers as TrainAnswers } from '$lib/bindings/training/Answers';
 import type { Request as TrainRequest } from '$lib/bindings/training/Request';
 import type { ImageInfo } from '$lib/bindings/ImageInfo';
@@ -30,6 +32,10 @@ export type Ask<O extends Op = Op> = { op: O } & Loose<Omit<Extract<Request, { o
 export type TrainOp = TrainRequest['op'] & keyof TrainAnswers;
 export type TrainAsk<O extends TrainOp = TrainOp> = { op: O } & Loose<Omit<Extract<TrainRequest, { op: O }>, 'op'>>;
 
+/** The same of the optimization service (`ov-optimize`). */
+export type OptimizeOp = OptimizeRequest['op'] & keyof OptimizeAnswers;
+export type OptimizeAsk<O extends OptimizeOp = OptimizeOp> = { op: O } & Loose<Omit<Extract<OptimizeRequest, { op: O }>, 'op'>>;
+
 export interface ShownSample {
   image: ImageInfo;
   /** The pixels masks cover in the colours of their classes, as a picture of its own. */
@@ -48,6 +54,8 @@ export interface DataApi {
   ask<O extends Op>(path: string, version: string | null, request: Ask<O>, by: string, task?: number | null): Promise<Answers[O]>;
   /** The same for experiments, models and the choice of samples. */
   train<O extends TrainOp>(path: string, request: TrainAsk<O>, by: string, task?: number | null): Promise<TrainAnswers[O]>;
+  /** The same for searches for better settings. */
+  optimize<O extends OptimizeOp>(path: string, request: OptimizeAsk<O>, by: string, task?: number | null): Promise<OptimizeAnswers[O]>;
   progress(task: number): Promise<[number, number] | null>;
   cancel(task: number): Promise<void>;
   /** The datasets in a folder and its subfolders. */

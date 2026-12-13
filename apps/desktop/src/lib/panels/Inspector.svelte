@@ -20,6 +20,7 @@
   import { Button } from '$lib/components/ui/button';
   import ExpressionEditor from '$lib/editors/ExpressionEditor.svelte';
   import TypePicker from '$lib/editors/TypePicker.svelte';
+  import { extent } from '$lib/state/trying.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
   import { expressionFor } from '$lib/expression';
   import { fileName, formatDuration, typeColor } from '$lib/format';
@@ -151,6 +152,20 @@
   /** A constant can be written when the port's type is known and has a literal form. */
   function editable(row: InputRow): boolean {
     return row.type !== null && isConcrete(row.type) && isSerializable(row.type, model.types);
+  }
+
+  /** The node's values are tried; nothing of the workflow changes meanwhile. */
+  const trying = $derived(view !== null && model.scope === null && model.trying.node === view.nodeId);
+  /** Only a node that can simply be computed again is tried. */
+  const triable = $derived(view !== null && model.scope === null && view.known && definition !== null && !definition.capabilities.side_effects && !definition.capabilities.stateful && view.bodies.length === 0);
+
+  function changeConst(port: PortId, value: Literal) {
+    if (trying) model.trying.set(port, value);
+    else setBinding(port, { const: value });
+  }
+  /** What the row's value is now: the one tried, or the document's. */
+  function shownConst(port: PortId): Literal | null {
+    return (view ? model.trying.valueOf(view.nodeId, port) : undefined) ?? constValue(port) ?? (trying ? defaultOf(port) : null);
   }
 
   function setBinding(port: PortId, next: Binding | null) {
@@ -347,9 +362,27 @@
             onclick={() => model.debug.runTo(view.nodeId)}
             data-testid="run-to-node">run to here</button
           >
+          {#if triable && !trying}
+            <button
+              class="underline hover:text-foreground"
+              title="Change values and see what they do before they become part of the workflow"
+              disabled={model.debug.active}
+              onclick={() => model.trying.begin(view.nodeId)}
+              data-testid="try-values">try values</button
+            >
+          {/if}
         </div>
       </div>
 
+      {#if trying}
+        <div class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b bg-accent px-2 py-1 text-[11px]" data-testid="trying">
+          <span class="min-w-0 flex-1">Trying values: the workflow stays as it is.{model.trying.pending ? ' …' : ''}</span>
+          <Button size="xs" disabled={!model.trying.changed} onclick={() => model.trying.keep()} data-testid="try-keep">Keep</Button>
+          <Button size="xs" variant="outline" onclick={() => model.trying.discard()} data-testid="try-discard">Discard</Button>
+          <label class="flex w-full items-center gap-1 text-[10px] text-muted-foreground"><input type="checkbox" class="size-3.5 accent-primary" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />also what comes after it</label>
+          {#if model.trying.problem}<span class="w-full text-destructive" data-testid="try-problem">{model.trying.problem}</span>{/if}
+        </div>
+      {/if}
       <BodiesSection {model} {view} />
       <OrderSection {model} node={view.nodeId} />
 
@@ -433,15 +466,31 @@
                     <Move />{active ? 'Drawing in image' : 'Draw in image'}
                   </Button>
                 {/if}
-                {#if mode === 'const'}
+                {#if mode === 'const' || (trying && mode === 'default' && canEdit && shownConst(row.id) !== null)}
+                  {@const now = shownConst(row.id)}
                   <ValueField
-                    value={constValue(row.id)}
+                    value={now}
                     range={row.range}
                     type={row.type}
                     types={model.types}
                     label={row.name}
-                    onchange={(value) => setBinding(row.id, { const: value })}
+                    onchange={(value) => changeConst(row.id, value)}
                   />
+                  {#if trying && typeof now === 'number'}
+                    {@const whole = typeIdText(row.type) === 'core.int'}
+                    {@const [least, most] = extent(constValue(row.id) ?? defaultOf(row.id), row.range)}
+                    <input
+                      type="range"
+                      class="mt-1 w-full accent-primary"
+                      min={least}
+                      max={most}
+                      step={whole ? 1 : (most - least) / 200}
+                      value={now}
+                      aria-label="Try {row.name}"
+                      data-testid="try-{row.id}"
+                      oninput={(event) => model.trying.set(row.id, event.currentTarget.valueAsNumber)}
+                    />
+                  {/if}
                   {#if handlesFor(row.type)}
                     {@const active = editingInImage(row.id)}
                     <Button

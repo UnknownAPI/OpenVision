@@ -18,6 +18,7 @@ ov-eval.workspace = true
 ov-expr.workspace = true
 ov-metrics.workspace = true
 ov-session.workspace = true
+ov-tasks.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ts-rs = { workspace = true, optional = true }

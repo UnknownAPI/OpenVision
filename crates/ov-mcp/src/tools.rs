@@ -746,6 +746,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
     tools.extend(crate::data::tools());
     tools.extend(crate::train::tools());
     tools.extend(crate::optimize::tools());
+    tools.extend(crate::workbench::tools());
     for tool in registry.agent_tools() {
         tools.push(ToolSpec {
             name: agent_tool_name(&tool.id),

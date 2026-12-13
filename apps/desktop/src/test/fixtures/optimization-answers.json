@@ -1,0 +1,4072 @@
+{
+  "adjustable": [
+    {
+      "at": {
+        "input": "level",
+        "is": "input"
+      },
+      "description": "",
+      "name": "level",
+      "ty": "core.int",
+      "value": 30
+    },
+    {
+      "at": {
+        "input": "intensity",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "A single-channel image of the same size and frame for intensity statistics.",
+      "name": "blobs: Intensity",
+      "ty": "core.optional<core.image>",
+      "value": null
+    },
+    {
+      "at": {
+        "input": "connectivity",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "choices": [
+        "eight",
+        "four"
+      ],
+      "description": "",
+      "name": "blobs: Connectivity",
+      "ty": "std.segment.connectivity",
+      "value": "eight"
+    },
+    {
+      "at": {
+        "input": "min_area",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Smallest Area kept (frame units²).",
+      "name": "blobs: Min Area",
+      "ty": "core.float",
+      "value": 0.0
+    },
+    {
+      "at": {
+        "input": "max_area",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Largest Area kept.",
+      "name": "blobs: Max Area",
+      "ty": "core.float",
+      "value": 1.79769e+308
+    },
+    {
+      "at": {
+        "input": "min_circularity",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Smallest circularity kept.",
+      "name": "blobs: Min Circularity",
+      "ty": "core.float",
+      "value": 0.0
+    },
+    {
+      "at": {
+        "input": "max_circularity",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Largest circularity kept.",
+      "name": "blobs: Max Circularity",
+      "ty": "core.float",
+      "value": 1.0
+    },
+    {
+      "at": {
+        "input": "min_aspect",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Smallest aspect ratio kept.",
+      "name": "blobs: Min Aspect Ratio",
+      "ty": "core.float",
+      "value": 1.0
+    },
+    {
+      "at": {
+        "input": "max_aspect",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Largest aspect ratio kept.",
+      "name": "blobs: Max Aspect Ratio",
+      "ty": "core.float",
+      "value": 1.79769e+308
+    },
+    {
+      "at": {
+        "input": "min_orientation",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Smallest orientation kept, degrees.",
+      "name": "blobs: Min Orientation (°)",
+      "ty": "core.float",
+      "value": -90.0
+    },
+    {
+      "at": {
+        "input": "max_orientation",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Largest orientation kept, degrees.",
+      "name": "blobs: Max Orientation (°)",
+      "ty": "core.float",
+      "value": 90.0
+    },
+    {
+      "at": {
+        "input": "min_mean",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Smallest mean intensity kept (needs Intensity).",
+      "name": "blobs: Min Mean Intensity",
+      "ty": "core.float",
+      "value": -1.79769e+308
+    },
+    {
+      "at": {
+        "input": "max_mean",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Largest mean intensity kept (needs Intensity).",
+      "name": "blobs: Max Mean Intensity",
+      "ty": "core.float",
+      "value": 1.79769e+308
+    },
+    {
+      "at": {
+        "input": "exclude_border",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Reject regions touching the image edge (possibly cut off).",
+      "name": "blobs: Exclude Border",
+      "ty": "core.bool",
+      "value": false
+    },
+    {
+      "at": {
+        "input": "order",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "choices": [
+        "label",
+        "area_descending",
+        "area_ascending",
+        "left_to_right",
+        "top_to_bottom"
+      ],
+      "description": "",
+      "name": "blobs: Order",
+      "ty": "std.segment.blob_order",
+      "value": "label"
+    },
+    {
+      "at": {
+        "input": "max_count",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "Keep at most this many (after ordering); 0 keeps all.",
+      "minimum": 0.0,
+      "name": "blobs: Max Count",
+      "ty": "core.int",
+      "value": 0
+    },
+    {
+      "at": {
+        "input": "keep_rejected",
+        "is": "constant",
+        "node": "blobs"
+      },
+      "description": "List rejected regions too (diagnostics; off in production).",
+      "name": "blobs: Keep Rejected",
+      "ty": "core.bool",
+      "value": false
+    },
+    {
+      "at": {
+        "input": "connectivity",
+        "is": "constant",
+        "node": "label"
+      },
+      "choices": [
+        "eight",
+        "four"
+      ],
+      "description": "",
+      "name": "label: Connectivity",
+      "ty": "std.segment.connectivity",
+      "value": "eight"
+    },
+    {
+      "at": {
+        "input": "mode",
+        "is": "constant",
+        "node": "mask"
+      },
+      "choices": [
+        "binary",
+        "binary_inverse",
+        "truncate",
+        "to_zero"
+      ],
+      "description": "How pixels on either side of the level are mapped.",
+      "name": "mask: Mode",
+      "ty": "std.image.threshold_mode",
+      "value": "binary"
+    }
+  ],
+  "analyze": {
+    "associations": [
+      {
+        "correlation": -0.575224,
+        "metric": "acceptance.false_rejection",
+        "parameter": "level",
+        "trials": 16
+      }
+    ],
+    "best": [
+      {
+        "alike": [
+          7,
+          9,
+          10,
+          11
+        ],
+        "metric": "acceptance.false_rejection",
+        "trial": 6,
+        "value": 0.0
+      }
+    ],
+    "findings": [
+      {
+        "code": "chosen-by-the-same-samples",
+        "level": "info",
+        "message": "16 trials were judged by the same 20 independent samples. The best of many is partly the luckiest: its numbers here are better than what to expect, and it need not be the best one in production."
+      },
+      {
+        "code": "few-samples",
+        "level": "warning",
+        "message": "20 independent samples are few: one part more or less changes a rate by 5.0 %."
+      },
+      {
+        "code": "not-told-apart",
+        "level": "info",
+        "message": "By `acceptance.false_rejection` trial 6 is the best, but the intervals of 4 other usable trials contain its value: these samples do not tell them apart."
+      },
+      {
+        "code": "better-than-before",
+        "level": "info",
+        "message": "By `acceptance.false_rejection` trial 6 is better than the settings there are, and the interval of the paired difference does not contain zero. It was chosen by these samples, so the difference is likely smaller."
+      }
+    ],
+    "front": [
+      {
+        "baseline": false,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "settings": {
+          "level": 79
+        },
+        "trial": 6
+      },
+      {
+        "baseline": false,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "settings": {
+          "level": 91
+        },
+        "trial": 7
+      },
+      {
+        "baseline": false,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "settings": {
+          "level": 89
+        },
+        "trial": 9
+      },
+      {
+        "baseline": false,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "settings": {
+          "level": 101
+        },
+        "trial": 10
+      },
+      {
+        "baseline": false,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "settings": {
+          "level": 82
+        },
+        "trial": 11
+      }
+    ],
+    "independent": 20,
+    "trials": {
+      "completed": 16
+    },
+    "usable": 7
+  },
+  "compare_trials": {
+    "changed": 0,
+    "common": 20,
+    "differs": [
+      "input:level: 30 and {\"from\":\"value\",\"value\":79}"
+    ],
+    "first": "o0001-0001",
+    "first_name": "trial",
+    "independent": 20,
+    "metrics": [
+      {
+        "better": "lower",
+        "difference": {
+          "value": 0.0
+        },
+        "first": {
+          "value": 0.0
+        },
+        "id": "execution.invalid",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.0
+        },
+        "name": "Runs without a valid result",
+        "second": {
+          "value": 0.0
+        },
+        "verdict": "not_shown"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.5
+        },
+        "first": {
+          "value": 0.5
+        },
+        "id": "labels.accuracy",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.3,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.7
+        },
+        "name": "Right labels, of all labelled samples: not decided counts as not right",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.5
+        },
+        "first": {
+          "value": 0.5
+        },
+        "id": "labels.accuracy_decided",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.3,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.7
+        },
+        "name": "Right labels, of those the inspection decided",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.5
+        },
+        "first": {
+          "value": 0.5
+        },
+        "id": "labels.balanced_accuracy",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.5,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.5
+        },
+        "name": "Mean over the classes of the share recognised, of all labelled samples: not decided counts as not recognised",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.5
+        },
+        "first": {
+          "value": 0.5
+        },
+        "id": "labels.balanced_accuracy_decided",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.5,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.5
+        },
+        "name": "Mean over the classes of the share recognised, of those the inspection decided",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.0
+        },
+        "first": {
+          "value": 1.0
+        },
+        "id": "labels.recall.bad",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.0
+        },
+        "name": "Recognised as `bad`, of all that are",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "not_shown"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.5
+        },
+        "first": {
+          "value": 0.5
+        },
+        "id": "labels.precision.bad",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.3,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.7
+        },
+        "name": "Really `bad`, of all called so",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.333333
+        },
+        "first": {
+          "value": 0.666667
+        },
+        "id": "labels.f1.bad",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.176471,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.538462
+        },
+        "name": "F1 of `bad`",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 1.0
+        },
+        "first": {
+          "value": 0.0
+        },
+        "id": "labels.recall.good",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 1.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 1.0
+        },
+        "name": "Recognised as `good`, of all that are",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "undefined": "no-predictions"
+        },
+        "first": {
+          "undefined": "no-predictions"
+        },
+        "id": "labels.precision.good",
+        "name": "Really `good`, of all called so",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "undefined"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 1.0
+        },
+        "first": {
+          "value": 0.0
+        },
+        "id": "labels.f1.good",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 1.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 1.0
+        },
+        "name": "F1 of `good`",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.5
+        },
+        "first": {
+          "value": 0.5
+        },
+        "id": "acceptance.agreement",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.3,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.7
+        },
+        "name": "Parts treated as they should be",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "lower",
+        "difference": {
+          "value": 0.0
+        },
+        "first": {
+          "value": 0.0
+        },
+        "id": "acceptance.false_acceptance",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.0
+        },
+        "name": "Defective parts accepted, of all defective, decided or not",
+        "second": {
+          "value": 0.0
+        },
+        "verdict": "not_shown"
+      },
+      {
+        "better": "higher",
+        "difference": {
+          "value": 0.0
+        },
+        "first": {
+          "value": 1.0
+        },
+        "id": "acceptance.defect_recall",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.0
+        },
+        "name": "Defective parts rejected or reworked, of all defective",
+        "second": {
+          "value": 1.0
+        },
+        "verdict": "not_shown"
+      },
+      {
+        "better": "lower",
+        "difference": {
+          "value": -1.0
+        },
+        "first": {
+          "value": 1.0
+        },
+        "id": "acceptance.false_rejection",
+        "interval": {
+          "confidence": 0.95,
+          "lower": -1.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": -1.0
+        },
+        "name": "Good parts rejected or reworked, of all good, decided or not",
+        "second": {
+          "value": 0.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "lower",
+        "difference": {
+          "value": 0.0
+        },
+        "first": {
+          "value": 0.0
+        },
+        "id": "acceptance.false_acceptance_decided",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.0
+        },
+        "name": "Defective parts accepted, of the defective ones that were decided",
+        "second": {
+          "value": 0.0
+        },
+        "verdict": "not_shown"
+      },
+      {
+        "better": "lower",
+        "difference": {
+          "value": -1.0
+        },
+        "first": {
+          "value": 1.0
+        },
+        "id": "acceptance.false_rejection_decided",
+        "interval": {
+          "confidence": 0.95,
+          "lower": -1.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": -1.0
+        },
+        "name": "Good parts rejected or reworked, of the good ones that were decided",
+        "second": {
+          "value": 0.0
+        },
+        "verdict": "better"
+      },
+      {
+        "better": "neither",
+        "difference": {
+          "value": 0.0
+        },
+        "first": {
+          "value": 0.0
+        },
+        "id": "acceptance.review",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.0
+        },
+        "name": "Parts sent to a person",
+        "second": {
+          "value": 0.0
+        },
+        "verdict": "not_shown"
+      },
+      {
+        "better": "neither",
+        "difference": {
+          "value": 0.0
+        },
+        "first": {
+          "value": 0.0
+        },
+        "id": "acceptance.undecided",
+        "interval": {
+          "confidence": 0.95,
+          "lower": 0.0,
+          "method": "paired_cluster_bootstrap",
+          "units": 20,
+          "upper": 0.0
+        },
+        "name": "Parts without a decision (review, no answer, failed run)",
+        "second": {
+          "value": 0.0
+        },
+        "verdict": "not_shown"
+      }
+    ],
+    "only_first": 0,
+    "only_second": 0,
+    "outcomes": {
+      "both_right": 10,
+      "both_wrong": 0,
+      "gained": [
+        "s000001",
+        "s000003",
+        "s000005",
+        "s000007",
+        "s000009",
+        "s000011",
+        "s000013",
+        "s000015",
+        "s000017",
+        "s000019"
+      ],
+      "lost": [],
+      "of": "label",
+      "test": {
+        "mid_p_value": {
+          "value": 0.000976563
+        },
+        "only_first": 0,
+        "only_second": 10,
+        "p_value": {
+          "value": 0.00195313
+        }
+      }
+    },
+    "second": "o0001-0006",
+    "second_name": "trial",
+    "warnings": []
+  },
+  "create": {
+    "done": 0,
+    "of": 16,
+    "record": {
+      "baseline": true,
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "dataset": {
+        "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "kind": "dataset",
+        "name": "Plates",
+        "version": "ds-00/v0001"
+      },
+      "definition": {
+        "budget": {
+          "cache_mb": 1024,
+          "concurrent": 1,
+          "trials": 16
+        },
+        "evaluation": {
+          "name": "trial",
+          "options": {
+            "areas": {
+              "merged": false,
+              "minimum_coverage": 0.5
+            },
+            "confidence": {
+              "level": 0.95,
+              "resamples": 1000,
+              "seed": 1
+            },
+            "landmarks": {
+              "include_occluded": true,
+              "relative": true,
+              "threshold": 0.05
+            },
+            "objects": {
+              "any_class": false,
+              "method": "coco_101_point",
+              "minimum_overlap": 0.5,
+              "minimum_score": 0.0,
+              "most_per_class": 100,
+              "overlaps": [
+                0.5,
+                0.55,
+                0.6,
+                0.65,
+                0.7,
+                0.75,
+                0.8,
+                0.85,
+                0.9,
+                0.95
+              ]
+            }
+          },
+          "predictions": {
+            "from": "workflow",
+            "outputs": [
+              {
+                "becomes": {
+                  "as": "annotations",
+                  "classes": {
+                    "0": "good",
+                    "1": "bad"
+                  },
+                  "pixels": "mask"
+                },
+                "output": "count"
+              }
+            ],
+            "path": "../finder.ovwf.json",
+            "read": {},
+            "setup": {
+              "inputs": {},
+              "variables": {}
+            }
+          },
+          "query": {
+            "condition": {
+              "is": "partition",
+              "partition": "val"
+            }
+          },
+          "version": "v0001"
+        },
+        "invalid_share": 0.0,
+        "name": "Dust is no scratch",
+        "objectives": [
+          {
+            "aim": "better",
+            "metric": "acceptance.false_rejection",
+            "over": {
+              "is": "first"
+            }
+          }
+        ],
+        "parameters": [
+          {
+            "at": {
+              "input": "level",
+              "is": "input"
+            },
+            "id": "level",
+            "values": {
+              "are": "integer",
+              "maximum": 220,
+              "minimum": 20
+            }
+          }
+        ],
+        "requirements": [
+          {
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            }
+          }
+        ],
+        "search": {
+          "parameters": {
+            "initial": 0
+          },
+          "seed": 1,
+          "strategy": "openvision.search.bayesian"
+        }
+      },
+      "environment": {
+        "architecture": "",
+        "logical_processors": 8,
+        "os": "a computer",
+        "processor": "a computer",
+        "software": {
+          "OpenVision": "0"
+        }
+      },
+      "format": "openvision.optimization",
+      "format_version": 1,
+      "id": "o0001",
+      "partitions": {
+        "val": 20
+      },
+      "resources": [
+        {
+          "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "kind": "workflow",
+          "name": "Finder",
+          "path": "C:/sets/plates/../finder.ovwf.json"
+        }
+      ],
+      "samples": 20,
+      "strategy": {
+        "description": "A Gaussian process (Matérn 5/2, lengths by marginal likelihood) with expected improvement, weighted by the probability that the requirements are met. Several objectives are weighted anew for every proposal (ParEGO).",
+        "id": "openvision.search.bayesian",
+        "limitations": [
+          "It is meant for up to about 20 parameters and some hundred trials.",
+          "Expected improvement is a guess of the model, not a confidence of the result."
+        ],
+        "name": "Bayesian",
+        "parameters": [
+          {
+            "default": 0,
+            "description": "0: twice the number of parameters and 3 more, a third of the budget at most.",
+            "id": "initial",
+            "kind": "integer",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "name": "Random trials first"
+          }
+        ],
+        "several_objectives": true,
+        "version": "1"
+      },
+      "warnings": []
+    },
+    "state": {
+      "extensions": [],
+      "finals": [],
+      "notes": [],
+      "seconds": 2,
+      "selections": []
+    },
+    "status": "draft"
+  },
+  "optimization": {
+    "done": 16,
+    "of": 16,
+    "record": {
+      "baseline": true,
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "dataset": {
+        "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "kind": "dataset",
+        "name": "Plates",
+        "version": "ds-00/v0001"
+      },
+      "definition": {
+        "budget": {
+          "cache_mb": 1024,
+          "concurrent": 1,
+          "trials": 16
+        },
+        "evaluation": {
+          "name": "trial",
+          "options": {
+            "areas": {
+              "merged": false,
+              "minimum_coverage": 0.5
+            },
+            "confidence": {
+              "level": 0.95,
+              "resamples": 1000,
+              "seed": 1
+            },
+            "landmarks": {
+              "include_occluded": true,
+              "relative": true,
+              "threshold": 0.05
+            },
+            "objects": {
+              "any_class": false,
+              "method": "coco_101_point",
+              "minimum_overlap": 0.5,
+              "minimum_score": 0.0,
+              "most_per_class": 100,
+              "overlaps": [
+                0.5,
+                0.55,
+                0.6,
+                0.65,
+                0.7,
+                0.75,
+                0.8,
+                0.85,
+                0.9,
+                0.95
+              ]
+            }
+          },
+          "predictions": {
+            "from": "workflow",
+            "outputs": [
+              {
+                "becomes": {
+                  "as": "annotations",
+                  "classes": {
+                    "0": "good",
+                    "1": "bad"
+                  },
+                  "pixels": "mask"
+                },
+                "output": "count"
+              }
+            ],
+            "path": "../finder.ovwf.json",
+            "read": {},
+            "setup": {
+              "inputs": {},
+              "variables": {}
+            }
+          },
+          "query": {
+            "condition": {
+              "is": "partition",
+              "partition": "val"
+            }
+          },
+          "version": "v0001"
+        },
+        "invalid_share": 0.0,
+        "name": "Dust is no scratch",
+        "objectives": [
+          {
+            "aim": "better",
+            "metric": "acceptance.false_rejection",
+            "over": {
+              "is": "first"
+            }
+          }
+        ],
+        "parameters": [
+          {
+            "at": {
+              "input": "level",
+              "is": "input"
+            },
+            "id": "level",
+            "values": {
+              "are": "integer",
+              "maximum": 220,
+              "minimum": 20
+            }
+          }
+        ],
+        "requirements": [
+          {
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            }
+          }
+        ],
+        "search": {
+          "parameters": {
+            "initial": 0
+          },
+          "seed": 1,
+          "strategy": "openvision.search.bayesian"
+        }
+      },
+      "environment": {
+        "architecture": "",
+        "logical_processors": 8,
+        "os": "a computer",
+        "processor": "a computer",
+        "software": {
+          "OpenVision": "0"
+        }
+      },
+      "format": "openvision.optimization",
+      "format_version": 1,
+      "id": "o0001",
+      "partitions": {
+        "val": 20
+      },
+      "resources": [
+        {
+          "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "kind": "workflow",
+          "name": "Finder",
+          "path": "C:/sets/plates/../finder.ovwf.json"
+        }
+      ],
+      "samples": 20,
+      "strategy": {
+        "description": "A Gaussian process (Matérn 5/2, lengths by marginal likelihood) with expected improvement, weighted by the probability that the requirements are met. Several objectives are weighted anew for every proposal (ParEGO).",
+        "id": "openvision.search.bayesian",
+        "limitations": [
+          "It is meant for up to about 20 parameters and some hundred trials.",
+          "Expected improvement is a guess of the model, not a confidence of the result."
+        ],
+        "name": "Bayesian",
+        "parameters": [
+          {
+            "default": 0,
+            "description": "0: twice the number of parameters and 3 more, a third of the budget at most.",
+            "id": "initial",
+            "kind": "integer",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "name": "Random trials first"
+          }
+        ],
+        "several_objectives": true,
+        "version": "1"
+      },
+      "warnings": []
+    },
+    "state": {
+      "ended": "2026-12-12T08:00:00Z",
+      "extensions": [],
+      "finals": [],
+      "notes": [],
+      "seconds": 2,
+      "selections": []
+    },
+    "status": "ended"
+  },
+  "optimizations": {
+    "broken": [],
+    "optimizations": [
+      {
+        "created": "2026-12-12T08:00:00Z",
+        "id": "o0001",
+        "name": "Dust is no scratch",
+        "status": "ended",
+        "strategy": "openvision.search.bayesian",
+        "trials": 16,
+        "usable": 7
+      }
+    ]
+  },
+  "run": {
+    "done": 16,
+    "of": 16,
+    "record": {
+      "baseline": true,
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "dataset": {
+        "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "kind": "dataset",
+        "name": "Plates",
+        "version": "ds-00/v0001"
+      },
+      "definition": {
+        "budget": {
+          "cache_mb": 1024,
+          "concurrent": 1,
+          "trials": 16
+        },
+        "evaluation": {
+          "name": "trial",
+          "options": {
+            "areas": {
+              "merged": false,
+              "minimum_coverage": 0.5
+            },
+            "confidence": {
+              "level": 0.95,
+              "resamples": 1000,
+              "seed": 1
+            },
+            "landmarks": {
+              "include_occluded": true,
+              "relative": true,
+              "threshold": 0.05
+            },
+            "objects": {
+              "any_class": false,
+              "method": "coco_101_point",
+              "minimum_overlap": 0.5,
+              "minimum_score": 0.0,
+              "most_per_class": 100,
+              "overlaps": [
+                0.5,
+                0.55,
+                0.6,
+                0.65,
+                0.7,
+                0.75,
+                0.8,
+                0.85,
+                0.9,
+                0.95
+              ]
+            }
+          },
+          "predictions": {
+            "from": "workflow",
+            "outputs": [
+              {
+                "becomes": {
+                  "as": "annotations",
+                  "classes": {
+                    "0": "good",
+                    "1": "bad"
+                  },
+                  "pixels": "mask"
+                },
+                "output": "count"
+              }
+            ],
+            "path": "../finder.ovwf.json",
+            "read": {},
+            "setup": {
+              "inputs": {},
+              "variables": {}
+            }
+          },
+          "query": {
+            "condition": {
+              "is": "partition",
+              "partition": "val"
+            }
+          },
+          "version": "v0001"
+        },
+        "invalid_share": 0.0,
+        "name": "Dust is no scratch",
+        "objectives": [
+          {
+            "aim": "better",
+            "metric": "acceptance.false_rejection",
+            "over": {
+              "is": "first"
+            }
+          }
+        ],
+        "parameters": [
+          {
+            "at": {
+              "input": "level",
+              "is": "input"
+            },
+            "id": "level",
+            "values": {
+              "are": "integer",
+              "maximum": 220,
+              "minimum": 20
+            }
+          }
+        ],
+        "requirements": [
+          {
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            }
+          }
+        ],
+        "search": {
+          "parameters": {
+            "initial": 0
+          },
+          "seed": 1,
+          "strategy": "openvision.search.bayesian"
+        }
+      },
+      "environment": {
+        "architecture": "",
+        "logical_processors": 8,
+        "os": "a computer",
+        "processor": "a computer",
+        "software": {
+          "OpenVision": "0"
+        }
+      },
+      "format": "openvision.optimization",
+      "format_version": 1,
+      "id": "o0001",
+      "partitions": {
+        "val": 20
+      },
+      "resources": [
+        {
+          "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "kind": "workflow",
+          "name": "Finder",
+          "path": "C:/sets/plates/../finder.ovwf.json"
+        }
+      ],
+      "samples": 20,
+      "strategy": {
+        "description": "A Gaussian process (Matérn 5/2, lengths by marginal likelihood) with expected improvement, weighted by the probability that the requirements are met. Several objectives are weighted anew for every proposal (ParEGO).",
+        "id": "openvision.search.bayesian",
+        "limitations": [
+          "It is meant for up to about 20 parameters and some hundred trials.",
+          "Expected improvement is a guess of the model, not a confidence of the result."
+        ],
+        "name": "Bayesian",
+        "parameters": [
+          {
+            "default": 0,
+            "description": "0: twice the number of parameters and 3 more, a third of the budget at most.",
+            "id": "initial",
+            "kind": "integer",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "name": "Random trials first"
+          }
+        ],
+        "several_objectives": true,
+        "version": "1"
+      },
+      "warnings": []
+    },
+    "state": {
+      "ended": "2026-12-12T08:00:00Z",
+      "extensions": [],
+      "finals": [],
+      "notes": [],
+      "seconds": 2,
+      "selections": []
+    },
+    "status": "ended"
+  },
+  "select": {
+    "patch": {
+      "description": "Trial 6 of optimization o0001 on dataset `ds-00`",
+      "expected_content_hash": "fnv1a64:1814994fcc7cfe77",
+      "format": "openvision.patch",
+      "format_version": 1,
+      "operations": [
+        {
+          "id": "level",
+          "input": {
+            "default": 79,
+            "type": "core.int"
+          },
+          "op": "set_workflow_input"
+        }
+      ],
+      "policy": "executable"
+    },
+    "selection": {
+      "at": "2026-12-12T08:00:00Z",
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "reason": "no dust",
+      "trial": 6,
+      "warnings": [
+        "It was chosen among 16 evaluated on the same 20 samples: its numbers there are better than what to expect of it. Evaluate it on samples the search did not see."
+      ]
+    },
+    "workflow": "../finder.ovwf.json"
+  },
+  "strategies": [
+    {
+      "description": "A Gaussian process (Matérn 5/2, lengths by marginal likelihood) with expected improvement, weighted by the probability that the requirements are met. Several objectives are weighted anew for every proposal (ParEGO).",
+      "id": "openvision.search.bayesian",
+      "limitations": [
+        "It is meant for up to about 20 parameters and some hundred trials.",
+        "Expected improvement is a guess of the model, not a confidence of the result."
+      ],
+      "name": "Bayesian",
+      "parameters": [
+        {
+          "default": 0,
+          "description": "0: twice the number of parameters and 3 more, a third of the budget at most.",
+          "id": "initial",
+          "kind": "integer",
+          "maximum": 1000.0,
+          "minimum": 0.0,
+          "name": "Random trials first"
+        }
+      ],
+      "several_objectives": true,
+      "version": "1"
+    },
+    {
+      "description": "NSGA-II: the best trials so far have children that mix and change their settings. Several objectives are compared by domination, so that it spreads along their trade-off.",
+      "id": "openvision.search.evolution",
+      "limitations": [
+        "It needs many trials: several times the population at least."
+      ],
+      "name": "Evolution",
+      "parameters": [
+        {
+          "default": 12,
+          "description": "How many of the best trials may have children; as many are drawn at random to begin with.",
+          "id": "population",
+          "kind": "integer",
+          "maximum": 500.0,
+          "minimum": 4.0,
+          "name": "Population"
+        },
+        {
+          "default": 0.1,
+          "description": "How far a setting changes, as a share of its range.",
+          "id": "mutation",
+          "kind": "number",
+          "maximum": 1.0,
+          "minimum": 0.001,
+          "name": "Mutation"
+        }
+      ],
+      "several_objectives": true,
+      "version": "1"
+    },
+    {
+      "description": "Every combination of evenly spread values, in an order that reaches all parts of the space early.",
+      "id": "openvision.search.grid",
+      "limitations": [
+        "The number of combinations multiplies with every parameter.",
+        "It learns nothing from what it finds."
+      ],
+      "name": "Grid",
+      "parameters": [
+        {
+          "default": 5,
+          "description": "Its ends are among them. Whole numbers and choices are tried completely.",
+          "id": "values",
+          "kind": "integer",
+          "maximum": 1000.0,
+          "minimum": 2.0,
+          "name": "Values per continuous range"
+        }
+      ],
+      "several_objectives": true,
+      "version": "1"
+    },
+    {
+      "description": "A pattern search: from the settings there are, one step along one parameter at a time, and smaller steps when no larger one helps.",
+      "id": "openvision.search.local",
+      "limitations": [
+        "It ends in the best place near where it begins, which need not be the best one.",
+        "Of several objectives a later one counts only where the earlier ones are equal."
+      ],
+      "name": "Local",
+      "parameters": [
+        {
+          "default": 0.25,
+          "description": "As a share of the range.",
+          "id": "step",
+          "kind": "number",
+          "maximum": 1.0,
+          "minimum": 0.001,
+          "name": "First step"
+        },
+        {
+          "default": 0.01,
+          "description": "The search ends when no step down to this one helps.",
+          "id": "precision",
+          "kind": "number",
+          "maximum": 1.0,
+          "minimum": 0.0001,
+          "name": "Last step"
+        }
+      ],
+      "several_objectives": false,
+      "version": "1"
+    },
+    {
+      "description": "Points drawn evenly from the space. What every cleverer search has to be compared with.",
+      "id": "openvision.search.random",
+      "limitations": [
+        "It learns nothing from what it finds."
+      ],
+      "name": "Random",
+      "parameters": [],
+      "several_objectives": true,
+      "version": "1"
+    }
+  ],
+  "trial": {
+    "summary": {
+      "gates": [
+        {
+          "found": {
+            "better": "lower",
+            "counts": [
+              0,
+              20
+            ],
+            "id": "execution.invalid",
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 20,
+              "upper": 0.161125
+            },
+            "name": "Runs without a valid result",
+            "notes": [
+              "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+              "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+              "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+            ],
+            "value": {
+              "value": 0.0
+            }
+          },
+          "gate": {
+            "basis": "estimate",
+            "fewest": 0,
+            "level": "unchanged",
+            "maximum": 0.0,
+            "metric": "execution.invalid"
+          },
+          "reason": "0 should be at most 0",
+          "verdict": "pass"
+        },
+        {
+          "found": {
+            "better": "lower",
+            "counts": [
+              0,
+              10
+            ],
+            "id": "acceptance.false_acceptance",
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "name": "Defective parts accepted, of all defective, decided or not",
+            "notes": [
+              "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+              "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+              "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+            ],
+            "value": {
+              "value": 0.0
+            }
+          },
+          "gate": {
+            "basis": "estimate",
+            "fewest": 0,
+            "maximum": 0.0,
+            "metric": "acceptance.false_acceptance"
+          },
+          "reason": "0 should be at most 0",
+          "verdict": "pass"
+        }
+      ],
+      "levels": [
+        {
+          "details": {
+            "acceptance": {
+              "accept": {
+                "accept": 10
+              },
+              "reject": {
+                "reject": 10
+              }
+            },
+            "classification": {
+              "abstained": 0,
+              "accuracy": {
+                "denominator": 20,
+                "metric": {
+                  "value": 1.0
+                },
+                "numerator": 20
+              },
+              "averages": {
+                "macro_average": {
+                  "f1": {
+                    "defined": 2,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "undefined": 0
+                  },
+                  "precision": {
+                    "defined": 2,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "undefined": 0
+                  },
+                  "recall": {
+                    "defined": 2,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "undefined": 0
+                  },
+                  "specificity": {
+                    "defined": 2,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "undefined": 0
+                  }
+                },
+                "micro": {
+                  "counts": {
+                    "false_negatives": 0,
+                    "false_positives": 0,
+                    "true_negatives": 20,
+                    "true_positives": 20
+                  },
+                  "f1": {
+                    "denominator": 40,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 40
+                  },
+                  "precision": {
+                    "denominator": 20,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 20
+                  },
+                  "recall": {
+                    "denominator": 20,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 20
+                  },
+                  "specificity": {
+                    "denominator": 20,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 20
+                  }
+                },
+                "weighted": {
+                  "f1": {
+                    "defined": 2,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "undefined": 0
+                  },
+                  "precision": {
+                    "defined": 2,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "undefined": 0
+                  },
+                  "recall": {
+                    "defined": 2,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "undefined": 0
+                  },
+                  "specificity": {
+                    "defined": 2,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "undefined": 0
+                  }
+                }
+              },
+              "balanced_accuracy": {
+                "defined": 2,
+                "metric": {
+                  "value": 1.0
+                },
+                "undefined": 0
+              },
+              "correct_of_labelled": {
+                "denominator": 20,
+                "metric": {
+                  "value": 1.0
+                },
+                "numerator": 20
+              },
+              "coverage": {
+                "denominator": 20,
+                "metric": {
+                  "value": 1.0
+                },
+                "numerator": 20
+              },
+              "invalid": 0,
+              "items": 20,
+              "per_class": {
+                "bad": {
+                  "counts": {
+                    "false_negatives": 0,
+                    "false_positives": 0,
+                    "true_negatives": 10,
+                    "true_positives": 10
+                  },
+                  "f1": {
+                    "denominator": 20,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 20
+                  },
+                  "precision": {
+                    "denominator": 10,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 10
+                  },
+                  "recall": {
+                    "denominator": 10,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 10
+                  },
+                  "specificity": {
+                    "denominator": 10,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 10
+                  }
+                },
+                "good": {
+                  "counts": {
+                    "false_negatives": 0,
+                    "false_positives": 0,
+                    "true_negatives": 10,
+                    "true_positives": 10
+                  },
+                  "f1": {
+                    "denominator": 20,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 20
+                  },
+                  "precision": {
+                    "denominator": 10,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 10
+                  },
+                  "recall": {
+                    "denominator": 10,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 10
+                  },
+                  "specificity": {
+                    "denominator": 10,
+                    "metric": {
+                      "value": 1.0
+                    },
+                    "numerator": 10
+                  }
+                }
+              },
+              "unlabelled": 0
+            },
+            "confusion": {
+              "abstained": {},
+              "classes": [
+                "bad",
+                "good"
+              ],
+              "counts": {
+                "bad": {
+                  "bad": 10
+                },
+                "good": {
+                  "good": 10
+                }
+              },
+              "invalid": {},
+              "unlabelled": 0
+            }
+          },
+          "independent": 20,
+          "metrics": [
+            {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                20,
+                20
+              ],
+              "id": "labels.accuracy",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.838875,
+                "method": "wilson",
+                "units": 20,
+                "upper": 1.0
+              },
+              "name": "Right labels, of all labelled samples: not decided counts as not right",
+              "notes": [
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                20,
+                20
+              ],
+              "id": "labels.accuracy_decided",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.838875,
+                "method": "wilson",
+                "units": 20,
+                "upper": 1.0
+              },
+              "name": "Right labels, of those the inspection decided",
+              "notes": [
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "id": "labels.balanced_accuracy",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 1.0,
+                "method": "cluster_bootstrap",
+                "units": 20,
+                "upper": 1.0
+              },
+              "name": "Mean over the classes of the share recognised, of all labelled samples: not decided counts as not recognised",
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "id": "labels.balanced_accuracy_decided",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 1.0,
+                "method": "cluster_bootstrap",
+                "units": 20,
+                "upper": 1.0
+              },
+              "name": "Mean over the classes of the share recognised, of those the inspection decided",
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "labels.recall.bad",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Recognised as `bad`, of all that are",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "labels.precision.bad",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Really `bad`, of all called so",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                20,
+                20
+              ],
+              "id": "labels.f1.bad",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.691503,
+                "method": "clopper_pearson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "F1 of `bad`",
+              "notes": [
+                "Only 10 independent groups: the interval is rough."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "labels.recall.good",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Recognised as `good`, of all that are",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "labels.precision.good",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Really `good`, of all called so",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                20,
+                20
+              ],
+              "id": "labels.f1.good",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.691503,
+                "method": "clopper_pearson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "F1 of `good`",
+              "notes": [
+                "Only 10 independent groups: the interval is rough."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                20,
+                20
+              ],
+              "id": "acceptance.agreement",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.838875,
+                "method": "wilson",
+                "units": 20,
+                "upper": 1.0
+              },
+              "name": "Parts treated as they should be",
+              "notes": [
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            {
+              "better": "higher",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "acceptance.defect_recall",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Defective parts rejected or reworked, of all defective",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_rejection",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Good parts rejected or reworked, of all good, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance_decided",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of the defective ones that were decided",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_rejection_decided",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Good parts rejected or reworked, of the good ones that were decided",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            {
+              "better": "neither",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "acceptance.review",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Parts sent to a person",
+              "notes": [
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            {
+              "better": "neither",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "acceptance.undecided",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Parts without a decision (review, no answer, failed run)",
+              "notes": [
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            }
+          ],
+          "name": "unchanged",
+          "problems": {},
+          "samples": 20,
+          "states": {
+            "valid": 20
+          }
+        }
+      ]
+    },
+    "trial": {
+      "baseline": false,
+      "created": "2026-12-12T08:00:00Z",
+      "ended": "2026-12-12T08:00:00Z",
+      "number": 6,
+      "objectives": [
+        {
+          "interval": {
+            "confidence": 0.95,
+            "lower": 0.0,
+            "method": "wilson",
+            "units": 10,
+            "upper": 0.277533
+          },
+          "loss": 0.0,
+          "metric": "acceptance.false_rejection",
+          "value": 0.0
+        }
+      ],
+      "point": [
+        {
+          "step": 59
+        }
+      ],
+      "requirements": [
+        {
+          "found": {
+            "better": "lower",
+            "counts": [
+              0,
+              20
+            ],
+            "id": "execution.invalid",
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 20,
+              "upper": 0.161125
+            },
+            "name": "Runs without a valid result",
+            "notes": [
+              "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+              "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+              "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+            ],
+            "value": {
+              "value": 0.0
+            }
+          },
+          "gate": {
+            "basis": "estimate",
+            "fewest": 0,
+            "level": "unchanged",
+            "maximum": 0.0,
+            "metric": "execution.invalid"
+          },
+          "reason": "0 should be at most 0",
+          "verdict": "pass"
+        },
+        {
+          "found": {
+            "better": "lower",
+            "counts": [
+              0,
+              10
+            ],
+            "id": "acceptance.false_acceptance",
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "name": "Defective parts accepted, of all defective, decided or not",
+            "notes": [
+              "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+              "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+              "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+            ],
+            "value": {
+              "value": 0.0
+            }
+          },
+          "gate": {
+            "basis": "estimate",
+            "fewest": 0,
+            "maximum": 0.0,
+            "metric": "acceptance.false_acceptance"
+          },
+          "reason": "0 should be at most 0",
+          "verdict": "pass"
+        }
+      ],
+      "seconds": 2,
+      "seed": 7808844911552345,
+      "settings": {
+        "level": 79
+      },
+      "status": "completed",
+      "violation": 0.0
+    }
+  },
+  "trials": {
+    "total": 16,
+    "trials": [
+      {
+        "baseline": true,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 1,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.722467,
+              "method": "wilson",
+              "units": 10,
+              "upper": 1.0
+            },
+            "loss": 1.0,
+            "metric": "acceptance.false_rejection",
+            "value": 1.0
+          }
+        ],
+        "point": [
+          {
+            "step": 10
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          }
+        ],
+        "seconds": 2,
+        "seed": 0,
+        "settings": {
+          "level": 30
+        },
+        "status": "completed",
+        "violation": 0.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 2,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 95
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                4,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.16818,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.687326
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 4 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.4
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0.4 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 4585477241558383,
+        "settings": {
+          "level": 115
+        },
+        "status": "completed",
+        "violation": 0.400001
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 3,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 197
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "1 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 783068471830841,
+        "settings": {
+          "level": 217
+        },
+        "status": "completed",
+        "violation": 1.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 4,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 136
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "1 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 2447232724571912,
+        "settings": {
+          "level": 156
+        },
+        "status": "completed",
+        "violation": 1.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 5,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.236593,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.763407
+            },
+            "loss": 0.5,
+            "metric": "acceptance.false_rejection",
+            "value": 0.5
+          }
+        ],
+        "point": [
+          {
+            "step": 36
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          }
+        ],
+        "seconds": 2,
+        "seed": 4132486631600896,
+        "settings": {
+          "level": 56
+        },
+        "status": "completed",
+        "violation": 0.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 6,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 59
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          }
+        ],
+        "seconds": 2,
+        "seed": 7808844911552345,
+        "settings": {
+          "level": 79
+        },
+        "status": "completed",
+        "violation": 0.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 7,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 71
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          }
+        ],
+        "seconds": 2,
+        "seed": 3436827398996787,
+        "settings": {
+          "level": 91
+        },
+        "status": "completed",
+        "violation": 0.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 8,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 167
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "1 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 3787064450610006,
+        "settings": {
+          "level": 187
+        },
+        "status": "completed",
+        "violation": 1.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 9,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 69
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          }
+        ],
+        "seconds": 2,
+        "seed": 1464438718731883,
+        "settings": {
+          "level": 89
+        },
+        "status": "completed",
+        "violation": 0.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 10,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 81
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          }
+        ],
+        "seconds": 2,
+        "seed": 1993521058265530,
+        "settings": {
+          "level": 101
+        },
+        "status": "completed",
+        "violation": 0.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 11,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 62
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.277533
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "None in 10 independent cases does not mean never: with 95 % confidence the rate is below 25.89 %.",
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          }
+        ],
+        "seconds": 2,
+        "seed": 1759876691979655,
+        "settings": {
+          "level": 82
+        },
+        "status": "completed",
+        "violation": 0.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 12,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 87
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                2,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0566822,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.509838
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 2 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.2
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0.2 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 2297066476697892,
+        "settings": {
+          "level": 107
+        },
+        "status": "completed",
+        "violation": 0.200001
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 13,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 116
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                9,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.59585,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.982124
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 1 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.9
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0.9 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 2453334537065374,
+        "settings": {
+          "level": 136
+        },
+        "status": "completed",
+        "violation": 0.900001
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 14,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 182
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "1 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 1094712025227462,
+        "settings": {
+          "level": 202
+        },
+        "status": "completed",
+        "violation": 1.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 15,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 151
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                10,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.722467,
+                "method": "wilson",
+                "units": 10,
+                "upper": 1.0
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 1.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "1 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 8197262191791297,
+        "settings": {
+          "level": 171
+        },
+        "status": "completed",
+        "violation": 1.0
+      },
+      {
+        "baseline": false,
+        "created": "2026-12-12T08:00:00Z",
+        "ended": "2026-12-12T08:00:00Z",
+        "number": 16,
+        "objectives": [
+          {
+            "interval": {
+              "confidence": 0.95,
+              "lower": 0.0,
+              "method": "wilson",
+              "units": 10,
+              "upper": 0.277533
+            },
+            "loss": 0.0,
+            "metric": "acceptance.false_rejection",
+            "value": 0.0
+          }
+        ],
+        "point": [
+          {
+            "step": 105
+          }
+        ],
+        "requirements": [
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                0,
+                20
+              ],
+              "id": "execution.invalid",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.0,
+                "method": "wilson",
+                "units": 20,
+                "upper": 0.161125
+              },
+              "name": "Runs without a valid result",
+              "notes": [
+                "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.0
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "level": "unchanged",
+              "maximum": 0.0,
+              "metric": "execution.invalid"
+            },
+            "reason": "0 should be at most 0",
+            "verdict": "pass"
+          },
+          {
+            "found": {
+              "better": "lower",
+              "counts": [
+                6,
+                10
+              ],
+              "id": "acceptance.false_acceptance",
+              "interval": {
+                "confidence": 0.95,
+                "lower": 0.312674,
+                "method": "wilson",
+                "units": 10,
+                "upper": 0.83182
+              },
+              "name": "Defective parts accepted, of all defective, decided or not",
+              "notes": [
+                "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                "The rarer outcome occurred 4 times, fewer than 5: read the interval, not the proportion alone."
+              ],
+              "value": {
+                "value": 0.6
+              }
+            },
+            "gate": {
+              "basis": "estimate",
+              "fewest": 0,
+              "maximum": 0.0,
+              "metric": "acceptance.false_acceptance"
+            },
+            "reason": "0.6 should be at most 0",
+            "verdict": "fail"
+          }
+        ],
+        "seconds": 2,
+        "seed": 3777260883202245,
+        "settings": {
+          "level": 125
+        },
+        "status": "completed",
+        "violation": 0.600001
+      }
+    ]
+  }
+}

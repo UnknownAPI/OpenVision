@@ -478,7 +478,7 @@ pub(super) fn given(argument: &str) -> Result<Value, Failure> {
 }
 
 /// `ID=VALUE` pairs; a value that is no JSON is text.
-fn settings(all: &[String]) -> Result<Value, Failure> {
+pub(super) fn settings(all: &[String]) -> Result<Value, Failure> {
     let mut out = Map::new();
     for one in all {
         let (id, value) = split_assignment(one)?;

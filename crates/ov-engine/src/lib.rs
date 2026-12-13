@@ -51,7 +51,7 @@ pub use ov_expr::{
     language as expression_language,
 };
 pub use plan::{PlanBody, PlanDescription, PlanStep, PlanWait, Waits};
-pub use profile::{MemoryProfile, Profile, ProfileObserver, chrome_trace};
+pub use profile::{MemoryProfile, NodeProfile, Profile, ProfileObserver, chrome_trace};
 pub use projection::{
     Counts, GraphInspection, INSPECTION_SCHEMA, INSPECTION_SCHEMA_VERSION, InputInspection,
     Inspection, NodeInspection, Sizes, SubgraphInspection, compact, content_hash, inspect,
@@ -64,8 +64,9 @@ pub use recording::{
     Recording, RecordingPolicy, ValueDifference,
 };
 pub use resource_files::{
-    Overwrite, ResourceInfo, create_resource, create_starter, export_resource, format_by_id,
-    format_for_path, import_resource, inspect_resource, preview_resource, starter_workflow,
+    Overwrite, ResourceComparison, ResourceInfo, compare_resources, create_resource,
+    create_starter, export_resource, format_by_id, format_for_path, import_resource,
+    inspect_resource, preview_resource, starter_workflow,
 };
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,

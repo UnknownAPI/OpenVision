@@ -7,6 +7,7 @@
 
 mod data;
 mod studio;
+mod workbench;
 
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -17,12 +18,12 @@ use ov_core::{
 };
 use ov_session::{
     BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
-    DatasetView, DebugCommand, DebugControl, DiskStatus, DocumentState, EditCommand, ErrorView,
-    ExpressionCheck, ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation,
+    DatasetView, DebugCommand, DebugControl, DebugSettings, DiskStatus, DocumentState, EditCommand,
+    ErrorView, ExpressionCheck, ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation,
     ImageRequest, LayoutUpdate, MeasureShape, Measurement, OpenDataset, OutputRef, PauseView,
     PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position, Profile,
-    RunProgressView, RunView, SampleId, Session, SessionError, encode_preview, encode_region,
-    parse_image_request,
+    RunProgressView, RunView, SampleId, Session, SessionError, WatchView, encode_preview,
+    encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State};
@@ -599,27 +600,31 @@ fn update_layout(state: State<'_, AppState>, update: LayoutUpdate) -> DocumentSt
 
 /// Runs the workflow with the engine. The session is locked only to prepare
 /// the run and to store its result, not while nodes execute, so the UI can
-/// keep editing, and can cancel.
+/// keep editing, and can cancel. With `reuse` what did not change since an
+/// earlier run is not computed again; the report says so for each node.
 #[tauri::command(async)]
-fn run_workflow(state: State<'_, AppState>) -> CommandResult<RunView> {
-    let job = state.session().begin_run().map_err(view)?;
-    let outcome = job.execute();
+fn run_workflow(state: State<'_, AppState>, reuse: bool) -> CommandResult<RunView> {
+    let request = ov_session::RunRequest {
+        reuse,
+        ..Default::default()
+    };
+    let job = state.session().begin_run_with(&request).map_err(view)?;
+    let outcome = ov_core::threads::urgent(|| job.execute());
     state.session().finish_run(outcome).map_err(view)
 }
 
 /// Runs the workflow under the debugger (`docs/debugging.md`): the one
-/// real run, paused at `breakpoints` (and before its first node with
-/// `pause_at_start`). Returns when the run ends; meanwhile `debug_state`
-/// shows where it waits, `debug_command` moves it on and `cancel_run`
-/// stops it.
+/// real run, paused where `settings` say. Returns when the run ends;
+/// meanwhile `debug_state` shows where it waits, `debug_command` moves it
+/// on and `cancel_run` stops it.
 #[tauri::command(async)]
 fn debug_workflow(
     state: State<'_, AppState>,
-    breakpoints: Vec<Breakpoint>,
-    pause_at_start: bool,
+    data: State<'_, data::DataState>,
+    settings: DebugSettings,
     run_to: Option<Breakpoint>,
 ) -> CommandResult<RunView> {
-    let control = DebugControl::new(breakpoints, pause_at_start);
+    let control = DebugControl::with(settings, data.registry()).map_err(no_expression)?;
     if let Some(target) = run_to {
         control.run_to(target);
     }
@@ -689,11 +694,33 @@ fn debug_run_to(state: State<'_, AppState>, target: Breakpoint) -> bool {
     }
 }
 
-/// Replaces the breakpoints of the debug run in progress, if any.
+/// Replaces what the debug run in progress, if any, stops at and shows. A
+/// run that waits shows the new watches at once.
 #[tauri::command(async)]
-fn set_breakpoints(state: State<'_, AppState>, breakpoints: Vec<Breakpoint>) {
-    if let Some(run) = state.debug().as_ref() {
-        run.control.set_breakpoints(breakpoints);
+fn debug_settings(state: State<'_, AppState>, settings: DebugSettings) -> CommandResult<()> {
+    settings.check().map_err(no_expression)?;
+    let mut debug = state.debug();
+    if let Some(run) = debug.as_mut() {
+        run.control.set_breakpoints(settings.breakpoints);
+        run.control.set_events(settings.events);
+        (run.control.set_watches(settings.watches)).map_err(no_expression)?;
+        run.shown = None;
+    }
+    Ok(())
+}
+
+/// Computes an expression where the debug run waits; `None` when it does not.
+#[tauri::command(async)]
+fn debug_evaluate(state: State<'_, AppState>, text: String) -> Option<WatchView> {
+    let control = state.debug().as_ref().map(|run| run.control.clone())?;
+    control.evaluate(&text).map(WatchView::from)
+}
+
+fn no_expression(message: String) -> ErrorView {
+    ErrorView {
+        kind: "debug".to_owned(),
+        message,
+        diagnostics: Vec::new(),
     }
 }
 
@@ -984,6 +1011,8 @@ fn context() -> tauri::Context<tauri::Wry> {
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+    // Work in the background leaves a thread to what a person waits for.
+    ov_core::threads::set_reserved(1);
     // Looking for training workers reads their manifests and starts none.
     let installed = ov_train::service::Installed::find();
     let registry = Arc::new(build_registry(&installed)?);
@@ -1082,7 +1111,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             debug_run_to,
             new_from_template,
             e2e_dialog_answer,
-            set_breakpoints,
+            debug_settings,
+            debug_evaluate,
+            workbench::preview,
+            workbench::cancel_preview,
+            workbench::apply_patch,
+            workbench::profile_workflow,
+            workbench::record_workflow,
+            workbench::workbench_ask,
             new_dataset,
             open_dataset,
             close_dataset,

@@ -2006,6 +2006,14 @@ impl Session {
 
     /// Everything a run needs, without marking a run as in progress: the
     /// executor of the compiled plan, the decoded inputs and the options.
+    /// The same for who runs it without the session: a benchmark, a profile.
+    pub fn prepared(
+        &self,
+        request: &RunRequest,
+    ) -> Result<(Executor, BTreeMap<InterfaceId, Value>, RunOptions), SessionError> {
+        self.prepare_run(request)
+    }
+
     pub(crate) fn prepare_run(
         &self,
         request: &RunRequest,

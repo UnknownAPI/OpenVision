@@ -8,6 +8,7 @@
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import DatasetPanel from './DatasetPanel.svelte';
   import DebugPanel from './DebugPanel.svelte';
+  import ProfileSummary from './ProfileSummary.svelte';
   import ResourcesPanel from './ResourcesPanel.svelte';
   import type { NodeId } from '$lib/bindings/NodeId';
   import type { NodeReport } from '$lib/bindings/NodeReport';
@@ -226,6 +227,7 @@
 
   {:else if model.bottomTab === 'timings'}
   <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="timings">
+    <ProfileSummary {model} />
     {#if report}
       <div class="flex items-center gap-2 border-b px-2 py-0.5 text-[10px] text-muted-foreground">
         <button class="border px-1 hover:bg-accent" data-testid="trace-expand" onclick={() => (expanded = allPaths(report))}>Expand all</button>
@@ -273,6 +275,7 @@
               <td class="px-2 py-1 font-mono text-muted-foreground">{row.detail}</td>
               <td class="px-2 py-1" class:text-success={row.status === 'ok' || row.status === 'completed'} class:text-destructive={row.status === 'failed' || row.status === 'cancelled'}>
                 {row.status}
+                {#if row.reuse}<span class="ml-1 text-[10px] text-muted-foreground" title={row.reuse.why} data-testid="reuse-{row.path}" data-again={row.reuse.again}>{row.reuse.again ? 'used again' : `computed: ${row.reuse.why}`}</span>{/if}
                 {#if row.error}<span class="ml-1 text-destructive" title={row.error.message}>[{row.error.kind}]</span>{/if}
                 {#if row.outputs.length > 0}
                   <span class="ml-1 font-mono text-[10px] text-muted-foreground">{row.outputs.map(([port, text]) => `${port} = ${text}`).join(', ')}</span>

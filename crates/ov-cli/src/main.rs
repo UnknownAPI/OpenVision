@@ -14,6 +14,7 @@ mod data;
 mod optimize;
 mod performance;
 mod train;
+mod workbench;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -119,6 +120,65 @@ enum Command {
     Train {
         #[command(subcommand)]
         action: train::TrainAction,
+    },
+    /// Keep what happened in a run and look at it later without running
+    /// anything (docs/recordings.md).
+    Record {
+        #[command(subcommand)]
+        action: workbench::RecordAction,
+    },
+    /// Try changes in a copy of a workflow and take over what proved good
+    /// (docs/experiments.md).
+    Experiment {
+        #[command(subcommand)]
+        action: workbench::ExperimentAction,
+    },
+    /// Show what changes would do without making them. Exit 1 if the run
+    /// failed (docs/experiments.md).
+    Preview(workbench::PreviewArgs),
+    /// What is different between two workflows by what they mean, and what
+    /// that may reach; or between two resource files of one format. Exit 1
+    /// if they differ in more than the canvas.
+    Compare {
+        before: PathBuf,
+        after: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a workflow twice with the same values and say which results were
+    /// used again, and why the others were not (docs/performance.md).
+    Reuse {
+        workflow: PathBuf,
+        #[command(flatten)]
+        values: workbench::Values,
+        #[arg(long)]
+        json: bool,
+    },
+    /// What a node waits for and what waits for it.
+    Dependencies {
+        workflow: PathBuf,
+        node: String,
+        /// In this function of the workflow.
+        #[arg(long)]
+        function: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// The files of a project and what uses what (docs/projects.md).
+    Project {
+        #[command(subcommand)]
+        action: workbench::ProjectAction,
+    },
+    /// Work that takes long, of every program that uses a dataset or
+    /// project (docs/tasks.md).
+    Tasks {
+        #[command(subcommand)]
+        action: workbench::TasksAction,
+    },
+    /// Every operation of the commands above, as requests.
+    Workbench {
+        #[command(subcommand)]
+        action: workbench::WorkbenchAction,
     },
     /// Describe a workflow: interface, nodes with resolved types, order,
     /// diagnostics, content hash.
@@ -491,6 +551,15 @@ impl Command {
             Command::Eval { action } => action.json(),
             Command::Optimize { action } => action.json(),
             Command::Train { action } => action.json(),
+            Command::Record { action } => action.json(),
+            Command::Experiment { action } => action.json(),
+            Command::Preview(args) => args.json,
+            Command::Compare { json, .. }
+            | Command::Reuse { json, .. }
+            | Command::Dependencies { json, .. } => *json,
+            Command::Project { action } => action.json(),
+            Command::Tasks { action } => action.json(),
+            Command::Workbench { action } => action.json(),
             Command::Migrate { .. } => false,
             // Always one JSON document.
             Command::Tool { .. } => true,
@@ -714,6 +783,36 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Eval { action } => data::eval(registry, action),
         Command::Optimize { action } => optimize::optimize(registry, action),
         Command::Train { action } => train::train(registry, installed, action),
+        Command::Record { action } => {
+            workbench::carry_out(registry, action.request()?, action.json())
+        }
+        Command::Experiment { action } => {
+            workbench::carry_out(registry, action.request()?, action.json())
+        }
+        Command::Preview(args) => workbench::carry_out(registry, args.request()?, args.json),
+        Command::Compare {
+            before,
+            after,
+            json,
+        } => workbench::compare(registry, &before, &after, json),
+        Command::Reuse {
+            workflow,
+            values,
+            json,
+        } => workbench::reuse(registry, &workflow, &values, json),
+        Command::Dependencies {
+            workflow,
+            node,
+            function,
+            json,
+        } => workbench::dependencies(registry, &workflow, &node, function.as_deref(), json),
+        Command::Project { action } => {
+            workbench::carry_out(registry, action.request(), action.json())
+        }
+        Command::Tasks { action } => {
+            workbench::carry_out(registry, action.request(), action.json())
+        }
+        Command::Workbench { action } => workbench::workbench(registry, &action),
         Command::Inspect {
             workflow,
             json,

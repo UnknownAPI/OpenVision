@@ -17,6 +17,7 @@ pub mod server;
 pub mod service;
 pub mod tools;
 mod train;
+mod workbench;
 
 use std::sync::Arc;
 

@@ -2240,6 +2240,51 @@
     {
       "definition": {
         "capabilities": {
+          "deterministic": true,
+          "reads_files": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Example",
+        "description": "Brightens or darkens the middle tones of an 8-bit gray image: 255 · (value / 255)^gamma.",
+        "display_name": "Tone Curve",
+        "id": "example.image.tone",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": 1.0,
+            "description": "Below 1 brighter, above 1 darker.",
+            "display_name": "Gamma",
+            "id": "gamma",
+            "range": {
+              "max": 10.0,
+              "min": 0.1
+            },
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
           "deterministic": false,
           "reads_files": false,
           "side_effects": true,

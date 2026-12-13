@@ -131,3 +131,46 @@ fn a_locked_partition_is_refused_whoever_asks() {
     let (_, refused) = ov(&["optimize", "do", &data, delete, "--agent"]);
     assert_eq!(refused["error"]["code"], "person-required");
 }
+
+#[test]
+fn a_search_is_a_task_other_programs_see_and_can_stop() {
+    let root = common::folder();
+    let data = path(common::plates(&root.0).root());
+    let workflow = common::workflow(&root.0);
+    let mut asked = common::asked(&workflow);
+    // Longer than this test looks at it.
+    asked["budget"]["trials"] = 5000.into();
+    asked["search"] = json!({"strategy": "openvision.search.random"});
+    let definition = root.0.join("search.json");
+    std::fs::write(&definition, asked.to_string()).unwrap();
+    let definition = format!("@{}", path(&definition));
+    let (code, made) = ov(&["optimize", "create", &data, &definition]);
+    assert_eq!(code, 0, "{made}");
+
+    let mut search = Command::new(env!("CARGO_BIN_EXE_ov"))
+        .args(["optimize", "run", &data, "o0001", "--json"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut task = Value::Null;
+    for _ in 0..200 {
+        let (_, list) = ov(&["tasks", "list", &data, "--status", "running"]);
+        task = list["tasks"][0].clone();
+        if task["progress"]["done"].as_u64() > Some(0) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(task["kind"], "optimization.run", "{task}");
+    assert_eq!(task["result"]["optimization"], "o0001");
+    let id = task["id"].as_str().unwrap();
+    let (code, asked) = ov(&["tasks", "cancel", &data, id]);
+    assert_eq!(code, 0, "{asked}");
+    search.wait().unwrap();
+    let (_, over) = ov(&["tasks", "show", &data, id]);
+    assert_eq!(over["status"], "cancelled", "{over}");
+    // What it had done stays, and it can go on.
+    let (_, kept) = ov(&["optimize", "show", &data, "o0001"]);
+    assert!(kept["done"].as_u64().unwrap() > 0, "{kept}");
+}

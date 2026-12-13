@@ -4,12 +4,15 @@
 // and with which values, and sends the person's commands.
 
 import type { BreakWhen } from '$lib/bindings/BreakWhen';
+import type { BreakEvent } from '$lib/bindings/BreakEvent';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { DebugCommand } from '$lib/bindings/DebugCommand';
+import type { DebugSettings } from '$lib/bindings/DebugSettings';
 import type { NodeId } from '$lib/bindings/NodeId';
 import type { OutputView } from '$lib/bindings/OutputView';
 import type { PauseView } from '$lib/bindings/PauseView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
+import type { WatchView } from '$lib/bindings/WatchView';
 import type { AppModel } from './app.svelte';
 
 function same(a: Breakpoint, subgraph: SubgraphId | null, node: NodeId, when: BreakWhen): boolean {
@@ -20,6 +23,12 @@ export class DebugModel {
   readonly #app: AppModel;
   /** Breakpoints of the editor; not part of the workflow file. */
   breakpoints = $state.raw<Breakpoint[]>([]);
+  /** What pauses a debug run wherever it happens. */
+  events = $state.raw<BreakEvent[]>([]);
+  /** Expressions computed at every pause. */
+  watches = $state.raw<string[]>([]);
+  /** What an expression typed while paused came to. */
+  answer = $state.raw<WatchView | null>(null);
   /** A debug run is in progress (running or paused). */
   active = $state(false);
   /** Where the debug run waits; `null` while it runs or when none is in progress. */
@@ -76,12 +85,67 @@ export class DebugModel {
     this.breakpoints = existing
       ? this.breakpoints.filter((b) => !same(b, subgraph, node, when))
       : [...this.breakpoints, subgraph === null ? { node, when } : { subgraph, node, when }];
-    if (this.active) await this.#app.attempt(() => this.#app.backend.setBreakpoints(this.live));
+    await this.#follow();
   }
 
   clearAll(): void {
     this.breakpoints = [];
-    if (this.active) void this.#app.attempt(() => this.#app.backend.setBreakpoints([]));
+    void this.#follow();
+  }
+
+  /** What a debug run stops at and shows. */
+  settings(pauseAtStart = false): DebugSettings {
+    return { breakpoints: this.live, events: this.events, watches: this.watches, pause_at_start: pauseAtStart };
+  }
+  /** A debug run in progress follows at once. */
+  async #follow(): Promise<boolean> {
+    return this.active ? this.#app.attempt(() => this.#app.backend.setDebugSettings(this.settings())) : true;
+  }
+
+  /** Holds only where `condition` is true, or only in one iteration. Empty: always. */
+  async limit(breakpoint: Breakpoint, condition: string, iteration: string): Promise<void> {
+    const { condition: _, iteration: __, ...place } = breakpoint;
+    const at = iteration.trim() === '' ? NaN : Number(iteration);
+    const changed: Breakpoint = {
+      ...place,
+      ...(condition.trim() ? { condition: condition.trim() } : {}),
+      ...(Number.isInteger(at) && at >= 0 ? { iteration: at } : {}),
+    };
+    this.breakpoints = this.breakpoints.map((b) => (b === breakpoint ? changed : b));
+    await this.#follow();
+  }
+
+  async pauseOn(event: BreakEvent, on: boolean): Promise<void> {
+    this.events = on ? [...this.events.filter((e) => e !== event), event] : this.events.filter((e) => e !== event);
+    await this.#follow();
+  }
+
+  /** Watches an expression at every pause; one that cannot be read is refused. */
+  async watch(text: string): Promise<boolean> {
+    const expression = text.trim();
+    if (expression === '' || this.watches.includes(expression)) return false;
+    const before = this.watches;
+    this.watches = [...before, expression];
+    if (!(await this.#follow())) {
+      this.watches = before;
+      return false;
+    }
+    await this.refresh();
+    return true;
+  }
+  async unwatch(expression: string): Promise<void> {
+    this.watches = this.watches.filter((w) => w !== expression);
+    await this.#follow();
+  }
+
+  /** Computes an expression where the run waits, once. It changes nothing. */
+  async evaluate(text: string): Promise<void> {
+    if (!this.paused || text.trim() === '') return;
+    const pause = this.paused.sequence;
+    await this.#app.attempt(async () => {
+      const answer = await this.#app.backend.debugEvaluate(text.trim());
+      if (this.paused?.sequence === pause) this.answer = answer;
+    });
   }
 
   /** Starts a debug run; with `pauseAtStart` it waits before its first node. */
@@ -127,7 +191,10 @@ export class DebugModel {
   async refresh(): Promise<void> {
     if (!this.active) return;
     const paused = await this.#app.backend.debugState();
-    if (this.active) this.paused = paused;
+    if (this.active) {
+      if (paused?.sequence !== this.paused?.sequence) this.answer = null;
+      this.paused = paused;
+    }
     if (!this.paused) this.shownImage = null;
   }
 

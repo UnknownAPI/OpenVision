@@ -95,6 +95,12 @@ pub struct TaskNeeds {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub backend: Option<String>,
+    /// It waits for its turn in a queue of its own that holds for every
+    /// program: it begins at once, says itself that it waits, and takes no
+    /// place until it does not any more.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub own_queue: bool,
 }
 
 fn is_zero(n: &u32) -> bool {

@@ -15,11 +15,12 @@
 //!   compared with the value's, before the export is reported.
 //! - All files of one resource together stay within the format's bound.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use ov_core::{
-    Registry, ResourceError, ResourceFile, ResourceFormat, ResourceFormatDefinition,
-    ResourceSummary, TypeId, Value, read_resource,
+    Registry, ResourceDifference, ResourceError, ResourceFile, ResourceFormat,
+    ResourceFormatDefinition, ResourceSummary, TypeId, Value, read_resource,
 };
 use serde::Serialize;
 
@@ -307,6 +308,102 @@ pub fn import_resource(
 /// (integrity included); the value itself is dropped.
 pub fn inspect_resource(registry: &Registry, path: &Path) -> Result<ResourceInfo, ResourceError> {
     import_resource(registry, path).map(|(_, info)| info)
+}
+
+/// Two resource files of one format.
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ResourceComparison {
+    pub before: ResourceInfo,
+    pub after: ResourceInfo,
+    pub differences: Vec<ResourceDifference>,
+    /// The format compared the values itself. Otherwise only what the
+    /// summaries say was compared, and equal summaries do not show equal
+    /// values: look at the checksums.
+    pub by_format: bool,
+}
+
+/// Compares two resource files of one format, read and checked completely.
+pub fn compare_resources(
+    registry: &Registry,
+    before: &Path,
+    after: &Path,
+) -> Result<ResourceComparison, ResourceError> {
+    let codec = &format_for_path(registry, before)?.codec;
+    let (first, before) = import_resource(registry, before)?;
+    let (second, after) = import_resource(registry, after)?;
+    if before.format.format != after.format.format {
+        return Err(ResourceError::new(
+            "different-formats",
+            format!(
+                "{} and {} cannot be compared",
+                before.format.format, after.format.format
+            ),
+        ));
+    }
+    // Code of an extension.
+    let own = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        codec.compare(&first, &second)
+    }))
+    .map_err(|_| {
+        ResourceError::new(
+            "resource-comparison-panicked",
+            format!(
+                "comparing {} resources ended by a programming error",
+                before.format.format
+            ),
+        )
+    })?;
+    let by_format = own.is_some();
+    let differences = own.unwrap_or_else(|| summaries(&before.summary, &after.summary));
+    Ok(ResourceComparison {
+        before,
+        after,
+        differences,
+        by_format,
+    })
+}
+
+fn summaries(before: &ResourceSummary, after: &ResourceSummary) -> Vec<ResourceDifference> {
+    let mut all = Vec::new();
+    let mut note = |what: String, before: Option<String>, after: Option<String>| {
+        if before != after {
+            all.push(ResourceDifference {
+                what,
+                before,
+                after,
+                meaning: None,
+            });
+        }
+    };
+    note("name".into(), before.name.clone(), after.name.clone());
+    let keys: BTreeSet<&String> = before.details.keys().chain(after.details.keys()).collect();
+    for key in keys {
+        let of = |s: &ResourceSummary| s.details.get(key).cloned();
+        note(key.clone(), of(before), of(after));
+    }
+    let titles: BTreeSet<&String> = (before.tables.iter().chain(&after.tables))
+        .map(|t| &t.title)
+        .collect();
+    for title in titles {
+        let of = |s: &ResourceSummary| -> Vec<String> {
+            let table = s.tables.iter().find(|t| &t.title == title);
+            (table.into_iter().flat_map(|t| &t.rows))
+                .map(|row| row.join(" | "))
+                .collect()
+        };
+        let (a, b) = (of(before), of(after));
+        for row in 0..a.len().max(b.len()) {
+            let what = format!("row {} of {title}", row + 1);
+            note(what, a.get(row).cloned(), b.get(row).cloned());
+        }
+    }
+    note(
+        "checksum".into(),
+        before.checksum.clone(),
+        after.checksum.clone(),
+    );
+    all
 }
 
 /// A source file read for a [`ov_core::ResourceSource`], within the

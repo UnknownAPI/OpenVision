@@ -239,12 +239,12 @@ describe('groupLibrary', () => {
     expect(groups.flatMap((g) => g.nodes)).toHaveLength(nodes.length);
     expect(groups.map((g) => g.category)).toEqual([...groups.map((g) => g.category)].sort((a, b) => a.localeCompare(b)));
     const example = groups.find((g) => g.category === 'Image/Example');
-    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.contrast_map', 'example.count_drawn', 'example.image.flip', 'example.image.invert']);
+    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.contrast_map', 'example.count_drawn', 'example.image.flip', 'example.image.invert', 'example.image.tone']);
   });
 
   it('searches names, ids, categories and descriptions', () => {
     const ids = (search: string) => groupLibrary(nodes, search).flatMap((g) => g.nodes.map((n) => n.definition.id));
-    expect(ids('example.image')).toEqual(['example.image.flip', 'example.image.invert']);
+    expect(ids('example.image')).toEqual(['example.image.flip', 'example.image.invert', 'example.image.tone']);
     expect(ids('GRAYSCALE')).toContain('std.image.to_grayscale');
     expect(ids('logic').every((id) => id.startsWith('std.logic.'))).toBe(true);
     expect(ids('no such node')).toEqual([]);

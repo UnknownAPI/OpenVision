@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::execute::{ExecutionReport, NestedRun, NodeReport, busy, nanos};
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TraceEventKind {
@@ -21,6 +22,7 @@ pub enum TraceEventKind {
 }
 
 /// One node execution or subgraph run of a run report.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TraceEvent {
     /// Position in the list; events are in the order things happened,
@@ -37,34 +39,46 @@ pub struct TraceEvent {
     /// Number of subgraph runs around it.
     pub depth: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub node: Option<NodeId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub node_type: Option<NodeTypeId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub subgraph: Option<SubgraphId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "number", optional))]
     pub iteration: Option<u64>,
     /// `ok`, `failed`, `skipped` for a node; `completed`, `failed`,
     /// `cancelled` for a run.
     pub status: String,
     /// When it started, since the start of the run; for a node also when
     /// everything it depends on was there, and the thread it ran on.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub started_ns: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "number", optional))]
     pub ready_ns: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub thread: Option<u32>,
     /// Time including everything inside.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub inclusive_ns: u64,
     /// Time without the children: for a node, without its subgraph runs;
     /// for a run, without its nodes (the engine's own work).
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub exclusive_ns: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub error: Option<NodeError>,
     /// Subgraph runs of a node that completed and were not recorded.
     #[serde(default, skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(type = "number", optional))]
     pub omitted: u64,
 }
 
@@ -220,12 +234,14 @@ pub struct TraceQuery {
 
 /// Some events, and whether there are more.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TracePage {
     /// How many fit the query, all pages together.
     pub total: usize,
     pub events: Vec<TraceEvent>,
     /// What to give as `after` for the next page.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub next: Option<usize>,
 }
 

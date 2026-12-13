@@ -721,6 +721,23 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/training.mjs
+      - name: End-to-end engineering tools (profile, reuse, values tried, conditions, recordings)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/engineering.mjs
+      - name: End-to-end optimization (search, trials, comparison, choice, tasks)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/optimization.mjs
+      # Numbers of this runner, not of a desktop: see interaction.json among
+      # the screenshots and docs/interaction-performance.md.
+      - name: End-to-end interaction (graphs, images, masks, lists, while computing)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/interaction.mjs
       - name: End-to-end OpenCV workflow without OpenCV (placeholder, saved intact)
         if: runner.os == 'Windows' && !cancelled()
         env:

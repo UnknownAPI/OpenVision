@@ -84,6 +84,25 @@ pub struct ResourceSummary {
 /// rows it had in `total_rows`.
 pub const MAX_SUMMARY_ROWS: usize = 2048;
 
+/// Something two resources of one format differ in, for people.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ResourceDifference {
+    /// `plus`, `template`, `row 3 of Inputs`.
+    pub what: String,
+    /// Absent: only the other one has it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub before: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub after: Option<String>,
+    /// What it means, where the format knows: `accepts more`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub meaning: Option<String>,
+}
+
 /// A table of a [`ResourceSummary`]: text cells, one row per item.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -241,6 +260,13 @@ pub trait ResourceCodec: Send + Sync {
 
     /// What to show about a value of the type.
     fn summarize(&self, value: &Value) -> ResourceSummary;
+
+    /// What is different between two values of this format, where it can say
+    /// more than its summaries do (SDK 0.15). `None`: the summaries are
+    /// compared.
+    fn compare(&self, _before: &Value, _after: &Value) -> Option<Vec<ResourceDifference>> {
+        None
+    }
 }
 
 /// The node that loads a resource file in a workflow and the input that

@@ -16,6 +16,7 @@
 mod latest;
 mod record;
 mod store;
+mod track;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -34,6 +35,7 @@ pub use record::{
     Priority, Program, TaskFailure, TaskNeeds, TaskProgress, TaskRecord, TaskSpec, TaskStatus,
 };
 use store::Store;
+pub use track::{Long, task_folder, tracked};
 
 /// What may run at the same time.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
@@ -130,7 +132,7 @@ impl Running<'_> {
 
     pub fn progress(&self, done: u64, of: u64) {
         self.tasks.update(self.number, |r| {
-            if r.status == TaskStatus::Preparing {
+            if matches!(r.status, TaskStatus::Preparing | TaskStatus::Waiting) {
                 r.status = TaskStatus::Running;
             }
             (r.progress.done, r.progress.of) = (done, of);
@@ -233,7 +235,7 @@ impl Tasks {
         spec: TaskSpec,
         work: impl FnOnce(&Running<'_>) -> Result<Value> + Send + 'static,
     ) -> Result<TaskRecord> {
-        let number = self.enter(spec, Some(Box::new(work)))?;
+        let number = self.enter(spec, Some(Box::new(work)), CancellationToken::new())?;
         let record = self.lock().entries.get(&number).map(|e| e.record.clone());
         record.map_or_else(|| unknown(&id_of(number)), Ok)
     }
@@ -245,21 +247,38 @@ impl Tasks {
         spec: TaskSpec,
         work: impl FnOnce(&Running<'_>) -> Result<R>,
     ) -> Result<R> {
-        let number = self.enter(spec, None)?;
+        self.run_with(spec, CancellationToken::new(), work)
+    }
+
+    /// The same for a caller who has a token already: cancelling that stops
+    /// the task, and cancelling the task cancels it.
+    pub fn run_with<R>(
+        &self,
+        spec: TaskSpec,
+        cancel: CancellationToken,
+        work: impl FnOnce(&Running<'_>) -> Result<R>,
+    ) -> Result<R> {
+        let number = self.enter(spec, None, cancel.clone())?;
         let mut state = self.lock();
         let cancel = loop {
+            let waits = (state.entries.get(&number)).is_some_and(|e| !e.record.status.is_active());
+            if waits && cancel.is_cancelled() {
+                self.become_status(&mut state, number, TaskStatus::Cancelled);
+            }
             match state.entries.get(&number) {
                 Some(e) if e.record.status.is_active() => break e.cancel.clone(),
                 Some(e) if !e.record.status.is_over() => {}
                 _ => return error("cancelled", "it was cancelled before it began"),
             }
-            state = (self.0.changed.wait(state)).unwrap_or_else(PoisonError::into_inner);
+            // The token is looked at now and then: nobody tells of it.
+            let wait = (self.0.changed).wait_timeout(state, Duration::from_millis(100));
+            state = wait.unwrap_or_else(PoisonError::into_inner).0;
         };
         drop(state);
         self.perform(number, cancel, work).1
     }
 
-    fn enter(&self, spec: TaskSpec, job: Option<Job>) -> Result<u64> {
+    fn enter(&self, spec: TaskSpec, job: Option<Job>, cancel: CancellationToken) -> Result<u64> {
         let limits = &self.0.limits;
         if limits.memory_mb > 0 && spec.needs.memory_mb > limits.memory_mb {
             return error(
@@ -302,7 +321,7 @@ impl Tasks {
         };
         let entry = Entry {
             record,
-            cancel: CancellationToken::new(),
+            cancel,
             job,
             began: None,
             answer: None,
@@ -353,7 +372,7 @@ impl Tasks {
             .is_none_or(|t| t.elapsed() > Duration::from_secs(1));
         if must || due {
             entry.kept = Some(Instant::now());
-            store.write(&entry.record);
+            store.write(&seen(entry));
         }
     }
 
@@ -390,6 +409,9 @@ impl Tasks {
             let active = || {
                 (state.entries.values())
                     .filter(|e| e.record.status.is_active())
+                    .filter(|e| {
+                        !(e.record.spec.needs.own_queue && e.record.status == TaskStatus::Waiting)
+                    })
                     .map(|e| &e.record)
             };
             let Some(needs) = (state.entries.get(&number)).map(|e| e.record.spec.needs.clone())
@@ -414,7 +436,9 @@ impl Tasks {
             let backend_places = (needs.backend.as_ref())
                 .and_then(places_of)
                 .unwrap_or(limits.per_backend);
-            let waits_for = if lane >= places.max(1) as usize {
+            let waits_for = if needs.own_queue {
+                None
+            } else if lane >= places.max(1) as usize {
                 Some(format!("{lane} other tasks run"))
             } else if let Some(other) = active().find(alone) {
                 Some(format!("task {} works on the same", other.id))

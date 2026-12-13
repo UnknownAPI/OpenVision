@@ -11,8 +11,9 @@ use ov_engine::{Binding, NodeKind, VariableScope};
 use ov_eval::service::{Desk, Needs, PathUse, StudyView};
 use ov_eval::{Predictions, ResultPage, ResultRequest, StudyComparison, StudySummary};
 use ov_session::Patch;
+use ov_tasks::{Long, tracked};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::analysis::Analysis;
 use crate::definition::{Definition, Place};
@@ -420,6 +421,26 @@ fn may_read(desk: &Desk, dataset: &Dataset, o: &Optimization) -> Result<()> {
     Ok(())
 }
 
+/// A search as a task: others see how far it is and can stop it.
+fn search<R>(
+    o: &Optimization,
+    path: &Path,
+    by: &Author,
+    watch: &Watch<'_>,
+    work: impl FnOnce(&Watch<'_>) -> Result<R>,
+) -> Result<R> {
+    let record = o.record();
+    let long = Long {
+        kind: "optimization.run",
+        title: format!("Optimization {} {}", record.id, record.definition.name),
+        by,
+        backend: None,
+        own_queue: None,
+        result: json!({ "optimization": record.id }),
+    };
+    tracked(path, long, watch, work)
+}
+
 /// Carries an operation out on the dataset at `path`.
 pub fn ask(
     desk: &Desk,
@@ -453,14 +474,18 @@ pub fn ask(
             let here = Path::new(".");
             let o = Optimization::create(&dataset, *definition, here, desk.host(), by, watch)?;
             if run {
-                o.run(&mut dataset, desk.host(), by, watch)?;
+                search(&o, path, by, watch, |watch| {
+                    o.run(&mut dataset, desk.host(), by, watch)
+                })?;
             }
             to_json::<answers::create>(&view(&o)?)
         }
         Request::Run { optimization } => {
             let o = open(&dataset, &optimization)?;
             may_read(desk, &dataset, &o)?;
-            o.run(&mut dataset, desk.host(), by, watch)?;
+            search(&o, path, by, watch, |watch| {
+                o.run(&mut dataset, desk.host(), by, watch)
+            })?;
             to_json::<answers::run>(&view(&o)?)
         }
         Request::Stop { optimization } => {

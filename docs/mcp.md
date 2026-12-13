@@ -169,6 +169,21 @@ model.
 
 Tested over the protocol in `crates/ov-mcp/tests/optimize.rs`.
 
+### Work on workflow files
+
+| Tool | Permission | |
+| --- | --- | --- |
+| `workbench_operations` | read | Every operation of this service, with an example and the tool that carries it out, or `person`. |
+| `workbench_ask` | read | Runs and changes nothing: the plan, dependencies of a node, recorded runs and their events in pages, comparisons, experiments and what could be taken over as a patch, files of a project and who uses them, tasks. |
+| `workbench_run` | run | Runs a workflow and writes nothing: profile, what is used again, previews, a recorded run again. |
+| `workbench_write` | write | Writes files of its own: recordings, experiments and their runs, a preview as PNG; stops a task. |
+
+With `optimize_…` and `benchmark_workflow` these are what an agent needs to find
+a bottleneck, try something in an experiment, and propose it with evidence.
+Taking an experiment over into the workflow (`experiment_promote`) is a
+person's: an agent gets the patch and proposes it. Every run has the limits of
+the server. Tested over the protocol in `crates/ov-mcp/tests/workbench.rs`.
+
 ### Inspection views
 
 `inspect_workflow` takes `view`. All views are derived from the document and

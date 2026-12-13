@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatDuration } from '$lib/format';
+  import Tasks from './Tasks.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -53,6 +54,7 @@
       Not run yet
     {/if}
   </span>
+  <Tasks {model} />
   {#if model.catalog}
     <span title={model.catalog.extensions.map((e) => `${e.name} ${e.version.major}.${e.version.minor}.${e.version.patch} (${e.license})`).join('\n')}>
       {model.catalog.nodes.length} node types · {model.catalog.extensions.length} extensions

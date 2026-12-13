@@ -272,7 +272,7 @@ pub fn compare_studies(
     if ra.dataset != rb.dataset {
         let (x, y) = (a.snapshot(dataset)?, b.snapshot(dataset)?);
         let ids: Vec<SampleId> = first.keys().cloned().collect();
-        let same = parallel(&ids, watch, |id| {
+        let same = parallel(&ids, watch, |id| -> Result<bool> {
             Ok(substance(&*x.get(id)?)? == substance(&*y.get(id)?)?)
         })?;
         for (id, same) in ids.iter().zip(same) {

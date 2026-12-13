@@ -105,7 +105,7 @@ pub struct MemoryProfile {
 }
 
 /// Where the time and the memory of a run went.
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "RunProfile"))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Profile {
     pub status: RunStatus,
@@ -245,6 +245,19 @@ impl Gathered {
 }
 
 impl Profile {
+    /// Takes what the values held from a run that was watched for it, and
+    /// keeps the times of this one: looking at values costs time.
+    pub fn take_memory(&mut self, watched: Self) {
+        self.memory = watched.memory;
+        for node in &mut self.nodes {
+            node.output_memory = (watched.nodes.iter())
+                .find(|other| other.path == node.path)
+                .and_then(|other| other.output_memory);
+        }
+        self.not_measured
+            .retain(|missing| missing.what != "memory of values");
+    }
+
     /// The profile of a run of `plan`.
     pub fn new(plan: &Plan, report: &ExecutionReport, watched: Option<&ProfileObserver>) -> Self {
         let mut gathered = Gathered::default();

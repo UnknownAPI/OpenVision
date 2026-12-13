@@ -15,7 +15,10 @@ const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const write = (name, value) => {
   mkdirSync(cache, { recursive: true });
   const path = join(cache, name);
-  writeFileSync(path, typeof value === 'string' || Buffer.isBuffer(value) ? value : JSON.stringify(value, null, 1));
+  const bytes = Buffer.isBuffer(value) ? value : Buffer.from(typeof value === 'string' ? value : JSON.stringify(value, null, 1));
+  // A file written a moment ago is not used again by the engine: leave those
+  // that are right alone.
+  if (!existsSync(path) || !readFileSync(path).equals(bytes)) writeFileSync(path, bytes);
   return path;
 };
 export const sizes = { '640x480': [640, 480], '1920x1200': [1920, 1200], '4096x3000': [4096, 3000] };

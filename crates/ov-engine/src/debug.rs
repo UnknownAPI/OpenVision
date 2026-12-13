@@ -227,7 +227,7 @@ pub struct DebugSettings {
 
 impl DebugSettings {
     /// What can be said before anything runs: the syntax, and how many.
-    fn check(&self) -> Result<(), String> {
+    pub fn check(&self) -> Result<(), String> {
         check_watches(&self.watches)?;
         for b in &self.breakpoints {
             if let Some(Err(e)) = b.condition.as_deref().map(ov_expr::parse) {

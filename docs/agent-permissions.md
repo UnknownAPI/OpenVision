@@ -33,6 +33,13 @@ A search for better settings takes as long and needs the same flag:
 changes a workflow or acts on anything outside, and only a person deletes one.
 See [mcp.md](mcp.md#optimization).
 
+Work on workflow files follows the profiles: `workbench_ask` is `read`,
+`workbench_run` is `run`, `workbench_write` is `write` and writes recordings
+and experiments, never the workflow. Taking an experiment over is refused for
+every profile (`person-required`). A workflow an experiment names must lie under
+a root like one a request names. See
+[mcp.md](mcp.md#work-on-workflow-files).
+
 A tool the profile does not allow is not listed (`tools/list`). Called
 anyway, it is refused with `permission-denied`. Both are tested
 (`the_profile_limits_what_is_listed_and_what_may_be_called`,
@@ -49,7 +56,7 @@ give an agent that should only explain a workflow.
 | Workspace modification | `edit` (in memory); `write` (files) |
 | Simulated execution | `run`: workflows run on files, with no hardware |
 | Execution | `run`. The only resource a run gets is the in-memory journal of the example extension. |
-| File writing | `write`. Only workflow files (`.ovflow.json`), only under a root, only through the session's save with its external-modification check. |
+| File writing | `write`, only under a root: workflow files through the session's save with its external-modification check; datasets, resources, recordings and experiments through their services, which replace nothing unless told to. |
 | Extension execution | Extension agent tools are pure and need `read` ([agent-tools.md](agent-tools.md)). Extension nodes run under `run`. |
 | Hardware, production configuration, deployment | Do not exist in OpenVision yet. There is no tool for them and no profile grants them. |
 
