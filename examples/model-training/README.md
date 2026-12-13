@@ -149,6 +149,12 @@ Where the defect is (average precision of the pixels, 1 is best): PatchCore
 0.87, student and teacher 0.57, PaDiM 0.37 on the pictures as taken; 0.76 for
 PaDiM and 0.77 for PatchCore on aligned boards.
 
+**How large is it?** The classical contour tool measured what the hybrid marked
+on the 42 defective boards it found (`hybrid.measured`). Something was marked on
+every one of them, but the area is anything from 0.1 to 11 times the one VisA's
+people drew, 1.4 times in the median. The region shows a person where to look;
+it is no measurement of the defect.
+
 **Is it the defect?** In pcb1 nearly all defective boards lie upside down
 ([what gives the label away](../dataset-validation/README.md#what-gives-the-label-away-b)),
 and light and shadow turn with the board. `orientation.mjs` compares only
@@ -175,3 +181,23 @@ commas.
 Use it for codes of this kind only, next to the published one. A reader from
 random weights had learned nothing after the same 8 epochs (0.00). The marking
 is the same text on every board, so 89 boards are one word read 89 times.
+
+## G. Which pictures are worth a label
+
+A classifier starts with 28 labelled candles. Twice 20 of a pool of 276 are
+chosen, labelled and learned from. Every strategy has the same budget, the same
+training and the same five starts. Right, mean of both classes, on the locked
+pictures; mean and deviation of the five starts:
+
+| Strategy | 28 labels | 48 | 68 | Better than random with 68 |
+| --- | --- | --- | --- | --- |
+| Random | 0.78 ± 0.10 | 0.76 ± 0.10 | 0.79 ± 0.05 | |
+| Uncertainty | 0.78 ± 0.10 | 0.82 ± 0.06 | 0.83 ± 0.06 | 4 of 5 starts |
+| Diversity | 0.78 ± 0.10 | 0.82 ± 0.01 | 0.80 ± 0.04 | 1 of 5, 1 equal |
+| Combined | 0.78 ± 0.10 | 0.84 ± 0.03 | 0.87 ± 0.03 | 5 of 5, by 0.03 to 0.11 |
+
+The combined strategy looks worth a try. It is not proven: five starts all
+pointing the same way happen by chance in one of 16 cases, three strategies were
+compared, and it is one product with one network. With 48 labels random was
+better than it once. **The reviewer was simulated**: VisA's label was given for
+every chosen picture. Nothing here says how much time a person saves.

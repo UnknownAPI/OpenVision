@@ -1,7 +1,7 @@
 // What the training demonstrations share: where things are, running `ov`,
 // datasets made of VisA, and reading studies. Every number in the results
 // comes from `ov … --json`; nothing here computes a quality of a model.
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpus, totalmem, release, platform } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -281,6 +281,23 @@ export const plain = (v) =>
 
 /** A study of a workflow that is no model of the dataset, under the same
  * rules as `like`, the study of a model, or with others for objects. */
+/** The areas a model marked, measured by the classical contour tool of a
+ * workflow whose node `decode` has a mask, beside the area people drew.
+ * The drawn area is counted by another program than the one that measured.
+ * `items`: { name, image, mask, args }. */
+export async function measuredAreas(items, workflow, file, more = () => []) {
+  const w = structuredClone(workflow);
+  w.nodes.contours = { type: 'opencv.imgproc.find_contours', type_version: 1, inputs: { mask: { connection: { node: 'decode', port: 'mask' } } } };
+  w.outputs = { contours: { type: { type: 'core.list', args: ['std.contour'] }, source: { node: 'contours', port: 'contours' }, description: 'In the frame of the mask.' } };
+  const answers = await ran(items, save(file, w), more);
+  const count = 'import sys, json, numpy; from PIL import Image; print(json.dumps([int((numpy.asarray(Image.open(p)) > 0).sum()) for p in json.load(sys.stdin)]))';
+  const drawn = JSON.parse(execFileSync(python, ['-c', count], { input: JSON.stringify(items.map((i) => i.mask)), encoding: 'utf8' }));
+  return items.map((item, i) => {
+    const contours = answers[i] && plain(answers[i].contours).filter((c) => !c.hole);
+    return { picture: item.name, drawn_px2: drawn[i], found_px2: contours && contours.reduce((a, c) => a + c.area, 0), outlines: contours?.length ?? null };
+  });
+}
+
 export function studied(dataset, like, workflow, name, objects = {}, change = (d) => d) {
   const definition = change(asked(dataset, like));
   definition.options = { ...definition.options, objects: { ...definition.options?.objects, ...objects } };

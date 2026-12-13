@@ -11,7 +11,7 @@
 //   node hybrid.mjs            after `node anomaly.mjs pcb1`
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { cache, evaluated, exported, here, json, keep, ov, ran, repo, results, save, say, start, studied, train, visa, visaDataset, visaParts } from './lib.mjs';
+import { cache, evaluated, exported, here, json, keep, measuredAreas, ov, ran, repo, results, save, say, start, studied, train, visa, visaDataset, visaParts } from './lib.mjs';
 
 const category = 'pcb1';
 const { references, tuning, held } = visaParts(category);
@@ -93,6 +93,13 @@ const application = studied(raw, like, workflow, `hybrid, ${way}`, {}, (d) => {
   return d;
 });
 
+// 4. What stands out, measured: the outlines of the region on the board,
+// beside the area VisA's people drew, both in the frame of the board.
+const areas = held
+  .filter((s) => s.expected === 'defective' && !lost.includes(s))
+  .map((s) => ({ name: s.metadata.visa_id, image: picture(s), mask: join(folder, category, 'masks', name(s)) }));
+const measured = await measuredAreas(areas, whole, join(dataset, best.model.workflow, '..', 'measure.ovflow.json'));
+
 const report = (file) => json(join(repo, 'examples/real-world-showcase/reports/results', file));
 const classical = report('pcb-pcb1-evaluation.json').tried;
 results('comparison-pcb1', {
@@ -102,6 +109,6 @@ results('comparison-pcb1', {
   hybrid_with_fixed_statistics: (({ image_auroc, at_threshold, outcomes, pixel, invalid, not_localized }) => ({ image_auroc, at_threshold, outcomes, pixel, invalid, not_localized: not_localized.length }))(report('hybrid-pcb1-evaluation.json')),
   trained_on_pictures_as_taken: json(join(here, 'results', 'anomaly-pcb1.json')).methods,
   trained_on_aligned_boards: Object.fromEntries(Object.entries(methods).map(([id, m]) => [id, { training_seconds: m.seconds, validation_auroc: m.validation, bytes: m.model.bytes, test_where_found: m.test.metrics }])),
-  hybrid: { method: way, chosen_by: 'AUROC of the validation pictures', boards_not_found: lost.map((s) => ({ picture: s.metadata.visa_id, expected: s.expected })), whole_inspection: application.metrics },
+  hybrid: { method: way, chosen_by: 'AUROC of the validation pictures', boards_not_found: lost.map((s) => ({ picture: s.metadata.visa_id, expected: s.expected })), whole_inspection: application.metrics, measured },
   labels_needed: { classical: 'none', anomaly_models: '100 good pictures, 20 labelled ones for the limit' },
 });

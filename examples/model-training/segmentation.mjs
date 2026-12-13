@@ -3,9 +3,8 @@
 // the areas it finds are measured by the classical contour tools.
 //
 //   node segmentation.mjs [candle …]
-import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { evaluated, exported, json, ov, plain, python, ran, results, save, start, train, variations, visa, visaDataset, visaParts } from './lib.mjs';
+import { evaluated, exported, json, measuredAreas, ov, results, start, train, variations, visa, visaDataset, visaParts } from './lib.mjs';
 
 for (const category of process.argv.length > 2 ? process.argv.slice(2) : ['pcb1', 'candle']) {
   const { good, defective, held } = visaParts(category);
@@ -31,23 +30,14 @@ for (const category of process.argv.length > 2 ? process.argv.slice(2) : ['pcb1'
   });
   const model = exported(dataset, trained.id);
   const test = evaluated(dataset, model.id);
-  const worst = ov('eval', 'results', dataset, test.study, '--filter', 'missed', '--limit', '5');
 
   // The model's own workflow, with its mask given to a classical node.
   const folder = join(dataset, model.workflow, '..');
   const workflow = json(join(dataset, model.workflow));
   workflow.name = 'Defects, found by a model and measured by their outlines';
-  workflow.nodes.contours = { type: 'opencv.imgproc.find_contours', type_version: 1, inputs: { mask: { connection: { node: 'decode', port: 'mask' } } } };
-  workflow.outputs = { contours: { type: { type: 'core.list', args: ['std.contour'] }, source: { node: 'contours', port: 'contours' }, description: 'In pixels of the picture.' } };
   const broken = held.filter((s) => s.expected === 'defective');
-  const answers = await ran(broken.map((s) => ({ image: join(visa, category, s.path) })), save(join(folder, 'measure.ovflow.json'), workflow));
-  // Counted by another program than the one that measured.
-  const count = 'import sys, json, numpy; from PIL import Image; print(json.dumps([int((numpy.asarray(Image.open(p)) > 0).sum()) for p in json.load(sys.stdin)]))';
-  const drawn = JSON.parse(execFileSync(python, ['-c', count], { input: JSON.stringify(broken.map((s) => join(visa, category, s.metadata.ground_truth_mask))), encoding: 'utf8' }));
-  const measured = broken.map((s, i) => {
-    const contours = answers[i] && plain(answers[i].contours).filter((c) => !c.hole);
-    return { picture: s.metadata.visa_id, drawn_px2: drawn[i], found_px2: contours && contours.reduce((a, c) => a + c.area, 0), outlines: contours?.length ?? null };
-  });
+  const areas = broken.map((s) => ({ name: s.metadata.visa_id, image: join(visa, category, s.path), mask: join(visa, category, s.metadata.ground_truth_mask) }));
+  const measured = await measuredAreas(areas, workflow, join(folder, 'measure.ovflow.json'));
   results(`segmentation-${category}`, {
     category,
     data: { training: { good: 40, defective: 40 }, validation: { good: 10, defective: 10 }, test: { good: 50, defective: 50 } },
@@ -58,7 +48,6 @@ for (const category of process.argv.length > 2 ? process.argv.slice(2) : ['pcb1'
     bytes: model.bytes,
     largest_difference: model.verification.outputs,
     test: test.metrics,
-    missed: worst,
     measured,
   });
 }
