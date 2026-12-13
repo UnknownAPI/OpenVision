@@ -18,7 +18,7 @@ use ov_core::data::{DataError, Parameters, ResourceLink, Sample, SampleId};
 use ov_core::selection::{Predicted, ScoredClass, SelectionCandidate, SelectorDescription};
 use ov_core::{Registry, Value};
 use ov_data::{
-    Author, Condition, DataEdit, Dataset, Existing, Nearness, OutputRule, PartitionRole,
+    Author, Condition, DataEdit, Dataset, Existing, Nearness, Numbered, OutputRule, PartitionRole,
     PreparedWorkflow, ProposeRequest, Query, Result, Row, RunHost, Snapshot, Status, Target,
     ValueRule, VectorDistance, VectorSource, Watch, WorkflowSetup, WorkflowSource, digest, error,
     now, pretty, read_json, replace,
@@ -574,22 +574,10 @@ fn folder(dataset: &Dataset) -> PathBuf {
     store(dataset).join(SELECTIONS)
 }
 
-fn is_id(id: &str) -> bool {
-    let digits = id.strip_prefix('s');
-    id.len() < 20 && digits.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-}
-
-fn ids(folder: &Path) -> Vec<String> {
-    let mut ids: Vec<String> = (std::fs::read_dir(folder).into_iter().flatten().flatten())
-        .filter_map(|e| {
-            let name = e.file_name().into_string().ok()?;
-            let id = name.strip_suffix(".json")?;
-            is_id(id).then(|| id.to_owned())
-        })
-        .collect();
-    ids.sort_by_key(|n| (n.len(), n.clone()));
-    ids
-}
+const NUMBERS: Numbered = Numbered {
+    letter: 's',
+    extension: ".json",
+};
 
 fn truth(sample: &Sample) -> bool {
     sample.annotations.iter().any(|a| a.is_truth())
@@ -698,25 +686,7 @@ impl Selection {
 
     /// Writes it under the next free id.
     fn keep(mut self, dataset: &Dataset) -> Result<Self> {
-        let folder = folder(dataset);
-        let io = |e: std::io::Error| DataError::new("io", format!("{}: {e}", folder.display()));
-        std::fs::create_dir_all(&folder).map_err(io)?;
-        let last = ids(&folder).last().and_then(|n| n[1..].parse::<u64>().ok());
-        let mut number = last.unwrap_or(0);
-        loop {
-            number += 1;
-            self.id = format!("s{number:04}");
-            let file = folder.join(format!("{}.json", self.id));
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&file)
-            {
-                Ok(_) => break,
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(e) => return Err(io(e)),
-            }
-        }
+        (self.id, _) = NUMBERS.take(&folder(dataset))?;
         self.save(dataset)?;
         Ok(self)
     }
@@ -728,7 +698,7 @@ impl Selection {
 
     pub fn open(dataset: &Dataset, id: &str) -> Result<Self> {
         let file = folder(dataset).join(format!("{id}.json"));
-        if !is_id(id) || !file.is_file() {
+        if !NUMBERS.is(id) || !file.is_file() {
             return error("unknown-selection", format!("there is no selection `{id}`"));
         }
         let found: Self = read_json(&file)?;
@@ -742,7 +712,7 @@ impl Selection {
     }
 
     pub fn list(dataset: &Dataset) -> Vec<Self> {
-        (ids(&folder(dataset)).iter())
+        (NUMBERS.ids(&folder(dataset)).iter())
             .filter_map(|id| Self::open(dataset, id).ok())
             .collect()
     }

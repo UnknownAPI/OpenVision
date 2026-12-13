@@ -147,7 +147,8 @@ pub struct ExperimentDetail {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "training/"))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Cleaned {
-    /// Prepared pictures no experiment needs.
+    /// Prepared pictures no experiment needs, and what interrupted exports
+    /// left behind.
     pub folders: Vec<String>,
     pub bytes: u64,
     pub deleted: bool,
@@ -262,7 +263,7 @@ operations! {
         #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
         delete: bool,
     } -> Cleaned, r#"{"op": "clean"}"#,
-        "Prepared pictures no experiment needs any more; with `delete` they are deleted.";
+        "Prepared pictures no experiment needs any more and unfinished exports; with `delete` they are deleted.";
     transfers Transfers {} -> Vec<Transfer>, r#"{"op": "transfers"}"#,
         "Which data a person allowed to leave this computer, and for which backend.";
     transfer Transfer {
@@ -970,7 +971,8 @@ fn look(
             to_json::<answers::delete_experiment>(&())
         }
         Request::Clean { delete } => {
-            let found = unused_pictures(dataset);
+            let mut found = unused_pictures(dataset);
+            found.extend(Candidate::unfinished(dataset));
             let bytes = (found.iter())
                 .map(|f| crate::experiment::folder_bytes(f))
                 .sum();

@@ -18,6 +18,7 @@ mod formats;
 mod import;
 mod interface;
 mod manifest;
+mod numbered;
 mod partition;
 mod propose;
 mod quality;
@@ -62,6 +63,7 @@ pub use manifest::{
     Author, EntryKind, Header, ImportRecord, LockChange, MAIN_FILE, MainFile, Partition,
     PartitionRole, PartitionUse, Purpose, SavedView, SplitRecord, StorageChoice, VersionRecord,
 };
+pub use numbered::Numbered;
 pub use partition::{Share, SplitMethod, SplitReport, SplitRequest, UseReport};
 pub use propose::{
     AssistRequest, Carrier, Existing, PropagateRequest, Proposal, ProposeRequest, SampleProblem,

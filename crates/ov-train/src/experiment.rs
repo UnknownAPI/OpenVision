@@ -16,8 +16,8 @@ use ov_core::training::{
     TrainingHost, TrainingJob, TrainingOutcome, TrainingTask, WeightsFile, contained,
 };
 use ov_data::{
-    Author, DataChoice, Dataset, Result, TrainingContract, Watch, digest, error, now, pretty, read,
-    read_json, replace,
+    Author, DataChoice, Dataset, Numbered, Result, TrainingContract, Watch, digest, error, now,
+    pretty, read, read_json, replace,
 };
 use serde::{Deserialize, Serialize};
 
@@ -334,38 +334,10 @@ pub(crate) fn store(dataset: &Dataset) -> PathBuf {
     dataset.root().join(EXPERIMENTS)
 }
 
-fn ids(folder: &Path) -> Vec<String> {
-    let mut ids: Vec<String> = std::fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| is_id(n))
-        .collect();
-    ids.sort_by_key(|n| (n.len(), n.clone()));
-    ids
-}
-
-fn is_id(id: &str) -> bool {
-    let digits = id.strip_prefix('t');
-    id.len() < 20 && digits.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-}
-
-fn reserve(folder: &Path) -> Result<(String, PathBuf)> {
-    std::fs::create_dir_all(folder).map_err(io("create", folder))?;
-    let last = ids(folder).last().and_then(|n| n[1..].parse::<u64>().ok());
-    let mut number = last.unwrap_or(0);
-    loop {
-        number += 1;
-        let id = format!("t{number:04}");
-        let place = folder.join(&id);
-        match std::fs::create_dir(&place) {
-            Ok(()) => return Ok((id, place)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(io("create", &place)(e)),
-        }
-    }
-}
+const TRIALS: Numbered = Numbered {
+    letter: 't',
+    extension: "",
+};
 
 /// An architecture of a backend, by its id.
 pub(crate) fn architecture(
@@ -673,7 +645,7 @@ impl Trial {
         if let Some(r) = &definition.resume {
             Self::open(dataset, &r.experiment)?;
         }
-        let (id, folder) = reserve(&store(dataset))?;
+        let (id, folder) = TRIALS.take(&store(dataset))?;
         let experiment = Experiment {
             format: FORMAT.into(),
             format_version: FORMAT_VERSION,
@@ -700,7 +672,7 @@ impl Trial {
     pub fn open(dataset: &Dataset, id: &str) -> Result<Self> {
         let folder = store(dataset).join(id);
         let file = folder.join("experiment.json");
-        if !is_id(id) || !file.is_file() {
+        if !TRIALS.is(id) || !file.is_file() {
             return error(
                 "unknown-experiment",
                 format!("there is no experiment `{id}`"),
@@ -719,7 +691,7 @@ impl Trial {
     /// The experiments of a dataset in their order; one that cannot be read
     /// is left out.
     pub fn list(dataset: &Dataset) -> Vec<Self> {
-        (ids(&store(dataset)).iter())
+        (TRIALS.ids(&store(dataset)).iter())
             .filter_map(|id| Self::open(dataset, id).ok())
             .collect()
     }

@@ -226,3 +226,126 @@ fn what_an_operation_needs_is_told_apart() {
     );
     assert!(serde_json::from_value::<Request>(json!({"op": "select", "budgt": 5})).is_err());
 }
+
+#[test]
+fn an_export_that_ended_with_its_program_leaves_nothing_in_the_way() {
+    let root = folder();
+    let mut d = dataset(&root.0);
+    let trial = trained(&mut d, definition(json!({"epochs": 5})));
+    // As it is when the program was ended in the middle of an export.
+    let begun = d.root().join("experiments/models/m0001");
+    std::fs::create_dir_all(begun.join("export")).unwrap();
+    std::fs::write(begun.join("export/half.onnx"), [0; 100]).unwrap();
+    let file = trial.folder().join("state.json");
+    let whole: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let exporting = |beat: u64| {
+        let mut state = whole.clone();
+        state["status"] = json!("exporting");
+        state["beat"] = json!(beat);
+        std::fs::write(&file, state.to_string()).unwrap();
+    };
+    let a = Asking::new(&root.0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+
+    // It may still be at work: nothing is taken away from it.
+    exporting(now);
+    assert_eq!(
+        a.ok(json!({"op": "clean", "delete": true}))["folders"],
+        json!([])
+    );
+    assert!(begun.exists());
+
+    exporting(now - 3600);
+    let shown = a.ok(json!({"op": "experiment", "experiment": "t0001"}));
+    assert_eq!(shown["state"]["status"], "completed", "{shown}");
+    assert_eq!(shown["state"]["failure"]["during"], "exporting");
+    assert_eq!(a.ok(json!({"op": "models"})), json!([]));
+    let cleaned = a.ok(json!({"op": "clean", "delete": true}));
+    assert_eq!(cleaned["folders"].as_array().unwrap().len(), 1);
+    assert!(cleaned["bytes"].as_u64().unwrap() >= 100);
+    assert!(!begun.exists());
+    let model = a.ok(json!({"op": "export", "experiment": "t0001"}));
+    assert_eq!(model["stage"], "compatible");
+}
+
+#[test]
+fn a_dataset_stays_as_small_as_what_is_kept_in_it() {
+    let root = folder();
+    drop(dataset(&root.0));
+    let a = Asking::new(&root.0);
+    let d = serde_json::to_value(definition(json!({"epochs": 12}))).unwrap();
+    let experiments = a.path.join("experiments");
+    let mut sizes = Vec::new();
+    let reading = std::sync::atomic::AtomicBool::new(true);
+    std::thread::scope(|scope| {
+        // Whoever looks on disturbs nothing and is never told nonsense.
+        let readers: Vec<_> = (0..3)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut asked = 0;
+                    while reading.load(std::sync::atomic::Ordering::Relaxed) {
+                        a.ok(json!({"op": "experiments"}));
+                        a.ok(json!({"op": "models"}));
+                        asked += 1;
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    asked
+                })
+            })
+            .collect();
+        // Also when a check below fails.
+        let end = Ended(&reading);
+        for round in 1..=12 {
+            let id = format!("t{round:04}");
+            a.ok(json!({"op": "create", "definition": d}));
+            a.ok(json!({"op": "start", "experiment": id}));
+            // Every third one is stopped, if that is still possible.
+            let stopped = round % 3 == 0;
+            if stopped {
+                a.ok(json!({"op": "cancel", "experiment": id}));
+            }
+            let done = a.wait(&id);
+            let status = done["state"]["status"].as_str().unwrap();
+            assert!(status == "completed" || stopped, "{done}");
+            let kept = done["state"]["checkpoints"].as_array().unwrap().len();
+            assert!(kept <= 4, "{kept} checkpoints are kept");
+            let on_disk = std::fs::read_dir(experiments.join(&id).join("checkpoints"))
+                .map_or(0, Iterator::count);
+            assert_eq!(on_disk, kept, "what is written down is what there is");
+            if status == "completed" {
+                let model = a.ok(json!({"op": "export", "experiment": id}));
+                a.ok(json!({"op": "delete_model", "model": model["id"]}));
+            }
+            a.ok(json!({"op": "delete_experiment", "experiment": id}));
+            a.ok(json!({"op": "clean", "delete": true}));
+            sizes.push(size(&experiments));
+        }
+        drop(end);
+        for r in readers {
+            assert!(r.join().unwrap() > 0);
+        }
+    });
+    assert_eq!(sizes.first(), sizes.last(), "{sizes:?}");
+    assert!(!experiments.join("running").exists());
+}
+
+struct Ended<'a>(&'a std::sync::atomic::AtomicBool);
+
+impl Drop for Ended<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+fn size(path: &Path) -> u64 {
+    (std::fs::read_dir(path).into_iter().flatten().flatten())
+        .map(|e| match e.metadata() {
+            Ok(m) if m.is_dir() => size(&e.path()),
+            Ok(m) => m.len(),
+            Err(_) => 0,
+        })
+        .sum()
+}

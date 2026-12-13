@@ -26,9 +26,9 @@ use ov_core::data::{
 };
 use ov_core::{Image, NodeErrorKind, Registry, SDK_VERSION, Value};
 use ov_data::{
-    Author, ConversionProblem, Dataset, NewAnnotation, OutputRule, PreparedWorkflow, Purpose,
-    Result, RunHost, SampleRun, Snapshot, Target, ValueRule, Variation, Watch, WorkflowSource,
-    coco_results, digest, error, now, parallel, pretty, read, read_json, replace,
+    Author, ConversionProblem, Dataset, NewAnnotation, Numbered, OutputRule, PreparedWorkflow,
+    Purpose, Result, RunHost, SampleRun, Snapshot, Target, ValueRule, Variation, Watch,
+    WorkflowSource, coco_results, digest, error, now, parallel, pretty, read, read_json, replace,
 };
 use ov_engine::RunStatus;
 use ov_metrics::curves::BinnedScores;
@@ -214,7 +214,7 @@ impl Study {
         }
         let mut warnings = used.warnings;
         warnings.extend(prepared.warnings);
-        let (id, folder) = reserve(&dataset.root().join(STUDIES))?;
+        let (id, folder) = NUMBERS.take(&dataset.root().join(STUDIES))?;
         let study = Self {
             record: StudyRecord {
                 format: FORMAT.into(),
@@ -273,7 +273,7 @@ impl Study {
     /// read with the reason.
     pub fn list(dataset: &Dataset) -> Result<(Vec<StudyRecord>, Vec<BrokenStudy>)> {
         let (mut found, mut broken) = (Vec::new(), Vec::new());
-        for id in ids(&dataset.root().join(STUDIES)) {
+        for id in NUMBERS.ids(&dataset.root().join(STUDIES)) {
             match Self::open(dataset, &id) {
                 Ok(s) => found.push(s.record),
                 Err(e) => broken.push((id, e)),
@@ -647,38 +647,10 @@ fn membership(samples: &[SampleId]) -> String {
     digest(text.as_bytes())
 }
 
-fn ids(folder: &Path) -> Vec<String> {
-    let mut all: Vec<(u64, String)> = std::fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .filter_map(|e| {
-            let name = e.ok()?.file_name().into_string().ok()?;
-            Some((name.strip_prefix('e')?.parse().ok()?, name))
-        })
-        .collect();
-    all.sort();
-    all.into_iter().map(|(_, name)| name).collect()
-}
-
-/// Takes the next free number, also when another program does the same.
-fn reserve(folder: &Path) -> Result<(String, PathBuf)> {
-    let io = |e: std::io::Error| DataError::new("io", format!("cannot create the study: {e}"));
-    std::fs::create_dir_all(folder).map_err(io)?;
-    let mut number = ids(folder)
-        .last()
-        .and_then(|n| n[1..].parse::<u64>().ok())
-        .unwrap_or(0);
-    loop {
-        number += 1;
-        let id = format!("e{number:04}");
-        let place = folder.join(&id);
-        match std::fs::create_dir(&place) {
-            Ok(()) => return Ok((id, place)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(io(e)),
-        }
-    }
-}
+const NUMBERS: Numbered = Numbered {
+    letter: 'e',
+    extension: "",
+};
 
 /// A path as seen from a folder, with `/`; absolute when there is no way.
 fn relative(path: &Path, folder: &Path) -> String {

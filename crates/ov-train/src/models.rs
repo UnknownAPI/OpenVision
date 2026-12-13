@@ -20,8 +20,8 @@ use ov_core::training::{
 };
 use ov_core::{HostSlice, InterfaceId, Registry, Tensor, TypeId, Value};
 use ov_data::{
-    Author, Dataset, InputSource, OutputRule, PixelMeaning, Query, Result, RunHost, Target, Watch,
-    WorkflowSetup, digest, error, now, pretty, read, read_json, replace,
+    Author, Dataset, InputSource, Numbered, OutputRule, PixelMeaning, Query, Result, RunHost,
+    Target, Watch, WorkflowSetup, digest, error, now, pretty, read, read_json, replace,
 };
 use ov_engine::resource_files::{Overwrite, create_resource, starter_workflow};
 use ov_engine::{Budget, Executor, RunOptions, Validity, Workflow, compile};
@@ -271,36 +271,10 @@ fn shelf(dataset: &Dataset) -> PathBuf {
     store(dataset).join(MODELS)
 }
 
-fn is_id(id: &str) -> bool {
-    let digits = id.strip_prefix('m');
-    id.len() < 20 && digits.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-}
-
-fn ids(folder: &Path) -> Vec<String> {
-    let mut ids: Vec<String> = (std::fs::read_dir(folder).into_iter().flatten())
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| is_id(n))
-        .collect();
-    ids.sort_by_key(|n| (n.len(), n.clone()));
-    ids
-}
-
-fn reserve(folder: &Path) -> Result<(String, PathBuf)> {
-    let io = |e: std::io::Error| DataError::new("io", format!("cannot create the model: {e}"));
-    std::fs::create_dir_all(folder).map_err(io)?;
-    let last = ids(folder).last().and_then(|n| n[1..].parse::<u64>().ok());
-    let mut number = last.unwrap_or(0);
-    loop {
-        number += 1;
-        let id = format!("m{number:04}");
-        match std::fs::create_dir(folder.join(&id)) {
-            Ok(()) => return Ok((id.clone(), folder.join(id))),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(io(e)),
-        }
-    }
-}
+const NUMBERS: Numbered = Numbered {
+    letter: 'm',
+    extension: "",
+};
 
 /// A name as part of a model id.
 fn word(name: &str) -> String {
@@ -354,7 +328,7 @@ fn labels(prepared: &Prepared) -> Vec<String> {
 impl Candidate {
     pub fn open(dataset: &Dataset, id: &str) -> Result<Self> {
         let folder = shelf(dataset).join(id);
-        if !is_id(id) || !folder.join(FILE).is_file() {
+        if !NUMBERS.is(id) || !folder.join(FILE).is_file() {
             return error("unknown-model", format!("there is no model `{id}`"));
         }
         let model: Trained = read_json(&folder.join(FILE))?;
@@ -369,8 +343,23 @@ impl Candidate {
 
     /// The models of a dataset in their order.
     pub fn list(dataset: &Dataset) -> Vec<Self> {
-        (ids(&shelf(dataset)).iter())
+        (NUMBERS.ids(&shelf(dataset)).iter())
             .filter_map(|id| Self::open(dataset, id).ok())
+            .collect()
+    }
+
+    /// What exports left behind that ended with their program: folders
+    /// without a model. None while something is being exported.
+    pub fn unfinished(dataset: &Dataset) -> Vec<PathBuf> {
+        let exporting = (Trial::list(dataset).iter())
+            .any(|t| t.state().is_ok_and(|s| s.status == Status::Exporting));
+        if exporting {
+            return Vec::new();
+        }
+        let shelf = shelf(dataset);
+        (NUMBERS.ids(&shelf).iter())
+            .map(|id| shelf.join(id))
+            .filter(|folder| !folder.join(FILE).exists())
             .collect()
     }
 
@@ -438,7 +427,7 @@ impl Candidate {
         let recorder = Recorder::begin(&trial, state.clone(), watch, Status::Exporting)?;
         let done = (|| {
             let (plan, prepared) = trial.prepared(dataset, &a)?;
-            let (id, folder) = reserve(&shelf(dataset))?;
+            let (id, folder) = NUMBERS.take(&shelf(dataset))?;
             let out = folder.join("export");
             let job = ExportJob {
                 job: trial.job(&a, &prepared, &out, &state)?,
@@ -528,7 +517,7 @@ impl Candidate {
         let recorder = Recorder::begin(&trial, state.clone(), watch, Status::Exporting)?;
         let done = (|| {
             let (plan, prepared) = trial.prepared(dataset, &a)?;
-            let (id, folder) = reserve(&shelf(dataset))?;
+            let (id, folder) = NUMBERS.take(&shelf(dataset))?;
             let job = ExportJob {
                 job: trial.job(&a, &prepared, &folder.join("export"), &state)?,
                 checkpoint: WeightsFile {
