@@ -172,6 +172,24 @@ Waiting for the owner:
   remote compute, no model weights beyond the two MobileSAM files without
   asking, no local automation of the desktop application.
 
+What M8.5 added, and where to read on:
+
+- **Contracts** `ov_core::training` (SDK 0.14): training backends, sample
+  selectors. `ov-ext-example` has one of each.
+- **`crates/ov-train`**: finds and speaks to workers, experiments, models and
+  their proof, the choice of samples, remote workers (ADR 0070 to 0072,
+  training.md, training-worker.md). `service` is the one table of operations
+  behind `ov train`, the MCP tools `train_*` and the desktop.
+- **`training/torch`**: the optional PyTorch worker, twelve architectures. Its
+  environment is installed by `ov train setup openvision.torch --yes` from
+  `uv.lock` and belongs to the folder, not to the system.
+- **`ov-data`**: `training.rs` (contracts, trust in proposals, unmarked
+  pictures), `numbered.rs` (a number is given once).
+- **`ov-ai`**: `ai.detect.rotated`; `drop_empty` of `ai.segment.instances`.
+- **Desktop**: `src/lib/train`, scenario `e2e/training.mjs` (CI only).
+- **Examples**: `examples/model-training`, results in `results/`. The pictures
+  and models are in `cache/`, which is not committed.
+
 What M8 added, and where to read on:
 
 - **Contract** `ov_core::data` (SDK): samples, annotations, schemas, and what an

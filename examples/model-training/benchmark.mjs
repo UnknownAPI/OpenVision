@@ -58,7 +58,6 @@ for (const [name, [set, task, options]] of Object.entries(ways).filter(([n]) => 
   // Once in a process of its own: start, load, run.
   const first = timed('run', join(dataset, model.workflow), '-i', `image_path=${picture}`, '--trace', 'minimal')[0];
   const warm = inference(join(dataset, model.workflow), picture);
-  const nodes = warm.nodes ?? [];
   found[name] = {
     dataset: set,
     picture: [definition.picture.width, definition.picture.height],
@@ -76,11 +75,13 @@ for (const [name, [set, task, options]] of Object.entries(ways).filter(([n]) => 
     model_bytes: model.bytes,
     variants,
     first_inspection_s: first,
-    warm_inspection: { total: warm.total ?? warm.wall ?? null, nodes: nodes.filter?.((n) => /infer/.test(n.node_type ?? n.type ?? n.id ?? '')) ?? null },
+    warm_inspection_ms: warm.total.median_ns / 1e6,
+    warm_model_ms: warm.nodes.find((n) => n.node_type === 'ai.infer').stats.median_ns / 1e6,
     peak_memory_mb: Math.max(...events.filter((e) => e.type === 'resources').map((e) => e.peak_memory_mb)),
     experiment_bytes: size(folder),
   };
   say(name, JSON.stringify(found[name]).slice(0, 900));
-  ov('train', 'do', dataset, JSON.stringify({ op: 'delete_experiment', experiment: experiment.id, models: true }));
+  for (const made of ov('train', 'models', dataset).answer.filter((m) => m.from.experiment === experiment.id).reverse()) ov('train', 'do', dataset, JSON.stringify({ op: 'delete_model', model: made.id }));
+  ov('train', 'do', dataset, JSON.stringify({ op: 'delete_experiment', experiment: experiment.id }));
 }
 if (!only) results('benchmark', { framework: ov('train', 'environment', 'openvision.torch'), environment_s: median(environment), steps: found });
