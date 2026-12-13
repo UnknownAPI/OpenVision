@@ -295,7 +295,7 @@ pub struct Selection {
     pub chosen: Vec<Chosen>,
     pub notes: Vec<String>,
     #[serde(default)]
-    #[cfg_attr(feature = "ts", ts(type = "Record<string, Decision>"))]
+    #[cfg_attr(feature = "ts", ts(as = "BTreeMap<String, Decision>"))]
     pub decisions: BTreeMap<SampleId, Decision>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]

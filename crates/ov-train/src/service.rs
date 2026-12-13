@@ -230,9 +230,18 @@ operations! {
     contract Contract { experiment: String } -> TrainingContract,
         r#"{"op": "contract", "experiment": "t0001"}"#,
         "Which data it learned from: version, queries, classes, counts, trust and checksums.";
-    configuration Configuration { experiment: String } -> Configuration,
+    configuration Configuration {
+        experiment: String,
+        /// A file to write; the answer is what is in it in any case.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        to: Option<String>,
+    } -> Configuration,
         r#"{"op": "configuration", "experiment": "t0001"}"#,
         "The experiment as a file that says everything it takes to repeat it.";
+    read_configuration ReadConfiguration { file: String } -> Configuration,
+        r#"{"op": "read_configuration", "file": "t0001.ovtraining.json"}"#,
+        "Reads such a file, for `repeat`.";
     repeat Repeat { configuration: Configuration } -> ExperimentDetail,
         r#"{"op": "repeat", "configuration": {"format": "openvision.training-configuration", "format_version": 1, "definition": {"name": "First", "backend": "openvision.torch", "architecture": "openvision.torch.classifier", "data": {"task": "classification", "version": "v0001", "training": {}}}}}"#,
         "Makes an experiment of a configuration.";
@@ -356,7 +365,8 @@ impl Request {
             | Self::Curves { .. }
             | Self::Log { .. }
             | Self::Contract { .. }
-            | Self::Configuration { .. }
+            | Self::Configuration { to: None, .. }
+            | Self::ReadConfiguration { .. }
             | Self::Clean { delete: false }
             | Self::Transfers {}
             | Self::Compare { .. }
@@ -372,6 +382,7 @@ impl Request {
             | Self::Repeat { .. }
             | Self::Cancel { .. }
             | Self::Report { .. }
+            | Self::Configuration { .. }
             | Self::AddEvidence { .. }
             | Self::Decide { .. } => N::Write,
             Self::Evaluate(_)
@@ -407,7 +418,10 @@ impl Request {
                 .filter_map(|i| i.file.as_mut())
                 .map(|f| (PathUse::Read, f))
                 .collect(),
-            Self::Report { to, .. } => to.iter_mut().map(|p| (PathUse::Write, p)).collect(),
+            Self::ReadConfiguration { file } => vec![(PathUse::Read, file)],
+            Self::Report { to, .. } | Self::Configuration { to, .. } => {
+                to.iter_mut().map(|p| (PathUse::Write, p)).collect()
+            }
             Self::Select(r) => {
                 let asked = [&mut r.asked, &mut r.second].into_iter().flatten();
                 let mut all: Vec<_> = asked
@@ -687,6 +701,14 @@ fn latest(dataset: &Dataset, version: Option<String>) -> Result<String> {
     }
 }
 
+/// Writes a file that is not there yet.
+fn write_new(to: &str, text: &str) -> Result<()> {
+    if Path::new(to).exists() {
+        return error("file-exists", format!("`{to}` exists already"));
+    }
+    ov_data::replace(Path::new(to), text.as_bytes())
+}
+
 /// The partitions by their roles.
 fn usual_choice(dataset: &Dataset, task: TrainingTask, version: String) -> Result<DataChoice> {
     let snapshot = dataset.version(&version)?;
@@ -915,8 +937,22 @@ fn look(
         Request::Contract { experiment } => {
             to_json::<answers::contract>(&trial(&experiment)?.contract()?)
         }
-        Request::Configuration { experiment } => {
-            to_json::<answers::configuration>(&configuration(dataset, &experiment)?)
+        Request::Configuration { experiment, to } => {
+            let file = configuration(dataset, &experiment)?;
+            if let Some(to) = to {
+                let text = serde_json::to_string_pretty(&file)
+                    .map_err(|e| DataError::new("internal", e.to_string()))?;
+                write_new(&to, &text)?;
+            }
+            to_json::<answers::configuration>(&file)
+        }
+        Request::ReadConfiguration { file } => {
+            let unreadable =
+                |e: String| DataError::new("unreadable-file", format!("`{file}`: {e}"));
+            let bytes = std::fs::read(&file).map_err(|e| unreadable(e.to_string()))?;
+            let found: Configuration =
+                serde_json::from_slice(&bytes).map_err(|e| unreadable(e.to_string()))?;
+            to_json::<answers::read_configuration>(&found)
         }
         Request::Repeat { configuration } => {
             let definition = from_configuration(configuration)?;
@@ -959,10 +995,7 @@ fn look(
         Request::Report { experiments, to } => {
             let text = crate::report::markdown(dataset, &experiments)?;
             if let Some(to) = to {
-                if Path::new(&to).exists() {
-                    return error("file-exists", format!("`{to}` exists already"));
-                }
-                ov_data::replace(Path::new(&to), text.as_bytes())?;
+                write_new(&to, &text)?;
             }
             to_json::<answers::report>(&text)
         }

@@ -1,0 +1,2142 @@
+{
+  "architecture": {
+    "description": "One weight per pixel and class: a softmax regression. It tells pictures apart whose classes differ in brightness or colour at fixed places.",
+    "exports": [
+      "example.program"
+    ],
+    "id": "example.linear",
+    "initializations": [
+      {
+        "id": "zero",
+        "licence": "",
+        "normalization": {
+          "channels": "rgb",
+          "mean": [
+            0.5
+          ],
+          "min_width": 0,
+          "pad": 0.0,
+          "scale": 0.00392,
+          "std": [
+            0.5
+          ]
+        },
+        "source": "",
+        "title": "Every weight 0"
+      }
+    ],
+    "learns": true,
+    "licence": "Apache-2.0",
+    "limitations": [
+      "It sees no shapes, only places."
+    ],
+    "metrics": [
+      {
+        "better": "higher",
+        "id": "accuracy",
+        "title": "Share of right answers"
+      }
+    ],
+    "needs": [
+      "one class per picture"
+    ],
+    "parameters": [
+      {
+        "default": 100,
+        "description": "How often every training picture is seen.",
+        "id": "epochs",
+        "kind": "integer",
+        "maximum": 100000.0,
+        "minimum": 1.0,
+        "name": "Epochs"
+      },
+      {
+        "default": 0.05,
+        "description": "The length of a step.",
+        "id": "learning_rate",
+        "kind": "number",
+        "maximum": 10.0,
+        "minimum": 1e-6,
+        "name": "Learning rate"
+      },
+      {
+        "default": 0.001,
+        "description": "Pulls weights towards 0.",
+        "id": "weight_decay",
+        "kind": "number",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "name": "Weight decay"
+      }
+    ],
+    "precisions": [
+      "fp32"
+    ],
+    "presets": [
+      {
+        "id": "quick",
+        "parameters": {
+          "epochs": 20
+        },
+        "title": "Quick try"
+      }
+    ],
+    "size": {
+      "fixed": true,
+      "height": 16,
+      "multiple": 1,
+      "width": 16
+    },
+    "tasks": [
+      "classification"
+    ],
+    "title": "Linear classifier",
+    "version": "1"
+  },
+  "backends": [
+    {
+      "architectures": [
+        {
+          "id": "example.linear",
+          "learns": true,
+          "tasks": [
+            "classification"
+          ],
+          "title": "Linear classifier"
+        }
+      ],
+      "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+      "id": "example.training",
+      "licence": "Apache-2.0",
+      "limitations": [
+        "One architecture, for demonstration."
+      ],
+      "name": "Example training",
+      "problem": null,
+      "remote": false,
+      "resumes": true,
+      "version": "1.0.0"
+    }
+  ],
+  "compare": {
+    "differences": [
+      {
+        "path": "parameters.learning_rate",
+        "values": [
+          0.05,
+          0.1
+        ]
+      }
+    ],
+    "experiments": [
+      {
+        "best": {
+          "accuracy": 1.0,
+          "loss": 0.0328
+        },
+        "best_epoch": 8,
+        "curves": {
+          "training.accuracy": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              2.0,
+              1.0
+            ],
+            [
+              3.0,
+              1.0
+            ],
+            [
+              4.0,
+              1.0
+            ],
+            [
+              5.0,
+              1.0
+            ],
+            [
+              6.0,
+              1.0
+            ],
+            [
+              7.0,
+              1.0
+            ],
+            [
+              8.0,
+              1.0
+            ]
+          ],
+          "training.loss": [
+            [
+              1.0,
+              0.172
+            ],
+            [
+              2.0,
+              0.105
+            ],
+            [
+              3.0,
+              0.0761
+            ],
+            [
+              4.0,
+              0.06
+            ],
+            [
+              5.0,
+              0.0497
+            ],
+            [
+              6.0,
+              0.0424
+            ],
+            [
+              7.0,
+              0.037
+            ],
+            [
+              8.0,
+              0.0328
+            ]
+          ],
+          "validation.accuracy": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              2.0,
+              1.0
+            ],
+            [
+              3.0,
+              1.0
+            ],
+            [
+              4.0,
+              1.0
+            ],
+            [
+              5.0,
+              1.0
+            ],
+            [
+              6.0,
+              1.0
+            ],
+            [
+              7.0,
+              1.0
+            ],
+            [
+              8.0,
+              1.0
+            ]
+          ],
+          "validation.loss": [
+            [
+              1.0,
+              0.172
+            ],
+            [
+              2.0,
+              0.105
+            ],
+            [
+              3.0,
+              0.0762
+            ],
+            [
+              4.0,
+              0.0601
+            ],
+            [
+              5.0,
+              0.0497
+            ],
+            [
+              6.0,
+              0.0424
+            ],
+            [
+              7.0,
+              0.037
+            ],
+            [
+              8.0,
+              0.0328
+            ]
+          ]
+        },
+        "id": "t0001",
+        "models": [
+          {
+            "bytes": 1000,
+            "id": "m0001",
+            "milliseconds": 2,
+            "model": "trained.sides_2",
+            "stage": "evaluated",
+            "studies": [
+              "e0001"
+            ],
+            "variant": null,
+            "version": "1"
+          }
+        ],
+        "name": "Linear classifier v0001",
+        "peak_memory_mb": null,
+        "seconds": 2,
+        "status": "exported",
+        "task": "classification"
+      },
+      {
+        "best": {
+          "accuracy": 1.0,
+          "loss": 0.0128
+        },
+        "best_epoch": 8,
+        "curves": {
+          "training.accuracy": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              2.0,
+              1.0
+            ],
+            [
+              3.0,
+              1.0
+            ],
+            [
+              4.0,
+              1.0
+            ],
+            [
+              5.0,
+              1.0
+            ],
+            [
+              6.0,
+              1.0
+            ],
+            [
+              7.0,
+              1.0
+            ],
+            [
+              8.0,
+              1.0
+            ]
+          ],
+          "training.loss": [
+            [
+              1.0,
+              0.0344
+            ],
+            [
+              2.0,
+              0.0276
+            ],
+            [
+              3.0,
+              0.023
+            ],
+            [
+              4.0,
+              0.0198
+            ],
+            [
+              5.0,
+              0.0174
+            ],
+            [
+              6.0,
+              0.0155
+            ],
+            [
+              7.0,
+              0.014
+            ],
+            [
+              8.0,
+              0.0128
+            ]
+          ],
+          "validation.accuracy": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              2.0,
+              1.0
+            ],
+            [
+              3.0,
+              1.0
+            ],
+            [
+              4.0,
+              1.0
+            ],
+            [
+              5.0,
+              1.0
+            ],
+            [
+              6.0,
+              1.0
+            ],
+            [
+              7.0,
+              1.0
+            ],
+            [
+              8.0,
+              1.0
+            ]
+          ],
+          "validation.loss": [
+            [
+              1.0,
+              0.0345
+            ],
+            [
+              2.0,
+              0.0276
+            ],
+            [
+              3.0,
+              0.023
+            ],
+            [
+              4.0,
+              0.0198
+            ],
+            [
+              5.0,
+              0.0174
+            ],
+            [
+              6.0,
+              0.0155
+            ],
+            [
+              7.0,
+              0.014
+            ],
+            [
+              8.0,
+              0.0128
+            ]
+          ]
+        },
+        "id": "t0002",
+        "models": [],
+        "name": "Linear classifier v0001",
+        "peak_memory_mb": null,
+        "seconds": 2,
+        "status": "completed",
+        "task": "classification"
+      }
+    ],
+    "notes": [
+      "These numbers are the backend's, of the samples that chose the checkpoints: they are too good as an estimate of what the model does with unseen parts."
+    ],
+    "same_data": true
+  },
+  "configuration": {
+    "data": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "dataset": {
+      "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+      "kind": "dataset",
+      "name": "Sides 2",
+      "version": "ds-00/v0001"
+    },
+    "definition": {
+      "architecture": "example.linear",
+      "backend": "example.training",
+      "budget": {},
+      "data": {
+        "task": "classification",
+        "test": [
+          "test"
+        ],
+        "training": {
+          "condition": {
+            "is": "any",
+            "of": [
+              {
+                "is": "partition",
+                "partition": "train"
+              },
+              {
+                "is": "partition",
+                "partition": "training"
+              }
+            ]
+          }
+        },
+        "trust": {
+          "reviewed_only": false,
+          "without_difficult": false
+        },
+        "unmarked": "reviewed",
+        "validation": {
+          "condition": {
+            "is": "partition",
+            "partition": "validation"
+          }
+        },
+        "version": "v0001"
+      },
+      "device": "cpu",
+      "initialization": {
+        "id": "zero"
+      },
+      "name": "Linear classifier v0001",
+      "parameters": {
+        "epochs": 8,
+        "learning_rate": 0.05,
+        "weight_decay": 0.001
+      },
+      "picture": {
+        "fit": "stretch",
+        "height": 8,
+        "width": 10
+      },
+      "precision": "fp32",
+      "seed": 1
+    },
+    "environment": {
+      "architecture": "",
+      "logical_processors": 8,
+      "os": "",
+      "processor": "a processor",
+      "software": {
+        "OpenVision": "0"
+      }
+    },
+    "format": "openvision.training-configuration",
+    "format_version": 1
+  },
+  "create": {
+    "experiment": {
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "definition": {
+        "architecture": "example.linear",
+        "backend": "example.training",
+        "budget": {},
+        "data": {
+          "task": "classification",
+          "test": [
+            "test"
+          ],
+          "training": {
+            "condition": {
+              "is": "any",
+              "of": [
+                {
+                  "is": "partition",
+                  "partition": "train"
+                },
+                {
+                  "is": "partition",
+                  "partition": "training"
+                }
+              ]
+            }
+          },
+          "trust": {
+            "reviewed_only": false,
+            "without_difficult": false
+          },
+          "unmarked": "reviewed",
+          "validation": {
+            "condition": {
+              "is": "partition",
+              "partition": "validation"
+            }
+          },
+          "version": "v0001"
+        },
+        "device": "cpu",
+        "initialization": {
+          "id": "zero"
+        },
+        "name": "Linear classifier v0001",
+        "parameters": {
+          "epochs": 8,
+          "learning_rate": 0.05,
+          "weight_decay": 0.001
+        },
+        "picture": {
+          "fit": "stretch",
+          "height": 8,
+          "width": 10
+        },
+        "precision": "fp32",
+        "seed": 1
+      },
+      "format": "openvision.training-experiment",
+      "format_version": 1,
+      "id": "t0001",
+      "origin": {}
+    },
+    "folder": "C:/sets/sides/experiments/t0001",
+    "models": [],
+    "state": {
+      "beat": 1797000000,
+      "check": null,
+      "checkpoints": [],
+      "data": null,
+      "effective": null,
+      "ended": null,
+      "failure": null,
+      "gpu_memory_mb": null,
+      "initialization": null,
+      "metrics": {},
+      "outcome": null,
+      "peak_memory_mb": null,
+      "problems": 0,
+      "process": 4242,
+      "progress": null,
+      "seconds": 2,
+      "started": null,
+      "status": "draft"
+    }
+  },
+  "curves": {
+    "training.accuracy": [
+      [
+        1.0,
+        1.0
+      ],
+      [
+        2.0,
+        1.0
+      ],
+      [
+        3.0,
+        1.0
+      ],
+      [
+        4.0,
+        1.0
+      ],
+      [
+        5.0,
+        1.0
+      ],
+      [
+        6.0,
+        1.0
+      ],
+      [
+        7.0,
+        1.0
+      ],
+      [
+        8.0,
+        1.0
+      ]
+    ],
+    "training.loss": [
+      [
+        1.0,
+        0.172
+      ],
+      [
+        2.0,
+        0.105
+      ],
+      [
+        3.0,
+        0.0761
+      ],
+      [
+        4.0,
+        0.06
+      ],
+      [
+        5.0,
+        0.0497
+      ],
+      [
+        6.0,
+        0.0424
+      ],
+      [
+        7.0,
+        0.037
+      ],
+      [
+        8.0,
+        0.0328
+      ]
+    ],
+    "validation.accuracy": [
+      [
+        1.0,
+        1.0
+      ],
+      [
+        2.0,
+        1.0
+      ],
+      [
+        3.0,
+        1.0
+      ],
+      [
+        4.0,
+        1.0
+      ],
+      [
+        5.0,
+        1.0
+      ],
+      [
+        6.0,
+        1.0
+      ],
+      [
+        7.0,
+        1.0
+      ],
+      [
+        8.0,
+        1.0
+      ]
+    ],
+    "validation.loss": [
+      [
+        1.0,
+        0.172
+      ],
+      [
+        2.0,
+        0.105
+      ],
+      [
+        3.0,
+        0.0762
+      ],
+      [
+        4.0,
+        0.0601
+      ],
+      [
+        5.0,
+        0.0497
+      ],
+      [
+        6.0,
+        0.0424
+      ],
+      [
+        7.0,
+        0.037
+      ],
+      [
+        8.0,
+        0.0328
+      ]
+    ]
+  },
+  "environment": {
+    "architecture": "",
+    "logical_processors": 8,
+    "os": "",
+    "processor": "a processor",
+    "software": {
+      "OpenVision": "0"
+    }
+  },
+  "experiment": {
+    "experiment": {
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "definition": {
+        "architecture": "example.linear",
+        "backend": "example.training",
+        "budget": {},
+        "data": {
+          "task": "classification",
+          "test": [
+            "test"
+          ],
+          "training": {
+            "condition": {
+              "is": "any",
+              "of": [
+                {
+                  "is": "partition",
+                  "partition": "train"
+                },
+                {
+                  "is": "partition",
+                  "partition": "training"
+                }
+              ]
+            }
+          },
+          "trust": {
+            "reviewed_only": false,
+            "without_difficult": false
+          },
+          "unmarked": "reviewed",
+          "validation": {
+            "condition": {
+              "is": "partition",
+              "partition": "validation"
+            }
+          },
+          "version": "v0001"
+        },
+        "device": "cpu",
+        "initialization": {
+          "id": "zero"
+        },
+        "name": "Linear classifier v0001",
+        "parameters": {
+          "epochs": 8,
+          "learning_rate": 0.05,
+          "weight_decay": 0.001
+        },
+        "picture": {
+          "fit": "stretch",
+          "height": 8,
+          "width": 10
+        },
+        "precision": "fp32",
+        "seed": 1
+      },
+      "format": "openvision.training-experiment",
+      "format_version": 1,
+      "id": "t0001",
+      "origin": {}
+    },
+    "folder": "C:/sets/sides/experiments/t0001",
+    "models": [
+      "m0001"
+    ],
+    "state": {
+      "beat": 1797000000,
+      "check": {
+        "facts": {
+          "training": 36,
+          "weights": 482
+        },
+        "warnings": []
+      },
+      "checkpoints": [
+        {
+          "best": true,
+          "bytes": 1000,
+          "epoch": 8,
+          "file": "checkpoints/best.json",
+          "sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "values": {
+            "accuracy": 1.0,
+            "loss": 0.0328
+          }
+        },
+        {
+          "best": false,
+          "bytes": 1000,
+          "epoch": 8,
+          "file": "checkpoints/last.json",
+          "sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "values": {
+            "accuracy": 1.0,
+            "loss": 0.0328
+          }
+        }
+      ],
+      "data": {
+        "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "classes": {
+          "left": 18,
+          "right": 18
+        },
+        "folder": "prepared/0f0f0f0f0f0f0f0f",
+        "reused": true,
+        "training": 36,
+        "validation": 12,
+        "warnings": []
+      },
+      "effective": {
+        "device": "cpu",
+        "environment": {
+          "architecture": "",
+          "logical_processors": 8,
+          "os": "",
+          "processor": "a processor",
+          "software": {
+            "OpenVision": "0"
+          }
+        },
+        "parameters": {
+          "epochs": 8,
+          "learning_rate": 0.05,
+          "weight_decay": 0.001
+        },
+        "precision": "fp32"
+      },
+      "ended": 1797000000,
+      "failure": null,
+      "gpu_memory_mb": null,
+      "initialization": {
+        "id": "zero"
+      },
+      "metrics": {
+        "training": {
+          "accuracy": 1.0,
+          "loss": 0.0328
+        },
+        "validation": {
+          "accuracy": 1.0,
+          "loss": 0.0328
+        }
+      },
+      "outcome": {
+        "best": {
+          "best": true,
+          "bytes": 1000,
+          "epoch": 8,
+          "file": "checkpoints/best.json",
+          "sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "values": {
+            "accuracy": 1.0,
+            "loss": 0.0328
+          }
+        },
+        "facts": {
+          "steps": 8
+        },
+        "last": {
+          "best": false,
+          "bytes": 1000,
+          "epoch": 8,
+          "file": "checkpoints/last.json",
+          "sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "values": {
+            "accuracy": 1.0,
+            "loss": 0.0328
+          }
+        },
+        "seconds": 2,
+        "selected_by": "accuracy",
+        "stopped": "done"
+      },
+      "peak_memory_mb": null,
+      "problems": 0,
+      "process": 4242,
+      "progress": null,
+      "seconds": 2,
+      "started": 1797000000,
+      "status": "exported"
+    }
+  },
+  "experiments": [
+    {
+      "architecture": "example.linear",
+      "backend": "example.training",
+      "best": {
+        "accuracy": 1.0,
+        "loss": 0.0328
+      },
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "failure": null,
+      "id": "t0001",
+      "models": [
+        "m0001"
+      ],
+      "name": "Linear classifier v0001",
+      "origin": {},
+      "progress": null,
+      "seconds": 2,
+      "status": "exported",
+      "task": "classification",
+      "version": "v0001"
+    },
+    {
+      "architecture": "example.linear",
+      "backend": "example.training",
+      "best": {
+        "accuracy": 1.0,
+        "loss": 0.0128
+      },
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "failure": null,
+      "id": "t0002",
+      "models": [],
+      "name": "Linear classifier v0001",
+      "origin": {
+        "changed": [
+          "parameters.learning_rate"
+        ],
+        "experiment": "t0001"
+      },
+      "progress": null,
+      "seconds": 2,
+      "status": "completed",
+      "task": "classification",
+      "version": "v0001"
+    },
+    {
+      "architecture": "example.linear",
+      "backend": "example.training",
+      "best": {},
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "failure": null,
+      "id": "t0003",
+      "models": [],
+      "name": "Linear classifier v0001",
+      "origin": {
+        "experiment": "t0001"
+      },
+      "progress": null,
+      "seconds": 2,
+      "status": "draft",
+      "task": "classification",
+      "version": "v0001"
+    }
+  ],
+  "log": [
+    "epoch 1 of 8",
+    "epoch 2 of 8"
+  ],
+  "model": {
+    "by": {
+      "agent": false,
+      "name": "Ada"
+    },
+    "bytes": 1000,
+    "calibration": null,
+    "comparison": {
+      "pictures": 8,
+      "runtime": "none"
+    },
+    "created": "2026-12-12T08:00:00Z",
+    "evidence": [
+      {
+        "at": "2026-12-12T08:00:00Z",
+        "by": {
+          "agent": false,
+          "name": "Ada"
+        },
+        "chosen_with": 0,
+        "model_only": true,
+        "partitions": {
+          "test": 12
+        },
+        "samples": 12,
+        "study": "e0001",
+        "trained_with": 0,
+        "version": "v0001"
+      }
+    ],
+    "format": "openvision.trained-model",
+    "format_version": 1,
+    "from": {
+      "architecture": "example.linear",
+      "architecture_version": "1",
+      "backend": "example.training",
+      "checkpoint": "checkpoints/best.json",
+      "checkpoint_sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+      "data": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+      "dataset": {
+        "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "kind": "dataset",
+        "name": "Sides 2",
+        "version": "ds-00/v0001"
+      },
+      "epoch": 8,
+      "experiment": "t0001",
+      "initialization": "zero"
+    },
+    "history": [
+      {
+        "at": "2026-12-12T08:00:00Z",
+        "by": {
+          "agent": false,
+          "name": "Ada"
+        },
+        "note": "example.linear 1",
+        "stage": "exported"
+      },
+      {
+        "at": "2026-12-12T08:00:00Z",
+        "by": {
+          "agent": false,
+          "name": "Ada"
+        },
+        "stage": "compatible"
+      },
+      {
+        "at": "2026-12-12T08:00:00Z",
+        "by": {
+          "agent": false,
+          "name": "Ada"
+        },
+        "note": "study e0001",
+        "stage": "evaluated"
+      }
+    ],
+    "id": "m0001",
+    "model": "trained.sides_2",
+    "resource": "experiments/models/m0001/sides_2-1.ovmodel.json",
+    "resource_sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "stage": "evaluated",
+    "task": "classification",
+    "thresholds": {},
+    "variant": null,
+    "verification": {
+      "at": "2026-12-12T08:00:00Z",
+      "from_files": 8,
+      "input": {
+        "allowed": 0.00001,
+        "largest": 0,
+        "scale": 0.553
+      },
+      "milliseconds": 2,
+      "notes": [],
+      "outputs": {
+        "scores": {
+          "allowed": 0.00027,
+          "largest": 0,
+          "scale": 1.7
+        }
+      },
+      "passed": true,
+      "pictures": 8,
+      "problems": [],
+      "provider": null,
+      "runtime": "example.reference 1.0.0"
+    },
+    "version": "1",
+    "workflow": "experiments/models/m0001/try.ovwf.json"
+  },
+  "models": [
+    {
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "bytes": 1000,
+      "calibration": null,
+      "comparison": {
+        "pictures": 8,
+        "runtime": "none"
+      },
+      "created": "2026-12-12T08:00:00Z",
+      "evidence": [
+        {
+          "at": "2026-12-12T08:00:00Z",
+          "by": {
+            "agent": false,
+            "name": "Ada"
+          },
+          "chosen_with": 0,
+          "model_only": true,
+          "partitions": {
+            "test": 12
+          },
+          "samples": 12,
+          "study": "e0001",
+          "trained_with": 0,
+          "version": "v0001"
+        }
+      ],
+      "format": "openvision.trained-model",
+      "format_version": 1,
+      "from": {
+        "architecture": "example.linear",
+        "architecture_version": "1",
+        "backend": "example.training",
+        "checkpoint": "checkpoints/best.json",
+        "checkpoint_sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "data": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "dataset": {
+          "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "kind": "dataset",
+          "name": "Sides 2",
+          "version": "ds-00/v0001"
+        },
+        "epoch": 8,
+        "experiment": "t0001",
+        "initialization": "zero"
+      },
+      "history": [
+        {
+          "at": "2026-12-12T08:00:00Z",
+          "by": {
+            "agent": false,
+            "name": "Ada"
+          },
+          "note": "example.linear 1",
+          "stage": "exported"
+        },
+        {
+          "at": "2026-12-12T08:00:00Z",
+          "by": {
+            "agent": false,
+            "name": "Ada"
+          },
+          "stage": "compatible"
+        },
+        {
+          "at": "2026-12-12T08:00:00Z",
+          "by": {
+            "agent": false,
+            "name": "Ada"
+          },
+          "note": "study e0001",
+          "stage": "evaluated"
+        }
+      ],
+      "id": "m0001",
+      "model": "trained.sides_2",
+      "resource": "experiments/models/m0001/sides_2-1.ovmodel.json",
+      "resource_sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+      "sha256": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+      "stage": "evaluated",
+      "task": "classification",
+      "thresholds": {},
+      "variant": null,
+      "verification": {
+        "at": "2026-12-12T08:00:00Z",
+        "from_files": 8,
+        "input": {
+          "allowed": 0.00001,
+          "largest": 0,
+          "scale": 0.553
+        },
+        "milliseconds": 2,
+        "notes": [],
+        "outputs": {
+          "scores": {
+            "allowed": 0.00027,
+            "largest": 0,
+            "scale": 1.7
+          }
+        },
+        "passed": true,
+        "pictures": 8,
+        "problems": [],
+        "provider": null,
+        "runtime": "example.reference 1.0.0"
+      },
+      "version": "1",
+      "workflow": "experiments/models/m0001/try.ovwf.json"
+    }
+  ],
+  "outline": {
+    "architecture": "example.linear",
+    "backend": "example.training",
+    "budget": {},
+    "data": {
+      "task": "classification",
+      "test": [
+        "test"
+      ],
+      "training": {
+        "condition": {
+          "is": "any",
+          "of": [
+            {
+              "is": "partition",
+              "partition": "train"
+            },
+            {
+              "is": "partition",
+              "partition": "training"
+            }
+          ]
+        }
+      },
+      "trust": {
+        "reviewed_only": false,
+        "without_difficult": false
+      },
+      "unmarked": "reviewed",
+      "validation": {
+        "condition": {
+          "is": "partition",
+          "partition": "validation"
+        }
+      },
+      "version": "v0001"
+    },
+    "device": "cpu",
+    "initialization": {
+      "id": "zero"
+    },
+    "name": "Linear classifier v0001",
+    "parameters": {
+      "epochs": 100,
+      "learning_rate": 0.05,
+      "weight_decay": 0.001
+    },
+    "picture": {
+      "fit": "letterbox",
+      "height": 16,
+      "width": 16
+    },
+    "precision": "fp32",
+    "seed": 1
+  },
+  "overview": {
+    "base_version": "v0001",
+    "changed": true,
+    "header": {
+      "attribution": "",
+      "description": "",
+      "fields": [],
+      "imports": [
+        {
+          "annotations": 0,
+          "at": "2026-12-12T08:00:00Z",
+          "by": "Ada",
+          "format": "openvision.format.images",
+          "id": "i0001",
+          "problem_count": 0,
+          "samples": 60,
+          "source": "C:/sets/pictures"
+        }
+      ],
+      "license": "",
+      "name": "Sides 2",
+      "next_annotation": 61,
+      "next_sample": 61,
+      "owner": "",
+      "partitions": [
+        {
+          "id": "train",
+          "name": "Training",
+          "role": "training"
+        },
+        {
+          "id": "validation",
+          "name": "validation",
+          "role": "validation",
+          "uses": [
+            {
+              "at": "2026-12-12T08:00:00Z",
+              "by": "Ada",
+              "detail": "experiment `t0001`",
+              "purpose": "tuning"
+            },
+            {
+              "at": "2026-12-12T08:00:00Z",
+              "by": "Ada",
+              "detail": "experiment `t0002`",
+              "purpose": "tuning"
+            }
+          ]
+        },
+        {
+          "id": "test",
+          "locked": true,
+          "locks": [
+            {
+              "at": "2026-12-12T08:00:00Z",
+              "by": "Ada",
+              "locked": true,
+              "reason": "for the last test"
+            }
+          ],
+          "name": "test",
+          "role": "test"
+        },
+        {
+          "id": "reference",
+          "name": "Reference",
+          "role": "reference"
+        },
+        {
+          "id": "calibration",
+          "name": "Calibration",
+          "role": "calibration"
+        },
+        {
+          "id": "development",
+          "name": "Development",
+          "role": "development"
+        },
+        {
+          "id": "training",
+          "name": "training",
+          "role": "training",
+          "uses": [
+            {
+              "at": "2026-12-12T08:00:00Z",
+              "by": "Ada",
+              "detail": "experiment `t0001`",
+              "purpose": "training"
+            },
+            {
+              "at": "2026-12-12T08:00:00Z",
+              "by": "Ada",
+              "detail": "experiment `t0002`",
+              "purpose": "training"
+            }
+          ]
+        }
+      ],
+      "repeats": [],
+      "schema": {
+        "classes": [
+          {
+            "acceptance": "accept",
+            "id": "left",
+            "name": "Left",
+            "role": "label"
+          },
+          {
+            "acceptance": "reject",
+            "id": "right",
+            "name": "Right",
+            "role": "label"
+          }
+        ],
+        "single_label": true,
+        "version": 2
+      },
+      "source": "",
+      "splits": [],
+      "views": []
+    },
+    "id": "ds-00",
+    "notices": [],
+    "path": "C:/sets/sides",
+    "redo": null,
+    "revision": 6,
+    "samples": 60,
+    "undo": "take label Right off 6 samples",
+    "variables": [
+      {
+        "annotated": true,
+        "id": "label",
+        "name": "Label"
+      },
+      {
+        "annotated": true,
+        "id": "acceptance",
+        "name": "Accepted or not"
+      },
+      {
+        "annotated": false,
+        "id": "partition",
+        "name": "Partition"
+      },
+      {
+        "annotated": true,
+        "id": "status",
+        "name": "Review status"
+      },
+      {
+        "annotated": false,
+        "id": "origin",
+        "name": "Import"
+      },
+      {
+        "annotated": false,
+        "id": "size",
+        "name": "Image size"
+      },
+      {
+        "annotated": false,
+        "id": "aspect",
+        "name": "Aspect ratio"
+      },
+      {
+        "annotated": false,
+        "id": "image:brightness",
+        "name": "Brightness"
+      },
+      {
+        "annotated": false,
+        "id": "image:contrast",
+        "name": "Contrast"
+      },
+      {
+        "annotated": false,
+        "id": "image:dark",
+        "name": "Black pixels"
+      },
+      {
+        "annotated": false,
+        "id": "image:bright",
+        "name": "Saturated pixels"
+      },
+      {
+        "annotated": false,
+        "id": "image:sharpness",
+        "name": "Sharpness"
+      },
+      {
+        "annotated": false,
+        "id": "image:saturation",
+        "name": "Colour saturation"
+      },
+      {
+        "annotated": false,
+        "id": "image:red",
+        "name": "Red"
+      },
+      {
+        "annotated": false,
+        "id": "image:green",
+        "name": "Green"
+      },
+      {
+        "annotated": false,
+        "id": "image:blue",
+        "name": "Blue"
+      },
+      {
+        "annotated": false,
+        "id": "image:balance_x",
+        "name": "Brightness balance, horizontal"
+      },
+      {
+        "annotated": false,
+        "id": "image:balance_y",
+        "name": "Brightness balance, vertical"
+      },
+      {
+        "annotated": false,
+        "id": "image:border",
+        "name": "Background brightness"
+      },
+      {
+        "annotated": false,
+        "id": "image:foreground",
+        "name": "Foreground share"
+      },
+      {
+        "annotated": false,
+        "id": "image:foreground_x",
+        "name": "Foreground position x"
+      },
+      {
+        "annotated": false,
+        "id": "image:foreground_y",
+        "name": "Foreground position y"
+      },
+      {
+        "annotated": false,
+        "id": "image:foreground_angle",
+        "name": "Foreground orientation"
+      },
+      {
+        "annotated": true,
+        "id": "annotations",
+        "name": "Annotations in the image"
+      },
+      {
+        "annotated": true,
+        "id": "area",
+        "name": "Annotated share of the image"
+      },
+      {
+        "annotated": true,
+        "id": "area_x",
+        "name": "Centre of annotations, x"
+      },
+      {
+        "annotated": true,
+        "id": "area_y",
+        "name": "Centre of annotations, y"
+      }
+    ],
+    "version": null,
+    "versions": [
+      {
+        "annotations": 60,
+        "author": "Ada",
+        "created": "2026-12-12T08:00:00Z",
+        "dataset": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "id": "v0001",
+        "linked": 0,
+        "manifest": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "message": "first",
+        "samples": 60
+      }
+    ]
+  },
+  "review": {
+    "check": {
+      "facts": {
+        "training": 36,
+        "weights": 482
+      },
+      "warnings": []
+    },
+    "data": {
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "classes": [
+        {
+          "from": [],
+          "id": "left",
+          "name": "Left",
+          "role": "label"
+        },
+        {
+          "from": [],
+          "id": "right",
+          "name": "Right",
+          "role": "label"
+        }
+      ],
+      "created": "2026-12-12T08:00:00Z",
+      "dataset": {
+        "checksum": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "kind": "dataset",
+        "name": "Sides 2",
+        "version": "ds-00/v0001"
+      },
+      "files": "",
+      "format": "openvision.training-data",
+      "format_version": 1,
+      "parameters": {},
+      "schema": {
+        "classes": [
+          {
+            "acceptance": "accept",
+            "id": "left",
+            "name": "Left",
+            "role": "label"
+          },
+          {
+            "acceptance": "reject",
+            "id": "right",
+            "name": "Right",
+            "role": "label"
+          }
+        ],
+        "single_label": true,
+        "version": 2
+      },
+      "task": "classification",
+      "test": [
+        {
+          "locked": true,
+          "membership": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "partition": "test",
+          "samples": 12
+        }
+      ],
+      "training": {
+        "classes": {
+          "left": 18,
+          "right": 18
+        },
+        "independent": 36,
+        "membership": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "partitions": {
+          "training": 36
+        },
+        "query": {
+          "condition": {
+            "is": "any",
+            "of": [
+              {
+                "is": "partition",
+                "partition": "train"
+              },
+              {
+                "is": "partition",
+                "partition": "training"
+              }
+            ]
+          }
+        },
+        "samples": 36,
+        "variations": 0,
+        "weak": 0
+      },
+      "trust": {
+        "reviewed_only": false,
+        "without_difficult": false
+      },
+      "unmarked": "reviewed",
+      "validation": {
+        "classes": {
+          "left": 6,
+          "right": 6
+        },
+        "independent": 12,
+        "membership": "sha256:0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "partitions": {
+          "validation": 12
+        },
+        "query": {
+          "condition": {
+            "is": "partition",
+            "partition": "validation"
+          }
+        },
+        "samples": 12,
+        "variations": 0,
+        "weak": 0
+      },
+      "variations": {},
+      "warnings": [],
+      "written_as": ""
+    },
+    "definition": {
+      "architecture": "example.linear",
+      "backend": "example.training",
+      "budget": {},
+      "data": {
+        "task": "classification",
+        "test": [
+          "test"
+        ],
+        "training": {
+          "condition": {
+            "is": "any",
+            "of": [
+              {
+                "is": "partition",
+                "partition": "train"
+              },
+              {
+                "is": "partition",
+                "partition": "training"
+              }
+            ]
+          }
+        },
+        "trust": {
+          "reviewed_only": false,
+          "without_difficult": false
+        },
+        "unmarked": "reviewed",
+        "validation": {
+          "condition": {
+            "is": "partition",
+            "partition": "validation"
+          }
+        },
+        "version": "v0001"
+      },
+      "device": "cpu",
+      "initialization": {
+        "id": "zero"
+      },
+      "name": "Linear classifier v0001",
+      "parameters": {
+        "epochs": 8,
+        "learning_rate": 0.05,
+        "weight_decay": 0.001
+      },
+      "picture": {
+        "fit": "stretch",
+        "height": 8,
+        "width": 10
+      },
+      "precision": "fp32",
+      "seed": 1
+    },
+    "environment": {
+      "architecture": "",
+      "logical_processors": 8,
+      "os": "",
+      "processor": "a processor",
+      "software": {
+        "OpenVision": "0"
+      }
+    },
+    "pictures_mb": 1000,
+    "warnings": []
+  },
+  "select": {
+    "open": 3,
+    "selection": {
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "chosen": [
+        {
+          "place": 1,
+          "sample": "s000002",
+          "why": [
+            "drawn at random"
+          ]
+        },
+        {
+          "place": 2,
+          "sample": "s000005",
+          "why": [
+            "drawn at random"
+          ]
+        },
+        {
+          "place": 3,
+          "sample": "s000001",
+          "why": [
+            "drawn at random"
+          ]
+        }
+      ],
+      "created": "2026-12-12T08:00:00Z",
+      "decisions": {},
+      "format": "openvision.review-selection",
+      "format_version": 1,
+      "id": "s0001",
+      "model": [],
+      "notes": [],
+      "population": {
+        "alike": 0,
+        "alike_annotated": 0,
+        "annotated": 42,
+        "eligible": 6,
+        "found": 60,
+        "locked": 12,
+        "not_looked_at": 0,
+        "test": 0,
+        "unrated": 0
+      },
+      "request": {
+        "annotated": false,
+        "budget": 3,
+        "name": "First look",
+        "near": {
+          "bits": 6,
+          "likeness": 0.995
+        },
+        "pool": 5,
+        "population": 2000,
+        "query": {},
+        "repeats": false,
+        "seed": 1,
+        "space": {
+          "distance": "euclidean",
+          "vectors": {
+            "kind": "image_values"
+          }
+        }
+      },
+      "revision": 6,
+      "second": []
+    },
+    "status": [
+      "unannotated",
+      "unannotated",
+      "unannotated"
+    ],
+    "waiting": [
+      "open",
+      "open",
+      "open"
+    ]
+  },
+  "selections": [
+    {
+      "by": {
+        "agent": false,
+        "name": "Ada"
+      },
+      "chosen": 3,
+      "created": "2026-12-12T08:00:00Z",
+      "id": "s0001",
+      "name": "First look",
+      "open": 3,
+      "selector": null
+    }
+  ],
+  "selectors": [
+    {
+      "description": "The samples a model is most sure to show one class.",
+      "id": "example.wanted_class",
+      "limitations": [
+        "It finds more of what the model knows already, not what it misses."
+      ],
+      "name": "Wanted class",
+      "needs": [
+        "predictions"
+      ],
+      "parameters": [
+        {
+          "default": "",
+          "description": "The identifier of the class more samples are wanted of.",
+          "id": "class",
+          "kind": "text",
+          "name": "Class"
+        }
+      ],
+      "version": "1"
+    },
+    {
+      "description": "Samples whose number, as an anomaly score, is near the limit between good and bad, above or below it.",
+      "id": "openvision.boundary",
+      "limitations": [
+        "The distance is relative to the limit: it compares samples of one model, not models."
+      ],
+      "name": "Near the limit",
+      "needs": [
+        "number"
+      ],
+      "parameters": [
+        {
+          "default": 0.5,
+          "description": "The score at which the decision changes.",
+          "id": "threshold",
+          "kind": "number",
+          "name": "Threshold"
+        }
+      ],
+      "version": "1"
+    },
+    {
+      "description": "Samples whose best class has a low score: 1 − the highest score.",
+      "id": "openvision.confidence",
+      "limitations": [
+        "A score is what the model says, not how often it is right. A model is often sure of pictures unlike all it has learned from."
+      ],
+      "name": "Low confidence",
+      "needs": [
+        "predictions"
+      ],
+      "parameters": [],
+      "version": "1"
+    },
+    {
+      "description": "Samples of which two models say different things: how far their class scores are apart, or how different the numbers of objects of each class are.",
+      "id": "openvision.disagreement",
+      "limitations": [
+        "Models that learned from the same samples share their mistakes. Places of objects are not compared."
+      ],
+      "name": "Two models disagree",
+      "needs": [
+        "predictions",
+        "second_opinion"
+      ],
+      "parameters": [],
+      "version": "1"
+    },
+    {
+      "description": "Samples with a found object whose score is near the threshold, where a little more or less decides.",
+      "id": "openvision.doubtful_objects",
+      "limitations": [
+        "An object the model has not seen at all leaves no score: what is missed entirely is not found this way. Export with a low score threshold to see doubtful ones."
+      ],
+      "name": "Doubtful objects",
+      "needs": [
+        "predictions"
+      ],
+      "parameters": [
+        {
+          "default": 0.5,
+          "description": "The score at which the decision changes.",
+          "id": "threshold",
+          "kind": "number",
+          "name": "Threshold"
+        }
+      ],
+      "version": "1"
+    },
+    {
+      "description": "Samples whose scores are spread over many classes: the entropy of the scores, divided by its highest possible value.",
+      "id": "openvision.entropy",
+      "limitations": [
+        "Only for models whose scores sum to 1. Classes the decoder does not list count as one."
+      ],
+      "name": "High entropy",
+      "needs": [
+        "predictions"
+      ],
+      "parameters": [],
+      "version": "1"
+    },
+    {
+      "description": "Samples with the highest number, as the most anomalous ones.",
+      "id": "openvision.highest",
+      "limitations": [
+        "The highest are often the clear cases, which teach the least."
+      ],
+      "name": "Highest number",
+      "needs": [
+        "number"
+      ],
+      "parameters": [],
+      "version": "1"
+    },
+    {
+      "description": "Samples with the lowest number, as the mean confidence of a segmentation or the score of a line of text.",
+      "id": "openvision.lowest",
+      "limitations": [
+        "Large sure areas hide a small doubtful one in a mean."
+      ],
+      "name": "Lowest number",
+      "needs": [
+        "number"
+      ],
+      "parameters": [],
+      "version": "1"
+    },
+    {
+      "description": "Samples where two classes are close: 1 − the distance of the two highest scores.",
+      "id": "openvision.margin",
+      "limitations": [
+        "Only for models that choose one of at least two classes."
+      ],
+      "name": "Small margin",
+      "needs": [
+        "predictions"
+      ],
+      "parameters": [],
+      "version": "1"
+    },
+    {
+      "description": "Samples whose picture is farthest from every annotated one.",
+      "id": "openvision.novelty",
+      "limitations": [
+        "It is as good as the vectors: plain image values see brightness and contrast, an embedding sees what it was trained for. Broken pictures are unusual, too."
+      ],
+      "name": "Unlike what is annotated",
+      "needs": [
+        "vectors"
+      ],
+      "parameters": [],
+      "version": "1"
+    }
+  ],
+  "tasks": [
+    {
+      "architectures": [
+        "example.training/example.linear"
+      ],
+      "classes": {
+        "left": 18,
+        "right": 18
+      },
+      "problem": null,
+      "task": "classification",
+      "training": 36,
+      "validation": 12
+    },
+    {
+      "architectures": [],
+      "classes": {
+        "left": 18,
+        "right": 18
+      },
+      "problem": null,
+      "task": "multi_label",
+      "training": 36,
+      "validation": 12
+    },
+    {
+      "architectures": [],
+      "classes": {},
+      "problem": "no training sample has an annotation this task learns from",
+      "task": "detection",
+      "training": 0,
+      "validation": 0
+    },
+    {
+      "architectures": [],
+      "classes": {},
+      "problem": "no training sample has an annotation this task learns from",
+      "task": "rotated_detection",
+      "training": 0,
+      "validation": 0
+    },
+    {
+      "architectures": [],
+      "classes": {},
+      "problem": "no training sample has an annotation this task learns from",
+      "task": "semantic_segmentation",
+      "training": 0,
+      "validation": 0
+    },
+    {
+      "architectures": [],
+      "classes": {},
+      "problem": "no training sample has an annotation this task learns from",
+      "task": "instance_segmentation",
+      "training": 0,
+      "validation": 0
+    },
+    {
+      "architectures": [],
+      "classes": {},
+      "problem": "no training sample has an annotation this task learns from",
+      "task": "keypoints",
+      "training": 0,
+      "validation": 0
+    },
+    {
+      "architectures": [],
+      "classes": {},
+      "problem": "no training sample has an annotation this task learns from",
+      "task": "pose",
+      "training": 0,
+      "validation": 0
+    },
+    {
+      "architectures": [],
+      "classes": {},
+      "problem": "no training sample has an annotation this task learns from",
+      "task": "text",
+      "training": 0,
+      "validation": 0
+    },
+    {
+      "architectures": [],
+      "classes": {},
+      "problem": "`s000002` is not labelled as good: what is normal is learned from good samples only",
+      "task": "anomaly",
+      "training": 0,
+      "validation": 0
+    },
+    {
+      "architectures": [],
+      "classes": {
+        "left": 18,
+        "right": 18
+      },
+      "problem": null,
+      "task": "embedding",
+      "training": 36,
+      "validation": 12
+    }
+  ]
+}

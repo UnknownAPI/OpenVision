@@ -100,7 +100,7 @@ and its external data, each with its SHA-256.
 - **Status** is derived, never stored:
   - missing: `model-not-found`;
   - corrupted: `checksum-mismatch`;
-  - incompatible: inspection fails, or `model-schema-changed`;
+  - incompatible: inspection fails, or `model-schema-changed` (another name, type, rank or fixed length);
   - compatible: it runs;
   - verified: a test suite passes.
 

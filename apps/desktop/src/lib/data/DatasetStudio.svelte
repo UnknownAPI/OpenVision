@@ -17,6 +17,8 @@
   import DataSamples from './DataSamples.svelte';
   import DataSetup from './DataSetup.svelte';
 
+  import TrainStudio from '$lib/train/TrainStudio.svelte';
+
   let { model }: { model: AppModel } = $props();
   const data = $derived(model.data);
   const overview = $derived(data.overview);
@@ -28,6 +30,7 @@
     { id: 'setup', title: 'Classes, partitions, files' },
     { id: 'quality', title: 'Quality' },
     { id: 'evaluate', title: 'Evaluate' },
+    { id: 'train', title: 'Train' },
   ];
 
   let freezing = $state(false);
@@ -128,7 +131,8 @@
       {:else if data.tab === 'assist'}<DataAssist {data} types={model.types} />
       {:else if data.tab === 'setup'}<DataSetup {data} types={model.types} />
       {:else if data.tab === 'quality'}<DataQuality {data} />
-      {:else}<DataEvaluate {data} types={model.types} />{/if}
+      {:else if data.tab === 'evaluate'}<DataEvaluate {data} types={model.types} />
+      {:else}<TrainStudio {data} />{/if}
     </div>
   {/if}
 </section>

@@ -1,7 +1,8 @@
 //! The Dataset Studio's commands: an adapter of the dataset and evaluation
-//! service of `ov-eval`, the one the command line and agents use. What can
-//! be asked is the service's table of operations; this adds pictures,
-//! progress and cancelling, and no knowledge of datasets.
+//! service of `ov-eval` and the training service of `ov-train`, the ones
+//! the command line and agents use. What can be asked is in the services'
+//! tables of operations; this adds pictures, progress and cancelling, and
+//! no knowledge of datasets or models.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -14,6 +15,7 @@ use ov_data::{Author, RunHost, Watch};
 use ov_eval::service::{DatasetEntry, Desk, Request};
 use ov_eval::{DrawRequest, Drawing};
 use ov_session::{ErrorView, ImageHandle, ImageInfo, ImageStore};
+use ov_train::service::{Installed, TrainingDesk};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::State;
@@ -28,6 +30,8 @@ struct Task {
 /// What a window shows of the open datasets.
 pub struct DataState {
     desk: Desk,
+    /// Ends its trainings when the window closes.
+    training: TrainingDesk,
     /// Long operations by the number the window gave them.
     tasks: Mutex<BTreeMap<u32, Arc<Task>>>,
     images: Mutex<Shown>,
@@ -53,9 +57,10 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl DataState {
-    pub fn new(registry: Arc<Registry>, host: RunHost) -> Self {
+    pub fn new(registry: Arc<Registry>, host: RunHost, installed: Installed) -> Self {
         Self {
             desk: Desk::new(registry, host),
+            training: TrainingDesk::new(installed),
             tasks: Mutex::default(),
             images: Mutex::default(),
         }
@@ -97,16 +102,31 @@ pub fn data_ask(
     by: String,
     task: Option<u32>,
 ) -> Answer<Value> {
-    ask(&state, &path, version.as_deref(), request, by, task)
+    let (place, version) = (Path::new(&path), version.as_deref());
+    work(&state, by, task, |by, watch| {
+        state.desk.ask(place, version, request, by, watch)
+    })
 }
 
-fn ask(
+/// The same for an operation on training.
+#[tauri::command(async)]
+pub fn train_ask(
+    state: State<'_, DataState>,
+    path: String,
+    request: ov_train::service::Request,
+    by: String,
+    task: Option<u32>,
+) -> Answer<Value> {
+    work(&state, by, task, |by, watch| {
+        (state.training).ask(&state.desk, Path::new(&path), request, by, watch)
+    })
+}
+
+fn work(
     state: &DataState,
-    path: &str,
-    version: Option<&str>,
-    request: Request,
     by: String,
     number: Option<u32>,
+    what: impl FnOnce(&Author, &Watch<'_>) -> Result<Value, DataError>,
 ) -> Answer<Value> {
     let task = Arc::new(Task::default());
     if let Some(n) = number {
@@ -123,8 +143,7 @@ fn ask(
             task.total.store(total, Ordering::Relaxed);
         },
     };
-    let path = Path::new(path);
-    let answer = state.desk.ask(path, version, request, &by, &watch);
+    let answer = what(&by, &watch);
     if let Some(n) = number {
         lock(&state.tasks).remove(&n);
     }
@@ -295,12 +314,15 @@ mod tests {
         std::fs::write(root.join("in/a.pgm"), b"P5\n4 2\n255\nabcdefgh").unwrap();
         let path = root.join("set").to_string_lossy().into_owned();
         let state = DataState::new(
-            Arc::new(crate::build_registry().unwrap()),
+            Arc::new(crate::build_registry(&Installed::default()).unwrap()),
             RunHost::default(),
+            Installed::default(),
         );
         let request = |v: Value| {
             let request = serde_json::from_value(v).unwrap();
-            ask(&state, &path, None, request, "Ada".into(), Some(1)).unwrap()
+            let place = Path::new(&path);
+            let ask = |by: &Author, w: &Watch<'_>| state.desk.ask(place, None, request, by, w);
+            work(&state, "Ada".into(), Some(1), ask).unwrap()
         };
         request(json!({"op": "create", "name": "Set"}));
         request(json!({"op": "import", "source": root.join("in").to_string_lossy()}));

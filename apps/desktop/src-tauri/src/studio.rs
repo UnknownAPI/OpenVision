@@ -325,7 +325,7 @@ mod tests {
 
     #[test]
     fn a_task_runs_beside_the_studio_and_only_one_at_a_time() {
-        let registry = Arc::new(crate::build_registry().unwrap());
+        let registry = Arc::new(crate::build_registry(&Default::default()).unwrap());
         let state = StudioState::new(registry.clone());
         let folder = std::env::temp_dir().join(format!("ov-desktop-studio-{}", std::process::id()));
         let cancel = CancellationToken::new();

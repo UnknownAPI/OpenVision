@@ -210,6 +210,36 @@ pub struct ModelSchema {
 }
 
 impl ModelSchema {
+    /// Whether a model described by `recorded` (a schema as JSON) is still
+    /// this one: the same inputs and outputs in the same order, of the same
+    /// types and ranks, and no fixed length that became another. How much a
+    /// backend finds out about an open length, and what it calls one,
+    /// depends on how it prepares the model and says nothing about it.
+    pub fn agrees_with(&self, recorded: &serde_json::Value) -> bool {
+        let part = |key: &str| Vec::<TensorSpec>::deserialize(&recorded[key]).ok();
+        let same = |a: &TensorSpec, b: &TensorSpec| {
+            let lengths = match (&a.shape, &b.shape) {
+                (Some(a), Some(b)) => {
+                    a.len() == b.len()
+                        && a.iter().zip(b).all(|pair| match pair {
+                            (Dim::Fixed(a), Dim::Fixed(b)) => a == b,
+                            _ => true,
+                        })
+                }
+                _ => true,
+            };
+            (&a.name, &a.element, &a.unsupported) == (&b.name, &b.element, &b.unsupported)
+                && lengths
+        };
+        [("inputs", &self.inputs), ("outputs", &self.outputs)]
+            .iter()
+            .all(|(key, mine)| {
+                part(key).is_some_and(|theirs| {
+                    theirs.len() == mine.len() && mine.iter().zip(&theirs).all(|(a, b)| same(a, b))
+                })
+            })
+    }
+
     /// Checks named inputs against the schema: every input present and no
     /// other, element types equal, ranks and fixed dimensions equal, each
     /// symbolic dimension of one length across all inputs. Returns the
@@ -789,6 +819,36 @@ mod tests {
     fn tensor(shape: &[usize]) -> Tensor {
         let n = shape.iter().product();
         Tensor::from_host(shape, HostData::from(vec![0f32; n])).unwrap()
+    }
+
+    #[test]
+    fn a_schema_agrees_with_one_that_knows_less_but_not_with_another() {
+        let now = schema();
+        let recorded = |change: &dyn Fn(&mut serde_json::Value)| {
+            let mut v = serde_json::to_value(schema()).unwrap();
+            change(&mut v);
+            now.agrees_with(&v)
+        };
+        assert!(recorded(&|_| ()));
+        // Open lengths with another name, or found out meanwhile.
+        assert!(recorded(&|v| v["inputs"][0]["shape"][0] = "dynamic".into()));
+        assert!(recorded(
+            &|v| v["outputs"][0]["shape"][0] = serde_json::json!({"fixed": 1})
+        ));
+        assert!(recorded(
+            &|v| v["inputs"][1]["shape"] = serde_json::Value::Null
+        ));
+        // Another length, rank, type, name or number of them.
+        assert!(!recorded(
+            &|v| v["inputs"][0]["shape"][1] = serde_json::json!({"fixed": 4})
+        ));
+        assert!(!recorded(
+            &|v| v["outputs"][0]["shape"] = serde_json::json!([])
+        ));
+        assert!(!recorded(&|v| v["inputs"][0]["element"] = "f16".into()));
+        assert!(!recorded(&|v| v["outputs"][0]["name"] = "z".into()));
+        assert!(!recorded(&|v| v["outputs"] = serde_json::json!([])));
+        assert!(!recorded(&|v| *v = serde_json::json!({})));
     }
 
     fn schema() -> ModelSchema {

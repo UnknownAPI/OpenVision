@@ -703,18 +703,14 @@ impl Node for Infer {
         // backend that reads it differently now is not silently accepted.
         if let Some(record) = &value.record
             && !record.schema.is_null()
+            && !session.schema().agrees_with(&record.schema)
         {
-            let now = ov_core::serde_json::to_value(session.schema()).unwrap_or_default();
-            let sides =
-                |s: &ov_core::serde_json::Value| (s["inputs"].clone(), s["outputs"].clone());
-            if sides(&now) != sides(&record.schema) {
-                return Err(NodeError::invalid_input(format!(
-                    "model `{}` {} reads with other inputs or outputs than when it was \
-                     described; describe it again as a new version",
-                    record.id, record.version
-                ))
-                .with_code("model-schema-changed"));
-            }
+            return Err(NodeError::invalid_input(format!(
+                "model `{}` {} reads with other inputs or outputs than when it was \
+                 described; describe it again as a new version",
+                record.id, record.version
+            ))
+            .with_code("model-schema-changed"));
         }
         let symbols = session.schema().check_inputs(&inputs.0).map_err(ierr)?;
         let outputs = session.run(&inputs.0, ctx.cancellation()).map_err(ierr)?;

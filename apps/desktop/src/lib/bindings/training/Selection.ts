@@ -2,6 +2,7 @@
 import type { Author } from "../data/Author";
 import type { ResourceLink } from "../data/ResourceLink";
 import type { Chosen } from "./Chosen";
+import type { Decision } from "./Decision";
 import type { Population } from "./Population";
 import type { Proposals } from "./Proposals";
 import type { SelectRequest } from "./SelectRequest";
@@ -26,4 +27,4 @@ selector?: SelectorDescription,
 /**
  * The workflow and every file it named, with checksums.
  */
-model: Array<ResourceLink>, second: Array<ResourceLink>, population: Population, chosen: Array<Chosen>, notes: Array<string>, decisions: Record<string, Decision>, proposed?: Proposals, };
+model: Array<ResourceLink>, second: Array<ResourceLink>, population: Population, chosen: Array<Chosen>, notes: Array<string>, decisions: { [key in string]: Decision }, proposed?: Proposals, };

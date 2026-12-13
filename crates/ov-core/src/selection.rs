@@ -162,3 +162,79 @@ pub(crate) fn contained<T>(
         ))
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::{FieldKind, FieldValue, MetadataField};
+
+    /// Gives what its parameter says: a rating too few, one that is no
+    /// number, a panic, or a proper one.
+    struct Odd;
+
+    impl SampleSelector for Odd {
+        fn describe(&self) -> SelectorDescription {
+            SelectorDescription {
+                id: "test.odd".into(),
+                version: "1".into(),
+                name: "Odd".into(),
+                description: "Misbehaves.".into(),
+                needs: vec![],
+                parameters: vec![TrainingParameter::new(
+                    MetadataField::new("how", "How", FieldKind::Text),
+                    FieldValue::Text("well".into()),
+                )],
+                limitations: vec![],
+            }
+        }
+
+        fn rate(
+            &self,
+            candidates: &[SelectionCandidate<'_>],
+            parameters: &Parameters,
+        ) -> Result<Vec<Option<Rating>>, DataError> {
+            let rating = |value| {
+                let why = "because".into();
+                vec![Some(Rating { value, why }); candidates.len()]
+            };
+            match &parameters["how"] {
+                FieldValue::Text(t) if t == "few" => Ok(vec![]),
+                FieldValue::Text(t) if t == "nan" => Ok(rating(f64::NAN)),
+                FieldValue::Text(t) if t == "panic" => panic!("on purpose"),
+                _ => Ok(rating(1.0)),
+            }
+        }
+    }
+
+    #[test]
+    fn a_selector_is_contained_and_its_ratings_are_checked() {
+        let mut all = SampleSelectors::default();
+        all.0.insert("test.odd".into(), Arc::new(Odd));
+        assert_eq!(all.describe()[0].id, "test.odd");
+        let sample = SampleId::from("s000001");
+        let one = [SelectionCandidate {
+            sample: &sample,
+            predicted: None,
+            second: None,
+            number: None,
+            vector: None,
+            known_within: None,
+        }];
+        let rate = |id: &str, name: &str, value: FieldValue| {
+            all.rate(id, &one, &Parameters::from([(name.into(), value)]))
+        };
+        let how = |how: &str| rate("test.odd", "how", FieldValue::Text(how.into()));
+        assert_eq!(how("well").unwrap()[0].as_ref().unwrap().value, 1.0);
+        assert!(all.rate("test.odd", &one, &Parameters::default()).is_ok());
+        let code = |r: Result<Vec<Option<Rating>>, DataError>| r.unwrap_err().code;
+        assert_eq!(code(how("few")), "invalid-selection");
+        assert_eq!(code(how("nan")), "invalid-selection");
+        assert_eq!(code(how("panic")), "selector-panicked");
+        assert_eq!(
+            code(rate("test.none", "how", FieldValue::Integer(1))),
+            "unknown-selector"
+        );
+        assert!(rate("test.odd", "how", FieldValue::Integer(1)).is_err());
+        assert!(rate("test.odd", "other", FieldValue::Integer(1)).is_err());
+    }
+}

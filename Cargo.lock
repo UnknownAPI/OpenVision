@@ -2591,6 +2591,7 @@ name = "ov-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "image",
  "ov-ai",
  "ov-calib",
  "ov-calib-studio",
@@ -2661,6 +2662,7 @@ dependencies = [
  "ov-opencv",
  "ov-session",
  "ov-std",
+ "ov-train",
  "serde",
  "serde_json",
  "tauri",

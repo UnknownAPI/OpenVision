@@ -9,11 +9,14 @@
     fields,
     values,
     onchange,
+    usual = {},
     disabled = false,
   }: {
     fields: MetadataField[];
     values: { [key in string]?: FieldValue };
     onchange: (id: string, value: FieldValue | null) => void;
+    /** What holds when nothing is given. */
+    usual?: { [key in string]?: FieldValue };
     disabled?: boolean;
   } = $props();
 
@@ -32,7 +35,7 @@
     <span class="w-32 shrink-0 truncate">{f.name}{f.unit ? ` [${f.unit}]` : ''}{f.required ? ' *' : ''}</span>
     {#if f.kind === 'choice' || f.kind === 'boolean'}
       <select class="ov-select flex-1" {disabled} value={now === undefined ? '' : field(now)} onchange={(e) => set(f, e.currentTarget.value)} data-testid="parameter-{f.id}">
-        <option value="">—</option>
+        <option value="">{usual[f.id] === undefined ? '—' : `usual: ${field(usual[f.id])}`}</option>
         {#each offered(f) as a (a)}<option value={a}>{a}</option>{/each}
       </select>
     {:else}
@@ -40,7 +43,7 @@
         class="ov-select flex-1 {wrong === f.id ? 'border-destructive' : ''}"
         {disabled}
         value={field(now)}
-        placeholder={f.minimum !== undefined || f.maximum !== undefined ? `${f.minimum ?? '…'} to ${f.maximum ?? '…'}` : 'usual'}
+        placeholder={usual[f.id] !== undefined && usual[f.id] !== '' ? field(usual[f.id]) : f.minimum !== undefined || f.maximum !== undefined ? `${f.minimum ?? '…'} to ${f.maximum ?? '…'}` : 'usual'}
         onchange={(e) => set(f, e.currentTarget.value)}
         data-testid="parameter-{f.id}"
       />

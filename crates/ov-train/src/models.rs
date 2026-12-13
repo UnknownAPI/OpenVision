@@ -18,7 +18,7 @@ use ov_core::training::{
     Architecture, ExportJob, ExportTolerance, ExportedFile, ExportedModel, PreparedData,
     TrainingBackends, TrainingTask, WeightsFile, contained,
 };
-use ov_core::{HostSlice, InterfaceId, Registry, Tensor, Value};
+use ov_core::{HostSlice, InterfaceId, Registry, Tensor, TypeId, Value};
 use ov_data::{
     Author, Dataset, InputSource, OutputRule, PixelMeaning, Query, Result, RunHost, Target, Watch,
     WorkflowSetup, digest, error, now, pretty, read, read_json, replace,
@@ -607,7 +607,7 @@ impl Candidate {
                 m.from.dataset.checksum.as_deref().unwrap_or_default(),
             ),
             "notes": format!(
-                "checkpoint sha256:{}; initialization {}; prepared data sha256:{}",
+                "checkpoint sha256:{}; initialization {}; prepared data {}",
                 m.from.checkpoint_sha256, m.from.initialization, m.from.data
             ),
             "preprocessing": preprocessing(plan, &export),
@@ -1484,6 +1484,7 @@ impl Rules {
             TrainingTask::Keypoints => (
                 "keypoints",
                 Annotations {
+                    ty: Some(TypeId::from_static(ov_data::LANDMARKS)),
                     class: only(),
                     ..target
                 },
@@ -1548,6 +1549,7 @@ impl Rules {
 #[derive(Default)]
 struct Annotations {
     class: Option<String>,
+    ty: Option<TypeId>,
     classes: BTreeMap<String, Option<String>>,
     text: Option<String>,
     accepted: Option<String>,
@@ -1560,7 +1562,7 @@ impl From<Annotations> for Target {
         Self::Annotations {
             class: a.class,
             classes: a.classes,
-            ty: None,
+            ty: a.ty,
             geometry: None,
             label: None,
             score: None,

@@ -44,6 +44,11 @@ impl Desk {
 
 /// Whether this computer can train; refuses to pass silently where it must.
 fn ready() -> bool {
+    static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FOUND.get_or_init(look_for_the_worker)
+}
+
+fn look_for_the_worker() -> bool {
     let d = Desk::new("ready");
     let (code, v) = d.ov(&["train", "environment", "openvision.torch"]);
     let runs = std::env::var_os("ORT_DYLIB_PATH").is_some();
@@ -299,8 +304,8 @@ fn classes(task: &str) -> Value {
 }
 
 /// A frozen dataset of a task: three parts, the last one locked.
-fn dataset(task: &str, parts: [usize; 3]) -> Desk {
-    let d = Desk::new(task);
+fn dataset(task: &str, name: &str, parts: [usize; 3]) -> Desk {
+    let d = Desk::new(name);
     let mut dice = Dice(task.bytes().map(u64::from).sum());
     let single = ["classification", "embedding", "anomaly"].contains(&task);
     let mut edits = vec![json!({"edit": "set_schema", "schema": {
@@ -383,6 +388,16 @@ fn through(
         assert!(proof["from_files"].as_u64().unwrap() > 0);
         let id = m["id"].as_str().unwrap();
         let test = r#"{"is":"partition","partition":"test"}"#;
+        if task == "embedding" {
+            // It says nothing about a sample by itself.
+            let (code, v) = d.ov(&["train", "evaluate", "set", id, "--where", test]);
+            assert_eq!(
+                (code, &v["error"]["code"]),
+                (2, &json!("no-direct-evaluation")),
+                "{v:#}"
+            );
+            continue;
+        }
         let evidence = d.yes(&["train", "evaluate", "set", id, "--where", test]);
         assert_eq!(
             (&evidence["trained_with"], &evidence["chosen_with"]),
@@ -405,92 +420,269 @@ fn through(
     found
 }
 
-#[test]
-fn look() {
+/// The same for an architecture that begins with a known network, where
+/// somebody fetched it (`node fixtures/pretrained/fetch.mjs`).
+fn learns_from(
+    start: &str,
+    task: &str,
+    architecture: &str,
+    settings: &[&str],
+    variants: &[&str],
+    least: &[(&str, f64)],
+    most: &[(&str, f64)],
+) {
+    let file = match start {
+        // With its characters, as `fixtures/pretrained/verify.mjs` writes it.
+        "en_PP-OCRv5_mobile_rec" => "resources/ppocr/5.0.0/ppocr_rec.ovmodel.json".into(),
+        _ => format!("{start}/data/{start}/{start}.onnx"),
+    };
+    let cache = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/pretrained/cache");
+    let Ok(file) = std::path::absolute(cache.join(file)) else {
+        return;
+    };
+    if !file.exists() {
+        eprintln!("skipped: {} was not fetched", file.display());
+        return;
+    }
+    let (id, file) = (
+        format!("initialization.id={start}"),
+        format!("initialization.file={}", file.display()),
+    );
+    let mut all = settings.to_vec();
+    all.extend([id.as_str(), file.as_str()]);
+    learns(task, architecture, &all, variants, least, most);
+}
+
+/// The numbers of an anomaly model that tells the drawn scratches apart.
+const APART: &[(&str, f64)] = &[("score.auroc", 0.95), ("labels.accuracy", 0.85)];
+
+/// Trains an architecture and compares the numbers of every model on the
+/// locked part with what it has to reach at least or at most.
+fn learns(
+    task: &str,
+    architecture: &str,
+    settings: &[&str],
+    variants: &[&str],
+    least: &[(&str, f64)],
+    most: &[(&str, f64)],
+) {
     if !ready() {
         return;
     }
-    let only = std::env::var("ONLY").unwrap_or_default();
-    for (task, architecture, settings, variants) in [
-        (
-            "classification",
-            "classifier",
-            vec!["parameters.epochs=12"],
-            vec!["fp16", "int8"],
-        ),
-        (
-            "multi_label",
-            "classifier",
-            vec!["parameters.epochs=20"],
-            vec!["int8"],
-        ),
-        (
-            "embedding",
-            "embedding",
-            vec!["parameters.epochs=8"],
-            vec!["int8"],
-        ),
-        (
-            "detection",
-            "detector",
-            vec!["parameters.epochs=40"],
-            vec!["fp16", "int8"],
-        ),
-        (
-            "rotated_detection",
-            "rotated_detector",
-            vec!["parameters.epochs=40"],
-            vec!["int8"],
-        ),
-        (
-            "pose",
-            "rotated_detector",
-            vec!["parameters.epochs=50"],
-            vec!["int8"],
-        ),
-        (
-            "instance_segmentation",
-            "instances",
-            vec!["parameters.epochs=40"],
-            vec!["int8"],
-        ),
-        (
-            "semantic_segmentation",
-            "segmenter",
-            vec!["parameters.epochs=20"],
-            vec!["int8"],
-        ),
-        (
-            "keypoints",
-            "points",
-            vec!["parameters.epochs=30"],
-            vec!["int8"],
-        ),
-        (
-            "anomaly",
-            "autoencoder",
-            vec!["parameters.epochs=40"],
-            vec!["int8"],
-        ),
-        ("text", "reader", vec!["parameters.epochs=40"], vec!["fp16"]),
-    ] {
-        if !only.is_empty() && !only.split(',').any(|o| o == task) {
-            continue;
-        }
-        let d = dataset(task, [60, 20, 20]);
-        let small = ["picture.width=96", "picture.height=96"];
-        let mut all: Vec<&str> = settings;
-        if task != "text" {
-            all.extend(small);
-        }
-        let begun = std::time::Instant::now();
-        through(
-            &d,
-            task,
-            &format!("openvision.torch.{architecture}"),
-            &all,
-            &variants,
-        );
-        eprintln!("{task}: {:.0} s", begun.elapsed().as_secs_f64());
+    let d = dataset(
+        task,
+        &format!("{task}-{architecture}-{}", settings.len()),
+        [60, 20, 20],
+    );
+    let mut all = settings.to_vec();
+    if task != "text" {
+        all.extend(["picture.width=96", "picture.height=96"]);
     }
+    let id = format!("openvision.torch.{architecture}");
+    for numbers in through(&d, task, &id, &all, variants) {
+        assert_eq!(numbers["execution.invalid"], 0.0);
+        let value = |id: &str| {
+            numbers[id]
+                .as_f64()
+                .unwrap_or_else(|| panic!("{id}: {numbers:#}"))
+        };
+        for (id, bound) in least {
+            assert!(value(id) >= *bound, "{id} is {}, not {bound}", value(id));
+        }
+        for (id, bound) in most {
+            assert!(value(id) <= *bound, "{id} is {}, not {bound}", value(id));
+        }
+    }
+}
+
+#[test]
+fn classification() {
+    learns(
+        "classification",
+        "classifier",
+        &["parameters.epochs=12"],
+        &["fp16", "int8"],
+        &[("labels.accuracy", 0.7)],
+        &[],
+    );
+}
+
+#[test]
+fn several_classes_of_a_picture() {
+    learns(
+        "multi_label",
+        "classifier",
+        &["parameters.epochs=20"],
+        &["int8"],
+        &[("labels.exact_match", 0.9)],
+        &[],
+    );
+}
+
+#[test]
+fn an_embedding() {
+    learns(
+        "embedding",
+        "embedding",
+        &["parameters.epochs=8"],
+        &["int8"],
+        &[],
+        &[],
+    );
+}
+
+#[test]
+fn detection() {
+    learns(
+        "detection",
+        "detector",
+        &["parameters.epochs=40"],
+        &["fp16", "int8"],
+        &[("objects.average_precision_50", 0.9)],
+        &[],
+    );
+}
+
+#[test]
+fn rotated_detection() {
+    learns(
+        "rotated_detection",
+        "rotated_detector",
+        &["parameters.epochs=40"],
+        &["int8"],
+        &[("objects.average_precision_50", 0.9)],
+        &[("poses.angle_median", 5.0)],
+    );
+}
+
+#[test]
+fn pose() {
+    learns(
+        "pose",
+        "rotated_detector",
+        &["parameters.epochs=50"],
+        &["int8"],
+        &[("objects.average_precision_50", 0.9)],
+        &[("poses.angle_median", 5.0), ("poses.position_median", 1.0)],
+    );
+}
+
+#[test]
+fn instance_segmentation() {
+    learns(
+        "instance_segmentation",
+        "instances",
+        &["parameters.epochs=40"],
+        &["int8"],
+        &[
+            ("objects.average_precision_50", 0.9),
+            ("objects.average_precision", 0.75),
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn semantic_segmentation() {
+    learns(
+        "semantic_segmentation",
+        "segmenter",
+        &["parameters.epochs=20"],
+        &["int8"],
+        &[("areas.mean_iou", 0.95)],
+        &[],
+    );
+}
+
+#[test]
+fn keypoints() {
+    learns(
+        "keypoints",
+        "points",
+        &["parameters.epochs=30"],
+        &["int8"],
+        &[("landmarks.correct", 0.9)],
+        &[],
+    );
+}
+
+#[test]
+fn classification_from_a_known_network() {
+    let settings = ["parameters.epochs=6"];
+    let least = [("labels.accuracy", 0.9)];
+    let start = "squeezenet1.0-12";
+    learns_from(
+        start,
+        "classification",
+        "classifier",
+        &settings,
+        &["int8"],
+        &least,
+        &[],
+    );
+}
+
+#[test]
+fn anomalies_by_a_memory_of_patches() {
+    learns_from(
+        "fcn-resnet50-12",
+        "anomaly",
+        "patchcore",
+        &[],
+        &[],
+        APART,
+        &[],
+    );
+}
+
+#[test]
+fn anomalies_by_distributions_of_patches() {
+    learns_from("squeezenet1.0-12", "anomaly", "padim", &[], &[], APART, &[]);
+}
+
+#[test]
+fn anomalies_by_a_student_and_a_teacher() {
+    let settings = ["parameters.epochs=40"];
+    learns_from(
+        "squeezenet1.0-12",
+        "anomaly",
+        "stfpm",
+        &settings,
+        &["fp16"],
+        APART,
+        &[],
+    );
+}
+
+#[test]
+fn anomalies_by_reconstruction() {
+    let settings = ["parameters.epochs=40"];
+    learns("anomaly", "autoencoder", &settings, &["int8"], APART, &[]);
+}
+
+#[test]
+fn text_from_a_known_reader() {
+    let settings = ["parameters.epochs=8"];
+    let most = [("text.character_error_rate", 0.1)];
+    learns_from(
+        "en_PP-OCRv5_mobile_rec",
+        "text",
+        "reader",
+        &settings,
+        &[],
+        &[],
+        &most,
+    );
+}
+
+#[test]
+fn text() {
+    learns(
+        "text",
+        "reader",
+        &["parameters.epochs=40"],
+        &["fp16"],
+        &[],
+        &[("text.character_error_rate", 0.2)],
+    );
 }

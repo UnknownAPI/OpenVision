@@ -110,6 +110,21 @@ fn a_cycle_from_a_model_to_a_better_dataset() {
     assert!(doubtful.model.iter().any(|r| r.kind == "workflow"));
     assert!(doubtful.model.len() > 1);
 
+    // A way to choose that the example extension brings (`ov-core` alone).
+    let wanted = |class: &str| {
+        let parameters = json!({"class": class});
+        select(
+            &d,
+            json!({"budget": 3, "by": "example.wanted_class", "asked": asked, "parameters": parameters}),
+        )
+    };
+    let clear = wanted("left").unwrap();
+    for (c, name) in clear.chosen.iter().zip(names(&d, &clear)) {
+        assert!(number(&name) < 12, "{name}");
+        assert!(c.why[0].contains("the model says left"), "{:?}", c.why);
+    }
+    assert_eq!(wanted("").unwrap_err().code, "invalid-parameter");
+
     // Nothing changed in the dataset. Proposals do, and are no truth.
     let agent = Author::agent("a program");
     let mut doubtful = Selection::open(&d, &doubtful.id).unwrap();

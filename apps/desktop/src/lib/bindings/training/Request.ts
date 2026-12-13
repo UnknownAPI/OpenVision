@@ -22,7 +22,11 @@ version?: string, } | { "op": "outline", task: TrainingTask, architecture?: stri
 /**
  * Prepare the pictures and ask the backend, too.
  */
-thorough?: boolean, } | { "op": "create", definition: Definition, } | { "op": "duplicate", experiment: string, changes?: Array<Change>, } | { "op": "sweep" } & SweepRequest | { "op": "experiments", } | { "op": "experiment", experiment: string, } | { "op": "curves", experiment: string, } | { "op": "log", experiment: string, lines?: number, } | { "op": "contract", experiment: string, } | { "op": "configuration", experiment: string, } | { "op": "repeat", configuration: Configuration, } | { "op": "run", experiment: string, } | { "op": "start", experiment: string, } | { "op": "cancel", experiment: string, } | { "op": "delete_checkpoint", experiment: string, file: string, } | { "op": "delete_experiment", experiment: string, } | { "op": "clean", delete?: boolean, } | { "op": "transfers", } | { "op": "transfer", experiment: string, allow?: boolean, } | { "op": "forbid_transfer", backend: string, data: string, } | { "op": "compare", experiments: Array<string>, } | { "op": "report", experiments: Array<string>, 
+thorough?: boolean, } | { "op": "create", definition: Definition, } | { "op": "duplicate", experiment: string, changes?: Array<Change>, } | { "op": "sweep" } & SweepRequest | { "op": "experiments", } | { "op": "experiment", experiment: string, } | { "op": "curves", experiment: string, } | { "op": "log", experiment: string, lines?: number, } | { "op": "contract", experiment: string, } | { "op": "configuration", experiment: string, 
+/**
+ * A file to write; the answer is what is in it in any case.
+ */
+to?: string, } | { "op": "read_configuration", file: string, } | { "op": "repeat", configuration: Configuration, } | { "op": "run", experiment: string, } | { "op": "start", experiment: string, } | { "op": "cancel", experiment: string, } | { "op": "delete_checkpoint", experiment: string, file: string, } | { "op": "delete_experiment", experiment: string, } | { "op": "clean", delete?: boolean, } | { "op": "transfers", } | { "op": "transfer", experiment: string, allow?: boolean, } | { "op": "forbid_transfer", backend: string, data: string, } | { "op": "compare", experiments: Array<string>, } | { "op": "report", experiments: Array<string>, 
 /**
  * A file to write; the answer is the text in any case.
  */

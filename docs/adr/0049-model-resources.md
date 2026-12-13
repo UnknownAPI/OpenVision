@@ -108,7 +108,9 @@ Options 2 and 5.
   - *corrupted*: `checksum-mismatch`;
   - *incompatible*: the backend's inspection fails, or the schema
     differs from the recorded one (`model-schema-changed` when opened
-    with a backend);
+    with a backend; since M8.5 only names, types, ranks and fixed lengths
+    are compared: what a backend finds out about an open length depends on
+    how it prepares the model);
   - *compatible*: it inspects as recorded;
   - *verified*: a test suite passes.
 

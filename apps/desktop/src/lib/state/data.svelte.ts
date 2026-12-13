@@ -4,6 +4,7 @@
 // one at a time and with the revision they were made for.
 
 import type { Answers } from '$lib/bindings/data/Answers';
+import type { Answers as TrainAnswers } from '$lib/bindings/training/Answers';
 import type { Applied } from '$lib/bindings/data/Applied';
 import type { ClassDefinition } from '$lib/bindings/data/ClassDefinition';
 import type { Condition } from '$lib/bindings/data/Condition';
@@ -19,13 +20,14 @@ import type { SavedView } from '$lib/bindings/data/SavedView';
 import type { Selection } from '$lib/bindings/data/Selection';
 import type { Sort } from '$lib/bindings/data/Sort';
 import { toBackendError, type BackendError } from '$lib/backend/api';
-import type { Ask, DataApi, Loose, Op } from '$lib/backend/data';
+import type { Ask, DataApi, Loose, Op, TrainAsk, TrainOp } from '$lib/backend/data';
 import { AnnotateModel } from './annotate.svelte';
 import type { AppModel } from './app.svelte';
 import { EvaluateModel } from './evaluate.svelte';
+import { TrainModel } from './train.svelte';
 import { WorkflowChoice } from './workflow-choice.svelte';
 
-export type DataTab = 'samples' | 'annotate' | 'setup' | 'assist' | 'quality' | 'evaluate';
+export type DataTab = 'samples' | 'annotate' | 'setup' | 'assist' | 'quality' | 'evaluate' | 'train';
 
 const PAGE = 100;
 /** Pages of rows kept; the rest is asked for again when scrolled to. */
@@ -62,6 +64,7 @@ export class DataModel {
   readonly app: AppModel;
   readonly annotate: AnnotateModel;
   readonly evaluate: EvaluateModel;
+  readonly train: TrainModel;
   /** The workflow that proposes annotations. */
   readonly proposing: WorkflowChoice;
 
@@ -112,6 +115,7 @@ export class DataModel {
     this.app = app;
     this.annotate = new AnnotateModel(this);
     this.evaluate = new EvaluateModel(this);
+    this.train = new TrainModel(this);
     this.proposing = new WorkflowChoice(this);
   }
 
@@ -129,6 +133,12 @@ export class DataModel {
   ask<O extends Op>(request: Ask<O>, version: string | null = this.version, task: number | null = null): Promise<Answers[O]> {
     if (this.path === null) return Promise.reject(new Error('no dataset is open'));
     return this.api.ask(this.path, version, request, this.author, task);
+  }
+
+  /** The same of the training service. */
+  askTraining<O extends TrainOp>(request: TrainAsk<O>, task: number | null = null): Promise<TrainAnswers[O]> {
+    if (this.path === null) return Promise.reject(new Error('no dataset is open'));
+    return this.api.train(this.path, request, this.author, task);
   }
 
   /** Runs `action` and shows what went wrong. True when it worked. */
@@ -158,7 +168,10 @@ export class DataModel {
   }
 
   /** A long operation: shows how far it is, and can be cancelled. */
-  async long<O extends Op>(label: string, request: Ask<O>, version: string | null = this.version): Promise<Answers[O] | null> {
+  long<O extends Op>(label: string, request: Ask<O>, version: string | null = this.version): Promise<Answers[O] | null> {
+    return this.work(label, (task) => this.ask(request, version, task));
+  }
+  async work<T>(label: string, what: (task: number) => Promise<T>): Promise<T | null> {
     if (this.busy) return null;
     const task = this.newTask();
     this.busy = { label, done: 0, total: 0, task };
@@ -167,9 +180,9 @@ export class DataModel {
         if (p && this.busy?.task === task) this.busy = { label, done: p[0], total: p[1], task };
       });
     }, POLL_MS);
-    let found: Answers[O] | null = null;
+    let found: T | null = null;
     await this.guard(async () => {
-      found = await this.ask(request, version, task);
+      found = await what(task);
     });
     clearInterval(poll);
     this.busy = null;
@@ -253,6 +266,7 @@ export class DataModel {
   }
 
   close(): void {
+    this.train.reset();
     if (this.path !== null) void this.api.close(this.path);
     this.path = null;
     this.overview = null;

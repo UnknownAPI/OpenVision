@@ -15,6 +15,7 @@ from .train import restore
 
 OPSET = 17
 PICTURES = 8
+QUANTIZED = ["Conv", "MatMul", "Gemm"]
 
 
 class NumbersOf:
@@ -34,7 +35,7 @@ class NumbersOf:
         return dict(zip(self.names, self.session.run(None, half)))
 
 
-def _write_back(graph, source, path, output):
+def _write_back(graph, source, path, output, x):
     """The trained weights in a copy of the file they came from: everything
     else in it stays, sizes that vary included."""
     model = onnx.load(source)
@@ -68,7 +69,11 @@ def _write_back(graph, source, path, output):
             node.output[i] = "scores" if n == output else n
     model.graph.input[0].name = "image"
     del model.graph.output[:]
-    model.graph.output.append(onnx.helper.make_tensor_value_info("scores", onnx.TensorProto.FLOAT, None))
+    with torch.no_grad():
+        y = graph(x)
+    # How many sizes it has is known; what they are may depend on the picture.
+    open_sizes = [None] * (y[0] if isinstance(y, (tuple, list)) else y).dim()
+    model.graph.output.append(onnx.helper.make_tensor_value_info("scores", onnx.TensorProto.FLOAT, open_sizes))
     inferred = onnx.shape_inference.infer_shapes(model)
     onnx.checker.check_model(inferred)
     onnx.save(inferred, path)
@@ -80,7 +85,22 @@ def _trace(e, x, path):
     torch.onnx.export(e.module, values, path, input_names=names, output_names=e.outputs, opset_version=OPSET,
                       dynamic_axes=e.dynamic or None, do_constant_folding=True, dynamo=False)
     model = onnx.load(path)
+    # Sizes the exporter left open although they never change, so that every
+    # reader of the file agrees about them.
+    with torch.no_grad():
+        y = e.module(*values)
+    for v, t in zip(model.graph.output, y if isinstance(y, tuple) else (y,)):
+        varies = (e.dynamic or {}).get(v.name, {})
+        dims = v.type.tensor_type.shape.dim
+        if len(dims) != t.dim():
+            del dims[:]
+            for _ in range(t.dim()):
+                dims.add()
+        for i, size in enumerate(t.shape):
+            if i not in varies:
+                dims[i].dim_value = size
     onnx.checker.check_model(model)
+    onnx.save(model, path)
 
 
 def _write_npy(folder, name, array):
@@ -165,7 +185,7 @@ def export(job, channel):
     samples = (c.data.parts["validation"] or c.data.parts["training"])[:PICTURES]
     try:
         if isinstance(e.module, Graph):
-            _write_back(e.module, c.initialization["file"], path, e.module.outputs[0])
+            _write_back(e.module, c.initialization["file"], path, e.module.outputs[0], c.tensor(samples[:1]))
         else:
             _trace(e, c.tensor(samples[:1]), path)
     except Refused:
@@ -278,8 +298,21 @@ def _int8(c, source, path, name, count):
     ready = path + ".ready.onnx"
     try:
         quant_pre_process(source, ready, skip_symbolic_shape=True)
-        quantize_static(ready, path, Pictures(), quant_format=QuantFormat.QDQ, per_channel=True, activation_type=QuantType.QUInt8,
-                        weight_type=QuantType.QInt8, op_types_to_quantize=["Conv", "MatMul", "Gemm"])
+        # The small differences an anomaly map is made of would not survive
+        # 256 steps, and good pictures do not show how large they can be.
+        fine = [n.name for n in onnx.load(ready).graph.node if "/smooth/" in n.name]
+        quantize_static(ready, path, Pictures(), nodes_to_exclude=fine, quant_format=QuantFormat.QDQ, per_channel=True, activation_type=QuantType.QUInt8,
+                        weight_type=QuantType.QInt8, op_types_to_quantize=QUANTIZED)
+        # What compares the picture with something sees the picture itself,
+        # not one cut off at the brightest of the good ones.
+        model = onnx.load(path)
+        for node in model.graph.node:
+            if node.op_type not in [*QUANTIZED, "QuantizeLinear"]:
+                for i, n in enumerate(node.input):
+                    if n == f"{name}_DequantizeLinear_Output":
+                        node.input[i] = name
+        onnx.checker.check_model(model)
+        onnx.save(model, path)
     except Refused:
         raise
     except Exception as error:

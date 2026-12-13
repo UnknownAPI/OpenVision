@@ -729,8 +729,18 @@ impl Converter<'_> {
                     Some(path) => field(&item.value, path)?.as_ref().and_then(text),
                     None => None,
                 };
+                // A text alone is what the whole picture says.
+                let whole = transcribed.is_some()
+                    && geometry.is_none()
+                    && ty.is_none()
+                    && class.types.is_empty()
+                    && text(&item.value).is_some();
+                let place = match whole {
+                    true => None,
+                    false => self.geometry(&item, &class, geometry.as_deref(), ty.as_ref())?,
+                };
                 Ok(Some(NewAnnotation {
-                    geometry: self.geometry(&item, &class, geometry.as_deref(), ty.as_ref())?,
+                    geometry: place,
                     class: class.id,
                     attributes: values,
                     text: transcribed.map(|text| TextContent {
