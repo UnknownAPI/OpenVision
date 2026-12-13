@@ -3,11 +3,11 @@
 // demonstrations, nothing else running. There is no CUDA device here, so
 // every number is of the processor.
 //
-//   node benchmark.mjs        after `node classification.mjs`, `segmentation.mjs`, `components.mjs` and `anomaly.mjs`
+//   node benchmark.mjs        after `node classification.mjs`, `segmentation.mjs`, `components.mjs`, `anomaly.mjs` and `hybrid.mjs`
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { cache, json, ov, OV, results, save, say, start } from './lib.mjs';
+import { cache, json, ov, OV, python, repo, results, save, say, start } from './lib.mjs';
 
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? null;
 const timed = (...args) => {
@@ -18,8 +18,8 @@ const timed = (...args) => {
 const size = (path) => (statSync(path).isDirectory() ? readdirSync(path).reduce((sum, name) => sum + size(join(path, name)), 0) : statSync(path).size);
 
 /** A warm workflow: the median of 30 runs after 5, and the model alone. */
-function inference(workflow, image) {
-  const { status, stdout, stderr } = spawnSync(OV, ['bench', workflow, '-i', `image_path=${image}`, '--iterations', '30', '--warmup', '5', '--json'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+function inference(workflow, image, more = []) {
+  const { status, stdout, stderr } = spawnSync(OV, ['bench', workflow, '-i', `image_path=${image}`, ...more, '--iterations', '30', '--warmup', '5', '--json'], { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (status !== 0) throw new Error(`ov bench: ${stderr}`);
   return JSON.parse(stdout);
 }
@@ -84,4 +84,49 @@ for (const [name, [set, task, options]] of Object.entries(ways).filter(([n]) => 
   for (const made of ov('train', 'models', dataset).answer.filter((m) => m.from.experiment === experiment.id).reverse()) ov('train', 'do', dataset, JSON.stringify({ op: 'delete_model', model: made.id }));
   ov('train', 'do', dataset, JSON.stringify({ op: 'delete_experiment', experiment: experiment.id }));
 }
-if (!only) results('benchmark', { framework: ov('train', 'environment', 'openvision.torch'), environment_s: median(environment), steps: found });
+
+// Whole inspections of the same board, from its file to the decision: what
+// demonstration H compares. The memory is the most one process of `ov` had.
+const showcase = join(repo, 'examples/real-world-showcase');
+const trained = (set, architecture, file) => {
+  const model = ov('train', 'models', join(cache, set)).answer.find((m) => m.from.architecture === `openvision.torch.${architecture}`);
+  return join(cache, set, file ? join(model.workflow, '..', file) : model.workflow);
+};
+const peak = `
+import subprocess, sys
+p = subprocess.Popen(sys.argv[1:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+code = p.wait()
+if sys.platform == 'win32':
+    import ctypes
+    from ctypes import wintypes as w
+    class Counters(ctypes.Structure):
+        _fields_ = [('cb', w.DWORD), ('faults', w.DWORD)] + [(n, ctypes.c_size_t) for n in ('peak', 'now', 'a', 'b', 'c', 'd', 'e', 'f')]
+    c = Counters(cb=ctypes.sizeof(Counters))
+    ask = ctypes.windll.psapi.GetProcessMemoryInfo
+    ask.argtypes = [w.HANDLE, ctypes.POINTER(Counters), w.DWORD]
+    assert ask(int(p._handle), ctypes.byref(c), c.cb)
+    print(c.peak)
+else:
+    import resource
+    print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * (1 if sys.platform == 'darwin' else 1024))
+sys.exit(code)
+`;
+const inspections = {};
+if (!only) {
+  const board = join(showcase, 'cache/visa/extracted/pcb1/Data/Images/Normal/0000.JPG');
+  const statistics = ['mean', 'std'].flatMap((of) => ['-i', `${of}_path=${join(showcase, `cache/statistics/pcb1/${of}.ovtensor.json`)}`]);
+  for (const [name, [workflow, ...more]] of Object.entries({
+    classical: [join(showcase, 'pcb-inspection/inspect_pcb.ovflow.json')],
+    model_with_fixed_statistics: [join(showcase, 'anomaly-inspection/inspect_anomalies.ovflow.json'), ...statistics],
+    hybrid_with_fixed_statistics: [join(showcase, 'hybrid-inspection/inspect_hybrid.ovflow.json')],
+    patchcore_as_taken: [trained('anomaly-pcb1', 'patchcore')],
+    hybrid_trained: [trained('aligned-pcb1', 'padim', 'whole.ovflow.json')],
+  })) {
+    const warm = inference(workflow, board, more);
+    const { status, stdout, stderr } = spawnSync(python, ['-c', peak, OV, 'run', workflow, '-i', `image_path=${board}`, ...more, '--trace', 'minimal'], { encoding: 'utf8' });
+    if (status !== 0) throw new Error(`${name}: ${stderr}`);
+    inspections[name] = { warm_ms: warm.total.median_ns / 1e6, first_s: timed('run', workflow, '-i', `image_path=${board}`, ...more, '--trace', 'minimal')[0], peak_memory_mb: Number(stdout) / 2 ** 20 };
+    say(name, JSON.stringify(inspections[name]));
+  }
+}
+if (!only) results('benchmark', { inspections, framework: ov('train', 'environment', 'openvision.torch'), environment_s: median(environment), steps: found });
