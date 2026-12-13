@@ -247,7 +247,7 @@ pub fn register(r: &mut Registrar) {
             .with_type_param(any())
             .with_param("items", Type::list(t())),
         |args| match args {
-            [Value::List(list)] => i64::try_from(list.items().len())
+            [Value::List(list)] => i64::try_from(list.len())
                 .map(Value::Int)
                 .map_err(|_| FunctionError::new("the list is too long")),
             _ => Err(bad_arguments()),
@@ -301,8 +301,8 @@ pub fn register(r: &mut Registrar) {
         .with_type_param(any())
         .with_param("items", Type::list(t())),
         |args| match args {
-            [Value::List(list)] => Ok(match list.items().first() {
-                Some(item) => Value::some(item.clone()),
+            [Value::List(list)] => Ok(match list.head(1).pop() {
+                Some(item) => Value::some(item),
                 None => Value::none(list.element_type().clone()),
             }),
             _ => Err(bad_arguments()),
@@ -317,8 +317,8 @@ pub fn register(r: &mut Registrar) {
         .with_type_param(any())
         .with_param("items", Type::list(t())),
         |args| match args {
-            [Value::List(list)] => Ok(match list.items().last() {
-                Some(item) => Value::some(item.clone()),
+            [Value::List(list)] => Ok(match list.last() {
+                Some(item) => Value::some(item),
                 None => Value::none(list.element_type().clone()),
             }),
             _ => Err(bad_arguments()),

@@ -96,6 +96,23 @@ struct FileStamp {
     length: u64,
     modified: Option<SystemTime>,
     created: Option<SystemTime>,
+    /// Which file it is, and when the system last noted a change of it. A
+    /// program can put back when a file was modified, but not this.
+    #[cfg(unix)]
+    noted: (u64, u64, i64, i64),
+}
+
+impl FileStamp {
+    /// When something last happened to the file.
+    fn times(&self) -> impl Iterator<Item = SystemTime> {
+        #[cfg(unix)]
+        let noted = u64::try_from(self.noted.2)
+            .ok()
+            .and_then(|seconds| SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds)));
+        #[cfg(not(unix))]
+        let noted = None;
+        [self.modified, self.created, noted].into_iter().flatten()
+    }
 }
 
 fn stamp(path: &Path) -> Option<FileStamp> {
@@ -104,6 +121,11 @@ fn stamp(path: &Path) -> Option<FileStamp> {
         length: meta.len(),
         modified: meta.modified().ok(),
         created: meta.created().ok(),
+        #[cfg(unix)]
+        noted: {
+            use std::os::unix::fs::MetadataExt;
+            (meta.dev(), meta.ino(), meta.ctime(), meta.ctime_nsec())
+        },
     })
 }
 
@@ -130,12 +152,8 @@ impl Files {
             })
             .collect();
         let quiet = stamps.iter().all(|(_, now)| {
-            now.as_ref().is_some_and(|now| {
-                [now.modified, now.created]
-                    .into_iter()
-                    .flatten()
-                    .all(|time| time + MOTION < began)
-            })
+            now.as_ref()
+                .is_some_and(|now| now.times().all(|time| time + MOTION < began))
         });
         Self { stamps, quiet }
     }

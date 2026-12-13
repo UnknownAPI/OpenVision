@@ -339,7 +339,7 @@ fn cancelling_stops_every_thread() {
     for n in 0..200 {
         nodes.insert(
             format!("w{n:03}"),
-            json!({"type": "test.work", "type_version": 1, "inputs": {"us": {"const": 2000}}}),
+            json!({"type": "test.work", "type_version": 1, "inputs": {"us": {"const": 20_000}}}),
         );
     }
     let wf = workflow(json!({ "nodes": nodes }));

@@ -380,6 +380,22 @@ impl HostData {
         map_host!(self, v => indices.clone().map(|i| v[i]).collect::<Vec<_>>())
     }
 
+    /// The elements of every line, in order, as a new buffer.
+    fn gather_lines(&self, lines: Lines<'_>) -> HostData {
+        map_host!(self, v => {
+            let Lines { starts, length, stride, count } = lines.clone();
+            let mut out = Vec::with_capacity(count);
+            for start in starts {
+                if stride == 1 {
+                    out.extend_from_slice(&v[start..start + length]);
+                } else {
+                    out.extend((0..length).map(|k| v[start + k * stride]));
+                }
+            }
+            out
+        })
+    }
+
     /// `n` zeros (false for bool).
     pub fn zeros(element: ElementType, n: usize) -> HostData {
         match element {
@@ -982,7 +998,31 @@ impl Tensor {
             // Device views are contiguous from offset 0 (from_device).
             return Ok(data.gather(self.0.offset..self.0.offset + self.len()));
         }
-        Ok(data.gather(self.buffer_indices()))
+        Ok(data.gather_lines(strided_lines(self.shape(), self.strides(), self.offset())))
+    }
+
+    /// The elements in C order as `f64`, each as [`Element::as_f64`].
+    pub fn to_f64(&self) -> Result<Vec<f64>, TensorError> {
+        fn all<T: Copy>(v: &[T], as_f64: impl Fn(T) -> f64) -> Vec<f64> {
+            v.iter().map(|x| as_f64(*x)).collect()
+        }
+        let tensor = self.contiguous()?;
+        Ok(match tensor.as_host_slice() {
+            Some(HostSlice::Bool(v)) => all(v, |x| f64::from(u8::from(x))),
+            Some(HostSlice::U8(v)) => all(v, f64::from),
+            Some(HostSlice::I8(v)) => all(v, f64::from),
+            Some(HostSlice::U16(v)) => all(v, f64::from),
+            Some(HostSlice::I16(v)) => all(v, f64::from),
+            Some(HostSlice::U32(v)) => all(v, f64::from),
+            Some(HostSlice::I32(v)) => all(v, f64::from),
+            Some(HostSlice::U64(v)) => all(v, |x| x as f64),
+            Some(HostSlice::I64(v)) => all(v, |x| x as f64),
+            Some(HostSlice::F16(v)) => all(v, |x| f64::from(f16_to_f32(x))),
+            Some(HostSlice::Bf16(v)) => all(v, |x| f64::from(bf16_to_f32(x))),
+            Some(HostSlice::F32(v)) => all(v, f64::from),
+            Some(HostSlice::F64(v)) => v.to_vec(),
+            None => Vec::new(),
+        })
     }
 
     /// A contiguous host tensor with the same elements and metadata.
@@ -1824,6 +1864,29 @@ pub fn strided_indices<'a>(
     }
 }
 
+/// The same walk line by line: where each line along the last axis starts, with
+/// the length and the stride all of them share. An inner loop over a line is
+/// many times faster than asking for every element's place.
+pub fn strided_lines<'a>(shape: &'a [usize], strides: &'a [usize], offset: usize) -> Lines<'a> {
+    let last = shape.len().saturating_sub(1);
+    Lines {
+        starts: strided_indices(&shape[..last], &strides[..last], offset),
+        length: shape.last().copied().unwrap_or(1),
+        stride: strides.last().copied().unwrap_or(1),
+        count: shape.iter().product(),
+    }
+}
+
+/// The lines of a layout ([`strided_lines`]).
+#[derive(Clone)]
+pub struct Lines<'a> {
+    pub starts: BufferIndices<'a>,
+    pub length: usize,
+    pub stride: usize,
+    /// The elements of all lines.
+    count: usize,
+}
+
 /// Iterator over the buffer indices of a tensor's elements in C order.
 pub struct BufferIndices<'a> {
     shape: &'a [usize],
@@ -2378,5 +2441,32 @@ mod tests {
             t.window(&[0, 0, 0, 0], 0, 1).unwrap_err().code(),
             "invalid-index"
         );
+    }
+
+    #[test]
+    fn lines_visit_the_elements_in_the_order_of_the_indices() {
+        let t = Tensor::from_host(
+            &[3, 4, 5],
+            (0..60).map(|v| v as f32).collect::<Vec<_>>().into(),
+        )
+        .unwrap();
+        let views = [
+            t.clone(),
+            t.permute(&[2, 0, 1]).unwrap(),
+            t.slice(1, 1, 4, 2).unwrap().permute(&[1, 2, 0]).unwrap(),
+            t.slice(2, 3, 3, 1).unwrap(),
+            t.slice(0, 0, 1, 1)
+                .unwrap()
+                .broadcast_to(&[2, 4, 5])
+                .unwrap(),
+            Tensor::from_host(&[], vec![7.0f32].into()).unwrap(),
+        ];
+        for view in views {
+            let one_by_one: Vec<f64> = (view.buffer_indices())
+                .map(|i| view.host_buffer().unwrap().get(i).unwrap().as_f64())
+                .collect();
+            assert_eq!(view.to_f64().unwrap(), one_by_one, "{:?}", view.shape());
+            assert_eq!(one_by_one.len(), view.len());
+        }
     }
 }

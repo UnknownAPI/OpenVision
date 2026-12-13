@@ -56,8 +56,10 @@ results are given to the others.
   One that declares `deterministic` and reads a file without naming it gives
   old results. The documentation of the SDK says it, and
   `everything_in_the_catalog_is_described` cannot find it.
-- A file that is replaced by one of equal length with equal times goes
-  unnoticed. Content is not read again to find out.
+- On Windows a file that is replaced by one of equal length with equal times
+  goes unnoticed; on Linux and macOS the system's own note of the change and
+  the number of the file are compared too. Content is not read again to find
+  out.
 - Results in memory only. Nothing is written to disk, so nothing can be
   committed, leaked or outlive a version.
 

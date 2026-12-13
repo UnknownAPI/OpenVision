@@ -220,6 +220,30 @@ impl fmt::Debug for Invariant {
     }
 }
 
+/// The invariants of one type in one registry, in registration order.
+#[derive(Clone, Debug)]
+pub struct InvariantsOfType {
+    list: Vec<Invariant>,
+    /// Never given twice in a process and never 0. A large value remembers it
+    /// to have been checked (ADR 0039).
+    pub(crate) number: u64,
+}
+
+impl InvariantsOfType {
+    pub(crate) fn new(list: Vec<Invariant>) -> Arc<Self> {
+        static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let number = 1 + LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Arc::new(Self { list, number })
+    }
+}
+
+impl std::ops::Deref for InvariantsOfType {
+    type Target = [Invariant];
+    fn deref(&self) -> &[Invariant] {
+        &self.list
+    }
+}
+
 /// Runs every check in order and returns the first violation.
 pub(crate) fn check_all(invariants: &[Invariant], value: &Value) -> Result<(), String> {
     invariants
@@ -541,7 +565,7 @@ pub enum ValueCheck {
     /// The unit must be one of the type's, with the registered factor.
     Quantity(Arc<[UnitDefinition]>),
     /// The shape check, then the registered invariants of the type.
-    Invariants(Box<ValueCheck>, Arc<[Invariant]>),
+    Invariants(Box<ValueCheck>, Arc<InvariantsOfType>),
 }
 
 impl ValueCheck {
@@ -585,6 +609,29 @@ impl ValueCheck {
             }
             (ValueCheck::List(element), Value::List(list)) => {
                 let ty = list.element_type();
+                if let Some(packed) = list.packed() {
+                    // Items of one layout differ in plain numbers only, so
+                    // one of them stands for the shape of all. Invariants are
+                    // about the numbers: every item is checked, but only by
+                    // the first step that sees the list.
+                    let (shape, invariants) = match &**element {
+                        ValueCheck::Invariants(shape, invariants) => (shape, Some(invariants)),
+                        _ => (element, None),
+                    };
+                    let name = |index: usize, e: String| format!("element {index}: {e}");
+                    if !packed.is_empty() {
+                        shape.check(&packed.item(0), ty).map_err(|e| name(0, e))?;
+                    }
+                    if let Some(invariants) = invariants
+                        && !packed.is_proven(invariants.number)
+                    {
+                        packed.visit(|index, item| {
+                            check_all(invariants, item).map_err(|e| name(index, e))
+                        })?;
+                        packed.set_proven(invariants.number);
+                    }
+                    return Ok(());
+                }
                 for (index, item) in list.items().iter().enumerate() {
                     element
                         .check(item, ty)
@@ -651,7 +698,7 @@ pub struct Registry {
     /// Every signature of every function, in registration order.
     functions: BTreeMap<FunctionId, Vec<RegisteredFunction>>,
     /// The invariants of structure types, in registration order.
-    invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
+    invariants: BTreeMap<TypeId, Arc<InvariantsOfType>>,
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     plots: BTreeMap<TypeId, crate::plot::PlotDefinition>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
@@ -857,7 +904,7 @@ impl Registry {
             if !own.is_empty() {
                 staged
                     .invariants
-                    .insert(definition.id.clone(), Arc::from(own));
+                    .insert(definition.id.clone(), InvariantsOfType::new(own));
             }
             let definition = staged.validate_type(definition)?;
             staged.types.insert(definition.id.clone(), definition);

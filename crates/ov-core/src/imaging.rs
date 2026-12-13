@@ -87,19 +87,18 @@ pub fn resample(
     let scalar = !format.is_8bit();
     let n = if scalar { 1 } else { format.bytes_per_pixel() };
     let bpp = format.bytes_per_pixel();
-    let mut data = vec![0u8; width as usize * height as usize * bpp];
     let empty = if float { f64::NAN } else { 0.0 };
-    let mut a = [0.0; 4];
-    let mut b = [0.0; 4];
-    let mut c = [0.0; 4];
-    let mut d = [0.0; 4];
-    let mut value = [0.0; 4];
-    for j in 0..height {
+    let fill = |j: usize, data: &mut [u8]| {
         if j % 64 == 0 && cancel.is_cancelled() {
-            return Err(NodeError::cancelled());
+            return false;
         }
+        let mut a = [0.0; 4];
+        let mut b = [0.0; 4];
+        let mut c = [0.0; 4];
+        let mut d = [0.0; 4];
+        let mut value = [0.0; 4];
         for i in 0..width {
-            let (sx, sy) = new_to_old.apply(f64::from(i) + 0.5, f64::from(j) + 0.5);
+            let (sx, sy) = new_to_old.apply(f64::from(i) + 0.5, j as f64 + 0.5);
             let found = match interpolation {
                 Interpolation::Nearest => {
                     channels(image, sx.floor() as i64, sy.floor() as i64, &mut value)
@@ -130,7 +129,7 @@ pub fn resample(
                     inside
                 }
             };
-            let at = (j as usize * width as usize + i as usize) * bpp;
+            let at = i as usize * bpp;
             if float {
                 let v = if found { value[0] } else { empty };
                 data[at..at + 4].copy_from_slice(&(v as f32).to_le_bytes());
@@ -155,12 +154,23 @@ pub fn resample(
                 }
             }
         }
-    }
+        true
+    };
+    let row = width as usize * bpp;
+    let data = crate::threads::fill_rows(height as usize, row, band(width, 1.0), fill)
+        .ok_or_else(NodeError::cancelled)?;
     let spatial = image.spatial().resampled(new_to_old);
     Ok(Image::from_vec(width, height, format, data)
         .map_err(image_error)?
         .derived_from(image)
         .with_spatial(spatial))
+}
+
+/// The fewest rows worth a thread: about 2^15 pixels looked at, some hundred
+/// microseconds.
+fn band(width: u32, looked_at: f64) -> usize {
+    let row = f64::from(width.max(1)) * looked_at;
+    (32_768.0 / row).ceil().max(1.0) as usize
 }
 
 /// Per result index along one axis, the source indices and weights:
@@ -229,17 +239,26 @@ fn resample_area(
     let bpp = format.bytes_per_pixel();
     let xs = axis_weights(width, image.width(), new_to_old.a, new_to_old.tx);
     let ys = axis_weights(height, image.height(), new_to_old.d, new_to_old.ty);
-    let mut data = vec![0u8; width as usize * height as usize * bpp];
-    let mut px = [0.0; 4];
-    let mut value = [0.0; 4];
-    for (j, wy) in ys.iter().enumerate() {
+    let fill = |j: usize, data: &mut [u8]| {
         if j % 16 == 0 && cancel.is_cancelled() {
-            return Err(NodeError::cancelled());
+            return false;
         }
+        let wy = &ys[j];
+        let mut px = [0.0; 4];
+        let mut value = [0.0; 4];
         for (i, wx) in xs.iter().enumerate() {
             let found = !wx.is_empty() && !wy.is_empty();
             value[..n].fill(0.0);
-            if found {
+            if found && !scalar {
+                for &(y, vy) in wy {
+                    let row = image.row(y);
+                    for &(x, vx) in wx {
+                        for (sum, p) in value.iter_mut().zip(&row[x * n..(x + 1) * n]) {
+                            *sum += f64::from(*p) * vx * vy;
+                        }
+                    }
+                }
+            } else if found {
                 for &(y, vy) in wy {
                     for &(x, vx) in wx {
                         channels(image, x as i64, y as i64, &mut px);
@@ -249,7 +268,7 @@ fn resample_area(
                     }
                 }
             }
-            let at = (j * width as usize + i) * bpp;
+            let at = i * bpp;
             if float {
                 let v = if found { value[0] } else { f64::NAN };
                 data[at..at + 4].copy_from_slice(&(v as f32).to_le_bytes());
@@ -270,7 +289,12 @@ fn resample_area(
                 }
             }
         }
-    }
+        true
+    };
+    let row = width as usize * bpp;
+    let covered = (new_to_old.a * new_to_old.d).max(1.0);
+    let data = crate::threads::fill_rows(height as usize, row, band(width, covered), fill)
+        .ok_or_else(NodeError::cancelled)?;
     let spatial = image.spatial().resampled(new_to_old);
     Ok(Image::from_vec(width, height, format, data)
         .map_err(image_error)?

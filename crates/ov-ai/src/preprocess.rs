@@ -388,8 +388,11 @@ impl Preprocessing {
     pub fn tensor(&self, image: &Image) -> Result<Tensor, NodeError> {
         let (w, h) = (image.width() as usize, image.height() as usize);
         let c = if self.channels == "gray" { 1 } else { 3 };
-        let mut planes = vec![0f64; c * w * h];
         let format = image.format();
+        if c == 3 && format.is_8bit() && self.element == ElementType::F32 {
+            return self.placed(image, HostData::from(self.colours(image)));
+        }
+        let mut planes = vec![0f64; c * w * h];
         for y in 0..h {
             for x in 0..w {
                 let rgb = pixel(image, format, x, y)?;
@@ -415,10 +418,7 @@ impl Preprocessing {
                 *v = (*v * self.scale - mean) / std;
             }
         }
-        let (pw, ph, value) = self.pad.as_ref().map_or((w, h, 0.0), |p| {
-            let (pw, ph) = p.padded(w, h);
-            (pw, ph, p.value)
-        });
+        let (pw, ph, value) = self.padded(w, h);
         let channel_last = matches!(self.layout.as_str(), "nhwc" | "hwc");
         let mut values = vec![value; c * pw * ph];
         for k in 0..c {
@@ -432,15 +432,6 @@ impl Preprocessing {
                     values[at] = planes[k * w * h + y * w + x];
                 }
             }
-        }
-        let mut shape = if channel_last {
-            vec![ph, pw, c]
-        } else {
-            vec![c, ph, pw]
-        };
-        let batch = self.layout.starts_with('n');
-        if batch {
-            shape.insert(0, 1);
         }
         let data = match (self.element, self.quantization) {
             (ElementType::U8, q) | (ElementType::I8, q) => {
@@ -461,6 +452,73 @@ impl Preprocessing {
             }
             _ => HostData::F32(Arc::new(values.iter().map(|v| *v as f32).collect())),
         };
+        self.placed(image, data)
+    }
+
+    /// The 32-bit values of an 8-bit image as three colour channels. Each of
+    /// the 256 levels of a channel is normalised once.
+    fn colours(&self, image: &Image) -> Vec<f32> {
+        let (w, h) = (image.width() as usize, image.height() as usize);
+        let (pw, ph, padding) = self.padded(w, h);
+        let source = |k: usize| match image.format() {
+            PixelFormat::Gray8 => 0,
+            _ if self.channels == "bgr" => 2 - k,
+            _ => k,
+        };
+        let levels: Vec<[f32; 256]> = (0..3)
+            .map(|k| {
+                let mean = self.mean[k.min(self.mean.len() - 1)];
+                let std = self.std[k.min(self.std.len() - 1)];
+                std::array::from_fn(|p| ((p as f64 * self.scale - mean) / std) as f32)
+            })
+            .collect();
+        let bpp = image.format().bytes_per_pixel();
+        let channel_last = matches!(self.layout.as_str(), "nhwc" | "hwc");
+        let mut values = vec![padding as f32; 3 * pw * ph];
+        for y in 0..h {
+            let row = &image.row(y)[..w * bpp];
+            if channel_last {
+                let line = &mut values[y * pw * 3..][..w * 3];
+                for (out, pixel) in line.chunks_exact_mut(3).zip(row.chunks_exact(bpp)) {
+                    for (k, out) in out.iter_mut().enumerate() {
+                        *out = levels[k][usize::from(pixel[source(k)])];
+                    }
+                }
+            } else {
+                for (k, levels) in levels.iter().enumerate() {
+                    let from = source(k);
+                    let line = &mut values[(k * ph + y) * pw..][..w];
+                    for (out, pixel) in line.iter_mut().zip(row.chunks_exact(bpp)) {
+                        *out = levels[usize::from(pixel[from])];
+                    }
+                }
+            }
+        }
+        values
+    }
+
+    /// Width and height with the padding, and its value.
+    fn padded(&self, w: usize, h: usize) -> (usize, usize, f64) {
+        self.pad.as_ref().map_or((w, h, 0.0), |p| {
+            let (pw, ph) = p.padded(w, h);
+            (pw, ph, p.value)
+        })
+    }
+
+    /// The values as the tensor of `image`, with its way back to the source.
+    fn placed(&self, image: &Image, data: HostData) -> Result<Tensor, NodeError> {
+        let c = if self.channels == "gray" { 1 } else { 3 };
+        let (pw, ph, _) = self.padded(image.width() as usize, image.height() as usize);
+        let channel_last = matches!(self.layout.as_str(), "nhwc" | "hwc");
+        let mut shape = if channel_last {
+            vec![ph, pw, c]
+        } else {
+            vec![c, ph, pw]
+        };
+        let batch = self.layout.starts_with('n');
+        if batch {
+            shape.insert(0, 1);
+        }
         let mut tensor =
             Tensor::from_host(&shape, data).map_err(|e| NodeError::invalid_input(e.to_string()))?;
         if let Some((scale, zero)) = self.quantization {

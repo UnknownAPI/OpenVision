@@ -151,6 +151,30 @@ pub fn in_parts<R: Send>(
     })
 }
 
+/// A buffer of `rows` rows of `length` values each, every row filled by
+/// `fill(row, values)`, which returns false to stop everything (a run that was
+/// cancelled): then there is no buffer. Bands of at least `smallest` rows are
+/// filled at the same time where threads are free.
+pub fn fill_rows<T: Copy + Default + Send>(
+    rows: usize,
+    length: usize,
+    smallest: usize,
+    fill: impl Fn(usize, &mut [T]) -> bool + Sync,
+) -> Option<Vec<T>> {
+    let bands = in_parts(rows, smallest, 16, |band| {
+        let mut values = vec![T::default(); band.len() * length];
+        let whole = length == 0
+            || (band.zip(values.chunks_exact_mut(length))).all(|(row, values)| fill(row, values));
+        whole.then_some(values)
+    });
+    let mut bands = bands.into_iter().collect::<Option<Vec<_>>>()?;
+    Some(if bands.len() == 1 {
+        bands.pop().unwrap_or_default()
+    } else {
+        bands.concat()
+    })
+}
+
 type Job = Box<dyn FnOnce() + Send>;
 
 /// Threads that wait for jobs instead of ending, so that starting one costs a
@@ -273,6 +297,34 @@ mod tests {
             assert_eq!(all, (0..101).map(|i| i * i).collect::<Vec<_>>());
         }
         assert!(in_parts(0, 1, 4, |r| r.len()).is_empty());
+        set_capacity(0);
+    }
+
+    #[test]
+    fn rows_are_filled_in_their_places_or_not_at_all() {
+        let _alone = alone();
+        for capacity in [1, 5] {
+            set_capacity(capacity);
+            let filled = fill_rows(23, 3, 2, |row, values: &mut [u32]| {
+                values.fill(row as u32);
+                true
+            });
+            assert_eq!(
+                filled.unwrap(),
+                (0..69).map(|i| i / 3).collect::<Vec<u32>>()
+            );
+            assert!(fill_rows(23, 3, 2, |row, _: &mut [u8]| row != 20).is_none());
+            assert!(
+                fill_rows(5, 0, 1, |_, _: &mut [u8]| true)
+                    .unwrap()
+                    .is_empty()
+            );
+            assert!(
+                fill_rows(0, 5, 1, |_, _: &mut [u8]| true)
+                    .unwrap()
+                    .is_empty()
+            );
+        }
         set_capacity(0);
     }
 

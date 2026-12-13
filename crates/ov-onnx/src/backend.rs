@@ -474,6 +474,12 @@ fn commit_with(
     builder = builder
         .with_optimization_level(optimization.level())
         .map_err(prepare)?;
+    // Its threads wait for work by turning in place, which is fast between the
+    // operators of a run; after a run they would keep the processors from
+    // everything else (measured: docs/performance.md).
+    builder = builder
+        .with_config_entry("session.force_spinning_stop", "1")
+        .map_err(prepare)?;
     if threads > 0 {
         builder = builder
             .with_intra_threads(threads as usize)

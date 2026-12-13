@@ -225,21 +225,25 @@ fn threshold(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let level = u8::try_from(level).map_err(|_| {
         NodeError::invalid_input(format!("threshold must be within 0..=255 but is {level}"))
     })?;
-    let map: fn(u8, u8) -> u8 = match ctx.input_variant("mode")? {
-        "binary" => |p, level| if p > level { 255 } else { 0 },
-        "binary_inverse" => |p, level| if p > level { 0 } else { 255 },
-        "truncate" => |p, level| p.min(level),
-        "to_zero" => |p, level| if p > level { p } else { 0 },
+    // One loop per mode, so that each can work on many pixels at once.
+    fn mapped(input: &Image, map: impl Fn(u8) -> u8) -> Vec<u8> {
+        let mut data = Vec::with_capacity(input.pixel_count());
+        for row in input.rows() {
+            data.extend(row.iter().map(|&p| map(p)));
+        }
+        data
+    }
+    let data = match ctx.input_variant("mode")? {
+        "binary" => mapped(&input, |p| if p > level { 255 } else { 0 }),
+        "binary_inverse" => mapped(&input, |p| if p > level { 0 } else { 255 }),
+        "truncate" => mapped(&input, |p| p.min(level)),
+        "to_zero" => mapped(&input, |p| if p > level { p } else { 0 }),
         other => {
             return Err(NodeError::internal(format!(
                 "unknown threshold mode `{other}`"
             )));
         }
     };
-    let mut data = Vec::with_capacity(input.pixel_count());
-    for row in input.rows() {
-        data.extend(row.iter().map(|&p| map(p, level)));
-    }
     let output = Image::from_vec(input.width(), input.height(), PixelFormat::Gray8, data)
         .map_err(image_error)?
         .derived_from(&input);

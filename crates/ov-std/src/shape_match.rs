@@ -26,13 +26,13 @@
 //! Features rotate and scale analytically: no template is resampled.
 
 use std::f64::consts::PI;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use ov_core::{
-    Affine2, EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, Literal,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
-    PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition, TypeId, Value,
-    VariantId, core_types, stateless,
+    Affine2, EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition,
+    KeyBuilder, Literal, Memo, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay,
+    OverlayDefinition, PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition,
+    TypeId, Value, VariantId, content_key, core_types, stateless,
 };
 
 use crate::frames::TRANSFORM;
@@ -556,8 +556,11 @@ fn features(
     // Strongest first; ties in raster order, so the choice is
     // deterministic.
     candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)).then(a.1.cmp(&b.1)));
-    let mut spacing = 0.0f64;
+    let mut spacing = 1.5f64;
     let chosen = loop {
+        if candidates.len() <= max_features {
+            break candidates.iter().map(|&(_, x, y)| (x, y)).collect();
+        }
         let mut chosen: Vec<(usize, usize)> = Vec::new();
         for &(_, x, y) in &candidates {
             let far = chosen.iter().all(|&(cx, cy)| {
@@ -566,7 +569,7 @@ fn features(
             });
             if far {
                 chosen.push((x, y));
-                if spacing > 0.0 && chosen.len() > max_features {
+                if chosen.len() > max_features {
                     break;
                 }
             }
@@ -574,7 +577,7 @@ fn features(
         if chosen.len() <= max_features {
             break chosen;
         }
-        spacing = if spacing == 0.0 { 1.5 } else { spacing * 1.4 };
+        spacing *= 1.4;
     };
     let linear = |x: f64, y: f64| {
         (
@@ -1189,27 +1192,28 @@ fn rival_at(
     gap: f64,
 ) -> f64 {
     let step = (1.0 / level.radius.max(1.0)).atan();
-    let mut best = 0.0f64;
-    for a in grid(set.min_angle, set.max_angle, step) {
-        if angle_difference(a, h.pose.angle) <= gap {
-            continue;
-        }
-        let features = turned(level, a, h.pose.scale, set.units, 1.0);
-        for (du, dv) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
-            if let Some(s) = score_at(
-                image,
-                &features,
-                h.pose.x + du,
-                h.pose.y + dv,
-                set.polarity,
-                0.0,
-                true,
-            ) {
-                best = best.max(s);
+    let angles: Vec<f64> = grid(set.min_angle, set.max_angle, step)
+        .into_iter()
+        .filter(|a| angle_difference(*a, h.pose.angle) > gap)
+        .collect();
+    let best_of = |part: std::ops::Range<usize>| {
+        let mut best = 0.0f64;
+        for a in &angles[part] {
+            let features = turned(level, *a, h.pose.scale, set.units, 1.0);
+            for (du, dv) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                // Only a better one matters; the margin is for rounding.
+                let threshold = (best - 1e-9).max(0.0);
+                let (u, v) = (h.pose.x + du, h.pose.y + dv);
+                if let Some(s) = score_at(image, &features, u, v, set.polarity, threshold, true) {
+                    best = best.max(s);
+                }
             }
         }
-    }
-    best
+        best
+    };
+    ov_core::threads::in_parts(angles.len(), 32, 16, best_of)
+        .into_iter()
+        .fold(0.0, f64::max)
 }
 
 // ------------------------------------------------------------------- node
@@ -1223,6 +1227,84 @@ fn float_input(ctx: &ExecContext<'_>, port: &str, min: f64, max: f64) -> Result<
         .with_code("value-out-of-range"));
     }
     Ok(v)
+}
+
+/// A model made ready to be searched.
+struct PreparedModel {
+    /// The full resolution first. As many as the template allows; how many are
+    /// used depends on the image, too.
+    levels: Vec<Level>,
+    /// The edge points of the level after the last, where there are too few.
+    poor: Option<usize>,
+}
+
+/// The models searched last. One takes about 40 bytes for each edge point of
+/// each level, some ten kilobytes.
+static PREPARED: Memo<PreparedModel> = Memo::new(64);
+
+fn prepare(
+    template: &Image,
+    mask: Option<&Image>,
+    min_contrast: f64,
+    max_features: usize,
+    levels_wanted: i64,
+) -> Result<PreparedModel, NodeError> {
+    let to_model = template.spatial().to_frame;
+    let mut t = Plane::of(template);
+    let mut m = match mask {
+        Some(m) => Plane::of(m),
+        None => Plane::filled(t.w, t.h, 255.0),
+    };
+    // Template contrast for features: the stronger of Minimum Contrast and
+    // a fifth of the template's strongest edge.
+    let strongest = {
+        let g = Gradient::of(&t);
+        (0..g.w * g.h)
+            .map(|i| g.magnitude(i))
+            .fold(0.0f32, f32::max)
+    };
+    let feature_magnitude = (min_contrast as f32 / 2.0).max(strongest / 5.0);
+    if strongest <= 0.0 || feature_magnitude <= 0.0 {
+        return Err(NodeError::invalid_input(format!(
+            "{NODE}: the template has no edges to match"
+        ))
+        .with_code("pattern-without-edges"));
+    }
+    let first = features(&t, &m, &to_model, 1.0, feature_magnitude, max_features);
+    if first.features.len() < MIN_FEATURES {
+        return Err(NodeError::invalid_input(format!(
+            "{NODE}: the template has {} edge points; at least {MIN_FEATURES} are needed",
+            first.features.len()
+        ))
+        .with_code("pattern-without-edges"));
+    }
+    let mut prepared = PreparedModel {
+        levels: vec![first],
+        poor: None,
+    };
+    // Halve while the template stays large enough and keeps enough features.
+    let max_levels = if levels_wanted >= 0 { levels_wanted } else { 4 };
+    for l in 1..=max_levels {
+        if t.w / 2 < 12 || t.h / 2 < 12 {
+            break;
+        }
+        t = t.half();
+        m = m.half();
+        let level = features(
+            &t,
+            &m,
+            &to_model,
+            f64::from(1u32 << l),
+            feature_magnitude * 0.8,
+            max_features,
+        );
+        if level.features.len() < MIN_FEATURES {
+            prepared.poor = Some(level.features.len());
+            break;
+        }
+        prepared.levels.push(level);
+    }
+    Ok(prepared)
 }
 
 fn find_shape(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -1285,79 +1367,55 @@ fn find_shape(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     // trained at the image's own scale).
     let to_model = template.spatial().to_frame;
     let units = 1.0 / to_model.determinant().abs().sqrt().max(f64::MIN_POSITIVE);
-    let tplane = Plane::of(template);
-    let mplane = match &mask {
-        Some(m) => Plane::of(m),
-        None => Plane::filled(tplane.w, tplane.h, 255.0),
+    // What the model becomes depends on nothing but the model and three
+    // settings, and takes longer than most searches.
+    let mut key = KeyBuilder::new(NODE);
+    let known = |key: &mut KeyBuilder, image: &Image| {
+        content_key(&Value::Image(image.clone())).map(|of| {
+            key.key(&of);
+        })
     };
-    // Template contrast for features: the stronger of Minimum Contrast and
-    // a fifth of the template's strongest edge.
-    let strongest = {
-        let g = Gradient::of(&tplane);
-        (0..g.w * g.h)
-            .map(|i| g.magnitude(i))
-            .fold(0.0f32, f32::max)
-    };
-    let feature_magnitude = (min_contrast as f32 / 2.0).max(strongest / 5.0);
-    if strongest <= 0.0 || feature_magnitude <= 0.0 {
-        return Err(NodeError::invalid_input(format!(
-            "{NODE}: the template has no edges to match"
-        ))
-        .with_code("pattern-without-edges"));
-    }
-
-    // Levels: halve while the template keeps enough features and both
-    // template and image stay large enough.
-    let max_levels = if levels_wanted >= 0 {
-        levels_wanted as usize
-    } else {
-        4
-    };
-    let mut model_levels = vec![features(
-        &tplane,
-        &mplane,
-        &to_model,
-        1.0,
-        feature_magnitude,
-        max_features as usize,
-    )];
-    if model_levels[0].features.len() < MIN_FEATURES {
-        return Err(NodeError::invalid_input(format!(
-            "{NODE}: the template has {} edge points; at least {MIN_FEATURES} are needed",
-            model_levels[0].features.len()
-        ))
-        .with_code("pattern-without-edges"));
-    }
-    let pixels = Pixels::of(&image);
-    let (mut t, mut m) = (tplane.clone(), mplane.clone());
-    let (mut iw, mut ih) = (pixels.w, pixels.h);
-    for l in 1..=max_levels {
-        if t.w / 2 < 12 || t.h / 2 < 12 || iw / 2 < 16 || ih / 2 < 16 {
-            break;
-        }
-        t = t.half();
-        m = m.half();
-        let level = features(
-            &t,
-            &m,
-            &to_model,
-            f64::from(1u32 << l),
-            feature_magnitude * 0.8,
+    let keyed = known(&mut key, template).is_some()
+        && mask.as_ref().is_none_or(|m| known(&mut key, m).is_some());
+    key.number(u64::from(mask.is_some()))
+        .number(min_contrast.to_bits())
+        .number(max_features as u64)
+        .number(levels_wanted as u64);
+    let make = || {
+        prepare(
+            template,
+            mask.as_ref(),
+            min_contrast,
             max_features as usize,
-        );
-        if level.features.len() < MIN_FEATURES {
-            if levels_wanted >= 0 {
-                return Err(NodeError::invalid_input(format!(
-                    "{NODE}: level {l} of the template keeps {} edge points; use fewer levels",
-                    level.features.len()
-                ))
-                .with_code("too-many-levels"));
+            levels_wanted,
+        )
+    };
+    let prepared = if keyed {
+        PREPARED.get_or(key.finish(), make)?
+    } else {
+        Arc::new(make()?)
+    };
+    let pixels = Pixels::of(&image);
+    let (mut iw, mut ih) = (pixels.w, pixels.h);
+    let mut used = 1;
+    // Coarser levels as long as the image stays large enough.
+    while iw / 2 >= 16 && ih / 2 >= 16 {
+        match prepared.levels.get(used) {
+            Some(_) => used += 1,
+            None => {
+                if let Some(left) = prepared.poor.filter(|_| levels_wanted >= 0) {
+                    return Err(NodeError::invalid_input(format!(
+                        "{NODE}: level {used} of the template keeps {left} edge points; use fewer \
+                         levels"
+                    ))
+                    .with_code("too-many-levels"));
+                }
+                break;
             }
-            break;
         }
-        model_levels.push(level);
         (iw, ih) = (iw / 2, ih / 2);
     }
+    let model_levels = &prepared.levels[..used];
     let contrast = min_contrast as f32 / 2.0;
     let mut directions = vec![Directions::new(Source::Image(&pixels), contrast)];
     for _ in 1..model_levels.len() {
@@ -1425,7 +1483,7 @@ fn find_shape(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         units,
         area,
     };
-    let outcome = search(ctx, &pixels, &directions, &model_levels, &settings)?;
+    let outcome = search(ctx, &pixels, &directions, model_levels, &settings)?;
     let found: Vec<&Found> = outcome.found.iter().take(max_matches as usize).collect();
 
     // Outputs: matches as `std.pattern_match` (pose from the model's

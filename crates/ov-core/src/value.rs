@@ -13,6 +13,7 @@ use std::any::Any;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -153,6 +154,15 @@ impl ListValue {
             Storage::Packed { packed, .. } => Some(std::mem::size_of_val(&*packed.numbers) as u64),
         }
     }
+    /// The last item, without building the others of a packed list.
+    pub fn last(&self) -> Option<Value> {
+        match &self.storage {
+            Storage::Items(items) => items.last().cloned(),
+            Storage::Packed { packed, .. } => {
+                packed.len().checked_sub(1).map(|last| packed.item(last))
+            }
+        }
+    }
     /// The first `n` items (fewer if the list is shorter), without building
     /// the others of a packed list.
     pub fn head(&self, n: usize) -> Vec<Value> {
@@ -184,6 +194,18 @@ pub struct PackedStructs {
     layout: Arc<[PackedField]>,
     numbers: Arc<[f64]>,
     width: usize,
+    proven: Proven,
+}
+
+/// The invariants all items were found to satisfy, by their number (0: none).
+/// Items never change, so once is enough however many steps they pass.
+#[derive(Debug, Default)]
+struct Proven(AtomicU64);
+
+impl Clone for Proven {
+    fn clone(&self) -> Self {
+        Self(AtomicU64::new(self.0.load(Relaxed)))
+    }
 }
 
 impl PackedStructs {
@@ -203,7 +225,50 @@ impl PackedStructs {
             layout: Arc::from(layout),
             numbers: Arc::from(numbers),
             width,
+            proven: Proven::default(),
         })
+    }
+    /// Whether the items satisfy the invariants numbered `proof`.
+    pub(crate) fn is_proven(&self, proof: u64) -> bool {
+        self.proven.0.load(Relaxed) == proof
+    }
+    pub(crate) fn set_proven(&self, proof: u64) {
+        self.proven.0.store(proof, Relaxed);
+    }
+    /// Shows `check` every item as a value, one at a time. The next item takes
+    /// the place of the last, so that nothing is allocated per item.
+    pub(crate) fn visit<E>(
+        &self,
+        mut check: impl FnMut(usize, &Value) -> Result<(), E>,
+    ) -> Result<(), E> {
+        if self.is_empty() {
+            return Ok(());
+        }
+        let mut item = self.item(0);
+        for i in 0..self.len() {
+            let fields = match &mut item {
+                Value::Struct(value) => {
+                    Arc::get_mut(value).and_then(|value| Arc::get_mut(&mut value.fields))
+                }
+                _ => None,
+            };
+            match fields {
+                Some(fields) => {
+                    let mut row = self.row(i).iter();
+                    for (field, (_, value)) in self.layout.iter().zip(fields) {
+                        if matches!(field, PackedField::Number(_))
+                            && let Some(number) = row.next()
+                        {
+                            *value = Value::Float(*number);
+                        }
+                    }
+                }
+                // The check kept the last one.
+                None => item = self.item(i),
+            }
+            check(i, &item)?;
+        }
+        Ok(())
     }
     pub fn element(&self) -> &TypeId {
         &self.element
@@ -239,7 +304,7 @@ impl PackedStructs {
         })
     }
     /// Item `i` as a structure value.
-    fn item(&self, i: usize) -> Value {
+    pub(crate) fn item(&self, i: usize) -> Value {
         let row = self.row(i);
         let mut next = 0;
         let fields = self

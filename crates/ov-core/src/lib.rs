@@ -19,6 +19,7 @@ pub mod imaging;
 pub mod inference;
 pub mod mapping;
 pub mod mask;
+pub mod memo;
 pub mod memory;
 pub mod node;
 pub mod overlay;
@@ -64,6 +65,7 @@ pub use mapping::{
     MatrixMapping, PlaneMapping,
 };
 pub use mask::{MAX_MASK_SIDE, Mask, MaskError, MaskOp, Span};
+pub use memo::Memo;
 pub use memory::{Copies, CopyKind, MemoryKind, MemoryReport, MemoryUse};
 pub use node::{
     Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
@@ -109,7 +111,7 @@ pub use tensor::{
     DeviceTensor, Element, ElementType, FeatureMap, HISTOGRAM_BINS, HostData, HostSlice,
     MAX_FEATURE_MAP_SIDE, MAX_WINDOW, Quantization, Storage, Tensor, TensorError, TensorHistogram,
     TensorPlacement, TensorStatistics, TensorSummary, TensorWindow, broadcast_shapes,
-    contiguous_strides, resolve_axis, strided_indices,
+    contiguous_strides, resolve_axis, strided_indices, strided_lines,
 };
 pub use types::{
     BaseDimension, Capability, Dimension, EnumVariant, FieldDefinition, MAX_TYPE_DEPTH, ScalarRepr,
