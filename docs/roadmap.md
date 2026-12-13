@@ -900,11 +900,27 @@ only.
 
 ## Milestone 8.5 — Model Training, Fine-Tuning and Active Learning
 
-In progress since 2026-12-13, from `main` at `4ac5953`. Specification:
+From `main` at `4ac5953`, begun 2026-12-13, waiting for the owner's review.
+Specification:
 [specifications/m8.5-model-training-active-learning.md](specifications/m8.5-model-training-active-learning.md).
-The 120 criteria are tracked one by one in
-[m8.5-acceptance-review.md](m8.5-acceptance-review.md); nothing is repeated
-here until the milestone is reviewed.
+The status of each of the 120 criteria, with evidence and limits, is in
+[m8.5-acceptance-review.md](m8.5-acceptance-review.md) and is not repeated here.
+
+| Subject | What there is |
+| --- | --- |
+| Contract | `ov_core::training`: a backend is registered by an extension like a node, and speaks a versioned protocol (ADR 0070); experiments, export, proof and approval (ADR 0071); choosing what to annotate (ADR 0072) |
+| Worker | `training/torch`: PyTorch in an environment of its own, installed only when asked for; eleven tasks; four anomaly methods. Nothing else of OpenVision knows Python |
+| Service | `ov-train`: experiments, checkpoints, ONNX export proven with OpenVision's own runtime, FP16 and INT8, approval, proposals, choice of samples, transfer to another computer; the same for CLI, MCP and the *Train* tab |
+| Real pictures | [examples/model-training](../examples/model-training/README.md): trained on licensed pictures, compared with classical and hybrid inspections |
+
+Not done, for the owner to decide:
+
+- **Training on a graphics card was never run.** The path exists and a strict
+  request is refused without a device, but there is no CUDA device here.
+  Proposed: verify it in milestone 17, or earlier on a computer that has one.
+- **The showcase session was asked for an independent check and has not
+  answered.** The reviews there are were made by this session and its helpers.
+- The physical validation deferred from M7 stays due no later than M12.
 
 ## Later milestones
 
