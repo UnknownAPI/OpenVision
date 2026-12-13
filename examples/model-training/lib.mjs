@@ -37,6 +37,8 @@ export function ov(...args) {
   if (status !== 0 && status !== 1) throw new Error(`ov ${args.join(' ').slice(0, 400)}\n${JSON.stringify(answer?.error ?? answer)?.slice(0, 2000)}\n${said.slice(-2000)}`);
   return answer;
 }
+/** The Python of the training worker, for what is drawn or converted here. */
+export const python = join(repo, 'training/torch/.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 export const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 export function save(file, value) {
   mkdirSync(dirname(file), { recursive: true });
@@ -85,8 +87,8 @@ export function visaParts(category) {
 }
 
 /** A new dataset of samples `{ category, sample, part }`; the images stay
- * where they are. `masks` brings VisA's defect masks along. */
-export function visaDataset(name, parts, { masks = false, classes = [], lock = ['test'], freeze = true } = {}) {
+ * where they are, below `from`. `masks` brings VisA's defect masks along. */
+export function visaDataset(name, parts, { masks = false, classes = [], regions = false, lock = ['test'], freeze = true, from = visa } = {}) {
   const dataset = join(cache, name);
   if (keep && existsSync(join(dataset, 'dataset.ovset.json'))) return dataset;
   rmSync(dataset, { recursive: true, force: true });
@@ -106,18 +108,20 @@ export function visaDataset(name, parts, { masks = false, classes = [], lock = [
     // An import reads nothing outside its folder, so the manifest is put
     // beside the pictures for as long as it takes.
     const manifest = `training-${name}-${part}.ovdata.json`;
-    save(join(visa, manifest), { format: 'openvision.dataset', format_version: 1, name: `${name} ${part}`, next_id: samples.length + 1, samples });
+    save(join(from, manifest), { format: 'openvision.dataset', format_version: 1, name: `${name} ${part}`, next_id: samples.length + 1, samples });
     try {
-      const { record } = ov('data', 'import', dataset, visa, '--format', 'openvision.format.ovdata', '--set', `file=${manifest}`, '--partition', part, '--link', '--by', 'VisA (CC BY 4.0)');
+      const { record } = ov('data', 'import', dataset, from, '--format', 'openvision.format.ovdata', '--set', `file=${manifest}`, '--partition', part, '--link', '--by', 'VisA (CC BY 4.0)');
       if (record?.problem_count) throw new Error(JSON.stringify(record.problems.slice(0, 3)));
     } finally {
-      rmSync(join(visa, manifest), { force: true });
+      rmSync(join(from, manifest), { force: true });
     }
   }
   for (const part of lock) ov('data', 'edit', dataset, JSON.stringify({ edit: 'lock_partition', partition: part, locked: true, reason: 'held out for the last test' }));
-  if (classes.length) {
+  if (classes.length || regions) {
     const { schema } = ov('data', 'info', dataset).header;
-    ov('data', 'edit', dataset, JSON.stringify({ edit: 'set_schema', schema: { ...schema, classes: [...schema.classes, ...classes] } }));
+    // `regions`: VisA marks areas, it does not count defects.
+    const known = schema.classes.map((c) => (regions && c.role === 'object' ? { ...c, role: 'region' } : c));
+    ov('data', 'edit', dataset, JSON.stringify({ edit: 'set_schema', schema: { ...schema, classes: [...known, ...classes] } }));
   }
   if (freeze) ov('data', 'freeze', dataset, '-m', 'as published', '--allow-errors', '--by', 'demonstration');
   return dataset;
@@ -151,9 +155,9 @@ export function exported(dataset, experiment) {
 }
 
 export const part = (id) => JSON.stringify({ is: 'partition', partition: id });
-/** A study of a model on a part; the numbers as `{ metric: value | null }`. */
+/** A study of a model on a part of the newest version; the numbers as `{ metric: value | null }`. */
 export function evaluated(dataset, model, where = part('test')) {
-  const last = ov('train', 'evaluate', dataset, model, '--where', where);
+  const last = ov('train', 'evaluate', dataset, model, '--where', where, '--version', ov('data', 'info', dataset).versions.at(-1).id);
   const metrics = numbers(dataset, last.study);
   say('  evaluated', model, last.study, JSON.stringify(round(Object.fromEntries(Object.entries(metrics).filter(([k]) => /auroc|balanced|false_|mean_iou|precision$|exact|objects/.test(k))))));
   return { study: last.study, samples: last.samples, trained_with: last.trained_with, chosen_with: last.chosen_with, metrics };
@@ -241,22 +245,38 @@ export function underConditions(dataset, evaluation, levels = conditions()) {
   return { evaluation: id, conditions: Object.fromEntries(summary.levels.map((l) => [l.name, Object.fromEntries(l.metrics.map((m) => [m.id, m.value.value ?? null]))])) };
 }
 
-/** Runs a workflow for every item, a few at a time; what it said, or null. */
-export async function saved(items, workflow, output, at = 6) {
+/** Runs a workflow for every item, a few at a time; its outputs, or null
+ * where it failed. */
+export async function ran(items, workflow, more = () => [], at = 6) {
   const { spawn } = await import('node:child_process');
   const left = [...items.entries()];
   const made = [];
-  const one = ([i, { image, to }]) =>
+  const one = ([i, item]) =>
     new Promise((done) => {
-      rmSync(to, { force: true });
-      const run = spawn(OV, ['run', workflow, '-i', `image_path=${image}`, '--save', `${output}=${to}`, '--diagnostics', 'off', '--trace', 'minimal', '--json'], { stdio: 'ignore' });
-      run.on('close', (code) => done((made[i] = code === 0 && existsSync(to))));
+      const run = spawn(OV, ['run', workflow, '-i', `image_path=${item.image}`, ...more(item), '--diagnostics', 'off', '--trace', 'minimal', '--json'], { stdio: ['ignore', 'pipe', 'ignore'] });
+      const said = [];
+      run.stdout.on('data', (d) => said.push(d));
+      run.on('close', (code) => done((made[i] = code === 0 ? JSON.parse(Buffer.concat(said)).outputs : null)));
     });
   await Promise.all(Array.from({ length: at }, async () => {
     for (let next = left.shift(); next; next = left.shift()) await one(next);
   }));
   return made;
 }
+/** Keeps an image of every item as the file `to`; which ones there are. */
+export async function saved(items, workflow, output) {
+  for (const { to } of items) rmSync(to, { force: true });
+  const made = await ran(items, workflow, ({ to }) => ['--save', `${output}=${to}`]);
+  return items.map(({ to }, i) => made[i] !== null && existsSync(to));
+}
+/** A value of `ov run --json` without its types. */
+export const plain = (v) =>
+  v === null || typeof v !== 'object' ? v
+  : Array.isArray(v) ? v.map(plain)
+  : 'items' in v ? v.items.map(plain)
+  : 'fields' in v ? Object.fromEntries(v.fields.map((f) => [f.name, plain(f.value)]))
+  : 'value' in v ? plain(v.value)
+  : v;
 
 /** A study of a workflow that is no model of the dataset, under the same
  * rules as `like`, the study of a model. */

@@ -405,7 +405,7 @@ jobs:
           version: "0.12.22"
       - name: Install the worker from its lock file
         run: |
-          cargo run -p ov-cli --features onnx -- train setup openvision.torch
+          cargo run -p ov-cli --features onnx -- train setup openvision.torch && exit 1 || test $? -eq 1
           cargo run -p ov-cli --features onnx -- train setup openvision.torch --yes
       - name: Tests of the worker
         working-directory: training/torch

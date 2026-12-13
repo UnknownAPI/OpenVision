@@ -13,9 +13,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { cache, evaluated, exported, here, json, keep, ov, part, repo, results, save, saved, say, start, studied, train, visa, visaParts } from './lib.mjs';
+import { cache, evaluated, exported, here, json, keep, ov, part, python, repo, results, save, saved, say, start, studied, train, visa, visaParts } from './lib.mjs';
 
-const python = join(repo, 'training/torch/.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const pictures = join(cache, 'text-pictures');
 const texts = new Map(); // file → text
 const parts = { train: [], validation: [], drawn: [], test: [], lines: [] };
@@ -82,7 +81,7 @@ else {
 const usual = { 'parameters.batch_size': 32, 'picture.width': 320 };
 const known = train(dataset, 'text', 'openvision.torch.reader', { ...usual, ...start('en_PP-OCRv5_mobile_rec'), name: 'PP-OCRv5, trained further', 'parameters.epochs': 8, 'parameters.learning_rate': 0.0003 });
 const fine = exported(dataset, known.id);
-const own = train(dataset, 'text', 'openvision.torch.reader', { ...usual, name: 'From nothing', 'parameters.epochs': 25 });
+const own = train(dataset, 'text', 'openvision.torch.reader', { ...usual, name: 'From nothing', 'parameters.epochs': 8 });
 const scratch = exported(dataset, own.id);
 
 // The same workflow with the model as it was published.

@@ -26,7 +26,6 @@
     },
     "found": {
       "type": "core.bool",
-      "description": "",
       "source": {
         "node": "locate",
         "port": "found"
@@ -39,8 +38,7 @@
       "description": "Resamples an image into the board frame through the inverse of the board's pose: every board looks the same way up.",
       "inputs": {
         "image": {
-          "type": "core.image",
-          "description": ""
+          "type": "core.image"
         },
         "pose": {
           "type": "std.transform2d",
@@ -83,20 +81,14 @@
           "type": "opencv.imgproc.warp_affine",
           "type_version": 1,
           "inputs": {
+            "height": {
+              "const": 640
+            },
             "image": {
               "input": "image"
             },
-            "transform": {
-              "connection": {
-                "node": "affine",
-                "port": "affine"
-              }
-            },
-            "width": {
-              "const": 1000
-            },
-            "height": {
-              "const": 640
+            "interpolation": {
+              "const": "linear"
             },
             "origin_x": {
               "const": -500
@@ -107,8 +99,14 @@
             "pixel_size": {
               "const": 1
             },
-            "interpolation": {
-              "const": "linear"
+            "transform": {
+              "connection": {
+                "node": "affine",
+                "port": "affine"
+              }
+            },
+            "width": {
+              "const": 1000
             }
           }
         }
@@ -123,8 +121,7 @@
           "description": "Gray image."
         },
         "min_score": {
-          "type": "core.float",
-          "description": ""
+          "type": "core.float"
         },
         "model": {
           "type": "std.pattern_model",
@@ -139,7 +136,6 @@
               "std.pattern_match"
             ]
           },
-          "description": "",
           "source": {
             "node": "find",
             "port": "best"
@@ -147,7 +143,6 @@
         },
         "found": {
           "type": "core.bool",
-          "description": "",
           "source": {
             "node": "find",
             "port": "found"
@@ -155,7 +150,6 @@
         },
         "outcome": {
           "type": "std.match_outcome",
-          "description": "",
           "source": {
             "node": "find",
             "port": "outcome"
@@ -186,20 +180,20 @@
                 "port": "image"
               }
             },
-            "model": {
-              "input": "model"
+            "max_angle": {
+              "const": 180
+            },
+            "max_features": {
+              "const": 256
             },
             "min_angle": {
               "const": -180
             },
-            "max_angle": {
-              "const": 180
-            },
             "min_score": {
               "input": "min_score"
             },
-            "max_features": {
-              "const": 256
+            "model": {
+              "input": "model"
             }
           }
         },
@@ -207,17 +201,17 @@
           "type": "std.image.resize",
           "type_version": 1,
           "inputs": {
-            "image": {
-              "input": "image"
-            },
-            "width": {
-              "const": 702
-            },
             "height": {
               "const": 535
             },
+            "image": {
+              "input": "image"
+            },
             "interpolation": {
               "const": "area"
+            },
+            "width": {
+              "const": 702
             }
           }
         }
@@ -272,14 +266,14 @@
             "port": "image"
           }
         },
+        "min_score": {
+          "const": 0.3
+        },
         "model": {
           "connection": {
             "node": "pattern",
             "port": "model"
           }
-        },
-        "min_score": {
-          "const": 0.3
         }
       }
     },

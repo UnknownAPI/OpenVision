@@ -1,9 +1,9 @@
 {
   "format": "openvision.layout",
-  "format_version": 4,
+  "format_version": 2,
   "viewport": {
-    "x": 40,
-    "y": 40,
+    "x": 40.0,
+    "y": 40.0,
     "zoom": 0.6
   },
   "nodes": {
@@ -27,8 +27,8 @@
   "subgraphs": {
     "locate_board": {
       "viewport": {
-        "x": 40,
-        "y": 40,
+        "x": 40.0,
+        "y": 40.0,
         "zoom": 0.8
       },
       "nodes": {
@@ -44,8 +44,8 @@
     },
     "place": {
       "viewport": {
-        "x": 40,
-        "y": 40,
+        "x": 40.0,
+        "y": 40.0,
         "zoom": 0.8
       },
       "nodes": {
@@ -61,8 +61,8 @@
     },
     "place_all": {
       "viewport": {
-        "x": 40,
-        "y": 40,
+        "x": 40.0,
+        "y": 40.0,
         "zoom": 0.8
       },
       "nodes": {
@@ -90,8 +90,8 @@
     },
     "nothing": {
       "viewport": {
-        "x": 40,
-        "y": 40,
+        "x": 40.0,
+        "y": 40.0,
         "zoom": 0.8
       },
       "nodes": {

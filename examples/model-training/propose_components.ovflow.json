@@ -67,17 +67,17 @@
       "scope": "configuration",
       "value": [
         {
-          "center": {
-            "x": -2,
-            "y": 153,
-            "frame": "board"
-          },
-          "width": 222,
-          "height": 92,
           "angle": {
             "unit": "deg",
             "value": 0
-          }
+          },
+          "center": {
+            "frame": "board",
+            "x": -2,
+            "y": 153
+          },
+          "height": 92,
+          "width": 222
         }
       ],
       "description": "In the frame of the board."
@@ -93,56 +93,56 @@
       "scope": "configuration",
       "value": [
         {
+          "angle": {
+            "unit": "deg",
+            "value": 0
+          },
           "center": {
+            "frame": "board",
             "x": -80,
-            "y": -286,
-            "frame": "board"
+            "y": -286
           },
-          "width": 28,
           "height": 138,
+          "width": 28
+        },
+        {
           "angle": {
             "unit": "deg",
             "value": 0
-          }
-        },
-        {
+          },
           "center": {
+            "frame": "board",
             "x": -30,
-            "y": -286,
-            "frame": "board"
+            "y": -286
           },
-          "width": 28,
           "height": 138,
+          "width": 28
+        },
+        {
           "angle": {
             "unit": "deg",
             "value": 0
-          }
-        },
-        {
+          },
           "center": {
+            "frame": "board",
             "x": 23,
-            "y": -286,
-            "frame": "board"
+            "y": -286
           },
-          "width": 28,
           "height": 138,
-          "angle": {
-            "unit": "deg",
-            "value": 0
-          }
+          "width": 28
         },
         {
-          "center": {
-            "x": 77,
-            "y": -286,
-            "frame": "board"
-          },
-          "width": 28,
-          "height": 138,
           "angle": {
             "unit": "deg",
             "value": 0
-          }
+          },
+          "center": {
+            "frame": "board",
+            "x": 77,
+            "y": -286
+          },
+          "height": 138,
+          "width": 28
         }
       ],
       "description": "In the frame of the board."
@@ -158,30 +158,30 @@
       "scope": "configuration",
       "value": [
         {
-          "center": {
-            "x": -272,
-            "y": 24,
-            "frame": "board"
-          },
-          "width": 352,
-          "height": 392,
           "angle": {
             "unit": "deg",
             "value": 0
-          }
+          },
+          "center": {
+            "frame": "board",
+            "x": -272,
+            "y": 24
+          },
+          "height": 392,
+          "width": 352
         },
         {
-          "center": {
-            "x": 276,
-            "y": 25,
-            "frame": "board"
-          },
-          "width": 354,
-          "height": 390,
           "angle": {
             "unit": "deg",
             "value": 0
-          }
+          },
+          "center": {
+            "frame": "board",
+            "x": 276,
+            "y": 25
+          },
+          "height": 390,
+          "width": 354
         }
       ],
       "description": "In the frame of the board."
@@ -197,8 +197,7 @@
           "description": "Gray image."
         },
         "min_score": {
-          "type": "core.float",
-          "description": ""
+          "type": "core.float"
         },
         "model": {
           "type": "std.pattern_model",
@@ -213,7 +212,6 @@
               "std.pattern_match"
             ]
           },
-          "description": "",
           "source": {
             "node": "find",
             "port": "best"
@@ -221,7 +219,6 @@
         },
         "found": {
           "type": "core.bool",
-          "description": "",
           "source": {
             "node": "find",
             "port": "found"
@@ -229,7 +226,6 @@
         },
         "outcome": {
           "type": "std.match_outcome",
-          "description": "",
           "source": {
             "node": "find",
             "port": "outcome"
@@ -260,20 +256,20 @@
                 "port": "image"
               }
             },
-            "model": {
-              "input": "model"
+            "max_angle": {
+              "const": 180
+            },
+            "max_features": {
+              "const": 256
             },
             "min_angle": {
               "const": -180
             },
-            "max_angle": {
-              "const": 180
-            },
             "min_score": {
               "input": "min_score"
             },
-            "max_features": {
-              "const": 256
+            "model": {
+              "input": "model"
             }
           }
         },
@@ -281,17 +277,17 @@
           "type": "std.image.resize",
           "type_version": 1,
           "inputs": {
-            "image": {
-              "input": "image"
-            },
-            "width": {
-              "const": 702
-            },
             "height": {
               "const": 535
             },
+            "image": {
+              "input": "image"
+            },
             "interpolation": {
               "const": "area"
+            },
+            "width": {
+              "const": 702
             }
           }
         }
@@ -307,8 +303,7 @@
             "args": [
               "std.rotated_rectangle"
             ]
-          },
-          "description": ""
+          }
         },
         "pin": {
           "type": {
@@ -316,8 +311,7 @@
             "args": [
               "std.rotated_rectangle"
             ]
-          },
-          "description": ""
+          }
         },
         "transducer": {
           "type": {
@@ -325,8 +319,7 @@
             "args": [
               "std.rotated_rectangle"
             ]
-          },
-          "description": ""
+          }
         }
       },
       "outputs": {
@@ -337,7 +330,6 @@
               "ai.turned_detection"
             ]
           },
-          "description": "",
           "source": {
             "node": "no_crystal",
             "port": "result"
@@ -350,7 +342,6 @@
               "ai.turned_detection"
             ]
           },
-          "description": "",
           "source": {
             "node": "no_pin",
             "port": "result"
@@ -363,7 +354,6 @@
               "ai.turned_detection"
             ]
           },
-          "description": "",
           "source": {
             "node": "no_transducer",
             "port": "result"
@@ -374,51 +364,51 @@
         "no_crystal": {
           "type": "std.value.identity",
           "type_version": 1,
-          "inputs": {
-            "value": {
-              "expression": "[]"
-            }
-          },
           "type_args": {
             "t": {
               "type": "core.list",
               "args": [
                 "ai.turned_detection"
               ]
+            }
+          },
+          "inputs": {
+            "value": {
+              "expression": "[]"
             }
           }
         },
         "no_pin": {
           "type": "std.value.identity",
           "type_version": 1,
-          "inputs": {
-            "value": {
-              "expression": "[]"
-            }
-          },
           "type_args": {
             "t": {
               "type": "core.list",
               "args": [
                 "ai.turned_detection"
               ]
+            }
+          },
+          "inputs": {
+            "value": {
+              "expression": "[]"
             }
           }
         },
         "no_transducer": {
           "type": "std.value.identity",
           "type_version": 1,
-          "inputs": {
-            "value": {
-              "expression": "[]"
-            }
-          },
           "type_args": {
             "t": {
               "type": "core.list",
               "args": [
                 "ai.turned_detection"
               ]
+            }
+          },
+          "inputs": {
+            "value": {
+              "expression": "[]"
             }
           }
         }
@@ -429,26 +419,21 @@
       "description": "From the board into the picture.",
       "inputs": {
         "label": {
-          "type": "core.string",
-          "description": ""
+          "type": "core.string"
         },
         "pose": {
-          "type": "std.transform2d",
-          "description": ""
+          "type": "std.transform2d"
         },
         "rectangle": {
-          "type": "std.rotated_rectangle",
-          "description": ""
+          "type": "std.rotated_rectangle"
         },
         "score": {
-          "type": "core.float",
-          "description": ""
+          "type": "core.float"
         }
       },
       "outputs": {
         "component": {
           "type": "ai.turned_detection",
-          "description": "",
           "source": {
             "node": "said",
             "port": "value"
@@ -460,11 +445,11 @@
           "type": "std.transform.apply_rotated_rectangle",
           "type_version": 1,
           "inputs": {
-            "transform": {
-              "input": "pose"
-            },
             "rectangle": {
               "input": "rectangle"
+            },
+            "transform": {
+              "input": "pose"
             }
           }
         },
@@ -472,23 +457,23 @@
           "type": "ai.turned_detection.make",
           "type_version": 1,
           "inputs": {
-            "index": {
+            "class_id": {
               "const": 0
             },
-            "class_id": {
+            "index": {
               "const": 0
             },
             "label": {
               "input": "label"
-            },
-            "score": {
-              "input": "score"
             },
             "rectangle": {
               "connection": {
                 "node": "placed",
                 "port": "rectangle"
               }
+            },
+            "score": {
+              "input": "score"
             }
           }
         }
@@ -504,8 +489,7 @@
             "args": [
               "std.pattern_match"
             ]
-          },
-          "description": ""
+          }
         },
         "crystal": {
           "type": {
@@ -513,8 +497,7 @@
             "args": [
               "std.rotated_rectangle"
             ]
-          },
-          "description": ""
+          }
         },
         "pin": {
           "type": {
@@ -522,8 +505,7 @@
             "args": [
               "std.rotated_rectangle"
             ]
-          },
-          "description": ""
+          }
         },
         "transducer": {
           "type": {
@@ -531,8 +513,7 @@
             "args": [
               "std.rotated_rectangle"
             ]
-          },
-          "description": ""
+          }
         }
       },
       "outputs": {
@@ -543,7 +524,6 @@
               "ai.turned_detection"
             ]
           },
-          "description": "",
           "source": {
             "node": "place_crystal",
             "port": "component"
@@ -556,7 +536,6 @@
               "ai.turned_detection"
             ]
           },
-          "description": "",
           "source": {
             "node": "place_pin",
             "port": "component"
@@ -569,7 +548,6 @@
               "ai.turned_detection"
             ]
           },
-          "description": "",
           "source": {
             "node": "place_transducer",
             "port": "component"
@@ -608,14 +586,14 @@
             "items": {
               "input": "crystal"
             },
+            "label": {
+              "const": "crystal"
+            },
             "pose": {
               "connection": {
                 "node": "match",
                 "port": "pose"
               }
-            },
-            "label": {
-              "const": "crystal"
             },
             "score": {
               "connection": {
@@ -635,14 +613,14 @@
             "items": {
               "input": "pin"
             },
+            "label": {
+              "const": "pin"
+            },
             "pose": {
               "connection": {
                 "node": "match",
                 "port": "pose"
               }
-            },
-            "label": {
-              "const": "pin"
             },
             "score": {
               "connection": {
@@ -662,14 +640,14 @@
             "items": {
               "input": "transducer"
             },
+            "label": {
+              "const": "transducer"
+            },
             "pose": {
               "connection": {
                 "node": "match",
                 "port": "pose"
               }
-            },
-            "label": {
-              "const": "transducer"
             },
             "score": {
               "connection": {
@@ -689,26 +667,26 @@
         "else": "nothing"
       },
       "inputs": {
-        "condition": {
-          "connection": {
-            "node": "locate",
-            "port": "found"
-          }
-        },
         "best": {
           "connection": {
             "node": "locate",
             "port": "best"
           }
         },
-        "transducer": {
-          "variable": "transducer"
+        "condition": {
+          "connection": {
+            "node": "locate",
+            "port": "found"
+          }
         },
         "crystal": {
           "variable": "crystal"
         },
         "pin": {
           "variable": "pin"
+        },
+        "transducer": {
+          "variable": "transducer"
         }
       }
     },
@@ -730,14 +708,14 @@
             "port": "image"
           }
         },
+        "min_score": {
+          "const": 0.3
+        },
         "model": {
           "connection": {
             "node": "pattern",
             "port": "model"
           }
-        },
-        "min_score": {
-          "const": 0.3
         }
       }
     },

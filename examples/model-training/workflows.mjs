@@ -2,13 +2,27 @@
 // showcase. The files beside this one are what runs; this only writes them.
 //
 //   node workflows.mjs
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { here, OV } from './lib.mjs';
+import { cache, here, ov, OV, save } from './lib.mjs';
 import { Workflow, c, e, inp, k, list, opt } from '../real-world-showcase/scripts/wf.mjs';
 import { alignBoard, locateBoard } from '../real-world-showcase/scripts/library.mjs';
 
 const PATTERN = '../real-world-showcase/cache/patterns/pcb1_board.ovpattern.json';
 const IMAGE = '../real-world-showcase/cache/visa/extracted/pcb1/Data/Images/Normal/0000.JPG';
+
+/** As `ov` itself writes it: what saves the file again changes nothing. */
+function write(w, name) {
+  const path = w.write(join(here, name), OV);
+  const { name: title, description } = JSON.parse(readFileSync(path, 'utf8'));
+  for (const said of [`${title} `, title]) {
+    const operations = [{ op: 'set_metadata', name: said, description }];
+    ov('patch', path, save(join(cache, 'definitions', 'name.json'), { format: 'openvision.patch', format_version: 1, policy: 'structural', operations }));
+  }
+  const places = path.replace('.ovflow.json', '.ovflow.layout.json');
+  const text = readFileSync(places, 'utf8').replace('"format_version": 4', '"format_version": 2');
+  writeFileSync(places, text.replace(/"viewport": \{[^}]*\}/g, (view) => view.replace(/: (-?\d+)(?=[,\s])/g, ': $1.0')));
+}
 const boxed = (x, y, width, height) => ({ center: { x, y, frame: 'board' }, width, height, angle: { unit: 'deg', value: 0 } });
 /** Where the components of a good board are, in the frame of the board:
  * measured once on the reference picture of the showcase. */
@@ -56,7 +70,7 @@ const RECTANGLES = list('std.rotated_rectangle');
   w.column();
   w.op('components', { if: { then: 'place_all', else: 'nothing' } }, { condition: c('locate.found'), best: c('locate.best'), ...Object.fromEntries(Object.keys(COMPONENTS).map((n) => [n, { variable: n }])) });
   for (const name of Object.keys(COMPONENTS)) w.output(name, FOUND, `components.${name}`, 'Expected, not seen; the score is that of the board.');
-  w.write(join(here, 'propose_components.ovflow.json'), OV);
+  write(w, 'propose_components.ovflow.json');
 }
 {
   const w = new Workflow('The board the right way up', 'Finds the board by its pattern and puts it into its own frame, so that every board is seen alike, whichever way up it was photographed.');
@@ -72,7 +86,7 @@ const RECTANGLES = list('std.rotated_rectangle');
   w.node('pose', 'std.optional.require', { optional: c('locate.pose') });
   w.op('board', { call: 'align_board' }, { image: c('load.image'), pose: c('pose.value') });
   w.output('board', 'core.image', 'board.aligned', 'The board in its own frame.').output('found', 'core.bool', 'locate.found', '');
-  w.write(join(here, 'align_board.ovflow.json'), OV);
+  write(w, 'align_board.ovflow.json');
 }
 {
   const w = new Workflow('The printed type of a board', 'Finds the board by its pattern, puts it into its own frame and cuts out the line that says what it is, the right way up.');
@@ -91,5 +105,5 @@ const RECTANGLES = list('std.rotated_rectangle');
   w.node('crop', 'std.image.crop', { image: c('board.aligned'), rectangle: inp('marking_region') });
   w.node('upright', 'std.image.rotate', { image: c('crop.image'), angle: k({ unit: 'deg', value: 180 }) });
   w.output('marking', 'core.image', 'upright.image', 'One line of text.');
-  w.write(join(here, 'crop_marking.ovflow.json'), OV);
+  write(w, 'crop_marking.ovflow.json');
 }

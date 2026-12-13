@@ -17,7 +17,12 @@
   const classes = $derived(header.schema.classes.filter((c) => !c.retired));
   const labels = $derived(classes.filter((c) => c.role === 'label'));
   const placed = $derived(classes.filter((c) => c.role !== 'label'));
-  const held = $derived(new Set((annotate.sample?.annotations ?? []).filter((a) => !a.geometry).map((a) => a.class)));
+  // A proposal is not yet what the sample is: shown as chosen, it could not
+  // be chosen, and that is how a person confirms it.
+  const said = $derived((annotate.sample?.annotations ?? []).filter((a) => !a.geometry && a.state !== 'rejected'));
+  const open = (a: { state: string }) => a.state === 'proposed' || a.state === 'needs_correction';
+  const held = $derived(new Set(said.filter((a) => !open(a)).map((a) => a.class)));
+  const proposed = $derived(new Set(said.filter(open).map((a) => a.class)));
   const counts = $derived.by(() => {
     const by = new Map<string, number>();
     for (const a of annotate.sample?.annotations ?? []) by.set(a.class, (by.get(a.class) ?? 0) + 1);
@@ -148,6 +153,7 @@
                 data-testid="label-{c.id}"
               />
               <span class="truncate" title={c.description}>{c.name}</span>
+              {#if proposed.has(c.id)}<span class="text-muted-foreground" data-testid="label-proposed-{c.id}">proposed</span>{/if}
             </label>
           {/each}
         {/if}
