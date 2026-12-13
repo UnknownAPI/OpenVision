@@ -11,6 +11,7 @@
 
 mod calibration;
 mod data;
+mod optimize;
 mod performance;
 mod train;
 
@@ -105,6 +106,13 @@ enum Command {
     Eval {
         #[command(subcommand)]
         action: data::EvalAction,
+    },
+    /// Look for better settings of a workflow: typed parameters, limits,
+    /// several objectives; the workflow itself is never changed
+    /// (docs/optimization.md).
+    Optimize {
+        #[command(subcommand)]
+        action: optimize::OptimizeAction,
     },
     /// Train models on a dataset, prove, evaluate and release them, and
     /// choose samples worth a review (docs/training.md).
@@ -481,6 +489,7 @@ impl Command {
             Command::Calibration { action } => action.json(),
             Command::Data { action } => action.json(),
             Command::Eval { action } => action.json(),
+            Command::Optimize { action } => action.json(),
             Command::Train { action } => action.json(),
             Command::Migrate { .. } => false,
             // Always one JSON document.
@@ -667,6 +676,7 @@ fn build_registry(installed: &Installed) -> Result<Registry, Failure> {
     registry.load(&ov_onnx::OnnxExtension)?;
     registry.load(&ov_data::DataExtension)?;
     registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_optimize::OptimizeExtension)?;
     registry.load(&ov_train::TrainExtension)?;
     registry.load(&ov_ext_example::ExampleDataExtension)?;
     installed.load(&mut registry)?;
@@ -702,6 +712,7 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Calibration { action } => calibration::calibration(registry, action),
         Command::Data { action } => data::data(registry, action),
         Command::Eval { action } => data::eval(registry, action),
+        Command::Optimize { action } => optimize::optimize(registry, action),
         Command::Train { action } => train::train(registry, installed, action),
         Command::Inspect {
             workflow,

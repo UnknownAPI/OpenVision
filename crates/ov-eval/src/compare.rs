@@ -244,10 +244,20 @@ pub fn compare(
         Study::open(dataset, &request.first)?,
         Study::open(dataset, &request.second)?,
     );
+    compare_studies(dataset, (&a, &b), request, watch)
+}
+
+/// The same for studies that are open; `request` says which conditions.
+pub fn compare_studies(
+    dataset: &Dataset,
+    (a, b): (&Study, &Study),
+    request: &CompareRequest,
+    watch: &Watch<'_>,
+) -> Result<StudyComparison> {
     let (ra, rb) = (a.record(), b.record());
     let mut warnings = Vec::new();
-    let mut first = facts(&a, &a, dataset, request.first_level, watch)?;
-    let mut second = facts(&b, &a, dataset, request.second_level, watch)?;
+    let mut first = facts(a, a, dataset, request.first_level, watch)?;
+    let mut second = facts(b, a, dataset, request.second_level, watch)?;
     if ra.definition.options != rb.definition.options {
         warnings.push(
             "The studies count differently. Both are evaluated here by the rules of the first; \

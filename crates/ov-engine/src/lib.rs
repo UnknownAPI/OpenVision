@@ -32,8 +32,8 @@ pub use compile::{
     binding_dependencies, compile, describe_diagnostic, operation_definition, rewrite_expression,
 };
 pub use debug::{
-    BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, FrameValues, PausePoint,
-    PauseReason,
+    BreakEvent, BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, DebugSettings,
+    FrameValues, MAX_WATCHES, PausePoint, PauseReason, Watched,
 };
 pub use execute::{
     Budget, EffectPolicy, ExecutionReport, Executor, InstantiateError, NestedRun, NodeReport,

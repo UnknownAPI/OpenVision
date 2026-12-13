@@ -19,4 +19,8 @@ level: number, state: RunState, problems?: Array<ConversionProblem>, predicted?:
  * Scores of the pixels inside and outside of what is marked as
  * defective, counted while the image of scores was there.
  */
-pixels?: BinnedScores, duration_ms?: number, variation?: Variation, };
+pixels?: BinnedScores, duration_ms?: number, 
+/**
+ * What the values of the run held together, every buffer once.
+ */
+memory_bytes?: number, variation?: Variation, };

@@ -451,6 +451,48 @@ pub struct PauseView {
     /// The graphs around the paused one, outermost first (one per frame):
     /// their outputs and variables as they were when they ran the subgraph.
     pub around: Vec<PausedGraph>,
+    /// What is watched, in the order asked for.
+    pub watches: Vec<WatchView>,
+    /// Why the node failed, when the run pauses because of that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub error: Option<ov_core::NodeError>,
+    /// The breakpoint's condition could not be evaluated, and why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub problem: Option<String>,
+}
+
+/// The value of a watched expression while the run is paused.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+pub struct WatchView {
+    pub expression: String,
+    /// Number of subgraph runs around the graph it was computed in.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub depth: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub value: Option<ValueSummary>,
+    /// Why there is no value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub problem: Option<String>,
+}
+
+impl From<ov_engine::Watched> for WatchView {
+    fn from(watched: ov_engine::Watched) -> Self {
+        let (value, problem) = match watched.value {
+            Ok(value) => (Some(value.summary()), None),
+            Err(why) => (None, Some(why)),
+        };
+        Self {
+            expression: watched.expression,
+            depth: watched.depth,
+            value,
+            problem,
+        }
+    }
 }
 
 /// The values of a graph around the paused one ([`PauseView::around`]).
@@ -2033,12 +2075,12 @@ impl Session {
             self.images.remove(handle);
         }
         self.raster_budget = (0, 0);
-        let (node_outputs, variables) = self.paused_graph(point.values, point.variables);
+        let (node_outputs, variables) = self.paused_graph(point.values);
         let around = point
             .around
             .into_iter()
-            .map(|(values, variables)| {
-                let (node_outputs, variables) = self.paused_graph(values, variables);
+            .map(|values| {
+                let (node_outputs, variables) = self.paused_graph(values);
                 PausedGraph {
                     node_outputs,
                     variables,
@@ -2054,14 +2096,20 @@ impl Session {
             node_outputs,
             variables,
             around,
+            watches: point.watches.into_iter().map(WatchView::from).collect(),
+            error: point.error,
+            problem: point.problem,
         }
     }
 
     /// Views of a paused graph's values; images are kept until the next pause.
     fn paused_graph(
         &mut self,
-        values: Vec<(NodeId, PortId, Value)>,
-        variables: Vec<(VariableId, Value)>,
+        ov_engine::FrameValues {
+            outputs: values,
+            variables,
+            ..
+        }: ov_engine::FrameValues,
     ) -> (BTreeMap<NodeId, Vec<OutputView>>, Vec<PausedVariable>) {
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in values {

@@ -28,7 +28,7 @@ use ov_core::{
 
 use crate::cache::{Cache, CacheOutcome, Files, Kept, NotKept, Ticket};
 use crate::compile::{Plan, Source, Step, VariableKind};
-use crate::debug::{BreakWhen, FrameValues};
+use crate::debug::{BreakWhen, FrameValues, Reached};
 use crate::execute::{
     EffectPolicy, Host, NestedRun, NodeReport, NodeStatus, RunObserver, Shared, SkipReason,
     TraceLevel, gather_inputs, panic_message, replacement,
@@ -968,14 +968,15 @@ fn in_turn(
                 state.done_with(index);
                 continue;
             }
-            let waited = debug.reach(
-                &host.frames,
-                &host.around,
-                &step.node,
-                BreakWhen::Before,
-                &host.shared.cancel,
-                || frame_values(&state),
-            );
+            let at = Reached {
+                frames: &host.frames,
+                around: &host.around,
+                node: &step.node,
+                when: BreakWhen::Before,
+                error: None,
+                rejects: false,
+            };
+            let waited = debug.reach(&at, &host.shared.cancel, || frame_values(&state));
             host.shared.add_pause(waited);
             *host.current.borrow_mut() = Some(step.node.clone());
             // A pause inside the subgraphs this node runs shows this graph as
@@ -995,17 +996,19 @@ fn in_turn(
         observe(&mut state, index, observer);
         state.done_with(index);
         if let Some(debug) = &host.shared.debug {
-            let ok = (state.reports[index].as_ref())
-                .is_some_and(|report| report.status == NodeStatus::Ok);
-            if ok {
-                let waited = debug.reach(
-                    &host.frames,
-                    &host.around,
-                    &step.node,
-                    BreakWhen::After,
-                    &host.shared.cancel,
-                    || frame_values(&state),
-                );
+            let report = state.reports[index].as_ref();
+            let ok = report.is_some_and(|report| report.status == NodeStatus::Ok);
+            let error = report.and_then(|report| report.error.as_ref());
+            if ok || error.is_some() {
+                let at = Reached {
+                    frames: &host.frames,
+                    around: &host.around,
+                    node: &step.node,
+                    when: BreakWhen::After,
+                    error,
+                    rejects: host.depth == 0 && publishes_false(plan, index, &state),
+                };
+                let waited = debug.reach(&at, &host.shared.cancel, || frame_values(&state));
                 host.shared.add_pause(waited);
                 state.cancelled = state.cancelled || host.shared.cancel.is_cancelled();
             }
@@ -1014,8 +1017,19 @@ fn in_turn(
     state
 }
 
+/// Whether the graph publishes a value this step made that is `false`.
+fn publishes_false(plan: &Plan, index: usize, state: &GraphState) -> bool {
+    plan.outputs.iter().any(|published| {
+        published.step == index
+            && matches!(
+                state.values.slots.get(published.slot),
+                Some(Some(Value::Bool(false)))
+            )
+    })
+}
+
 /// The values of a graph that is executing: outputs of its nodes that have
-/// run, in run order, and its variables that hold a value.
+/// run, in run order, its variables that hold a value, and its inputs.
 fn frame_values(state: &GraphState) -> FrameValues {
     let plan = &state.values.plan;
     let mut outputs = Vec::new();
@@ -1038,7 +1052,15 @@ fn frame_values(state: &GraphState) -> FrameValues {
             _ => None,
         })
         .collect();
-    (outputs, variables)
+    let inputs = (plan.inputs.iter())
+        .zip(&state.values.inputs)
+        .filter_map(|(input, value)| Some((input.id.clone(), value.clone()?)))
+        .collect();
+    FrameValues {
+        outputs,
+        variables,
+        inputs,
+    }
 }
 
 /// How urgent each step is, when running several at a time can save more than

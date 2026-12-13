@@ -12,12 +12,13 @@ use std::time::SystemTime;
 
 use ov_core::data::{DataError, Geometry, ImageRef, ResourceLink, Sample, Shapes};
 use ov_core::{
-    CancellationToken, Image, InterfaceId, Literal, NodeDefinition, Registry, Resources, Type,
-    TypeId, Value, VariableId, core_types,
+    CancellationToken, Image, InterfaceId, Literal, NodeDefinition, NodeId, PortId, Registry,
+    Resources, SubgraphId, Type, TypeId, Value, VariableId, core_types,
 };
 use ov_engine::{
-    Binding, Budget, ExecutionReport, Executor, NodeInstance, NodeKind, Plan, RunOptions,
-    RunStatus, TraceOptions, Validity, VariableScope, Workflow, compile, content_hash,
+    Binding, Budget, Cache, EffectPolicy, ExecutionReport, Executor, NodeInstance, NodeKind, Plan,
+    ProfileObserver, RunOptions, RunStatus, TraceOptions, Validity, VariableScope, Workflow,
+    compile, content_hash,
 };
 use serde::{Deserialize, Serialize};
 
@@ -92,6 +93,39 @@ impl WorkflowSource {
                 .unwrap_or_default();
         }
         Ok(source)
+    }
+
+    /// The same workflow with other constants. Its link still names the file:
+    /// what differs is part of the configuration of a run.
+    pub fn with_constants(&self, constants: &[ConstantSetting]) -> Result<Self> {
+        let mut changed = self.clone();
+        for c in constants {
+            let unknown = |what: String| {
+                DataError::new("unknown-constant", format!("`{}`: {what}", c.place()))
+            };
+            let nodes = match &c.function {
+                None => &mut changed.workflow.nodes,
+                Some(f) => match changed.workflow.subgraphs.get_mut(f) {
+                    Some(s) => &mut s.nodes,
+                    None => return Err(unknown(format!("there is no function `{f}`"))),
+                },
+            };
+            let Some(node) = nodes.get_mut(&c.node) else {
+                return Err(unknown(format!("there is no node `{}`", c.node)));
+            };
+            match node.inputs.get(&c.input) {
+                // Nothing bound: the default of the node.
+                None | Some(Binding::Const(_)) => {}
+                Some(_) => {
+                    return Err(unknown(
+                        "it is computed, not a constant; vary what it is computed from".into(),
+                    ));
+                }
+            }
+            node.inputs
+                .insert(c.input.clone(), Binding::Const(c.value.clone()));
+        }
+        Ok(changed)
     }
 
     /// The files its constants, defaults and settings name, with their
@@ -209,6 +243,28 @@ pub enum InputSource {
     Mask,
 }
 
+/// A constant of one node with another value than the workflow file has.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConstantSetting {
+    /// The function the node is in; the workflow itself when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub function: Option<SubgraphId>,
+    pub node: NodeId,
+    pub input: PortId,
+    pub value: Literal,
+}
+
+impl ConstantSetting {
+    /// `threshold.value`, `inspect/threshold.value`.
+    pub fn place(&self) -> String {
+        let inside = self.function.iter().map(|f| format!("{f}/"));
+        format!("{}{}.{}", inside.collect::<String>(), self.node, self.input)
+    }
+}
+
 /// What a workflow gets for each sample.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -218,8 +274,14 @@ pub struct WorkflowSetup {
     /// the image. An input not named here keeps its default.
     #[serde(default)]
     pub inputs: BTreeMap<InterfaceId, InputSource>,
+    /// Constants and configuration variables with another value.
     #[serde(default)]
     pub variables: BTreeMap<VariableId, Literal>,
+    /// Constants of nodes that are tried with another value. The workflow
+    /// file stays as it is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ConstantSetting>>", optional))]
+    pub constants: Vec<ConstantSetting>,
     /// How many samples are processed at once. `None`: four, or one when
     /// the workflow runs a model, which uses several threads itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -288,6 +350,13 @@ type Vary<'a> = dyn Fn(&Image) -> Result<Image> + Sync + 'a;
 pub struct RunHost {
     pub resources: Resources,
     pub budget: Budget,
+    /// Results of earlier runs to use again (ADR 0075). A run that does says
+    /// nothing about how long one takes.
+    pub cache: Option<Arc<Cache>>,
+    /// What happens to nodes with effects.
+    pub effects: EffectPolicy,
+    /// Measure what the values of each run hold.
+    pub memory: bool,
 }
 
 /// A workflow ready to run on samples.
@@ -304,6 +373,7 @@ pub struct PreparedWorkflow {
     inputs: BTreeMap<InterfaceId, (InputSource, Type)>,
     fixed: BTreeMap<InterfaceId, Value>,
     options: RunOptions,
+    memory: bool,
     workers: usize,
     /// The workflow, then the files it uses.
     pub resources: Vec<ResourceLink>,
@@ -327,6 +397,9 @@ fn stamp(path: &Path) -> Option<Stamp> {
 /// One run: what was published, or why there is no result.
 pub struct SampleRun {
     pub report: ExecutionReport,
+    /// What the values of the run held together, every buffer once; only
+    /// when the host asked for it ([`RunHost::memory`]).
+    pub memory_bytes: Option<u64>,
 }
 
 impl SampleRun {
@@ -368,6 +441,24 @@ impl SampleRun {
     }
 }
 
+/// Constants of the workflow, apart from what a run may set: they are part
+/// of the workflow, and a trial changes a copy of it.
+fn split(
+    source: &WorkflowSource,
+    setup: &WorkflowSetup,
+) -> (BTreeMap<VariableId, Literal>, WorkflowSetup) {
+    let mut setup = setup.clone();
+    let constant = |id: &VariableId| {
+        let declared = source.workflow.variables.get(id);
+        declared.is_some_and(|v| v.scope == VariableScope::Constant)
+    };
+    let (constants, others) = std::mem::take(&mut setup.variables)
+        .into_iter()
+        .partition(|(id, _)| constant(id));
+    setup.variables = others;
+    (constants, setup)
+}
+
 impl PreparedWorkflow {
     pub fn new(
         source: &WorkflowSource,
@@ -375,6 +466,21 @@ impl PreparedWorkflow {
         registry: &Arc<Registry>,
         host: &RunHost,
     ) -> Result<Self> {
+        let set;
+        let (constant, setup) = split(source, setup);
+        let setup = &setup;
+        let source = if setup.constants.is_empty() && constant.is_empty() {
+            source
+        } else {
+            let mut changed = source.with_constants(&setup.constants)?;
+            for (id, value) in &constant {
+                if let Some(v) = changed.workflow.variables.get_mut(id) {
+                    v.value = Some(value.clone());
+                }
+            }
+            set = changed;
+            &set
+        };
         let workflow = &source.workflow;
         let compiled = compile(workflow, registry);
         let Some(plan) = compiled.plan else {
@@ -482,6 +588,12 @@ impl PreparedWorkflow {
                 }
             }
         }
+        for (id, value) in &constant {
+            configuration.insert(format!("variable:{id}"), literal_json(value));
+        }
+        for c in &setup.constants {
+            configuration.insert(format!("constant:{}", c.place()), literal_json(&c.value));
+        }
         let uses_model = source.uses_model(registry);
         let named = source.named(&setup);
         // Before they are read: a change meanwhile is then noticed.
@@ -517,8 +629,11 @@ impl PreparedWorkflow {
                 budget: host.budget.clone(),
                 trace: TraceOptions::default(),
                 resources: host.resources.clone(),
+                cache: host.cache.clone(),
+                effects: host.effects,
                 ..RunOptions::default()
             },
+            memory: host.memory,
             workers: setup.workers.map_or(usual, |w| (w as usize).clamp(1, 64)),
             resources,
             configuration,
@@ -534,6 +649,12 @@ impl PreparedWorkflow {
 
     pub fn registry(&self) -> &Arc<Registry> {
         &self.registry
+    }
+
+    /// Whether results of earlier runs are used again: how long a run took
+    /// then says little.
+    pub fn reuses(&self) -> bool {
+        self.options.cache.is_some()
     }
 
     /// Whether an input gets this.
@@ -692,8 +813,17 @@ impl PreparedWorkflow {
             cancel: cancel.clone(),
             ..self.options.clone()
         };
+        if !self.memory {
+            return Ok(SampleRun {
+                report: executor.run(&inputs, &options),
+                memory_bytes: None,
+            });
+        }
+        let mut watched = ProfileObserver::new();
+        let report = executor.run_observed(&inputs, &options, &mut watched);
         Ok(SampleRun {
-            report: executor.run(&inputs, &options),
+            report,
+            memory_bytes: Some(watched.held().0.backing_bytes),
         })
     }
 

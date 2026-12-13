@@ -16,6 +16,8 @@ members = [
     "crates/ov-metrics",
     "crates/ov-data",
     "crates/ov-eval",
+    "crates/ov-optimize",
+    "crates/ov-tasks",
     "crates/ov-train",
     "crates/ov-onnx",
     "examples/extensions/ov-ext-example",
@@ -40,6 +42,8 @@ default-members = [
     "crates/ov-metrics",
     "crates/ov-data",
     "crates/ov-eval",
+    "crates/ov-optimize",
+    "crates/ov-tasks",
     "crates/ov-train",
     "crates/ov-onnx",
     "examples/extensions/ov-ext-example",
@@ -59,6 +63,8 @@ ov-calib = { path = "crates/ov-calib" }
 ov-calib-studio = { path = "crates/ov-calib-studio" }
 ov-data = { path = "crates/ov-data" }
 ov-eval = { path = "crates/ov-eval" }
+ov-optimize = { path = "crates/ov-optimize" }
+ov-tasks = { path = "crates/ov-tasks" }
 ov-metrics = { path = "crates/ov-metrics" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-train = { path = "crates/ov-train" }

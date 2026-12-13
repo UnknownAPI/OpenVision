@@ -1,0 +1,31 @@
+[package]
+name = "ov-optimize"
+description = "The headless optimization service: typed search spaces, persistent studies of trials, search strategies, Pareto candidates, explicit selection and separate final evaluation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs", "ov-core/ts", "ov-data/ts", "ov-engine/ts", "ov-eval/ts", "ov-session/ts"]
+
+[dependencies]
+ov-core.workspace = true
+ov-data.workspace = true
+ov-engine.workspace = true
+ov-eval.workspace = true
+ov-expr.workspace = true
+ov-metrics.workspace = true
+ov-session.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+image.workspace = true
+ov-ext-example.workspace = true
+ov-std.workspace = true
+
+[lints]
+workspace = true

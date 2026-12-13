@@ -122,6 +122,20 @@ pub fn train_ask(
     })
 }
 
+/// The same for an operation on optimizations.
+#[tauri::command(async)]
+pub fn optimize_ask(
+    state: State<'_, DataState>,
+    path: String,
+    request: ov_optimize::service::Request,
+    by: String,
+    task: Option<u32>,
+) -> Answer<Value> {
+    work(&state, by, task, |by, watch| {
+        ov_optimize::service::ask(&state.desk, Path::new(&path), request, by, watch)
+    })
+}
+
 fn work(
     state: &DataState,
     by: String,

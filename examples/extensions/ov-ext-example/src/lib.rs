@@ -5,6 +5,7 @@
 //! here; the host application merely loads the extension into its registry.
 
 pub mod annulus;
+pub mod bisect;
 pub mod calibration;
 pub mod check;
 pub mod component_result;
@@ -125,6 +126,7 @@ impl Extension for ExampleExtension {
         margin_decoder::register(registrar)?;
         training_backend::register(registrar);
         wanted_class::register(registrar);
+        bisect::register(registrar);
         reference_backend::register(registrar);
         dimensions::register(registrar)
     }

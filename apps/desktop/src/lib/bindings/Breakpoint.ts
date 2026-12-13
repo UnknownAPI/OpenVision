@@ -7,4 +7,13 @@ import type { SubgraphId } from "./SubgraphId";
  * A breakpoint on a node of the workflow's graph (`subgraph` absent) or of
  * a subgraph: it holds in every run of that subgraph.
  */
-export type Breakpoint = { subgraph?: SubgraphId, node: NodeId, when: BreakWhen, };
+export type Breakpoint = { subgraph?: SubgraphId, node: NodeId, when: BreakWhen, 
+/**
+ * Pauses only where this expression is true: over the outputs, variables
+ * and inputs of the node's graph that have a value then.
+ */
+condition?: string, 
+/**
+ * Pauses only in this iteration (from 0) of the innermost loop around.
+ */
+iteration?: number, };

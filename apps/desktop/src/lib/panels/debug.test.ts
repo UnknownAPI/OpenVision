@@ -31,6 +31,7 @@ function pause(backend: FakeBackend, sequence: number, node: string, computed: s
     node_outputs: Object.fromEntries(computed.map((id) => [id, outputs[id] ?? []])),
     variables: [],
     around: [],
+    watches: [],
   };
 }
 

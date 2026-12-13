@@ -161,6 +161,11 @@ impl ProfileObserver {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// What the values of the run hold, and how many do not say.
+    pub fn held(&self) -> (MemoryUse, u64) {
+        (self.memory.total(), self.memory.unmeasured)
+    }
 }
 
 impl RunObserver for ProfileObserver {

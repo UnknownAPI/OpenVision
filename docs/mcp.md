@@ -158,6 +158,17 @@ it. What agents cannot do whatever the flags:
 `crates/ov-mcp/tests/training.rs`, with the example backend and no language
 model.
 
+### Optimization
+
+| Tool | Permission | |
+| --- | --- | --- |
+| `optimize_operations` | read | Every operation on optimizations ([optimization.md](optimization.md)), with an example and the tool that carries it out. |
+| `optimize_ask` | read | Searches there are, settings of a workflow that could be varied, optimizations, trials with their reasons, the trade-off, two trials sample by sample. |
+| `optimize_configure` | write | Writes a search down, gives it more budget, stops it, records a choice as an agent's (the answer is a patch that is not applied), evaluates a chosen trial on other samples. |
+| `optimize_execute` | `--profile write --allow-training` | Searches. Waits until the budget is used; cancelled, it goes on with the next `run`. |
+
+Tested over the protocol in `crates/ov-mcp/tests/optimize.rs`.
+
 ### Inspection views
 
 `inspect_workflow` takes `view`. All views are derived from the document and

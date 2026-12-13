@@ -63,6 +63,7 @@ cargo test -p ov-session --features ts export_bindings               # src/lib/b
 cargo test -p ov-calib-studio --features ts export_bindings          # src/lib/bindings (the studio's)
 cargo test -p ov-eval --features ts export_bindings                  # src/lib/bindings (datasets, studies)
 cargo test -p ov-train --features ts export_bindings                 # src/lib/bindings (training)
+cargo test -p ov-optimize --features ts export_bindings              # src/lib/bindings (optimization)
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/fixtures
 ```
 

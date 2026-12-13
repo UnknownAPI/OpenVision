@@ -27,6 +27,12 @@ with `training-not-allowed`. The other training tools follow the profiles:
 choosing samples), `train_configure` (`write`: writing definitions down,
 cancelling). See [mcp.md](mcp.md#training).
 
+A search for better settings takes as long and needs the same flag:
+`optimize_execute`. `optimize_operations` and `optimize_ask` are `read`,
+`optimize_configure` is `write`. No search uses samples of a locked partition,
+changes a workflow or acts on anything outside, and only a person deletes one.
+See [mcp.md](mcp.md#optimization).
+
 A tool the profile does not allow is not listed (`tools/list`). Called
 anyway, it is refused with `permission-denied`. Both are tested
 (`the_profile_limits_what_is_listed_and_what_may_be_called`,

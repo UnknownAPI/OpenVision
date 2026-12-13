@@ -65,7 +65,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 14, 0);
+pub const SDK_VERSION: Version = Version::new(0, 15, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -253,6 +253,7 @@ pub struct Registrar {
     backends: Vec<Arc<dyn crate::inference::InferenceBackend>>,
     training: Vec<Arc<dyn crate::training::TrainingBackend>>,
     selectors: Vec<Arc<dyn crate::selection::SampleSelector>>,
+    strategies: Vec<Arc<dyn crate::search::SearchStrategy>>,
 }
 
 impl Registrar {
@@ -277,6 +278,14 @@ impl Registrar {
         selector: Arc<dyn crate::selection::SampleSelector>,
     ) {
         self.selectors.push(selector);
+    }
+
+    /// Contributes a way to choose the next trials of an optimization
+    /// (ADR 0077). Its id, from
+    /// [`SearchStrategy::describe`](crate::search::SearchStrategy::describe),
+    /// is in the extension's namespace and unique in the registry.
+    pub fn register_search_strategy(&mut self, strategy: Arc<dyn crate::search::SearchStrategy>) {
+        self.strategies.push(strategy);
     }
 
     /// Contributes an inference runtime (ADR 0047). Its id, from
@@ -443,6 +452,8 @@ pub enum RegistryError {
     InvalidTrainingBackend { backend: String, reason: String },
     #[error("invalid sample selector `{selector}`: {reason}")]
     InvalidSelector { selector: String, reason: String },
+    #[error("invalid search strategy `{strategy}`: {reason}")]
+    InvalidStrategy { strategy: String, reason: String },
     #[error("invalid inference backend `{backend}`: {reason}")]
     InvalidBackend { backend: String, reason: String },
     #[error("invalid definition of function `{function}`: {reason}")]
@@ -689,6 +700,7 @@ pub struct Registry {
     backends: BTreeMap<String, crate::inference::RegisteredBackend>,
     training: crate::training::TrainingBackends,
     selectors: crate::selection::SampleSelectors,
+    strategies: crate::search::SearchStrategies,
     /// Computed when first asked for, and again after another extension.
     structures: std::sync::OnceLock<StructureDefaults>,
 }
@@ -716,6 +728,11 @@ impl Registry {
     /// What can say which samples are worth a look (ADR 0072).
     pub fn sample_selectors(&self) -> &crate::selection::SampleSelectors {
         &self.selectors
+    }
+
+    /// What can choose the next trials of an optimization (ADR 0077).
+    pub fn search_strategies(&self) -> &crate::search::SearchStrategies {
+        &self.strategies
     }
 
     /// A registry with nothing loaded — not even the core types.
@@ -976,6 +993,25 @@ impl Registry {
                 ));
             }
             staged.selectors.0.insert(id, selector);
+        }
+        for strategy in registrar.strategies {
+            let invalid = |strategy: String, reason: String| RegistryError::InvalidStrategy {
+                strategy,
+                reason,
+            };
+            let id = crate::search::contained("?", || Ok(strategy.describe()))
+                .map_err(|e| invalid("?".into(), e.message))?
+                .id;
+            if let Some(reason) = misnamed(&id, &manifest.id) {
+                return Err(invalid(id, reason));
+            }
+            if staged.strategies.0.contains_key(&id) {
+                return Err(invalid(
+                    id,
+                    "a strategy of this id is already registered".into(),
+                ));
+            }
+            staged.strategies.0.insert(id, strategy);
         }
         for contribution in registrar.data {
             let invalid = |reason: String| RegistryError::InvalidData {

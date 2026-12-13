@@ -12,6 +12,7 @@
 //! How many threads take part never changes a result. Code that splits work
 //! joins the parts in the order of the work, not of completion.
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -23,6 +24,37 @@ use std::time::Duration;
 static CAPACITY: AtomicUsize = AtomicUsize::new(0);
 /// Extra threads leased now.
 static LEASED: AtomicUsize = AtomicUsize::new(0);
+/// Extra threads only urgent work may lease.
+static RESERVED: AtomicUsize = AtomicUsize::new(0);
+
+thread_local! {
+    /// Whether what this thread does is urgent.
+    static URGENT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Keeps `threads` of the budget for work somebody waits for ([`urgent`]);
+/// 0, the default: none. Threads already leased are not taken away.
+pub fn set_reserved(threads: usize) {
+    RESERVED.store(threads, Ordering::Relaxed);
+}
+
+/// Does work somebody waits for: it, and the work it gives to other threads
+/// here, may also lease the threads [`set_reserved`] keeps.
+pub fn urgent<R>(work: impl FnOnce() -> R) -> R {
+    with_urgency(true, work)
+}
+
+fn with_urgency<R>(urgent: bool, work: impl FnOnce() -> R) -> R {
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            URGENT.set(self.0);
+        }
+    }
+    let _back = Back(URGENT.replace(urgent));
+    work()
+}
+
 /// The most extra threads leased at the same time so far.
 static PEAK: AtomicUsize = AtomicUsize::new(0);
 
@@ -88,7 +120,12 @@ impl Drop for Lease {
 
 /// Leases up to `extra` threads beside the calling one: as many as are free.
 pub fn lease(extra: usize) -> Lease {
-    let limit = capacity().saturating_sub(1);
+    let reserved = if URGENT.get() {
+        0
+    } else {
+        RESERVED.load(Ordering::Relaxed)
+    };
+    let limit = capacity().saturating_sub(1 + reserved);
     let mut used = LEASED.load(Ordering::Relaxed);
     loop {
         let granted = extra.min(limit.saturating_sub(used));
@@ -133,10 +170,13 @@ pub fn in_parts<R: Send>(
         return vec![part(0..count)];
     }
     let part = &part;
+    let urgent = URGENT.get();
     std::thread::scope(|scope| {
         let others: Vec<_> = (size..count)
             .step_by(size)
-            .map(|start| scope.spawn(move || part(start..(start + size).min(count))))
+            .map(|start| {
+                scope.spawn(move || with_urgency(urgent, || part(start..(start + size).min(count))))
+            })
             .collect();
         let mut results = Vec::with_capacity(others.len() + 1);
         results.push(part(0..size.min(count)));
@@ -205,10 +245,13 @@ const IDLE: Duration = Duration::from_secs(10);
 /// never waits for another one to end. If the system gives no thread, the job
 /// runs here.
 pub fn run_on(lease: Lease, job: impl FnOnce() + Send + 'static) {
+    let urgent = URGENT.get();
     let job: Job = Box::new(move || {
         let _lease = lease;
         // A panic must not end a thread others count on.
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            with_urgency(urgent, job);
+        }));
     });
     let mut state = POOL.state.lock().unwrap_or_else(PoisonError::into_inner);
     state.jobs.push_back(job);
@@ -283,6 +326,29 @@ mod tests {
         assert_eq!(lease(1).extra(), 0);
         drop(library);
         assert_eq!(usage().leased, 0);
+        set_capacity(0);
+    }
+
+    #[test]
+    fn what_somebody_waits_for_finds_threads_others_leave() {
+        let _alone = alone();
+        set_capacity(6);
+        set_reserved(2);
+        let background = lease(9);
+        assert_eq!(background.extra(), 3);
+        assert_eq!(lease(9).extra(), 0);
+        assert_eq!(urgent(|| lease(9).extra()), 2);
+        // Work it hands to other threads is as urgent, and they are not after.
+        let seen = urgent(|| {
+            let (send, receive) = mpsc::channel();
+            run_on(lease(1), move || send.send(URGENT.get()).unwrap());
+            let parts = in_parts(2, 1, 2, |_| URGENT.get());
+            (receive.recv().unwrap(), parts)
+        });
+        assert!(seen.0 && seen.1.into_iter().all(|u| u));
+        assert!(!URGENT.get());
+        drop(background);
+        set_reserved(0);
         set_capacity(0);
     }
 

@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 
 use ov_core::{CancellationToken, NodeId, SubgraphId, Value};
 use ov_engine::{
-    BreakWhen, Breakpoint, Budget, DebugCommand, DebugControl, ExecutionReport, NodeStatus,
-    PausePoint, PauseReason, RunOptions, RunStatus, Validity, Workflow,
+    BreakEvent, BreakWhen, Breakpoint, Budget, DebugCommand, DebugControl, DebugSettings,
+    ExecutionReport, NodeStatus, PausePoint, PauseReason, RunOptions, RunStatus, Validity,
+    Workflow,
 };
 use serde_json::json;
 use structured::*;
@@ -82,16 +83,13 @@ fn paused(control: &DebugControl, sequence: u64) -> PausePoint {
 }
 
 fn breakpoint(node: &'static str, when: BreakWhen) -> Breakpoint {
-    Breakpoint {
-        subgraph: None,
-        node: NodeId::from_static(node),
-        when,
-    }
+    Breakpoint::new(NodeId::from_static(node), when)
 }
 
 fn value_of<'a>(point: &'a PausePoint, node: &str, port: &str) -> Option<&'a Value> {
     point
         .values
+        .outputs
         .iter()
         .find(|(n, p, _)| n.as_str() == node && p.as_str() == port)
         .map(|(_, _, value)| value)
@@ -188,11 +186,8 @@ fn stepping_over_into_and_out_of_a_subgraph_moves_forward_through_the_run() {
 #[test]
 fn step_over_runs_a_subgraph_without_pausing_inside_it_and_breakpoints_hold_in_subgraphs() {
     let wf = traced();
-    let inner = Breakpoint {
-        subgraph: Some(SubgraphId::from_static("add_two")),
-        node: NodeId::from_static("sum"),
-        when: BreakWhen::After,
-    };
+    let inner = Breakpoint::new(NodeId::from_static("sum"), BreakWhen::After)
+        .within(SubgraphId::from_static("add_two"));
     let d = debug(&wf, vec![inner], true, Budget::default());
     paused(&d.control, 1);
     assert!(d.control.command(DebugCommand::StepOver));
@@ -307,11 +302,10 @@ fn a_pause_inside_a_subgraph_shows_its_local_variables_and_iteration() {
     let (registry, _log) = registry_with_log();
     let mut executor = executor(&wf, &registry);
     let control = DebugControl::new(
-        [Breakpoint {
-            subgraph: Some(SubgraphId::from_static("body")),
-            node: NodeId::from_static("sum"),
-            when: BreakWhen::After,
-        }],
+        [
+            Breakpoint::new(NodeId::from_static("sum"), BreakWhen::After)
+                .within(SubgraphId::from_static("body")),
+        ],
         false,
     );
     let options = RunOptions {
@@ -325,6 +319,7 @@ fn a_pause_inside_a_subgraph_shows_its_local_variables_and_iteration() {
     assert_eq!(first.frames[0].node.as_str(), "each");
     let variable = |point: &PausePoint, id: &str| {
         point
+            .values
             .variables
             .iter()
             .find(|(v, _)| v.as_str() == id)
@@ -355,11 +350,10 @@ fn running_to_a_node_inside_a_subgraph_pauses_there_once_with_the_callers_values
     let d = debug(&wf, Vec::new(), true, Budget::default());
     paused(&d.control, 1);
     // From the first pause, on to `sum` inside the call.
-    d.control.run_to(Breakpoint {
-        subgraph: Some(SubgraphId::from_static("add_two")),
-        node: NodeId::from_static("sum"),
-        when: BreakWhen::After,
-    });
+    d.control.run_to(
+        Breakpoint::new(NodeId::from_static("sum"), BreakWhen::After)
+            .within(SubgraphId::from_static("add_two")),
+    );
     let there = paused(&d.control, 2);
     assert_eq!(
         (there.node.as_str(), there.when, there.reason),
@@ -371,7 +365,7 @@ fn running_to_a_node_inside_a_subgraph_pauses_there_once_with_the_callers_values
     ));
     // The graph around: `first` has run and recorded once; `last` has not.
     assert_eq!(there.around.len(), 1);
-    let (outer, _) = &there.around[0];
+    let outer = &there.around[0].outputs;
     assert!(
         outer.iter().any(|(n, p, v)| n.as_str() == "first"
             && p.as_str() == "x"
@@ -442,11 +436,10 @@ fn a_pause_in_a_loop_inside_a_function_shows_both_callers_and_repeats_no_side_ef
     let (registry, log) = registry_with_log();
     let mut executor = executor(&wf, &registry);
     let control = DebugControl::new(
-        [Breakpoint {
-            subgraph: Some(SubgraphId::from_static("body")),
-            node: NodeId::from_static("rec"),
-            when: BreakWhen::After,
-        }],
+        [
+            Breakpoint::new(NodeId::from_static("rec"), BreakWhen::After)
+                .within(SubgraphId::from_static("body")),
+        ],
         false,
     );
     let options = RunOptions {
@@ -456,7 +449,7 @@ fn a_pause_in_a_loop_inside_a_function_shows_both_callers_and_repeats_no_side_ef
     let inputs = inputs(&[("values", ints(&[10, 20]))]);
     let run = thread::spawn(move || executor.run(&inputs, &options));
     let has = |values: &ov_engine::FrameValues, node: &str, expected: i64| {
-        values.0.iter().any(|(n, p, v)| {
+        values.outputs.iter().any(|(n, p, v)| {
             n.as_str() == node && p.as_str() == "x" && matches!(v, Value::Int(x) if *x == expected)
         })
     };
@@ -475,7 +468,7 @@ fn a_pause_in_a_loop_inside_a_function_shows_both_callers_and_repeats_no_side_ef
     assert!(has(&first.around[0], "first", 5));
     assert!(
         !first.around[0]
-            .0
+            .outputs
             .iter()
             .any(|(n, _, _)| n.as_str() == "call")
     );
@@ -494,4 +487,183 @@ fn a_pause_in_a_loop_inside_a_function_shows_both_callers_and_repeats_no_side_ef
     assert_eq!(run.join().unwrap().status, RunStatus::Completed);
     // Inspecting the pauses ran nothing again: every record happened once.
     assert_eq!(log.lock().unwrap().clone(), ["1", "3", "4", "4"]);
+}
+
+/// The same with conditions, events and watches.
+fn debug_with(workflow: &Workflow, settings: DebugSettings, start: i64) -> Debugged {
+    let (registry, log) = registry_with_log();
+    let mut executor = executor(workflow, &registry);
+    let control = DebugControl::with(settings, Arc::new(registry)).unwrap();
+    let cancel = CancellationToken::new();
+    let options = RunOptions {
+        cancel: cancel.clone(),
+        debug: Some(Arc::clone(&control)),
+        ..RunOptions::default()
+    };
+    let inputs = inputs(&[("start", Value::Int(start))]);
+    let run = thread::spawn(move || executor.run(&inputs, &options));
+    Debugged {
+        control,
+        cancel,
+        log,
+        run,
+    }
+}
+
+#[test]
+fn a_condition_decides_whether_a_breakpoint_pauses() {
+    let wf = traced();
+    let at = |condition: &str| DebugSettings {
+        breakpoints: vec![breakpoint("call", BreakWhen::After).only_if(condition)],
+        ..DebugSettings::default()
+    };
+    // It does not hold: the run never pauses.
+    let d = debug_with(&wf, at("$call.total > 100"), 5);
+    assert_eq!(d.run.join().unwrap().status, RunStatus::Completed);
+    assert!(d.control.paused().is_none());
+    // It reads outputs and inputs of this graph.
+    let d = debug_with(&wf, at("$call.total > @start and @start == 5"), 5);
+    let point = paused(&d.control, 1);
+    assert_eq!(point.reason, PauseReason::Breakpoint);
+    assert_eq!(point.problem, None);
+    d.control.command(DebugCommand::Continue);
+    d.run.join().unwrap();
+    // One that cannot be evaluated pauses and says why.
+    for (text, why) in [("$last.x > 1", "last"), ("$call.total", "core.int")] {
+        let d = debug_with(&wf, at(text), 5);
+        let problem = paused(&d.control, 1).problem.unwrap();
+        assert!(problem.contains(text) && problem.contains(why), "{problem}");
+        d.control.command(DebugCommand::Continue);
+        assert_eq!(d.run.join().unwrap().status, RunStatus::Completed);
+    }
+    // One that is no expression is refused before the run.
+    let (registry, _) = registry_with_log();
+    let refused = DebugControl::with(at("1 +"), Arc::new(registry)).unwrap_err();
+    assert!(refused.contains("call"), "{refused}");
+}
+
+#[test]
+fn watches_show_values_here_or_in_the_graphs_around_and_change_nothing() {
+    let wf = traced();
+    let within = SubgraphId::from_static("add_two");
+    let settings = DebugSettings {
+        breakpoints: vec![breakpoint("sum", BreakWhen::After).within(within)],
+        watches: vec![
+            "$sum.sum * 2".into(),
+            "$first.x".into(),
+            "$nowhere.x".into(),
+        ],
+        ..DebugSettings::default()
+    };
+    let d = debug_with(&wf, settings, 5);
+    let point = paused(&d.control, 1);
+    let seen: Vec<_> = (point.watches.iter())
+        .map(|w| (w.depth, w.value.as_ref().ok().map(ToString::to_string)))
+        .collect();
+    // `$first.x` is a value of the graph that calls this one.
+    assert!(
+        matches!(point.watches[0].value, Ok(Value::Int(14))),
+        "{seen:?}"
+    );
+    assert!(
+        matches!(point.watches[1].value, Ok(Value::Int(5))),
+        "{seen:?}"
+    );
+    assert_eq!((point.watches[0].depth, point.watches[1].depth), (1, 0));
+    assert!(
+        point.watches[2]
+            .value
+            .as_ref()
+            .unwrap_err()
+            .contains("nowhere")
+    );
+    // Others can be asked for while it waits.
+    let asked = d.control.evaluate("$sum.sum + 1").unwrap();
+    assert!(matches!(asked.value, Ok(Value::Int(8))));
+    d.control.set_watches(vec!["$sum.sum > 3".into()]).unwrap();
+    let again = d.control.paused().unwrap();
+    assert!(matches!(again.watches[0].value, Ok(Value::Bool(true))));
+    assert!(d.control.set_watches(vec!["(".into()]).is_err());
+    let many = vec!["1".to_owned(); ov_engine::MAX_WATCHES + 1];
+    assert!(d.control.set_watches(many).is_err());
+    d.control.command(DebugCommand::Continue);
+    assert_eq!(d.run.join().unwrap().status, RunStatus::Completed);
+    assert_eq!(d.log.lock().unwrap().clone(), ["1", "2"]);
+}
+
+#[test]
+fn a_run_can_pause_where_anything_fails_or_the_part_is_rejected() {
+    // `positive` refuses negative numbers.
+    let wf = workflow(json!({
+        "inputs": {"start": {"type": "core.int"}},
+        "outputs": {"good": {"type": "core.bool", "source": {"node": "check", "port": "yes"}}},
+        "nodes": {
+            "check": {"type": "test.at_least", "type_version": 1,
+                      "inputs": {"a": {"input": "start"}, "b": {"const": 0}}},
+            "positive": {"type": "test.positive", "type_version": 1,
+                         "inputs": {"x": {"input": "start"}}}
+        }
+    }));
+    let anything = || DebugSettings {
+        events: [BreakEvent::Failure, BreakEvent::Rejection].into(),
+        ..DebugSettings::default()
+    };
+    let d = debug_with(&wf, anything(), -3);
+    let mut seen = Vec::new();
+    for n in 1..=2 {
+        let point = paused(&d.control, n);
+        assert_eq!(point.error.is_some(), point.reason == PauseReason::Failure);
+        seen.push((point.node.to_string(), point.reason));
+        d.control.command(DebugCommand::Continue);
+    }
+    assert_eq!(
+        seen,
+        [
+            ("check".to_owned(), PauseReason::Rejection),
+            ("positive".to_owned(), PauseReason::Failure)
+        ]
+    );
+    assert_eq!(d.run.join().unwrap().status, RunStatus::Failed);
+    // A good part pauses nowhere.
+    let d = debug_with(&wf, anything(), 4);
+    assert_eq!(d.run.join().unwrap().status, RunStatus::Completed);
+    // Without the settings a failure does not pause, as before.
+    let d = debug_with(&wf, DebugSettings::default(), -3);
+    assert_eq!(d.run.join().unwrap().status, RunStatus::Failed);
+}
+
+#[test]
+fn a_breakpoint_can_name_the_iteration() {
+    let wf = workflow(json!({
+        "inputs": {"values": {"type": {"type": "core.list", "args": ["core.int"]}}},
+        "subgraphs": {"body": {
+            "inputs": {"item": {"type": "core.int"}},
+            "nodes": {"sum": {"type": "test.add", "type_version": 1,
+                              "inputs": {"a": {"input": "item"}, "b": {"const": 1}}}}
+        }},
+        "nodes": {"each": {"for_each": {"body": "body", "item": "item", "max_iterations": 1000},
+                           "inputs": {"items": {"input": "values"}}}}
+    }));
+    let (registry, _) = registry_with_log();
+    let mut executor = executor(&wf, &registry);
+    let at = breakpoint("sum", BreakWhen::After)
+        .within(SubgraphId::from_static("body"))
+        .at_iteration(700);
+    let control = DebugControl::new([at], false);
+    let options = RunOptions {
+        debug: Some(Arc::clone(&control)),
+        ..RunOptions::default()
+    };
+    let values: Vec<i64> = (0..1000).collect();
+    let inputs = inputs(&[("values", ints(&values))]);
+    let run = thread::spawn(move || executor.run(&inputs, &options));
+    let point = paused(&control, 1);
+    assert_eq!(point.frames[0].iteration, Some(700));
+    assert!(matches!(
+        value_of(&point, "sum", "sum"),
+        Some(Value::Int(701))
+    ));
+    control.command(DebugCommand::Continue);
+    assert_eq!(run.join().unwrap().status, RunStatus::Completed);
+    assert!(control.paused().is_none());
 }

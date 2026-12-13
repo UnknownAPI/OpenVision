@@ -33,4 +33,4 @@ expected_acceptance?: Acceptance, predicted_acceptance?: Acceptance, score?: num
 /**
  * Ground truth the condition made unusable: class and reason.
  */
-left_out?: Array<[string, string]>, duration_ms?: number, };
+left_out?: Array<[string, string]>, duration_ms?: number, memory_bytes?: number, };

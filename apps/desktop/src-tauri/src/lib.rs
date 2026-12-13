@@ -949,6 +949,7 @@ fn build_registry(
     registry.load(&ov_onnx::OnnxExtension)?;
     registry.load(&ov_data::DataExtension)?;
     registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_optimize::OptimizeExtension)?;
     registry.load(&ov_train::TrainExtension)?;
     registry.load(&ov_ext_example::ExampleDataExtension)?;
     installed.load(&mut registry)?;
@@ -1114,6 +1115,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             data::data_author,
             data::data_ask,
             data::train_ask,
+            data::optimize_ask,
             data::data_progress,
             data::data_cancel,
             data::data_find,

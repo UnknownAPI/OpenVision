@@ -31,6 +31,7 @@ pub mod registry;
 pub mod remap;
 pub mod render;
 pub mod resources;
+pub mod search;
 pub mod selection;
 pub mod structs;
 pub mod tensor;

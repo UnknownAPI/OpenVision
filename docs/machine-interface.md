@@ -100,6 +100,8 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov eval <command> … --json` | the same service, for studies ([evaluation.md](evaluation.md)); exit 1 for `run` and `show` unless every criterion is met |
 | `ov train <command> … --json` | `openvision.training.<operation>`: the service of training, models and review queues ([training.md](training.md)); exit 1 when a training does not end, a model is not proven, an environment cannot work, or `setup` was not told `--yes`. `train run` sends progress to stderr |
 | `ov train operations --json` | every operation with an example for `ov train do` |
+| `ov optimize <command> … --json` | `openvision.optimization.<operation>`: the service of optimizations ([optimization.md](optimization.md)); exit 1 when no trial meets the requirements (`run`, `analyze`) or the final test does not (`evaluate`). `optimize run` sends progress to stderr |
+| `ov optimize operations --json` | every operation with an example for `ov optimize do` |
 | `ov data operations --json` | `openvision.data.operations`: every operation with an example for `ov data do` |
 | `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 

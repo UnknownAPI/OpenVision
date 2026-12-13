@@ -142,6 +142,7 @@ impl AgentService {
             let host = RunHost {
                 resources: Self::resources(),
                 budget: config.run_budget(),
+                ..RunHost::default()
             };
             Desk::new(registry.clone(), host).confined(config.roots.clone())
         })

@@ -2241,11 +2241,7 @@ fn a_debug_run_pauses_and_presents_the_values_computed_so_far() {
     let mut s = session();
     s.open(&project.workflow()).unwrap();
     let control = DebugControl::new(
-        [Breakpoint {
-            subgraph: None,
-            node: node("threshold"),
-            when: BreakWhen::Before,
-        }],
+        [Breakpoint::new(node("threshold"), BreakWhen::Before)],
         false,
     );
     let request = ov_session::RunRequest {

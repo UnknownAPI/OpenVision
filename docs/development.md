@@ -47,6 +47,7 @@ cargo test -p ov-session --features ts export_bindings
 cargo test -p ov-calib-studio --features ts export_bindings
 cargo test -p ov-eval --features ts export_bindings
 cargo test -p ov-train --features ts export_bindings
+cargo test -p ov-optimize --features ts export_bindings
 # what the PyTorch worker says it can train
 (cd training/torch && OV_UPDATE_GENERATED=1 .venv/Scripts/python -m unittest discover -s tests)
 # frontend test fixtures in apps/desktop/src/test/fixtures
@@ -72,6 +73,7 @@ crates/ov-metrics           metrics and statistics as pure functions
 crates/ov-data              datasets, annotations, versions (headless service)
 crates/ov-eval              evaluation studies, reports, the table of operations
 crates/ov-train             training: workers, experiments, models, choice of samples
+crates/ov-optimize          optimizations: search spaces, strategies, trials, candidates
 crates/ov-cli               `ov` binary
 apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelte)
 examples/extensions         example extensions (SDK only)

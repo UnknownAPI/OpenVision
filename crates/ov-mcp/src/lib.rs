@@ -11,6 +11,7 @@ mod calibration;
 pub mod config;
 mod data;
 pub mod error;
+mod optimize;
 pub mod png;
 pub mod server;
 pub mod service;
@@ -52,6 +53,7 @@ pub fn registry_with(
     registry.load(&ov_onnx::OnnxExtension)?;
     registry.load(&ov_data::DataExtension)?;
     registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_optimize::OptimizeExtension)?;
     registry.load(&ov_train::TrainExtension)?;
     registry.load(&ov_ext_example::ExampleDataExtension)?;
     installed.load(&mut registry)?;
