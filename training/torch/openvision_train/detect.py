@@ -52,7 +52,7 @@ class Decoded(nn.Module):
         kind = kind.to(x.dtype)
         if self.net.rotated:
             turn = of("angle")
-            return torch.stack([cx, cy, bw, bh, torch.atan2(turn[:, 0], turn[:, 1])], 1), scores, kind
+            return torch.stack([cx, cy, bw, bh, direction(turn[:, 0], turn[:, 1])], 1), scores, kind
         boxes = torch.stack([cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2], 1)
         if not self.net.masks:
             return boxes, scores, kind
@@ -252,6 +252,13 @@ class Things:
         names = ["boxes", "scores", "classes"] + (["masks"] if self.instances else [])
         # Positions are in pixels of the picture: a hundredth of one is equal.
         return Export(net, names, decoder, tolerance=(2e-2, 1e-3), ranked="scores")
+
+
+def direction(y, x):
+    """The angle of a vector, 0 where it has no length. ONNX has no such
+    operation, and what it is written as divides: 0 by 0 is no number, and
+    whole numbers (INT8) give 0 and 0 easily."""
+    return torch.atan2(y, x + (x == 0).to(x.dtype) * 1e-4)
 
 
 class Turned(nn.Module):

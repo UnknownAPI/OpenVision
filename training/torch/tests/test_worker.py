@@ -25,8 +25,8 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 
 from openvision_train import anomaly, classify, data, export, text, train  # noqa: E402
-from openvision_train.architecture import KNOWN  # noqa: E402
-from openvision_train.detect import Decoded, overlap  # noqa: E402
+from openvision_train.architecture import KNOWN, Export  # noqa: E402
+from openvision_train.detect import Decoded, direction, overlap  # noqa: E402
 from openvision_train.files import sha256  # noqa: E402
 from openvision_train.protocol import Cancelled, Refused  # noqa: E402
 
@@ -193,6 +193,32 @@ class Meaning(Case):
             flat = {k: torch.zeros_like(v) for k, v in maps.items()}
             learner.module.forward = lambda _, flat=flat: flat
             self.assertLess(float(total), float(learner.loss(samples, c.tensor(samples))[0]) / 50)
+
+    def test_a_direction_is_a_number_in_the_file_too(self):
+        class Direction(torch.nn.Module):
+            def forward(self, v):
+                return direction(v[:, 0], v[:, 1])
+
+        # (y, x): whole numbers give nothing and nothing easily.
+        given = [(0, 0), (0, 1), (1, 1), (1, 0), (1, -1), (-1, -1), (-1, 0)]
+        path = str(self.folder / "direction.onnx")
+        x = torch.tensor(given, dtype=torch.float32)
+        torch.onnx.export(Direction(), (x,), path, input_names=["v"], output_names=["angle"], opset_version=17, dynamo=False)
+        angles = onnxruntime.InferenceSession(path).run(None, {"v": x.numpy()})[0]
+        for (y, x), angle in zip(given, angles):
+            self.assertAlmostEqual(float(angle), math.atan2(y, x), delta=2e-4, msg=f"{y}, {x}")
+
+    def test_a_file_that_gives_no_numbers_is_refused(self):
+        folder = self.prepared("classification", [sides] * 2)
+        _, c = self.learner(folder, "classifier", width=4)
+        net = torch.nn.Flatten()
+        e = Export(net, ["scores"], {})
+        good = lambda image: {"scores": image.reshape(len(image), -1)}  # noqa: E731
+        samples = c.data.parts["training"]
+        worst, agreed = export.compare(e, good, c, samples, (1e-3, 1e-4))
+        self.assertTrue(agreed and worst["scores"]["difference"] == 0)
+        bad = lambda image: {"scores": numpy.where(good(image)["scores"] > 0, numpy.nan, 0)}  # noqa: E731
+        self.refused("export-differs", export.compare, e, bad, c, samples, (float("inf"), 0.0))
 
     def test_overlap(self):
         a = torch.tensor([[0.0, 0, 10, 10]])

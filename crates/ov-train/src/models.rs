@@ -1321,18 +1321,24 @@ fn measure(
         ));
         return;
     }
+    let mut apart = 0;
     for (x, y) in a.values.iter().zip(&b.values) {
-        // Not a number on one side only is as far as it gets.
-        let d = match (x.is_nan(), y.is_nan()) {
-            (true, true) => 0.0,
-            (false, false) if x == y => 0.0,
-            (false, false) => (x - y).abs(),
-            _ => f64::INFINITY,
-        };
-        into.largest = into.largest.max(d);
+        if x == y || (x.is_nan() && y.is_nan()) {
+            // Equal, infinite ones included.
+        } else if x.is_finite() && y.is_finite() {
+            into.largest = into.largest.max((x - y).abs());
+        } else {
+            // That is no distance, whatever a tolerance allows.
+            apart += 1;
+        }
         if x.is_finite() {
             into.scale = into.scale.max(x.abs());
         }
+    }
+    if apart > 0 {
+        problems.push(format!(
+            "{what} has {apart} values that are no numbers on one side only"
+        ));
     }
 }
 
@@ -1562,5 +1568,31 @@ impl From<Annotations> for Target {
             best: a.best,
             pixels: a.pixels,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_no_number_on_one_side_is_a_problem_and_no_distance() {
+        let numbers = |values: &[f64]| Numbers {
+            shape: vec![values.len()],
+            values: values.to_vec(),
+        };
+        let seen = |a: &[f64], b: &[f64]| {
+            let (mut d, mut problems) = (Difference::default(), Vec::new());
+            measure(&numbers(a), &numbers(b), &mut d, &mut problems, "`boxes`");
+            // Whatever comes, the record can be written and read again.
+            let text = serde_json::to_string(&d).unwrap_or_default();
+            assert_eq!(serde_json::from_str::<Difference>(&text).ok(), Some(d));
+            (d.largest, d.scale, problems.len())
+        };
+        let (no, far) = (f64::NAN, f64::INFINITY);
+        assert_eq!(seen(&[1.0, -4.0], &[1.5, -4.0]), (0.5, 4.0, 0));
+        assert_eq!(seen(&[1.0, 2.0], &[no, 2.25]), (0.25, 2.0, 1));
+        assert_eq!(seen(&[1.0, 2.0], &[far, 2.0]), (0.0, 2.0, 1));
+        assert_eq!(seen(&[no, far], &[no, far]), (0.0, 0.0, 0));
     }
 }

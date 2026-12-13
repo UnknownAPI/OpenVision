@@ -165,6 +165,9 @@ def compare(e, run, c, samples, tolerance):
             a, b = mine[n], theirs[n]
             if a.shape != b.shape:
                 raise Refused("export-differs", f"`{n}` is {list(b.shape)} in the file and {list(a.shape)} in the network")
+            if np.isfinite(a).all() and not np.isfinite(b).all():
+                # `max` would pass over it without a word.
+                raise Refused("export-differs", f"`{n}` holds values in the file that are no numbers; the network gives numbers")
             d, top = float(np.abs(a - b).max(initial=0)), float(np.abs(a).max(initial=0))
             worst[n]["difference"], worst[n]["largest"] = max(worst[n]["difference"], d), max(worst[n]["largest"], top)
             agreed &= d <= absolute + relative * top

@@ -385,8 +385,15 @@ jobs:
   # that begin with published weights say that they were skipped: nothing is
   # fetched for them here.
   training:
-    name: Training (PyTorch worker, processor)
-    runs-on: ubuntu-latest
+    name: Training (PyTorch worker, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -410,7 +417,10 @@ jobs:
           cargo run -p ov-cli --features onnx -- train setup openvision.torch --yes
       - name: Tests of the worker
         working-directory: training/torch
-        run: .venv/bin/python -m unittest discover -s tests
+        run: |
+          python=.venv/bin/python
+          [ -x $python ] || python=.venv/Scripts/python.exe
+          $python -W ignore -m unittest discover -s tests
       - name: Every task from pictures to a study
         run: |
           . native/onnxruntime/env.sh
