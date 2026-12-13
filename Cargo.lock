@@ -2604,6 +2604,7 @@ dependencies = [
  "ov-opencv",
  "ov-session",
  "ov-std",
+ "ov-train",
  "serde",
  "serde_json",
 ]
@@ -2717,6 +2718,7 @@ dependencies = [
 name = "ov-mcp"
 version = "0.1.0"
 dependencies = [
+ "image",
  "ov-ai",
  "ov-calib",
  "ov-calib-studio",
@@ -2730,6 +2732,7 @@ dependencies = [
  "ov-opencv",
  "ov-session",
  "ov-std",
+ "ov-train",
  "rmcp",
  "serde",
  "serde_json",

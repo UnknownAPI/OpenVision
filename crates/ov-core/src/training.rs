@@ -537,11 +537,13 @@ pub struct WeightsFile {
     pub sha256: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "training/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ChosenInitialization {
     pub id: String,
     /// `None` for random weights.
     #[serde(flatten)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     pub weights: Option<WeightsFile>,
 }
 

@@ -179,8 +179,7 @@ def export(job, channel):
         raise Refused("export-differs", "the file does not give the numbers of the network", comparison=worst, tolerance=list(e.tolerance))
     resources = {n: _write_npy(out, f"{n}.npy", v.cpu().numpy()) for n, v in e.resources.items()}
     # Answers of the network itself, for OpenVision to compare its own with.
-    reference = os.path.join(out, "reference")
-    os.makedirs(reference, exist_ok=True)
+    os.makedirs(os.path.join(out, "reference"), exist_ok=True)
     references = []
     for i, s in enumerate(samples):
         x = c.tensor([s])
@@ -189,8 +188,8 @@ def export(job, channel):
         y = y if isinstance(y, tuple) else (y,)
         references.append({
             "sample": s.id,
-            "input": _write_npy(reference, f"{i}-{e.input}.npy", x.cpu().numpy()),
-            "outputs": {n: _write_npy(reference, f"{i}-{n}.npy", v.float().cpu().numpy()) for n, v in zip(e.outputs, y)},
+            "input": _write_npy(out, f"reference/{i}-{e.input}.npy", x.cpu().numpy()),
+            "outputs": {n: _write_npy(out, f"reference/{i}-{n}.npy", v.float().cpu().numpy()) for n, v in zip(e.outputs, y)},
         })
     channel.send("progress", stage="done", done=3, of=3)
     result = {

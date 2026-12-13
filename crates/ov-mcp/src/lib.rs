@@ -15,6 +15,7 @@ pub mod png;
 pub mod server;
 pub mod service;
 pub mod tools;
+mod train;
 
 use std::sync::Arc;
 
@@ -29,6 +30,13 @@ pub const SCHEMA_VERSION: u32 = 1;
 /// The registry of statically linked extensions, as the CLI and the
 /// desktop compose it.
 pub fn registry() -> Result<Arc<ov_core::Registry>, ov_core::RegistryError> {
+    registry_with(&ov_train::service::Installed::default())
+}
+
+/// The same with the training backends of this computer.
+pub fn registry_with(
+    installed: &ov_train::service::Installed,
+) -> Result<Arc<ov_core::Registry>, ov_core::RegistryError> {
     let mut registry = ov_core::Registry::with_core()?;
     registry.load(&ov_std::StdExtension)?;
     registry.load(&ov_ext_example::ExampleExtension)?;
@@ -44,6 +52,8 @@ pub fn registry() -> Result<Arc<ov_core::Registry>, ov_core::RegistryError> {
     registry.load(&ov_onnx::OnnxExtension)?;
     registry.load(&ov_data::DataExtension)?;
     registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_train::TrainExtension)?;
     registry.load(&ov_ext_example::ExampleDataExtension)?;
+    installed.load(&mut registry)?;
     Ok(Arc::new(registry))
 }

@@ -53,6 +53,7 @@ pub struct AgentService {
     pub(crate) calibrations: BTreeMap<String, ov_calib_studio::Studio>,
     /// Versioned datasets, opened when first asked for.
     pub(crate) data: Option<ov_eval::service::Desk>,
+    pub(crate) training: ov_train::service::TrainingDesk,
     pub(crate) next_document: u64,
 }
 
@@ -245,6 +246,7 @@ impl AgentService {
             documents: BTreeMap::new(),
             calibrations: BTreeMap::new(),
             data: None,
+            training: ov_train::service::TrainingDesk::new(Default::default()),
             next_document: 0,
         }
     }
@@ -300,6 +302,9 @@ impl AgentService {
             })
         };
         if let Some(done) = self.calibration_tool(name, &args, cancel.clone()) {
+            return done;
+        }
+        if let Some(done) = self.train_tool(name, &args, cancel.clone()) {
             return done;
         }
         if let Some(done) = self.data_tool(name, &args, cancel.clone()) {
@@ -368,6 +373,7 @@ impl AgentService {
             Permission::Edit,
             Permission::Run,
             Permission::Write,
+            Permission::Train,
         ]
         .into_iter()
         .filter(|p| self.config.allows(*p))
@@ -387,6 +393,13 @@ impl AgentService {
                 "sdk_version": ov_core::SDK_VERSION.to_string(),
                 "profile": self.config.profile.name(),
                 "permissions": permissions,
+                // What no profile gives, whatever the arguments say.
+                "decided_by_a_person": [
+                    "accepting annotations", "unlocking a partition",
+                    "sending data to another computer", "approving or retiring a model",
+                    "deleting experiments, models and checkpoints",
+                ],
+                "paid_compute": "this server has none to offer",
                 "roots": roots,
                 "limits": {
                     "max_documents": self.config.max_documents,

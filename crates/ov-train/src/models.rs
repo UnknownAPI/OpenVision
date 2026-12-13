@@ -950,6 +950,13 @@ impl Candidate {
         let role = trial.definition().picture.image.clone();
         let picture = InterfaceId::new("image_path")
             .map_err(|e| DataError::new("internal", e.to_string()))?;
+        let mut options = request.options.clone();
+        if m.task == TrainingTask::RotatedDetection {
+            // It learns how things lie, not which end is the front.
+            for c in &contract.classes {
+                options.symmetry.entry(c.id.clone()).or_insert(2);
+            }
+        }
         Ok(StudyDefinition {
             name: format!("{} {}", m.model, m.version),
             objective: format!("What model {} is worth on its own.", m.id),
@@ -966,7 +973,7 @@ impl Candidate {
                 time_limit: None,
             },
             levels: request.levels.clone(),
-            options: request.options.clone(),
+            options,
             gates: Vec::new(),
         })
     }
