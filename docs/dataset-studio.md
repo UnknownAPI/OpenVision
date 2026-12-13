@@ -128,9 +128,13 @@ the score, and are no ground truth before a person accepted them.
   score. It is one step of undo.
 - **By pointing:** a workflow with inputs for positive and negative points or
   a box proposes while a person points (`ai.prompts.to_tensors` gives them to
-  a segmentation model, [inference.md](inference.md#prompts)). No model comes
-  with OpenVision. The path was tried with a constructed model, not with a
-  trained one ([m8-acceptance-review.md](m8-acceptance-review.md)).
+  a segmentation model, [inference.md](inference.md#prompts)). *Refine* asks
+  again, starting from the area found, if the workflow has an input for a
+  mask. Points given while it computes are asked together afterwards, and an
+  answer for a sample that was left is dropped. No model comes with
+  OpenVision; a workflow for MobileSAM is in
+  `fixtures/pretrained/workflows`. Two assistants stay loaded until every
+  dataset is closed or a file they name changes.
 - **Carrying over:** annotations follow a known motion, or one that a
   workflow finds between two pictures, to other samples, as proposals.
 

@@ -327,6 +327,31 @@ impl HostData {
         self.len() == 0
     }
 
+    /// Whether both buffers hold the same bits: `-0.0` is not `0.0`, and a
+    /// NaN equals itself.
+    pub fn same_bits(&self, other: &HostData) -> bool {
+        fn same<T>(a: &Arc<Vec<T>>, b: &Arc<Vec<T>>, equal: impl Fn(&T, &T) -> bool) -> bool {
+            Arc::ptr_eq(a, b)
+                || (a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| equal(x, y)))
+        }
+        match (self, other) {
+            (HostData::Bool(a), HostData::Bool(b)) => same(a, b, |x, y| x == y),
+            (HostData::U8(a), HostData::U8(b)) => same(a, b, |x, y| x == y),
+            (HostData::I8(a), HostData::I8(b)) => same(a, b, |x, y| x == y),
+            (HostData::U16(a), HostData::U16(b))
+            | (HostData::F16(a), HostData::F16(b))
+            | (HostData::Bf16(a), HostData::Bf16(b)) => same(a, b, |x, y| x == y),
+            (HostData::I16(a), HostData::I16(b)) => same(a, b, |x, y| x == y),
+            (HostData::U32(a), HostData::U32(b)) => same(a, b, |x, y| x == y),
+            (HostData::I32(a), HostData::I32(b)) => same(a, b, |x, y| x == y),
+            (HostData::U64(a), HostData::U64(b)) => same(a, b, |x, y| x == y),
+            (HostData::I64(a), HostData::I64(b)) => same(a, b, |x, y| x == y),
+            (HostData::F32(a), HostData::F32(b)) => same(a, b, |x, y| x.to_bits() == y.to_bits()),
+            (HostData::F64(a), HostData::F64(b)) => same(a, b, |x, y| x.to_bits() == y.to_bits()),
+            _ => false,
+        }
+    }
+
     /// Element `i` of the buffer. Panics never: `None` past the end.
     pub fn get(&self, i: usize) -> Option<Element> {
         Some(match self {
@@ -794,6 +819,21 @@ impl Tensor {
     pub fn shape(&self) -> &[usize] {
         &self.0.shape
     }
+    /// Whether both are the same tensor bit for bit, in host memory. Two
+    /// layouts of the same values, and anything on a device, are not said to
+    /// be the same.
+    pub fn same_bits(&self, other: &Tensor) -> bool {
+        match (&self.0.storage, &other.0.storage) {
+            (Storage::Host(a), Storage::Host(b)) => {
+                self.0.shape == other.0.shape
+                    && self.0.strides == other.0.strides
+                    && self.0.offset == other.0.offset
+                    && a.same_bits(b)
+            }
+            _ => false,
+        }
+    }
+
     pub fn strides(&self) -> &[usize] {
         &self.0.strides
     }

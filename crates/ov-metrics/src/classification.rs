@@ -208,7 +208,8 @@ pub struct ClassificationReport {
     /// Right, out of all items with a truth: abstentions and invalid
     /// results count as not right.
     pub correct_of_labelled: Ratio,
-    /// The mean recall over the classes that occur in the truth.
+    /// The mean recall over the classes that occur in the truth, among the
+    /// items with a predicted class, like `accuracy`.
     pub balanced_accuracy: AveragedMetric,
     pub per_class: BTreeMap<String, ClassMetrics>,
     pub averages: Averages,

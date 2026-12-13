@@ -152,10 +152,15 @@ export class DataModel {
     return found;
   }
 
+  /** A number to cancel an operation by. */
+  newTask(): number {
+    return ++this.#task;
+  }
+
   /** A long operation: shows how far it is, and can be cancelled. */
   async long<O extends Op>(label: string, request: Ask<O>, version: string | null = this.version): Promise<Answers[O] | null> {
     if (this.busy) return null;
-    const task = ++this.#task;
+    const task = this.newTask();
     this.busy = { label, done: 0, total: 0, task };
     const poll = setInterval(() => {
       void this.api.progress(task).then((p) => {

@@ -56,8 +56,8 @@ contain. A run that failed counts as wrong.
 
 | Group | What | Checked against |
 | --- | --- | --- |
-| `labels.*` | accuracy, balanced accuracy, precision, recall and F1 by class, micro F1, exact match and Hamming loss of several labels, confusion matrix with *declined* and *not valid* | hand calculation |
-| `acceptance.*` | defective accepted, good rejected, undecided | hand calculation |
+| `labels.*` | accuracy and balanced accuracy of all labelled samples and, as `*_decided`, of those that were decided; precision, recall and F1 by class, micro F1, exact match and Hamming loss of several labels, confusion matrix with *declined* and *not valid* | hand calculation |
+| `acceptance.*` | defective accepted and good rejected, of all and, as `*_decided`, of the decided; sent to a person; undecided | hand calculation |
 | `score.*` | AUROC, average precision, samples without a score; curves | the published example of scikit-learn, counting of all pairs |
 | `objects.*` | recall and precision at an overlap, average precision at an overlap of 50 % and over 50–95 %, false ones per picture, for boxes, rotated boxes, polygons and masks | a second implementation, a published example |
 | `areas.*` | IoU, Dice, precision and recall of pixels by class, mean IoU, regions seen, false regions; curves of pixel scores | hand calculation, a published example |
@@ -79,6 +79,14 @@ contain. A run that failed counts as wrong.
 
 From every number the way leads back to its samples, and from a sample to the
 picture as the workflow got it, with both annotations.
+
+**Not decided is not left out.** A result like *manual review* or *unknown*
+(`abstentions`), a failed run and a missing prediction count as *not right* in
+`labels.accuracy`, `labels.balanced_accuracy` and every rate "of all". So the
+balanced accuracy is **not** one minus the mean of false acceptance and false
+rejection unless everything was decided. The `*_decided` metrics leave the
+undecided out; read them only together with `acceptance.undecided`: an
+inspection that answers the easy parts looks good there.
 
 ## Comparing
 

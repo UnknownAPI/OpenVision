@@ -78,6 +78,10 @@ export class AnnotateModel {
   assisting = $state(false);
 
   #asked = 0;
+  /** The question on its way; none once it is not wanted any more. */
+  #question: number | null = null;
+  /** Whether prompts were given since it was asked. */
+  #again = false;
 
   constructor(data: DataModel) {
     this.#data = data;
@@ -277,6 +281,7 @@ export class AnnotateModel {
   // Assistance -------------------------------------------------------------
 
   forgetPrompts(): void {
+    this.#dropQuestion();
     this.positive = [];
     this.negative = [];
     this.corners = null;
@@ -291,23 +296,57 @@ export class AnnotateModel {
     await this.assist();
   }
 
-  async assist(): Promise<void> {
+  /** An answer that was not given yet is not wanted any more. */
+  #dropQuestion(): void {
+    if (this.#question !== null) void this.#data.api.cancel(this.#question);
+    this.#question = null;
+    this.#again = false;
+    this.assisting = false;
+  }
+
+  /** Whether the assistant can start from what it found. */
+  readonly refines = $derived.by(
+    () => this.suggestion?.found.annotations.length === 1 && Object.values(this.assistant.use?.setup?.inputs ?? {}).some((from) => from?.from === 'mask'),
+  );
+
+  /**
+   * Asks with every prompt given so far. What is given while a question is on
+   * its way is asked once that is answered, which is soon: the assistant then
+   * knows the picture. Only the answer to the newest prompts is shown, and
+   * none for a sample that was left. With `refine` it starts from the area
+   * it found.
+   */
+  async assist(refine = false): Promise<void> {
     const [id, path, use] = [this.id, this.#data.path, this.assistant.use];
-    if (id === null || path === null || use === null || this.assisting) return;
+    if (id === null || path === null || use === null) return;
+    if (this.#question !== null) {
+      this.#again = true;
+      return;
+    }
+    const question = this.#data.newTask();
+    const wanted = () => this.#question === question;
+    this.#question = question;
     this.assisting = true;
+    let mask = refine ? this.suggestion?.found.annotations[0]?.geometry : undefined;
     await this.#data.guard(async () => {
-      const found = await this.#data.ask({
-        op: 'assist',
-        workflow: use as Loose<WorkflowUse>,
-        request: {
-          sample: id,
-          prompts: { positive: this.positive, negative: this.negative, ...(this.corners ? { corners: this.corners } : {}) },
-          rules: this.assistant.rules.map((r) => this.#ruled(r)) as Loose<OutputRule>[],
-        },
-      });
-      const shown = await this.#data.api.show(path, this.#data.version, { of: 'given', sample: id, annotations: found.annotations }, [], 'suggestion');
-      if (this.id === id) this.suggestion = { found, shown };
+      do {
+        this.#again = false;
+        const prompts = { positive: this.positive, negative: this.negative, ...(this.corners ? { corners: this.corners } : {}), ...(mask ? { mask } : {}) };
+        const rules = this.assistant.rules.map((r) => this.#ruled(r)) as Loose<OutputRule>[];
+        mask = undefined;
+        try {
+          const found = await this.#data.ask({ op: 'assist', workflow: use as Loose<WorkflowUse>, request: { sample: id, prompts, rules } }, undefined, question);
+          if (!wanted() || this.#again) continue;
+          const shown = await this.#data.api.show(path, this.#data.version, { of: 'given', sample: id, annotations: found.annotations }, [], 'suggestion');
+          if (wanted() && !this.#again) this.suggestion = { found, shown };
+        } catch (problem) {
+          // That a question was given up is no problem to tell.
+          if (wanted()) throw problem;
+        }
+      } while (wanted() && this.#again);
     });
+    if (!wanted()) return;
+    this.#question = null;
     this.assisting = false;
   }
   /** What is found gets the class chosen in the editor. */

@@ -264,6 +264,8 @@ fn a_run_without_a_result_is_wrong_and_not_left_out() {
     // 1, 2 and 3 are right; 4 failed, 5 declined, 6 is not in the file.
     near(number(level, "labels.accuracy"), 3.0 / 6.0);
     near(number(level, "labels.accuracy_decided"), 1.0);
+    near(number(level, "labels.balanced_accuracy_decided"), 1.0);
+    near(number(level, "acceptance.false_rejection_decided"), 0.0);
     near(number(level, "execution.invalid"), 2.0 / 6.0);
     near(number(level, "acceptance.defect_recall"), 1.0 / 3.0);
     near(number(level, "acceptance.false_acceptance"), 0.0);

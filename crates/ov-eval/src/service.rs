@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use ov_core::data::{
     Analysis, DataContributionDescription, DataError, Parameters, ResourceLink, Sample, SampleId,
@@ -564,7 +564,13 @@ pub struct Desk {
     /// Folders linked images must lie in; empty: anywhere.
     roots: Vec<PathBuf>,
     open: Mutex<BTreeMap<PathBuf, Shared>>,
+    /// Assistants as they were last used, with their models and what those
+    /// keep of an image; the last used one is the last.
+    assistants: Mutex<Vec<(WorkflowUse, Arc<PreparedWorkflow>)>>,
 }
+
+/// How many assistants stay ready.
+const ASSISTANTS: usize = 2;
 
 fn read(dataset: &Shared) -> RwLockReadGuard<'_, Dataset> {
     dataset.read().unwrap_or_else(PoisonError::into_inner)
@@ -592,6 +598,7 @@ impl Desk {
             host,
             roots: Vec::new(),
             open: Mutex::default(),
+            assistants: Mutex::default(),
         }
     }
 
@@ -645,6 +652,36 @@ impl Desk {
     pub fn close(&self, path: &Path) {
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         open.remove(&Self::key(path));
+        if open.is_empty() {
+            // Models are large; nothing is open that could need them.
+            self.ready().clear();
+        }
+    }
+
+    fn ready(&self) -> MutexGuard<'_, Vec<(WorkflowUse, Arc<PreparedWorkflow>)>> {
+        self.assistants
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A workflow that is asked again and again: prepared once, and again
+    /// when it or a file it names has changed.
+    fn assistant(&self, named: &WorkflowUse) -> Result<Arc<PreparedWorkflow>> {
+        let known = {
+            let mut ready = self.ready();
+            let at = ready.iter().position(|(used, _)| used == named);
+            at.map(|at| ready.remove(at).1)
+        };
+        let prepared = match known {
+            Some(prepared) if prepared.is_current() => prepared,
+            _ => Arc::new(self.workflow(named)?),
+        };
+        let mut ready = self.ready();
+        ready.push((named.clone(), prepared.clone()));
+        while ready.len() > ASSISTANTS {
+            ready.remove(0);
+        }
+        Ok(prepared)
     }
 
     /// A version of a dataset, or its draft.
@@ -922,7 +959,7 @@ impl Desk {
                 self.proposed(&shared, revision, made, apply, by)
             }
             Request::Assist { workflow, request } => to_json::<answers::assist>(&snapshot.assist(
-                &self.workflow(&workflow)?,
+                self.assistant(&workflow)?.as_ref(),
                 &request,
                 watch,
             )?),
@@ -1190,6 +1227,35 @@ mod tests {
             assert_eq!(serde_json::to_value(&request).unwrap()["op"], o.name);
             assert!(o.about.ends_with('.'), "{}", o.name);
         }
+    }
+
+    #[test]
+    fn an_assistant_stays_ready_until_its_file_changes() {
+        let root = folder();
+        let file = finder(&root, 128);
+        let text = std::fs::read_to_string(&file).unwrap();
+        let named = |level: i64| WorkflowUse {
+            path: file.clone(),
+            setup: serde_json::from_value(
+                json!({"inputs": {"level": {"from": "value", "value": level}}}),
+            )
+            .unwrap(),
+        };
+        let desk = desk();
+        let first = desk.assistant(&named(100)).unwrap();
+        assert!(Arc::ptr_eq(&first, &desk.assistant(&named(100)).unwrap()));
+        // Set up in another way it is another assistant; two stay ready.
+        let other = desk.assistant(&named(120)).unwrap();
+        assert!(!Arc::ptr_eq(&first, &other));
+        assert!(Arc::ptr_eq(&first, &desk.assistant(&named(100)).unwrap()));
+        desk.assistant(&named(140)).unwrap();
+        assert!(!Arc::ptr_eq(&other, &desk.assistant(&named(120)).unwrap()));
+        let before = desk.assistant(&named(120)).unwrap();
+        std::fs::write(&file, text + "\n").unwrap();
+        assert!(!Arc::ptr_eq(&before, &desk.assistant(&named(120)).unwrap()));
+        // Nothing open needs them.
+        desk.close(&root.join("none"));
+        assert!(desk.ready().is_empty());
     }
 
     #[test]

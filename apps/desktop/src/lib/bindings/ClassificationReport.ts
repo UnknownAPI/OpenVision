@@ -28,6 +28,7 @@ accuracy: Ratio,
  */
 correct_of_labelled: Ratio, 
 /**
- * The mean recall over the classes that occur in the truth.
+ * The mean recall over the classes that occur in the truth, among the
+ * items with a predicted class, like `accuracy`.
  */
 balanced_accuracy: AveragedMetric, per_class: { [key in string]: ClassMetrics }, averages: Averages, };

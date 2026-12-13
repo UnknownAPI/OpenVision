@@ -22,6 +22,8 @@ export class FakeData implements DataApi {
   picked: string | null = 'C:/sets/pictures';
   target: string | null = 'C:/sets/out';
   found: DatasetEntry[] = [{ path: 'C:/sets/plates', name: 'Plates', samples: 6, versions: 1, problem: null }];
+  /** When set, an operation is only answered after this. */
+  held = new Map<string, Promise<void>>();
   shown: { of: DrawRequest; hidden: string[]; pane: string }[] = [];
   #handle = 100;
 
@@ -33,6 +35,7 @@ export class FakeData implements DataApi {
   async ask<O extends Op>(_path: string, version: string | null, request: Ask<O>, by: string): Promise<Answers[O]> {
     await Promise.resolve();
     this.calls.push([request.op, request, version]);
+    await this.held.get(request.op);
     const refused = this.failures.get(request.op);
     if (refused !== undefined) {
       this.failures.delete(request.op);

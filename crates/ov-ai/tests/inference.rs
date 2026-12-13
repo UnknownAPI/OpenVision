@@ -824,3 +824,63 @@ fn a_remote_backend_runs_a_referenced_model_through_the_contract() {
         Some("device-unavailable")
     );
 }
+
+/// A kept answer is given only to the same question.
+#[test]
+fn an_answer_is_kept_for_the_same_inputs_only() {
+    let dir = folder("kept");
+    let h = Harness::new(dir.clone());
+    let cancel = CancellationToken::new();
+    let mut load = h.node("ai.model.load");
+    let mut infer = h.node("ai.infer");
+    let mut ask = |x: [f32; 3], keep: i64| {
+        let model = h
+            .run_with(
+                &mut load,
+                "ai.model.load",
+                &[("path", Value::from("affine.exmodel.json"))],
+                &cancel,
+            )
+            .unwrap()["model"]
+            .clone();
+        let x = Tensor::from_host(&[1, 3], HostData::from(x.to_vec())).unwrap();
+        let scale = Tensor::from_host(&[3], HostData::from(vec![2.0f32; 3])).unwrap();
+        let out = h
+            .run_with(
+                &mut infer,
+                "ai.infer",
+                &[
+                    ("model", model),
+                    ("inputs", inputs(x, scale)),
+                    ("keep", Value::Int(keep)),
+                ],
+                &cancel,
+            )
+            .unwrap();
+        let Value::Bool(reused) = out["reused"] else {
+            panic!()
+        };
+        assert_eq!(text(&out["device"]), "cpu");
+        (reused, tensor_of(&out["outputs"], "y"))
+    };
+    let (a, b, c) = ([1.0, 2.0, 3.0], [1.0, 2.0, 4.0], [0.0, 2.0, 3.0]);
+    // Nothing is kept unless it is asked for.
+    assert_eq!(ask(a, 0), (false, vec![2.5, 4.5, 6.5]));
+    assert_eq!(ask(a, 0), (false, vec![2.5, 4.5, 6.5]));
+    assert_eq!(ask(a, 2), (false, vec![2.5, 4.5, 6.5]));
+    assert_eq!(ask(a, 2), (true, vec![2.5, 4.5, 6.5]));
+    assert_eq!(ask(b, 2), (false, vec![2.5, 4.5, 8.5]));
+    assert_eq!(ask(a, 2), (true, vec![2.5, 4.5, 6.5]));
+    // The least recently used one goes: b.
+    assert_eq!(ask(c, 2), (false, vec![0.5, 4.5, 6.5]));
+    assert_eq!(ask(a, 2), (true, vec![2.5, 4.5, 6.5]));
+    assert_eq!(ask(b, 2), (false, vec![2.5, 4.5, 8.5]));
+    // Equal as numbers, different as bits.
+    assert!(!ask([-0.0, 2.0, 3.0], 2).0);
+    assert!(ask([-0.0, 2.0, 3.0], 2).0);
+    // Another model under the same name.
+    let other = PROGRAM.replace("[\"scaled\", \"bias\"]", "[\"scaled\", \"scaled\"]");
+    std::fs::write(dir.join("affine.exmodel.json"), other).unwrap();
+    assert_eq!(ask(a, 2), (false, vec![4.0, 8.0, 12.0]));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

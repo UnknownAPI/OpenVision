@@ -264,6 +264,70 @@ describe('annotating', () => {
     expect(edits()[0]).toMatchObject({ edit: 'annotate', sample: 's000001' });
   });
 
+  it('answers the newest prompts, and none for a sample that was left', async () => {
+    await annotating();
+    backend.data.answers.workflow = {
+      name: 'Promptable', uses_model: true, problems: [], variables: [],
+      inputs: [
+        { id: 'image', type: 'core.image', description: '', required: true, usual: { from: 'image' } },
+        { id: 'positive', type: 'std.point2d', description: '', required: false, usual: { from: 'positive_points' } },
+        { id: 'negative', type: 'std.point2d', description: '', required: false, usual: { from: 'negative_points' } },
+        { id: 'mask', type: 'std.mask', description: '', required: false, usual: { from: 'mask' } },
+      ],
+      outputs: [{ id: 'mask', type: 'core.image', description: '', placed: false, fields: [] }],
+    };
+    const annotate = model.data.annotate;
+    await annotate.assistant.load('C:/sets/promptable.ovflow.json');
+    annotate.assistant.become('mask', { as: 'annotations', class: 'dirt' });
+    const asked = () => backend.data.callsTo('assist').map((r) => (r as { request: { prompts: Record<string, unknown> } }).request.prompts);
+    const holding = () => {
+      let release = () => {};
+      backend.data.held.set('assist', new Promise((done) => (release = done)));
+      return () => {
+        backend.data.held.delete('assist');
+        release();
+      };
+    };
+    let answer = holding();
+    const first = annotate.prompt({ positive: [10, 10] });
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(at('assist-busy')).toBeTruthy();
+    // Two more while it is computed: one more question, with all of them.
+    await annotate.prompt({ positive: [12, 10] });
+    await annotate.prompt({ negative: [30, 20] });
+    expect(annotate.suggestion).toBeNull();
+    answer();
+    await first;
+    expect(asked()).toEqual([{ positive: [[10, 10]], negative: [] }, { positive: [[10, 10], [12, 10]], negative: [[30, 20]] }]);
+    expect(annotate.suggestion).not.toBeNull();
+    expect(annotate.assisting).toBe(false);
+
+    // From the area it found.
+    await click('assist-refine');
+    await waitFor(() => expect(asked()).toHaveLength(3));
+    expect(asked()[2]).toMatchObject({ positive: [[10, 10], [12, 10]], mask: annotate.suggestion!.found.annotations[0]!.geometry });
+
+    // Away and back while it is computed: the answer is for prompts that are gone.
+    await waitFor(() => expect(annotate.assisting).toBe(false));
+    answer = holding();
+    const left = annotate.prompt({ positive: [14, 10] });
+    await waitFor(() => expect(asked()).toHaveLength(4));
+    const id = annotate.id!;
+    await annotate.open('s000002');
+    await annotate.open(id);
+    expect(annotate.assisting).toBe(false);
+    expect(backend.data.callsTo('cancel')).toHaveLength(1);
+    // A question about what is looked at now does not wait for it.
+    const now = annotate.prompt({ positive: [16, 10] });
+    await waitFor(() => expect(asked()).toHaveLength(5));
+    expect(asked()[4]).toEqual({ positive: [[16, 10]], negative: [] });
+    annotate.forgetPrompts();
+    answer();
+    await Promise.all([left, now]);
+    expect(annotate.suggestion).toBeNull();
+    expect(model.data.notice).toBeNull();
+  });
+
   it('corrects text and reviews with a note', async () => {
     await annotating();
     await click('annotation-a000012');

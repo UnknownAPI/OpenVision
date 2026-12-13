@@ -23,38 +23,44 @@ production.
 
 | Status | Count | Criteria |
 | --- | ---: | --- |
-| Done | 119 | all but the following |
-| Blocked | 1 | 71: needs a download the owner has to allow |
+| Done | 120 | all |
 
 ## Interactive segmentation
 
-**71 — blocked.** A trained interactive model was never run. Done and tested:
+**71 — done, with MobileSAM.** The owner allowed the two files on 2026-12-13;
+origin, checksums and licences:
+[mobilesam.md](../fixtures/pretrained/licences/mobilesam.md). They are not
+committed. The constructed model stays as a test.
 
-- the workflow contract (points, boxes and an earlier mask in, a mask out);
-- `ai.prompts.to_tensors`, with values checked by hand;
-- the editor, which shows the suggestion and stores it only as a proposal;
-- a *constructed* ONNX model through ONNX Runtime
-  (`examples/onnx-inference/segment_at_points.ovflow.json`). It segments by
-  grey value and shows the path, not a model's quality.
+| Question | Answer | Evidence |
+| --- | --- | --- |
+| Does OpenVision run the model correctly? | yes: both parts equal an independent ONNX implementation (3.4e-6; 2.9e-4 of the scores) | `verify.mjs interactive`, 34 checks |
+| Do prompts arrive where they were set? | yes, within 3e-5 pixels of Segment Anything's definition | the same |
+| Does the mask lie right on the picture? | yes: IoU > 0.99999 with a reference made without OpenVision; on constructed plates exactly their 384 and 400 pixels | the same; `dataset-studio.mjs --prompts` |
+| Is the encoder run once per picture? | yes: 0.7 s for a new picture, then 0.19 s per prompt; never an answer for another picture | `interactive.mjs`, `an_answer_is_kept_for_the_same_inputs_only`, `an_assistant_stays_ready_until_its_file_changes` |
+| How good are the masks? | on VisA 0.963 for a melted capsule, 0.60 where one box held two things, and wrong for a shadow. Eight cases, no study | [dataset-validation](../examples/dataset-validation/README.md#pointing-at-things-with-a-trained-model) |
+| Did a person approve them? | **no.** A script played the person to check the protocol | — |
 
-Missing: the weights. Downloading them needs the owner's go-ahead. Chosen:
-MobileSAM as ONNX (weights and code Apache-2.0, export MIT), from
-`huggingface.co/t9749/mobilesam-onnx`:
+Found and fixed on the way: in the editor a point given while the last one was
+computed was lost, and an answer could appear after leaving the sample and
+coming back (`answers the newest prompts, and none for a sample that was
+left`). In the desktop it is checked in CI, with the constructed and with the
+trained model; locally the desktop was not driven.
 
-| File | Bytes | SHA-256 |
-| --- | ---: | --- |
-| `mobile_sam_image_encoder.onnx` | 28 157 093 | `580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749` |
-| `sam_mask_decoder_single.onnx` | 16 501 323 | `93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d` |
+## The numbers of the boards
 
-Then: a workflow for both, checked against VisA's damage masks. The files
-would not be committed. If the download is not wanted, 71 needs an approved
-deferral; M8.5 would be the place.
+The report of 2026-12-12 gave balanced accuracies that do not follow from the
+accepted and rejected boards beside them. Both were right: *manual review* and
+*unknown* were not recognised, and the table did not say so. All counts,
+recounted without OpenVision, and the metrics of the decided boards are in
+[dataset-validation](../examples/dataset-validation/README.md#three-inspections-c).
+Studies now have both kinds (`*_decided`), and their titles say which is which.
 
 ## Earlier deferrals
 
 | From | What | State after M8 | Due |
 | --- | --- | --- | --- |
-| M6.5 95 | anomaly inspection on industrial pictures | **validated** on 100 held-out VisA boards: AUROC 0.85 and, aligned, 0.91. The results are here, the pictures are not. Contamination and borderline parts are not told apart: VisA's labels do not | owner to confirm as closed |
+| M6.5 95 | anomaly inspection on industrial pictures | **validated** on 100 held-out VisA boards: AUROC 0.85 and, aligned, 0.91. The results are here, the pictures are not. Contamination and borderline parts are not told apart: VisA's labels do not | **closed** by the owner on 2026-12-13, for representative real pictures. Not closed with it: contamination, borderline parts, every kind of anomaly, the false acceptance a production line needs, physical accuracy. They go on in the showcase, M8.5 and later validation |
 | Showcase G13 | maximised viewer | **done**; a detached window is planned ([desktop.md](desktop.md)) | open |
 | M7 93, 94 | independent physical reference | open. Protocol and empty study tables exist | M12 at the latest |
 | M6.5 67 | trained industrial anomaly families | open | M8.5 |
@@ -77,8 +83,11 @@ Details: [examples/dataset-validation](../examples/dataset-validation/README.md)
 
 ## Known limits
 
+This is the register of what M8 leaves open.
+
 - Images are read as PNG, JPEG, BMP and the PNM family. TIFF, WebP, raw files
-  and video are not.
+  and video are not: with acquisition, in a later milestone. A training set
+  (M8.5) has to say which formats it takes.
 - One program writes a dataset at a time; another one is refused, not merged.
 - A PDF report is the HTML report, printed.
 - Leakage checks find what they look for. They are not exhaustive, and the
@@ -87,12 +96,20 @@ Details: [examples/dataset-validation](../examples/dataset-validation/README.md)
   and depends on the size of a picture. That it does not grow with the number
   of pictures was not measured separately.
 - The thumbnail cache on disk has no limit; it can be deleted.
-- The time the desktop needs to paint, and its own overhead, were not measured.
+- The time the desktop needs to paint, and its own overhead, were not measured:
+  M9.
 - The reviewer in demonstrations A and F is a script. Its labels are no ground
   truth.
 - No person has tried the editor yet.
-- `large-image.mjs` and `vision-studio.mjs` each once found no window at the
-  start in CI. The cause is not known.
+- **Slow starts of the desktop in CI.** `large-image.mjs` and
+  `vision-studio.mjs` failed once, in run 49012588176. The logs show a running
+  application whose document had not loaded after 10 s; this review said
+  wrongly that there was no window. Since `4a6aa7a` a scenario waits for the
+  document, up to 60 s, and reports a slow start. Later runs have two or three
+  in 25 starts, of 5 to 13 s, on the same machine where the others take under 3.
+  The old limit would have failed them too, so it is a slow start and no hang.
+  Why it is slow is not known; the note now says where the time went. No
+  scenario is repeated, and no check was made weaker.
 
 ## Independent verification
 

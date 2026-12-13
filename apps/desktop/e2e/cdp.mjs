@@ -75,21 +75,25 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   async function started(limit = Number(process.env.OV_E2E_START_MS ?? 60_000)) {
     const begun = Date.now();
     const loaded = `document.querySelector('[data-testid="document-path"]')?.dataset.loaded === 'true'`;
+    // Where the time went: the page itself, its files, or the answers of the
+    // backend (requests to ipc.localhost), in ms since the page began.
+    const timeline = () => evaluate(`JSON.stringify({
+      ready: document.readyState,
+      mounted: !!document.querySelector('[data-testid="document-path"]'),
+      since: Math.round(performance.now()),
+      interactive: Math.round(performance.getEntriesByType('navigation')[0]?.domInteractive ?? 0),
+      requests: performance.getEntriesByType('resource').map((e) => [e.name.slice(0, 80), Math.round(e.startTime), Math.round(e.responseEnd)]).slice(-12),
+    })`);
     for (;;) {
       if (await evaluate(loaded)) break;
       if (Date.now() - begun > limit) {
-        const state = await evaluate(`JSON.stringify({
-          ready: document.readyState,
-          mounted: !!document.querySelector('[data-testid="document-path"]'),
-          since: Math.round(performance.now()),
-          requests: performance.getEntriesByType('resource').map((e) => [e.name.slice(0, 80), Math.round(e.startTime), Math.round(e.responseEnd)]).slice(-12),
-        })`);
+        const state = await timeline();
         throw new Error(`the application did not load its document within ${limit} ms: ${state}`);
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     const took = Date.now() - begun;
-    if (took > 3000) console.log(`  note: the application took ${took} ms to load its document`);
+    if (took > 3000) console.log(`  note: the application took ${took} ms to load its document: ${await timeline()}`);
   }
 
   /**

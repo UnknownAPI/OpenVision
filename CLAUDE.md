@@ -203,7 +203,9 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `examples/hybrid-ai/segment_and_measure.ovtest.json` needs
   `--features opencv,onnx` (both env scripts). The desktop scenarios
   `e2e/onnx.mjs` (Model Manager, exact versions, examples and a dataset
-  against the CLI) are not part of `pnpm e2e`: run them with
+  against the CLI) and `e2e/dataset-studio.mjs --prompts` (pointing at things
+  with a constructed model and, if `node fixtures/pretrained/fetch.mjs
+  mobilesam` fetched it, with MobileSAM) are not part of `pnpm e2e`: run them with
   `pnpm e2e:onnx` after `pnpm tauri build --debug --no-bundle --features onnx`
   and `cargo build -p ov-cli --features onnx`. The test
   models are generated (`cargo run -p ov-onnx --example make_fixtures`),

@@ -118,8 +118,12 @@
       <Button size="xs" disabled={annotate.suggestion.found.annotations.length === 0} onclick={() => annotate.accept()} data-testid="assist-accept">
         Keep {annotate.suggestion.found.annotations.length} found ({number(annotate.suggestion.found.duration_ms, 3)} ms)
       </Button>
+      {#if annotate.refines}
+        <Button size="xs" variant="outline" title="Asks again with the same points, starting from the area found" onclick={() => annotate.assist(true)} data-testid="assist-refine">Refine</Button>
+      {/if}
       <Button size="xs" variant="ghost" onclick={() => annotate.forgetPrompts()}>Give up</Button>
-    {:else if annotate.assisting}<span>finding…</span>{/if}
+    {/if}
+    {#if annotate.assisting}<span data-testid="assist-busy">finding…</span>{/if}
     <span class="ml-auto flex items-center gap-2">
       <label class="flex items-center gap-1" title="To pixel corners and points of other annotations"><input type="checkbox" bind:checked={snap} />snap</label>
       <label class="flex items-center gap-1"><input type="checkbox" bind:checked={annotate.labels} />names</label>

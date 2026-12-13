@@ -15,12 +15,13 @@ photographs are committed.
 | `pb2npy.mjs`, `npy.mjs` | ONNX `TensorProto` and NumPy `.npy` reading and writing |
 | `make_text_lines.ps1` | renders the OCR lines with their truth (Windows, System.Drawing) into the cache |
 | `coco_labels.txt` | the 91 COCO category ids of SSD MobileNet (index = id; unused ids named `unused N`) |
+| `licences/` | notices of models that need more than a line |
 | `workflows/` | the pipelines, ordinary OpenVision workflows |
 | `cache/` | downloads and results; ignored by Git (`OV_PRETRAINED_CACHE` moves it) |
 
 ```sh
 node fixtures/pretrained/fetch.mjs --list
-node fixtures/pretrained/fetch.mjs            # about 200 MiB
+node fixtures/pretrained/fetch.mjs            # about 245 MiB
 cargo build --release -p ov-cli --features onnx
 . native/onnxruntime/env.sh
 node fixtures/pretrained/verify.mjs           # or: classification detection segmentation ocr
@@ -68,9 +69,11 @@ cargo test -p ov-onnx --features pretrained --test pretrained   # Model Zoo refe
 | segmentation (`segment_fcn`) | FCN ResNet-50 f32 and QDQ | preprocessing within 7e-7; ONNX Runtime within 2.2e-5 of tract; label map identical cell for cell; the largest blob's cells and bounds equal an independent connected-component pass, in source pixels; QDQ mask IoU 0.96–0.99 |
 | instance segmentation (`segment_maskrcnn`) | Mask R-CNN R-50-FPN f32 | input padded to multiples of 32 (`pad.multiple`); every pasted mask equals an independent implementation of the model card's postprocessing pixel for pixel, with class, label and score; overlapping instances (dogs, bicycle and rider) keep independent masks; bounds in the photograph's frame equal the mask bounds × the resize; the blob tools measure the flattened label image (pixel counts equal the instances' union; areas in source pixels²); expected classes found; the cat's mask against its dark pixels IoU 0.82 |
 | anomaly detection (`padim_fit`, `padim_inspect`) | SqueezeNet 1.0 f32 as a feature extractor (fire4 and fire5 exposed) | the derived model is the published one with two outputs added, nodes and weights byte-identical; ONNX Runtime's features within 9.1e-4 (of 1176) of tract; the anomaly map recomputed from tract's features and the saved statistics within 4.2e-6; thresholds from 15 good validation crops only; 14 other good crops normal; 6 crops where the cat's fur covers the textile anomalous by their image score, with the regions measured by the blob tools in the photograph's frame; localisation against an independent pixel reference (cell AUROC 0.95–0.996 where the fur is under half the crop) |
+| interactive segmentation (`segment_mobilesam`) | MobileSAM encoder and decoder | RGB 0–255 with the longer side 1024 identical to the reference (not normalised twice); both models within 3.4e-6 and 2.9e-4 of tract; points, box corners and labels within 3e-5 px of Segment Anything's transform; the mask at the picture's size IoU > 0.99999 with a reference rebuilt from `low_res_masks`; what was pointed at is in, what was excluded is out (2 photographs × point, point and exclusion, box: 34 checks). tract cannot run the decoder's last resize, so its scores are compared before it |
 | OCR (`read_ppocr`) | PP-OCRv5 English mobile recogniser | preprocessing within one grey level of PaddleOCR's definition; ONNX Runtime within 2.5e-5 of tract; text identical to tract + an independent CTC decoder on all 60 lines; CER 0 % and 20/20 exact on clean and on moderately degraded lines; severe lines are reported only (CER 64 %, 0/20) |
 
-Measured on Windows x64 with ONNX Runtime 1.32.0 (CPU), 2026-12-11. The
+Measured on Windows x64 with ONNX Runtime 1.32.0 (CPU), 2026-12-11; MobileSAM
+on 2026-12-13. The
 OCR lines are synthetic (rendered fonts); no photographed text is verified.
 OCR covers recognition of cropped lines only: PP-OCR text detection is not
 part of M6.5.
@@ -137,7 +140,8 @@ for torchvision's FCN, Apache-2.0 for the TensorFlow Object Detection API and
 PaddleOCR), an inconsistency between the metadata (Apache-2.0) and the
 model cards' `SPDX-License-Identifier: MIT` for SSD and FCN, and that the
 training data (ImageNet, COCO) has terms of its own. The weights are used
-here for verification only and are not redistributed.
+here for verification only and are not redistributed. MobileSAM has notices of
+its own: [licences/mobilesam.md](licences/mobilesam.md).
 
 ## Findings recorded by the verification
 

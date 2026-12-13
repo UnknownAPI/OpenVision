@@ -36,7 +36,9 @@ how to give a workflow the answer.
 Values are `{value}` or `{undefined: reason}`. Nothing undefined becomes 0.
 Metrics exist only for what the predictions can contain: a workflow that only
 classifies has no recall of objects. Failed runs count as wrong, not as
-absent.
+absent. So do answers that decide nothing, such as *manual review*; the
+`*_decided` metrics (added 2026-12-13) leave them out and say so in their
+title.
 
 **Resampling is by part, not by picture.** Samples of one group are drawn
 together. Intervals are Wilson intervals or the bootstrap; the bootstrap

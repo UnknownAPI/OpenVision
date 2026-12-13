@@ -7,7 +7,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::SystemTime;
 
 use ov_core::data::{DataError, Geometry, ImageRef, ResourceLink, Sample, Shapes};
 use ov_core::{
@@ -97,6 +98,14 @@ impl WorkflowSource {
     /// checksums: models, calibrations, templates. A path a workflow
     /// computes is not found.
     pub fn files(&self, setup: &WorkflowSetup, registry: &Registry) -> Vec<ResourceLink> {
+        self.named(setup)
+            .into_iter()
+            .filter_map(|(text, path)| resource_link(&path, text, registry).ok())
+            .collect()
+    }
+
+    /// The same files: what the workflow calls them and where they are.
+    fn named(&self, setup: &WorkflowSetup) -> Vec<(String, PathBuf)> {
         let mut texts = BTreeSet::new();
         for (id, input) in &self.workflow.inputs {
             match setup.inputs.get(id) {
@@ -120,10 +129,7 @@ impl WorkflowSource {
             .into_iter()
             .filter_map(|text| {
                 let path = self.base_dir.join(&text);
-                if !path.is_file() {
-                    return None;
-                }
-                resource_link(&path, text, registry).ok()
+                path.is_file().then_some((text, path))
             })
             .collect()
     }
@@ -132,6 +138,16 @@ impl WorkflowSource {
         std::iter::once(&self.workflow.nodes)
             .chain(self.workflow.subgraphs.values().map(|s| &s.nodes))
             .flat_map(|nodes| nodes.values())
+    }
+
+    /// Whether what one of its nodes gives depends on earlier runs.
+    fn remembers(&self, registry: &Registry) -> bool {
+        self.nodes().any(|node| match &node.kind {
+            NodeKind::Node { ty, .. } => registry
+                .node(ty)
+                .is_some_and(|n| n.definition.capabilities.stateful),
+            _ => false,
+        })
     }
 
     /// Whether one of its nodes works with a learned model.
@@ -251,6 +267,13 @@ pub struct RunHost {
 /// A workflow ready to run on samples.
 pub struct PreparedWorkflow {
     plan: Arc<Plan>,
+    /// The executor of single runs, with what its nodes keep: an assistant is
+    /// asked many times about one image.
+    single: Mutex<Option<Executor>>,
+    /// Whether a node remembers earlier runs: single runs then start anew.
+    remembers: bool,
+    /// The workflow and the files it names as they were when it was prepared.
+    files: Vec<(PathBuf, Option<Stamp>)>,
     registry: Arc<Registry>,
     inputs: BTreeMap<InterfaceId, (InputSource, Type)>,
     fixed: BTreeMap<InterfaceId, Value>,
@@ -265,6 +288,14 @@ pub struct PreparedWorkflow {
     pub outputs: BTreeMap<InterfaceId, Type>,
     /// The metadata fields it reads.
     pub fields: BTreeSet<String>,
+}
+
+/// Size and time of the last change.
+type Stamp = (u64, SystemTime);
+
+fn stamp(path: &Path) -> Option<Stamp> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()?))
 }
 
 /// One run: what was published, or why there is no result.
@@ -426,6 +457,19 @@ impl PreparedWorkflow {
             }
         }
         let uses_model = source.uses_model(registry);
+        let named = source.named(&setup);
+        // Before they are read: a change meanwhile is then noticed.
+        let files = source
+            .link
+            .path
+            .iter()
+            .map(PathBuf::from)
+            .chain(named.iter().map(|(_, path)| path.clone()))
+            .map(|path| {
+                let stamp = stamp(&path);
+                (path, stamp)
+            })
+            .collect();
         let mut resources = vec![source.link.clone()];
         resources.extend(source.files(&setup, registry));
         let usual = if uses_model {
@@ -435,6 +479,9 @@ impl PreparedWorkflow {
         };
         Ok(Self {
             plan: Arc::new(plan),
+            single: Mutex::default(),
+            remembers: source.remembers(registry),
+            files,
             registry: registry.clone(),
             inputs,
             fixed,
@@ -624,7 +671,24 @@ impl PreparedWorkflow {
         extra: &Extra<'_>,
         cancel: &CancellationToken,
     ) -> Result<SampleRun> {
-        self.run(&mut self.executor()?, reader, sample, extra, cancel)
+        // Held while it runs: whoever waits finds the models loaded, and the
+        // image known, sooner than a second executor would have them.
+        let mut single = self.single.lock().unwrap_or_else(PoisonError::into_inner);
+        let executor = match &mut *single {
+            Some(executor) => executor,
+            none => none.insert(self.executor()?),
+        };
+        let run = self.run(executor, reader, sample, extra, cancel);
+        if self.remembers {
+            *single = None;
+        }
+        run
+    }
+
+    /// Whether the workflow and the files it names are unchanged since it was
+    /// prepared, by their size and time.
+    pub fn is_current(&self) -> bool {
+        self.files.iter().all(|(path, then)| *then == stamp(path))
     }
 
     /// Runs it for every item and hands each run to `finish` on the

@@ -48,15 +48,42 @@ what.
 
 50 good and 50 defective held-out boards, 95 % intervals:
 
-| Inspection | Balanced accuracy | Defective accepted | Good rejected | AUROC |
+| Inspection | Boards recognised, mean of both classes | Defective accepted | Good rejected | AUROC |
 | --- | --- | --- | --- | --- |
 | Orientation only | 0.85 [0.78, 0.92] | 1 of 50 | 14 of 50 | — |
 | Classical | 0.57 [0.49, 0.65] | 25 of 50 | 3 of 50 | — |
 | Learned features | 0.68 [0.61, 0.75] | 1 of 50 | 24 of 50 | 0.85 [0.76, 0.92] |
 | Aligned, then learned | 0.73 [0.64, 0.81] | 1 of 50 | 7 of 50 | 0.91 [0.84, 0.97] |
 
-What is neither — *manual review*, *unknown* — counts as not right in the
-balanced accuracy and is reported apart: 15, 7 and 19 of 100.
+The first column is a balanced accuracy over **all** boards: one without a
+decision is not recognised. That is why it cannot be computed from the two
+columns after it. What became of every board:
+
+| Inspection | Good: accepted / rejected / review / unknown | Defective: accepted / rejected / review / unknown | Decided |
+| --- | --- | --- | ---: |
+| Orientation only | 36 / 14 / 0 / 0 | 1 / 49 / 0 / 0 | 100 |
+| Classical | 44 / 3 / 0 / 3 | 25 / 13 / 4 / 8 | 85 |
+| Learned features | 19 / 24 / 7 / 0 | 1 / 49 / 0 / 0 | 93 |
+| Aligned, then learned | 33 / 7 / 7 / 3 | 1 / 40 / 1 / 8 | 81 |
+
+No run was invalid, none is missing. Only *good* accepts and only *defective*
+rejects; *manual review* and *unknown* (the board was not found) are neither
+and were never counted as one of them.
+
+| Inspection | Balanced accuracy of all 100 | Of the decided | Defective accepted, of the decided | Good rejected, of the decided |
+| --- | ---: | ---: | ---: | ---: |
+| Orientation only | 0.850 | 0.850 | 1 of 50 | 14 of 50 |
+| Classical | 0.570 | 0.639 | 25 of 38 | 3 of 47 |
+| Learned features | 0.680 | 0.711 | 1 of 50 | 24 of 43 |
+| Aligned, then learned | 0.730 | 0.900 | 1 of 41 | 7 of 40 |
+
+The last line is no success story: 19 boards have no answer, and 8 of the 11
+the workflow did not find are defective.
+`scripts/pcb-outcomes.mjs` counts all of this again without OpenVision, from
+the stored outcomes and VisA's own table, and compares it with the studies
+([`results/pcb-outcomes.json`](results/pcb-outcomes.json)). It found no error
+in the formulas; the column was called *Balanced accuracy* and did not say over
+which boards. `results/pcb.json` is unchanged.
 
 - **No inspection beats the rule that looks at no defect.** The learned one
   accepts few defective boards partly because it rejects boards lying upside
@@ -70,6 +97,33 @@ balanced accuracy and is reported apart: 15, 7 and 19 of 100.
   boards: the find tools reject implausible fits since `f31d8a4`. The others
   are the same. Dice is computed on the picture here and on the aligned board
   there.
+
+## Pointing at things with a trained model
+
+`scripts/interactive.mjs` uses MobileSAM as an assistant on VisA's pictures,
+through `ov-mcp`, in one process
+([`results/interactive.json`](results/interactive.json)). Nothing was tuned.
+
+| What | Prompt | Result |
+| --- | --- | --- |
+| A candle that stands apart | a point | overlap 0.989 with the pixels brighter than 100 around it (geometry, no ground truth); the same from a point on the wick: 0.997 |
+| One capsule of many, two that all but touch | a point each | one capsule each, the two share no pixel |
+| The ring of a transducer | 2 points and one excluded in the middle | a ring with its hole |
+| A board without one sensor | 2 points and one excluded | the area shrinks from 398 543 to 261 305 pixels |
+| The same, refined from its own mask | one more excluded point | overlap 0.985 with the step before |
+| A melted capsule | a box | overlap **0.963** with the mask of VisA's authors |
+| Both sensors of a board | a box around both | overlap 0.60 with VisA's mask: it took the board between them as well. One box is the wrong prompt for two things |
+| The shadow of a noodle | a point | **wrong**: it took the whole background |
+
+The first answer after the start took 2.3 s (it reads the models), another
+picture 0.7 s, every further prompt on a known picture 0.19 s (median of 20),
+on the CPU. The server held 403 MB after one picture and 734 MB after six, of
+which it keeps the last four. Going back and forth between pictures, and asking
+about three at once, always gave the mask of the right one.
+
+An agent's suggestion stayed a proposal; accepting it as the agent was refused
+(`person-required`). The acceptance at the end was made by a script in a
+person's place: the protocol was checked, **nobody judged these masks**.
 
 ## Conditions (E)
 

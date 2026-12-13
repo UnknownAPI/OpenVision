@@ -427,7 +427,7 @@ pub(crate) fn measures<'a>(
         );
         b.rate(
             "acceptance.false_acceptance",
-            "Defective parts accepted, of all defective",
+            "Defective parts accepted, of all defective, decided or not",
             Lower,
             reason::NO_POSITIVES,
             |e| defective(e)?.then_some(e.predicted_acceptance == Some(Acceptance::Accept)),
@@ -441,10 +441,40 @@ pub(crate) fn measures<'a>(
         );
         b.rate(
             "acceptance.false_rejection",
-            "Good parts rejected or reworked, of all good",
+            "Good parts rejected or reworked, of all good, decided or not",
             Lower,
             reason::NO_NEGATIVES,
             |e| (!defective(e)?).then_some(held_back(e.predicted_acceptance)),
+        );
+        let decision = |e: &Evidence| {
+            e.predicted_acceptance == Some(Acceptance::Accept) || held_back(e.predicted_acceptance)
+        };
+        b.rate(
+            "acceptance.false_acceptance_decided",
+            "Defective parts accepted, of the defective ones that were decided",
+            Lower,
+            reason::NO_DECISIONS,
+            |e| {
+                (defective(e)? && decision(e))
+                    .then_some(e.predicted_acceptance == Some(Acceptance::Accept))
+            },
+        );
+        b.rate(
+            "acceptance.false_rejection_decided",
+            "Good parts rejected or reworked, of the good ones that were decided",
+            Lower,
+            reason::NO_DECISIONS,
+            |e| (!defective(e)? && decision(e)).then_some(held_back(e.predicted_acceptance)),
+        );
+        b.rate(
+            "acceptance.review",
+            "Parts sent to a person",
+            Neither,
+            reason::NO_ITEMS,
+            |e| {
+                e.expected_acceptance?;
+                Some(e.predicted_acceptance == Some(Acceptance::Review))
+            },
         );
         b.rate(
             "acceptance.undecided",
@@ -564,7 +594,7 @@ fn labels(b: &mut Builder<'_>, options: &EvaluationOptions) {
     let right = |e: &Evidence| !e.expected.is_empty() && e.expected == e.predicted;
     b.rate(
         "labels.accuracy",
-        "Right labels, of all labelled samples",
+        "Right labels, of all labelled samples: not decided counts as not right",
         Better::Higher,
         reason::NO_ITEMS,
         |e| (!e.expected.is_empty()).then(|| right(e)),
@@ -586,22 +616,30 @@ fn labels(b: &mut Builder<'_>, options: &EvaluationOptions) {
     let evidence = b.evidence;
     let n = evidence.len() as f64;
     let names = classes.clone();
-    // Per sample the number of its class, and whether it was recognised.
-    let per: Vec<Option<(usize, bool)>> = evidence
-        .iter()
-        .map(|e| {
-            let class = names.iter().position(|c| e.expected.contains(c))?;
-            Some((class, right(e)))
-        })
-        .collect();
-    b.of(
-        "labels.balanced_accuracy",
-        "Mean over the classes of the share recognised",
-        None,
-        Better::Higher,
-        n,
-        move |s| {
-            let mut counts = vec![(0u32, 0u32); names.len()];
+    for (id, title, only_decided) in [
+        (
+            "labels.balanced_accuracy",
+            "Mean over the classes of the share recognised, of all labelled samples: \
+             not decided counts as not recognised",
+            false,
+        ),
+        (
+            "labels.balanced_accuracy_decided",
+            "Mean over the classes of the share recognised, of those the inspection decided",
+            true,
+        ),
+    ] {
+        let count = names.len();
+        // Per sample the number of its class, and whether it was recognised.
+        let per: Vec<Option<(usize, bool)>> = evidence
+            .iter()
+            .map(|e| {
+                let class = names.iter().position(|c| e.expected.contains(c))?;
+                (!only_decided || decided(e)).then(|| (class, right(e)))
+            })
+            .collect();
+        b.of(id, title, None, Better::Higher, n, move |s| {
+            let mut counts = vec![(0u32, 0u32); count];
             for (class, right) in s.iter().filter_map(|i| per[*i]) {
                 counts[class].0 += u32::from(right);
                 counts[class].1 += 1;
@@ -612,8 +650,8 @@ fn labels(b: &mut Builder<'_>, options: &EvaluationOptions) {
                 .map(|(hit, of)| f64::from(*hit) / f64::from(*of))
                 .collect();
             mean(&shares)
-        },
-    );
+        });
+    }
     for class in classes {
         per_label(b, &class);
     }

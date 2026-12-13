@@ -1,14 +1,15 @@
 //! `tract-reference model.onnx out_dir name=input.npy [name=input.npy ...]`
 //! Runs the model with tract (no graph optimisation beyond tract's own
 //! decluttering) and writes every output as `out_dir/<name>.npy` (f32, i64
-//! or u8). Inputs are `.npy` files written by OpenVision or pb2npy.mjs.
+//! or u8); with `only=output` just that one, leaving out what follows it.
+//! Inputs are given in the model's order; they are `.npy` files written by OpenVision or pb2npy.mjs.
 
 use std::path::PathBuf;
 
 use tract_onnx::prelude::*;
 
 fn main() -> TractResult<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (only, args): (Vec<String>, Vec<String>) = std::env::args().skip(1).partition(|a| a.starts_with("only="));
     if args.len() < 3 {
         eprintln!("usage: tract-reference model.onnx out_dir name=input.npy ...");
         std::process::exit(2);
@@ -17,6 +18,9 @@ fn main() -> TractResult<()> {
     let out_dir = PathBuf::from(&args[1]);
     std::fs::create_dir_all(&out_dir)?;
     let mut model = tract_onnx::onnx().model_for_path(&model_path)?;
+    if !only.is_empty() {
+        model.select_outputs_by_name(only.iter().map(|o| o.trim_start_matches("only=")))?;
+    }
     let mut inputs = TVec::new();
     for (i, arg) in args[2..].iter().enumerate() {
         let (_, path) = arg.split_once('=').unwrap_or(("", arg));

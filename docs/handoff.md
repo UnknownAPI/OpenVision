@@ -157,14 +157,15 @@ Last updated: 2026-12-12 (M8 implemented on `claude/m8-dataset-annotation-valida
 
 ## Next task
 
-**Acceptance of Milestone 8** by the owner:
-[m8-acceptance-review.md](m8-acceptance-review.md), criteria in the roadmap.
-M8.5 (training) starts only with a separate go-ahead.
+**Milestone 8.5** (training, fine-tuning, active learning), on a branch of its
+own from `main` after the merge of M8
+([m8-acceptance-review.md](m8-acceptance-review.md): 120 of 120).
 
 Waiting for the owner:
 
-- Criterion 71: download MobileSAM (two files, 45 MB) or defer it.
-- Merging PR #9.
+- nothing: on 2026-12-13 the owner allowed the two MobileSAM files, closed
+  M6.5 95, and authorised the merge of PR #9 once its conditions hold, and
+  M8.5 right after it.
 
 What M8 added, and where to read on:
 

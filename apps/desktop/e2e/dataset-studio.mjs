@@ -13,7 +13,13 @@
 // - a partition evaluated: metrics, a failed sample with what is known and
 //   what was found; the numbers `ov eval` gives;
 // - a measurement study from a table of readings, against numbers computed
-//   here.
+//   here;
+// - with `--prompts` (part of `pnpm e2e:onnx`; the application and `ov`
+//   built with ONNX Runtime): an object pointed at and found by a promptable
+//   model, corrected, refined, kept, confirmed and opened again. Once with
+//   the constructed model of the examples (no training, checks the path), and
+//   once with MobileSAM if `fixtures/pretrained/fetch.mjs mobilesam` put it
+//   there (a trained one); the output says which of the two ran.
 //
 // Windows only (WebView2 remote debugging). Build first:
 //
@@ -31,6 +37,7 @@ import { connect } from './cdp.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const exe = (name) => join(root, 'target', 'debug', process.platform === 'win32' ? `${name}.exe` : name);
+const PROMPTS = process.argv.includes('--prompts');
 const APP = process.env.OV_STUDIO ?? exe('openvision-studio');
 const PORT = Number(process.env.OV_E2E_PORT ?? 9377);
 const OV = exe('ov');
@@ -471,6 +478,86 @@ async function main() {
   check((await page.evaluate(`document.querySelectorAll('${tid('measure-report')} svg').length`)) > 0, 'plots of the readings are drawn');
   await shot('166-data-measurement');
   check((await text('data-error')) === '', 'the studio reports no problem');
+
+  if (!PROMPTS) return;
+  /** The pixels of an area: run lengths as signed numbers of 5-bit digits. */
+  const pixels = ({ value: { x, y, width, runs } }) => {
+    const set = new Set();
+    let [value, scale, at, on] = [0, 1, 0, false];
+    for (const c of runs) {
+      const digit = c.charCodeAt(0) - 48;
+      value += (digit & 31) * scale;
+      scale *= 32;
+      if (digit & 32) continue;
+      if (on) for (let k = at; k < at + value; k++) set.add((y + Math.floor(k / width)) * W + x + (k % width));
+      [value, scale, at, on] = [0, 1, at + value, !on];
+    }
+    return set;
+  };
+  const overlap = (set, things) => {
+    const truth = new Set(things.flatMap(([x, y, w, h]) => Array.from({ length: w * h }, (_, k) => (y + Math.floor(k / w)) * W + x + (k % w))));
+    const both = [...set].filter((p) => truth.has(p)).length;
+    return both / (set.size + truth.size - both);
+  };
+  const answered = async (act) => {
+    await act();
+    await page.pause(100);
+    await page.waitFor(`${q('assist-accept')} !== null && ${q('assist-busy')} === null`, 'the area found', 180_000);
+  };
+  const beside = async (point) => {
+    const { x, y } = await at(point);
+    await page.mouse('mousePressed', x, y, { modifiers: 1 });
+    await page.mouse('mouseReleased', x, y, { modifiers: 1 });
+  };
+  async function pointing(what, workflow, name, things, trained, picture) {
+    console.log(what);
+    await open(id('plate_2'));
+    await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('A workflow that helps')).click()`);
+    answer(workflow);
+    await click('workflow-pick');
+    await has('workflow-name', name);
+    await become('mask', 'annotations', 'print');
+    await click('class-print');
+    await click('tool-assist');
+    const known = drawn('plate_2', 'print').length;
+    await answered(() => press([32, 28]));
+    check(drawn('plate_2', 'print').length === known, 'what is found at the point is only shown');
+    await shot(picture);
+    if (trained) {
+      // The second part as well, then taken away again: a correction.
+      await answered(() => press([110, 80]));
+      await page.key('Escape', { keyCode: 27 });
+      await page.waitFor(`${q('assist-accept')} === null`, 'the suggestion to be given up');
+      await answered(() => press([32, 28]));
+      await answered(() => beside([110, 80]));
+      await answered(() => click('assist-refine'));
+      await shot(`${picture}-refined`);
+    }
+    await changing('keeping it', () => click('assist-accept'));
+    const kept = drawn('plate_2', 'print').at(-1);
+    check(kept.state === 'proposed' && kept.source === 'model', 'what is kept is a proposal of a model');
+    check(kept.provenance.resources.some((r) => r.name.endsWith('.onnx') && r.checksum.startsWith('sha256:')), 'it says which model by its checksum');
+    const share = overlap(pixels(kept.geometry), things);
+    check(share >= 0.95, `it covers what is on the picture: overlap ${share.toFixed(3)}`);
+    await click('tool-select');
+    await click(`annotation-${kept.id}`);
+    await changing('confirming it', () => click('review-accepted'));
+    await click('data-close');
+    answer(dataset);
+    await click('data-open');
+    await has('data-total', '6 of 6');
+    await open(id('plate_2'));
+    await there(`annotation-${kept.id}`);
+    const again = drawn('plate_2', 'print').find((a) => a.id === kept.id);
+    check(again.state === 'accepted' && JSON.stringify(again.geometry) === JSON.stringify(kept.geometry), 'opened again, the confirmed area is the same');
+    await shot(`${picture}-reopened`);
+    check((await text('data-error')) === '', 'the studio reports no problem');
+  }
+  // The constructed model finds everything as bright as the point: both parts.
+  await pointing('pointing, with a constructed model', join(root, 'examples/onnx-inference/segment_at_points.ovflow.json'), 'Segment at Points (constructed segmenter)', PICTURES.plate_2, false, '167-data-point-constructed');
+  if (existsSync(join(root, 'fixtures/pretrained/cache/mobilesam/sam_mask_decoder_single.onnx')))
+    await pointing('pointing, with MobileSAM, a trained model', join(root, 'fixtures/pretrained/workflows/segment_mobilesam.ovflow.json'), 'Segment with MobileSAM', [PICTURES.plate_2[0]], true, '168-data-point-mobilesam');
+  else console.log('not run: pointing with a trained model (fixtures/pretrained/fetch.mjs mobilesam)');
 }
 
 let failed = false;
