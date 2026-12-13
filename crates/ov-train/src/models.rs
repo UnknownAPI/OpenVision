@@ -464,6 +464,7 @@ impl Candidate {
                 model: None,
             };
             let made = New {
+                dataset,
                 id,
                 folder: folder.clone(),
                 model,
@@ -539,6 +540,7 @@ impl Candidate {
                 calibration: request.calibration,
             };
             let made = New {
+                dataset,
                 id,
                 folder: folder.clone(),
                 model: m.model.clone(),
@@ -1165,6 +1167,7 @@ fn preprocessing(plan: &Plan, export: &ExportedModel) -> Json {
 }
 
 struct New<'a> {
+    dataset: &'a Dataset,
     id: String,
     folder: PathBuf,
     model: String,
@@ -1187,6 +1190,7 @@ impl New<'_> {
         std::fs::create_dir_all(&out)
             .map_err(|e| DataError::new("io", format!("cannot create a folder: {e}")))?;
         let backend = backends.get(&self.from.backend)?.clone();
+        crate::transfer::check(self.dataset, &*backend, prepared)?;
         let export = contained(&self.from.backend, || {
             backend.export(job, prepared, recorder)
         })?;

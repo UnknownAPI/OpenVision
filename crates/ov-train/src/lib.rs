@@ -10,7 +10,9 @@ pub mod compare;
 pub mod experiment;
 pub mod models;
 pub mod prepare;
+pub mod remote;
 mod selectors;
+pub mod transfer;
 pub mod worker;
 
 pub use selectors::TrainExtension;

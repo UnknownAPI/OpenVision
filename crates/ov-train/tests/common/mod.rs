@@ -34,6 +34,10 @@ pub fn folder() -> Folder {
 }
 
 pub fn registry() -> Arc<Registry> {
+    registry_with(&[])
+}
+
+pub fn registry_with(more: &[&dyn ov_core::Extension]) -> Arc<Registry> {
     let mut registry = Registry::with_core().unwrap();
     for e in [
         &ov_std::StdExtension as &dyn ov_core::Extension,
@@ -44,6 +48,9 @@ pub fn registry() -> Arc<Registry> {
         &ov_ext_example::ExampleExtension,
     ] {
         registry.load(e).unwrap();
+    }
+    for e in more {
+        registry.load(*e).unwrap();
     }
     Arc::new(registry)
 }
@@ -73,12 +80,16 @@ pub fn pictures(folder: &Path) {
 
 /// Samples 0–35 to learn from, 36–47 to validate with, 48–59 to test with.
 pub fn dataset(root: &Path) -> Dataset {
+    dataset_in(root, registry())
+}
+
+pub fn dataset_in(root: &Path, registry: Arc<Registry>) -> Dataset {
     pictures(&root.join("pictures"));
     let new = NewDataset {
         name: "Sides 2".into(),
         ..NewDataset::default()
     };
-    let mut d = Dataset::create(&root.join("sides"), new, registry()).unwrap();
+    let mut d = Dataset::create(&root.join("sides"), new, registry).unwrap();
     let request = ImportRequest {
         source: root.join("pictures").to_string_lossy().into_owned(),
         ..ImportRequest::default()

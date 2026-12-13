@@ -86,34 +86,50 @@ impl Plan {
     /// The `preprocessing` of the model resource: what an inspection does
     /// with a picture is what was done here.
     pub fn preprocessing(&self) -> Json {
-        let n = &self.normalization;
-        let mode = match self.fit {
-            Fit::Letterbox => "letterbox",
-            Fit::Height => "height",
-            Fit::Stretch | Fit::CentreSquare => "stretch",
-        };
-        let mut resize = json!({"mode": mode, "height": self.size[1], "interpolation": "area"});
-        if self.fit != Fit::Height {
-            resize["width"] = self.size[0].into();
-        }
-        let mut spec = json!({
-            "input": INPUT, "element": "f32", "layout": "nchw", "channels": n.channels,
-            "resize": resize, "scale": n.scale, "mean": n.mean, "std": n.std,
-        });
-        if self.fit == Fit::CentreSquare {
-            spec["crop"] = "center_square".into();
-        }
-        if self.fit == Fit::Height && n.min_width > 0 {
-            spec["pad"] = json!({"min_width": n.min_width, "value": n.pad});
-        }
-        spec
+        as_spec(self.size, self.fit, &self.normalization)
     }
 
     fn parsed(&self) -> Result<Preprocessing> {
-        Preprocessing::parse(&self.preprocessing())
-            .map_err(|e| DataError::new("invalid-parameter", e.message))?
-            .ok_or_else(|| DataError::new("internal", "no preprocessing"))
+        parse(&self.preprocessing())
     }
+}
+
+/// What turns a prepared picture, which has its final size, into numbers.
+pub(crate) fn as_prepared(about: &PreparedSet) -> Result<Preprocessing> {
+    let fit = match about.task {
+        TrainingTask::Text => Fit::Height,
+        _ => Fit::Stretch,
+    };
+    parse(&as_spec(about.size, fit, &about.normalization))
+}
+
+fn parse(spec: &Json) -> Result<Preprocessing> {
+    Preprocessing::parse(spec)
+        .map_err(|e| DataError::new("invalid-parameter", e.message))?
+        .ok_or_else(|| DataError::new("internal", "no preprocessing"))
+}
+
+fn as_spec(size: [u32; 2], fit: Fit, n: &Normalization) -> Json {
+    let mode = match fit {
+        Fit::Letterbox => "letterbox",
+        Fit::Height => "height",
+        Fit::Stretch | Fit::CentreSquare => "stretch",
+    };
+    let mut resize = json!({"mode": mode, "height": size[1], "interpolation": "area"});
+    if fit != Fit::Height {
+        resize["width"] = size[0].into();
+    }
+    let mut spec = json!({
+        "input": INPUT, "element": "f32", "layout": "nchw", "channels": n.channels,
+        "resize": resize, "scale": n.scale, "mean": n.mean, "std": n.std,
+    });
+    if fit == Fit::CentreSquare {
+        spec["crop"] = "center_square".into();
+    }
+    if fit == Fit::Height && n.min_width > 0 {
+        spec["pad"] = json!({"min_width": n.min_width, "value": n.pad});
+    }
+    spec
 }
 
 /// A prepared folder.

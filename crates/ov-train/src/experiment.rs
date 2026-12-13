@@ -630,6 +630,7 @@ impl Trial {
         let (contract, check, environment) = if thorough {
             let environment = contained(&definition.backend, || backend.environment())?;
             let (prepared, _) = prepare(dataset, &plan, &store(dataset).join(PREPARED), by, watch)?;
+            crate::transfer::check(dataset, &*backend, &prepared)?;
             let out = store(dataset).join(PREPARED).join("check");
             let job = definition.job(&a, &prepared, &out, initialization, None)?;
             let host = Quiet(watch);
@@ -924,6 +925,7 @@ impl Trial {
         drop(data);
         recorder.change(|s| s.data = Some(used(&prepared, a.learns)))?;
 
+        crate::transfer::check(dataset, &*backend, &prepared)?;
         let resume = match &definition.resume {
             Some(r) => Some(Self::open(dataset, &r.experiment)?.resumable(r, &prepared)?),
             None => None,
@@ -946,6 +948,21 @@ impl Trial {
             }
         }
         recorder.change(|s| s.outcome = Some(outcome))
+    }
+
+    /// The data as a training would get it, and who would.
+    pub(crate) fn prepare_now(
+        &self,
+        dataset: &Dataset,
+        backends: &TrainingBackends,
+        by: &Author,
+        watch: &Watch<'_>,
+    ) -> Result<(Arc<dyn TrainingBackend>, Prepared)> {
+        let d = self.definition();
+        let (backend, a) = architecture(backends, &d.backend, &d.architecture)?;
+        let (plan, _) = d.plan(dataset.root(), &a)?;
+        let (prepared, _) = prepare(dataset, &plan, &store(dataset).join(PREPARED), by, watch)?;
+        Ok((backend, prepared))
     }
 
     /// A checkpoint another training of the same data may go on from.
@@ -1289,6 +1306,9 @@ impl<'a> Recorder<'a> {
         let seconds = self.seconds();
         let mut kept = self.kept();
         let s = &mut kept.state;
+        // A backend that is elsewhere may have gone before it sent them.
+        let folder = &self.trial.folder;
+        s.checkpoints.retain(|c| folder.join(&c.file).is_file());
         s.beat = seconds_now();
         s.seconds = seconds;
         s.ended = Some(now());
