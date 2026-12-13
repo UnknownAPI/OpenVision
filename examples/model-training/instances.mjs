@@ -6,8 +6,8 @@
 //   node instances.mjs [pcb1]
 import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { cache, evaluated, exported, here, keep, ov, python, results, save, start, train, variations, visa, visaParts } from './lib.mjs';
+import { dirname, join } from 'node:path';
+import { cache, evaluated, exported, here, json, keep, ov, part, python, results, save, start, studied, train, variations, visa, visaParts } from './lib.mjs';
 
 const category = process.argv[2] ?? 'pcb1';
 const { good, defective, held } = visaParts(category);
@@ -49,6 +49,21 @@ const trained = train(dataset, 'instance_segmentation', 'openvision.torch.instan
   'picture.height': 384,
 });
 const model = exported(dataset, trained.id);
-const { study, metrics } = evaluated(dataset, model.id);
+// Few examples make a model that is seldom sure. From which score on
+// something counts is chosen with the validation pictures, never with the
+// test ones.
+const usual = evaluated(dataset, model.id);
+const asModel = join(dataset, model.workflow);
+const limited = (limit) => {
+  const workflow = json(asModel);
+  workflow.name = `${workflow.name}, from ${limit}`;
+  for (const node of Object.values(workflow.nodes)) if ('score_threshold' in node.inputs) node.inputs.score_threshold = { const: limit };
+  return save(join(dirname(asModel), `from-${limit}.ovflow.json`), workflow);
+};
+const look = evaluated(dataset, model.id, part('validation'));
+const f1 = (m) => (2 * m['objects.precision'] * m['objects.recall']) / (m['objects.precision'] + m['objects.recall']) || 0;
+const limits = Object.fromEntries([0.1, 0.15, 0.2, 0.3, 0.4, 0.5].map((limit) => [limit, f1(studied(dataset, look.study, limited(limit), `from ${limit}`).metrics)]));
+const [limit] = Object.entries(limits).sort(([, a], [, b]) => b - a)[0];
+const { study, metrics } = studied(dataset, usual.study, limited(Number(limit)), `from ${limit}, the test`);
 const sample = ov('eval', 'results', dataset, study, '--limit', '3');
-results(`instances-${category}`, { category, truth: 'masks of VisA; instances are connected areas', ...found, picture: [512, 384], training_seconds: trained.seconds, best: trained.state.checkpoints.find((c) => c.best), bytes: model.bytes, largest_difference: model.verification.outputs, test: metrics, examples: sample.rows ?? sample.answer });
+results(`instances-${category}`, { category, truth: 'masks of VisA; instances are connected areas', ...found, picture: [512, 384], training_seconds: trained.seconds, best: trained.state.checkpoints.find((c) => c.best), bytes: model.bytes, largest_difference: model.verification.outputs, test_from_0_5: usual.metrics, limit: { chosen: Number(limit), f1_of_the_validation_pictures: limits }, test: metrics, examples: sample.rows ?? sample.answer });

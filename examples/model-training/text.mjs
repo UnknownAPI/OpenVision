@@ -92,7 +92,8 @@ const at = join(repo, 'fixtures/pretrained/cache/resources/ppocr/5.0.0/ppocr_rec
 tried.nodes.model.inputs = { path: { const: at }, version: { const: original.version } };
 for (const node of Object.values(tried.nodes)) {
   if (node.type === 'ai.tensor_map.get') node.inputs.name = { const: original.postprocessing.outputs.scores };
-  if (node.type === 'ai.ocr.ctc_decode') for (const [key, value] of Object.entries(original.postprocessing.parameters)) node.inputs[key] = { const: value };
+  // What is taken from the model (its characters) is bound to the model already.
+  if (node.type === 'ai.ocr.ctc_decode') for (const [key, value] of Object.entries(original.postprocessing.parameters)) if (!value?.model) node.inputs[key] = { const: value };
 }
 const published = save(join(dirname(join(dataset, fine.workflow)), 'published.ovflow.json'), tried);
 
@@ -100,13 +101,13 @@ const studies = {};
 for (const name of ['test', 'drawn', 'lines'].filter((p) => parts[p].length)) {
   const trained = evaluated(dataset, fine.id, part(name));
   const scores = { published: studied(dataset, trained.study, published, `published, ${name}`), trained, scratch: evaluated(dataset, scratch.id, part(name)) };
-  studies[name] = Object.fromEntries(Object.entries(scores).map(([who, s]) => [who, { ...s.metrics, read: read(s.study) }]));
+  studies[name] = Object.fromEntries(Object.entries(scores).map(([who, s]) => [who, { ...s.metrics, wrong: read(s.study) }]));
 }
-/** What was read how often, when it was not what is there. */
+/** What was read wrong, and how often. */
 function read(study) {
-  const { rows, answer } = ov('eval', 'results', dataset, study);
   const wrong = {};
-  for (const row of rows ?? answer ?? []) for (const text of [row.predicted ?? row.text ?? ''].flat()) wrong[JSON.stringify(text)] = (wrong[JSON.stringify(text)] ?? 0) + 1;
-  return Object.keys(wrong).length > 12 ? undefined : wrong;
+  for (const { texts } of ov('eval', 'results', dataset, study, '--limit', '500').results)
+    for (const t of texts) if (t.read !== t.reference) wrong[`${t.reference} → ${t.read}`] = (wrong[`${t.reference} → ${t.read}`] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(wrong).sort(([, a], [, b]) => b - a).slice(0, 12));
 }
 results('text', { data: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.length])), training: { further: { seconds: known.seconds, best: known.state.checkpoints.find((c) => c.best) }, scratch: { seconds: own.seconds, best: own.state.checkpoints.find((c) => c.best) } }, bytes: { further: fine.bytes, scratch: scratch.bytes }, studies });

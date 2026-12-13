@@ -58,6 +58,8 @@ const dataset = visaDataset(
   all.filter((_, i) => found[i]).map(([part, s]) => ({ category, part, sample: { ...s, path: `images/${name(s)}`, metadata: { ...s.metadata, ground_truth_mask: s.metadata.ground_truth_mask && `masks/${name(s)}` } } })),
   { masks: true, from: folder },
 );
+const raw = join(cache, 'anomaly-pcb1');
+const like = ov('train', 'models', raw).answer[0].evidence[0].study;
 const methods = {};
 for (const [way, set] of Object.entries({
   patchcore: start('squeezenet1.0-12'),
@@ -83,9 +85,6 @@ whole.subgraphs = { ...whole.subgraphs, ...align.subgraphs };
 whole.inputs.pattern_path = align.inputs.pattern_path;
 whole.name = 'Board found and turned, then judged by the trained model';
 const workflow = save(join(dataset, best.model.workflow, '..', 'whole.ovflow.json'), whole);
-const raw = join(cache, 'anomaly-pcb1');
-const trials = ov('train', 'models', raw).answer;
-const like = trials[0].evidence[0].study;
 const application = studied(raw, like, workflow, `hybrid, ${way}`);
 
 const report = (file) => json(join(repo, 'examples/real-world-showcase/reports/results', file));

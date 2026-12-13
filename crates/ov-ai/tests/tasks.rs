@@ -362,6 +362,16 @@ fn turned_boxes_become_rotated_rectangles_in_the_frame() {
     };
     near(&rectangles[0], [140.0, 70.0, 20.0, 4.0, 0.0]);
     near(&rectangles[1], [180.0, 80.0, 10.0, 8.0, 90.0]);
+    // The same things with what they are and where, for a dataset.
+    let turned = items(&out["turned"]);
+    assert_eq!(turned.len(), 2);
+    assert_eq!(s(field(&turned[0], "label")), "pin");
+    assert_eq!(f(field(&turned[1], "class_id")), 1.0);
+    assert!((f(field(&turned[1], "score")) - 0.7).abs() < 1e-6);
+    near(
+        field(&turned[1], "rectangle"),
+        [180.0, 80.0, 10.0, 8.0, 90.0],
+    );
     // Another class is another thing.
     let out = detect(vec![0.9, 0.8, 0.7], vec![0.0, 1.0, 1.0], &spatial).unwrap();
     assert_eq!(f(&out["count"]), 3.0);

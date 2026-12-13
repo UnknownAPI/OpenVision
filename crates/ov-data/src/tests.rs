@@ -525,6 +525,39 @@ impl Canonical for ov_core::data::Geometry {
 }
 
 #[test]
+fn a_label_as_proposed_is_confirmed_by_a_person_and_by_no_agent() {
+    let root = folder("label");
+    let mut d = create(&root);
+    let sample = add(&mut d, 1).remove(0);
+    let mut new = NewAnnotation {
+        class: "good".into(),
+        source: Some(Source::Model),
+        score: Some(0.8),
+        ..NewAnnotation::default()
+    };
+    new.geometry = None;
+    d.apply(&annotate(&sample, new), &bot(), None).unwrap();
+    let label = DataEdit::Label {
+        samples: (&sample).into(),
+        class: "good".into(),
+        present: true,
+    };
+    let states = |d: &Dataset| -> Vec<(ReviewState, Source)> {
+        let s = d.draft().get(&sample).unwrap();
+        s.annotations.iter().map(|a| (a.state, a.source)).collect()
+    };
+    let proposed = (ReviewState::Proposed, Source::Model);
+    d.apply(&label, &bot(), None).unwrap();
+    let after = states(&d);
+    assert!(after.iter().all(|(s, _)| *s == ReviewState::Proposed));
+    assert_eq!(after[0], proposed);
+    // The person's choice confirms what is there; it adds no second label.
+    d.apply(&label, &me(), None).unwrap();
+    assert!(states(&d).contains(&(ReviewState::Accepted, Source::Model)));
+    assert_eq!(states(&d).len(), after.len());
+}
+
+#[test]
 fn proposals_are_decided_on_by_stated_criteria() {
     let root = folder("bulk");
     let mut d = create(&root);

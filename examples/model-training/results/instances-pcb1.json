@@ -19,7 +19,7 @@
     512,
     384
   ],
-  "training_seconds": 2594.5461,
+  "training_seconds": 2649.919,
   "best": {
     "best": true,
     "bytes": 103979379,
@@ -57,7 +57,7 @@
       "scale": 0.7302
     }
   },
-  "test": {
+  "test_from_0_5": {
     "execution.invalid": 0,
     "objects.recall": 0.0853,
     "objects.precision": 0.9167,
@@ -68,9 +68,35 @@
     "objects.false_per_image": 0.01,
     "objects.average_precision": 0.0361,
     "objects.average_precision_50": 0.0879,
-    "time.median": 418.2926,
-    "time.p95": 847.1678,
-    "time.mean": 470.5351
+    "time.median": 615.0351,
+    "time.p95": 1252.4945,
+    "time.mean": 684.5427
+  },
+  "limit": {
+    "chosen": 0.4,
+    "f1_of_the_validation_pictures": {
+      "0.1": 0.1714,
+      "0.15": 0.1935,
+      "0.2": 0.2308,
+      "0.3": 0.24,
+      "0.4": 0.32,
+      "0.5": 0.32
+    }
+  },
+  "test": {
+    "execution.invalid": 0.01,
+    "objects.recall": 0.1163,
+    "objects.precision": 0.8333,
+    "objects.recall.damage": 0.1379,
+    "objects.precision.damage": 1,
+    "objects.recall.melt": 0.0986,
+    "objects.precision.melt": 0.7,
+    "objects.false_per_image": 0.03,
+    "objects.average_precision": 0.0403,
+    "objects.average_precision_50": 0.1071,
+    "time.median": 936.9426,
+    "time.p95": 1950.9217,
+    "time.mean": 1002.68
   },
   "computer": {
     "processor": "Intel(R) Core(TM) Ultra 7 356H",

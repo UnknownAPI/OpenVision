@@ -166,6 +166,8 @@ fn annotation(
     }
     match (&a.geometry, class.role) {
         (None, ClassRole::Label) => {}
+        // A picture of one line of text: what is written there is all of it.
+        (None, _) if a.text.is_some() => {}
         (None, _) => found.say(
             "missing-geometry",
             Error,

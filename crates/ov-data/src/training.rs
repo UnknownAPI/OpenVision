@@ -1171,6 +1171,108 @@ mod tests {
     }
 
     #[test]
+    fn proposals_are_learned_from_only_when_asked_for_and_are_counted() {
+        let (root, mut d) = plates();
+        let ids = [1, 5].map(SampleId::numbered);
+        for id in &ids {
+            let proposed: Vec<NewAnnotation> = serde_json::from_value(json!([
+                {"class": "scratch", "source": "model", "score": 0.9, "geometry": {
+                    "type": "std.rectangle",
+                    "value": {"center": {"x": 50.0, "y": 40.0}, "width": 9.0, "height": 9.0}}},
+                {"class": "scratch", "source": "model", "score": 0.3, "geometry": {
+                    "type": "std.rectangle",
+                    "value": {"center": {"x": 20.0, "y": 40.0}, "width": 9.0, "height": 9.0}}},
+            ]))
+            .unwrap();
+            let edit = DataEdit::Annotate {
+                sample: id.clone(),
+                annotations: proposed,
+            };
+            d.apply(&edit, &crate::testing::bot(), None).unwrap();
+        }
+        freeze(&mut d);
+        let mut r = request(&root, TrainingTask::Detection);
+        r.version = "v0002".into();
+        r.unmarked = Unmarked::LeaveOut;
+        // Unless asked for, a proposal is not there at all.
+        let c = prepare(&mut d, &r).unwrap().contract;
+        assert_eq!((c.training.samples, c.training.weak), (2, 0));
+
+        r.trust.weak = Some(WeakLabels {
+            minimum_score: 0.5,
+            weight: 0.5,
+        });
+        r.target = root.join("weak").to_string_lossy().into_owned();
+        let c = prepare(&mut d, &r).unwrap().contract;
+        // The one above the score, and none to validate with.
+        assert_eq!((c.training.samples, c.training.weak), (3, 1));
+        assert_eq!(c.validation.unwrap().weak, 0);
+
+        // Only what was reviewed: nobody reviewed a plate.
+        r.trust = Trust {
+            reviewed_only: true,
+            ..Trust::default()
+        };
+        r.target = root.join("reviewed").to_string_lossy().into_owned();
+        assert!(prepare(&mut d, &r).is_err());
+        r.trust.weak = Some(WeakLabels {
+            minimum_score: 0.5,
+            weight: 0.0,
+        });
+        assert_eq!(prepare(&mut d, &r).unwrap_err().code, "invalid-parameter");
+    }
+
+    #[test]
+    fn a_picture_nobody_marked_is_no_example_of_nothing() {
+        let (root, mut d) = plates();
+        // A fifth plate to learn from, about which nobody said anything.
+        let new = add(&mut d, 1);
+        let edit = DataEdit::SetPartition {
+            samples: (&new[0]).into(),
+            partition: Some("train".into()),
+        };
+        d.apply(&edit, &me(), None).unwrap();
+        freeze(&mut d);
+        let mut r = request(&root, TrainingTask::Detection);
+        r.version = "v0002".into();
+        for (unmarked, samples) in [
+            // Two with a scratch, two that were called good.
+            (Unmarked::Reviewed, 4),
+            (Unmarked::LeaveOut, 2),
+            (Unmarked::Background, 5),
+        ] {
+            r.unmarked = unmarked;
+            r.target = root
+                .join(format!("{unmarked:?}"))
+                .to_string_lossy()
+                .into_owned();
+            let c = prepare(&mut d, &r).unwrap().contract;
+            assert_eq!(c.training.samples, samples, "{unmarked:?}");
+        }
+    }
+
+    #[test]
+    fn a_text_needs_no_place_to_be_learned() {
+        let (root, mut d) = plates();
+        for (n, text) in [(1, "AB-1"), (5, "CD-2")] {
+            let annotations =
+                serde_json::from_value(json!([{"class": "defect", "text": {"text": text}}]))
+                    .unwrap();
+            let edit = DataEdit::Annotate {
+                sample: SampleId::numbered(n),
+                annotations,
+            };
+            d.apply(&edit, &me(), None).unwrap();
+        }
+        freeze(&mut d);
+        let mut r = request(&root, TrainingTask::Text);
+        r.version = "v0002".into();
+        let c = prepare(&mut d, &r).unwrap().contract;
+        assert_eq!(c.training.samples, 1);
+        assert_eq!(c.validation.unwrap().samples, 1);
+    }
+
+    #[test]
     fn the_tasks_have_files_for_what_they_learn() {
         use TrainingTask as T;
         for (task, file) in [

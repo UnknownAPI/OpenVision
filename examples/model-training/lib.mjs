@@ -241,7 +241,7 @@ function asked(dataset, evaluation) {
 export function underConditions(dataset, evaluation, levels = conditions()) {
   const definition = asked(dataset, evaluation);
   const file = save(join(cache, 'definitions', `${Date.now()}-levels.json`), { ...definition, name: `${definition.name}, under conditions`, levels });
-  const { id, summary } = ov('eval', 'run', dataset, `@${file}`);
+  const { record: { id }, summary } = ov('eval', 'run', dataset, `@${file}`);
   return { evaluation: id, conditions: Object.fromEntries(summary.levels.map((l) => [l.name, Object.fromEntries(l.metrics.map((m) => [m.id, m.value.value ?? null]))])) };
 }
 
@@ -283,7 +283,7 @@ export const plain = (v) =>
 export function studied(dataset, like, workflow, name) {
   const definition = asked(dataset, like);
   const file = save(join(cache, 'definitions', `${Date.now()}-other.json`), { ...definition, name, predictions: { ...definition.predictions, path: workflow.replaceAll('\\', '/') } });
-  const { id } = ov('eval', 'run', dataset, `@${file}`);
+  const { record: { id } } = ov('eval', 'run', dataset, `@${file}`);
   const metrics = numbers(dataset, id);
   say('  studied', name, JSON.stringify(round(metrics)).slice(0, 400));
   return { study: id, metrics };

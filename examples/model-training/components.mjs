@@ -38,8 +38,10 @@ function json_of(name) {
   }
 }
 const trained = train(dataset, 'detection', 'openvision.torch.detector', {
-  ...variations(8),
-  name: 'Components',
+  // VisA photographed the boards either way up, and the good ones mostly one
+  // way: what learned only that way misses a fifth of the parts on the others.
+  ...variations(180),
+  name: 'Components, any way up',
   'data.trust.weak': { minimum_score: 0.3, weight: 1 },
   'data.validation': null,
   'data.classes': { defect: null },
