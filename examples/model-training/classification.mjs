@@ -44,6 +44,8 @@ for (const category of process.argv.length > 2 ? process.argv.slice(2) : ['candl
     });
   }
   // The first one with whole numbers: calibrated with training pictures only.
+  // One of an earlier run is made again: a version is never overwritten.
+  for (const old of ov('train', 'models', dataset).answer.filter((m) => m.version.endsWith('-int8'))) ov('train', 'do', dataset, JSON.stringify({ op: 'delete_model', model: old.id }));
   const small = ov('train', 'variant', dataset, models[0].id, 'int8');
   models.push({ name: 'the first one as INT8', bytes: small.bytes, comparison: small.comparison, calibration: small.calibration, test: evaluated(dataset, small.id).metrics });
   results(`classification-${category}`, { category, data: { training: { good: 240, defective: 40 }, validation: { good: 60, defective: 10 }, test: { good: 50, defective: 50 } }, picture: [320, 320], models });

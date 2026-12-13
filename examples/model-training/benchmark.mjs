@@ -53,7 +53,7 @@ for (const [name, [set, task, options]] of Object.entries(ways).filter(([n]) => 
     const made = JSON.parse(done.stdout);
     variants[precision] = done.status === 0 ? { seconds: (performance.now() - started) / 1000, bytes: made.bytes } : { refused: made.error?.code ?? made.verification?.problem ?? made.stage };
   }
-  const image = json(join(dataset, model.workflow)).inputs.image_path.default ?? null;
+  const image = json(join(dataset, model.workflow)).inputs.image_path.default || null;
   const picture = image ?? join(cache, '../../real-world-showcase/cache/visa/extracted', set.split('-')[1], 'Data/Images/Normal/0000.JPG');
   // Once in a process of its own: start, load, run.
   const first = timed('run', join(dataset, model.workflow), '-i', `image_path=${picture}`, '--trace', 'minimal')[0];

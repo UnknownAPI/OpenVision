@@ -54,7 +54,7 @@ node examples/model-training/classification.mjs candle    # OV=<path of ov> if i
 | Small residual network, random weights | 0.96 | 2 of 50 | 2 of 50 | 2 min | 1.2 MB |
 | The same, pictures varied | 0.73 | 5 of 50 | 22 of 50 | 13 min | 1.2 MB |
 | From SqueezeNet (ImageNet) | 0.84 | 15 of 50 | 1 of 50 | 5 min | 2.9 MB |
-| The first one as INT8 | 0.94 | 6 of 50 | 0 of 50 | | 0.34 MB |
+| The first one as INT8 | 0.94 | 2 of 50 | 4 of 50 | | 0.34 MB |
 
 The same studies with changed pictures (share of both classes recognised; 0.5 is
 guessing):
@@ -76,6 +76,15 @@ guessing):
 The best network on the pictures as taken is worthless under another lamp.
 Varied pictures make it steady and worse. None of the three is fit for a line
 whose light changes; the table says so before anybody finds out there.
+
+**On boards it learns the wrong thing.** The same three trainings on pcb1 reach
+0.83, 0.83 and 0.87. With the pictures turned by 180° they reach 0.37, 0.30 and
+0.19, far worse than guessing: they mostly learned which way the board lies,
+which in this data goes together with the label
+([what gives the label away](../dataset-validation/README.md#what-gives-the-label-away-b)).
+0.87 is therefore no evidence that a defect is recognised. (One copy of
+every picture, turned by up to 180°, was added to it in the second training, and
+that did not cure it.)
 
 ## B. Components of a board
 
@@ -118,7 +127,8 @@ and 13 of the 50 defective pictures.
 
 89 defects of two kinds to learn from are too few. With the score limit chosen
 on the validation pictures the model finds **12 %** of the test defects, 83 % of
-what it reports is right. That the task itself works is tested with drawn parts
+what it reports is right. With both kinds taken as one, and 36 instead of 24
+epochs, it is 9 % and 44 %; the validation pictures chose the first, too. That the task itself works is tested with drawn parts
 in `crates/ov-cli/tests/training.rs` (average precision of at least 0.9 at half
 overlap); on this data segmentation (C) is the better choice.
 
@@ -154,6 +164,20 @@ on the 42 defective boards it found (`hybrid.measured`). Something was marked on
 every one of them, but the area is anything from 0.1 to 11 times the one VisA's
 people drew, 1.4 times in the median. The region shows a person where to look;
 it is no measurement of the defect.
+
+**Other products**, the pictures as they were taken (AUROC; 0.5 is guessing):
+
+| | candle | macaroni1 | capsules |
+| --- | --- | --- | --- |
+| Fixed statistics (showcase) | 0.88 | 0.73 | 0.55 |
+| PatchCore | **0.91** | **0.87** | 0.70 |
+| PaDiM | 0.88 | 0.77 | 0.57 |
+| Student and teacher | 0.72 | 0.71 | 0.53 |
+| Reconstruction | 0.59 | 0.68 | **0.72** |
+| PatchCore: defective accepted, good rejected, of 50 | 16, 3 | 21, 4 | 38, 2 |
+
+A limit from 10 good pictures lets many defects pass on all three. Capsules lie
+anywhere in their picture; none of the methods is usable there as it is.
 
 **Is it the defect?** In pcb1 nearly all defective boards lie upside down
 ([what gives the label away](../dataset-validation/README.md#what-gives-the-label-away-b)),
