@@ -937,12 +937,18 @@ Milestone numbers are product milestones; the increments inside one
 | 7 | (now specified above) Calibration and precision metrology |
 | 8 | Dataset management (import, acquisition, metadata, immutable versions, partitions, quality checks, formats), annotation (labels, boxes, rotated boxes, polygons, masks, keypoints, poses, measurement ground truth, OCR text, anomaly and ignore regions, extension types; review and approval; workflow-driven labelling, propagation) on M4 geometry and overlays, scientific validation and reports |
 | 8.5 | Model training in separate workers (open-source frameworks, Anomalib: PatchCore, PaDiM, EfficientAD, FastFlow …), anomaly detection, transfer learning, experiment tracking, evaluation, export, quantisation, approval, controlled retraining, drift detection, AI-assisted labelling, active learning |
-| 9 | Advanced benchmarking, robustness and parameter optimisation; the foundations of the engineering environment without a screen: index of a project, experiments with temporary overrides, execution of a part again, previews, recorded runs, one contract for background work (added 2026-12-13). Full specification to be written before it begins |
-| 9.25 | Professional UI/UX, and the integrated engineering experience ([supplement](specifications/m9.25-integrated-engineering-experience.md), 120 criteria, all open): Project Explorer, comparison by meaning and Git, debugging workspace, scratchpads, dragging between workspaces, live previews, Task Center, Learning Center. The UI/UX specification itself is not in the repository yet |
+| 9 | Advanced benchmarking, robustness and parameter optimisation; the foundations of the engineering environment without a screen: index of a project, experiments with temporary overrides, execution of a part again, previews, recorded runs, one contract for background work; measured performance of the interface (added 2026-12-13). Full specification to be written before it begins |
+| 9.25 | UI/UX redesign, motion design and professional product experience ([specification](specifications/m9.25-ui-ux-product-experience.md), 150 criteria), and the integrated engineering experience ([supplement](specifications/m9.25-integrated-engineering-experience.md), 120 criteria): audit, design and motion system, workbench with documents beside each other, commands, graph, viewer, annotation; Project Explorer, comparison by meaning and Git, debugging, scratchpads, dragging, live previews, Task Center, Learning Center. All criteria open. Rules that hold already: [ux/README.md](ux/README.md) |
 | 9.5 | Embedded multimodal AI engineering assistant (provider-neutral, proposals as undoable batches, same tools as external agents) |
 | 10 | Optimised standalone runtime and model packaging; edge AI deployment (inference and inspection on embedded and edge devices, offline) |
 | 11 | Dynamic extension loading and isolation (C ABI, WebAssembly, external processes, Python); reusable visual function libraries (node groups, typed functions, templates, versioned components with dependencies, private libraries, import/export, packaging as extensions, per-function tests and benchmarks, agent discovery) |
-| 12+ | Industrial cameras, communication (PLC, fieldbus, robots), recipes, HMI, production deployment, advanced acceleration |
+| 12 | Industrial cameras and acquisition; at the latest here the physical validation deferred from M7 |
+| 13 | PLC, robots and industrial communication |
+| 14 | Recipes and production configuration |
+| 15 | Operator HMI designer |
+| 16 | Deployment, monitoring and traceability |
+| 17 | Advanced GPU and hardware acceleration |
+| 18 | 3D vision and point-cloud processing |
 
 ## Rejected approaches
 

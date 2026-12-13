@@ -163,6 +163,17 @@ capabilities serve that, and they are parts of one product:
 They share identities, commands, services and ways of interaction. Each
 exists without a screen first.
 
+### How it should feel
+
+Modern, neutral, calm and precise: the picture, the graph and the numbers come
+first, and what surrounds them is quiet. The depth of a professional platform,
+with one thing to do at a time in view. *Alive without being noisy, intelligent
+without being unpredictable, powerful without being overwhelming.* Twenty
+principles and the rules every new piece of interface follows are in
+[ux/README.md](ux/README.md); the redesign is M9.25
+([specifications/m9.25-ui-ux-product-experience.md](specifications/m9.25-ui-ux-product-experience.md)).
+Whether it is pleasant is judged by people, not by tests.
+
 The principle behind all of it: *make simple tasks effortless, make complex
 tasks accessible, and make every interaction feel responsive, intentional and
 coherent.*

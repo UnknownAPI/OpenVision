@@ -211,16 +211,34 @@ tests; M9.25 gives them their place in the workbench:
   asked for and confirmed, results, limits for how much runs at once;
 - measured costs of all of it.
 
-M9 has no full specification yet; it gets one before its first increment and
-takes these in.
+Performance of the interface (added 2026-12-13,
+[m9.25-ui-ux-product-experience.md](m9.25-ui-ux-product-experience.md), sections 4 and 83 to 88). Measured
+on described hardware and workloads, as p50, p95 and the worst stall and not as
+an average, and improved where it is bad, before the redesign builds on it:
+
+- drawing of the graph (hundreds of nodes, a thousand where practical), of the
+  viewer and of long lists; time from pointer to picture; dropped frames and
+  long tasks;
+- what a local movement causes to be computed again, and what crosses between
+  backend and interface for it; large images and masks (4096 × 3000) without
+  sending them whole for every movement;
+- whether the interface stays usable while inference, an evaluation or a
+  training runs; cancellation; memory after hours.
+
+The owner calls M9 *Performance and Execution Optimization*; the older title
+above stays until its specification is written, which covers both. M9 has no full
+specification yet; it gets one before its first increment and takes all of this
+in.
 
 ## 9.25 — professional UI/UX and the integrated engineering experience
 
-The redesigned workbench. Two documents belong to it:
+The redesigned workbench, between M9 and M9.5. Two documents belong to it:
 
-- the **UI/UX specification** (design system, interaction, motion, its own
-  acceptance criteria). The owner refers to it as existing; **it is not in
-  this repository** and has to be added before M9.25 begins;
+- [m9.25-ui-ux-product-experience.md](m9.25-ui-ux-product-experience.md): audit,
+  design alternatives, design and motion system, workbench, commands, graph,
+  viewer, annotation, inspectors, studios, accessibility, tests with people.
+  150 criteria. What holds for every change until then:
+  [../ux/README.md](../ux/README.md);
 - the supplement
   [m9.25-integrated-engineering-experience.md](m9.25-integrated-engineering-experience.md): projects,
   comparison of versions and Git, debugging, scratchpads, dragging between

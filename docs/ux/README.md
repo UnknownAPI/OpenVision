@@ -1,0 +1,75 @@
+# User experience: what holds for every new piece of interface
+
+Permanent since 2026-12-13
+([specification](../specifications/m9.25-ui-ux-product-experience.md)). The redesign is the work of M9.25 and
+has not begun. This page is what a change to `apps/desktop` follows until then
+and afterwards.
+
+| Document | Content |
+| --- | --- |
+| This page | Principles, rules, questions of a review |
+| [design-system.md](design-system.md) | Tokens there are and tokens planned, motion included |
+| [known-problems.md](known-problems.md) | What is wrong today, with the place in the code |
+| [interactions.json](interactions.json) | The interaction catalogue: format and first entries |
+
+## Principles
+
+1. Content first: the picture, the graph and the numbers; the interface around
+   them is quiet.
+2. Simple tasks feel simple.
+3. Advanced functions are within reach and do not dominate.
+4. The interface adapts to the task at hand.
+5. Progressive disclosure: one configuration that unfolds, never a *basic* and
+   an *advanced* mode that mean different things.
+6. Spatial and visual continuity.
+7. Immediate feedback.
+8. Predictable: controls do not move by themselves.
+9. Mistakes can be taken back.
+10. The context of the person is kept: place, zoom, selection, filter.
+11. No decision that is not needed.
+12. Little pointer travel and little repetition.
+13. Direct manipulation where it fits.
+14. A way by keyboard for everything that matters.
+15. The state shown is the real one: not "saved" before it is, not "completed"
+    before it is, not "approved" before a person did.
+16. The application stays usable during long work.
+17. Professional functions can be found.
+18. Made for long days: density, contrast, calm.
+19. Accessible: focus, names, contrast, reduced motion, never colour alone.
+20. Extensible, and correct before pretty.
+
+Minimal means ordered, not less: no capability is removed because it is hard to
+place, and no warning, error or invalid measurement is hidden for looks.
+
+## Rules until the redesign
+
+A change to the interface made before M9.25 keeps the existing stack and look,
+and:
+
+- **adds no permanent panel and no permanent toolbar button.** A new function
+  goes where its object is selected, or into a section that is closed at first;
+- shows the essential parameters first; what rarely changes is folded away;
+- keeps meaning out of the component: the operation is in a service, the
+  component asks for it. Where a thing is while it is dragged is the component's
+  own; what results is **one** command and one undo step;
+- names its action once, in a method of a model class, so that a command
+  palette, a menu and a key can reach the same one later;
+- guards against late answers: an answer names what it belongs to and is dropped
+  when that is no longer shown;
+- never covers the window while something else could still be used, and can be
+  cancelled when it takes longer than a moment;
+- puts an error where it arose, with what to do about it;
+- uses the tokens of `app.css`, no colour of its own.
+
+## Questions of a review
+
+For every significant new piece of interface, answered in the pull request:
+what is the person trying to do, and how many steps does it take? What is
+visible that this task does not need? Does it behave like the same thing
+elsewhere? What happens while it waits, when it fails, when it is cancelled?
+What is lost when the person goes away and comes back? How is it done without a
+mouse, without colour, without motion? Can an extension take part? Who looked at
+it, and at what: a test, a screenshot or the running application?
+
+Automated tests show that it works. Whether it is pleasant is for a person to
+say, and nothing here may claim that one did when none did.

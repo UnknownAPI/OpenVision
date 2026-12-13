@@ -19,5 +19,6 @@ fixed in the same change.
 | 7 — calibration and precision metrology | [m7-calibration-precision-metrology.md](m7-calibration-precision-metrology.md) | done, merged (PR #8, `af8accd`) |
 | 8 — datasets, annotation and scientific validation | [m8-dataset-annotation-validation.md](m8-dataset-annotation-validation.md) | done, merged (PR #9, `4ac5953`) |
 | 8.5 — model training, fine-tuning and active learning | [m8.5-model-training-active-learning.md](m8.5-model-training-active-learning.md) | in progress |
-| 9.25 — integrated engineering experience (supplement) | [m9.25-integrated-engineering-experience.md](m9.25-integrated-engineering-experience.md) | planned; the UI/UX specification it supplements is not in the repository |
+| 9.25 — integrated engineering experience (supplement) | [m9.25-integrated-engineering-experience.md](m9.25-integrated-engineering-experience.md) | planned |
+| 9.25 — UI/UX redesign, motion and product experience | [m9.25-ui-ux-product-experience.md](m9.25-ui-ux-product-experience.md) | planned; permanent rules in [../ux/README.md](../ux/README.md) |
 | 6 and later (revised 2026-12-13) | [later-milestones.md](later-milestones.md) | planned |

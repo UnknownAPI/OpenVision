@@ -243,6 +243,11 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   onnx --test training` (about a quarter of an hour; also in CI).
   `architectures.json` is generated (`OV_UPDATE_GENERATED=1` with the worker's
   tests). Real trainings: `examples/model-training`, results in `results/`.
+- Interface (docs/ux/README.md): until the redesign of M9.25 a change adds no
+  permanent panel and no permanent toolbar button, shows essentials first and
+  folds the rest away, keeps meaning out of components, makes one gesture one
+  command and one undo step, and never shows a late answer for something else.
+  Answer the review questions there in the pull request.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow
