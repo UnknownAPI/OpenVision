@@ -228,12 +228,19 @@ fn pictures_leave_only_when_a_person_allows_it() {
     };
     let small = unwatched(|w| Candidate::variant(&d, d.registry(), &request, &me(), w)).unwrap();
     assert_eq!(small.model.stage, Stage::Compatible);
-    // Jobs leave nothing behind but the files they brought.
-    let left: Vec<String> = std::fs::read_dir(root.0.join("server"))
-        .unwrap()
-        .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .collect();
-    assert_eq!(left, ["files"]);
+    // Jobs leave nothing behind but the files they brought. The other end
+    // clears up after its last word, so this end may look a moment too early.
+    let left = || -> Vec<String> {
+        std::fs::read_dir(root.0.join("server"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect()
+    };
+    let begun = std::time::Instant::now();
+    while left() != ["files"] && begun.elapsed().as_secs() < 10 {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(left(), ["files"]);
 
     // What was allowed can be taken back.
     forbid(&d, &given.backend, &given.data).unwrap();

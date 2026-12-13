@@ -225,3 +225,42 @@ pointing the same way happen by chance in one of 16 cases, three strategies were
 compared, and it is one product with one network. With 48 labels random was
 better than it once. **The reviewer was simulated**: VisA's label was given for
 every chosen picture. Nothing here says how much time a person saves.
+
+## How long it takes
+
+`benchmark.mjs`, 2026-12-13, on the processor of a notebook (Intel Core Ultra 7
+356H, 3 threads for the training, 31 GB; no graphics card that could train),
+nothing else of ours running. Short trainings, measured once; inspections are
+the median of 30 after 5. Seconds unless said otherwise.
+
+| | Classifier | Segmenter | Detector | PatchCore |
+| --- | --- | --- | --- | --- |
+| Picture | 320 × 256 | 512 × 384 | 512 × 384 | 384 × 288 |
+| Pictures to learn from | 280 | 80 | 160 | 100 |
+| Start and preparation | 7.2 | 12.8 | 6.0 | 4.8 |
+| One epoch | 7.1 | 15.3 | 19.6 | none: prepared once |
+| One step of 8 pictures | 0.20 | 1.53 | 0.98 | |
+| Writing a checkpoint | 0.04 | 0.04 | 0.03 | 0.03 |
+| Whole short training | 36.7 (3 epochs) | 48.8 (2) | 46.4 (2) | 20.6 |
+| Export and proof | 6.5 | 4.7 | 4.8 | 6.5 |
+| Model; FP16; INT8 (MB) | 1.22; 0.61; 0.34 | 1.36; 0.69; 0.40 | 1.49; 0.76; 0.45 | 2.93; refused; refused |
+| Most memory of the worker (MB) | 494 | 922 | 1233 | 1025 |
+| Inspection, warm (ms) | 19.1 | 32.1 | 40.2 | 37.3 |
+| of it the model (ms) | 0.8 | 3.5 | 12.2 | 15.1 |
+
+Finding out what the worker has here takes 1.5 s. The rest of a warm inspection
+is mostly reading the picture from its file and making it fit. The share of a
+very small model scatters: a second measurement gave 4.1 instead of 0.8 ms for
+the classifier.
+
+Whole inspections of one board, from its file to the decision (demonstration H):
+
+| Inspection | Warm (ms) | First one, program included (s) | Most memory (MB) |
+| --- | --- | --- | --- |
+| Classical | 288 | 0.33 | 48 |
+| Model with fixed statistics | 189 | 0.37 | 173 |
+| Hybrid with fixed statistics | 453 | 0.52 | 178 |
+| PatchCore on the board as taken | 46 | 0.22 | 121 |
+| Trained, aligned and hybrid | 375 | 1.67 | 747 |
+
+Training on a graphics card was not measured: there is none here.

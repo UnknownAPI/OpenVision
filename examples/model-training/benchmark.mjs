@@ -129,4 +129,4 @@ if (!only) {
     say(name, JSON.stringify(inspections[name]));
   }
 }
-if (!only) results('benchmark', { inspections, framework: ov('train', 'environment', 'openvision.torch'), environment_s: median(environment), steps: found });
+if (!only) results('benchmark', { inspections, framework: ov('train', 'environment', 'openvision.torch').environment, environment_s: median(environment), steps: found });
