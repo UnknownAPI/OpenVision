@@ -5,11 +5,12 @@
   import Workflow from '@lucide/svelte/icons/workflow';
   import { carry } from '$lib/graph/carry.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
-  import { workflowPlace } from './drops';
+  import { datasetPlace, workflowPlace } from './drops';
 
   let { model }: { model: AppModel } = $props();
   const inside = $derived(model.studio.open || model.data.open);
   const workflow = $derived(workflowPlace(model));
+  const datasets = $derived(datasetPlace(model));
   const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs [&_svg]:size-3.5';
   const look = (on: boolean) => `${button} ${on ? 'bg-field font-semibold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`;
 </script>
@@ -27,7 +28,8 @@
   >
 {/if}
 <button
-  class={look(model.data.open)}
+  class="ov-place {look(model.data.open)}"
+  use:carry.takes={model.data.open ? null : datasets}
   title="Dataset Studio: collect, annotate and divide images, and evaluate workflows and models on them"
   aria-pressed={model.data.open}
   data-testid="open-data"

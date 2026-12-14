@@ -4,6 +4,7 @@
   import Search from '@lucide/svelte/icons/search';
   import StickyNote from '@lucide/svelte/icons/sticky-note';
   import { useSvelteFlow } from '@xyflow/svelte';
+  import { glide } from '$lib/shell/motion';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model, pane }: { model: AppModel; pane: number } = $props();
@@ -24,7 +25,7 @@
     model.focusNode(id);
     // Shown larger than one that is only led to.
     model.sought = null;
-    void flow.fitView({ nodes: [{ id }], duration: 200, maxZoom: 1.2, padding: '17%' });
+    void flow.fitView({ nodes: [{ id }], duration: glide(200), maxZoom: 1.2, padding: '17%' });
   }
 
   /** A note in the middle of the visible part of the canvas. */

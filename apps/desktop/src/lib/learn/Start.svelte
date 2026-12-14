@@ -3,6 +3,7 @@
   // good when it is put away; everything it leads to has another way.
   import X from '@lucide/svelte/icons/x';
   import { carry } from '$lib/graph/carry.svelte';
+  import { withKeys } from '$lib/shell/commands';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -10,7 +11,7 @@
   const shown = $derived(model.blank && learn.start && carry.phase !== 'held');
   const ways: [string, string, () => unknown][] = $derived([
     ['Open a folder', 'Work on the files of a project', () => model.bench.project.choose().then(() => model.shell.show('project'))],
-    ['Open a workflow', 'Ctrl O', () => model.bench.open()],
+    ['Open a workflow', withKeys(model.shell, 'file.open', 'From a file'), () => model.bench.open()],
     ['Make your first inspection', 'A tutorial of ten minutes', () => learn.open('openvision.tutorial.first')],
     ['Look at examples', 'Copies that run as they are', () => ((learn.page = null), (learn.kind = 'example'), learn.show(), learn.search())],
   ]);

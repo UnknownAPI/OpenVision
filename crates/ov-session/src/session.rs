@@ -3530,6 +3530,36 @@ impl Session {
         Ok(query)
     }
 
+    /// The values that are exactly a shape drawn on an image, one for each
+    /// type that has one, in the frame of the image: what a measured shape can
+    /// be used as. A type has one when a value it creates from the points of
+    /// the shape is drawn as that shape and nothing else, so nothing is
+    /// approximated and no scale is made up. Changes nothing.
+    pub fn shape_values(
+        &self,
+        handle: ImageHandle,
+        shape: &crate::spatial::MeasureShape,
+    ) -> Result<Vec<crate::spatial::ShapeValue>, SessionError> {
+        let frame = self.image_info(handle)?.frame;
+        let given = shape.given();
+        let values = self.registry.types().filter_map(|ty| {
+            given.iter().find_map(|points| {
+                let value = self.registry.create_value(&ty.id, &frame, points).ok()?;
+                let overlays = self.registry.overlays_of(&value).ok()?;
+                let [overlay] = overlays.as_slice() else {
+                    return None;
+                };
+                let is_it = overlay.frame == frame && shape.is_drawn_by(overlay);
+                let value = is_it.then(|| self.registry.literal_from_value(&value))??;
+                Some(crate::spatial::ShapeValue {
+                    ty: ty.id.clone(),
+                    value,
+                })
+            })
+        });
+        Ok(values.collect())
+    }
+
     /// Measures a shape drawn on an image, in pixels and where possible in
     /// a physical unit: by the image's own scale ([`crate::spatial::measure`])
     /// or `through` a mapping of the last run

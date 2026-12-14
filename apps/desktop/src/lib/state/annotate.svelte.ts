@@ -10,6 +10,8 @@ import type { DrawnAnnotation } from '$lib/bindings/data/DrawnAnnotation';
 import type { MaskOperation } from '$lib/bindings/data/MaskOperation';
 import type { OutputRule } from '$lib/bindings/data/OutputRule';
 import type { Query } from '$lib/bindings/data/Query';
+import type { DataEdit } from '$lib/bindings/data/DataEdit';
+import type { Geometry } from '$lib/bindings/data/Geometry';
 import type { ReviewState } from '$lib/bindings/data/ReviewState';
 import type { Sample } from '$lib/bindings/data/Sample';
 import type { Suggestion } from '$lib/bindings/data/Suggestion';
@@ -301,6 +303,15 @@ export class AnnotateModel {
   async draw(type: TypeId, points: Point[]): Promise<void> {
     if (this.id === null || this.cls === null) return;
     await this.#data.edit({ edit: 'draw', sample: this.id, class: this.cls, type, points, ...this.#image() });
+  }
+
+  /** A shape from another picture, to be confirmed or corrected here. */
+  async propose(geometry: Geometry, from: string): Promise<boolean> {
+    if (this.id === null || this.cls === null) return false;
+    const annotation = { class: this.cls, geometry, source: 'propagation' as const, provenance: { configuration: { from } }, ...this.#image() };
+    const applied = await this.#data.edit({ edit: 'annotate', sample: this.id, annotations: [annotation] } as Loose<DataEdit>);
+    if (applied?.annotations) this.select(applied.annotations);
+    return applied !== null;
   }
 
   /** A stroke of the brush or eraser: on the selected area, or a new one. */

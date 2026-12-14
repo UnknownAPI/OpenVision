@@ -135,7 +135,7 @@
   .field {
     display: block;
     width: calc(100% - 16px);
-    height: 28px;
+    height: calc(var(--spacing) * 7);
     margin: 2px 8px 6px;
     padding: 0 8px;
     border-radius: var(--radius-md);
@@ -147,7 +147,7 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    height: 28px;
+    height: calc(var(--spacing) * 7);
     padding: 0 8px;
     border-radius: var(--radius-md);
     text-align: left;

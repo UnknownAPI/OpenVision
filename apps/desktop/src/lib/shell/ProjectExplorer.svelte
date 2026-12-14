@@ -257,7 +257,7 @@
     align-items: center;
     gap: 7px;
     width: 100%;
-    height: 27px;
+    height: calc(var(--spacing) * 6.75);
     padding-right: 28px;
     border-radius: var(--radius-md);
     text-align: left;

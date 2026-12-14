@@ -9,10 +9,11 @@ import type { Position } from '$lib/bindings/Position';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { FilePort } from '$lib/properties/files';
 import type { Pictured } from '$lib/shell/sample';
+import type { Form } from './forms.svelte';
 import type { Given } from './results';
 
 export interface Item {
-  kind: 'node' | 'subgraph' | 'operation' | 'file' | 'sample' | 'value';
+  kind: 'node' | 'subgraph' | 'operation' | 'file' | 'sample' | 'value' | 'form';
   /** Of a file: its path. */
   id: string;
   name: string;
@@ -24,10 +25,12 @@ export interface Item {
   picture?: Pictured;
   /** What a node gave. */
   value?: Given;
+  /** A shape that was measured or annotated. */
+  form?: Form;
 }
 
 /** It can stand in a graph. */
-export const becomesNode = (item: Item) => item.kind !== 'sample' && item.kind !== 'value';
+export const becomesNode = (item: Item) => item.kind !== 'sample' && item.kind !== 'value' && item.kind !== 'form';
 
 export function addCommand(item: Item, id: string | null = null, position: Position | null = null, within: SubgraphId | null = null): EditCommand {
   if (item.kind === 'node') return { op: 'add_node', node_type: item.id, id, position };

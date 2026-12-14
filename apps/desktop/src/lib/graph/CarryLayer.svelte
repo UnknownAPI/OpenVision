@@ -4,6 +4,7 @@
   // gesture (`carry.svelte.ts`) and never from here.
   import File from '@lucide/svelte/icons/file';
   import FileImage from '@lucide/svelte/icons/file-image';
+  import Shapes from '@lucide/svelte/icons/shapes';
   import Share2 from '@lucide/svelte/icons/share-2';
   import type { AppModel } from '$lib/state/app.svelte';
   import { carry } from './carry.svelte';
@@ -29,11 +30,11 @@
   const node = $derived(carry.item !== null && becomesNode(carry.item));
   /** A file is a file until it is over a graph; there it is the node that reads it. */
   const plain = $derived(!node || (carry.item?.reader !== undefined && !carry.over && carry.phase === 'held'));
-  const Sign = $derived(carry.item?.kind === 'value' ? Share2 : carry.item?.picture ? FileImage : File);
+  const Sign = $derived(carry.item?.kind === 'value' ? Share2 : carry.item?.kind === 'form' ? Shapes : carry.item?.picture ? FileImage : File);
 </script>
 
 {#if view}
-  <div class="held" class:away={carry.phase === 'held' && ((carry.been && !carry.over && !carry.place) || carry.refused !== null)} bind:this={carry.element} data-testid="carried" data-phase={carry.phase} data-proposal={carry.proposal?.kind ?? ''}>
+  <div class="held" data-exact class:away={carry.phase === 'held' && ((carry.been && !carry.over && !carry.place) || carry.refused !== null)} bind:this={carry.element} data-testid="carried" data-phase={carry.phase} data-proposal={carry.proposal?.kind ?? ''}>
     {#if carry.item && (carry.item.reader || !node)}
       <div class="file" class:gone={!plain} style:left="{carry.grip}px" style:scale={1 / carry.zoom} data-testid="carried-file"><Sign size={13} class="shrink-0" /><span class="truncate">{carry.item.name}</span></div>
     {/if}

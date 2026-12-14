@@ -2,6 +2,7 @@
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import { Button } from '$lib/components/ui/button';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { withKeys } from './commands';
   import FileMenu from './FileMenu.svelte';
   import ViewRow from './ViewRow.svelte';
   import { sideViews } from './views';
@@ -14,7 +15,7 @@
 <aside class="ov-sheet relative z-10 flex h-full min-h-0 flex-col" aria-label="Panel">
   <header class="flex shrink-0 items-center gap-1 py-2 pr-2 pl-2.5">
     <FileMenu {model} />
-    <Button variant="ghost" size="icon-sm" title="Put the panel away (Ctrl+B)" aria-label="Put the panel away" onclick={() => model.shell.hideSide()}><PanelLeft /></Button>
+    <Button variant="ghost" size="icon-sm" title={withKeys(model.shell, 'view.side', 'Put the panel away')} aria-label="Put the panel away" onclick={() => model.shell.hideSide()}><PanelLeft /></Button>
   </header>
   <ViewRow shell={model.shell} {views} />
   <!-- All of them stay: what was searched and where a list stood is kept. -->

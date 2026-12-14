@@ -15,6 +15,7 @@ import type { Plot } from '$lib/bindings/Plot';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { ShapeValue } from '$lib/bindings/ShapeValue';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
@@ -276,6 +277,8 @@ export interface Backend {
    * `unit`: by the image's own scale, or `through` a calibrated mapping of
    * the last run (`CalibrationQuery.mappings`). Exploratory.
    */
+  /** The values that are exactly a shape drawn on the image, one for each type that has one. */
+  shapeValues(image: ImageHandle, shape: MeasureShape): Promise<ShapeValue[]>;
   measureImage(handle: ImageHandle, shape: MeasureShape, unit: string | null, through?: OutputRef | null): Promise<Measurement>;
   /** Keeps an image of the last run across runs, under a new handle (bounded; released with the document). */
   pinImage(handle: ImageHandle, label: string): Promise<PinnedImage>;

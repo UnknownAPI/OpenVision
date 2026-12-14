@@ -20,6 +20,7 @@ import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
+import type { ShapeValue } from '$lib/bindings/ShapeValue';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
 import { compose, inverse, meanScale } from '$lib/viewer/affine';
@@ -675,6 +676,13 @@ export class FakeBackend implements Backend {
         mappings: this.fakeMappings,
       };
     });
+  /** What `shapeValues` answers: a rectangle is one, nothing else is anything. */
+  shapeValues = (handle: number, shape: MeasureShape) =>
+    this.#answer('shapeValues', [handle, shape], (): ShapeValue[] =>
+      shape.shape === 'rectangle'
+        ? [{ type: 'std.rectangle', value: { center: { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2, frame: this.#info(handle).frame }, width: shape.width, height: shape.height } }]
+        : [],
+    );
   /** Pixel values like the backend; physical ones for a translation mapping only (the fake's images). */
   measureImage = (handle: number, shape: MeasureShape, unit: string | null, through: OutputRef | null = null) =>
     this.#answer('measureImage', through ? [handle, shape, unit, through] : [handle, shape, unit], (): Measurement => {

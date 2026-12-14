@@ -4,6 +4,8 @@
 import { commands, type Command } from '$lib/extensibility/registry';
 import { carry } from '$lib/graph/carry.svelte';
 import { GIVEN } from './arrangements.svelte';
+import { keysOf, shown } from './keys.svelte';
+import type { ShellModel } from './shell.svelte';
 import type { Workbench } from './workbench.svelte';
 import { sideViews } from './views';
 
@@ -54,7 +56,9 @@ const builtin: Command[] = [
   { id: 'view.sizes', name: 'Usual sizes of the panels', group: 'View', also: 'reset layout', run: (b) => b.shell.usualSizes() },
   { id: 'view.arrangements', name: 'Arrangements of the window…', group: 'View', also: 'layout named save restore workspace panels', run: (b) => (b.shell.arranging = true) },
   { id: 'view.arrangement-before', name: 'The window as it was before', group: 'View', also: 'layout restore arrangement', ready: (b) => b.shell.arrangements.before !== null, run: (b) => b.shell.arrangements.back() },
+  { id: 'view.keys', name: 'Keys…', group: 'View', also: 'shortcuts keyboard customize hotkeys', anywhere: true, run: (b) => (b.shell.keyList = true) },
   { id: 'view.theme', name: 'Light or dark', group: 'View', also: 'theme appearance', anywhere: true, run: (b) => b.setTheme(b.theme === 'dark' ? 'light' : 'dark') },
+  { id: 'view.density', name: 'More room around things', group: 'View', also: 'density comfortable compact spacing touch', anywhere: true, on: (b) => b.shell.density === 'comfortable', run: (b) => (b.shell.density = b.shell.density === 'compact' ? 'comfortable' : 'compact') },
   { id: 'view.theme-system', name: 'Light or dark as the system', group: 'View', also: 'theme appearance', anywhere: true, ready: (b) => b.shell.appearance !== 'system', run: (b) => b.setTheme('system') },
 
   { id: 'go.next', name: 'Next workflow', group: 'Go', keys: ['Ctrl+Tab', 'Ctrl+PageDown'], typing: true, ready: (b) => b.documents.length > 1, run: (b) => b.turn(1) },
@@ -100,21 +104,21 @@ export function command(id: string): Command {
   return found;
 }
 
-/** The key as a command names it: `Ctrl+Shift+S`. */
-export function keysOf(event: KeyboardEvent): string {
-  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
-  return [event.ctrlKey || event.metaKey ? 'Ctrl+' : '', event.altKey ? 'Alt+' : '', event.shiftKey ? 'Shift+' : '', key].join('');
-}
-
 const isTextField = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
 
 /** The command a key means here, if one does. Inside a text field undo, copy and paste are the field's. */
 export function heard(bench: Workbench, event: KeyboardEvent): Command | null {
   const keys = keysOf(event);
-  const found = allCommands().find((command) => command.keys?.includes(keys));
+  const found = allCommands(bench).find((command) => bench.shell.keys.of(command).includes(keys));
   if (!found || (!found.typing && isTextField(event.target))) return null;
   return can(bench, found) ? found : null;
 }
 
 /** As it stands in a menu: `Ctrl ⇧ S`. */
-export const shownKeys = (command: Command): string => (command.keys?.[0] ?? '').replace('Shift', '⇧').replaceAll('+', ' ');
+export const shownKeys = (shell: ShellModel, command: Command): string => shown(shell.keys.of(command)[0] ?? '');
+
+/** What a button does, with the keys that do the same: `Run the workflow (F5)`. */
+export const withKeys = (shell: ShellModel, id: string, says: string): string => {
+  const keys = shell.keys.of(command(id))[0];
+  return keys ? `${says} (${keys})` : says;
+};

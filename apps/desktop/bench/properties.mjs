@@ -128,6 +128,48 @@ await inBrowser(join(here, 'dist'), 9383, async (page, site) => {
   await page.key('Escape', { keyCode: 27 });
   await page.pause(200);
 
+  console.log('what was measured is carried to a property');
+  await page.evaluate(`(window.model.shell.viewer = true, window.model.imageSelection = { node: 'load', port: 'image' }, window.model.select(['box']), window.model.editInImage(null))`);
+  await page.pause(400);
+  await page.click(tid('measure-tool'));
+  await page.evaluate(`(() => { const s = document.querySelector('[aria-label="Measurement shape"]'); s.value = 'rectangle'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const canvas = await page.evaluate(`(() => { const r = document.querySelector('[aria-roledescription="image viewer"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await hand.drag({ x: canvas.x - 30, y: canvas.y - 20 }, { x: canvas.x + 50, y: canvas.y + 30 }, 400);
+  await page.pause(300);
+  const had = await edits();
+  await hand.go(await place('[data-testid^="measurement-"] button'));
+  await hand.press();
+  await hand.go(await place(tid('inspector-input-value'), 0.3), 600);
+  await page.pause(200);
+  await picture('form-over');
+  check((await page.evaluate(`document.querySelector('${tid('carried-says')}')?.textContent ?? ''`)).includes('in the frame “image”'), 'the property says what it becomes, and in which frame');
+  check((await edits()) === had, 'nothing is changed before it is let go of');
+  await hand.release();
+  await page.pause(400);
+  check((await edits()) === had + 1, 'let go of, it is one change');
+  await page.click(tid('measure-tool'));
+
+  console.log('more room around things, and the keys');
+  const nodeWide = () => page.evaluate(`document.querySelector('.ov-node').offsetWidth + ' ' + document.querySelector('.ov-node').offsetHeight`);
+  const still = await nodeWide();
+  await page.evaluate(`(window.model.shell.arrangements.take('Usual'), window.model.shell.density = 'comfortable')`);
+  await page.pause(500);
+  check((await nodeWide()) === still, 'the nodes are as large as their layout says');
+  const over = await page.evaluate(`[...document.querySelectorAll('.ov-sheet, .ov-float')].filter((e) => e.offsetParent !== null && e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY === 'visible').map((e) => e.dataset.testid ?? e.getAttribute('aria-label') ?? e.className)`);
+  check(over.length === 0, `nothing is larger than its sheet (${over.join(', ')})`);
+  await picture('comfortable');
+  await page.evaluate(`(window.model.shell.density = 'compact', window.model.shell.keyList = true)`);
+  await page.pause(300);
+  await page.evaluate(`document.querySelector('[data-command="run.validate"]').scrollIntoView({ block: 'center' })`);
+  await hand.tap(await place('[data-command="run.validate"]'));
+  await page.key('F5', { code: 'F5', keyCode: 116 });
+  await page.pause(150);
+  check((await page.evaluate(`document.querySelector('${tid('keys-answer')}').innerText`)).includes('Run'), 'it says whose keys these are');
+  await picture('keys');
+  await page.key('Escape', { keyCode: 27 });
+  await page.key('Escape', { keyCode: 27 });
+  await page.pause(200);
+
   console.log('a file of the project, put on a property and on the graph');
   await page.evaluate(`(() => {
     const m = window.model, p = m.bench.project;

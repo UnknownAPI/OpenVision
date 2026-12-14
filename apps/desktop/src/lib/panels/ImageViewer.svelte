@@ -487,7 +487,8 @@
   $effect(() => {
     const key = current ? `${current.node}.${current.port}` : '';
     const shown = handle ?? null;
-    untrack(() => measures.show(key, shown));
+    const info = current?.info;
+    untrack(() => measures.show(key, shown, info ? { name: key, frame: info.frame, width: info.width, height: info.height } : null));
   });
   let line = $state<{ from: [number, number]; to: [number, number] } | null>(null);
   let drawingLine = $state(false);
@@ -2163,7 +2164,7 @@
         <OverlayLayers {model} picked={pickedLayers} />
       {/if}
       {#if tool === 'measure' && current}
-        <MeasurePanel tool={measures} />
+        <MeasurePanel {model} tool={measures} />
       {/if}
       {#if current && (histogram || profile || analysisError)}
         <ImageAnalysis {histogram} {profile} frame={current.info.frame} origin={{ x: current.info.origin_x, y: current.info.origin_y }} error={analysisError} />

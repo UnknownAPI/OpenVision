@@ -2,11 +2,13 @@
 // is open. Never part of a document and never in its layout file.
 import { between, flag, list, Memory, oneOf, orNull, read, small, soon, sound, text, write } from './kept';
 import { Arrangements } from './arrangements.svelte';
+import { Keys } from './keys.svelte';
 import { INSPECTOR, LOWER, SIDE, VIEWER, type Wishes } from './layout';
 
 const KEY = 'openvision.window';
 const VERSION = 1;
 export type Theme = 'dark' | 'light';
+export type Density = 'compact' | 'comfortable';
 
 interface Window {
   side: string | null;
@@ -21,6 +23,7 @@ interface Window {
   splitShare: number;
   lowerHeight: number;
   appearance: Theme | 'system';
+  density: Density;
   memory: Record<string, string | number | boolean>;
 }
 const id = text(80);
@@ -37,6 +40,7 @@ const checks = {
   splitShare: between(0.1, 0.9),
   lowerHeight: between(LOWER.min, 4000),
   appearance: oneOf('dark', 'light', 'system'),
+  density: oneOf('compact', 'comfortable'),
   memory: small,
 };
 export const USUAL: Window = {
@@ -52,6 +56,7 @@ export const USUAL: Window = {
   splitShare: 0.5,
   lowerHeight: LOWER.usual,
   appearance: 'system',
+  density: 'compact',
   memory: {},
 };
 
@@ -82,12 +87,17 @@ export class ShellModel {
   splitShare = $state(0.5);
   lowerHeight = $state(LOWER.usual);
   appearance = $state<Theme | 'system'>('system');
+  /** How much room there is around things. */
+  density = $state<Density>('compact');
   #latest = $state<Wishes['latest']>('inspector');
   /** The list of everything that can be done or opened (`CommandPalette`). */
   palette = $state(false);
   /** Arrangements of the window by name, and whether their list is open. */
   readonly arrangements: Arrangements = new Arrangements(this);
   arranging = $state(false);
+  /** The keys of the commands, and whether their list is open. */
+  readonly keys = new Keys();
+  keyList = $state(false);
   /** What parts of the window remember that belong to no document. */
   readonly memory: Memory;
 
@@ -105,6 +115,7 @@ export class ShellModel {
     this.splitShare = was.splitShare;
     this.lowerHeight = was.lowerHeight;
     this.appearance = was.appearance;
+    this.density = was.density;
     this.memory = new Memory(was.memory, () => soon(KEY, () => this.#write()));
     let before = JSON.stringify(this.#now());
     $effect.root(() => {
@@ -117,8 +128,8 @@ export class ShellModel {
   }
 
   #now(): Omit<Window, 'memory'> {
-    const { side, lastSide, kept, inspector, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, appearance } = this;
-    return { side, lastSide, kept, inspector, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, appearance };
+    const { side, lastSide, kept, inspector, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, appearance, density } = this;
+    return { side, lastSide, kept, inspector, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, appearance, density };
   }
   #write(): void {
     write(KEY, VERSION, { ...this.#now(), memory: this.memory.all() });

@@ -13,12 +13,13 @@
   import Tasks from '$lib/panels/Tasks.svelte';
   import ArrangementList from '$lib/shell/ArrangementList.svelte';
   import CommandPalette from '$lib/shell/CommandPalette.svelte';
+  import KeyList from '$lib/shell/KeyList.svelte';
   import DocumentTabs from '$lib/shell/DocumentTabs.svelte';
   import Grip from '$lib/shell/Grip.svelte';
   import Places from '$lib/shell/Places.svelte';
   import RunBar from '$lib/shell/RunBar.svelte';
   import Sidebar from '$lib/shell/Sidebar.svelte';
-  import { heard } from '$lib/shell/commands';
+  import { heard, withKeys } from '$lib/shell/commands';
   import { arrange, GAP, INSPECTOR, LOWER, SIDE, VIEWER, type Box } from '$lib/shell/layout';
   import { sheet } from '$lib/shell/motion';
   import { Button } from '$lib/components/ui/button';
@@ -39,6 +40,7 @@
 
   $effect(() => {
     document.documentElement.classList.toggle('dark', bench.theme === 'dark');
+    document.documentElement.dataset.density = shell.density;
   });
 
   function keydown(event: KeyboardEvent) {
@@ -168,7 +170,7 @@
         <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>
           <header class="flex shrink-0 items-center gap-1 p-2.5 pb-1">
             <RunBar {model} />
-            <Button class="ml-auto shrink-0" variant="ghost" size="icon-sm" title="Put the properties away (Ctrl+Shift+B)" aria-label="Put the properties away" onclick={() => (shell.inspector = false)}><PanelRight /></Button>
+            <Button class="ml-auto shrink-0" variant="ghost" size="icon-sm" title={withKeys(shell, 'view.inspector', 'Put the properties away')} aria-label="Put the properties away" onclick={() => (shell.inspector = false)}><PanelRight /></Button>
           </header>
           <div class="min-h-0 flex-1"><Inspector {model} /></div>
         </aside>
@@ -191,6 +193,7 @@
     <div class="pointer-events-none absolute z-10 flex justify-center" style={place(at.tools)}><Toolbar {model} side={at.shown.side} inspector={at.shown.inspector} /></div>
   {/if}
   {#if shell.palette}<CommandPalette {bench} />{/if}
+  {#if shell.keyList}<KeyList {bench} />{/if}
   {#if shell.arranging}<ArrangementList {shell} />{/if}
   <CarryLayer {model} />
 </div>

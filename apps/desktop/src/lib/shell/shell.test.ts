@@ -111,3 +111,12 @@ describe('arrangements of the window', () => {
     expect(allCommands(model.bench).map((c) => c.name)).toContain('Arrangement: Quiet');
   });
 });
+
+it('how much room there is around things is kept for the next window', () => {
+  const shell = new ShellModel();
+  expect(shell.density).toBe('compact');
+  shell.density = 'comfortable';
+  flushSync();
+  settle();
+  expect(new ShellModel().density).toBe('comfortable');
+});

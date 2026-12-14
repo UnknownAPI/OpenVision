@@ -16,6 +16,7 @@
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { Button } from '$lib/components/ui/button';
   import { formatDuration } from '$lib/format';
+  import { withKeys } from '$lib/shell/commands';
   import RunBar from '$lib/shell/RunBar.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
   import Tasks from './Tasks.svelte';
@@ -42,8 +43,8 @@
   {#if !side}
     <Button variant="ghost" size="icon-sm" title="Show the panel" aria-label="Show the panel" onclick={() => shell.callSide()} data-testid="show-panel"><PanelLeft /></Button>
   {/if}
-  <Button variant="ghost" size="icon-sm" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!doc?.can_undo} onclick={() => model.undo()}><Undo2 /></Button>
-  <Button variant="ghost" size="icon-sm" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!doc?.can_redo} onclick={() => model.redo()}><Redo2 /></Button>
+  <Button variant="ghost" size="icon-sm" title={withKeys(model.shell, 'edit.undo', 'Undo')} aria-label="Undo" disabled={!doc?.can_undo} onclick={() => model.undo()}><Undo2 /></Button>
+  <Button variant="ghost" size="icon-sm" title={withKeys(model.shell, 'edit.redo', 'Redo')} aria-label="Redo" disabled={!doc?.can_redo} onclick={() => model.redo()}><Redo2 /></Button>
   <button
     class="mx-1 flex h-[30px] min-w-0 items-center gap-1.5 rounded-[10px] bg-field px-3 text-xs hover:bg-accent"
     title={shell.lower ? 'Put problems, results and timings away' : 'Problems, results, timings, debugging, dataset and resources'}

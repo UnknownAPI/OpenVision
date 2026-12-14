@@ -12,7 +12,7 @@ import type { useSvelteFlow } from '@xyflow/svelte';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import { toBackendError } from '$lib/backend/api';
-import { still } from '$lib/shell/motion';
+import { glide, still } from '$lib/shell/motion';
 import type { AppModel } from '$lib/state/app.svelte';
 import { connection, hold } from './connection.svelte';
 import { addCommand, becomesNode, type Item } from './item';
@@ -508,7 +508,7 @@ class Carry {
     const corner = flow.flowToScreenPosition(at);
     const end = flow.flowToScreenPosition({ x: at.x + size.w, y: at.y + size.h });
     if (corner.x < box.left || corner.y < box.top || end.x > box.right || end.y > box.bottom) {
-      void flow.setCenter(at.x + size.w / 2, at.y + size.h / 2, { zoom: flow.getZoom(), duration: still() ? 0 : 160 });
+      void flow.setCenter(at.x + size.w / 2, at.y + size.h / 2, { zoom: flow.getZoom(), duration: glide(160) });
     }
     return true;
   }

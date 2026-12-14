@@ -18,7 +18,7 @@
   import { Button } from '$lib/components/ui/button';
   import { fileName } from '$lib/format';
   import StatusBar from '$lib/panels/StatusBar.svelte';
-  import { can, command, shownKeys } from '$lib/shell/commands';
+  import { can, command, shownKeys, withKeys } from '$lib/shell/commands';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -82,7 +82,7 @@
   <Button
     variant="ghost"
     size="icon-sm"
-    title={doc?.dirty || doc?.layout_dirty ? 'Save what changed (Ctrl+S)' : 'Save (Ctrl+S)'}
+    title={withKeys(model.shell, 'file.save', doc?.dirty || doc?.layout_dirty ? 'Save what changed' : 'Save')}
     aria-label="Save"
     disabled={!doc || (!doc.dirty && !doc.layout_dirty && doc.path !== null)}
     onclick={() => model.save()}
@@ -94,7 +94,7 @@
     {#each entries as { id, label, icon: Icon, title, name, testid } (id)}
       {@const it = command(id)}
       <button class="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-accent disabled:opacity-45" {title} aria-label={label} disabled={!can(model.bench, it)} data-testid={testid} onclick={() => choose(() => it.run(model.bench))}>
-        <Icon class="size-4 shrink-0 text-muted-foreground" /><span class="min-w-0 flex-1 truncate">{name ?? it.name}</span>{#if it.keys}<span class="ov-key">{shownKeys(it)}</span>{/if}
+        <Icon class="size-4 shrink-0 text-muted-foreground" /><span class="min-w-0 flex-1 truncate">{name ?? it.name}</span>{#if shownKeys(model.shell, it)}<span class="ov-key">{shownKeys(model.shell, it)}</span>{/if}
       </button>
     {/each}
     <StatusBar {model} />

@@ -7,6 +7,7 @@ import type { InterfaceId } from '$lib/bindings/InterfaceId';
 import type { Place } from '$lib/graph/carry.svelte';
 import type { Item } from '$lib/graph/item';
 import type { AppModel } from '$lib/state/app.svelte';
+import type { DataModel } from '$lib/state/data.svelte';
 import { valueKey } from '$lib/viewer/overlays';
 import { look } from './sample';
 
@@ -52,13 +53,45 @@ export const inputPlace = (model: AppModel, id: InterfaceId): Place => ({
 
 /** Over the way back to the workflow: it opens under the hand. Let go there: in the workflow the study used. */
 export const workflowPlace = (model: AppModel): Place => ({
-  does: (item) => (item.picture ? `Run with ${item.picture.called}. Stay here a moment to choose the place` : null),
-  take: (item) => look(model.bench, item.picture!, 'run'),
+  does: (item) => (item.picture ? `Run with ${item.picture.called}. Stay here a moment to choose the place` : item.form ? 'Stay here a moment to choose the property' : null),
+  take: (item) => (item.picture ? look(model.bench, item.picture, 'run') : Promise.resolve(false)),
   opens: () => {
     model.studio.leave();
     model.data.leave();
   },
 });
+
+/** Over the way to the datasets: what is annotated there opens under the hand. */
+export const datasetPlace = (model: AppModel): Place => ({
+  does: (item) => (item.form && model.data.draft && model.data.annotate.sample ? 'Stay here a moment to annotate with it' : null),
+  take: () => Promise.resolve(false),
+  opens: () => {
+    model.studio.leave();
+    model.data.tab = 'annotate';
+    void model.data.enter();
+  },
+});
+
+/**
+ * A shape on the sample that is annotated becomes a proposal, which a person
+ * confirms like any other; only from a picture of the same size, where its
+ * positions mean the same.
+ */
+export const samplePlace = (data: DataModel): Pick<Place, 'does' | 'take'> => {
+  const value = ({ form }: Item) => {
+    const { annotate } = data;
+    const { width, height } = annotate.shown?.drawing ?? {};
+    if (!form || annotate.locked || annotate.cls === null || form.size?.width !== width || form.size?.height !== height) return null;
+    return annotate.typesOf(annotate.definition).map((type) => form.as(type.id)).find((v) => v !== null) ?? null;
+  };
+  return {
+    does: (item) => (value(item) ? `Propose ${item.name} as ${data.className(data.annotate.cls!)}, from ${item.form!.from}` : null),
+    take: async (item) => {
+      const found = value(item);
+      return found !== null && (await data.annotate.propose(found, item.form!.from));
+    },
+  };
+};
 
 /** A tab of another workflow. */
 export const tabPlace = (model: AppModel): Place => ({

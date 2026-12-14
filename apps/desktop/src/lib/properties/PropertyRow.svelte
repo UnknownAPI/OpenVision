@@ -28,6 +28,7 @@
   import { extent } from '$lib/state/trying.svelte';
   import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
   import { carry, type At, type Place } from '$lib/graph/carry.svelte';
+  import { aside } from '$lib/graph/forms.svelte';
   import { propertyPlace } from '$lib/graph/results';
   import { reads } from './files';
   import FileChoice from './FileChoice.svelte';
@@ -136,14 +137,20 @@
       return model.trying.letGo(model.scope, view.nodeId, row.id, command.binding.const!);
     });
     return {
-      does: (item, at) => (item.kind === 'value' ? value.does(item, held(at)) : open && names !== null && reads(names, item) ? `${view.title} reads this file` : null),
-      take: (item, at) => (item.kind === 'value' ? value.take(item, held(at)) : model.readFile(view.nodeId, names!, item.id)),
+      does: (item, at) => (item.kind === 'value' || item.kind === 'form' ? value.does(item, held(at)) : open && names !== null && reads(names, item) ? `${view.title} reads this file` : null),
+      take: (item, at) => (item.kind === 'value' || item.kind === 'form' ? value.take(item, held(at)) : model.readFile(view.nodeId, names!, item.id)),
     };
   });
   const welcome = $derived(carry.item !== null && carry.fits(place));
   const here = $derived(welcome && carry.place === place);
   /** Asked for when a person wants to know more. */
   const note = $derived(said && view.known && view.bodies.length === 0 ? (model.bench.learn.node(view.typeId)?.parameters.find((p) => p.port === row.id) ?? null) : null);
+  /** What was set aside fits here: the way without dragging. */
+  const offered = $derived(aside.item && place.does(aside.item, { copy: false, x: 0.5 }));
+  async function useIt() {
+    const { item } = aside;
+    if (item && (await place.take(item, { copy: false, x: 0.5 })) && aside.item === item) aside.item = null;
+  }
   const toImage = () => (inImage ? model.editInImage(null) : model.editInImage(view.nodeId, row.id, row.type));
 </script>
 
@@ -170,6 +177,9 @@
         <button class="changed" aria-label="Back to the default" title="Set to {formatLiteral(stored)}. The default is {formatLiteral(fallback)}: click to go back to it." onclick={() => bind(null)} data-testid="reset-{row.id}"></button>
       {/if}
       <div class="value">
+        {#if offered}
+          <Button class="mb-1 max-w-full" size="xs" title={offered} onclick={useIt} data-testid="use-aside-{row.id}"><span class="truncate">Use {aside.item?.name}</span></Button>
+        {/if}
         {#if asField}
           <div class="flex items-center"><div class="min-w-0 flex-1">
           <ValueField value={now} range={row.range} type={row.type} types={model.types} label={row.name} onchange={change} onlive={live} />

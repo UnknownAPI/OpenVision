@@ -57,6 +57,8 @@ export function literalOf(value: ValueSummary | null): Literal | undefined {
 /** What a property does with a value: reads it from its node, or with Ctrl writes it down as it is now. */
 export function propertyPlace(model: AppModel, node: string, port: { id: string; name: string; type: Type | null }, done: (command: EditCommand) => Promise<boolean>): Pick<Place, 'does' | 'take'> {
   const way = (item: Item, at: At): { says: string; command: EditCommand } | null => {
+    const form = item.form?.as(port.type);
+    if (item.form && form) return { says: `${port.name} becomes ${item.name}, in the frame “${item.form.frame}”`, command: { op: 'set_binding', node, port: port.id, binding: { const: form.value } } };
     const given = item.value;
     if (!given || given.model !== model || given.scope !== model.scope || given.node === node) return null;
     const known = carry.known;

@@ -30,7 +30,7 @@ card, muted, popover; 4.5 is the least for this size, WCAG 2 AA):
 | Text on the main button | 5.9 | 7.7 |
 
 Not there yet: tokens for type and spacing (the sizes are written into the components;
-the smallest is 11 px), density, hover and pressed states of every component.
+the smallest is 11 px), hover and pressed states of every component.
 
 ## Approved, in the prototypes
 
@@ -131,6 +131,17 @@ always there, and up to twenty of one's own. Taking one changes which sheets are
 large, never what is open or chosen; *The window as it was before* takes it back. They are
 found in the list of everything and belong to the person, not to a project.
 
+**Keys** (`shell/keys.svelte.ts`, *Keys…* in the list of everything) are those of the command
+until a person presses others for it. Only what differs is kept. Two commands never have the
+same: whose keys they are is said before they are taken. Escape, Enter, Tab, Delete, the arrows
+and the letters of the picture's tools are not given away. A hint names keys with `withKeys`,
+never as text of its own.
+
+**Density** (*More room around things*): every space and height of a panel is a multiple of
+`--spacing`, which is 4 px, or 4.6 px with more room. Nodes keep their size, because layouts are
+kept in pixels, and so do rows that are placed by their number (`data-exact`). A height is
+written as a multiple, not as pixels.
+
 ## The picture
 
 What belongs to the picture lies on it or beside it, and nothing moves it. One row names
@@ -185,7 +196,8 @@ the definition; there is none for a kind of node.
 
 One gesture for everything that is taken somewhere (`graph/carry.svelte.ts`): press, pull,
 let go. What is in the hand is a reference, never a picture or data: a node, a file, a sample
-(of a dataset, or as a study had it), a result (its node and port).
+(of a dataset, or as a study had it), a result (its node and port), a shape that was measured
+or annotated.
 
 - **A place says what it would do** before the hand lets go: *Debug with plate005 of study
   e0001*, *Show gray.image beside the other*, *Low reads count.count in every run*. One that
@@ -199,11 +211,17 @@ let go. What is in the hand is a reference, never a picture or data: a node, a f
 - **A sample comes as the study had it** (`sample_inputs`): its values and variables, for the
   workflow of the study; for another workflow the picture only. What is not as it was is said.
   What the sample is known to be is never given to the workflow.
+- **A shape is used as what it is** (`graph/forms.svelte.ts`). The backend names the values
+  that are drawn as exactly the shape (`Session::shape_values`): a rectangle is also the polygon
+  of its corners, a circle is no polygon. A property says in which frame the value will be; the
+  pixels are those of the picture it was drawn on, and no scale is made up. On a sample of the
+  same size it becomes a *proposal*, which a person confirms.
 - Putting it down is one change, or none of the document: what a workflow is run with belongs
   to the editor. Escape, a window that loses the focus and a place that takes nothing change
   nothing.
 - **Never only by dragging**: a result of a study has *Run in the workflow* and *Debug*, a
-  sample *Run*, a result its eye and its line of the watched, a property its list of sources.
+  sample *Run*, a result its eye and its line of the watched, a property its list of sources, a
+  shape *Use…*, which sets it aside until a property or a sample takes it.
 
 Not between windows: a window of the system takes nothing from another one.
 

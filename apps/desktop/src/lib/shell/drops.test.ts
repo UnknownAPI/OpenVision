@@ -11,7 +11,9 @@ import Inspector from '$lib/panels/Inspector.svelte';
 import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
 import { AppModel } from '$lib/state/app.svelte';
-import { FakeBackend } from '../../test/fake-backend';
+import { aside, Form, formOf } from '$lib/graph/forms.svelte';
+import MeasurePanel from '$lib/panels/MeasurePanel.svelte';
+import { FakeBackend, fixtures } from '../../test/fake-backend';
 import Places from './Places.svelte';
 import RunBar from './RunBar.svelte';
 import { debugPlace, viewerPlace } from './drops';
@@ -203,5 +205,82 @@ describe('a result', () => {
     expect(literalOf({ kind: 'list', type: 'core.int', len: 3, items: [1, 2] } as never)).toBeUndefined();
     expect(literalOf({ kind: 'list', type: 'core.int', len: 2, items: [1, 2] } as never)).toEqual([1, 2]);
     expect(literalOf({ kind: 'struct', type: 'std.point2d', fields: [{ name: 'x', value: 1 }, { name: 'y', value: 2 }] } as never)).toEqual({ x: 1, y: 2 });
+  });
+});
+
+describe('a shape', () => {
+  const RECTANGLE = { center: { x: 3, y: 2, frame: 'image' }, width: 4, height: 2 };
+  const on = { width: 32, height: 24 };
+  beforeEach(async () => {
+    backend = new FakeBackend();
+    backend.doc = fixtures.spatialDocument();
+    backend.nextRun = fixtures.spatialRun();
+    model = new AppModel(backend);
+    await model.init();
+    aside.item = null;
+  });
+  const measured = (size = on, frame = 'image') => formOf('rectangle #1', new Form('load.image', frame, size, Promise.resolve([{ type: 'std.rectangle', value: RECTANGLE }])));
+
+  it('that was measured is dragged to a property that takes one: one edit, and its frame is said', async () => {
+    const tool = model.measuresOf('primary');
+    await model.runWorkflow();
+    const handle = model.run!.node_outputs.load![0]!.image!.handle;
+    tool.show('load.image', handle, { name: 'load.image', frame: 'image', ...on });
+    tool.kind = 'rectangle';
+    render(MeasurePanel, { model, tool });
+    render(Inspector, { model });
+    model.select(['box']);
+    const identity = (x: number, y: number): [number, number] => [x, y];
+    tool.press(identity, [1, 1], 1, 1);
+    tool.move([5, 3]);
+    tool.release();
+    const row = await screen.findByTestId('measurement-1');
+    const property = await screen.findByTestId('inspector-input-value');
+    await take(row.querySelector('button')!, property);
+    await waitFor(() => expect(carry.does).toContain('becomes rectangle #1, in the frame “image”'));
+    expect(backend.callsTo('shapeValues')[0]).toEqual([handle, { shape: 'rectangle', x: 1, y: 1, width: 4, height: 2 }]);
+    await drop();
+    await waitFor(() => expect(edits()).toEqual([{ op: 'set_binding', node: 'box', port: 'value', binding: { const: RECTANGLE } }]));
+  });
+
+  it('that a property does not take is not taken, and nothing changes', async () => {
+    render(Inspector, { model });
+    model.select(['box']);
+    const circle = new Form('load.image', 'image', on, Promise.resolve([{ type: 'std.circle', value: 1 }]));
+    aside.toggle(formOf('circle #1', circle));
+    await waitFor(() => expect(circle.values).toHaveLength(1));
+    await screen.findByTestId('inspector-input-value');
+    expect(screen.queryByTestId('use-aside-value')).toBeNull();
+    expect(edits()).toEqual([]);
+  });
+
+  it('set aside is used with a button', async () => {
+    render(Inspector, { model });
+    model.select(['box']);
+    aside.toggle(measured());
+    await fireEvent.click(await screen.findByTestId('use-aside-value'));
+    await waitFor(() => expect(edits()).toEqual([{ op: 'set_binding', node: 'box', port: 'value', binding: { const: RECTANGLE } }]));
+    await waitFor(() => expect(aside.item).toBeNull());
+  });
+
+  it('on a sample of the same size is a proposal for a person to confirm; on another size it is none', async () => {
+    await model.data.enter();
+    await model.data.openAt('C:/sets/plates');
+    model.data.tab = 'annotate';
+    render(DatasetStudio, { model });
+    await waitFor(() => expect(model.data.annotate.shown).not.toBeNull());
+    await waitFor(() => expect(model.data.annotate.cls).toBe('dirt'));
+    const { width, height } = model.data.annotate.shown!.drawing;
+    aside.toggle(measured({ width: width + 1, height }));
+    await frames();
+    expect(screen.queryByTestId('propose-aside')).toBeNull();
+    aside.item = measured({ width, height });
+    await fireEvent.click(await screen.findByTestId('propose-aside'));
+    await waitFor(() =>
+      expect(backend.data.callsTo('edit').map((c) => (c as { edit: unknown }).edit)).toEqual([
+        { edit: 'annotate', sample: 's000001', annotations: [{ class: 'dirt', geometry: { type: 'std.rectangle', value: RECTANGLE }, source: 'propagation', provenance: { configuration: { from: 'load.image' } } }] },
+      ]),
+    );
+    expect(edits()).toEqual([]);
   });
 });

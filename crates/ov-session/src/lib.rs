@@ -100,8 +100,8 @@ pub use session::{
 pub use spatial::{
     CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MappingUse,
     MeasureError, MeasureShape, MeasuredValue, Measurement, OutputRef, PhysicalSupport,
-    RelationKind, RelationProblem, ViewLink, calibration_of, length_units, mapping_use, measure,
-    measure_through, relate,
+    RelationKind, RelationProblem, ShapeValue, ViewLink, calibration_of, length_units, mapping_use,
+    measure, measure_through, relate,
 };
 
 /// Types of `ov-engine` and `ov-core` that frontends send but no exported type of the

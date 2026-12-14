@@ -11,10 +11,14 @@
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import X from '@lucide/svelte/icons/x';
   import { Button } from '$lib/components/ui/button';
-  import { formatValue } from '$lib/viewer/measure';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { aside } from '$lib/graph/forms.svelte';
+  import type { AppModel } from '$lib/state/app.svelte';
+  import { formatValue, type Measure } from '$lib/viewer/measure';
   import type { MeasureTool } from '$lib/viewer/measure-tool.svelte';
 
-  let { tool }: { tool: MeasureTool } = $props();
+  let { model, tool }: { model: AppModel; tool: MeasureTool } = $props();
+  const used = (measure: Measure) => tool.picture !== null && aside.has(`${tool.picture.name}/${measure.label || `${measure.shape.shape} #${measure.id}`}`);
 
   const calibration = $derived(tool.calibration);
   const mappings = $derived(calibration?.mappings ?? []);
@@ -87,7 +91,15 @@
         class="flex flex-wrap items-center gap-x-1 rounded px-0.5 {tool.selected === measure.id ? 'bg-muted' : ''}"
         data-testid="measurement-{measure.id}"
       >
-        <button class="shrink-0 font-mono" title="Select" onclick={() => (tool.selected = measure.id)}>#{measure.id} {measure.shape.shape}</button>
+        <button
+          class="shrink-0 touch-none font-mono"
+          title="Select. Drag it to a property that takes such a shape, or to a picture that is annotated"
+          onpointerdown={(event) => {
+            const item = tool.itemOf(measure);
+            if (item) carry.press(event, item, model);
+          }}
+          onclick={() => !carry.moved && (tool.selected = measure.id)}>#{measure.id} {measure.shape.shape}</button
+        >
         <input
           class="min-w-0 flex-1 rounded bg-field px-1"
           aria-label="Annotation of measurement {measure.id}"
@@ -105,6 +117,16 @@
             {#if result.limitation}<span class="block text-warning" data-testid="measurement-limitation-{measure.id}">{result.limitation}</span>{/if}
           {/if}
         </span>
+        <button
+          class="shrink-0 rounded px-1 hover:bg-accent {used(measure) ? 'bg-chosen' : 'text-muted-foreground'}"
+          aria-pressed={used(measure)}
+          title="Set it aside: properties and annotations that take such a shape offer to use it"
+          onclick={() => {
+            const item = tool.itemOf(measure);
+            if (item) aside.toggle(item);
+          }}
+          data-testid="measurement-use-{measure.id}">Use…</button
+        >
         <button class="shrink-0" title="Remove (Delete)" aria-label="Remove measurement {measure.id}" onclick={() => tool.remove(measure.id)}><X class="size-3" /></button>
       </li>
     {/each}

@@ -6,6 +6,7 @@
   import { Button } from '$lib/components/ui/button';
   import { carry } from '$lib/graph/carry.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { withKeys } from './commands';
   import { runPlace } from './drops';
 
   let { model }: { model: AppModel } = $props();
@@ -19,11 +20,11 @@
     <Square />{model.stopping ? 'Stopping…' : 'Cancel'}
   </Button>
 {:else}
-  <span class="ov-place flex" use:carry.takes={run}><Button size="sm" title="Run the workflow (F5)" disabled={!doc} onclick={() => model.runWorkflow()}><Play />Run</Button></span>
+  <span class="ov-place flex" use:carry.takes={run}><Button size="sm" title={withKeys(model.shell, 'run.run', 'Run the workflow')} disabled={!doc} onclick={() => model.runWorkflow()}><Play />Run</Button></span>
   <span class="ov-place flex" use:carry.takes={debug}><Button
     variant="ghost"
     size="sm"
-    title="Debug: run to the first breakpoint (Ctrl+F5); with Shift, pause before the first node"
+    title="{withKeys(model.shell, 'debug.start', 'Debug: run to the first breakpoint')}; with Shift, pause before the first node"
     disabled={!doc}
     onclick={(e: MouseEvent) => model.debug.start(e.shiftKey)}
     data-testid="debug-run"><Bug />Debug</Button

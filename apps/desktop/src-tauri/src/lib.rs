@@ -29,8 +29,8 @@ use ov_session::{
     Fragment, Histogram, ImageHandle, ImageRelation, ImageRequest, InsertionOffer, LayoutUpdate,
     MeasureShape, Measurement, OpenDataset, OutputRef, PauseView, PinnedImage, PixelRect,
     PlacementCandidate, PortDirection, PortRef, Position, Profile, Reach, RunProgressView, RunView,
-    SampleId, Session, SessionError, Size, WatchView, WireEnd, encode_preview, encode_region,
-    parse_image_request,
+    SampleId, Session, SessionError, ShapeValue, Size, WatchView, WireEnd, encode_preview,
+    encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State, WindowEvent};
@@ -330,6 +330,16 @@ fn create_geometry(
         .session()
         .create_geometry(&ty, &frame, &points, placement.as_ref())
         .map_err(view)
+}
+
+/// The values a shape drawn on an image can be used as (`Session::shape_values`).
+#[tauri::command(async)]
+fn shape_values(
+    state: Doc,
+    image: ImageHandle,
+    shape: MeasureShape,
+) -> CommandResult<Vec<ShapeValue>> {
+    state.session().shape_values(image, &shape).map_err(view)
 }
 
 #[tauri::command(async)]
@@ -1229,6 +1239,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             move_shape,
             remove_handle,
             create_geometry,
+            shape_values,
             image_histogram,
             image_profile,
             output_plot,

@@ -10,6 +10,7 @@
   import Scan from '@lucide/svelte/icons/scan';
   import Waypoints from '@lucide/svelte/icons/waypoints';
   import { useSvelteFlow } from '@xyflow/svelte';
+  import { glide } from '$lib/shell/motion';
   import type { AppModel } from '$lib/state/app.svelte';
   import type { Arrangement } from './arrange';
 
@@ -21,7 +22,7 @@
     if (await model.groupSelection(label)) label = '';
   }
   function fit() {
-    void flow.fitView({ nodes: model.selection.map((id) => ({ id })), duration: 200, maxZoom: 1.5, padding: '12%' });
+    void flow.fitView({ nodes: model.selection.map((id) => ({ id })), duration: glide(200), maxZoom: 1.5, padding: '12%' });
   }
   const WAYS = [
     ['left', 'Align left edges', AlignLeft],

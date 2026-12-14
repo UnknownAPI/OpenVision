@@ -9,6 +9,10 @@
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import { Button } from '$lib/components/ui/button';
   import ValueField from '$lib/editors/ValueField.svelte';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { aside, Form, formOf } from '$lib/graph/forms.svelte';
+  import type { Item } from '$lib/graph/item';
+  import { samplePlace } from '$lib/shell/drops';
   import type { DataModel } from '$lib/state/data.svelte';
   import Parameters from './Parameters.svelte';
   import { number, words } from './show';
@@ -27,6 +31,21 @@
     { state: 'awaiting_review', text: 'Ask for review' },
   ];
   const KINDS: MeasurementKind[] = ['specification', 'nominal_design', 'human_estimate', 'independent_reference', 'workflow_measurement', 'synthetic'];
+  /** Its shape as something to use elsewhere. */
+  function formed(a: Annotation): Item | null {
+    const { geometry } = a;
+    const drawing = annotate.shown?.drawing;
+    if (!geometry || !drawing) return null;
+    const size = { width: drawing.width, height: drawing.height };
+    return formOf(`${data.className(a.class)} ${a.id}`, new Form(`sample ${annotate.id}`, 'image', size, Promise.resolve([geometry])));
+  }
+  const place = $derived(samplePlace(data));
+  /** What was set aside fits on this sample: the way without dragging. */
+  const offered = $derived(aside.item && place.does(aside.item, { copy: false, x: 0.5 }));
+  async function proposeAside(): Promise<void> {
+    const { item } = aside;
+    if (item && (await place.take(item, { copy: false, x: 0.5 })) && aside.item === item) aside.item = null;
+  }
   let note = $state('');
   // A remark is about the annotation it was written for.
   $effect(() => {
@@ -55,6 +74,13 @@
 </script>
 
 <div class="h-full overflow-y-auto" data-testid="annotation-inspector">
+  {#if aside.item && offered}
+    <div class="flex items-center gap-1.5 p-2 text-[11px]">
+      <span class="min-w-0 flex-1">{offered}</span>
+      <Button size="xs" onclick={proposeAside} data-testid="propose-aside">Propose</Button>
+      <Button size="xs" variant="ghost" onclick={() => (aside.item = null)}>No</Button>
+    </div>
+  {/if}
   {#each annotate.sample?.images ?? [] as i (i.role)}
     {#if i.calibration}<p class="truncate px-2 py-1 text-muted-foreground" title={`${i.calibration.path ?? ''} ${i.calibration.checksum ?? ''}`} data-testid="image-calibration">{i.role}: calibrated with {i.calibration.name}</p>{/if}
   {/each}
@@ -64,8 +90,13 @@
       {@const drawn = overlays.get(a.id)}
       <li class="mx-1.5 flex h-7 items-center gap-1 rounded-md px-1.5 {annotate.selected.includes(a.id) ? 'bg-primary/15' : 'hover:bg-accent'}">
         <button
-          class="min-w-0 flex-1 truncate text-left"
-          onclick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? annotate.toggle(a.id) : annotate.select([a.id]))}
+          class="min-w-0 flex-1 touch-none truncate text-left"
+          title={a.geometry ? 'Drag its shape to the workflow, to a property that takes one' : undefined}
+          onpointerdown={(e) => {
+            const item = formed(a);
+            if (item && !e.shiftKey && !e.metaKey) carry.press(e, item, data.app);
+          }}
+          onclick={(e) => carry.moved && a.geometry ? undefined : (e.shiftKey || e.ctrlKey || e.metaKey ? annotate.toggle(a.id) : annotate.select([a.id]))}
           data-testid="annotation-{a.id}"
           data-class={a.class}
           data-state={a.state}
@@ -199,6 +230,7 @@
             {@const geometry = only.geometry}
             <details class="border p-2 rounded-md">
               <summary class="cursor-pointer text-muted-foreground">{data.app.types.get(geometry.type)?.display_name ?? geometry.type}</summary>
+              <Button class="mt-1" size="xs" variant={aside.has(formed(only)!.id) ? 'secondary' : 'outline'} aria-pressed={aside.has(formed(only)!.id)} title="Set it aside: properties of the workflow that take such a shape offer to use it" onclick={() => aside.toggle(formed(only)!)} data-testid="annotation-use">Use in the workflow…</Button>
               <div class="mt-1">
                 <ValueField value={geometry.value} type={geometry.type} types={data.app.types} disabled={fixed} label="Form" onchange={(value) => annotate.change({ set: 'geometry', geometry: { type: geometry.type, value } })} />
               </div>

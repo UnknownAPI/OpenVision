@@ -106,6 +106,7 @@ await scenario(
     await there('inspector-input-threshold');
     await page.key('F1', { keyCode: 112 });
     await there('learn-page');
+    await page.waitFor(`${q('learn-page')}.dataset.entry.includes('std.image.threshold')`, 'the page of the node', 10_000);
     const says = ov('nodes').nodes.find((n) => n.id === 'std.image.threshold').description.slice(0, 40);
     check((await text('learn-page')).includes(says), `the page says what the catalogue says: ${says}…`);
     await shot('230-explained');

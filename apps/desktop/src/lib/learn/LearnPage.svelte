@@ -107,6 +107,7 @@
     {#if addable}
       <div class="py-1"><Button size="xs" variant="outline" onclick={() => carry.add({ kind: 'node', id: addable.id, name: addable.display_name, definition: addable }, model)} data-testid="learn-add">Add to the graph</Button></div>
     {/if}
+    {#if entry}<h3>Exactly</h3><p>{node.definition.description}</p>{/if}
     {@render ports('Inputs', node.definition.inputs)}
     {@render ports('Outputs', node.definition.outputs)}
     {#if node.codes.length > 0}

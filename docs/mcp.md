@@ -394,6 +394,7 @@ presentation. No handler reimplements one.
 | Move a whole value | `Session::move_shape` | `move_shape` | `move_shape` | — |
 | Take a vertex out of a value | `Session::remove_handle` | `remove_handle` | `remove_handle` | — |
 | Create a value from drawn points | `Session::create_geometry` | `create_geometry` | `create_geometry` | — |
+| What a measured shape is as a value | `Session::shape_values` | `shape_values` | — (use `create_geometry`) | — |
 | Overlays of another frame | `ov_session::place_overlays` | `place_overlays` | overlays and placements of the last run in `inspect_workflow` view `spatial`; placing them is left to the client | — |
 | Datasets | `ov_session::{Dataset, OpenDataset, DatasetEdit}` | dataset commands | `read_dataset`, `edit_dataset` | `ov dataset` |
 | Batches | `Session::begin_batch`, `BatchJob::execute` | `run_batch`, `cancel_batch` | `run_batch`; cancelling the request cancels the batch (the same token as `run_workflow`) | `ov batch` |

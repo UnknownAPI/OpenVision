@@ -5,6 +5,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Pin from '@lucide/svelte/icons/pin';
   import { tick } from 'svelte';
+  import { allCommands, shownKeys } from './commands';
   import type { ShellModel } from './shell.svelte';
   import { rowOf, type View } from './views';
 
@@ -17,6 +18,11 @@
   const shown = $derived(
     rowOf(shell.kept.filter((id) => views.some((v) => v.id === id)), side, wide === 0 ? views.length : Math.floor((wide - NAMED) / CELL)).flatMap((id) => views.find((v) => v.id === id) ?? []),
   );
+
+  const keysOfView = (id: string) => {
+    const command = allCommands().find((c) => c.id === `view.side.${id}`);
+    return command ? shownKeys(shell, command) : '';
+  };
 
   let open = $state(false);
   let host: HTMLElement;
@@ -69,9 +75,10 @@
   {#if open}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="ov-float all" bind:this={list} onkeydown={key} data-testid="views-list">
-      {#each views as view, i (view.id)}
+      {#each views as view (view.id)}
         {@const Icon = view.icon}
         {@const held = shell.kept.includes(view.id)}
+        {@const keys = keysOfView(view.id)}
         <div class="line" class:on={view.id === side}>
           <button
             class="name"
@@ -81,7 +88,7 @@
               shut();
             }}
           >
-            <Icon size={15} strokeWidth={1.75} /><span class="min-w-0 flex-1 truncate">{view.name}</span>{#if i < 9}<span class="ov-key">Ctrl {i + 1}</span>{/if}
+            <Icon size={15} strokeWidth={1.75} /><span class="min-w-0 flex-1 truncate">{view.name}</span>{#if keys}<span class="ov-key">{keys}</span>{/if}
           </button>
           <button class="pin" class:held aria-pressed={held} aria-label="Keep {view.name} in the row" title={held ? 'Take out of the row' : 'Keep in the row'} onclick={() => shell.keep(view.id)}><Pin size={13} /></button>
         </div>
@@ -96,7 +103,7 @@
     flex: 0 1000 30px;
     min-width: 22px;
     justify-content: center;
-    height: 28px;
+    height: calc(var(--spacing) * 7);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -161,7 +168,7 @@
     display: flex;
     align-items: center;
     gap: 9px;
-    height: 32px;
+    height: calc(var(--spacing) * 8);
     padding: 0 6px 0 9px;
     text-align: left;
   }

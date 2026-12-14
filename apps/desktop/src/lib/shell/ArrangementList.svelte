@@ -100,7 +100,7 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    height: 30px;
+    height: calc(var(--spacing) * 7.5);
     padding: 0 8px;
     border-radius: var(--radius-md);
   }
@@ -127,7 +127,7 @@
   .field {
     min-width: 0;
     flex: 1;
-    height: 28px;
+    height: calc(var(--spacing) * 7);
     padding: 0 8px;
     border-radius: var(--radius-md);
     background: var(--field);

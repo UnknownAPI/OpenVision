@@ -212,7 +212,7 @@
     align-items: center;
     justify-content: center;
     min-width: 22px;
-    height: 22px;
+    height: calc(var(--spacing) * 5.5);
     border-radius: 6px;
   }
   .tool:hover {

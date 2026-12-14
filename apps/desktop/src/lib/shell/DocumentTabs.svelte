@@ -6,6 +6,7 @@
   import { fileName } from '$lib/format';
   import type { AppModel } from '$lib/state/app.svelte';
   import { carry } from '$lib/graph/carry.svelte';
+  import { withKeys } from './commands';
   import { tabPlace } from './drops';
   import type { Workbench } from './workbench.svelte';
 
@@ -68,7 +69,7 @@
         <span class="truncate">{name(model)}</span>{#if folder(model)}<span class="truncate text-muted-foreground">{folder(model)}</span>{/if}
         {#if model.running}<span class="dot running" title="Running"></span>{:else if model.doc?.dirty}<span class="dot" title="Not saved"></span>{/if}
       </button>
-      <button class="close" title="Close (Ctrl+W)" aria-label="Close {name(model)}" onclick={() => void bench.close(model)}><X size={12} /></button>
+      <button class="close" title={withKeys(bench.shell, 'file.close', 'Close')} aria-label="Close {name(model)}" onclick={() => void bench.close(model)}><X size={12} /></button>
     </div>
   {/each}
   <button class="beside" title={bench.panes.length === 2 ? 'One workflow (Ctrl+\\)' : 'Two workflows beside each other (Ctrl+\\)'} aria-label="Two workflows beside each other" aria-pressed={bench.panes.length === 2} onclick={() => bench.split()} data-testid="split"><Columns2 size={14} /></button>

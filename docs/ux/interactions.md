@@ -1299,3 +1299,91 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Performance target:** none
 - **Verification:** src/lib/panels/trying.test.ts, crates/ov-cli/tests/calibrated_images.rs, bench/properties.mjs (a page)
 - **Review:** none
+
+## Use a measured or annotated shape as the value of a property
+
+`form.to-property`
+
+- **Workspace:** workflow
+- **Preconditions:** A measurement on a picture, or an annotation with a place; a property of a type that draws exactly this shape
+- **Trigger:** Drag its line to the property; from the studio over *Workflow*, which opens under the hand
+- **Feedback:** The property says what it becomes and in which frame
+- **Transient state:** The shape in the hand, and what it can be used as (graph/forms.svelte.ts)
+- **Result:** The constant of the property
+- **Validation:** The backend says which types are exactly the shape (Session::shape_values); others take nothing, nothing is approximated
+- **Commit:** One edit command
+- **Completion:** The property shows the value
+- **Cancellation:** Escape, or let go elsewhere: nothing changes
+- **Failure:** Error bar; it goes back
+- **Undo:** yes
+- **Keyboard:** *Use…* at the measurement or *Use in the workflow…* at the annotation sets it aside; the property then has a button
+- **Reduced motion:** It is there at once
+- **Performance target:** none
+- **Verification:** src/lib/shell/drops.test.ts, crates/ov-session/tests/spatial.rs
+- **Review:** none
+
+## Propose a shape from another picture as an annotation
+
+`form.to-sample`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft of a dataset, a sample, a class that has a place; a shape from a picture of the same size
+- **Trigger:** Drag the measurement over *Datasets*, which opens under the hand, to the sample
+- **Feedback:** What it is proposed as, and where it is from
+- **Transient state:** The shape in the hand
+- **Result:** An annotation that is a proposal until a person confirms it
+- **Validation:** Another size, a locked sample or a class of other types takes nothing
+- **Commit:** One edit of the dataset
+- **Completion:** The proposal is chosen
+- **Cancellation:** Escape, or let go elsewhere: nothing changes
+- **Failure:** The message of the studio
+- **Undo:** yes
+- **Keyboard:** *Use…* at the measurement, then *Propose* beside the annotations
+- **Reduced motion:** It is there at once
+- **Performance target:** none
+- **Verification:** src/lib/shell/drops.test.ts
+- **Review:** none
+
+## Have other keys for a command
+
+`window.keys`
+
+- **Workspace:** window
+- **Preconditions:** None
+- **Trigger:** *Keys…* in the list of everything; a command; press the keys
+- **Feedback:** The keys as they are pressed, whose they are, or why they cannot be had
+- **Transient state:** What was pressed, until it is taken
+- **Result:** The command has these keys and no other has them; kept for this person
+- **Validation:** Keys with a meaning everywhere, and letters alone, are refused with the reason
+- **Commit:** None: no document changes
+- **Completion:** Menus, hints and the list show the new keys
+- **Cancellation:** Escape: as it was
+- **Failure:** A store that cannot be read is as if nothing had been changed
+- **Undo:** no
+- **Keyboard:** All of it
+- **Reduced motion:** The sheet is there at once
+- **Performance target:** none
+- **Verification:** src/lib/shell/keys.test.ts, bench/properties.mjs (a page)
+- **Review:** none
+
+## Have more room around things
+
+`window.density`
+
+- **Workspace:** window
+- **Preconditions:** None
+- **Trigger:** *More room around things* in the list of everything
+- **Feedback:** The panels at once
+- **Transient state:** None
+- **Result:** Spaces and heights of the panels; nodes and long lists stay as they are
+- **Validation:** None needed
+- **Commit:** None: no document changes
+- **Completion:** The window is like this again when it is opened
+- **Cancellation:** The same command
+- **Failure:** None
+- **Undo:** no
+- **Keyboard:** In the list of everything
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/shell/shell.test.ts, bench/properties.mjs (a page)
+- **Review:** none

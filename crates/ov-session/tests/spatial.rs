@@ -819,3 +819,64 @@ fn images_of_different_frames_relate_through_a_pose_found_in_one_of_them() {
     let same = session.relate_images(image.handle, other.handle).unwrap();
     assert_eq!(same.problem.unwrap().code, "images-not-registered");
 }
+
+/// What was measured can be used as a value: of the types that draw exactly
+/// that shape, and of no other.
+#[test]
+fn a_measured_shape_is_a_value_of_the_types_that_draw_it() {
+    use ov_session::MeasureShape;
+    let workflow = r#"{
+      "format": "openvision.workflow", "format_version": 3, "name": "One picture", "inputs": {}, "outputs": {},
+      "nodes": {"load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "$IMAGE"}}}}
+    }"#;
+    let (mut session, _scratch) = open("shape-values", workflow);
+    let run = session.run().unwrap();
+    let image = run.node_outputs[&NodeId::new("load").unwrap()][0]
+        .image
+        .clone();
+    let handle = image.unwrap().handle;
+    let revision = session.revision();
+    let types = |shape: &MeasureShape| -> Vec<String> {
+        let values = session.shape_values(handle, shape).unwrap();
+        for v in &values {
+            let ty = Type::from(v.ty.clone());
+            let [overlay] = &session.literal_overlays(&ty, &v.value, None).unwrap()[..] else {
+                panic!("one overlay");
+            };
+            assert_eq!(overlay.frame, "image");
+        }
+        values.iter().map(|v| v.ty.to_string()).collect()
+    };
+    let circle = types(&MeasureShape::Circle {
+        center: [3.0, 2.0],
+        radius: 1.5,
+    });
+    assert_eq!(circle, ["std.circle"]);
+    let rectangle = types(&MeasureShape::Rectangle {
+        x: 1.0,
+        y: 1.0,
+        width: 3.0,
+        height: 2.0,
+    });
+    // The corners of a rectangle are a polygon; a circle is none.
+    assert_eq!(
+        rectangle,
+        ["std.polygon", "std.rectangle", "std.rotated_rectangle"]
+    );
+    let segment = types(&MeasureShape::Segment {
+        from: [0.0, 1.0],
+        to: [3.0, 1.0],
+    });
+    assert!(segment.contains(&"std.segment2d".to_owned()), "{segment:?}");
+    assert!(!segment.contains(&"std.rectangle".to_owned()));
+    // An angle is no place.
+    assert!(
+        types(&MeasureShape::Angle {
+            vertex: [0.0, 0.0],
+            from: [1.0, 0.0],
+            to: [0.0, 1.0],
+        })
+        .is_empty()
+    );
+    assert_eq!(session.revision(), revision, "asking changes nothing");
+}

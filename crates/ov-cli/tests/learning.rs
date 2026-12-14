@@ -142,9 +142,10 @@ fn every_demonstration_runs_over_its_whole_range() {
             let made = learn::demonstrate(&registry, id, value)
                 .unwrap_or_else(|e| panic!("{id} at {value}: {e}"));
             assert_eq!(made.before.width(), made.after.width(), "{id}");
-            seen.insert(format!("{:?}", made.values));
+            // Some change only the picture, others only a number.
+            seen.insert((format!("{:?}", made.values), made.after.data().to_vec()));
         }
-        assert!(seen.len() > 1, "{id}: the value changes nothing: {seen:?}");
+        assert!(seen.len() > 1, "{id}: the value changes nothing");
         shown += 1;
     }
     assert!(shown >= 5);

@@ -10,6 +10,8 @@ import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
 import type { OutputRef } from '$lib/bindings/OutputRef';
+import { Form, formOf, type Size } from '$lib/graph/forms.svelte';
+import type { Item } from '$lib/graph/item';
 import {
   CLICKED,
   isClicked,
@@ -46,6 +48,8 @@ export class MeasureTool {
   dragging = $state.raw<{ id: number; handle: string; from: Point; before: MeasureShape; shape: MeasureShape } | null>(null);
   results = $state.raw(new Map<number, Measurement | { error: string }>());
   calibration = $state.raw<CalibrationQuery | null>(null);
+  /** What the image shown is called, and its frame and size. */
+  picture = $state.raw<(Size & { name: string; frame: string }) | null>(null);
   canUndo = $state(false);
   canRedo = $state(false);
 
@@ -74,7 +78,8 @@ export class MeasureTool {
    * measurements stay on it when the workflow runs again; `handle` is the
    * image of this run they are measured on.
    */
-  show(key: string, handle: number | null): void {
+  show(key: string, handle: number | null, picture: MeasureTool['picture'] = null): void {
+    this.picture = picture;
     if (key === this.#key && handle === this.#handle) return;
     if (key !== this.#key) {
       this.#key = key;
@@ -119,6 +124,15 @@ export class MeasureTool {
   setUnit(unit: string | null): void {
     this.unit = unit;
     this.#measureAll();
+  }
+
+  /** A measurement as something to use elsewhere; null without an image to measure on. */
+  itemOf(measure: Measure): Item | null {
+    const handle = this.#handle;
+    const { picture } = this;
+    if (handle === null || picture === null) return null;
+    const values = this.backend.shapeValues(handle, measure.shape);
+    return formOf(measure.label || `${measure.shape.shape} #${measure.id}`, new Form(picture.name, picture.frame, picture, values));
   }
 
   /** The measurement shown for `id`: while dragged, its new shape. */

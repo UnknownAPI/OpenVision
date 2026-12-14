@@ -35,8 +35,19 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   (`arrangement`), back and forth (`shell/way.svelte.ts`), arrangements of the window by name, and
   a preview beside what was before it ([design-system.md](ux/design-system.md#wires-and-finding-ones-way)).
   Tested in the session, as components and in a page; `e2e/wiring.mjs` is new and **not yet read in
-  CI**. Next: shapes carried to properties, keys a person can change, density, the property
-  inspectors of the studios.
+  CI**.
+  **After it**: keys a person can change, more room around things, less movement also where a
+  script moves the view (`shell/motion.test.ts` holds every movement to it), and shapes that were
+  measured or annotated carried to properties and to samples (`Session::shape_values`). Headless,
+  as components and in a page; no scenario of the application yet. Next: the property inspectors
+  of the studios, a film and a measurement of one way between two parts, keyboard alone through
+  the whole window.
+  CI run 49358441994 on `c16d24e`: the three faults below once more, and three others.
+  `journeys`: the page of a node left out what the node itself says as soon as something was
+  written about it; a fault of the page, corrected. `components`: the scenario read the results
+  after a run, which no longer takes the lower panel; it opens them now. The test of the
+  demonstrations with OpenCV compared values where only the picture changes; it compares both.
+  Several macOS and Windows jobs were cancelled. The corrections are still to be read in CI.
   CI run 49338157835 on `69eed1c`: three Windows scenarios failed, the macOS jobs were cancelled. All three were faults of the
   scenarios and none checks less than before: `measurement` pointed at the first graphic of the
   plot panel, now the sign of a button; `window` looked for the Project Explorer after its own new

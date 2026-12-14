@@ -19,7 +19,7 @@
   import { untrack } from 'svelte';
   import { carry } from '$lib/graph/carry.svelte';
   import { apart, connection, mayConnect, setOwner } from '$lib/graph/connection.svelte';
-  import { still } from '$lib/shell/motion';
+  import { glide as ms, still } from '$lib/shell/motion';
   import { parseEdgeId } from '$lib/graph/projection';
   import type { DebugCommand } from '$lib/bindings/DebugCommand';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -104,7 +104,7 @@
     await glide(to);
     await model.updateLayout({ op: 'move_nodes', positions: to });
     redraw(model.graph);
-    void flow.fitView({ duration: still() ? 0 : 220, maxZoom: flow.getZoom(), padding: '6%' });
+    void flow.fitView({ duration: ms(220), maxZoom: flow.getZoom(), padding: '6%' });
   }
 
   // What was seen before and is gone back to, in a graph that is shown already.
@@ -115,7 +115,7 @@
       model.returned = null;
       if (seen.epoch !== model.documentEpoch || seen.scope !== model.scope) return;
       const now = canvas.getBoundingClientRect();
-      void flow.setViewport({ ...seen.viewport, x: seen.viewport.x + seen.left - now.left, y: seen.viewport.y + seen.top - now.top }, { duration: still() ? 0 : 220 });
+      void flow.setViewport({ ...seen.viewport, x: seen.viewport.x + seen.left - now.left, y: seen.viewport.y + seen.top - now.top }, { duration: ms(220) });
     });
   });
 
@@ -225,7 +225,7 @@
       const from = flow.flowToScreenPosition(node.position);
       const to = flow.flowToScreenPosition({ x: node.position.x + size.w, y: node.position.y + size.h });
       if (from.x >= box.left && from.y >= box.top && to.x <= box.right && to.y <= box.bottom) return;
-      void flow.setCenter(node.position.x + size.w / 2, node.position.y + size.h / 2, { zoom: flow.getZoom(), duration: still() ? 0 : 220 });
+      void flow.setCenter(node.position.x + size.w / 2, node.position.y + size.h / 2, { zoom: flow.getZoom(), duration: ms(220) });
     });
   });
 

@@ -11,6 +11,8 @@
   import type { AnnotateTool } from '$lib/state/annotate.svelte';
   import type { DataModel } from '$lib/state/data.svelte';
   import type { TypeMap } from '$lib/types';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { samplePlace } from '$lib/shell/drops';
   import AnnotationCanvas from './AnnotationCanvas.svelte';
   import AnnotationInspector from './AnnotationInspector.svelte';
   import AnnotationTools from './AnnotationTools.svelte';
@@ -35,6 +37,8 @@
     return by;
   });
   const drawable = $derived(annotate.typesOf(annotate.definition));
+
+  const place = $derived(samplePlace(data));
 
   let canvas = $state<ReturnType<typeof AnnotationCanvas> | null>(null);
   let snap = $state(false);
@@ -174,7 +178,7 @@
     <Resizable.Pane defaultSize={60} minSize={30}>
       <div class="flex h-full min-h-0 flex-col">
         <div class="flex min-h-0 flex-1">
-          <div class="relative min-w-0 flex-1">
+          <div class="ov-place relative min-w-0 flex-1" use:carry.takes={place} data-testid="annotate-place">
             <AnnotationCanvas
               bind:this={canvas}
               {data}

@@ -170,7 +170,7 @@
           tabindex="0"
           data-testid="data-samples"
         >
-          <div class="relative" style:height="{lines * rowHeight}px">
+          <div class="relative" data-exact style:height="{lines * rowHeight}px">
             {#each { length: places }, card (card)}
               {@const index = at(card)}
               {@const row = data.row(index)}
