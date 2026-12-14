@@ -6,6 +6,7 @@
   import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
   import type { ExpressionProblem } from '$lib/bindings/ExpressionProblem';
   import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+  import { Popup } from '$lib/components/ui/popup';
   import { Button } from '$lib/components/ui/button';
   import { complete, namesIn, spelled, suggest, type Suggestion } from '$lib/expression';
   import { formatType } from '$lib/types';
@@ -188,7 +189,8 @@
 
   {#if suggestions.length > 0}
     <!-- Over what follows: nothing moves while one writes. -->
-    <div id="{listId}-names" class="ov-float absolute inset-x-0 top-full z-30 mt-1 flex flex-col p-1" role="listbox" aria-label="Completions for {label}" data-testid="expression-suggestions">
+    <Popup anchor={area ?? undefined} fit role="presentation" onclose={() => (focused = false)}>
+    <div id="{listId}-names" class="flex flex-col p-1" role="listbox" aria-label="Completions for {label}" data-testid="expression-suggestions">
       {#each suggestions as suggestion, index (suggestion.insert)}
         <button
           type="button"
@@ -207,6 +209,7 @@
         </button>
       {/each}
     </div>
+    </Popup>
   {/if}
   </div>
 

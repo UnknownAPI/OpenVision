@@ -3,6 +3,8 @@
   // uncertainty with its parts and what is not in it, and the verdict
   // against limits. They are not results of a workflow and are not saved.
   import { Button } from '$lib/components/ui/button';
+  import { Section } from '$lib/components/ui/section';
+  import { titled } from '$lib/data/show';
   import { TOOL_POINTS, type StudioModel } from '$lib/state/studio.svelte';
   import type { MeasureTool } from '$lib/bindings/MeasureTool';
 
@@ -25,15 +27,15 @@
         <Button variant={studio.tool === id ? 'secondary' : 'outline'} size="xs" aria-pressed={studio.tool === id} title={t.hint} onclick={() => studio.setTool(id as MeasureTool)} data-testid="studio-measure-{id}">{t.name}</Button>
       {/each}
     </div>
-    <div class="grid grid-cols-[1fr_5rem] items-center gap-1">
-      <label class="contents"><span title="Standard deviation of each selected position, in pixels. Leave empty if unknown.">Pointing uncertainty (1σ), px</span><input class="ov-field" inputmode="decimal" bind:value={studio.sigma} data-testid="studio-sigma" /></label>
-      <label class="contents"><span>Lower limit, {fit.unit} (° for an angle)</span><input class="ov-field" inputmode="decimal" bind:value={studio.lower} data-testid="studio-lower" /></label>
-      <label class="contents"><span>Upper limit</span><input class="ov-field" inputmode="decimal" bind:value={studio.upper} data-testid="studio-upper" /></label>
-      <label class="col-span-2 flex items-center gap-1"><input type="checkbox" bind:checked={studio.extrapolate} /> Allow points outside the calibrated region (marked)</label>
-    </div>
+    <Section title="Tolerance and uncertainty" folds testid="studio-limits" summary={[studio.lower || studio.upper ? `${studio.lower || '−∞'} to ${studio.upper || '∞'}` : 'No limits', studio.sigma ? `σ ${studio.sigma} px` : 'σ unknown'].join(' · ')}>
+      <label class="ov-row" title="Standard deviation of each selected position, in pixels. Leave empty if unknown."><span>Pointing uncertainty (1σ), px</span><input class="ov-field" inputmode="decimal" bind:value={studio.sigma} data-testid="studio-sigma" /></label>
+      <label class="ov-row" title="In {fit.unit}, or in degrees for an angle"><span>Lower limit, {fit.unit} or °</span><input class="ov-field" inputmode="decimal" bind:value={studio.lower} data-testid="studio-lower" /></label>
+      <label class="ov-row" title="In {fit.unit}, or in degrees for an angle"><span>Upper limit, {fit.unit} or °</span><input class="ov-field" inputmode="decimal" bind:value={studio.upper} data-testid="studio-upper" /></label>
+      <label class="flex items-center gap-1.5" title="Results that use such points are marked as extrapolated"><input type="checkbox" bind:checked={studio.extrapolate} /> Allow points outside the calibrated region</label>
+    </Section>
     {#if studio.points.length > 0}
       <div class="flex items-center gap-2">
-        <span>{studio.points.length} positions</span>
+        <span>{studio.points.length} {studio.points.length === 1 ? 'point' : 'points'} selected</span>
         <Button variant="outline" size="xs" onclick={() => studio.finish()} data-testid="studio-measure-finish">Measure</Button>
         <Button variant="ghost" size="xs" onclick={() => (studio.points = [])}>Clear</Button>
       </div>
@@ -54,8 +56,8 @@
               >{digits(r.value!, r.expanded)}{r.expanded !== null ? ` ± ${digits(r.expanded, r.expanded)}` : ''} {r.unit}</span
             >
             {#if r.expanded !== null}<span class="text-muted-foreground">k = {r.coverage_factor}</span>{:else}<span class="text-warning">Uncertainty unknown</span>{/if}
-            {#if r.outcome}<span class="font-semibold {OUTCOME[r.outcome] ?? ''}" data-testid="studio-tried-{t.id}-outcome">{r.outcome}</span>{/if}
-            {#if r.extrapolated}<span class="text-warning">outside the calibrated region</span>{/if}
+            {#if r.outcome}<span class="font-semibold {OUTCOME[r.outcome] ?? ''}" data-testid="studio-tried-{t.id}-outcome">{titled(r.outcome)}</span>{/if}
+            {#if r.extrapolated}<span class="text-warning">Outside the calibrated region</span>{/if}
           </div>
           {#if r.decision}<div class="text-muted-foreground">{r.decision}</div>{/if}
           {#if r.budget.length + r.not_evaluated.length > 0}

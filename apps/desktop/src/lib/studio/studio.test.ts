@@ -86,7 +86,7 @@ describe('the studio', () => {
     expect(text('studio-view-plane')).toContain('0.011 px');
     expect(text('studio-view-plane_check')).toContain('63 of 63');
     await tab('results');
-    expect(text('studio-status')).toBe('validated');
+    expect(text('studio-status')).toBe('Validated');
     expect(text('studio-rms')).toBe('0.0109 px');
     expect(text('studio-validation-rms')).toBe('0.0127 px');
     expect(text('studio-warnings')).toContain('would not be seen');
@@ -147,7 +147,7 @@ describe('the studio', () => {
       tool: 'distance', points: [[150, 120], [300, 200]], sigma: 0.1, lower: 10, upper: null, extrapolate: false,
     });
     await waitFor(() => expect(text('studio-tried-1-value')).toBe('35.709 ± 0.059 mm'));
-    expect(text('studio-tried-1-outcome')).toBe('pass');
+    expect(text('studio-tried-1-outcome')).toBe('Pass');
     expect(text('studio-tried-1')).toContain('Not evaluated: dimensions of the calibration target');
   });
 

@@ -5,6 +5,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Pin from '@lucide/svelte/icons/pin';
   import { tick } from 'svelte';
+  import { Popup } from '$lib/components/ui/popup';
   import { allCommands, shownKeys } from './commands';
   import type { ShellModel } from './shell.svelte';
   import { rowOf, type View } from './views';
@@ -25,8 +26,7 @@
   };
 
   let open = $state(false);
-  let host: HTMLElement;
-  let more: HTMLButtonElement;
+  let more = $state<HTMLButtonElement>();
   let list: HTMLElement | undefined = $state();
   const rows = () => [...(list?.querySelectorAll<HTMLElement>('[data-view]') ?? [])];
 
@@ -38,15 +38,9 @@
   }
   function shut() {
     open = false;
-    more.focus();
+    more?.focus();
   }
   function key(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      shut();
-      return;
-    }
     const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (by === 0) return;
     event.preventDefault();
@@ -56,13 +50,7 @@
   }
 </script>
 
-<svelte:window
-  onpointerdown={(event) => {
-    if (open && !host.contains(event.target as Node)) open = false;
-  }}
-/>
-
-<div class="relative mx-3 mb-1 shrink-0" bind:this={host}>
+<div class="relative mx-3 mb-1 shrink-0">
   <div class="flex gap-0.5 rounded-[11px] bg-field p-[3px]" role="group" aria-label="Panel views" bind:clientWidth={wide}>
     {#each shown as view (view.id)}
       {@const Icon = view.icon}
@@ -73,8 +61,8 @@
     <button class="one" bind:this={more} aria-label="All views" title="All views" aria-expanded={open} onclick={toggle} data-testid="views-all"><Ellipsis size={15} /></button>
   </div>
   {#if open}
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="ov-float all" bind:this={list} onkeydown={key} data-testid="views-list">
+    <Popup anchor={more} align="end" class="w-64 p-1" testid="views-list" onkeydown={key} onclose={(why) => (why === 'escape' ? shut() : (open = false))}>
+    <div bind:this={list}>
       {#each views as view (view.id)}
         {@const Icon = view.icon}
         {@const held = shell.kept.includes(view.id)}
@@ -94,6 +82,7 @@
         </div>
       {/each}
     </div>
+    </Popup>
   {/if}
 </div>
 
@@ -141,15 +130,6 @@
     background: var(--secondary);
     box-shadow: none;
   }
-  .all {
-    position: absolute;
-    z-index: 30;
-    left: 0;
-    right: 0;
-    top: 40px;
-    padding: 5px;
-    animation: in var(--motion-menu) var(--ease);
-  }
   .line {
     display: flex;
     align-items: center;
@@ -188,11 +168,5 @@
   }
   .pin.held :global(svg) {
     fill: currentColor;
-  }
-  @keyframes in {
-    from {
-      opacity: 0;
-      translate: 0 -5px;
-    }
   }
 </style>

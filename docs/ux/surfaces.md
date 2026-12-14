@@ -8,7 +8,7 @@ changes of this table yet.
 
 | Surface | Problem | Now | Seen | Open |
 | --- | --- | --- | --- | --- |
-| Lists, numbers, colours, dates, suggestions, tooltips, questions | drawn by the browser | one component each, guarded by a test ([rules](design-system.md#controls)) | page, component | menus of the view row, the file, a connection and completions still place themselves |
+| Lists, numbers, colours, dates, suggestions, tooltips, questions | drawn by the browser | one component each, guarded by a test ([rules](design-system.md#controls)) | page, component | the menu at the end of a connection belongs to the canvas and keeps its own place |
 | Classes of a dataset | every option of every class open at once | list with colour, shape and use; the chosen one opens | page, component | |
 | Metadata fields | the same | list and definition | page, component | |
 | Properties of a node | documentation and identifiers before the values; pairs as single rows | values first, pairs together, modified point with reset | page, component | |
@@ -20,7 +20,7 @@ changes of this table yet.
 | Partitions, versions, import, export, quality | cards of equal weight | the decision first | page, component | |
 | Proposals | three equal cards; a sample typed by its identifier; *Try it* | one column, what it applies to, sample found by name, what is missing | page, component | |
 | Annotation | letters of the tools did nothing after a button was pressed (found by CI) | they hold in the whole view | component | to be read in CI |
-| Calibration and measurement studios | method options without default | rows with default and reset | page, component | results and files pages not yet redone |
+| Calibration and measurement studios | method options without default | rows with default and reset | page, component | |
 | Keys | *none*, *No keys* | *Assign*, *Remove shortcut* | page | |
 | Learning Center | conversational titles | names of the subject | page, component | concepts and node texts not revised |
 | Panel below the graph, resources | | wording | page, without data | with a run, a debug session and recordings |

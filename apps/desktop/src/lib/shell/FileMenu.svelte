@@ -17,6 +17,7 @@
   import SunMoon from '@lucide/svelte/icons/sun-moon';
   import { Button } from '$lib/components/ui/button';
   import { fileName } from '$lib/format';
+  import { Popup } from '$lib/components/ui/popup';
   import StatusBar from '$lib/panels/StatusBar.svelte';
   import { can, command, shownKeys, withKeys } from '$lib/shell/commands';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -25,8 +26,7 @@
 
   const doc = $derived(model.doc);
   let open = $state(false);
-  let host: HTMLElement;
-  let opener: HTMLButtonElement;
+  let opener = $state<HTMLButtonElement>();
   let list: HTMLElement;
 
   // Which of the commands stand here; what they do and with which keys is
@@ -55,7 +55,7 @@
       event.preventDefault();
       event.stopPropagation();
       open = false;
-      opener.focus();
+      opener?.focus();
       return;
     }
     const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
@@ -67,14 +67,8 @@
   }
 </script>
 
-<svelte:window
-  onpointerdown={(event) => {
-    if (open && !host.contains(event.target as Node)) open = false;
-  }}
-/>
-
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="flex min-w-0 flex-1 items-center gap-1" bind:this={host} onkeydown={key}>
+<div class="flex min-w-0 flex-1 items-center gap-1" onkeydown={key}>
   <button class="flex h-8 min-w-0 items-center gap-1 rounded-md px-2 hover:bg-accent" title={doc?.path ?? 'Not saved yet'} aria-expanded={open} bind:this={opener} onclick={() => (open = !open)} data-testid="file-menu">
     <span class="truncate text-sm font-semibold">{fileName(doc?.path ?? null).replace(/\.ovflow\.json$/, '')}</span>
     <ChevronDown class="size-3.5 shrink-0 text-muted-foreground" />
@@ -90,7 +84,8 @@
   >
     <Save />{#if doc?.dirty}<span class="absolute top-1 right-1 size-1.5 rounded-full bg-primary"></span>{/if}
   </Button>
-  <div class="ov-float absolute top-11 right-3 left-3 z-40 p-1.5" class:hidden={!open} data-opener="file-menu" bind:this={list}>
+  <Popup anchor={opener} {open} opener="file-menu" class="w-72 p-1.5" onclose={() => (open = false)}>
+  <div bind:this={list}>
     {#each entries as { id, label, icon: Icon, title, name, testid } (id)}
       {@const it = command(id)}
       <button class="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-accent disabled:opacity-45" {title} aria-label={label} disabled={!can(model.bench, it)} data-testid={testid} onclick={() => choose(() => it.run(model.bench))}>
@@ -99,4 +94,5 @@
     {/each}
     <StatusBar {model} />
   </div>
+  </Popup>
 </div>
