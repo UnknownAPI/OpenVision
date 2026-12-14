@@ -420,7 +420,7 @@ written by `ov_onnx::fixtures`; trained task models need another source
   placement kept (tested).
 - **Compact geometry** investigated (`ov-cli/examples/geometry_bench.rs`):
   about 285 against 16 bytes per vertex, 100–300× packed time. ADR 0039
-  defers it to M9 because it changes the public `ListValue` API.
+  deferred it to M9 because it changes the public `ListValue` API (done there).
 - **M6-F (first parts).** calib3d, features2d, flann and video are now
   bound and linked (env.sh; inventory regenerated; the coverage report
   lists classes).

@@ -109,7 +109,7 @@ describe('what a search found', () => {
     await click('trial-open');
     await waitFor(() => expect(backend.callsTo('applyPatch')).toEqual([[backend.data.searches.select!.patch]]));
     // An unsaved change in the editor, which can be undone.
-    expect(model.doc?.dirty).toBe(true);
+    await waitFor(() => expect(model.doc?.dirty).toBe(true));
     expect(backend.callsTo('saveDocument')).toEqual([]);
   });
 

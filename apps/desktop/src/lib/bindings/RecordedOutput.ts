@@ -3,6 +3,10 @@ import type { RecordedValue } from "./RecordedValue";
 
 export type RecordedOutput = { 
 /**
- * `valid`, `invalid` and the like, as in a report.
+ * `valid` or `invalid`.
  */
-validity: string, value?: RecordedValue, unit?: string, };
+validity: string, 
+/**
+ * Why it is invalid.
+ */
+reason?: string, value?: RecordedValue, unit?: string, };

@@ -18,7 +18,7 @@
   } from '@xyflow/svelte';
   import { untrack } from 'svelte';
   import { connection, mayConnect } from '$lib/graph/connection.svelte';
-  import { NODE_MIME, SUBGRAPH_MIME } from '$lib/graph/dnd';
+  import { accepts, carry, dropped, letGo, tray } from '$lib/graph/dnd.svelte';
   import { parseEdgeId } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
   import NodeHost from './NodeHost.svelte';
@@ -165,13 +165,13 @@
   }
 
   function drop(event: DragEvent) {
-    const nodeType = event.dataTransfer?.getData(NODE_MIME);
-    const subgraph = event.dataTransfer?.getData(SUBGRAPH_MIME);
-    if (!nodeType && !subgraph) return;
+    const brought = dropped(event);
+    letGo();
+    if (!brought) return;
     event.preventDefault();
     const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    if (nodeType) void model.addNode(nodeType, position);
-    else if (subgraph) void model.addCall(subgraph, position);
+    if (brought.kind === 'node') void model.addNode(brought.id, position);
+    else void model.addCall(brought.id, position);
   }
 
   // A node that runs a subgraph offers to open it. The node renderer only
@@ -192,9 +192,12 @@
   role="application"
   aria-label="Workflow graph"
   ondragover={(event) => {
-    const types = event.dataTransfer?.types;
-    if (types?.includes(NODE_MIME) || types?.includes(SUBGRAPH_MIME)) event.preventDefault();
+    if (!accepts(event)) return;
+    event.preventDefault();
+    carry({ x: event.clientX, y: event.clientY });
   }}
+  ondragleave={() => carry(null)}
+  data-holding={tray.held?.over ? tray.held.id : undefined}
   ondrop={drop}
   onclick={opened}
 >

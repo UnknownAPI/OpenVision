@@ -42,7 +42,9 @@ goes on from its files when it is run again; a training from a checkpoint.
 Workers a program started end with it.
 
 **Where.** Records are in `.openvision/tasks` of the dataset: at most 200 that
-are over. A file there asks the program that runs a task to stop it. The folder
+are over. Work that waits in a queue of its own which holds for every
+program (`TaskNeeds::own_queue`, as for a training worker) says itself that it waits
+and takes no place until its turn. A file there asks the program that runs a task to stop it. The folder
 is machine state and does not belong in version control.
 
 ## Interfaces

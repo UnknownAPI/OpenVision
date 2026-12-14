@@ -709,6 +709,10 @@ fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let sha = input_text(ctx, "sha256")?;
     let full = ctx.resolve_path(&path);
     let key = resource_identity(&full);
+    // The model and what lies beside it are read too.
+    for (file, ..) in key.iter().flatten() {
+        ctx.depends_on(file.clone());
+    }
     let cached = key.as_ref().and_then(|k| {
         OPENED
             .lock()

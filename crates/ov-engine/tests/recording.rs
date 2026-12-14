@@ -148,6 +148,13 @@ fn a_recording_is_looked_at_without_doing_anything_again() {
     assert_eq!(effects, 3, "once per component");
     assert!(recording.failed());
     assert_eq!(recording.revision, Some(4));
+    // No result is said to be none, with the reason: not an empty one.
+    let all = &recording.outputs["all"];
+    assert_eq!(all.validity, "invalid");
+    assert!(all.value.is_none() && !all.reason.as_deref().unwrap().is_empty());
+    let good = record(&[4, 5], RecordingPolicy::default()).recording;
+    assert_eq!(good.outputs["all"].validity, "valid");
+    assert!(good.outputs["all"].reason.is_none() && good.outputs["all"].value.is_some());
     assert_eq!(recording.left_out, Default::default());
 
     let at = recording.next_failure(None).unwrap();

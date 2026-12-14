@@ -254,6 +254,34 @@ describe('AppModel', () => {
     expect(model.doc?.dirty).toBe(false);
   });
 
+  it('a late answer about the layout never brings back the document that was open before', async () => {
+    const { model, backend } = await ready();
+    const before = backend.doc;
+    let answer = (): void => undefined;
+    const real = backend.updateLayout;
+    let first = true;
+    backend.updateLayout = (update) => {
+      if (!first) return real(update);
+      first = false;
+      return new Promise((done) => (answer = () => done(before)));
+    };
+    const moved = model.updateLayout({ op: 'set_viewport', viewport: { x: 1, y: 2, zoom: 1 } });
+    await Promise.resolve();
+    const opened = model.open('other.ovflow.json');
+    await new Promise((done) => setTimeout(done));
+    // Asked for while the other one is being opened: it is about the one shown.
+    const late = model.updateLayout({ op: 'move_nodes', positions: { gray: { x: 1, y: 1 } } });
+    const edited = model.edit({ op: 'set_metadata', name: 'changed', description: '' });
+    await Promise.resolve();
+    backend.doc = { ...fixtures.emptyDocument(), path: 'other.ovflow.json' };
+    answer();
+    await Promise.all([moved, opened, late]);
+    expect(await edited).toBe(false);
+    expect(model.doc?.path).toBe('other.ovflow.json');
+    expect(backend.callsTo('updateLayout')).toHaveLength(0);
+    expect(backend.callsTo('applyEdit')).toHaveLength(0);
+  });
+
   it('leaves the placement of a node added without a position to the backend', async () => {
     const { model, backend } = await ready();
     await model.addNode('example.image.invert');

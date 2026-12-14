@@ -872,7 +872,10 @@ impl Optimization {
             Err((_, e))
                 if matches!(
                     e.code.as_str(),
-                    "io" | "study-changed" | "optimization-changed" | "internal"
+                    "io" | "study-changed"
+                        | "optimization-changed"
+                        | "objective-without-aim"
+                        | "internal"
                 ) =>
             {
                 return Err(e);
@@ -927,6 +930,15 @@ impl Optimization {
             return Err((false, DataError::new("optimization-changed", why)));
         }
         let summary = study.run(dataset, host, watch).map_err(|e| (true, e))?;
+        // Every other trial would have the same to say.
+        if let Some(o) = (self.definition().objectives.iter()).find(|o| o.without_aim(&summary)) {
+            let why = format!(
+                "more or less `{}` is neither better nor worse by itself: say the aim of this \
+                 objective (`lowest`, `highest` or near a number) in a new optimization",
+                o.metric
+            );
+            return Err((true, DataError::new("objective-without-aim", why)));
+        }
         trial.objectives = (self.definition().objectives.iter())
             .map(|o| o.achieved(&summary))
             .collect();

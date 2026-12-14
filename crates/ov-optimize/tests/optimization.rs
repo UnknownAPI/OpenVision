@@ -506,3 +506,20 @@ fn objectives_stay_apart_and_conditions_are_weighted_openly() {
     }
     assert_eq!(analysis.best.len(), 5);
 }
+
+#[test]
+fn an_objective_nobody_gave_a_direction_ends_the_search_at_once() {
+    let mut b = bench();
+    let mut a = asked(&b.workflow);
+    a["objectives"] = json!([{"metric": "acceptance.undecided"}]);
+    let o = b.create(&a);
+    let e = unwatched(|w| o.run(&mut b.data, &RunHost::default(), &me(), w)).unwrap_err();
+    assert_eq!(e.code, "objective-without-aim", "{e:?}");
+    assert_eq!(o.trials().unwrap().len(), 1);
+    // Said, it is an objective like any other.
+    a["name"] = json!("with an aim");
+    a["objectives"] = json!([{"metric": "acceptance.undecided", "aim": "lowest"}]);
+    let o = b.create(&a);
+    b.run(&o);
+    assert!(o.trials().unwrap().iter().all(|t| t.losses().is_some()));
+}

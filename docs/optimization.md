@@ -74,7 +74,8 @@ anything is written.
 An objective is any metric of the [evaluation](evaluation.md), also an
 extension's. Several are never added up: you get the trials nothing is better
 than in every respect. `aim` is `lowest`, `highest` or `{"near": 0}` where the
-metric itself does not say what is better.
+metric itself does not say what is better; without it the search ends at its first
+trial (`objective-without-aim`).
 
 `cost.mean` needs `options.costs` of the evaluation, in your numbers: what a
 defective part accepted, a good one rejected, a review and a failed run cost.

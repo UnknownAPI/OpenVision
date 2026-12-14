@@ -21,6 +21,7 @@ struct Bench {
     registry: Registry,
     log: Log,
     cache: Arc<Cache>,
+    threads: usize,
 }
 
 impl Bench {
@@ -30,6 +31,7 @@ impl Bench {
             registry,
             log,
             cache: Arc::new(Cache::new(1 << 24)),
+            threads: RunOptions::default().threads,
         }
     }
 
@@ -50,6 +52,7 @@ impl Bench {
         };
         let options = RunOptions {
             base_dir: PathBuf::from("note"),
+            threads: self.threads,
             cache,
             ..RunOptions::default()
         };
@@ -218,13 +221,18 @@ fn a_changed_file_is_read_again_and_so_is_what_depends_on_it() {
         handle.set_modified(then).unwrap();
     };
     write("four");
-    let bench = Bench::new();
+    let mut bench = Bench::new();
+    bench.threads = 1;
     let wf = workflow(json!({
         "outputs": {"out": {"type": "core.int", "source": {"node": "after", "port": "x"}}},
         "nodes": {
             "read": {"type": "test.length", "type_version": 1,
                      "inputs": {"path": {"const": file.to_str().unwrap()}}},
-            "after": work(from("read", "x"))}
+            "after": work(from("read", "x")),
+            // Runs after `read` and has nothing to do with it.
+            "s_cheap": {"type": "test.add", "type_version": 1, "after": ["read"],
+                        "inputs": {"a": {"const": 1}, "b": {"const": 2}}},
+            "t_apart": work(from("s_cheap", "sum"))}
     }));
     // A file created a moment ago may still be changing unseen: not kept.
     let report = bench.run(&wf, &BTreeMap::new());
@@ -247,6 +255,7 @@ fn a_changed_file_is_read_again_and_so_is_what_depends_on_it() {
         &CacheOutcome::FileChanged { file: file.clone() }
     );
     assert_eq!(out(&report, "out"), 6);
+    assert_eq!(of(&report, "t_apart"), &CacheOutcome::Reused);
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

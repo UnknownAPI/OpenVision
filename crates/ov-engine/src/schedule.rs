@@ -740,6 +740,8 @@ fn invoke(plan: &Plan, node: &mut Box<dyn Node>, invocation: Invocation, host: &
     let level = level_of(step, host);
     let mut produced: Vec<(PortId, Value)> = Vec::with_capacity(step.outputs.len());
     let mut named = Vec::new();
+    // What the steps before this one read is not what this one reads.
+    let of_others = host.take_files();
     let paused_before = shared.paused();
     let copies = copies_of_thread();
     // Only a result that may be kept has to know when it began.
@@ -794,6 +796,7 @@ fn invoke(plan: &Plan, node: &mut Box<dyn Node>, invocation: Invocation, host: &
         }
         None => Files::default(),
     };
+    host.named(of_others);
     let result = result
         .and_then(|()| {
             produced.iter().try_for_each(|(port, value)| match value {

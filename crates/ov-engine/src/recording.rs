@@ -24,7 +24,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
 use crate::execute::{
-    EffectPolicy, ExecutionReport, Executor, NodeReport, RunOptions, RunStatus, TraceOptions, nanos,
+    EffectPolicy, ExecutionReport, Executor, NodeReport, RunOptions, RunStatus, TraceOptions,
+    Validity, nanos,
 };
 use crate::record::Machine;
 use crate::trace::{TraceEvent, TraceEventKind, visit};
@@ -172,8 +173,12 @@ pub struct Configuration {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RecordedOutput {
-    /// `valid`, `invalid` and the like, as in a report.
+    /// `valid` or `invalid`.
     pub validity: String,
+    /// Why it is invalid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub value: Option<RecordedValue>,
@@ -442,8 +447,13 @@ impl Recording {
         }
         let outputs = (run.report.outputs.iter())
             .map(|(id, published)| {
+                let (validity, reason) = match &published.validity {
+                    Validity::Valid => ("valid", None),
+                    Validity::Invalid { reason } => ("invalid", Some(reason.clone())),
+                };
                 let output = RecordedOutput {
-                    validity: text_of(&published.validity),
+                    validity: validity.to_owned(),
+                    reason,
                     value: (published.value.as_ref()).map(|value| keeping.keep(value, true)),
                     unit: published.unit.clone(),
                 };

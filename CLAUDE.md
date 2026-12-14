@@ -64,6 +64,7 @@ cargo test -p ov-calib-studio --features ts export_bindings          # src/lib/b
 cargo test -p ov-eval --features ts export_bindings                  # src/lib/bindings (datasets, studies)
 cargo test -p ov-train --features ts export_bindings                 # src/lib/bindings (training)
 cargo test -p ov-optimize --features ts export_bindings              # src/lib/bindings (optimization)
+cargo test -p ov-workbench --features ts export_bindings             # src/lib/bindings (recordings, experiments, previews, tasks)
 OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/fixtures
 ```
 
@@ -244,6 +245,21 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   onnx --test training` (about a quarter of an hour; also in CI).
   `architectures.json` is generated (`OV_UPDATE_GENERATED=1` with the worker's
   tests). Real trainings: `examples/model-training`, results in `results/`.
+- Performance (ADR 0073 to 0076, docs/performance.md): an optimisation that must
+  not change results is proven with `examples/performance/equal.mjs` (no
+  tolerance) and measured with `measure.mjs` on release builds of one day with
+  nothing else running; raw numbers stay in `results/`. A node that reads a file
+  names it (`ExecContext::depends_on`), also the files that file refers to, or
+  its result goes stale in a cache. Threads come from `ov_core::threads`; a
+  library with threads of its own is counted with `occupy`.
+- Optimization, recordings, experiments, tasks (ADR 0077 to 0080): an operation
+  exists once, in `ov_optimize::service` or `ov_workbench`. A search never sees a
+  locked partition and changes no workflow; taking a result over is a person's
+  decision and one patch. A recording is looked at without running anything;
+  what it does not hold is said to be missing. Work that takes long goes through
+  `ov_tasks::tracked`.
+- In the desktop everything that replaces the document goes through
+  `AppModel.#inOrder`; a gesture in progress is transient state of the window.
 - Interface (docs/ux/README.md): until the redesign of M9.25 a change adds no
   permanent panel and no permanent toolbar button, shows essentials first and
   folds the rest away, keeps meaning out of components, makes one gesture one
@@ -294,7 +310,9 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twenty-five scenarios (`dataset-studio.mjs` annotates and
+- `pnpm e2e` runs twenty-eight scenarios (`interaction.mjs` measures how the window
+  follows the hand, docs/interaction-performance.md; `engineering.mjs` covers profile, cache, trying values,
+  debugger, recordings; `optimization.mjs` a search, comparison, choice and stopping; `app.mjs` is their shared helper; `dataset-studio.mjs` annotates and
   evaluates a dataset; `training.mjs` trains, compares, exports, evaluates and
   opens a model with the example backend, and chooses samples; `datasets.mjs` answers file dialogs
   through `OV_E2E_DIALOG_ANSWERS`; `hidpi.mjs` covers device-pixel ratios 1, 2

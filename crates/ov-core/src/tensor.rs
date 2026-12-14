@@ -1034,6 +1034,8 @@ impl Tensor {
         let shape = self.0.shape.to_vec();
         let strides = contiguous_strides(&shape);
         let t = Self::build(self.0.element, shape, strides, 0, Storage::Host(data))?;
+        let bytes = usize::try_from(t.byte_len()).unwrap_or(usize::MAX);
+        crate::memory::copied(crate::memory::CopyKind::Materialized, bytes);
         Ok(t.with_inner(|i| {
             i.axis_names = self.0.axis_names.clone();
             i.quantization = self.0.quantization.clone();

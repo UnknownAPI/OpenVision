@@ -60,7 +60,10 @@ versions, settings, inputs, and the files it names ([ADR
 | `too_large`, or it had to make room | the cache holds 512 MiB in an editor |
 
 A node of an extension that reads a file has to name it, or nothing after it is
-used again ([extension-sdk.md](extension-sdk.md)).
+used again ([extension-sdk.md](extension-sdk.md)). A file that names others is all
+of them: a model resource counts with its network and the data beside it, so that
+a network replaced under the same resource is noticed. What is named by a step
+counts for that step, not for others that ran before it.
 
 ## Previews
 

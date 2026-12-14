@@ -272,6 +272,7 @@ pub fn tensor_from_image(image: &Image, chw: bool, batch: bool) -> Result<Tensor
     let c = image.format().channels();
     let bpp = image.format().bytes_per_pixel();
     let row_bytes = w * bpp;
+    ov_core::memory::copied(ov_core::memory::CopyKind::ImageToTensor, h * row_bytes);
     let rows = (0..h).map(|y| &image.row(y)[..row_bytes]);
     let data: HostData = match image.format() {
         PixelFormat::Gray8 | PixelFormat::Rgb8 | PixelFormat::Rgba8 => {
@@ -423,6 +424,7 @@ pub fn image_from_tensor(t: &Tensor, chw: bool) -> Result<Image, NodeError> {
         HostData::F32(v) => v.iter().flat_map(|x| x.to_le_bytes()).collect(),
         _ => return Err(unsupported("unexpected element type".into())),
     };
+    ov_core::memory::copied(ov_core::memory::CopyKind::TensorToImage, bytes.len());
     let mut image = Image::from_vec(w as u32, h as u32, format, bytes)
         .map_err(|e| NodeError::internal(e.to_string()))?;
     if let Some(p) = hwc.placement()
@@ -1773,6 +1775,28 @@ mod tests {
         )
         .map(|o| tensor_of(&output(&o, "tensor")))
         .map_err(|e| e.code.unwrap_or_default())
+    }
+
+    #[test]
+    fn what_changing_between_pictures_and_tensors_copies_is_counted() {
+        use ov_core::memory::{CopyKind, copies_of_thread};
+        let image = Image::from_vec(5, 4, PixelFormat::Rgb8, vec![7; 60]).unwrap();
+        let before = copies_of_thread();
+        let t = tensor_from_image(&image, true, true).unwrap();
+        image_from_tensor(&t, true).unwrap();
+        let made = copies_of_thread().since(&before);
+        assert_eq!(made.of(CopyKind::ImageToTensor), 60);
+        assert_eq!(made.of(CopyKind::TensorToImage), 60);
+        // Written out in the order of its axes only where it is not already.
+        let before = copies_of_thread();
+        let plain = Tensor::from_host(&[2, 3], vec![1.0f32; 6].into()).unwrap();
+        plain.contiguous().unwrap();
+        assert_eq!(copies_of_thread().since(&before).total(), 0);
+        plain.permute(&[1, 0]).unwrap().contiguous().unwrap();
+        assert_eq!(
+            copies_of_thread().since(&before).of(CopyKind::Materialized),
+            24
+        );
     }
 
     #[test]

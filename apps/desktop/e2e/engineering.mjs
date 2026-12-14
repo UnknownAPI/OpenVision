@@ -138,36 +138,36 @@ await scenario(
     await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'the value as it was');
 
     console.log('a breakpoint with a condition, watches');
-    await select('mask');
+    await select('count');
     await click('breakpoint-after');
     await click('tab-debug');
     // A condition that is false: the run goes through.
-    await page.evaluate(`document.querySelector('${tid('breakpoint-condition-mask')}').closest('details').open = true`);
-    await put('breakpoint-condition-mask', '$tone.image.width < 100');
+    await page.evaluate(`document.querySelector('${tid('breakpoint-condition-count')}').closest('details').open = true`);
+    await put('breakpoint-condition-count', '$count.count < 5');
     await click('debug-run');
     await finished();
     check(await page.evaluate(`${q('debug-controls')} === null`), 'where the condition is false the run does not stop');
-    await put('breakpoint-condition-mask', '$tone.image.width > 100');
+    await put('breakpoint-condition-count', '$count.count > 5');
     await click('debug-run');
-    await has('debug-paused', 'mask', 60_000);
+    await has('debug-paused', 'count', 60_000);
     check(true, 'where it is true it does');
-    await put('debug-expression', '$tone.image.width * 2');
+    await put('debug-expression', '$count.count * 2');
     await click('debug-evaluate');
-    await has('debug-answer', String(W * 2));
+    await has('debug-answer', String(2 * above(120)));
     check(true, 'an expression is computed where the run waits');
-    await put('debug-expression', '$tone.image.height + 1');
+    await put('debug-expression', '$count.count + 1');
     await click('debug-watch');
-    await has('debug-watch-value', String(H + 1));
+    await has('debug-watch-value', String(above(120) + 1));
     await shot('183-debug-condition');
     await click('debug-step-over');
-    await has('debug-paused', 'count', 30_000);
-    await has('debug-watch-value', String(H + 1));
+    await has('debug-paused', 'half', 30_000);
+    await has('debug-watch-value', String(above(120) + 1));
     check(true, 'a watch is computed again at the next pause');
     await click('debug-continue');
     await gone('debug-controls');
 
     console.log('a pause at a failure');
-    await select('mask');
+    await select('count');
     await click('breakpoint-after');
     await click('tab-debug');
     await click('pause-on-failure');

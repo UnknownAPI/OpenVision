@@ -417,7 +417,7 @@ export class AppModel {
 
   async newDocument(): Promise<void> {
     if (!(await this.#confirmDiscard())) return;
-    await this.#guard(async () => this.#replaceDocument(await this.#backend.newDocument()));
+    await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.newDocument())));
   }
 
   /** Opens `path`, or asks the user for a file when none is given. */
@@ -425,7 +425,7 @@ export class AppModel {
     if (!(await this.#confirmDiscard())) return;
     const target = path ?? (await this.#backend.pickOpenPath());
     if (!target) return;
-    await this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target)));
+    await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target))));
   }
 
   /**
@@ -435,10 +435,12 @@ export class AppModel {
    */
   async openWith(path: string, patch: Patch): Promise<boolean> {
     if (!(await this.#confirmDiscard())) return false;
-    return this.#guard(async () => {
-      this.#replaceDocument(await this.#backend.openDocument(path));
-      this.#accept(await this.#backend.applyPatch(patch));
-    });
+    return this.#inOrder(() =>
+      this.#guard(async () => {
+        this.#replaceDocument(await this.#backend.openDocument(path));
+        this.#accept(await this.#backend.applyPatch(patch));
+      }),
+    );
   }
 
   /**
@@ -453,15 +455,17 @@ export class AppModel {
     const name = (template.split(/[\\/]/).pop() ?? 'workflow.ovflow.json').replace(/\.ovflow\.json$/, '');
     const target = await this.#backend.pickSavePath(`${name}-copy.ovflow.json`);
     if (!target) return;
-    await this.#guard(async () => this.#replaceDocument(await this.#backend.newFromTemplate(template, target)));
+    await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.newFromTemplate(template, target))));
   }
 
   async save(): Promise<void> {
     if (!this.doc) return;
     if (this.doc.path === null) return this.saveAs();
-    await this.#guard(async () => {
-      this.doc = await this.#backend.saveDocument(null);
-    });
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.saveDocument(null);
+      }),
+    );
     // Another program changed the file: nothing was written. The person
     // decides between their version and the file's.
     if (this.error?.kind === 'externally_modified') this.diskConflict = true;
@@ -508,10 +512,12 @@ export class AppModel {
 
   /** Replaces the changed file with this window's version: the person's decision. */
   async overwriteDisk(): Promise<void> {
-    await this.#guard(async () => {
-      this.doc = await this.#backend.saveDocument(null, true);
-      this.diskConflict = false;
-    });
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.saveDocument(null, true);
+        this.diskConflict = false;
+      }),
+    );
   }
 
   /** Keeps working on this version; the next save asks again. */
@@ -523,9 +529,11 @@ export class AppModel {
   async saveAs(): Promise<void> {
     const target = await this.#backend.pickSavePath(this.doc?.path ?? null);
     if (!target) return;
-    await this.#guard(async () => {
-      this.doc = await this.#backend.saveDocument(target);
-    });
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.saveDocument(target);
+      }),
+    );
   }
 
   /** A snapshot arrived: a subgraph that was open may be gone (undo, removal). */
@@ -561,7 +569,10 @@ export class AppModel {
         command.op === 'within';
       return scope === null || whole ? command : { op: 'within', subgraph: scope, command };
     };
+    const document = this.documentEpoch;
     return this.#inOrder(async () => {
+      // Meant for a document that is no longer open.
+      if (document !== this.documentEpoch) return false;
       const edited = await this.#guard(async () => {
         const revision = this.doc?.revision ?? null;
         // Several commands are one change: one revision, one undo step.
@@ -585,9 +596,10 @@ export class AppModel {
   #changes: Promise<unknown> = Promise.resolve();
 
   /**
-   * Runs changes of the document one after the other. Each is sent with
-   * the revision the one before it produced, so that two edits made in
-   * quick succession are not taken for a conflict.
+   * Runs changes of the document one after the other: edits, layout, saving,
+   * opening another. Each is sent with the revision the one before it
+   * produced, so that two edits made in quick succession are not taken for a
+   * conflict, and no late answer brings back a document that was replaced.
    */
   #inOrder<T>(change: () => Promise<T>): Promise<T> {
     const result = this.#changes.then(change, change);
@@ -853,16 +865,23 @@ export class AppModel {
     const canvas =
       update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed' || update.op === 'set_group' || update.op === 'set_comment';
     const sent: LayoutUpdate = scope !== null && canvas ? { op: 'within', subgraph: scope, update } : update;
-    await this.#guard(async () => {
-      this.doc = await this.#backend.updateLayout(sent);
+    const document = this.documentEpoch;
+    await this.#inOrder(async () => {
+      // Meant for a document that is no longer open.
+      if (document !== this.documentEpoch) return;
+      await this.#guard(async () => {
+        this.doc = await this.#backend.updateLayout(sent);
+      });
     });
   }
 
   /** Re-reads the document, which re-validates it, and shows the problems. */
   async validate(): Promise<void> {
-    await this.#guard(async () => {
-      this.doc = await this.#backend.getDocument();
-    });
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.getDocument();
+      }),
+    );
     this.bottomTab = 'problems';
   }
 

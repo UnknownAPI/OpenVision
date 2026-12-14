@@ -444,6 +444,14 @@ pub struct Achieved {
 }
 
 impl Objective {
+    /// Whether nobody has said what is better: neither the metric nor the aim.
+    pub(crate) fn without_aim(&self, summary: &StudySummary) -> bool {
+        matches!(self.aim, Aim::Better)
+            && (summary.levels.iter())
+                .flat_map(|l| &l.metrics)
+                .any(|m| m.id == self.metric && m.better == ov_eval::Better::Neither)
+    }
+
     /// Reads it from what an evaluation found.
     pub fn achieved(&self, summary: &StudySummary) -> Achieved {
         let mut out = Achieved {

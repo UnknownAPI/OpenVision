@@ -96,7 +96,7 @@ const RECORDER = `(() => {
     for (const t of waiting) pace.latency.push(end - t);
     waiting = [];
   };
-  for (const type of ['pointermove', 'wheel']) {
+  for (const type of ['pointermove', 'wheel', 'dragover']) {
     window.addEventListener(type, (event) => {
       if (!pace.on) return;
       const at = event.timeStamp;
@@ -258,6 +258,26 @@ await scenario(
       await stroke(handle, { x: 120, y: 0 });
       await stroke({ x: handle.x + 120, y: handle.y }, { x: -120, y: 0 });
     });
+
+    console.log('the library');
+    await open('graph50.ovflow.json', `document.querySelectorAll('.ov-node').length > 10`);
+    await page.fill('[aria-label="Search nodes"]', 'std.math.add');
+    await there('library-std.math.add');
+    const tile = await page.evaluate(`(() => { const r = ${q('library-std.math.add')}.getBoundingClientRect(); return { x: r.left + 30, y: r.top + 8 }; })()`);
+    const paperArea = await canvas();
+    const target = { x: paperArea.left + paperArea.width * 0.5, y: paperArea.top + paperArea.height - 90 };
+    const all = () => page.evaluate(`Number(${q('status-bar')}.innerText.match(/(\\d+) nodes/)[1])`);
+    const revisionNow = () => page.evaluate(`Number(${q('status-bar')}.innerText.match(/Revision (\\d+)/)[1])`);
+    const shown = () => page.evaluate(`[...document.querySelectorAll('.svelte-flow__node')].map((n) => n.dataset.id)`);
+    const had = { nodes: await all(), revision: await revisionNow(), shown: await shown() };
+    await measure('50 nodes: drag a node from the library', () => page.carry(tile, target));
+    await tools.until('the new node', async () => (await all()) === had.nodes + 1);
+    check((await revisionNow()) === had.revision + 1, 'a node dragged from the library is one change');
+    const added = await tools.until('the new node to be drawn', async () => (await shown()).find((id) => !had.shown.includes(id)));
+    const lies = await page.evaluate(`(() => { const r = document.querySelector('.svelte-flow__node[data-id="${added}"]').getBoundingClientRect(); return { x: r.left, y: r.top }; })()`);
+    check(near(lies.x, target.x, 3) && near(lies.y, target.y, 3), `it is where it was dropped: ${JSON.stringify(lies)}`);
+    await page.key('s', { code: 'KeyS', keyCode: 83, modifiers: 2 });
+    await page.waitFor(`${q('save-state')}.innerText.includes('Saved')`, 'the change to be saved');
 
     console.log('a large image');
     await open('view.ovflow.json', `document.querySelectorAll('.ov-node').length === 2`);
