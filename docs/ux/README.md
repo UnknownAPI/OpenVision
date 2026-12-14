@@ -12,7 +12,7 @@ and afterwards.
 | [audit.md](audit.md) | How the interface is arranged today and what follows from it |
 | [concepts.md](concepts.md) | Three arrangements, compared, and a recommendation |
 | [known-problems.md](known-problems.md) | What is wrong today, with the place in the code |
-| [interactions.json](interactions.json) | The interaction catalogue: format and first entries |
+| [interactions.md](interactions.md) | The interaction catalogue, made of [interactions.json](interactions.json): graph, viewer, annotation, properties |
 
 ## The window
 

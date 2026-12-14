@@ -50,8 +50,20 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   On the desk machine the browser without a window drew at no even pace on 2026-12-14 (stills of
   seconds with an idle processor, before these changes as well): checks of `bench/shell.mjs` that count on
   time failed there, different ones each run. CI runs them.
-  **Next:** the owner's answer at checkpoint D;
-  then the other insides: properties, datasets, calibration, training, validation,
+  The owner accepted the direction of viewer and annotation on 2026-12-14; **checkpoint D stays
+  open** until the application is verified, filmed in CI and looked at. Run 49301648231 on `f109daa`
+  failed in four Windows scenarios. Two were faults of the application, corrected: half a step of
+  the wheel at 200 %, and a very small picture that could not be enlarged. Two were faults of the
+  scenarios (a revision is never given twice; the list of nodes was not open). `inspection` passed
+  there and in two runs before, after one failure on `ab89576` **whose cause is still not known**:
+  the scenario now says whether a click did nothing, and `recordings.yml` repeats it ten times
+  (artifact `repeated`). `e2e/picture.mjs` is new: looking, drawing, changing, painting and going
+  from sample to sample in the application at the pace of a hand; it has not run yet.
+  [Every interaction](ux/interactions.md) of viewer, annotation and properties is in the catalogue.
+  The properties are new ([design-system.md](ux/design-system.md#properties)): `lib/properties`,
+  numbers that are pulled, what they do seen meanwhile, several nodes together, expressions in
+  colour. Component tests and `bench/properties.mjs`; in the application `engineering.mjs`, to be read.
+  **Next:** read those runs and show the films; then the insides of the studios: datasets, calibration, training, validation,
   debugging, optimization. [Report of the first review](m9.25-first-review.md),
   [270 criteria](m9.25-acceptance-review.md), [audit](ux/audit.md), [concepts](ux/concepts.md).
 - Specification of M5: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);

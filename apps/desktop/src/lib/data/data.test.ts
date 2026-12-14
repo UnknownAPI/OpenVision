@@ -291,6 +291,127 @@ describe('annotating', () => {
     expect(edits()[1]).toMatchObject({ edit: 'remove_annotations', annotations: ['a000099'] });
   });
 
+  it('takes away one thing at a time: a corner, the annotation, or what is being clicked', async () => {
+    const canvas = await annotating();
+    const { annotate } = model.data;
+    const handles = annotate.shown!.drawing.annotations.find((a) => a.id === 'a000007')!.overlay!.handles!;
+    const press = (key: string) => fireEvent.keyDown(canvas, { key });
+    annotate.select(['a000007'], 'corner');
+    const role = (as: 'vertex' | 'resize') => {
+      annotate.shown = { ...annotate.shown!, drawing: { ...annotate.shown!.drawing, annotations: annotate.shown!.drawing.annotations.map((a) => (a.id === 'a000007' ? { ...a, overlay: { ...a.overlay!, handles: handles.map((h) => ({ ...h, role: as })) } } : a)) } };
+    };
+    role('vertex');
+    await press('Delete');
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(edits()[0]).toMatchObject({ annotations: ['a000007'], change: { set: 'remove_vertex', handle: 'corner' } });
+    // A handle that is no corner cannot be taken away: the annotation is meant.
+    role('resize');
+    annotate.handle = 'corner';
+    await press('Delete');
+    await waitFor(() => expect(edits()).toHaveLength(2));
+    expect(edits()[1]).toMatchObject({ edit: 'remove_annotations' });
+    // While a polygon is clicked, its last corner.
+    await shape('std.polygon');
+    annotate.select(['a000007']);
+    for (const p of [[2, 2], [30, 2]] as [number, number][]) await drag(canvas, [p]);
+    await press('Delete');
+    expect(canvas.dataset.clicked).toBe('1');
+    await press('Escape');
+    expect(canvas.dataset.clicked).toBe('0');
+    expect(edits()).toHaveLength(2);
+  });
+
+  it('makes no polygon that crosses itself', async () => {
+    const canvas = await annotating();
+    await shape('std.polygon');
+    for (const p of [[2, 2], [30, 2], [30, 25]] as [number, number][]) await drag(canvas, [p]);
+    await drag(canvas, [[12, 0]]);
+    expect(canvas.dataset.clicked).toBe('3');
+    expect(text('annotate-live')).toBe('the outline would cross itself');
+    // Back to the first point it would go through the first edge.
+    await drag(canvas, [[40, 25]]);
+    await drag(canvas, [[40, 10]]);
+    await fireEvent.keyDown(canvas, { key: 'Enter' });
+    expect(edits()).toEqual([]);
+    expect(Number(canvas.dataset.clicked)).toBeGreaterThan(3);
+  });
+
+  it('draws straight with Shift, and moves by the arrows as one change', async () => {
+    const canvas = await annotating();
+    await shape('std.rectangle');
+    await drag(canvas, [[10, 2], [20, 11]], { shiftKey: true });
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    const [from, to] = (edits()[0] as unknown as { points: [number, number][] }).points;
+    expect(to![0] - from![0]).toBeCloseTo(to![1] - from![1], 9);
+    await fireEvent.keyDown(canvas, { key: 'v' });
+    model.data.annotate.select(['a000007']);
+    for (let i = 0; i < 5; i++) await fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+    await fireEvent.keyDown(canvas, { key: 'ArrowDown', shiftKey: true });
+    expect(edits()).toHaveLength(1);
+    await waitFor(() => expect(edits()).toHaveLength(2));
+    expect(edits()[1]).toMatchObject({ change: { set: 'transform', matrix: [1, 0, 5, 0, 1, 10, 0, 0, 1] } });
+  });
+
+  it('paints on with strokes faster than the answers: one area, every stroke seen', async () => {
+    const canvas = await annotating();
+    const { annotate } = model.data;
+    await click('class-print');
+    await click('tool-brush');
+    let release = () => {};
+    backend.data.held.set('edit', new Promise((done) => (release = done)));
+    const ask = backend.data.ask.bind(backend.data);
+    backend.data.ask = (async (path: string, version: string | null, request: { op: string; edit?: { edit: string } }, by: string) => {
+      const answer = await ask(path, version, request as never, by);
+      return request.op === 'edit' ? { ...(answer as object), annotations: request.edit?.edit === 'draw_mask' ? ['a000050'] : [] } : answer;
+    }) as typeof backend.data.ask;
+    await drag(canvas, [[10, 20], [18, 21]]);
+    await drag(canvas, [[10, 24], [18, 25]]);
+    expect(annotate.strokes).toHaveLength(2);
+    backend.data.held.delete('edit');
+    release();
+    await waitFor(() => expect(edits()).toHaveLength(2));
+    expect(edits().map((e) => e.edit)).toEqual(['draw_mask', 'change']);
+    expect(edits()[1]).toMatchObject({ annotations: ['a000050'], change: { set: 'paint', erase: false } });
+    await waitFor(() => expect(annotate.strokes).toEqual([]));
+  });
+
+  it('changes name, picture and tools at once when the next sample has arrived', async () => {
+    const canvas = await annotating();
+    const { annotate } = model.data;
+    let release = () => {};
+    backend.data.held.set('sample', new Promise((done) => (release = done)));
+    await fireEvent.keyDown(canvas, { key: 'n' });
+    await fireEvent.keyDown(canvas, { key: 'n' });
+    await waitFor(() => expect(annotate.opening?.index).toBe(2));
+    // The picture on screen is still that of the first, and so is its name.
+    expect(annotate.id).toBe('s000001');
+    expect(at('annotate-sample').dataset.sample).toBe('s000001');
+    await waitFor(() => expect(at('annotate-late')).toBeTruthy());
+    backend.data.held.delete('sample');
+    release();
+    await waitFor(() => expect(annotate.index).toBe(2));
+    expect(annotate.id).not.toBe('s000001');
+    expect(annotate.opening).toBeNull();
+    // What others listen for is left to them.
+    await fireEvent.keyDown(canvas, { key: 'p', ctrlKey: true });
+    expect(annotate.opening).toBeNull();
+  });
+
+  it('zooms by two fingers also with the brush, and changes its size with the wheel and Ctrl', async () => {
+    const canvas = await annotating();
+    const { annotate } = model.data;
+    await click('class-print');
+    await click('tool-brush');
+    const [radius, { scale }] = [annotate.radius, annotate.view];
+    // jsdom's wheel event knows no modifier keys.
+    const wheel = (deltaY: number) => fireEvent(canvas, Object.assign(new Event('wheel', { bubbles: true, cancelable: true }), { deltaY, deltaMode: 0, ctrlKey: true, clientX: 80, clientY: 80 }));
+    await wheel(-6);
+    expect(annotate.radius).toBe(radius);
+    expect(annotate.view.scale).toBeGreaterThan(scale);
+    await wheel(-100);
+    expect(annotate.radius).toBeGreaterThan(radius);
+  });
+
   it('keeps a handle at its distance from the hand', async () => {
     const canvas = await annotating();
     await drag(canvas, [[4, 6]]);

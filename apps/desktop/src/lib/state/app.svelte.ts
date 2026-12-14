@@ -1273,7 +1273,7 @@ export class AppModel {
       const variable = this.current?.variables?.[target.id];
       return variable && variable.scope !== 'execution' && variable.value !== undefined ? variable.value : null;
     }
-    const tried = target.scope === null ? this.trying.valueOf(target.node, target.port) : undefined;
+    const tried = this.trying.valueOf(target.node, target.port, target.scope);
     if (tried !== undefined) return tried;
     const binding = this.current?.nodes[target.node]?.inputs?.[target.port];
     return binding && 'const' in binding ? binding.const : null;

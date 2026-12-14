@@ -82,3 +82,12 @@ measured latencies are in [performance.md](performance.md#previews).
 `Experiment`, `Session::preview`, `Session::begin_preview` in `ov-session`; the
 operations `preview` and `experiment…` of `ov_workbench` for the command line
 and MCP ([mcp.md](mcp.md#work-on-workflow-files)).
+
+## A value in the hand
+
+A number pulled in the properties asks the same preview as *Try values* (`TryModel.hold`,
+`letGo`), without a mode to begin or end: a quick look while it moves, where the node has
+one; when it is let go of the value becomes one change of the document and the exact
+result is asked for the new revision. It is shown, named a preview, until a run or the
+next change. Nothing is asked before the first run, for nodes with effects or state, or
+while something is typed.

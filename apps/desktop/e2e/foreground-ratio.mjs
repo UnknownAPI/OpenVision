@@ -379,7 +379,7 @@ async function main() {
     (await page.evaluate(text(`${tid('inspector-output-result')} ${tid('port-type')}`))) === 'Float',
     'a generic node bound to a variable takes the type of the variable',
   );
-  await page.click(`${tid('inspector-output-result')} button`);
+  await page.click(tid('publish-result'));
   await page.waitFor(`${q(tid('workflow-output-identity_result'))} !== null`, 'the published output');
   const variableResult = `(${q(`${tid('result-identity_result')} td:nth-child(2)`)}?.innerText.trim() ?? '')`;
   await page.click('[title="Run the workflow (F5)"]');

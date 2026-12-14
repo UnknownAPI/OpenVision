@@ -1,6 +1,7 @@
 <script lang="ts">
   // The annotation editor: classes and tools, the picture, and what is
   // known of the annotations selected.
+  import { devicePixelRatio } from 'svelte/reactivity/window';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Eye from '@lucide/svelte/icons/eye';
@@ -45,7 +46,7 @@
   });
   // A sample selected in the list is the one to annotate.
   $effect(() => {
-    if (annotate.id !== null || data.total === 0) return;
+    if (annotate.id !== null || annotate.opening !== null || data.total === 0) return;
     const index = data.anchor ?? 0;
     const row = data.row(index);
     if (row) void annotate.open(row.id, index);
@@ -70,7 +71,7 @@
     annotate.tool = fits(tool) ? tool : types[0] ? { draw: types[0].id } : paints ? 'brush' : 'select';
   }
   const HINT = {
-    select: 'Click selects, Shift adds, dragging moves. Arrows move by a pixel, Delete removes.',
+    select: 'Click selects, Shift adds, dragging moves. Arrows move by a pixel, Delete removes the corner chosen, or all of it.',
     brush: 'Paint. Ctrl and the wheel or [ ] change the size.',
     eraser: 'Erase from the selected area. Ctrl and the wheel or [ ] change the size.',
     fill: 'Click a hole or a gap of the selected area to fill it.',
@@ -81,8 +82,8 @@
     const tool = annotate.tool;
     if (typeof tool !== 'object') return HINT[tool];
     const gesture = drawable.find((t) => t.id === tool.draw)?.gesture;
-    if (gesture?.kind === 'clicks') return 'Click each point; Enter, a double click or the first point ends it. Backspace takes the last one back.';
-    return gesture?.kind === 'click' ? 'Click where it is.' : 'Drag it.';
+    if (gesture?.kind === 'clicks') return 'Click each point; Enter, a double click or the first point ends it. Backspace takes the last one back, Shift keeps it straight.';
+    return gesture?.kind === 'click' ? 'Click where it is.' : 'Drag it; with Shift as high as wide.';
   });
 </script>
 
@@ -92,6 +93,7 @@
     <button class="step" onclick={() => annotate.step(1)} disabled={annotate.index === null || annotate.index + 1 >= data.total} aria-label="Next sample" title="Next sample (N)" data-testid="annotate-next"><ChevronRight class="size-4" /></button>
     <span class="min-w-0 truncate px-1 font-medium" data-testid="annotate-sample" data-sample={annotate.id}>{annotate.sample?.name ?? 'no sample'}</span>
     {#if annotate.sample && annotate.index !== null}<span class="shrink-0 text-muted-foreground tabular-nums">{annotate.index + 1} of {data.total}</span>{/if}
+    {#if annotate.late}<span class="shrink-0 text-muted-foreground" role="status" data-testid="annotate-late">opening {(annotate.opening?.index ?? 0) + 1}…</span>{/if}
     {#if (annotate.sample?.images?.length ?? 0) > 1}
       <select
         class="ov-select ml-2"
@@ -185,7 +187,7 @@
             <div class="pointer-events-none absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-1.5">
               <AnnotationTools
                 {annotate}
-                percent={Math.round(annotate.view.scale * (window.devicePixelRatio || 1) * 100)}
+                percent={Math.round(annotate.view.scale * (devicePixelRatio.current || 1) * 100)}
                 bind:snap
                 bind:sizing
                 onzoom={(steps) => canvas?.zoom(steps)}

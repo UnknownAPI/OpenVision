@@ -3,6 +3,7 @@
   // over it. Pixels come as an overview and tiles (`viewer/raster.ts`),
   // overlays from the backend; positions are pixels of the original image.
   import { untrack } from 'svelte';
+  import { devicePixelRatio } from 'svelte/reactivity/window';
   import { TOOL_POINTS, type Point, type StudioModel } from '$lib/state/studio.svelte';
   import { drawOverlay } from '$lib/viewer/draw';
   import { Picture } from '$lib/viewer/picture.svelte';
@@ -35,7 +36,7 @@
   const picture = new Picture(untrack(() => api));
   const info = $derived(studio.shown?.info ?? null);
   const source = $derived(info ? { width: info.width, height: info.height } : null);
-  const ratio = $derived(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
+  const ratio = $derived(devicePixelRatio.current || 1);
 
   /** The view stays when another picture of the same size is shown. */
   let shownSize = '';

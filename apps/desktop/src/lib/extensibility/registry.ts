@@ -18,6 +18,7 @@ import type { TypeId } from '$lib/bindings/TypeId';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import type { NodeView } from '$lib/graph/projection';
 import type { Workbench } from '$lib/shell/workbench.svelte';
+import type { NumberRange } from '$lib/bindings/NumberRange';
 import type { TypeMap } from '$lib/types';
 
 /** Draws a node on the canvas in place of the generic renderer. */
@@ -33,6 +34,10 @@ export type ValueEditor = Component<{
   type: Type;
   types: TypeMap;
   onchange: (value: Literal) => void;
+  /** Told the value while it changes, so that what depends on it can be seen; null: nothing became of it. */
+  onlive?: (value: Literal | null, by: 'hand' | 'typed') => void;
+  /** The values a number may take. */
+  range?: NumberRange | null;
   disabled?: boolean;
   placeholder?: string;
   label?: string;

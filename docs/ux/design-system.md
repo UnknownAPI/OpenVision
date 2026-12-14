@@ -121,6 +121,33 @@ hand draws or changes a value, all of this fades, and the size is said beside th
 - What is wrong with a shape is said while it is drawn, not after it was refused.
 - The zoom is one rule in every view of a picture: a notch of the wheel is a fifth.
 
+- Taking something away is one thing at a time, and the button says which: while corners
+  are clicked the last corner; with a corner chosen that corner; otherwise the annotation.
+  *Escape* only gives up, it removes nothing.
+- A shape that would cross itself is not made and not applied; the reason stands beside the
+  hand. Presses of an arrow are one change when they rest for 350 ms.
+
+## Properties
+
+One property is one line: name, value, and a sign for where the value comes from. Its
+meaning, type, range and default open under its name. Code: `lib/properties`, derived from
+the definition; there is none for a kind of node.
+
+- What a person sets stands before what other nodes give; *Advanced* is folded; from nine
+  properties on there is a field to find one; what is used all the time can be pinned for
+  every node of the kind. How a node behaves in the editor is behind one button.
+- A blue point says that a value differs from its default, and goes back to it.
+- Numbers are pulled by the grip in their field, typed, or stepped with the arrows. The
+  value is **in the hand** until it is let go of: the shape over the picture follows at
+  once, the document does not change, and letting go is one change. After a run, and only for
+  nodes that can simply be computed again, a preview shows what the value does. Typing
+  computes nothing before it is applied.
+- What a preview shows is called one until a run confirms it.
+- Several nodes: what they have in common, *mixed* where they differ, and what only some of
+  them have. Changes are proposed with the number of nodes they reach, and applied together
+  or not at all. A node that reads the value from elsewhere stays as it is, and it is said.
+- The list of completions lies over what follows: nothing moves while one writes.
+
 ## Motion
 
 Starting values from section 23, to be judged on real interactions and changed:

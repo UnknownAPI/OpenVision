@@ -119,10 +119,15 @@ from its `NodeDefinition` in the catalog:
 - defaults → shown on unbound ports; starting value of a new constant
 - `advanced` inputs → folded into an "Advanced" section of the inspector,
   opened by itself when one of them is bound or has an error
-- `range` of a number input → the constant field refuses values outside it
-  and names the range in its tooltip (the backend checks constants again:
+- `range` of a number input → the constant field keeps to it while it is pulled,
+  refuses values outside it and says so (the backend checks constants again:
   `value-out-of-range`)
-- capabilities → badges (`stateful`, `non-deterministic`, `side effects`)
+- capabilities → words (`stateful`, `non-deterministic`, `side effects`)
+
+The form itself is `lib/properties` (`PropertyRow`, `OutputRow`, `ManyNodes`);
+how it behaves is in [ux/design-system.md](ux/design-system.md#properties). A
+value editor an extension registers may tell `onlive` what it shows while it
+changes; the value is then in the hand like a number that is pulled.
 
 The example extension's `example.image.invert` appears and works without the
 frontend knowing it exists. `projection.test.ts` goes further and renders a

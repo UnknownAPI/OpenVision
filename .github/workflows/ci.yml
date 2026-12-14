@@ -654,6 +654,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/roi-editing.mjs
+      - name: End-to-end looking, drawing and painting by hand
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/picture.mjs
       - name: End-to-end large image
         if: runner.os == 'Windows' && !cancelled()
         env:

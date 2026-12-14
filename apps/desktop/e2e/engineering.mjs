@@ -15,6 +15,7 @@
 // cargo build -p ov-cli. Then: node e2e/engineering.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ov, scenario } from './app.mjs';
+import { handOf } from './hand.mjs';
 
 const [W, H] = [1600, 1200];
 /** Rectangles on a ground of 30, so that every count is known. */
@@ -120,6 +121,34 @@ await scenario(
     await page.click('[aria-label="Undo"]');
     await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'one step to undo all of it');
     check(true, 'many values tried are one change');
+
+    console.log('a number is pulled, and what it does is seen meanwhile');
+    await runIt();
+    const hand = handOf(page);
+    const grip = await page.evaluate(`(() => { const r = document.querySelector('${tid('inspector-input-threshold')} ${tid('scrub')}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    const field = () => page.evaluate(`document.querySelector('${tid('inspector-input-threshold')} input').value`);
+    const [was, stored] = [await field(), saved()];
+    await hand.go(grip);
+    await hand.press();
+    await hand.go({ x: grip.x + 30, y: grip.y }, 700);
+    const pulled = await field();
+    check(Number(pulled) > Number(was), `the number goes with the hand (${was} to ${pulled})`);
+    await until('what it does, while it is held', async () => ['approximate', 'exact'].includes(await note()));
+    await shot('183-pulled');
+    check(await page.evaluate(`document.querySelector('[aria-label="Undo"]').disabled`), 'nothing is changed while it is held');
+    await hand.release();
+    await page.waitFor(`!document.querySelector('[aria-label="Undo"]').disabled`, 'the change');
+    await until('the exact result of it', async () => (await note()) === 'exact');
+    await page.click('[aria-label="Undo"]');
+    await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'one step to undo it');
+    check((await field()) === was && saved() === stored, 'let go of, it was one change, and it is undone');
+    await hand.go(grip);
+    await hand.press();
+    await hand.go({ x: grip.x + 40, y: grip.y }, 400);
+    await page.key('Escape', { keyCode: 27 });
+    await hand.release();
+    await page.pause(200);
+    check((await field()) === was && (await page.evaluate(`document.querySelector('[aria-label="Undo"]').disabled`)), 'and Escape brings it back');
     async function reuseOf() {
       await click('tab-timings');
       const seen = await reuse();

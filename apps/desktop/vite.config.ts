@@ -20,5 +20,8 @@ export default defineConfig({
     environment: 'happy-dom',
     include: ['src/**/*.test.ts'],
     setupFiles: ['./src/test-setup.ts'],
+    // The first test of a file that draws the whole window takes 0.7 s alone and
+    // over 5 s while every other file is loaded beside it.
+    testTimeout: 15_000,
   },
 });

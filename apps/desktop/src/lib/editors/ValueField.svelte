@@ -27,6 +27,7 @@
     placeholder = '',
     label = '',
     range = null,
+    onlive,
   }: {
     /** The constant; `null` is "no value" (and the absent optional). */
     value: Literal | null;
@@ -39,6 +40,8 @@
     label?: string;
     /** For a number: the values the port accepts. */
     range?: NumberRange | null;
+    /** The value while a number in it is pulled or typed; null: nothing became of it. */
+    onlive?: (value: Literal | null, by: 'hand' | 'typed') => void;
   } = $props();
 
   const head = $derived(typeHead(type));
@@ -78,12 +81,12 @@
 </script>
 
 {#if Custom}
-  <Custom {value} {type} {types} {onchange} {disabled} {placeholder} {label} />
+  <Custom {value} {type} {types} {onchange} {onlive} {range} {disabled} {placeholder} {label} />
 {:else if definition?.kind === 'scalar'}
   {#if definition.repr === 'bool'}
     <BoolEditor {value} {type} {onchange} {disabled} {label} />
   {:else}
-    <ScalarEditor {value} {type} {onchange} {disabled} {placeholder} {label} {range} />
+    <ScalarEditor {value} {type} {onchange} {onlive} {disabled} {placeholder} {label} {range} />
   {/if}
 {:else if definition?.kind === 'enum'}
   <select
@@ -110,6 +113,7 @@
         value={quantity?.value ?? null}
         type="core.float"
         onchange={(magnitude) => onchange({ value: magnitude, unit: unitId })}
+        onlive={onlive && ((magnitude, by) => onlive(magnitude === null ? null : { value: magnitude, unit: unitId }, by))}
         {disabled}
         {placeholder}
         label={label || definition.display_name}
@@ -150,7 +154,7 @@
       {#if value === null}
         <span class="font-mono text-xs leading-6 text-muted-foreground italic">none</span>
       {:else}
-        <ValueField {value} type={inner} {types} {onchange} {disabled} {label} />
+        <ValueField {value} type={inner} {types} {onchange} {onlive} {disabled} {label} />
       {/if}
     </div>
   </div>
@@ -165,6 +169,7 @@
             type={inner}
             {types}
             onchange={(next) => setItem(index, next)}
+            onlive={onlive && ((next, by) => onlive(next === null ? null : items.map((existing, i) => (i === index ? next : existing)), by))}
             {disabled}
             label="{label || 'Item'} {index}"
           />
@@ -203,6 +208,7 @@
             type={field.type}
             {types}
             onchange={(next) => onchange({ ...record, [field.id]: next })}
+            onlive={onlive && ((next, by) => onlive(next === null ? null : { ...record, [field.id]: next }, by))}
             {disabled}
             label={field.display_name}
           />

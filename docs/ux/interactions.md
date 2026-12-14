@@ -1,0 +1,619 @@
+# Interactions
+
+Made from [interactions.json](interactions.json), never edited by hand.
+
+## Put a node from the library onto the canvas
+
+`graph.add-node.drag`
+
+- **Workspace:** workflow
+- **Preconditions:** A workflow is open
+- **Trigger:** Drag an entry of the library onto the canvas
+- **Feedback:** The node itself is taken out of the list and follows the hand; the canvas shows where it lands, what it would be connected to, and opens a connection for it
+- **Transient state:** What is carried and what it would do here, asked of the same service that does it (graph/carry.svelte.ts)
+- **Result:** One node where it was shown to land, with the connections that were shown
+- **Validation:** The backend refuses an unknown type
+- **Commit:** One edit command, one undo step
+- **Completion:** The node appears from the returned document
+- **Cancellation:** Escape or let go of outside the canvas: it goes back to the list, nothing changes
+- **Failure:** Error bar
+- **Undo:** yes
+- **Keyboard:** Enter on the entry
+- **Reduced motion:** It is there at once, and back at once
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/placing.mjs (the application, in CI); bench/placing.mjs (a page with stand-in answers); e2e/interaction.mjs measures it
+- **Review:** none
+
+## Feed an input from an output
+
+`graph.connect`
+
+- **Workspace:** workflow
+- **Preconditions:** Two nodes in the graph shown
+- **Trigger:** Drag from one port to another
+- **Feedback:** A wire follows the pointer; inputs that do not fit are marked
+- **Transient state:** The wire of the graph library
+- **Result:** A binding of the input
+- **Validation:** Types as the backend judges them
+- **Commit:** One edit command, one undo step
+- **Completion:** The wire appears when the returned document contains it
+- **Cancellation:** Escape or a drop on empty canvas; nothing changes
+- **Failure:** Error bar
+- **Undo:** yes
+- **Keyboard:** Choice of a source in the inspector
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** apps/desktop/e2e/foreground-ratio.mjs
+- **Review:** none
+
+## Paint or erase a part of a mask
+
+`annotate.stroke`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft of a dataset, a sample open, brush or eraser chosen
+- **Trigger:** Press, move, release
+- **Feedback:** The circle of the brush, as large as what it paints; the stroke is drawn in the frame after the pointer moved
+- **Transient state:** The path of the stroke, and strokes whose answer is still out: they stay drawn and are stored in order
+- **Result:** The area with the stroke added or taken away; strokes painted faster than the answers go into the same area
+- **Validation:** In the data service
+- **Commit:** One operation for the whole stroke, one undo step
+- **Completion:** The mask returned by the service
+- **Cancellation:** Escape or Ctrl+Z while it is painted; nothing changes
+- **Failure:** Error bar of the studio
+- **Undo:** yes
+- **Keyboard:** none
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/dataset-studio.mjs; e2e/picture.mjs (the application, in CI); bench/annotate.mjs (a page with stand-in answers); src/lib/data/data.test.ts
+- **Review:** none
+
+## Look closer or see more
+
+`viewer.zoom`
+
+- **Workspace:** workflow
+- **Preconditions:** A picture is shown
+- **Trigger:** Wheel; two fingers on a touchpad; + and −; 1 for a picture pixel per screen pixel; 0 for the whole
+- **Feedback:** The picture about the pointer, which keeps the point under it; the zoom is written in the tools
+- **Transient state:** None: the view itself
+- **Result:** Another scale, from 0.02 to 256 device pixels for one of the picture
+- **Validation:** None: only the view changes
+- **Commit:** None
+- **Completion:** The view stays as it was left
+- **Cancellation:** 0 shows the whole again
+- **Failure:** None
+- **Undo:** no
+- **Keyboard:** +, −, 0, 1
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** src/lib/format.test.ts (a notch is a notch at every display scale); e2e/hidpi.mjs at ratio 1, 2 and the system's; e2e/picture.mjs (the application, in CI)
+- **Review:** none
+
+## See another part
+
+`viewer.pan`
+
+- **Workspace:** workflow
+- **Preconditions:** A picture is shown
+- **Trigger:** Drag the picture; the middle button or the space bar held, with any tool
+- **Feedback:** The picture goes with the hand, pixel for pixel; a closed hand
+- **Transient state:** Where the hand took the picture
+- **Result:** Another part is shown
+- **Validation:** None: only the view changes
+- **Commit:** None
+- **Completion:** The view stays as it was left
+- **Cancellation:** Let go of; the view stays
+- **Failure:** None
+- **Undo:** no
+- **Keyboard:** Arrow keys while no handle is chosen
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/picture.mjs (the application, in CI); bench/viewer.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Give the picture the whole window, and take it back
+
+`viewer.maximise`
+
+- **Workspace:** workflow
+- **Preconditions:** A picture is shown
+- **Trigger:** The button beside the picture
+- **Feedback:** The panel grows from where it is; what belongs to the picture stands beside it
+- **Transient state:** None
+- **Result:** The same part of the picture, larger; back, exactly the view there was
+- **Validation:** None: only the view changes
+- **Commit:** None
+- **Completion:** The view stays as it was left
+- **Cancellation:** The same button
+- **Failure:** None
+- **Undo:** no
+- **Keyboard:** The button is reached with Tab
+- **Reduced motion:** It is there at once
+- **Performance target:** none
+- **Verification:** e2e/picture.mjs (the application, in CI); bench/viewer.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Change a shape by one of its handles: move, resize, turn, move a corner
+
+`viewer.handle.move`
+
+- **Workspace:** workflow
+- **Preconditions:** A value is edited in the picture
+- **Trigger:** Press on a handle or up to 10 px beside it, move, release. Shift keeps the axis, the proportions or steps of 15°; Ctrl snaps to what was found
+- **Feedback:** The shape and its size or angle beside the hand; the pointer says which way the handle goes
+- **Transient state:** The changed value, asked of the type (`move_handle`), drawn in place of the old one
+- **Result:** The value with the handle where the hand let go
+- **Validation:** In the type. An outline that would cross itself is refused, with the reason
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape or Ctrl+Z while it is held; nothing changes
+- **Failure:** Error in the viewer; the value stays
+- **Undo:** yes
+- **Keyboard:** [ and ] choose a handle, the arrows move it (viewer.handle.keys); typed coordinates
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/roi-editing.mjs; e2e/picture.mjs (the application, in CI); src/lib/panels/spatial.test.ts
+- **Review:** none
+
+## Move the whole shape
+
+`viewer.shape.move`
+
+- **Workspace:** workflow
+- **Preconditions:** A value is edited in the picture
+- **Trigger:** Press on its outline and drag
+- **Feedback:** The shape goes with the hand and keeps its distance from it
+- **Transient state:** As for a handle
+- **Result:** The same shape elsewhere
+- **Validation:** In the type
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape; nothing changes
+- **Failure:** Error in the viewer; the value stays
+- **Undo:** yes
+- **Keyboard:** ] chooses the middle, the arrows move it
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/picture.mjs (the application, in CI); bench/viewer.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Move a handle by exact steps
+
+`viewer.handle.keys`
+
+- **Workspace:** workflow
+- **Preconditions:** A value is edited in the picture
+- **Trigger:** Arrow keys; with Shift ten pixels
+- **Feedback:** As for a handle dragged
+- **Transient state:** The value while keys are pressed; it is applied when they rest for 350 ms, or with whatever is done next
+- **Result:** One change for all presses in a row
+- **Validation:** As for a handle dragged
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape while they have not rested
+- **Failure:** Error in the viewer; the value stays
+- **Undo:** yes
+- **Keyboard:** It is one
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/panels/spatial.test.ts; e2e/roi-editing.mjs
+- **Review:** none
+
+## Put a corner into an outline
+
+`viewer.vertex.insert`
+
+- **Workspace:** workflow
+- **Preconditions:** A value is edited in the picture
+- **Trigger:** Drag the small handle in the middle of a side
+- **Feedback:** The side bends with the hand
+- **Transient state:** As for a handle
+- **Result:** An outline with one corner more
+- **Validation:** In the type; an outline that crosses itself is refused
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape; nothing changes
+- **Failure:** Error in the viewer; the value stays
+- **Undo:** yes
+- **Keyboard:** [ and ] choose the handle, the arrows move it
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/picture.mjs (the application, in CI); src/lib/panels/spatial.test.ts
+- **Review:** none
+
+## Take one corner out
+
+`viewer.vertex.remove`
+
+- **Workspace:** workflow
+- **Preconditions:** A corner is chosen
+- **Trigger:** Delete or Backspace
+- **Feedback:** The outline without it; the corner after it is chosen
+- **Transient state:** None
+- **Result:** An outline with one corner less. Never the node of the graph that holds it
+- **Validation:** In the type, which says how few corners there may be
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Undo
+- **Failure:** Error in the viewer; the value stays
+- **Undo:** yes
+- **Keyboard:** It is one
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** e2e/picture.mjs (the application, in CI); src/lib/panels/spatial.test.ts
+- **Review:** none
+
+## Draw a new value
+
+`viewer.draw`
+
+- **Workspace:** workflow
+- **Preconditions:** A value is edited in the picture
+- **Trigger:** D, then drag or click corner by corner, as the type says. Shift makes sides equal or corners straight
+- **Feedback:** The shape and its size; near the first corner that it ends there; where it would cross itself
+- **Transient state:** The corners made so far
+- **Result:** A new value in place of the old
+- **Validation:** In the type; a crossing side is not made
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape; Backspace, Delete or Ctrl+Z take back the last corner
+- **Failure:** Error in the viewer; the value stays
+- **Undo:** yes
+- **Keyboard:** Typed coordinates in the inspector
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/roi-editing.mjs; e2e/picture.mjs (the application, in CI); bench/viewer.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Say that something is here, by dragging
+
+`annotate.draw.drag`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft of a dataset and a sample are open, the sample is not locked
+- **Trigger:** The shape of the class taken, then press, drag, release
+- **Feedback:** The shape in the colour of the class, with its size in pixels
+- **Transient state:** The shape between press and pointer
+- **Result:** An annotation of the class, in pixels of the picture, not yet reviewed
+- **Validation:** In the dataset service; a shape without size is none
+- **Commit:** One operation of the dataset service, one undo step
+- **Completion:** The annotations the service returns
+- **Cancellation:** Escape or Ctrl+Z while it is held
+- **Failure:** Error bar of the studio; the annotation stays
+- **Undo:** yes
+- **Keyboard:** none
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/dataset-studio.mjs; e2e/picture.mjs (the application, in CI); bench/annotate.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Outline something corner by corner
+
+`annotate.draw.clicks`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft of a dataset and a sample are open, the sample is not locked
+- **Trigger:** Clicks; a click near the first corner or Enter ends it. Shift makes the side straight or of 45°
+- **Feedback:** The outline, faintly filled; that a click closes it; where it would cross itself
+- **Transient state:** The corners made so far
+- **Result:** One annotation
+- **Validation:** A side that would cross another is not made, and it is said; then the service
+- **Commit:** One operation of the dataset service, one undo step
+- **Completion:** The annotations the service returns
+- **Cancellation:** Escape gives it up and leaves every annotation; Backspace, Delete or Ctrl+Z take back the last corner
+- **Failure:** Error bar of the studio; the annotation stays
+- **Undo:** yes
+- **Keyboard:** Enter ends it
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/picture.mjs (the application, in CI); bench/annotate.mjs (a page with stand-in answers); src/lib/data/data.test.ts
+- **Review:** none
+
+## Choose an annotation
+
+`annotate.select`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft of a dataset and a sample are open, the sample is not locked
+- **Trigger:** Click on its outline or inside, with the tool Select (V); its line in the list
+- **Feedback:** Its handles; its line in the list
+- **Transient state:** None
+- **Result:** It is chosen; nothing is changed
+- **Validation:** None
+- **Commit:** None
+- **Completion:** The annotations the service returns
+- **Cancellation:** Escape
+- **Failure:** Error bar of the studio; the annotation stays
+- **Undo:** no
+- **Keyboard:** The list, with Tab and Enter
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/dataset-studio.mjs; bench/annotate.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Change the shape or the place of an annotation
+
+`annotate.change`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft of a dataset and a sample are open, the sample is not locked
+- **Trigger:** Drag a handle, up to 10 px beside it, or the whole by its outline or inside
+- **Feedback:** The shape with its size, or how far it went
+- **Transient state:** The changed shape, asked of the type, in place of the old
+- **Result:** The same annotation, changed; a proposal stays one
+- **Validation:** An outline that crosses itself is refused, with the reason; then the service
+- **Commit:** One operation of the dataset service, one undo step
+- **Completion:** The annotations the service returns
+- **Cancellation:** Escape or Ctrl+Z while it is held
+- **Failure:** Error bar of the studio; the annotation stays
+- **Undo:** yes
+- **Keyboard:** [ and ] choose a handle; arrows, one pixel, ten with Shift, applied once when they rest for 350 ms
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/picture.mjs (the application, in CI); bench/annotate.mjs (a page with stand-in answers); src/lib/data/data.test.ts
+- **Review:** none
+
+## Take something away
+
+`annotate.remove`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft of a dataset and a sample are open, the sample is not locked
+- **Trigger:** Delete or Backspace, or the button in the inspector, which says what it takes
+- **Feedback:** It is gone; after a corner the next one is chosen
+- **Transient state:** None
+- **Result:** While corners are clicked: the last of them. A chosen corner: that corner. Otherwise: the annotation
+- **Validation:** In the type and the service
+- **Commit:** One operation of the dataset service, one undo step
+- **Completion:** The annotations the service returns
+- **Cancellation:** Undo
+- **Failure:** Error bar of the studio; the annotation stays
+- **Undo:** yes
+- **Keyboard:** It is one
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/data/data.test.ts, "takes away one thing at a time"
+- **Review:** none
+
+## Make the brush larger or smaller
+
+`annotate.brush.size`
+
+- **Workspace:** datasets
+- **Preconditions:** Brush or eraser
+- **Trigger:** Ctrl and the wheel, [ and ], or the slider among the tools
+- **Feedback:** The circle under the pointer is what is painted
+- **Transient state:** None
+- **Result:** Another radius in pixels of the picture; not while a stroke is painted
+- **Validation:** None
+- **Commit:** None
+- **Completion:** The state stays as it was left
+- **Cancellation:** The other way
+- **Failure:** None
+- **Undo:** no
+- **Keyboard:** [ and ]
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** e2e/picture.mjs (the application, in CI), which measures the painted area; src/lib/data/data.test.ts
+- **Review:** none
+
+## Change what is drawn
+
+`annotate.class`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft of a dataset and a sample are open, the sample is not locked
+- **Trigger:** 1 to 9, or the class in the list
+- **Feedback:** The class is marked; the tools take its colour and shape
+- **Transient state:** None
+- **Result:** The class, with the tool it was last drawn with
+- **Validation:** None
+- **Commit:** None
+- **Completion:** The state stays as it was left
+- **Cancellation:** Another class
+- **Failure:** None
+- **Undo:** no
+- **Keyboard:** 1 to 9
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** e2e/picture.mjs (the application, in CI); bench/annotate.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Go to the next or the last sample
+
+`annotate.step`
+
+- **Workspace:** datasets
+- **Preconditions:** A dataset is open
+- **Trigger:** N and P, Page Down and Page Up, the arrows above the picture
+- **Feedback:** After 150 ms without an answer, that it is opened
+- **Transient state:** The sample that is left, whole, until the next one is there: name, picture and shapes change at once
+- **Result:** Another sample; presses in a row go as many samples further
+- **Validation:** None
+- **Commit:** None
+- **Completion:** The state stays as it was left
+- **Cancellation:** The other way
+- **Failure:** Error bar; the sample that was open stays
+- **Undo:** no
+- **Keyboard:** N, P
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** e2e/picture.mjs (the application, in CI); src/lib/data/data.test.ts
+- **Review:** none
+
+## Point at something and let a model outline it
+
+`annotate.assist`
+
+- **Workspace:** datasets
+- **Preconditions:** A model that takes points was chosen
+- **Trigger:** Click on it, Shift and click beside it, or drag a box
+- **Feedback:** The point at once; that it is looked for; what was found, dashed
+- **Transient state:** The points and what was found, which belongs to them only: a late answer for others is dropped
+- **Result:** A proposal, after Enter or Keep
+- **Validation:** A person has to confirm it before it is truth
+- **Commit:** One operation of the dataset service, one undo step
+- **Completion:** The annotations the service returns
+- **Cancellation:** Escape
+- **Failure:** Error bar of the studio; the annotation stays
+- **Undo:** yes
+- **Keyboard:** none
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** e2e/dataset-studio.mjs --prompts; src/lib/data/data.test.ts
+- **Review:** none
+
+## Say whether a proposal is right
+
+`annotate.review`
+
+- **Workspace:** datasets
+- **Preconditions:** A proposal is chosen
+- **Trigger:** Accept or reject
+- **Feedback:** Its state
+- **Transient state:** None
+- **Result:** It is truth, or rejected
+- **Validation:** Only a person may
+- **Commit:** One operation of the dataset service, one undo step
+- **Completion:** The annotations the service returns
+- **Cancellation:** Undo
+- **Failure:** Error bar of the studio; the annotation stays
+- **Undo:** yes
+- **Keyboard:** The buttons, with Tab
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** e2e/dataset-studio.mjs
+- **Review:** none
+
+## Find the right number by its effect
+
+`property.number.pull`
+
+- **Workspace:** workflow
+- **Preconditions:** A node is chosen
+- **Trigger:** Press on the grip at the left of the number, move sideways. Shift: ten times as far; Alt: a tenth
+- **Feedback:** The number; the shape over the picture; after a run, what the node gives with it, a quick look first, named a preview
+- **Transient state:** The value in the hand (`TryModel.hold`); the document is untouched
+- **Result:** Another constant
+- **Validation:** Kept within the range the port declares; the backend checks again
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape: as it was, nothing is changed
+- **Failure:** Error bar; the value stays
+- **Undo:** yes
+- **Keyboard:** Arrow up and down in the field; presses become one change when they rest for 350 ms
+- **Reduced motion:** No motion of its own
+- **Performance target:** Drawn in the frame after the pointer moved; the preview may come later and never holds the hand up
+- **Verification:** src/lib/properties/properties.test.ts; bench/properties.mjs (a page with stand-in answers); e2e/engineering.mjs (the application, in CI)
+- **Review:** none
+
+## Set an exact number
+
+`property.number.type`
+
+- **Workspace:** workflow
+- **Preconditions:** A node is chosen
+- **Trigger:** Type, then Enter or leave the field
+- **Feedback:** The shape over the picture follows; nothing is computed before it is applied
+- **Transient state:** The text
+- **Result:** Another constant
+- **Validation:** A text that is no number of the kind or out of range is refused, with what is needed
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape: as it was
+- **Failure:** Error bar; the value stays
+- **Undo:** yes
+- **Keyboard:** It is one
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/properties/properties.test.ts; e2e/foreground-ratio.mjs
+- **Review:** none
+
+## Go back to the default
+
+`property.reset`
+
+- **Workspace:** workflow
+- **Preconditions:** The value differs from the default
+- **Trigger:** The blue point beside the name, or the source *Default*
+- **Feedback:** The point says both values
+- **Transient state:** None
+- **Result:** No binding; the default holds
+- **Validation:** None needed
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Undo
+- **Failure:** Error bar; the value stays
+- **Undo:** yes
+- **Keyboard:** Tab to the point, Enter
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/properties/properties.test.ts
+- **Review:** none
+
+## Say where a value comes from
+
+`property.source`
+
+- **Workspace:** workflow
+- **Preconditions:** A node is chosen
+- **Trigger:** The sign at the right of the property
+- **Feedback:** The sign of the source
+- **Transient state:** An expression that is not applied yet
+- **Result:** Another binding
+- **Validation:** The backend, as a diagnostic at the property
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Undo; an expression not applied is cancelled
+- **Failure:** Error bar; the value stays
+- **Undo:** yes
+- **Keyboard:** It is a list: Tab and arrows
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/panels/panels.test.ts; e2e/foreground-ratio.mjs
+- **Review:** none
+
+## Write an expression
+
+`property.expression`
+
+- **Workspace:** workflow
+- **Preconditions:** Its source is *Expression*
+- **Trigger:** Type; Ctrl+Enter or Apply
+- **Feedback:** Colours by spelling, what is wrong underlined, its type, what it reads
+- **Transient state:** The text
+- **Result:** The expression is bound
+- **Validation:** The backend parses and types the draft while it is written
+- **Commit:** One edit command, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape closes the list, then brings the stored text back
+- **Failure:** Error bar; the value stays
+- **Undo:** yes
+- **Keyboard:** Arrows choose a completion, Tab inserts it
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/panels/expressions.test.ts; e2e/foreground-ratio.mjs
+- **Review:** none
+
+## Set the same for several nodes
+
+`property.many`
+
+- **Workspace:** workflow
+- **Preconditions:** Several nodes are chosen
+- **Trigger:** Change a property they have in common, then Apply
+- **Feedback:** The common value, or *mixed* with the values; how many nodes a change reaches; which read it from elsewhere and stay
+- **Transient state:** What is proposed; nothing is changed before Apply
+- **Result:** The value in every node that had another one
+- **Validation:** The backend, for all together: either all or none
+- **Commit:** One batch, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Discard, or another selection
+- **Failure:** Error bar; the value stays
+- **Undo:** yes
+- **Keyboard:** As for one node
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/properties/properties.test.ts
+- **Review:** none

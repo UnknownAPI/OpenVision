@@ -33,6 +33,34 @@ export function expressionFor(binding: Binding | null | undefined): string {
   return literalText(binding.const) ?? '';
 }
 
+export type Spelled = 'word' | 'number' | 'text' | 'name' | 'reference' | 'function' | 'comment' | 'plain';
+
+const PARTS =
+  /(\/\/[^\n]*)|("(?:\\.|[^"\\\n])*"?)|([@$](?:`[^`]*`?|[A-Za-z_][A-Za-z0-9_]*)?(?:\.(?:`[^`]*`?|[A-Za-z_][A-Za-z0-9_]*))?)|(\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|(`[^`]*`?|[A-Za-z_][A-Za-z0-9_.]*)(\s*\()?/g;
+
+/**
+ * The text cut into what is spelled alike, for colour only: the backend says
+ * what it means, and whether it means anything.
+ */
+export function spelled(text: string): { text: string; as: Spelled }[] {
+  const out: { text: string; as: Spelled }[] = [];
+  const add = (part: string, as: Spelled) => {
+    if (part !== '') out.push({ text: part, as });
+  };
+  let at = 0;
+  for (const m of text.matchAll(PARTS)) {
+    add(text.slice(at, m.index), 'plain');
+    const [all, comment, string, reference, number, name, call] = m;
+    if (name !== undefined) {
+      add(name, KEYWORDS.has(name) ? 'word' : call !== undefined ? 'function' : 'name');
+      add(call ?? '', 'plain');
+    } else add(all, comment !== undefined ? 'comment' : string !== undefined ? 'text' : reference !== undefined ? 'reference' : number !== undefined ? 'number' : 'plain');
+    at = m.index + all.length;
+  }
+  add(text.slice(at), 'plain');
+  return out;
+}
+
 export interface Suggestion {
   /** The text inserted in place of the word being typed. */
   insert: string;

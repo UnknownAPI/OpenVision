@@ -339,6 +339,14 @@ export class DataModel {
     };
   }
 
+  /** Where a sample is among the rows that are here. */
+  placeOf(id: string): number | null {
+    for (const [page, rows] of this.pages) {
+      const at = rows.findIndex((row) => row.id === id);
+      if (at >= 0) return page * PAGE + at;
+    }
+    return null;
+  }
   row(index: number): Row | undefined {
     return this.pages.get(Math.floor(index / PAGE))?.[index % PAGE];
   }
@@ -448,11 +456,19 @@ export class DataModel {
   }
 
   /** One change of the draft: all of it or nothing, one step to undo. */
-  async edit(edit: Loose<DataEdit>): Promise<Applied | null> {
+  async edit(edit: Loose<DataEdit> | (() => Loose<DataEdit> | null), done?: (applied: Applied) => void): Promise<Applied | null> {
     let applied: Applied | null = null;
     await this.inOrder(() =>
       this.guard(async () => {
+        // One that depends on what the last one made is written when its turn has come.
+        if (typeof edit === 'function') {
+          const now = edit();
+          if (now === null) return;
+          edit = now;
+        }
         applied = await this.ask({ op: 'edit', edit, expected_revision: this.overview?.revision });
+        // Before the next one is written.
+        done?.(applied);
         await this.#changed(applied);
       }),
     );

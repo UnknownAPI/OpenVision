@@ -138,6 +138,70 @@ describe('spatial values in the image viewer', () => {
     await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(2));
     expect(backend.callsTo('removeHandle')[0]?.[2]).toBe('v2');
     expect(backend.callsTo('applyEdit')[1]?.[0]).toMatchObject({ op: 'set_binding', binding: { const: 'less' } });
+    // The corner after it is chosen: pressing again takes that one.
+    await waitFor(() => expect(screen.getByTestId('handle-remove')).toBeTruthy());
+    await fireEvent.keyDown(area, { key: 'Delete' });
+    await waitFor(() => expect(backend.callsTo('removeHandle')).toHaveLength(2));
+    // With nothing chosen it takes nothing, here or in the graph.
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(3));
+    await fireEvent.keyDown(area, { key: 'Escape' });
+    window.addEventListener('keydown', outside);
+    await fireEvent.keyDown(area, { key: 'Delete' });
+    window.removeEventListener('keydown', outside);
+    expect(outside).not.toHaveBeenCalled();
+    expect(backend.callsTo('removeHandle')).toHaveLength(2);
+  });
+
+  it('chooses its handles one after another with the keyboard', async () => {
+    const { model, backend } = await spatial();
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    const handles = ['a', 'b', 'c'].map((id, i) => ({ id, name: id, x: 100 + 50 * i, y: 100, role: 'vertex' }));
+    backend.literalOverlays = (() => Promise.resolve([{ frame: 'image', shapes: [{ kind: 'point', x: 1, y: 1 }], handles }])) as never;
+    model.editInImage('box', 'value', 'std.point2d');
+    const area = screen.getByRole('application');
+    await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
+    const chosen = () => (screen.queryByTestId('handle-x') as HTMLInputElement | null)?.value ?? null;
+    await fireEvent.keyDown(area, { key: ']' });
+    await waitFor(() => expect(chosen()).toBe('100'));
+    await fireEvent.keyDown(area, { key: ']' });
+    await waitFor(() => expect(chosen()).toBe('150'));
+    for (let i = 0; i < 2; i++) await fireEvent.keyDown(area, { key: '[' });
+    await waitFor(() => expect(chosen()).toBe('200'));
+  });
+
+  it('applies what the arrow keys moved as one change once they rest', async () => {
+    const { model, backend } = await spatial();
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    backend.literalOverlays = (() =>
+      Promise.resolve([{ frame: 'image', shapes: [{ kind: 'point', x: 200, y: 200 }], handles: [{ id: 'p', name: 'Point', x: 200, y: 200, role: 'move' }] }])) as never;
+    const move = backend.moveHandle;
+    backend.moveHandle = ((...args: Parameters<typeof move>) => move(...args).catch(() => `at ${args[3]}, ${args[4]}`)) as never;
+    model.editInImage('box', 'value', 'std.point2d');
+    const area = screen.getByRole('application');
+    const at = { clientX: 200 / 4 - 0.5, clientY: 200 / 4 - 0.5, pointerId: 1 };
+    await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
+    await fireEvent.pointerDown(area, at);
+    await fireEvent.pointerUp(area, at);
+    for (let i = 0; i < 4; i++) await fireEvent.keyDown(area, { key: 'ArrowRight' });
+    await fireEvent.keyDown(area, { key: 'ArrowUp', shiftKey: true });
+    expect(backend.callsTo('applyEdit')).toHaveLength(0);
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(1));
+    expect(backend.callsTo('moveHandle').at(-1)?.slice(2, 5)).toEqual(['p', 204, 190]);
+    expect(backend.callsTo('applyEdit')[0]?.[0]).toMatchObject({ binding: { const: 'at 204, 190' } });
+    // Given up, nothing is applied.
+    await fireEvent.keyDown(area, { key: 'ArrowRight' });
+    await fireEvent.keyDown(area, { key: 'Escape' });
+    await new Promise((done) => setTimeout(done, 450));
+    expect(backend.callsTo('applyEdit')).toHaveLength(1);
+
+    // Let go of before the answer to the last place: that place is applied, not the one before it.
+    await fireEvent.pointerDown(area, at);
+    for (const by of [2, 4, 9]) await fireEvent.pointerMove(area, { ...at, clientX: at.clientX + by });
+    await fireEvent.pointerUp(area, { ...at, clientX: at.clientX + 9 });
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(2));
+    expect(backend.callsTo('applyEdit')[1]?.[0]).toMatchObject({ binding: { const: 'at 236, 200' } });
   });
 
   it('edits a rectangle variable by dragging a handle: one set_variable, undone as one', async () => {

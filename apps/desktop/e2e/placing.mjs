@@ -125,6 +125,8 @@ await scenario(
     await page.key('z', { code: 'KeyZ', keyCode: 90, modifiers: 2 });
     await until('the undo', async () => same(await places(), start.places) && same(await links(), start.links));
     check(true, 'one undo takes the node, its connections and the room back');
+    // A revision is never given twice: going back is a change too.
+    start.revision = await revision();
 
     console.log('beside a port, and free of everything');
     const threshold = await box(tid('node-threshold'));

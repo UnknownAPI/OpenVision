@@ -102,7 +102,7 @@
           <Button size="xs" variant="ghost" onclick={() => annotate.change({ set: 'to_mask' })} data-testid="annotate-to-mask">Make an area</Button>
           <Button size="xs" variant="ghost" onclick={() => annotate.change({ set: 'fill_holes' })}>Fill holes</Button>
           <Button size="xs" variant="ghost" onclick={() => annotate.change({ set: 'locked', locked: !only?.locked })}>{only?.locked ? 'Release' : 'Hold'}</Button>
-          <Button size="xs" variant="destructive" onclick={() => annotate.remove()} data-testid="annotate-remove">{annotate.handle ? 'Remove the point' : 'Delete'}</Button>
+          <Button size="xs" variant="destructive" onclick={() => annotate.remove()} data-testid="annotate-remove">{annotate.corner ? 'Remove the corner' : 'Delete'}</Button>
         </div>
         {#if annotate.selected.length > 1}
           <div class="flex flex-wrap items-center gap-1">

@@ -14,7 +14,9 @@ export interface Size {
 }
 
 export const MIN_SCALE = 0.02;
-export const MAX_SCALE = 64;
+export const MAX_SCALE = 256;
+/** The whole of a very small picture is shown no larger than this: there is always a closer look. */
+export const FIT_SCALE = 64;
 
 /**
  * Centres an image of `scale` in the container. Given `ratio` (device
@@ -44,7 +46,7 @@ export function fit(container: Size, image: Size, margin = 8, below = 0): ViewTr
     height: Math.max(1, free.height - 2 * margin),
   };
   const scale = Math.min(available.width / image.width, available.height / image.height);
-  return centered(free, image, Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale)));
+  return centered(free, image, Math.min(FIT_SCALE, Math.max(MIN_SCALE, scale)));
 }
 
 /** One step of every zoom: a key, a button, a notch of the wheel. */
@@ -55,11 +57,26 @@ export const ZOOM_STEP = 1.2;
  * a notch, less for the finer turns of a touchpad. Two fingers pulled apart
  * arrive as small turns with Ctrl held and zoom as far as the fingers go.
  */
-export function wheelFactor(event: { deltaY: number; deltaMode?: number; ctrlKey?: boolean }): number {
-  const pixels = event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 100 : 1);
-  if (event.ctrlKey && Math.abs(pixels) < 50) return Math.exp(-pixels / 100);
+export function wheelFactor(event: Wheel, ratio?: number): number {
+  const pixels = turned(event, ratio);
+  if (pinched(event, ratio)) return Math.exp(-pixels / 100);
   return ZOOM_STEP ** (-Math.max(-300, Math.min(300, pixels)) / 100);
 }
+
+type Wheel = { deltaY: number; deltaMode?: number; ctrlKey?: boolean };
+
+/**
+ * How far the wheel was turned; a notch is 100. Chromium on Windows divides a
+ * notch by the scale of the display (67 at 150 %, 50 at 200 %): what is whole
+ * notches in pixels of the display is taken as that.
+ */
+export function turned(event: Wheel, ratio = globalThis.devicePixelRatio || 1): number {
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 100 : 1);
+  const whole = (v: number) => v !== 0 && Math.abs(v / 100 - Math.round(v / 100)) < 0.005;
+  return !event.deltaMode && !whole(pixels) && whole(pixels * ratio) ? pixels * ratio : pixels;
+}
+/** Two fingers pulled apart on a touchpad, and not a wheel with Ctrl held. */
+export const pinched = (event: Wheel, ratio?: number): boolean => event.ctrlKey === true && Math.abs(turned(event, ratio)) < 50;
 
 /** Zooms by `factor`, keeping the image point under (px, py) in place. */
 export function zoomAt(view: ViewTransform, px: number, py: number, factor: number): ViewTransform {

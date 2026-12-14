@@ -115,7 +115,11 @@ and one step of undo.
 | wheel, space and drag | zoom, move the picture |
 | arrows | move the selection by a pixel |
 | `Escape` | give a gesture up |
-| `Ctrl+C`, `Ctrl+V`, `Ctrl+D`, `Delete` | copy, paste, duplicate, remove |
+| `Ctrl+C`, `Ctrl+V`, `Ctrl+D` | copy, paste, duplicate |
+| `Delete`, `Backspace` | while corners are clicked the last corner; with a corner chosen that corner; otherwise the annotation |
+| `[`, `]` | with *Select* the next handle; with the brush its size |
+| arrows, with `Shift` ten | move the chosen handle or annotation; presses in a row are one change when they rest |
+| `Escape` | gives up what is being drawn or changed; removes nothing |
 | `Ctrl+Z`, `Ctrl+Y` | undo, redo |
 
 - Numbers of a geometry can be typed. Snapping to pixel corners and to points

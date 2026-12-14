@@ -284,9 +284,11 @@ await scenario(
 
     console.log('the library');
     await open('graph50.ovflow.json', `document.querySelectorAll('.ov-node').length > 10`);
+    await click('view-nodes');
     // Not `fill`: its Enter adds the first that is found.
     await page.evaluate(`(() => { const f = document.querySelector('[aria-label="Search nodes"]'); f.value = 'std.math.add'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await there('library-std.math.add');
+    await page.waitFor(`${q('library-std.math.add')}.getBoundingClientRect().width > 0`, 'the node in the list');
     const tile = await page.evaluate(`(() => { const r = ${q('library-std.math.add')}.getBoundingClientRect(); return { x: r.left + 30, y: r.top + 8 }; })()`);
     const paperArea = await canvas();
     const target = { x: paperArea.left + paperArea.width * 0.5, y: paperArea.top + paperArea.height - 90 };

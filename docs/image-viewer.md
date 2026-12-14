@@ -43,7 +43,7 @@ application on Windows by the end-to-end scenarios named below:
   handle selects it (drawn ringed); its position is shown in the status
   line as two number fields, and typing a coordinate moves it there. With
   the viewer focused the arrow keys move the selected handle by one image
-  pixel (Shift: ten) and `Esc` lets it go. With Shift held during a drag a
+  pixel (Shift: ten) and `Esc` lets it go; `[` and `]` choose one handle after another, and presses in a row are one change when they rest for 350 ms. With Shift held during a drag a
   handle is constrained by its role (`HandleRole`, see extension-sdk.md):
   axis, proportions or 15° steps; a drawing drag snaps to 0°/45°/90° (a
   rectangle drawn on the diagonal is a square). Typed, nudged and dragged

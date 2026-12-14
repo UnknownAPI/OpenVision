@@ -236,6 +236,8 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     if (!hit.ok && hit.inCanvas) {
       throw new Error(`a click on ${selector} at (${Math.round(x)}, ${Math.round(y)}) would hit ${hit.hit} (viewport ${hit.viewport})`);
     }
+    // Said, so that a step that then waits in vain can be told from one whose click never arrived.
+    if (!hit.ok) console.log(`  note: a click on ${selector} at (${Math.round(x)}, ${Math.round(y)}) falls on ${hit.hit}`);
     await mouse('mouseMoved', x, y, { buttons: 0 });
     await mouse('mousePressed', x, y);
     await mouse('mouseReleased', x, y);

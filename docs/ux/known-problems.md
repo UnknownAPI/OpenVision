@@ -44,7 +44,7 @@ The order is the harm done, as judged by whoever read the code.
 | --- | --- | --- |
 | 20 | Closing the window lost unsaved work without a question | corrected in M9 (`176bf19`) |
 | 21 | `Delete` and `Ctrl+Z` in the viewer also changed the workflow | corrected in M9 |
-| 22 | Every run fits the picture again: zoom and place are lost | open |
+| 22 | Every run fits the picture again: zoom and place are lost | corrected in M9.25: another picture of the same size keeps the view |
 | 23 | Choosing a node in *Problems*, *Timings*, the list of nodes or *Resources* does not bring it into view | open |
 | 24 | The review queue showed one picture on many cards | corrected in M9 |
 | 25 | Opening a studio throws away all measurements and the state of the viewer | open |
@@ -61,16 +61,21 @@ The order is the harm done, as judged by whoever read the code.
 | 36 | Choosing a range skips rows that are not loaded | open |
 | 37 | Many questions to a dataset show no waiting | open |
 | 38 | Breakpoints and watches go along into another document | open |
-| 39 | *Next* in annotation uses an old place after the filter changed | open |
+| 39 | *Next* in annotation uses an old place after the filter changed | corrected in M9.25: the sample is found again in the changed list |
 | 40 | A run by hand always takes the panel below, also from *Debug* | open |
-| 41 | Every nudge of an annotation is one change, one undo and a reload of all rows | open |
+| 41 | Every nudge of an annotation is one change, one undo and a reload of all rows | corrected in M9.25: presses in a row are one change when they rest |
 | 42 | Sample names, paths of settings and ranges have to be typed from memory | open |
 | 43 | An incomplete filter does nothing and says nothing; saved views cannot be renamed or removed | open |
-| 44 | An invalid number stays in its field without a message | open |
+| 44 | An invalid number stays in its field without a message | corrected in M9.25: it says what it needs, and Escape brings the old one back |
 | 45 | The dataset panel of the editor draws every row | open |
 | 46 | Words nobody will look for: *Go on from it*, *What gives labels away*, *And another* | open |
-| 47 | The wheel zooms by four rules in four pictures | open |
+| 47 | The wheel zooms by four rules in four pictures | corrected in M9.25: one rule, also where the system enlarges the screen |
 | 48 | Scrolling samples painted the whole list again at every turn; pictures came in the order asked, also for cards long gone | corrected in M9.25 ([causes](../interaction-performance.md#finding-causes-components-alone-in-a-page)) |
+| 49 | A turn of the wheel zoomed half as far where Windows enlarges to 200 % (found by `hidpi.mjs`) | corrected in M9.25 |
+| 50 | A very small picture could not be enlarged: it filled the panel at the largest scale there was (found by `foreground-ratio.mjs`) | corrected in M9.25 |
+| 51 | The range of a number never reached its field: values outside it were refused by the backend only, without a word at the field | corrected in M9.25 |
+| 52 | Overlays of another frame that could not be placed were left out in silence | corrected in M9.25: the viewer says why |
+| 53 | `inspection.mjs` failed once in four runs of CI, on its overlays; the cause is **not** known. The scenario now tells a click that did nothing from an overlay that was not drawn, and the recordings workflow repeats it ten times | open |
 
 What works and should survive: changes are commands with one undo step each;
 fit and compatibility come from the backend and not from the interface; results

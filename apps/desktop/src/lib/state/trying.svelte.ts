@@ -3,6 +3,10 @@
 // is until the person keeps the values, which is one change. A quick look on
 // a smaller picture comes first where the node allows it, the exact result
 // when the values rest.
+//
+// A number pulled, or a field typed into, is the same for one value: it is in
+// the hand (`hold`) and shown at once, over the picture too, and one change of
+// the document when it is let go of (`letGo`).
 
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { Literal } from '$lib/bindings/Literal';
@@ -25,12 +29,23 @@ export function extent(value: Literal | null, range: { min?: number | null; max?
   return [least, Math.max(range?.max ?? now + around, least + 1)];
 }
 
+/** A value that is being changed and not applied yet. */
+interface Held {
+  scope: string | null;
+  node: NodeId;
+  port: PortId;
+  value: Literal;
+}
+
 export class TryModel {
   readonly #app: AppModel;
   /** The node being tried, in the workflow's own graph. */
   node = $state<NodeId | null>(null);
   values = $state.raw<Readonly<Record<PortId, Literal>>>({});
-  shown = $state.raw<PreviewView | null>(null);
+  #answer = $state.raw<PreviewView | null>(null);
+  /** The node whose value was let go of, and the revision that made: what is shown belongs to it alone. */
+  #after = $state.raw<{ node: NodeId; revision: number } | null>(null);
+  #held = $state.raw<Held | null>(null);
   /** A result is being computed. */
   pending = $state(false);
   /** Why there is no result for the values. */
@@ -51,6 +66,15 @@ export class TryModel {
   }
 
   readonly changed = $derived(Object.keys(this.values).length > 0);
+  /** The result for the values as they are, if there is one. */
+  readonly shown = $derived.by(() => {
+    if (this.node !== null || this.#held !== null) return this.#answer;
+    const after = this.#after;
+    if (after === null || this.#app.doc?.revision !== after.revision || this.#app.run?.revision === after.revision) return null;
+    return this.#answer;
+  });
+  /** The node what is shown is about. */
+  readonly of = $derived(this.node ?? this.#held?.node ?? this.#after?.node ?? null);
 
   begin(node: NodeId): void {
     this.discard();
@@ -60,8 +84,66 @@ export class TryModel {
   }
 
   /** The value the node is tried with, if it is another than the document's. */
-  valueOf(node: NodeId, port: PortId): Literal | undefined {
-    return this.node === node ? this.values[port] : undefined;
+  valueOf(node: NodeId, port: PortId, scope: string | null = null): Literal | undefined {
+    const held = this.#held;
+    if (held !== null && held.node === node && held.port === port && held.scope === scope) return held.value;
+    return scope === null && this.node === node ? this.values[port] : undefined;
+  }
+
+  /**
+   * A value in the hand. `look`: also ask what it does; only where a run has
+   * been made, so that what comes before the node is known already.
+   */
+  hold(scope: string | null, node: NodeId, port: PortId, value: Literal, look: boolean): void {
+    if (scope === null && this.node === node) return this.set(port, value);
+    if (this.#held === null || this.#held.node !== node) this.#exactOnly = false;
+    if (this.#held === null) this.#answer = null;
+    this.#held = { scope, node, port, value };
+    if (look && scope === null && this.node === null && this.#app.run !== null) this.look();
+  }
+
+  /** Nothing is in the hand any more, and nothing was changed. */
+  drop(): void {
+    if (this.#held === null) return;
+    this.#held = null;
+    if (this.node === null) this.#forget();
+  }
+
+  /** Let go of: one change. What it does stays in sight until something else happens. */
+  async letGo(scope: string | null, node: NodeId, port: PortId, value: Literal): Promise<boolean> {
+    if (scope === null && this.node === node) {
+      this.#held = null;
+      this.set(port, value);
+      return true;
+    }
+    const looked = this.#held !== null && (this.#answer !== null || this.pending);
+    // It stays in the hand until the document has it: the old value is not seen in between.
+    const held: Held = { scope, node, port, value };
+    this.#held = held;
+    if (this.#timer !== null) clearTimeout(this.#timer);
+    this.#timer = null;
+    this.#next = null;
+    this.#turn += 1;
+    const applied = await this.#app.setConstant(node, port, value);
+    if (this.#held !== held) return applied;
+    const revision = this.#app.doc?.revision;
+    this.#after = applied && looked && revision !== undefined ? { node, revision } : null;
+    this.#held = null;
+    if (this.#after !== null) void this.#ask('exact');
+    else if (this.node === null) this.#forget();
+    return applied;
+  }
+
+  #forget(): void {
+    this.#turn += 1;
+    if (this.#timer !== null) clearTimeout(this.#timer);
+    this.#timer = null;
+    this.#next = null;
+    this.#answer = null;
+    this.#after = null;
+    this.problem = null;
+    if (this.pending) void this.#app.backend.cancelPreview().catch(() => undefined);
+    this.pending = false;
   }
 
   set(port: PortId, value: Literal): void {
@@ -83,8 +165,9 @@ export class TryModel {
   }
 
   #commands(): EditCommand[] {
+    const held = this.#held;
+    if (this.node === null) return held === null ? [] : [{ op: 'set_binding', node: held.node, port: held.port, binding: { const: held.value } }];
     const node = this.node;
-    if (node === null) return [];
     return Object.entries(this.values).map(([port, value]) => ({ op: 'set_binding', node, port, binding: { const: value } }));
   }
 
@@ -99,7 +182,7 @@ export class TryModel {
       if (level !== 'approximate') void this.#app.backend.cancelPreview().catch(() => undefined);
       return;
     }
-    const [node, revision, turn] = [this.node, this.#app.doc?.revision, this.#turn];
+    const [node, revision, turn] = [this.of, this.#app.doc?.revision, this.#turn];
     if (node === null || revision === undefined) return;
     this.#busy = true;
     this.pending = true;
@@ -107,21 +190,21 @@ export class TryModel {
       const view = await this.#app.backend.preview({ revision, level, node, changes: this.#commands(), inputs: {}, variables: {}, max_side: null, max_ms: null });
       // A look at values that moved on is still the best there is while the
       // person drags; an exact result is only shown for the values it is of.
-      if (this.node === node && (turn === this.#turn || level === 'approximate') && view.sequence > (this.shown?.sequence ?? 0)) {
-        this.shown = view;
+      if (this.of === node && (turn === this.#turn || level === 'approximate') && view.sequence > (this.#answer?.sequence ?? 0)) {
+        this.#answer = view;
         this.problem = view.report ? failure(view) : null;
       }
     } catch (error) {
       const failed = toBackendError(error);
       // Overtaken answers are no news: a newer question is on its way.
       const overtaken = ['superseded', 'stale_revision', 'cancelled'].includes(failed.kind);
-      if (level === 'approximate') this.#exactOnly ||= !overtaken && this.node === node;
-      else if (this.node === node && turn === this.#turn && !overtaken) this.problem = failed.message;
+      if (level === 'approximate') this.#exactOnly ||= !overtaken && this.of === node;
+      else if (this.of === node && turn === this.#turn && !overtaken) this.problem = failed.message;
     }
     this.#busy = false;
     const next = this.#next;
     this.#next = null;
-    if (next !== null && this.node !== null) await this.#ask(next);
+    if (next !== null && this.of !== null) await this.#ask(next);
     else this.pending = false;
   }
 
@@ -134,16 +217,12 @@ export class TryModel {
   }
 
   discard(): void {
-    this.#turn += 1;
-    if (this.#timer !== null) clearTimeout(this.#timer);
-    this.#timer = null;
-    this.#next = null;
     if (this.node !== null) void this.#app.backend.cancelPreview().catch(() => undefined);
     this.node = null;
     this.values = {};
-    this.shown = null;
-    this.problem = null;
+    this.#held = null;
     this.pending = false;
+    this.#forget();
   }
 
   /** The last run with the outputs of the preview in the place of its own. */

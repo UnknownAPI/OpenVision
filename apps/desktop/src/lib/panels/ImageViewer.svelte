@@ -60,6 +60,7 @@
     visibleSource,
   } from '$lib/viewer/raster';
   import type { RegionRequest } from '$lib/backend/preview';
+  import { tangled } from '$lib/viewer/outline';
   import { centered, fit, toImage, wheelFactor, ZOOM_STEP, zoomAt, type ViewTransform } from '$lib/viewer/transform';
 
   // `pane`: the main viewer, or the second pane shown for comparison. Only
@@ -155,6 +156,8 @@
     offset: Point;
     /** Taken by the outline: without a movement that was a click on the shape. */
     whole: boolean;
+    /** Moved by the arrow keys: one change once they rest. */
+    keys?: boolean;
   } | null>(null);
   /** What the hand would take, while it holds nothing. */
   let near = $state.raw<{ handle: Handle; whole: boolean } | null>(null);
@@ -259,12 +262,15 @@
   const noPlaced: PlacedRun = { byLayer: new Map(), via: new Map() };
   let placedRun = $state.raw<PlacedRun>(noPlaced);
   let placingRun = false;
+  /** Why overlays of another frame could not be placed: said, never left out silently. */
+  let placingError = $state<string | null>(null);
   $effect(() => {
     const layers = scene;
     const info = current?.info ?? null;
     const shownFrame = frame;
     const foreign = shownFrame === null ? [] : ownRunOverlays.hidden;
     let cancelled = false;
+    placingError = null;
     if (!info || foreign.length === 0) {
       placedRun = noPlaced;
       placingRun = false;
@@ -293,10 +299,11 @@
         placingRun = false;
         placedRun = result;
       },
-      () => {
+      (error: unknown) => {
         if (cancelled) return;
         placingRun = false;
         placedRun = noPlaced;
+        placingError = toBackendError(error).message;
       },
     );
     return () => {
@@ -907,11 +914,19 @@
 
   /** Applies the drag as one edit: one revision, one undo step. */
   async function finishDrag() {
-    const drag = dragged;
+    const begun = dragged;
     const target = editTarget;
-    // Let the last requested position arrive.
+    // Let the last requested position arrive: what is applied is where the hand let go.
     while (moving) await new Promise((resolve) => setTimeout(resolve, 5));
-    const moved = drag?.moved;
+    // Given up meanwhile, or another one is under way.
+    const drag = dragged;
+    if (!begun || drag?.base !== begun.base || drag.handle !== begun.handle) return;
+    const moved = drag.moved;
+    if (moved && tangled(edited[0]) && !tangled(drag.before[0])) {
+      cancelDrag();
+      editError = 'Left as it was: the outline would cross itself.';
+      return;
+    }
     // Until the edit is applied the viewer is not settled: the drawn
     // handles show the drop point, the document does not hold it yet.
     committing = Boolean(drag && target && moved);
@@ -957,8 +972,11 @@
     typing += 1;
     try {
       const left = await model.backend.removeHandle(target.type, base, id);
+      // The corner after it is chosen now, or the last one: pressing again takes that.
+      const after = await model.backend.literalOverlays(target.type, left, placed?.used?.placement ?? null);
+      const corners = after.flatMap((o) => o.handles ?? []).filter((h) => h.role === 'vertex');
+      if (selectedHandle === id) selectedHandle = (corners.find((h) => h.id === id) ?? corners.at(-1))?.id ?? null;
       await model.setEditedValue(left);
-      selectedHandle = null;
       editError = null;
     } catch (error) {
       editError = toBackendError(error).message;
@@ -1017,7 +1035,15 @@
     if (!target || !info) return;
     committing = true;
     try {
-      const literal = await model.backend.createGeometry(target.type, info.frame, points, placed?.used?.placement ?? null);
+      const placement = placed?.used?.placement ?? null;
+      const literal = await model.backend.createGeometry(target.type, info.frame, points, placement);
+      // An outline without an inside that is meant is not applied; its corners are still there to be taken back.
+      if (gesture?.kind === 'clicks' && (await model.backend.literalOverlays(target.type, literal, placement)).some((o) => tangled(o))) {
+        creating = { points, preview: literal };
+        edited = await model.backend.literalOverlays(target.type, literal, placement);
+        editError = 'The outline crosses itself. Backspace takes the last corner back.';
+        return;
+      }
       await model.setEditedValue(literal);
       tool = 'navigate';
       editError = null;
@@ -1026,6 +1052,16 @@
     } finally {
       committing = false;
     }
+  }
+
+  /** The last corner that was clicked goes; the first one gone, it is given up. */
+  function takeBack() {
+    const points = creating?.points.slice(0, -1) ?? [];
+    if (points.length === 0) return cancelCreation();
+    const enough = gesture?.kind === 'clicks' && points.length >= gesture.min;
+    creating = { points, preview: enough ? creating!.preview : null };
+    if (enough) previewCreation(points);
+    else edited = [];
   }
 
   function cancelCreation() {
@@ -1162,6 +1198,24 @@
     near = null;
     tool = next;
   }
+
+  /** What the arrow keys moved is applied: however often one was pressed, it is one change. */
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  const REST = 350;
+  function rest() {
+    clearTimeout(resting);
+    if (dragged?.keys) void finishDrag();
+  }
+  function moveByKey(chosen: Handle, by: string, step: number) {
+    const going = dragged?.keys ? dragged : null;
+    const [x, y] = nudge(going ? keyed : [chosen.x, chosen.y], by, step)!;
+    if (!going && editedValue !== null) dragged = { handle: chosen, base: editedValue, moved: null, before: edited, start: [chosen.x, chosen.y], anchor: null, offset: [0, 0], whole: false, keys: true };
+    keyed = [x, y];
+    requestMove(x, y);
+    clearTimeout(resting);
+    resting = setTimeout(rest, REST);
+  }
+  let keyed: Point = [0, 0];
 
   /** A drag that is not to be: everything is as it was. */
   function cancelDrag() {
@@ -1677,7 +1731,8 @@
       return;
     }
     const chosen = selected;
-    const nudged = chosen && !dragged && !creating ? nudge([chosen.x, chosen.y], event.key, event.shiftKey ? 10 : 1) : null;
+    const nudged = chosen && (!dragged || dragged.keys) && !creating && !(event.ctrlKey || event.metaKey || event.altKey) && nudge([0, 0], event.key, 1) !== null;
+    if (!nudged && event.key !== 'Escape' && event.key !== 'Shift') rest();
     if (event.key === ' ') {
       space = true;
       near = null;
@@ -1686,18 +1741,30 @@
     }
     if (chosen && nudged) {
       event.preventDefault();
-      void moveSelected(chosen.id, nudged[0], nudged[1]);
+      moveByKey(chosen, event.key, event.shiftKey ? 10 : 1);
       return;
     }
-    if (chosen && (event.key === 'Delete' || event.key === 'Backspace')) {
+    const back = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z';
+    if (event.key === 'Delete' || event.key === 'Backspace' || (back && (creating || dragged))) {
       event.preventDefault();
-      // The graph listens to the whole window: the node of the value would go.
+      // The graph listens to the whole window: the node of the value would go,
+      // also when nothing is chosen here.
       event.stopPropagation();
-      if (chosen.role === 'vertex' && !dragged && !creating) void removeSelected(chosen.id);
+      if (creating && gesture?.kind === 'clicks') takeBack();
+      else if (back) creating ? cancelCreation() : cancelDrag();
+      else if (chosen?.role === 'vertex' && !dragged && !creating) void removeSelected(chosen.id);
       return;
     }
     if (event.key === 'Escape' && chosen && !dragged && !creating && !line) {
       selectedHandle = null;
+      event.preventDefault();
+      return;
+    }
+    if ((event.key === '[' || event.key === ']') && editTarget && !dragged && !creating) {
+      // Handles one after another, for who does not use a pointer.
+      const all = shownEdited.drawn.flatMap((overlay) => overlay.handles ?? []);
+      const at = all.findIndex((h) => h.id === selectedHandle);
+      if (all.length > 0) selectedHandle = all[event.key === ']' ? (at + 1) % all.length : (at <= 0 ? all.length : at) - 1]!.id;
       event.preventDefault();
       return;
     }
@@ -1830,7 +1897,10 @@
     aria-label={current ? `Image ${current.node}.${current.port}` : 'No image'}
     onkeydown={key}
     onkeyup={(event) => event.key === ' ' && (space = false)}
-    onblur={() => (space = false)}
+    onblur={() => {
+      space = false;
+      rest();
+    }}
     onpointercancel={() => {
       // The system took the pointer away: nothing is applied.
       cancelDrag();
@@ -1845,6 +1915,7 @@
     onpointerdown={(event) => {
       if (!preview || event.button === 2 || floats(event)) return;
       event.currentTarget.focus({ preventScroll: true });
+      rest();
       const point = local(event);
       if (event.button === 1 || space) {
         // The middle button moves the picture with any tool; the browser would scroll with it.
@@ -1868,7 +1939,8 @@
         if (at && gesture.kind === 'click') void commitCreation([at]);
         else if (at && gesture.kind === 'drag') creating = { points: [at, at], preview: null };
         else if (at && gesture.kind === 'clicks') {
-          const points: [number, number][] = [...(creating?.points ?? []), at];
+          const last = creating?.points.at(-1);
+          const points: [number, number][] = [...(creating?.points ?? []), last && event.shiftKey && !onto ? constrainDrawing(last, at) : at];
           creating = { points, preview: creating?.preview ?? null };
           if (points.length >= gesture.min) previewCreation(points);
           if (points.length >= gesture.max) void commitCreation(points);
@@ -2075,7 +2147,7 @@
       >
       {#if pane === 'primary' && model.trying.shown?.report}
         {@const tried = model.trying.shown}
-        <span class="text-warning" data-testid="preview-note" data-level={tried.level} title="Values of {model.trying.node} that are tried and not in the workflow. Only a run gives a result."
+        <span class="text-warning" data-testid="preview-note" data-level={tried.level} title="What {model.trying.of} gives with the values it has in the inspector. Only a run gives a result."
           >preview{tried.reduction ? `, reduced ${Math.round(tried.reduction.factor * 10) / 10}×: for looking only` : ': not the workflow’s result'}</span
         >
       {/if}
@@ -2089,8 +2161,8 @@
         >
       {/each}
       {#if hiddenFrames.length > 0}
-        <span class="text-warning" data-testid="overlay-hidden" title="Overlays are drawn only over an image of their frame"
-          >not drawn: frame {hiddenFrames.join(', ')} ≠ {current.info.frame}</span
+        <span class="text-warning" data-testid="overlay-hidden" title={placingError ?? 'Overlays are drawn only over an image of their frame'}
+          >not drawn: frame {hiddenFrames.join(', ')} {placingError === null ? `≠ ${current.info.frame}` : `(${placingError})`}</span
         >
       {/if}
       {#if sceneRasterList.problems.length > 0}

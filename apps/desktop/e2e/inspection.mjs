@@ -120,6 +120,8 @@ async function main() {
     await select(node);
     await page.waitFor(`${q(tid(`overlay-toggle-${port}`))} !== null`, `the overlay toggle of ${node}.${port}`);
     await page.click(tid(`overlay-toggle-${port}`));
+    // Its own wait: a click that did nothing is not taken for an overlay that was not drawn.
+    await page.waitFor(`${q(tid(`overlay-toggle-${port}`))}?.getAttribute('aria-pressed') === 'true'`, `the overlay of ${node}.${port} to be switched on`);
   };
   const value = async (node, port = 'result') => {
     await select(node);
@@ -204,7 +206,7 @@ try {
   if (page) {
     writeFileSync(join(output, 'inspection-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page
-      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, rasters: v.rasters, layers: v.layers, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
+      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, said: ${text(tid('image-info'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, drawn: v.drawn, image: v.image, view: v.view, rasters: v.rasters, layers: v.layers, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
       .catch((e) => `unavailable: ${e.message}`);
     failure.message += `\nwindow: ${state}`;
   }
