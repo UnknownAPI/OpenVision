@@ -16,6 +16,8 @@
   import type { DataModel } from '$lib/state/data.svelte';
   import { placeKey, setting, usualValues } from '$lib/state/optimize.svelte';
 
+  import { METRICS, metricTitle } from './show';
+
   let { data, done }: { data: DataModel; done: () => void } = $props();
   const optimize = $derived(data.optimize);
   const study = $derived(optimize.about!);
@@ -30,15 +32,6 @@
     partition = same || (open[0]?.id ?? '');
   });
 
-  const METRICS: [string, string][] = [
-    ['acceptance.false_acceptance', 'False acceptance rate'],
-    ['acceptance.false_rejection', 'False rejection rate'],
-    ['objects.average_precision', 'Average precision'],
-    ['objects.recall', 'Object recall'],
-    ['objects.precision', 'Object precision'],
-    ['labels.accuracy', 'Classification accuracy'],
-    ['time.median', 'Median run time'],
-  ];
   let objectives = $state<{ metric: string; aim: Aim; over: string }[]>([{ metric: METRICS[0]![0], aim: 'better', over: 'worst' }]);
   const several = $derived((study.levels?.length ?? 0) > 1);
 
@@ -138,7 +131,7 @@
   <Section title="Objectives" summary={objectives.length > 1 ? `${objectives.length} objectives` : ''}>
     {#each objectives as o, i (i)}
       <div class="flex flex-wrap items-center gap-2">
-        <Suggest class="w-56" offers={METRICS.map(([value = '', text = value]) => ({ value, text }))} bind:value={o.metric} label="Metric" testid="objective-metric" />
+        <Suggest class="w-56" offers={METRICS.map(([value, text]) => ({ value, text }))} bind:value={o.metric} label="Metric" testid="objective-metric" />
         <Select value={typeof o.aim === 'string' ? o.aim : 'better'} onchange={(e) => (o.aim = e.currentTarget.value as Aim)} aria-label="Aim"><option value="better" title="In the direction that is better for this metric">Improve</option><option value="lowest">Minimize</option><option value="highest">Maximize</option></Select>
         {#if several}
           <Select bind:value={o.over} aria-label="Conditions"><option value="worst">Worst condition</option><option value="mean" title="Can hide a poor condition">Average over conditions</option><option value="first">Unchanged images only</option><option value="spread">Variation between conditions</option></Select>
@@ -148,7 +141,7 @@
     {/each}
     <Button class="self-start" size="xs" variant="outline" onclick={() => (objectives = [...objectives, { metric: 'time.median', aim: 'better', over: 'first' }])} data-testid="objective-add">Add objective</Button>
     {#if objectives.length > 1 && chosen && !chosen.several_objectives}<p class="text-warning">{chosen.name} optimizes the first objective only; the others are recorded.</p>{/if}
-    {#each study.gates ?? [] as g, i (i)}<p class="text-muted-foreground">Constraint from the study: {g.metric}{g.minimum !== undefined ? ` ≥ ${g.minimum}` : ''}{g.maximum !== undefined ? ` ≤ ${g.maximum}` : ''}</p>{/each}
+    {#each study.gates ?? [] as g, i (i)}<p class="text-muted-foreground">Constraint from the study: {metricTitle(g.metric)}{g.minimum !== undefined ? ` ≥ ${g.minimum}` : ''}{g.maximum !== undefined ? ` ≤ ${g.maximum}` : ''}</p>{/each}
   </Section>
 
   <Section title="Budget" summary="{trials} trials{positive(minutes) ? `, up to ${minutes} min` : ''}">

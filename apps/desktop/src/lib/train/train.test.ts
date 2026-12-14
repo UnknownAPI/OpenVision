@@ -33,7 +33,7 @@ const settled = () => waitFor(() => expect(model.data.busy).toBeNull());
 
 async function written(): Promise<void> {
   await waitFor(() => expect(model.data.train.fits.length).toBeGreaterThan(0));
-  await choose('train-task', 'classification');
+  await click('train-task-classification');
   await waitFor(() => expect(at('train-start')).toBeTruthy());
 }
 
@@ -45,7 +45,7 @@ describe('a training that goes on', () => {
     await waitFor(() => expect(at('experiment-curves')).toBeTruthy());
     const ticks = [...at('experiment-curves').querySelector('svg[role="img"], svg[width="320"]')!.querySelectorAll('text')].map((t) => t.textContent);
     expect(ticks).toContain('40');
-    expect(screen.getAllByTestId('plot-mark')[0]!.textContent).toBe('best');
+    expect(screen.getAllByTestId('plot-mark')[0]!.textContent).toBe('Best');
     model.data.train.stop();
   });
 });
@@ -75,16 +75,16 @@ describe('where the work stands', () => {
 
 describe('a new training', () => {
   it('offers the tasks the version has labels for, and says what the others miss', async () => {
-    await waitFor(() => expect(text('train-fits')).toContain('classification'));
-    const option = (task: string) => at('train-task').querySelector<HTMLOptionElement>(`option[value="${task}"]`)!;
+    await waitFor(() => expect(text('train-fits')).toContain('Classification'));
+    const option = (task: string) => at(`train-task-${task}`) as HTMLButtonElement;
     expect(option('classification').disabled).toBe(false);
     expect(option('detection').disabled).toBe(true);
-    expect(option('detection').title).not.toBe('');
+    expect(option('detection').textContent).toContain('no training sample');
   });
 
   it('is written down and started with what was chosen', async () => {
     await written();
-    expect(text('train-kept')).toContain('never sent to a training: test');
+    expect(text('train-kept')).toContain('test (never used for training)');
     // The part for tests cannot be chosen to learn from.
     const test = at('train-training').querySelector<HTMLOptionElement>('option[value="test"]')!;
     expect(test.disabled).toBe(true);
@@ -150,7 +150,7 @@ describe('an experiment', () => {
     await open();
     expect(at('experiment-curves').childElementCount).toBeGreaterThan(0);
     expect(text('experiment-checkpoints')).toContain('best');
-    expect(text('experiment-metrics')).toContain('accuracy');
+    expect(text('experiment-metrics')).toContain('Accuracy');
   });
 
   it('has no curve where nothing is learned step by step', async () => {
@@ -184,7 +184,7 @@ describe('an experiment', () => {
     backend.data.failures.set('start', { kind: 'transfer-not-allowed', message: 'nobody has allowed it' });
     backend.data.training.transfer = { backend: 'lab', place: 'lab.example', data: 'x', pictures: 48, bytes: 2_400_000 } as unknown as NonNullable<typeof backend.data.training.transfer>;
     await click('experiment-start');
-    await waitFor(() => expect(text('experiment-transfer')).toContain('48 pictures, 2.4 MB, to lab.example'));
+    await waitFor(() => expect(text('experiment-transfer')).toContain('48 images, 2.4 MB, to lab.example'));
     expect(asked('transfer')).toEqual([{ op: 'transfer', experiment: 't0001' }]);
     await click('experiment-transfer-allow');
     await waitFor(() => expect(asked('start')).toHaveLength(2));
@@ -209,7 +209,7 @@ describe('a model', () => {
 
   it('says how it was proven and what is known of it', async () => {
     await open();
-    expect(text('model-proof')).toContain('Yes');
+    expect(text('model-proof')).toContain('Passed');
     expect(text('model-evidence')).toContain('e0001');
     expect(text('model-evidence')).not.toContain('Not independent');
   });
@@ -293,8 +293,8 @@ describe('words and charts', () => {
   it('puts the same number of both parts into one chart, the loss first', () => {
     const plots = curvePlots({ 'validation.accuracy': [[1, 0.5]], 'training.loss': [[1, 2]], 'validation.loss': [[1, 3]] });
     expect(plots.map((p) => [p.title, p.series.map((s) => s.label)])).toEqual([
-      ['loss', ['training', 'validation']],
-      ['accuracy', ['validation']],
+      ['Loss', ['Training', 'Validation']],
+      ['Accuracy', ['Validation']],
     ]);
   });
   it('reads values and writes sizes', () => {

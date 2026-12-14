@@ -63,22 +63,22 @@ impl Study {
         let evidence = self.evidence()?;
         let mut cases = Vec::new();
         for (kind, filter) in [
-            ("Runs without a valid result", ResultFilter::Invalid),
-            ("Defective parts accepted", ResultFilter::FalseAcceptance),
-            ("Good parts rejected", ResultFilter::FalseRejection),
-            ("Wrong labels", ResultFilter::WrongLabel),
-            ("Something missed", ResultFilter::Missed),
+            ("Invalid runs", ResultFilter::Invalid),
+            ("False accepts", ResultFilter::FalseAcceptance),
+            ("False rejects", ResultFilter::FalseRejection),
+            ("Incorrect labels", ResultFilter::WrongLabel),
+            ("Missed objects", ResultFilter::Missed),
             (
-                "Something found that is not there",
+                "False detections",
                 ResultFilter::FalseFinding,
             ),
-            ("Wrong readings of text", ResultFilter::WrongText),
+            ("Text reading errors", ResultFilter::WrongText),
             (
-                "References without a measurement",
+                "Missing measurements",
                 ResultFilter::NotMeasured,
             ),
             (
-                "Decisions against the reference",
+                "Decisions that contradict the reference",
                 ResultFilter::WrongDecision,
             ),
         ] {

@@ -39,7 +39,7 @@
     { id: 'lens', title: 'Lens' },
     { id: 'focus', title: 'Focus' },
     { id: 'aperture', title: 'Aperture' },
-    { id: 'focal_setting', title: 'Focal length set' },
+    { id: 'focal_setting', title: 'Focal length' },
     { id: 'orientation', title: 'Orientation' },
     { id: 'notes', title: 'Notes' },
   ];
@@ -67,7 +67,7 @@
     <div class="flex min-h-12 flex-col items-start gap-1.5 px-1 py-1" data-testid="studio-next" data-next={next ?? 'results'}>
       {#if next === 'target'}<p>Define the calibration target: load a target file or enter its type and measured dimensions.</p>
       {:else if next === 'pictures'}
-        <p>Add images of the target{view.views.length > 0 ? ' in which it is found' : ''}: where the parts will be, and spread over what is seen.</p>
+        <p>{view.views.length > 0 ? 'The target was not detected in any image. ' : ''}Add images of the target, placed where the parts will be and distributed over the field of view.</p>
         <Button size="xs" disabled={studio.busy !== null} onclick={() => studio.addViews(false)}>Add images…</Button>
       {:else if next === 'apart'}
         <p>Reserve images for validation. They are not used for the fit.</p>
@@ -92,9 +92,9 @@
           <details><summary class="text-muted-foreground">Details</summary><ResourceSummaryView summary={view.target.summary} testid="studio-target-summary" /></details>
         {/if}
         <div class="flex flex-wrap gap-1">
-          <Button variant="outline" size="xs" onclick={() => studio.loadTarget()} data-testid="studio-load-target">Load a target…</Button>
+          <Button variant="outline" size="xs" onclick={() => studio.loadTarget()} data-testid="studio-load-target">Load target…</Button>
           <Button variant="outline" size="xs" aria-expanded={describing} onclick={() => (describing = !describing)} data-testid="studio-describe-target">{view.target ? 'Define another' : 'Define target'}</Button>
-          <Button variant="outline" size="xs" disabled={!view.target} onclick={() => studio.saveTarget()} data-testid="studio-save-target">Save the target…</Button>
+          <Button variant="outline" size="xs" disabled={!view.target} onclick={() => studio.saveTarget()} data-testid="studio-save-target">Save target…</Button>
         </div>
         {#if describing}
           <MethodForm methods={targets} choice={making} {types} {pickFile} testid="studio-make-target" onchange={(c) => (draft = c)} />
@@ -125,17 +125,18 @@
       </div>
     </details>
     <details class="ov-part">
-      <summary class="flex items-center gap-2"><span class="font-semibold">Camera and lens settings</span><span class="ml-auto truncate text-muted-foreground">{[view.setup.camera, view.setup.lens].filter(Boolean).join(', ') || 'not written down'}</span></summary>
-      <div class="grid grid-cols-[7rem_1fr] items-center gap-1 pt-2" data-testid="studio-setup">
+      <summary class="flex items-center gap-2"><span class="font-semibold">Camera and lens settings</span><span class="ml-auto truncate text-muted-foreground">{[view.setup.camera, view.setup.lens].filter(Boolean).join(', ') || 'Not recorded'}</span></summary>
+      <div class="flex flex-col gap-0.5 pt-2" data-testid="studio-setup">
         {#each setup as field (field.id)}
-          <label class="contents"><span class="text-muted-foreground">{field.title}</span><input class="ov-field w-full" value={view.setup[field.id]} onchange={(e) => setSetup({ [field.id]: e.currentTarget.value })} /></label>
+          <label class="ov-row"><span>{field.title}</span><input class="ov-field w-full" value={view.setup[field.id]} onchange={(e) => setSetup({ [field.id]: e.currentTarget.value })} /></label>
         {/each}
-        <label class="contents"><span class="text-muted-foreground" title="Unknown">Binning</span><NumberField class="w-full" min={0} whole value={view.setup.binning} onchange={(n) => setSetup({ binning: n })} /></label>
-        <label class="contents"
-          ><span class="text-muted-foreground">Working distance, mm</span><NumberField
+        <label class="ov-row"><span class="text-muted-foreground" title="Pixels combined by the sensor; 0: not recorded">Binning</span><NumberField class="w-full" min={0} whole value={view.setup.binning} onchange={(n) => setSetup({ binning: n })} /></label>
+        <label class="ov-row"
+          ><span class="text-muted-foreground">Working distance</span><NumberField
             class="w-full"
             min={0}
             value={view.setup.working_distance}
+            unit="mm"
             optional
             onchange={(n) => setSetup({ working_distance: n })}
           /></label

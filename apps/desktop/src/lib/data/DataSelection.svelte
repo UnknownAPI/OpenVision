@@ -16,7 +16,7 @@
   import type { DataModel } from '$lib/state/data.svelte';
   import { chosenRows, common, held, hint } from './common';
   import DataThumb from './DataThumb.svelte';
-  import { field, number, parseField, words } from './show';
+  import { field, number, parseField, titled, words } from './show';
 
   let { data, annotate }: { data: DataModel; annotate: (index: number) => void } = $props();
   const header = $derived(data.overview!.header);
@@ -191,7 +191,7 @@
         {#if data.draft}
           <Select class="value ov-field" aria-label="Review" value={reviewed.kind === 'same' && reviewed.value && STATES.includes(reviewed.value) ? reviewed.value : '…'} onchange={(e) => edit({ edit: 'set_state', samples: data.selection, state: e.currentTarget.value as ReviewState })} data-testid="data-bulk-state">
             <option value="…" disabled>{reviewed.kind === 'same' ? (reviewed.value ? words(reviewed.value) : 'not begun') : hint(reviewed)}</option>
-            {#each STATES as s (s)}<option value={s}>{words(s)}</option>{/each}
+            {#each STATES as s (s)}<option value={s}>{titled(s)}</option>{/each}
           </Select>
         {:else}<span class="value">{reviewed.kind === 'same' ? (reviewed.value ? words(reviewed.value) : 'not begun') : hint(reviewed)}</span>{/if}
       </div>

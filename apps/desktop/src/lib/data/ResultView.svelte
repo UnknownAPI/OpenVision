@@ -80,12 +80,12 @@
             <Button size="xs" variant="ghost" onclick={() => annotate(detail!.sample.id)} data-testid="result-annotate">Show annotations</Button>
           </p>
           {#each detail.result.problems ?? [] as p, i (i)}<p class="ov-text text-destructive">{p.message}</p>{/each}
-          {#if detail.evidence.objects}<p>{detail.evidence.objects.found} things found, {detail.evidence.objects.missed} missed, {detail.evidence.objects.false_found} found that are not there.</p>{/if}
+          {#if detail.evidence.objects}<p>{detail.evidence.objects.found} detected, {detail.evidence.objects.missed} missed, {detail.evidence.objects.false_found} false detections.</p>{/if}
           {#if detail.evidence.measurements?.length}
-            <Facts columns={['measured', 'found', 'should be', 'decision']} rows={detail.evidence.measurements.map((m) => [`${m.quantity} [${m.unit}]`, m.measured === undefined ? 'nothing' : number(m.measured), m.reference === undefined ? '—' : number(m.reference), m.decision ? words(m.decision) : '—'])} />
+            <Facts columns={['Measurement', 'Measured', 'Reference', 'Decision']} rows={detail.evidence.measurements.map((m) => [`${m.quantity} [${m.unit}]`, m.measured === undefined ? 'No reading' : number(m.measured), m.reference === undefined ? '—' : number(m.reference), m.decision ? words(m.decision) : '—'])} />
           {/if}
-          {#if detail.evidence.texts?.length}<Facts columns={['printed', 'read']} rows={detail.evidence.texts.map((t) => [t.reference, t.read])} />{/if}
-          {#if Object.keys(detail.result.values ?? {}).length > 0}<Facts columns={['read', 'value']} rows={Object.entries(detail.result.values!).map(([k, v]) => [k, field(v)])} />{/if}
+          {#if detail.evidence.texts?.length}<Facts columns={['Reference', 'Read']} rows={detail.evidence.texts.map((t) => [t.reference, t.read])} />{/if}
+          {#if Object.keys(detail.result.values ?? {}).length > 0}<Facts columns={['Output', 'Value']} rows={Object.entries(detail.result.values!).map(([k, v]) => [k, field(v)])} />{/if}
           {#if detail.result.duration_ms !== undefined}<p class="text-muted-foreground">{number(detail.result.duration_ms)} ms</p>{/if}
         </div>
       </div>

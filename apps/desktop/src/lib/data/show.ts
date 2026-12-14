@@ -36,7 +36,22 @@ export function field(value: FieldValue | undefined): string {
   return String(value);
 }
 export const words = (code: string) => code.replaceAll('_', ' ').replaceAll('-', ' ');
+/** The same where it stands on its own. */
+export const titled = (code: string) => words(code).replace(/^./, (c) => c.toUpperCase());
 export const percent = (part: number, all: number) => (all > 0 ? `${number((100 * part) / all, 3)} %` : '—');
+
+/** What the metrics one asks for are called; a study names the others itself. */
+export const METRICS: readonly (readonly [id: string, title: string])[] = [
+  ['acceptance.false_acceptance', 'False acceptance rate'],
+  ['acceptance.false_rejection', 'False rejection rate'],
+  ['acceptance.defect_recall', 'Defect detection rate'],
+  ['objects.average_precision', 'Average precision'],
+  ['objects.recall', 'Object recall'],
+  ['objects.precision', 'Object precision'],
+  ['labels.accuracy', 'Classification accuracy'],
+  ['time.median', 'Median run time'],
+];
+export const metricTitle = (id: string) => METRICS.find(([m]) => m === id)?.[1] ?? id;
 
 /** Text typed for a field as its value; `undefined` when it is none. */
 export function parseField(kind: string, text: string): FieldValue | null | undefined {
@@ -62,17 +77,17 @@ export function scorePlots(scores: ScoreDetails): Plot[] {
   const plots: Plot[] = [];
   if (scores.roc.length > 0) {
     plots.push({
-      title: 'Detection rate against false rejection rate (ROC)',
-      x_axis: { label: 'good parts rejected' },
-      y_axis: { label: 'defective parts found' },
+      title: 'ROC curve',
+      x_axis: { label: 'False rejection rate' },
+      y_axis: { label: 'Defect detection rate' },
       series: [curve('roc', 'ROC', scores.roc.map((p) => ({ x: p.false_positive_rate, y: p.true_positive_rate })))],
     });
   }
   if (scores.precision_recall.length > 0) {
     plots.push({
-      title: 'Precision against recall',
-      x_axis: { label: 'recall' },
-      y_axis: { label: 'precision' },
+      title: 'Precision–recall curve',
+      x_axis: { label: 'Recall' },
+      y_axis: { label: 'Precision' },
       series: [curve('pr', 'Precision', scores.precision_recall.map((p) => ({ x: p.recall, y: { value: p.precision } })))],
     });
   }
@@ -80,8 +95,8 @@ export function scorePlots(scores: ScoreDetails): Plot[] {
   if (h) {
     plots.push({
       title: 'Scores by ground truth',
-      x_axis: { label: 'score' },
-      y_axis: { label: 'samples' },
+      x_axis: { label: 'Score' },
+      y_axis: { label: 'Samples' },
       series: Object.entries(h.classes).map(([name, c]) => ({
         id: name,
         label: name,
@@ -105,7 +120,7 @@ export function levelPlot(levels: LevelSummary[]): Plot[] {
     return name ? [line(id, name, by, at.map((m) => valueOf(m?.value)))] : [];
   });
   if (series.length === 0) return [];
-  return [{ title: 'Stability over conditions', x_axis: { label: 'condition' }, y_axis: { label: 'share' }, series }];
+  return [{ title: 'Stability over conditions', x_axis: { label: 'Condition' }, y_axis: { label: 'Rate' }, series }];
 }
 
 /** Shares in one plot and what they cost in another: they have no scale in common. */
@@ -115,17 +130,17 @@ export function thresholdPlots(a: ThresholdAnalysis): Plot[] {
   const series = [
     line('acceptance', 'False accept', x, a.points.map((p) => valueOf(p.false_acceptance.metric))),
     line('rejection', 'False reject', x, a.points.map((p) => valueOf(p.false_rejection.metric))),
-    line('precision', 'precision', x, a.points.map((p) => valueOf(p.precision.metric))),
-    line('recall', 'recall', x, a.points.map((p) => valueOf(p.recall.metric))),
+    line('precision', 'Precision', x, a.points.map((p) => valueOf(p.precision.metric))),
+    line('recall', 'Recall', x, a.points.map((p) => valueOf(p.recall.metric))),
   ];
   const shares: Plot = {
     title: 'Error rates by threshold',
-    x_axis: { label: 'threshold' },
-    y_axis: { label: 'share' },
+    x_axis: { label: 'Threshold' },
+    y_axis: { label: 'Rate' },
     series,
   };
   if (cost.every((c) => c === null)) return [shares];
-  return [shares, { title: 'Cost by threshold', x_axis: { label: 'threshold' }, y_axis: { label: 'cost per part' }, series: [line('cost', 'cost', x, cost)] }];
+  return [shares, { title: 'Cost by threshold', x_axis: { label: 'Threshold' }, y_axis: { label: 'Cost per part' }, series: [line('cost', 'Cost', x, cost)] }];
 }
 
 /** Readings against their references, and what stability was looked at. */
@@ -140,10 +155,10 @@ export function measurementPlots(r: MeasurementReport): SampledPlot[] {
   if (pairs.length > 0) {
     plots.push({ samples: { error: pairs.map((m) => m.sample) }, plot: {
       title: 'Error against the reference',
-      x_axis: { label: 'reference', unit: r.unit },
-      y_axis: { label: 'measured − reference', unit: r.unit },
-      series: [{ id: 'error', label: 'error', kind: 'points', side: 'left', x: pairs.map((m) => m.reference!), y: pairs.map((m) => m.measured! - m.reference!) }],
-      levels: [{ value: 0, side: 'left', label: 'none' }],
+      x_axis: { label: 'Reference', unit: r.unit },
+      y_axis: { label: 'Measured − reference', unit: r.unit },
+      series: [{ id: 'error', label: 'Error', kind: 'points', side: 'left', x: pairs.map((m) => m.reference!), y: pairs.map((m) => m.measured! - m.reference!) }],
+      levels: [{ value: 0, side: 'left', label: 'No error' }],
     } });
   }
   const read = r.records.filter((m) => m.measured !== undefined);
@@ -151,12 +166,12 @@ export function measurementPlots(r: MeasurementReport): SampledPlot[] {
     const parts = [...new Set(read.map((m) => m.part))];
     const by = new Map<string, typeof read>();
     for (const m of read) {
-      const who = m.operator ?? m.camera ?? m.station ?? 'readings';
+      const who = m.operator ?? m.camera ?? m.station ?? 'Readings';
       by.set(who, [...(by.get(who) ?? []), m]);
     }
     plots.push({ samples: Object.fromEntries([...by].map(([who, all]) => [who, all.map((m) => m.sample)])), plot: {
       title: 'Readings by part',
-      x_axis: { label: 'part, in table order' },
+      x_axis: { label: 'Part, in table order' },
       y_axis: { label: r.quantity, unit: r.unit },
       series: [...by].map(([who, all]) => ({
         id: who,
@@ -167,8 +182,8 @@ export function measurementPlots(r: MeasurementReport): SampledPlot[] {
         y: all.map((m) => m.measured!),
       })),
       levels: [
-        ...(r.lower === undefined ? [] : [{ value: r.lower, side: 'left' as const, label: 'lower limit' }]),
-        ...(r.upper === undefined ? [] : [{ value: r.upper, side: 'left' as const, label: 'upper limit' }]),
+        ...(r.lower === undefined ? [] : [{ value: r.lower, side: 'left' as const, label: 'Lower limit' }]),
+        ...(r.upper === undefined ? [] : [{ value: r.upper, side: 'left' as const, label: 'Upper limit' }]),
       ],
     } });
   }
@@ -219,7 +234,7 @@ export function distributionPlot(v: VariableReport): Plot {
   return {
     title: v.variable.name,
     x_axis: { label: v.variable.name, ...(v.variable.unit ? { unit: v.variable.unit } : {}) },
-    y_axis: { label: 'samples' },
+    y_axis: { label: 'Samples' },
     series: v.groups.map((g: Distribution) => ({
       id: g.group ?? 'all',
       label: g.group ?? 'all',

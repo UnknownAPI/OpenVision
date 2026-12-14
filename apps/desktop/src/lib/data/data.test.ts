@@ -677,7 +677,7 @@ describe('classes, partitions and files', () => {
     await click('import-folder');
     await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', true));
     await click('import-preview');
-    await waitFor(() => expect(text('import-report')).toContain('It would import: 6 samples'));
+    await waitFor(() => expect(text('import-report')).toContain('Preview: 6 samples'));
     expect(backend.data.callsTo('import')).toEqual([]);
     await click('import-do');
     await waitFor(() => expect(at('import-report').dataset.done).toBe('true'));
@@ -905,7 +905,7 @@ describe('evaluation', () => {
     expect(table).toContain('undefined (no predictions)');
     // The workflow looks for things, not for areas: nothing is said of them.
     expect(level.metrics.some((m) => m.id.startsWith('areas.'))).toBe(false);
-    expect(within(at('study-gates')).getByText('fail').dataset.verdict).toBe('fail');
+    expect(within(at('study-gates')).getByText('Failed').dataset.verdict).toBe('fail');
   });
 
   it('shows a result with what is known and what was found', async () => {
@@ -913,7 +913,7 @@ describe('evaluation', () => {
     await click('study-tab-results');
     await waitFor(() => expect(text('results-total')).toBe('6 results'));
     await click('result-s000001');
-    await waitFor(() => expect(text('result-detail')).toContain('1 things found, 1 missed'));
+    await waitFor(() => expect(text('result-detail')).toContain('1 detected, 1 missed'));
     expect(last(backend.data.shown)?.of).toEqual({ of: 'result', study: 'e0001', sample: 's000001', level: 0 });
     await choose('results-filter', 'missed');
     await waitFor(() => expect(last(backend.data.callsTo('results'))).toMatchObject({ request: { filters: [{ is: 'missed' }], offset: 0 } }));
@@ -991,7 +991,7 @@ describe('evaluation', () => {
     await click('study-tab-compare');
     await choose('compare-with', 'e0002');
     await click('compare-studies');
-    await waitFor(() => expect(text('study-comparison')).toContain('no difference shown'));
+    await waitFor(() => expect(text('study-comparison')).toContain('No difference shown'));
   });
 
   it('records a threshold only with a reason', async () => {

@@ -170,13 +170,13 @@ async function main() {
   await click('data-open');
   await has('data-total', '76');
   await click('data-tab-train');
-  await has('train-fits', 'classification');
-  const tasks = await page.evaluate(`[...${q('train-task')}.options].filter((o) => o.value && !o.disabled).map((o) => o.value)`);
+  await has('train-fits', 'Classification');
+  const tasks = await page.evaluate(`[...${q('train-fits')}.querySelectorAll('button:not(:disabled)')].map((o) => o.dataset.testid.slice('train-task-'.length))`);
   check(tasks.includes('classification') && !tasks.includes('detection'), 'only the tasks this version has labels for can be chosen');
-  await choose('train-task', 'classification');
+  await click('train-task-classification');
   await choose('train-architecture', 'example.linear');
   await has('train-form', 'One weight per pixel and class');
-  check((await text('train-kept')).includes('never sent to a training: test'), 'the locked part is said to stay out');
+  check((await text('train-kept')).includes('never used for training'), 'the locked part is said to stay out');
   await put('train-name', 'Sides');
   await put('parameter-epochs', '60');
   await shot('170-train-new');

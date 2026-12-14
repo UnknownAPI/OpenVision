@@ -21,10 +21,10 @@
   kind="classes"
   rejected={(i) => flag(i, 'accepted') === false}
   columns={[
-    { title: 'class', text: (i) => str(i, 'label') || String(num(i, 'class_id') ?? '') },
-    { title: 'id', text: (i) => String(num(i, 'class_id') ?? ''), mono: true },
-    { title: 'score', text: score, mono: true },
-    { title: 'kind', text: (i) => str(i, 'score_kind') },
+    { title: 'Class', text: (i) => str(i, 'label') || String(num(i, 'class_id') ?? '') },
+    { title: 'ID', text: (i) => String(num(i, 'class_id') ?? ''), mono: true },
+    { title: 'Score', text: score, mono: true },
+    { title: 'Kind', text: (i) => str(i, 'score_kind') },
   ]}
 />
 {#if !unknown && accepted > 0}<div class="sr-only">{accepted} accepted</div>{/if}

@@ -20,16 +20,18 @@
     class="ov-place {look(false)}"
     use:carry.takes={workflow}
     title="Return to the workflow"
+    aria-label="Workflow"
     data-testid="open-workflow"
     onclick={() => {
       model.studio.leave();
       model.data.leave();
-    }}><Workflow />Workflow</button
+    }}><Workflow /><span class="@max-2xl:hidden">Workflow</span></button
   >
 {/if}
 <button
   class="ov-place {look(model.data.open)}"
   use:carry.takes={model.data.open ? null : datasets}
+  aria-label="Datasets"
   title="Dataset Studio: collect and annotate images, evaluate workflows, train models"
   aria-pressed={model.data.open}
   data-testid="open-data"
@@ -37,10 +39,11 @@
     if (model.data.open) return model.data.leave();
     model.studio.leave();
     void model.data.enter();
-  }}><Database />Datasets</button
+  }}><Database /><span class="@max-2xl:hidden">Datasets</span></button
 >
 <button
   class={look(model.studio.open)}
+  aria-label="Calibrate"
   title="Calibration Studio: calibrate a camera from images of a target"
   aria-pressed={model.studio.open}
   data-testid="open-studio"
@@ -48,5 +51,5 @@
     if (model.studio.open) return model.studio.leave();
     model.data.leave();
     void model.studio.enter();
-  }}><Ruler />Calibrate</button
+  }}><Ruler /><span class="@max-2xl:hidden">Calibrate</span></button
 >

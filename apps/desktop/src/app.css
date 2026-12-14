@@ -584,7 +584,7 @@ summary:not(.ov-plain) {
 summary::-webkit-details-marker {
   display: none;
 }
-summary:not(.flex, .ov-plain)::before {
+summary:not(.ov-plain)::before {
   content: '';
   display: inline-block;
   width: 0.35rem;
@@ -595,7 +595,11 @@ summary:not(.flex, .ov-plain)::before {
   transform: rotate(-45deg);
   transition: transform var(--motion-press) var(--ease);
 }
-details[open] > summary:not(.flex, .ov-plain)::before {
+summary.flex::before {
+  flex: none;
+  margin: 0 0.1rem 0 0.15rem;
+}
+details[open] > summary:not(.ov-plain)::before {
   transform: rotate(45deg);
 }
 /* One setting: what it is called, what it is. */

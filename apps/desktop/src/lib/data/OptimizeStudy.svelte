@@ -12,7 +12,7 @@
   import type { DataModel } from '$lib/state/data.svelte';
   import { placeKey, setting } from '$lib/state/optimize.svelte';
   import Facts from './Facts.svelte';
-  import { interval, metric, number, words } from './show';
+  import { interval, metric, metricTitle, number, words } from './show';
 
   let { data, evaluated }: { data: DataModel; evaluated: (study: string) => void } = $props();
   const optimize = $derived(data.optimize);
@@ -38,7 +38,7 @@
     const done = optimize.trials.filter((t) => t.status === 'completed');
     if (done.length < 2) return [];
     const value = (t: Trial, i: number) => t.objectives[i]?.value ?? null;
-    const label = (i: number) => words((definition.objectives[i]?.metric ?? '').replace('.', ': '));
+    const label = (i: number) => metricTitle(definition.objectives[i]?.metric ?? '');
     const trials: Record<string, number[]> = {};
     const points = (id: string, name: string, of: Trial[], x: (t: Trial) => number | null, y: (t: Trial) => number | null) => {
       const both = of.filter((t) => x(t) !== null && y(t) !== null);
@@ -47,9 +47,9 @@
     };
     const over: Plot = {
       title: 'Progress',
-      x_axis: { label: 'trial' },
+      x_axis: { label: 'Trial' },
       y_axis: { label: label(0) },
-      series: [points('usable', 'meets the requirements', done.filter(usable), (t) => t.number, (t) => value(t, 0)), points('not', 'does not', done.filter((t) => !usable(t)), (t) => t.number, (t) => value(t, 0))].filter((s) => s.x.length > 0),
+      series: [points('usable', 'Constraints met', done.filter(usable), (t) => t.number, (t) => value(t, 0)), points('not', 'Constraints violated', done.filter((t) => !usable(t)), (t) => t.number, (t) => value(t, 0))].filter((s) => s.x.length > 0),
     };
     if (definition.objectives.length < 2) return [{ plot: over, trials }];
     const on = done.filter((t) => front.has(t.number));
@@ -57,7 +57,7 @@
       title: 'Trade-off',
       x_axis: { label: label(0) },
       y_axis: { label: label(1) },
-      series: [points('others', 'other trials', done.filter((t) => !front.has(t.number)), (t) => value(t, 0), (t) => value(t, 1)), points('front', 'Pareto-optimal', on, (t) => value(t, 0), (t) => value(t, 1))].filter((s) => s.x.length > 0),
+      series: [points('others', 'Other trials', done.filter((t) => !front.has(t.number)), (t) => value(t, 0), (t) => value(t, 1)), points('front', 'Pareto-optimal', on, (t) => value(t, 0), (t) => value(t, 1))].filter((s) => s.x.length > 0),
     };
     return [over, trade].map((plot) => ({ plot, trials }));
   });
@@ -90,10 +90,10 @@
       <span data-testid="optimize-done">{view.done} of {view.of} trials</span>
       {#if view.status === 'running'}<Button size="xs" variant="outline" onclick={() => optimize.halt()} data-testid="optimize-stop">Stop</Button>
       {:else if view.status === 'stopping'}<span class="text-muted-foreground">Stopping after this trial…</span>
-      {:else if view.status !== 'ended'}<Button size="xs" disabled={data.busy !== null} onclick={() => optimize.run()} data-testid="optimize-continue">Go on</Button>
+      {:else if view.status !== 'ended'}<Button size="xs" disabled={data.busy !== null} onclick={() => optimize.run()} data-testid="optimize-continue">Resume</Button>
       {:else}
         <span class="text-muted-foreground">{view.state.ended === 'exhausted' ? 'All combinations evaluated' : ''}</span>
-        <NumberField min={1} class="w-16" bind:value={more} label="More trials" /><Button size="xs" variant="outline" disabled={data.busy !== null} onclick={() => optimize.extend(more)}>more trials</Button>
+        <NumberField min={1} class="w-16" bind:value={more} label="Additional trials" /><Button size="xs" variant="outline" disabled={data.busy !== null} onclick={() => optimize.extend(more)}>Add trials</Button>
       {/if}
     </div>
   </header>
@@ -108,15 +108,15 @@
   <div class="max-h-96 overflow-auto rounded-lg border">
     <table class="ov-text w-full text-left tabular-nums" data-testid="trials">
       <thead class="sticky top-0 bg-background text-muted-foreground">
-        <tr><th class="px-2 font-normal">trial</th>{#each definition.parameters as p (p.id)}<th class="px-2 font-normal" title={placeKey(p.at)}>{p.id}</th>{/each}{#each definition.objectives as o, i (i)}<th class="px-2 font-normal">{o.metric}</th>{/each}<th></th></tr>
+        <tr><th class="px-2 font-normal">Trial</th>{#each definition.parameters as p (p.id)}<th class="px-2 font-normal" title={placeKey(p.at)}>{p.id}</th>{/each}{#each definition.objectives as o, i (i)}<th class="px-2 font-normal" title={o.metric}>{metricTitle(o.metric)}</th>{/each}<th></th></tr>
       </thead>
       <tbody>
         {#each optimize.trials as t (t.number)}
           <tr class="cursor-pointer border-t hover:bg-accent {optimize.trial?.trial.number === t.number ? 'bg-chosen' : ''}" {@attach (row) => { if (optimize.trial?.trial.number === t.number) row.scrollIntoView?.({ block: 'nearest' }); }} onclick={() => optimize.look(t.number)} data-testid="trial-{t.number}" data-status={t.status}>
-            <td class="px-2"><button class="underline">{t.number}</button>{t.baseline ? ' as it is' : ''}</td>
+            <td class="px-2"><button class="underline">{t.number}</button>{t.baseline ? ' (baseline)' : ''}</td>
             {#each definition.parameters as p (p.id)}<td class="px-2">{setting(t.settings[p.id])}</td>{/each}
             {#each definition.objectives as _, i (i)}<td class="px-2" title={title(t.objectives[i])}>{achieved(t.objectives[i])}</td>{/each}
-            <td class="px-2 text-muted-foreground">{front.has(t.number) ? 'nothing better' : t.status !== 'completed' ? `${words(t.status)}${t.reason ? `: ${t.reason.message}` : ''}` : t.violation > 0 ? 'breaks a requirement' : ''}</td>
+            <td class="px-2 text-muted-foreground">{front.has(t.number) ? 'Pareto-optimal' : t.status !== 'completed' ? `${words(t.status)}${t.reason ? `: ${t.reason.message}` : ''}` : t.violation > 0 ? 'Constraint violated' : ''}</td>
           </tr>
         {/each}
       </tbody>
@@ -127,20 +127,20 @@
   {#if optimize.trial}
     {@const t = optimize.trial.trial}
     <section class="flex flex-col gap-2 ov-part" data-testid="trial">
-      <h3 class="font-semibold">Trial {t.number}{t.baseline ? ': all combinations' : ''}</h3>
+      <h3 class="font-semibold">Trial {t.number}{t.baseline ? ' (baseline)' : ''}</h3>
       <ul>{#each t.requirements as r, i (i)}<li class={r.verdict === 'pass' ? '' : 'text-destructive'}>{r.reason}</li>{/each}</ul>
       {#if optimize.trial.summary}
-        <details><summary class="cursor-pointer">All metrics</summary><Facts columns={['what', 'value', 'interval']} rows={(optimize.trial.summary.levels[0]?.metrics ?? []).map((m) => [m.name, metric(m.value, m.unit), interval(m.interval)])} /></details>
+        <details><summary class="cursor-pointer">All metrics</summary><Facts columns={['Metric', 'Value', 'Interval']} rows={(optimize.trial.summary.levels[0]?.metrics ?? []).map((m) => [m.name, metric(m.value, m.unit), interval(m.interval)])} /></details>
       {/if}
       <div class="flex items-center gap-2">
-        Compare per sample with <Select bind:value={second} aria-label="Trial to compare with" data-testid="trial-against"><option value="">…</option>{#each optimize.trials.filter((o) => o.number !== t.number && o.status === 'completed') as o (o.number)}<option value={String(o.number)}>{o.number}{o.baseline ? ' (as it is)' : ''}</option>{/each}</Select>
+        Compare per sample with <Select bind:value={second} aria-label="Trial to compare with" data-testid="trial-against"><option value="">Select a trial</option>{#each optimize.trials.filter((o) => o.number !== t.number && o.status === 'completed') as o (o.number)}<option value={String(o.number)}>{o.number}{o.baseline ? ' (baseline)' : ''}</option>{/each}</Select>
         <Button size="xs" variant="outline" disabled={second === ''} onclick={() => optimize.compare(Number(second), t.number)} data-testid="trial-compare">Compare</Button>
       </div>
       {#if optimize.comparison}
         {@const c = optimize.comparison}
         <div data-testid="trial-comparison">
           {#each c.warnings as w, i (i)}<p class="text-warning">{w}</p>{/each}
-          <Facts columns={['what', c.first_name, c.second_name, 'difference', 'interval', '']} rows={c.metrics.map((m) => [m.name, metric(m.first, m.unit), metric(m.second, m.unit), metric(m.difference, m.unit), interval(m.interval), m.verdict === 'not_shown' ? 'no difference shown' : words(m.verdict)])} />
+          <Facts columns={['Metric', c.first_name, c.second_name, 'Difference', 'Interval', '']} rows={c.metrics.map((m) => [m.name, metric(m.first, m.unit), metric(m.second, m.unit), metric(m.difference, m.unit), interval(m.interval), m.verdict === 'not_shown' ? 'No difference shown' : words(m.verdict)])} />
         </div>
       {/if}
       {#if t.status === 'completed' && !t.baseline}
@@ -151,7 +151,7 @@
             void choose();
           }}
         >
-          <input class="ov-field flex-1" bind:value={reason} placeholder="Reason" aria-label="Reason" data-testid="trial-reason" />
+          <input class="ov-field flex-1" bind:value={reason} placeholder="Reason (required)" aria-label="Reason" data-testid="trial-reason" />
           <Button size="xs" type="submit" disabled={reason.trim() === ''} data-testid="trial-choose">Select this configuration</Button>
         </form>
       {/if}
@@ -163,16 +163,16 @@
         </div>
       {/if}
       <div class="flex items-center gap-2">
-        Evaluate on other samples <Select bind:value={final} aria-label="Partition"><option value="">…</option>{#each data.overview!.header.partitions as p (p.id)}<option value={p.id}>{p.name}{p.locked ? ' (locked)' : ''}</option>{/each}</Select>
+        Evaluate on other samples <Select bind:value={final} aria-label="Partition"><option value="">Select a partition</option>{#each data.overview!.header.partitions as p (p.id)}<option value={p.id}>{p.name}{p.locked ? ' (locked)' : ''}</option>{/each}</Select>
         <Button size="xs" variant="outline" disabled={final === '' || data.busy !== null} onclick={judge} data-testid="trial-judge">Evaluate</Button>
       </div>
     </section>
   {/if}
 
   {#each view.state.selections as s, i (i)}<p>Trial {s.trial}: {s.reason} <span class="text-muted-foreground">{s.by.name}, {s.at.slice(0, 16).replace('T', ' ')}</span></p>{/each}
-  {#each view.state.finals as f, i (i)}<p>Trial {f.trial} on {Object.entries(f.partitions).map(([p, n]) => `${n} ${p}`).join(', ')}: study {f.study}{f.seen_before > 0 ? `; ${f.seen_before} were used in the search` : ''}</p>{/each}
+  {#each view.state.finals as f, i (i)}<p>Trial {f.trial} on {Object.entries(f.partitions).map(([p, n]) => `${n} ${p}`).join(', ')}: study {f.study}{f.seen_before > 0 ? `; ${f.seen_before} were already used in the search` : ''}</p>{/each}
   {#if analysis && analysis.associations.length > 0}
-    <details class="ov-part"><summary>Parameter correlation</summary><p class="text-muted-foreground">A search samples promising regions more densely, so correlation here is not evidence of an effect.</p><Facts columns={['setting', 'metric', 'rank correlation', 'trials']} rows={analysis.associations.map((a) => [a.parameter, a.metric, number(a.correlation, 2), String(a.trials)])} /></details>
+    <details class="ov-part"><summary>Parameter correlation</summary><p class="text-muted-foreground">A search samples promising regions more densely, so correlation here is not evidence of an effect.</p><Facts columns={['Setting', 'Metric', 'Rank correlation', 'Trials']} rows={analysis.associations.map((a) => [a.parameter, a.metric, number(a.correlation, 2), String(a.trials)])} /></details>
   {/if}
-  <p class="text-muted-foreground">Compared by {first.metric}{definition.objectives.length > 1 ? ' and others' : ''}. Nothing here changes a workflow.</p>
+  <p class="text-muted-foreground">Ranked by {metricTitle(first.metric)}{definition.objectives.length > 1 ? ' and further objectives' : ''}. Workflows are not changed.</p>
 </div>

@@ -20,11 +20,11 @@
   kind="regions"
   empty="No region (no cell at or above the pixel threshold)."
   columns={[
-    { title: 'score', text: score, mono: true },
-    { title: 'mean', text: (i) => round(num(i, 'mean_score') ?? 0), mono: true },
-    { title: 'cells', text: (i) => String(num(i, 'cells') ?? ''), mono: true },
-    { title: 'pixels', text: (i) => round(num(i, 'pixels') ?? 0), mono: true },
-    { title: 'centre', text: (i) => point(field(i, 'bounds') ?? i, 'center'), mono: true },
-    { title: 'size', text: (i) => size(i, 'bounds'), mono: true },
+    { title: 'Score', text: score, mono: true },
+    { title: 'Mean', text: (i) => round(num(i, 'mean_score') ?? 0), mono: true },
+    { title: 'Cells', text: (i) => String(num(i, 'cells') ?? ''), mono: true },
+    { title: 'Pixels', text: (i) => round(num(i, 'pixels') ?? 0), mono: true },
+    { title: 'Centre', text: (i) => point(field(i, 'bounds') ?? i, 'center'), mono: true },
+    { title: 'Size', text: (i) => size(i, 'bounds'), mono: true },
   ]}
 />

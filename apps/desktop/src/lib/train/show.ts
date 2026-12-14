@@ -3,7 +3,7 @@
 import type { ResultFilter } from '$lib/bindings/data/ResultFilter';
 import type { ComparedExperiment } from '$lib/bindings/training/ComparedExperiment';
 import type { Plot } from '$lib/bindings/Plot';
-import { number, words } from '$lib/data/show';
+import { number, titled, words } from '$lib/data/show';
 
 type Curves = { [key in string]?: [number, number][] };
 
@@ -32,7 +32,7 @@ const line = (id: string, label: string, points: [number, number][]) => ({
   y: points.map((p) => p[1]),
 });
 function plot(title: string, series: Plot['series']): Plot {
-  return { title: words(title), x_axis: { label: 'epoch' }, y_axis: { label: words(title) }, series };
+  return { title: titled(title), x_axis: { label: 'Epoch' }, y_axis: { label: titled(title) }, series };
 }
 
 /** One chart per number; what is measured on both parts shares one. */
@@ -41,7 +41,7 @@ export function curvePlots(curves: Curves): Plot[] {
   for (const [id, points] of Object.entries(curves)) {
     if (!points || points.length === 0) continue;
     const part = id.slice(0, Math.max(0, id.indexOf('.')));
-    by.set(last(id), [...(by.get(last(id)) ?? []), line(id, part || id, points)]);
+    by.set(last(id), [...(by.get(last(id)) ?? []), line(id, titled(part || id), points)]);
   }
   return [...by.entries()].sort(([a], [b]) => Number(b === 'loss') - Number(a === 'loss')).map(([title, series]) => plot(title, series));
 }

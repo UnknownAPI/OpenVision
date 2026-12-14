@@ -7,7 +7,7 @@
   import { Button } from '$lib/components/ui/button';
   import More from '$lib/data/More.svelte';
   import Facts from '$lib/data/Facts.svelte';
-  import { field, number, words } from '$lib/data/show';
+  import { field, number, titled, words } from '$lib/data/show';
   import PlotView from '$lib/panels/PlotView.svelte';
   import type { DataModel } from '$lib/state/data.svelte';
   import { working } from '$lib/state/train.svelte';
@@ -24,7 +24,7 @@
   /** While it goes on the epochs to come have their place already: no curve moves when a number arrives. */
   const span = $derived(working(s.status) && p?.epochs ? { min: 0, max: p.epochs } : undefined);
   const best = $derived(s.checkpoints.find((c) => c.best && c.epoch !== null));
-  const marks = $derived(best ? [{ x: best.epoch!, label: 'best' }] : []);
+  const marks = $derived(best ? [{ x: best.epoch!, label: 'Best' }] : []);
   /** By number: what it is on each part. */
   const parts = $derived(Object.keys(s.metrics).sort());
   const ids = $derived([...new Set(parts.flatMap((x) => Object.keys(s.metrics[x] ?? {})))].sort((x, y) => Number(y === 'loss') - Number(x === 'loss') || x.localeCompare(y)));
@@ -72,7 +72,7 @@
     </span>
   </header>
   <p class="text-muted-foreground">
-    {words(e.definition.data.task)} with {architecture?.title ?? e.definition.architecture} on {e.definition.data.version}, by {e.by.name}{e.by.agent ? ' (a program)' : ''}{e.origin.experiment ? `, from ${e.origin.experiment}` : ''}{e.origin.changed?.length ? ` with another ${e.origin.changed.join(', ')}` : ''}.
+    {titled(e.definition.data.task)} with {architecture?.title ?? e.definition.architecture} on {e.definition.data.version}, by {e.by.name}{e.by.agent ? ' (automated)' : ''}{e.origin.experiment ? `, from ${e.origin.experiment}` : ''}{e.origin.changed?.length ? `, changed: ${e.origin.changed.join(', ')}` : ''}.
     {e.definition.description ?? ''}
   </p>
 
@@ -82,8 +82,8 @@
   {#if train.transfer}
     {@const t = train.transfer}
     <section class="flex flex-col gap-2 rounded-lg bg-warning/10 p-3" data-testid="experiment-transfer">
-      <p class="font-semibold">This training runs on Remote computer. Its images will be transferred there.</p>
-      <p>{t.pictures} pictures{t.weights ? ' and the model file it begins with' : ''}, {size(t.bytes)}, to {t.place}. Parts kept for tests are not among them.</p>
+      <p class="font-semibold">This training runs on a remote computer. Its images will be transferred there.</p>
+      <p>{t.pictures} images{t.weights ? ' and the initial weights' : ''}, {size(t.bytes)}, to {t.place}. Test partitions are not transferred.</p>
       <Button class="self-start" size="sm" variant="outline" onclick={() => train.allowTransfer()} data-testid="experiment-transfer-allow">Transfer images and train</Button>
     </section>
   {/if}
@@ -93,12 +93,12 @@
       {#if p && working(s.status)}
         <p>
           {words(p.stage)}{#if p.epochs !== null}: epoch {p.epoch ?? 0} of {p.epochs}{/if}{#if p.of > 0}, step {p.done} of {p.of}{/if}
-          {#if p.remaining_seconds !== null}<span class="text-muted-foreground"> – about {duration(p.remaining_seconds)} left, as the last epochs went</span>{/if}
+          {#if p.remaining_seconds !== null}<span class="text-muted-foreground"> – about {duration(p.remaining_seconds)} remaining</span>{/if}
         </p>
         {#if p.epochs}<progress class="h-1.5 w-full" max={p.epochs} value={p.epoch ?? 0}></progress>{:else if p.of > 0}<progress class="h-1.5 w-full" max={p.of} value={p.done}></progress>{/if}
       {/if}
       <p class="text-muted-foreground">
-        {duration(s.seconds)}{s.effective ? ` on ${s.effective.device} in ${s.effective.precision}` : ''}{s.peak_memory_mb === null ? '' : `, up to ${number(s.peak_memory_mb)} MB of memory`}{s.gpu_memory_mb === null ? '' : `, ${number(s.gpu_memory_mb)} MB of the graphics card`}{s.outcome ? `. ${words(s.outcome.stopped)}.` : ''}
+        {duration(s.seconds)}{s.effective ? ` on ${s.effective.device} in ${s.effective.precision}` : ''}{s.peak_memory_mb === null ? '' : `, up to ${number(s.peak_memory_mb)} MB of memory`}{s.gpu_memory_mb === null ? '' : `, ${number(s.gpu_memory_mb)} MB of GPU memory`}{s.outcome ? `. ${titled(s.outcome.stopped)}.` : ''}
       </p>
     </section>
   {/if}
@@ -111,18 +111,18 @@
     <p class="text-muted-foreground" data-testid="experiment-no-curves">This method is fitted in one pass. It has no epochs or loss curve.</p>
   {/if}
   {#if Object.keys(s.metrics).length > 0}
-    <Facts title="Saved after the last epoch" testid="experiment-metrics" columns={['', ...parts]} rows={ids.map((id) => [words(id), ...parts.map((x) => said(x, id))])} />
+    <Facts title="Metrics after the last epoch" testid="experiment-metrics" columns={['', ...parts.map(titled)]} rows={ids.map((id) => [titled(id), ...parts.map((x) => said(x, id))])} />
   {/if}
 
   {#if s.checkpoints.length > 0}
     <section data-testid="experiment-checkpoints">
-      <h3 class="pb-1 font-semibold">Checkpoints{s.outcome?.selected_by ? `, the best one by ${words(s.outcome.selected_by)}` : ''}</h3>
+      <h3 class="pb-1 font-semibold">Checkpoints{s.outcome?.selected_by ? `, best by ${words(s.outcome.selected_by)}` : ''}</h3>
       <table class="text-left tabular-nums">
         <tbody>
           {#each s.checkpoints as c (c.file)}
             <tr class="group/row hover:bg-accent">
               <td class="px-2 font-mono">{c.file}</td>
-              <td class="px-2">{c.epoch === null ? '' : `epoch ${c.epoch}`}{c.best ? ' – best' : ''}</td>
+              <td class="px-2">{c.epoch === null ? '' : `epoch ${c.epoch}`}{c.best ? ' (best)' : ''}</td>
               <td class="px-2">{Object.entries(c.values).map(([k, v]) => `${words(k)} ${v === null ? '—' : number(v)}`).join(', ')}</td>
               <td class="px-2 text-right">{size(c.bytes)}</td>
               <td class="px-2" title={c.sha256}>{c.sha256.slice(0, 15)}…</td>
@@ -141,10 +141,10 @@
 
   {#if done}
     <section class="flex flex-wrap items-center gap-2 ov-part" data-testid="experiment-export">
-      <span class="font-semibold">Export model from</span>
+      <span class="font-semibold">Export model</span>
       <Select bind:value={checkpoint} aria-label="Checkpoint" data-testid="export-checkpoint"><option value="">Best checkpoint</option>{#each s.checkpoints as c (c.file)}<option value={c.file}>{c.file}</option>{/each}</Select>
       <input class="ov-field w-56 font-mono" bind:value={identity} placeholder="Default: model identifier" aria-label="Model identifier" data-testid="export-identity" />
-      <input class="ov-field w-24" bind:value={version} placeholder="version" aria-label="Model version" />
+      <input class="ov-field w-24" bind:value={version} placeholder="Version" aria-label="Model version" />
       <Button size="xs" disabled={data.busy !== null} onclick={exported} data-testid="export-do">Export</Button>
       {#each detail.models as m (m)}<Button size="xs" variant="ghost" onclick={() => train.show(m)}>{m}</Button>{/each}
     </section>
@@ -158,7 +158,7 @@
       {/each}
       <div class="flex items-center gap-2">
         <Button size="xs" variant="ghost" onclick={() => (vary = [...vary, { path: 'parameters.', values: '' }])}>Add parameter</Button>
-        <label>Random combinations <input class="ov-field w-14" bind:value={draw} placeholder="all" /> combinations</label>
+        <label class="flex items-center gap-2" title="Leave empty to try every combination">Random combinations <input class="ov-field w-16" bind:value={draw} placeholder="all" /></label>
         <Button size="xs" variant="outline" onclick={sweep} data-testid="sweep-do">Create experiments</Button>
       </div>
     </div>
@@ -166,9 +166,9 @@
   <details class="ov-part">
     <summary class="font-semibold">Full configuration</summary>
     <div class="mt-2 flex flex-col gap-2">
-      <Facts columns={['parameter', 'value']} rows={[...Object.entries(e.definition.parameters ?? {}).map(([k, v]) => [k, field(v)]), ['begins with', e.definition.initialization?.id ?? '—'], ['seed', String(e.definition.seed ?? 0)], ['picture', `${e.definition.picture?.width ?? '?'} × ${e.definition.picture?.height ?? '?'}`]]} />
+      <Facts columns={['Parameter', 'Value']} rows={[...Object.entries(e.definition.parameters ?? {}).map(([k, v]) => [k, field(v)]), ['Initial weights', e.definition.initialization?.id ?? '—'], ['Random seed', String(e.definition.seed ?? 0)], ['Input size', `${e.definition.picture?.width ?? '?'} × ${e.definition.picture?.height ?? '?'}`]]} />
       {#if s.data}<p class="text-muted-foreground">{s.data.training} training images, {s.data.validation} validation images; checksum {s.data.checksum.slice(0, 23)}…</p>{/if}
-      <p class="ov-text text-muted-foreground">In {detail.folder}</p>
+      <p class="ov-text text-muted-foreground">Folder: {detail.folder}</p>
     </div>
   </details>
   <details class="ov-part" open={s.failure !== null} data-testid="experiment-log">

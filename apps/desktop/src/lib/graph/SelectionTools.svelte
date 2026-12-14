@@ -32,11 +32,11 @@
     ['distribute-x', 'Distribute horizontally (equal gaps)', DistributeX],
     ['distribute-y', 'Distribute vertically (equal gaps)', DistributeY],
   ] as const;
-  const button = 'flex h-6 items-center justify-center rounded-md hover:bg-accent [&_svg]:size-3.5';
+  const button = 'flex h-6 shrink-0 items-center justify-center rounded-md hover:bg-accent [&_svg]:size-3.5';
 </script>
 
 <form
-  class="ov-float flex max-w-full flex-wrap items-center justify-center gap-0.5 p-1 text-xs"
+  class="ov-float flex max-w-full items-center justify-center gap-0.5 p-1 text-xs"
   onsubmit={(event) => {
     event.preventDefault();
     void group();
@@ -54,7 +54,7 @@
     {#if model.reach}<span class="px-1 text-[11px] text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
   {/if}
   {#if !model.reach}
-  <input class="h-6 w-24 rounded-md bg-field px-2" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
+  <input class="h-6 w-24 min-w-10 shrink rounded-md bg-field px-2" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
   <button type="submit" class="{button} px-2" title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)" data-testid="group-selection">Group</button>
   {/if}
 </form>

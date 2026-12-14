@@ -21,7 +21,7 @@
 
 <SvelteFlowProvider>
 <div class="flex h-full w-full flex-col">
-  <div class="pointer-events-none relative z-10 flex shrink-0 items-start justify-between gap-1.5">
+  <div class="@container pointer-events-none relative z-10 flex shrink-0 items-start justify-between gap-1.5">
   <!-- Where the canvas is: the workflow, or a subgraph opened from it. -->
   <nav class="ov-sheet pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-0.5 !rounded-xl p-[3px] text-xs" aria-label="Graph shown" data-testid="breadcrumbs">
     <button

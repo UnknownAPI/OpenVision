@@ -90,8 +90,8 @@ describe('what a search found', () => {
     await opened();
     const trials = backend.data.searches.trials!;
     expect(at('trials').querySelectorAll('tbody tr')).toHaveLength(trials.trials.length);
-    expect(text('trial-1')).toContain('as it is');
-    await waitFor(() => expect(text(`trial-${best()}`)).toContain('nothing better'));
+    expect(text('trial-1')).toContain('baseline');
+    await waitFor(() => expect(text(`trial-${best()}`)).toContain('Pareto-optimal'));
     expect(text('optimize-done')).toBe(`${ran().done} of ${ran().of} trials`);
   });
 

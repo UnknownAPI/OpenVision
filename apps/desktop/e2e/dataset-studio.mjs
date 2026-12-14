@@ -444,13 +444,13 @@ async function main() {
   check(metric('objects.precision').value.value === 1, 'what is found is there');
   await has('study-metrics-table', '1 / 2');
   // The requirement asks for 30 independent cases by default; there are 2.
-  check(summary.gates[0].verdict === 'insufficient_evidence' && (await text('study-gates')).includes('insufficient evidence'), 'two cases are too few to decide a requirement, and the studio says so');
+  check(summary.gates[0].verdict === 'insufficient_evidence' && (await text('study-gates')).includes('Insufficient evidence'), 'two cases are too few to decide a requirement, and the studio says so');
   await shot('164-data-study');
   await click('study-tab-results');
   await choose('results-filter', 'missed');
   await has('results-total', '1 results');
   await click(`result-${id('plate_5')}`);
-  await has('result-detail', '0 things found, 1 missed');
+  await has('result-detail', '0 detected, 1 missed');
   await page.waitFor(`${q('result-canvas')}?.dataset.ready === 'true'`, 'the picture of the result');
   check(true, 'the failed sample is shown with what is known of it');
   await shot('165-data-result');

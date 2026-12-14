@@ -87,39 +87,39 @@
   <div class="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
     <div class="flex flex-wrap items-center gap-2">
       {#if part === 'quality'}
-        <label>separately by <Select bind:value={by}><option value="">nothing</option>{#each variables as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</Select></label>
+        <label class="flex items-center gap-2">Group by <Select bind:value={by}><option value="">None</option>{#each variables as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</Select></label>
       {:else if part === 'duplicates'}
         <label class="flex items-center gap-1"><input type="checkbox" bind:checked={near} />Include near-duplicates</label>
       {:else if part === 'associations'}
-        <label>Predicted variable
+        <label class="flex items-center gap-2">Predicted variable
           <Select bind:value={target}>
-            <option value="label">the label</option><option value="acceptance">Inspection outcome</option><option value="partition">the partition</option>
-            {#each overview.header.schema.classes as c (c.id)}<option value="class:{c.id}">has {c.name}</option>{/each}
+            <option value="label">Label</option><option value="acceptance">Inspection outcome</option><option value="partition">Partition</option>
+            {#each overview.header.schema.classes as c (c.id)}<option value="class:{c.id}">Presence of {c.name}</option>{/each}
           </Select>
         </label>
       {:else if part === 'agreement'}
-        <input class="ov-field" bind:value={first} placeholder="first person" aria-label="First annotator" data-testid="agreement-first" />
-        <input class="ov-field" bind:value={second} placeholder="second person" aria-label="Second annotator" data-testid="agreement-second" />
+        <input class="ov-field" bind:value={first} placeholder="First annotator" aria-label="First annotator" data-testid="agreement-first" />
+        <input class="ov-field" bind:value={second} placeholder="Second annotator" aria-label="Second annotator" data-testid="agreement-second" />
       {:else if part === 'explore'}
-        <label>by <Select bind:value={vectors}><option value="picture">Image thumbnail</option><option value="image_values">Brightness, contrast, sharpness</option></Select></label>
-        <label>like <input class="ov-field w-28 font-mono" bind:value={similar} placeholder="sample id" /></label>
+        <label class="flex items-center gap-2">Compare by <Select bind:value={vectors}><option value="picture">Image thumbnail</option><option value="image_values">Brightness, contrast, sharpness</option></Select></label>
+        <label class="flex items-center gap-2">Similar to <input class="ov-field w-32 font-mono" bind:value={similar} placeholder="Sample ID (optional)" /></label>
       {:else if part === 'analyze'}
-        <Select bind:value={analyzer} onchange={() => (parameters = {})} aria-label="Analysis"><option value="">…</option>{#each analyzers as a (a.id)}<option value={a.id}>{a.title}</option>{/each}</Select>
+        <Select bind:value={analyzer} onchange={() => (parameters = {})} aria-label="Analysis"><option value="">Select an analysis</option>{#each analyzers as a (a.id)}<option value={a.id}>{a.title}</option>{/each}</Select>
       {/if}
-      <Button size="xs" disabled={data.busy !== null || data.total === 0 || !ready} onclick={run} data-testid="quality-run">Look at {data.total} samples</Button>
+      <Button size="xs" disabled={data.busy !== null || data.total === 0 || !ready} onclick={run} data-testid="quality-run">Analyze {data.total} samples</Button>
       {#if said[part] && said[part].of !== overview.revision}<span class="text-warning" data-testid="quality-earlier">Out of date: the dataset has changed since this analysis.</span>{/if}
     </div>
 
     {#if part === 'check' && check}
       <p data-testid="check-counts">{check.errors} errors and {check.warnings} warnings in {check.annotations} annotations of {check.samples} samples.</p>
-      {#if check.counts.length > 0}<Facts columns={['what', 'how bad', 'how often']} rows={check.counts.map((c) => [words(c.code), c.level, c.count])} />{/if}
-      <Findings {data} findings={check.findings} empty="No rule is broken." />
+      {#if check.counts.length > 0}<Facts columns={['Finding', 'Severity', 'Count']} rows={check.counts.map((c) => [words(c.code), c.level, c.count])} />{/if}
+      <Findings {data} findings={check.findings} empty="No rule violations." />
     {:else if part === 'quality' && quality}
-      <p>{quality.samples} samples of {quality.units} parts{quality.unannotated ? `, ${quality.unannotated} without a confirmed annotation` : ''}{quality.unreadable ? `, ${quality.unreadable} that cannot be read` : ''}.</p>
+      <p>{quality.samples} samples of {quality.units} parts{quality.unannotated ? `, ${quality.unannotated} without a confirmed annotation` : ''}{quality.unreadable ? `, ${quality.unreadable} unreadable` : ''}.</p>
       <Findings {data} findings={quality.findings} />
       <Facts
         title="Classes"
-        columns={['class', 'samples', 'annotations', ...Object.keys(quality.partitions).map((p) => p || 'no partition')]}
+        columns={['Class', 'Samples', 'Annotations', ...Object.keys(quality.partitions).map((p) => p || 'Unassigned')]}
         rows={quality.classes.map((c) => [data.className(c.class), c.samples, c.annotations, ...Object.keys(quality!.partitions).map((p) => c.partitions[p] ?? 0)])}
       />
       <div class="grid gap-4 xl:grid-cols-2">
@@ -127,18 +127,18 @@
           {#if v.edges.length > 1}
             <div><PlotView plot={distributionPlot(v)} /></div>
           {:else if v.values.length > 0}
-            <Facts title={v.variable.name} columns={['value', ...v.groups.map((g) => g.group ?? 'all')]} rows={[...v.values, ...(v.groups.some((g) => g.counts.length > v.values.length) ? ['others'] : [])].map((value, i) => [value, ...v.groups.map((g) => g.counts[i] ?? 0)])} />
+            <Facts title={v.variable.name} columns={['Value', ...v.groups.map((g) => g.group ?? 'All')]} rows={[...v.values, ...(v.groups.some((g) => g.counts.length > v.values.length) ? ['Other'] : [])].map((value, i) => [value, ...v.groups.map((g) => g.counts[i] ?? 0)])} />
           {/if}
         {/each}
       </div>
     {:else if part === 'duplicates' && duplicates}
-      <p data-testid="duplicate-count">{duplicates.group_count} groups among {duplicates.samples} samples. Nothing is removed: look at them and decide.</p>
+      <p data-testid="duplicate-count">{duplicates.group_count} groups among {duplicates.samples} samples. Nothing is removed automatically.</p>
       {#each duplicates.notes as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}
       <ul class="border rounded-md">
         {#each duplicates.groups as g, i (i)}
           <li class="flex gap-2 border-b px-2 py-1 last:border-b-0">
             <span class="w-24 shrink-0">{words(g.tie)}</span>{@render samples(g.samples)}
-            <span class="ml-auto text-muted-foreground">{g.partitions.length > 1 ? `in ${g.partitions.map((p) => p || 'none').join(' and ')}` : ''} {g.intended ? `meant: ${words(g.intended)}` : ''}</span>
+            <span class="ml-auto text-muted-foreground">{g.partitions.length > 1 ? `in ${g.partitions.map((p) => p || 'unassigned').join(' and ')}` : ''} {g.intended ? `intended: ${words(g.intended)}` : ''}</span>
             {#if data.draft && !g.intended}<Button size="xs" variant="ghost" onclick={() => data.edit({ edit: 'mark_repeats', samples: g.samples })}>Mark as intended duplicates</Button>{/if}
           </li>
         {/each}
@@ -147,21 +147,21 @@
       <p class="text-muted-foreground">If the label can be predicted from the camera or the lighting, a model may learn that instead of the defect. Correlation does not imply causation.</p>
       <Findings {data} findings={associations.findings} />
       <Facts
-        columns={['variable', 'how strongly', 'measure', 'p', 'told right by it alone', 'known of']}
+        columns={['Variable', 'Effect size', 'Measure', 'p-value', 'Balanced accuracy of this variable alone', 'Samples']}
         rows={associations.associations.map((a) => [a.variable.name, metric(a.effect), a.measure, metric(a.p_value), a.predicted ? `${metric(a.predicted.balanced_accuracy.estimate)} (chance ${number(a.predicted.chance, 3)})` : '—', a.count])}
       />
-      {#if associations.undecided > 0}<p>{associations.undecided} samples were left out: what they are is not known.</p>{/if}
+      {#if associations.undecided > 0}<p>{associations.undecided} samples were excluded because their label is unknown.</p>{/if}
       {#each associations.notes as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}
     {:else if part === 'agreement' && agreement}
-      <p>{agreement.samples} samples were annotated by both, {agreement.only_first} only by the first, {agreement.only_second} only by the second. Who is right is not decided here.</p>
+      <p>{agreement.samples} samples were annotated by both, {agreement.only_first} only by the first annotator, {agreement.only_second} only by the second. Agreement does not show which annotator is correct.</p>
       <Facts
-        columns={['', 'agree', 'expected by chance', 'kappa']}
+        columns={['', 'Observed agreement', 'Expected by chance', 'Cohen’s kappa']}
         rows={[
-          ['labels', metric(agreement.labels.kappa.observed_agreement.metric), metric(agreement.labels.kappa.chance_agreement), metric(agreement.labels.kappa.kappa)],
-          ['classes of things both found', metric(agreement.objects.classes.observed_agreement.metric), metric(agreement.objects.classes.chance_agreement), metric(agreement.objects.classes.kappa)],
+          ['Sample labels', metric(agreement.labels.kappa.observed_agreement.metric), metric(agreement.labels.kappa.chance_agreement), metric(agreement.labels.kappa.kappa)],
+          ['Classes of matched annotations', metric(agreement.objects.classes.observed_agreement.metric), metric(agreement.objects.classes.chance_agreement), metric(agreement.objects.classes.kappa)],
         ]}
       />
-      <p>{agreement.objects.both} things were found by both (overlap {metric(agreement.objects.overlap.median)} in the middle), {agreement.objects.only_first} only by the first, {agreement.objects.only_second} only by the second.</p>
+      <p>{agreement.objects.both} matched annotations (median overlap {metric(agreement.objects.overlap.median)}), {agreement.objects.only_first} only by the first annotator, {agreement.objects.only_second} only by the second.</p>
       {#if agreement.disagreements.length > 0}
         <ul class="max-h-80 overflow-y-auto border rounded-md">{#each agreement.disagreements as d, i (i)}<li class="px-2">{@render samples([d.sample])} {d.about.join('; ')}</li>{/each}</ul>
       {/if}
@@ -169,13 +169,13 @@
       <div class="grid gap-4 xl:grid-cols-2">
         <div>
           <SampleMap points={explored.points} look={(s) => look([s])} />
-          <p class="text-muted-foreground">Two of {explored.dimensions} dimensions ({explored.projection}), which show {percent(explored.shown_variance, 1)} of the differences. Distances on this map are not the distances between the images.</p>
+          <p class="text-muted-foreground">Projection of {explored.dimensions} dimensions ({explored.projection}), showing {percent(explored.shown_variance, 1)} of the variance. Distances on this map are approximate.</p>
         </div>
         <div class="flex flex-col gap-2">
           {#if explored.similar.length > 0}<div><h3 class="font-medium">Most similar {said.explore?.found.like}</h3>{@render samples(explored.similar.map((s) => s.sample))}</div>{/if}
           <div><h3 class="font-medium">Outliers</h3>{@render samples(explored.unusual.map((s) => s.sample))}</div>
           {#if explored.diverse.length > 0}<div><h3 class="font-medium">Ten most representative</h3>{@render samples(explored.diverse)}</div>{/if}
-          {#if explored.doubtful.length > 0}<Facts title="Label differs from similar samples" columns={['sample', 'label', 'neighbours', 'share']} rows={explored.doubtful.map((d) => [d.sample, d.label, d.neighbours, number(d.share, 2)])} />{/if}
+          {#if explored.doubtful.length > 0}<Facts title="Label differs from similar samples" columns={['Sample', 'Label', 'Neighbours', 'Share']} rows={explored.doubtful.map((d) => [d.sample, d.label, d.neighbours, number(d.share, 2)])} />{/if}
           {#each explored.notes as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}
         </div>
       </div>

@@ -13,6 +13,9 @@
     const words = narrowed ? value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
     return offers.filter((o) => words.every((w) => `${o.value} ${o.text}`.toLowerCase().includes(w)));
   });
+  // What a known value is called covers it until a person goes into the field.
+  const known = $derived(offers.find((o) => o.value === value)?.text ?? '');
+  const named = $derived(known !== '' && known !== value);
   function show(): void {
     if (open) return;
     [open, narrowed] = [true, false];
@@ -41,8 +44,10 @@
   }
 </script>
 
+<span class="ov-suggest {more}">
 <input
-  class="ov-field ov-choice {more}"
+  class="ov-field ov-choice w-full"
+  class:named
   bind:this={input}
   bind:value
   role="combobox"
@@ -62,6 +67,8 @@
   onchange={() => onchange?.(value)}
   onkeydown={key}
 />
+{#if named}<span class="name" aria-hidden="true">{known}</span>{/if}
+</span>
 {#if open && input && shown.length > 0}
   <Popup anchor={input} fit role="presentation" class="ov-options" onclose={() => (open = false)}>
     <div class="ov-list" role="listbox" id="{id}-list" aria-label={label}>
@@ -74,3 +81,25 @@
     </div>
   </Popup>
 {/if}
+
+<style>
+  .ov-suggest {
+    position: relative;
+    display: inline-block;
+  }
+  .name {
+    position: absolute;
+    inset: 0 1.5rem 0 0.5rem;
+    overflow: hidden;
+    align-content: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .named:not(:focus) {
+    color: transparent;
+  }
+  .named:focus + .name {
+    display: none;
+  }
+</style>

@@ -18,7 +18,7 @@
   import type { DataModel } from '$lib/state/data.svelte';
   import { formatType, type TypeMap } from '$lib/types';
   import Parameters from './Parameters.svelte';
-  import { field, parseField, withValue } from './show';
+  import { METRICS, field, parseField, withValue } from './show';
   import WorkflowForm from './WorkflowForm.svelte';
 
   let { data, types, done }: { data: DataModel; types: TypeMap; done: () => void } = $props();
@@ -52,13 +52,6 @@
 
   type Draft = { metric: string; minimum: string; maximum: string; fewest: number; interval: boolean };
   let gates = $state<Draft[]>([]);
-  const METRICS = [
-    ['acceptance.false_acceptance', 'False acceptance rate'],
-    ['acceptance.false_rejection', 'False rejection rate'],
-    ['acceptance.defect_recall', 'Defect detection rate'],
-    ['objects.recall', 'Object recall'],
-    ['objects.precision', 'Object precision'],
-  ];
 
   let use = $state.raw<UseReport | null>(null);
   $effect(() => {
@@ -221,7 +214,7 @@
   <Section title="Acceptance criteria" summary={criteria > 0 ? `${criteria} set` : 'None'} note="Meeting the criteria is evidence for these samples only. It does not approve anything for production.">
     {#each gates as g, i (i)}
       <div class="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2">
-        <Suggest class="w-56" offers={METRICS.map(([value = '', text = value]) => ({ value, text }))} bind:value={g.metric} label="Metric" testid="gate-metric" />
+        <Suggest class="w-56" offers={METRICS.map(([value, text]) => ({ value, text }))} bind:value={g.metric} label="Metric" testid="gate-metric" />
         <label class="flex items-center gap-1">≥ <input class="ov-field w-16" bind:value={g.minimum} placeholder="min" aria-label="At least" data-testid="gate-minimum" /></label>
         <label class="flex items-center gap-1">≤ <input class="ov-field w-16" bind:value={g.maximum} placeholder="max" aria-label="At most" data-testid="gate-maximum" /></label>
         <label class="flex items-center gap-1" title="The criterion is not met with fewer independent parts than this">Minimum parts <NumberField min={1} whole class="w-16" label="Minimum parts" bind:value={g.fewest} /></label>
@@ -229,7 +222,7 @@
         <button type="button" class="ov-quiet ml-auto" aria-label="Remove criterion" title="Remove criterion" onclick={() => (gates = gates.filter((_, j) => j !== i))}><X class="size-3.5" /></button>
       </div>
     {/each}
-    <Button class="self-start" size="xs" variant="outline" onclick={() => (gates = [...gates, { metric: METRICS[0]![0]!, minimum: '', maximum: '', fewest: 30, interval: false }])} data-testid="gate-add">Add criterion</Button>
+    <Button class="self-start" size="xs" variant="outline" onclick={() => (gates = [...gates, { metric: METRICS[0]![0], minimum: '', maximum: '', fewest: 30, interval: false }])} data-testid="gate-add">Add criterion</Button>
   </Section>
 
   <div class="ov-actions">

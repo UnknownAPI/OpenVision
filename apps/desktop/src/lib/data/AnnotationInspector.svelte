@@ -16,7 +16,7 @@
   import { samplePlace } from '$lib/shell/drops';
   import type { DataModel } from '$lib/state/data.svelte';
   import Parameters from './Parameters.svelte';
-  import { number, words } from './show';
+  import { number, titled, words } from './show';
 
   let { data }: { data: DataModel } = $props();
   const annotate = $derived(data.annotate);
@@ -211,7 +211,7 @@
                 <input class="ov-field w-12" disabled={fixed} value={m?.unit ?? ''} placeholder="unit" onchange={(e) => measurement(only, { unit: e.currentTarget.value.trim() })} aria-label="Unit" />
               </div>
               <Select disabled={fixed} value={m?.kind ?? 'human_estimate'} onchange={(e) => measurement(only, { kind: e.currentTarget.value as MeasurementKind })} aria-label="Reference method">
-                {#each KINDS as k (k)}<option value={k}>{words(k)}</option>{/each}
+                {#each KINDS as k (k)}<option value={k}>{titled(k)}</option>{/each}
               </Select>
               <div class="grid grid-cols-2 gap-1">
                 {#each ['value', 'uncertainty', 'nominal', 'lower', 'upper'] as const as part (part)}

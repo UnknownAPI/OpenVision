@@ -16,7 +16,7 @@
   import type { Loose } from '$lib/backend/data';
   import { Button } from '$lib/components/ui/button';
   import type { DataModel } from '$lib/state/data.svelte';
-  import { describeCondition, identifier, parseField, words } from './show';
+  import { describeCondition, identifier, parseField, titled } from './show';
 
   let { data }: { data: DataModel } = $props();
   const header = $derived(data.overview!.header);
@@ -158,7 +158,7 @@
       </Select>
       <Select bind:value={review} aria-label="Review state">
         <option value="">any state</option>
-        {#each STATES as s (s)}<option value={s}>{words(s)}</option>{/each}
+        {#each STATES as s (s)}<option value={s}>{titled(s)}</option>{/each}
       </Select>
       <Select bind:value={source} aria-label="Source">
         <option value="">any source</option>
@@ -167,7 +167,7 @@
     {:else if kind === 'status'}
       <Select bind:value={text} aria-label="Status">
         <option value="">unannotated</option>
-        {#each STATUS.slice(1) as s (s)}<option value={s}>{words(s)}</option>{/each}
+        {#each STATUS.slice(1) as s (s)}<option value={s}>{titled(s)}</option>{/each}
       </Select>
     {:else if kind === 'partition'}
       <Select bind:value={text} aria-label="Partition" data-testid="data-filter-partition">

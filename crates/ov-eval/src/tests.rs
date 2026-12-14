@@ -730,7 +730,7 @@ fn a_report_says_all_of_it_and_no_text_becomes_markup() {
     for part in [
         "Not good enough.",
         "One lamp only.",
-        "Defective parts accepted (1)",
+        "False accepts (1)",
         "v0001",
         "sha256:",
         "fnv1a64:",

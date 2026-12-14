@@ -16,7 +16,7 @@
   import Empty from '$lib/data/Empty.svelte';
   import Facts from '$lib/data/Facts.svelte';
   import Parameters from '$lib/data/Parameters.svelte';
-  import { withValue, words } from '$lib/data/show';
+  import { titled, withValue, words } from '$lib/data/show';
   import type { DataModel } from '$lib/state/data.svelte';
   import TrainVariations from './TrainVariations.svelte';
 
@@ -106,13 +106,14 @@
           {#each [...overview.versions].reverse() as v (v.id)}<option value={v.id}>{v.id} · {v.message || v.created.slice(0, 10)}</option>{/each}
         </Select>
       </div>
+      {#if d}
       <div class="ov-row">
         <span>Task</span>
         <Select value={d?.data.task ?? ''} aria-label="Task" onchange={(e) => e.currentTarget.value && train.outline(e.currentTarget.value as TrainingTask, null)} data-testid="train-task">
-          <option value="">Select a task</option>
-          {#each train.fits as f (f.task)}<option value={f.task} disabled={f.problem !== null} title={f.problem ?? ''}>{words(f.task)}</option>{/each}
+          {#each train.fits as f (f.task)}<option value={f.task} disabled={f.problem !== null} title={f.problem ?? ''}>{titled(f.task)}</option>{/each}
         </Select>
       </div>
+      {/if}
       {#if d && fit}
         <div class="ov-row">
           <span>Model architecture</span>
@@ -123,7 +124,14 @@
       {/if}
     </div>
     {#if !d}
-      <Facts testid="train-fits" columns={['Task', 'Training samples', 'Validation samples', 'Missing']} rows={train.fits.map((f) => [words(f.task), f.training, f.validation, f.problem ?? '—'])} />
+      <Section title="Select a task" note="What the model learns. The annotations of the version decide which tasks are possible." testid="train-fits">
+        {#each [...train.fits].sort((x, y) => Number(x.problem !== null) - Number(y.problem !== null)) as f (f.task)}
+          <button type="button" class="flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left enabled:hover:bg-accent disabled:text-muted-foreground" disabled={f.problem !== null} onclick={() => train.outline(f.task, null)} data-testid="train-task-{f.task}">
+            <span class="w-44 shrink-0 {f.problem === null ? 'font-medium' : ''}">{titled(f.task)}</span>
+            <span class="min-w-0 flex-1 text-muted-foreground">{f.problem ?? `${f.training} training samples, ${f.validation} validation samples`}</span>
+          </button>
+        {/each}
+      </Section>
     {/if}
   {/if}
 
@@ -158,7 +166,7 @@
       {/each}
       <div class="ov-row">
         <span>Test</span>
-        <span class={d.data.test?.length ? '' : 'text-warning'} data-testid="train-kept">{#if d.data.test?.length}{d.data.test.join(', ')} <span class="text-muted-foreground">(never sent to a training: {d.data.test.join(', ')})</span>{:else}None. The model cannot be evaluated independently.{/if}</span>
+        <span class={d.data.test?.length ? '' : 'text-warning'} data-testid="train-kept">{#if d.data.test?.length}{d.data.test.join(', ')} <span class="text-muted-foreground">(never used for training)</span>{:else}None. The model cannot be evaluated independently.{/if}</span>
       </div>
       {#if learned.length > 0}
         <details>
@@ -252,7 +260,7 @@
       <section class="flex flex-col gap-1 ov-part" data-testid="train-review">
         <p><span class="font-semibold">Validated.</span> Training: {r.data.training.samples} samples{r.data.training.variations ? ` and ${r.data.training.variations} variations` : ''} of {r.data.training.independent} independent parts{r.data.validation ? `. Validation: ${r.data.validation.samples} samples` : ''}. Prepared images: about {r.pictures_mb} MB.</p>
         {#each [...r.warnings, ...r.data.warnings, ...(r.check?.warnings ?? []).map((w) => w.message)] as w, i (i)}<p class="ov-text text-warning">{w}</p>{/each}
-        {#if r.check && Object.keys(r.check.facts).length > 0}<Facts columns={['training output', '']} rows={Object.entries(r.check.facts).map(([k, v]) => [words(k), typeof v === 'object' ? JSON.stringify(v) : String(v)])} />{/if}
+        {#if r.check && Object.keys(r.check.facts).length > 0}<Facts columns={['Training output', '']} rows={Object.entries(r.check.facts).map(([k, v]) => [words(k), typeof v === 'object' ? JSON.stringify(v) : String(v)])} />{/if}
       </section>
     {/if}
     <div class="ov-actions">

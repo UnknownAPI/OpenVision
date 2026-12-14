@@ -6,7 +6,7 @@
   import { Button } from '$lib/components/ui/button';
   import More from '$lib/data/More.svelte';
   import Facts from '$lib/data/Facts.svelte';
-  import { number, words } from '$lib/data/show';
+  import { number, titled } from '$lib/data/show';
   import type { DataModel } from '$lib/state/data.svelte';
   import { size } from './show';
 
@@ -46,25 +46,25 @@
     </span>
   </header>
   <p>
-    {words(model.task)}{model.variant ? `, ${model.variant}` : ''}, {size(model.bytes)}. Made of <button class="underline" onclick={() => train.open(model.from.experiment)}>{model.from.experiment}</button>, {model.from.checkpoint}{model.from.epoch === null ? '' : ` (epoch ${model.from.epoch})`}, which began with {model.from.initialization} and learned from {model.from.dataset.name} {model.from.dataset.version}.
+    {titled(model.task)}{model.variant ? `, ${model.variant}` : ''}, {size(model.bytes)}. Exported from <button class="underline" onclick={() => train.open(model.from.experiment)}>{model.from.experiment}</button>, {model.from.checkpoint}{model.from.epoch === null ? '' : ` (epoch ${model.from.epoch})`}, initialized with {model.from.initialization}, trained on {model.from.dataset.name} {model.from.dataset.version}.
     <span class="text-muted-foreground" title={model.sha256}>Checksum <span class="font-mono text-[11px] select-all">{model.sha256.slice(0, 19)}</span>…</span>
   </p>
 
   <section data-testid="model-proof">
     <h3 class="pb-1 font-semibold">Runtime verification</h3>
     {#if v}
-      <p class:text-destructive={!v.passed}>{v.passed ? 'Yes' : 'No'}: {v.runtime} on {v.provider ?? 'the processor'}, {v.pictures} prepared pictures and {v.from_files} through the whole workflow{v.milliseconds === null ? '' : `; ${number(v.milliseconds)} ms each on this computer`}.</p>
-      <Facts columns={['output', 'largest difference', 'allowed', 'values up to']} rows={Object.entries(v.outputs).map(([k, o]) => [k, number(o.largest), o.allowed === null ? '—' : number(o.allowed), number(o.scale)])} />
+      <p class:text-destructive={!v.passed}>{v.passed ? 'Passed' : 'Failed'}: {v.runtime} on {v.provider ?? 'CPU'}, {v.pictures} prepared images and {v.from_files} through the complete workflow{v.milliseconds === null ? '' : `; ${number(v.milliseconds)} ms each on this computer`}.</p>
+      <Facts columns={['Output', 'Maximum difference', 'Tolerance', 'Value range']} rows={Object.entries(v.outputs).map(([k, o]) => [k, number(o.largest), o.allowed === null ? '—' : number(o.allowed), number(o.scale)])} />
       {#each v.problems as p, i (i)}<p class="ov-text text-destructive">{p}</p>{/each}
       {#each v.notes as p, i (i)}<p class="ov-text text-muted-foreground">{p}</p>{/each}
     {:else}<p class="text-muted-foreground">Not verified: no installed runtime can load this model.</p>{/if}
-    <Button size="xs" variant="outline" disabled={data.busy !== null} onclick={() => train.verify()} data-testid="model-verify">Verify again</Button>
+    <Button size="xs" variant="outline" disabled={data.busy !== null} onclick={() => train.verify()} data-testid="model-verify">Verify</Button>
   </section>
 
   {#if model.variant === null}
     <section class="flex items-center gap-2" data-testid="model-variants">
       <span class="font-semibold">Optimized variants</span>
-      {#each ['fp16', 'int8'] as kind (kind)}<Button size="xs" variant="outline" disabled={data.busy !== null || !runs} onclick={() => train.variant(kind)} data-testid="model-{kind}">{kind}</Button>{/each}
+      {#each ['fp16', 'int8'] as kind (kind)}<Button size="xs" variant="outline" disabled={data.busy !== null || !runs} onclick={() => train.variant(kind)} data-testid="model-{kind}">{kind.toUpperCase()}</Button>{/each}
       <span class="text-muted-foreground">A variant is a separate model. Evaluate it to measure the effect on accuracy.</span>
     </section>
   {/if}
@@ -74,7 +74,7 @@
     {#each model.evidence as e (e.study)}
       <p>
         <button class="underline" onclick={() => look(e.study)} data-testid="evidence-{e.study}">{e.study}</button>: {e.samples} samples of {e.version} ({Object.entries(e.partitions).map(([k, n]) => `${n} ${k}`).join(', ')}), {e.model_only ? 'Model only' : 'Complete inspection'}.
-        {#if e.trained_with > 0 || e.chosen_with > 0}<span class="text-warning">Not independent: trained on {e.trained_with} and was chosen with {e.chosen_with} of them.</span>{/if}
+        {#if e.trained_with > 0 || e.chosen_with > 0}<span class="text-warning">Not independent: {e.trained_with} of these samples were used for training and {e.chosen_with} for checkpoint selection.</span>{/if}
       </p>
     {:else}<p class="text-muted-foreground">No evaluations yet.</p>{/each}
     <div class="flex items-center gap-2">
@@ -88,7 +88,7 @@
     <h3 class="font-semibold">Release</h3>
     {#each model.history as h, i (i)}<p class="text-muted-foreground">{h.at.slice(0, 16).replace('T', ' ')} {h.stage} by {h.by.name}{h.note ? `: ${h.note}` : ''}</p>{/each}
     <div class="flex items-center gap-2">
-      <input class="ov-field flex-1" bind:value={note} placeholder="why" aria-label="Reason" data-testid="model-note" />
+      <input class="ov-field flex-1" bind:value={note} placeholder="Reason" aria-label="Reason" data-testid="model-note" />
       {#if model.stage !== 'approved'}<Button size="xs" onclick={release} data-testid="model-approve">Approve for production</Button>{/if}
       {#if model.stage === 'approved'}<Button size="xs" variant="outline" onclick={() => train.decide('retire', note)} data-testid="model-retire">Retire model</Button>{/if}
     </div>

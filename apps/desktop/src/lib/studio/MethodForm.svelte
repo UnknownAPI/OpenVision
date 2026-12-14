@@ -57,23 +57,26 @@
     {disabled}
     onchange={(e) => onchange({ node: e.currentTarget.value, inputs: {}, files: {} })}
   >
-    {#if !method}<option value={choice.node}>{choice.node || 'Select…'}</option>{/if}
+    {#if !method}<option value={choice.node}>{choice.node || 'Select a method'}</option>{/if}
     {#each methods as m (m.node)}<option value={m.node}>{m.name}</option>{/each}
   </Select>
   {#if method}
-    <p class="text-muted-foreground">{method.description}</p>
+    <p class="ov-text line-clamp-2 text-muted-foreground" title={method.description}>{method.description}</p>
     {#each method.inputs as input (input.definition.id)}
       {@const d = input.definition}
-      <div class="flex items-start gap-2" title={d.description} data-testid="{testid}-{d.id}">
-        <span class="w-28 shrink-0 leading-6 text-muted-foreground" class:font-semibold={d.id in choice.inputs || d.id in choice.files}>{d.display_name}</span>
-        <div class="min-w-0 flex-1">
+      {@const changed = d.id in choice.inputs || d.id in choice.files}
+      <div class="ov-row" title={d.description} data-testid="{testid}-{d.id}">
+        <span class="flex min-w-0 items-center gap-1.5 self-start pt-1"><span class="truncate" class:text-foreground={changed}>{d.display_name}</span>
+          {#if d.id in choice.inputs && !disabled && d.default !== null}<button type="button" class="ov-modified" aria-label="Reset {d.display_name}" title="Modified. Click to reset to the default value." onclick={() => set(input, d.default!)}></button>{/if}
+        </span>
+        <div class="min-w-0">
           {#if input.file}
             <div class="flex items-center gap-1">
               <Button variant="outline" size="xs" {disabled} onclick={async () => { const p = await pickFile(input.file!); if (p !== null) setFile(d.id, p); }}>Choose file…</Button>
               {#if choice.files[d.id]}
                 <span class="min-w-0 truncate" title={choice.files[d.id]}>{choice.files[d.id]}</span>
                 <Button variant="ghost" size="xs" {disabled} onclick={() => setFile(d.id, null)}>Clear</Button>
-              {:else}<span class="text-muted-foreground">none</span>{/if}
+              {:else}<span class="text-muted-foreground">No file selected</span>{/if}
             </div>
           {:else}
             <ValueField value={valueOf(input)} type={d.type} {types} label={d.display_name} range={d.range ?? null} {disabled} onchange={(v) => set(input, v)} />

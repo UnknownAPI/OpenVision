@@ -20,21 +20,21 @@
 <div class="flex max-w-5xl flex-col gap-4" data-testid="comparison">
   <header class="flex items-center gap-2">
     <h2 class="text-sm font-semibold">{names.join(', ')}</h2>
-    <Button class="ml-auto" size="xs" variant="outline" onclick={() => data.train.report(names)}>Report…</Button>
+    <Button class="ml-auto" size="xs" variant="outline" onclick={() => data.train.report(names)}>Export report…</Button>
   </header>
   {#if !comparison.same_data}<p class="text-warning" data-testid="comparison-other-data">These experiments used different validation data, so their metrics are not comparable. Evaluate the models on the same partition instead.</p>{/if}
   {#each comparison.notes as n, i (i)}<p class="ov-text">{n}</p>{/each}
-  <Facts title="Configuration differences" testid="comparison-differences" columns={['what', ...names]} rows={comparison.differences.map((d) => [d.path, ...d.values.map(said)])} />
+  <Facts title="Configuration differences" testid="comparison-differences" columns={['Parameter', ...names]} rows={comparison.differences.map((d) => [d.path, ...d.values.map(said)])} />
   <Facts
     title="Best checkpoint, validation partition"
     testid="comparison-numbers"
     columns={['', ...names]}
     rows={[
       ...metrics.map((m) => [words(m), ...all.map((e) => (e.best[m] == null ? '—' : number(e.best[m]!)))]),
-      ['best epoch', ...all.map((e) => said(e.best_epoch))],
-      ['time', ...all.map((e) => duration(e.seconds))],
-      ['memory', ...all.map((e) => (e.peak_memory_mb === null ? '—' : `${number(e.peak_memory_mb)} MB`))],
-      ['state', ...all.map((e) => words(e.status))],
+      ['Best epoch', ...all.map((e) => said(e.best_epoch))],
+      ['Time', ...all.map((e) => duration(e.seconds))],
+      ['Memory', ...all.map((e) => (e.peak_memory_mb === null ? '—' : `${number(e.peak_memory_mb)} MB`))],
+      ['Status', ...all.map((e) => words(e.status))],
     ]}
   />
   <div class="grid gap-3 md:grid-cols-2">{#each plots as plot (plot.title)}<PlotView {plot} />{/each}</div>

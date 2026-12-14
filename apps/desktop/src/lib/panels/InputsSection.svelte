@@ -149,7 +149,7 @@
         <div class="ov-row">
           <span>Used by</span>
           <div class="flex flex-wrap gap-1">
-            {#each used as use (`${use.node}.${use.port}`)}<button class="ov-chip font-mono text-foreground" title="Select {use.node}" onclick={() => model.focusNode(use.node)}>{use.node}.{use.port}</button>{:else}Nothing{/each}
+            {#each used as use (`${use.node}.${use.port}`)}<button class="ov-chip max-w-full truncate font-mono text-foreground" title="Select {use.node}.{use.port}" onclick={() => model.focusNode(use.node)}>{use.node}.{use.port}</button>{:else}Nothing{/each}
           </div>
         </div>
         <button class="ov-quiet mt-1 hover:text-destructive" title={used.length > 0 ? 'Deletes the input and its bindings. You can undo this.' : 'Deletes the input. You can undo this.'} aria-label="Remove input {id}" onclick={() => model.edit({ op: 'remove_workflow_input', id })}><Trash2 class="size-3" />Delete input</button>
