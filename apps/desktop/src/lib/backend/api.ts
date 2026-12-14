@@ -29,9 +29,11 @@ import type { WatchView } from '$lib/bindings/WatchView';
 import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
 import type { ProfileView } from '$lib/bindings/workbench/ProfileView';
 import type { RecordingView } from '$lib/bindings/workbench/RecordingView';
+import type { ExperimentView } from '$lib/bindings/workbench/ExperimentView';
 import type { Request as WorkbenchRequest } from '$lib/bindings/workbench/Request';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
+import type { DocumentChanges } from '$lib/bindings/DocumentChanges';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ErrorView } from '$lib/bindings/ErrorView';
@@ -120,6 +122,8 @@ export interface Backend {
   applyEdits(commands: EditCommand[], expectedRevision: number | null): Promise<DocumentState>;
   /** Like `applyEdits`, for a change that nodes of the graph of `subgraph` make room for: they move in the same undo step. */
   applyEditsMoving(commands: EditCommand[], expectedRevision: number | null, subgraph: SubgraphId | null, moves: Record<NodeId, Position>): Promise<DocumentState>;
+  /** What differs from the saved file, or from the workflow file `other`; changes nothing. */
+  documentChanges(other: string | null): Promise<DocumentChanges>;
   /** What the node `command` would add finds in the graph it is brought to; changes nothing. */
   insertionOffer(command: EditCommand): Promise<InsertionOffer>;
   /** The node types that take something `node` gives. */
@@ -203,6 +207,8 @@ export interface Backend {
   profileWorkflow(): Promise<ProfileView>;
   /** Runs the document once and keeps what happened in a new folder. */
   recordWorkflow(to: string): Promise<RecordingView>;
+  /** Keeps what is not saved as an experiment in a new file; the document stays as it is. */
+  setAside(name: string, to: string): Promise<ExperimentView>;
   /** The operations on files the command line and agents have too (`ov_workbench`). */
   workbench<O extends WorkbenchOp>(request: WorkbenchAsk<O>): Promise<WorkbenchAnswers[O]>;
   /** Runs the debug run on to `target` and pauses there once; false without a debug run. */

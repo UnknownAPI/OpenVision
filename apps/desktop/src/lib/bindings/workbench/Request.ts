@@ -67,4 +67,16 @@ expected_content_hash: string, } | { "op": "project", folder: string, query?: Pr
 /**
  * From the folder, with `/`.
  */
-path: string, } | { "op": "tasks", folder: string, status?: TaskStatus, } | { "op": "task", folder: string, task: string, } | { "op": "task_cancel", folder: string, task: string, };
+path: string, } | { "op": "project_rename", folder: string, 
+/**
+ * From the folder, with `/`.
+ */
+path: string, 
+/**
+ * The name it gets, from the folder too.
+ */
+to: string, 
+/**
+ * Only says what would change.
+ */
+preview?: boolean, } | { "op": "tasks", folder: string, status?: TaskStatus, } | { "op": "task", folder: string, task: string, } | { "op": "task_cancel", folder: string, task: string, };

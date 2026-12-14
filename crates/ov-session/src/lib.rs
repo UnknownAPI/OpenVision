@@ -23,6 +23,7 @@ mod preview;
 mod project;
 pub mod recompute;
 mod refactor;
+mod rename;
 pub mod session;
 pub mod spatial;
 
@@ -36,7 +37,8 @@ pub use batch::{
 };
 pub use clipboard::Fragment;
 pub use compare::{
-    Change, ChangeKind, ChangedPart, Impact, WorkflowComparison, compare_workflows, impact,
+    Change, ChangeKind, ChangedPart, DocumentChange, DocumentChanges, Impact, WorkflowComparison,
+    compare_workflows, impact,
 };
 pub use dataset::{
     Acceptance, DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetEdit,
@@ -80,6 +82,7 @@ pub use project::{
     Refreshed,
 };
 pub use recompute::{RecomputeBlocker, RecomputePolicy, recompute_policy};
+pub use rename::{RenamePlan, Renaming};
 pub use session::{
     Catalog, CatalogCapability, CatalogFunction, CatalogNode, CatalogOperation,
     CatalogResourceFormat, DiskStatus, DocumentState, ErrorView, ExpressionCheck,

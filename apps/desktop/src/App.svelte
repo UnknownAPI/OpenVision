@@ -78,6 +78,7 @@
         <span class="font-semibold text-warning">The file was changed by another program.</span>
         This window has unsaved changes. Reload shows the file's version (undo brings yours back); Overwrite replaces the file with yours.
       </span>
+      <Button variant="outline" size="xs" data-testid="disk-compare" onclick={() => ((model.comparedWith = model.doc?.path ?? null), shell.show('workflow'))}>What differs</Button>
       <Button variant="outline" size="xs" data-testid="disk-reload" onclick={() => model.reloadFromDisk()}>Reload</Button>
       <Button variant="outline" size="xs" data-testid="disk-overwrite" onclick={() => model.overwriteDisk()}>Overwrite</Button>
       <Button variant="outline" size="xs" data-testid="disk-keep" onclick={() => model.dismissDiskConflict()}>Keep editing</Button>

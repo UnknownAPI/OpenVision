@@ -8,6 +8,10 @@
   import CircleX from '@lucide/svelte/icons/circle-x';
   import ImageIcon from '@lucide/svelte/icons/image';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import Play from '@lucide/svelte/icons/fast-forward';
+  import StepInto from '@lucide/svelte/icons/arrow-down-to-line';
+  import StepOut from '@lucide/svelte/icons/arrow-up-from-line';
+  import StepOver from '@lucide/svelte/icons/step-forward';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { carry } from '$lib/graph/carry.svelte';
   import { ownerOf, portFeedback } from '$lib/graph/connection.svelte';
@@ -17,6 +21,12 @@
 
   let { data, selected, held = false }: { data: NodeView; selected: boolean; /** In the hand, on no canvas: its ports are only drawn. */ held?: boolean } = $props();
   const owner = ownerOf();
+  const STEPS = [
+    ['continue', 'Continue to the next breakpoint (F8)', Play],
+    ['step_over', 'Step over (F10)', StepOver],
+    ['step_into', 'Step into (F11)', StepInto],
+    ['step_out', 'Step out (Shift+F11)', StepOut],
+  ] as const;
 
   const invalid = $derived(data.errors.length > 0 || !data.known);
   /** Still drawn by the hand that put it here. */
@@ -39,7 +49,7 @@
 {/snippet}
 
 <div
-  class="ov-node w-56 rounded-lg border border-transparent bg-card bg-clip-padding text-card-foreground shadow-[var(--shadow-small)]"
+  class="ov-node relative w-56 rounded-lg border border-transparent bg-card bg-clip-padding text-card-foreground shadow-[var(--shadow-small)]"
   class:border-primary={selected && !invalid}
   class:border-destructive={invalid}
   class:ring-1={selected}
@@ -53,17 +63,29 @@
   class:ring-2={!!data.paused}
   class:ring-warning={!!data.paused}
 >
+  {#if !held}
+    {@const set = (data.breakpoints?.length ?? 0) > 0}
+    <!-- At the corner, so that nothing in the node moves when it comes. -->
+    <button
+      class="break nodrag"
+      class:set
+      title={set ? `Pauses a debug run ${data.breakpoints!.join(' and ')} this node; click: no longer (F9)` : 'Pause a debug run before this node (F9)'}
+      aria-label={set ? `Remove the breakpoint of ${data.nodeId}` : `Pause before ${data.nodeId}`}
+      aria-pressed={set}
+      data-break={data.nodeId}
+    ><span data-testid={set ? 'breakpoint-marker' : undefined}></span></button>
+  {/if}
+  {#if data.paused && !held}
+    <div class="ov-float nodrag nopan absolute -top-8 left-0 flex gap-0.5 p-0.5" role="group" aria-label="Go on from {data.nodeId}" data-testid="step-here">
+      {#each STEPS as [command, title, Icon] (command)}
+        <button class="rounded-md p-1 hover:bg-accent" {title} aria-label={title} data-debug={command}><Icon class="size-3.5" /></button>
+      {/each}
+    </div>
+  {/if}
   <div class="relative flex items-center gap-1.5 px-3 pt-2 pb-0.5">
-    {#if data.breakpoints && data.breakpoints.length > 0}
-      <span
-        class="size-2 shrink-0 rounded-full bg-destructive"
-        title="Breakpoint {data.breakpoints.join(' and ')} the node"
-        data-testid="breakpoint-marker"
-      ></span>
-    {/if}
     {#if data.paused}
-      <span class="shrink-0 font-mono text-[11px] text-warning" title="The debug run waits {data.paused} this node" data-testid="paused-marker">
-        ⏸ {data.paused}
+      <span class="shrink-0 text-[11px] text-warning" title="The debug run waits {data.paused} this node" data-testid="paused-marker">
+        waits {data.paused}
       </span>
     {/if}
     <div class="min-w-0 flex-1">
@@ -87,6 +109,7 @@
     {:else if data.warnings.length > 0}
       <span title={data.warnings.map((d) => d.message).join('\n')}><TriangleAlert class="size-3.5 text-warning" /></span>
     {/if}
+    {#if data.differs}<span class="shrink-0 text-[11px] text-primary" title="Not as in what this workflow is compared with" data-testid="differs">{data.differs.how}</span>{/if}
     {#if data.iterations !== null}
       <span class="font-mono text-[11px] text-muted-foreground" title="{data.iterations} iterations in the last run" data-testid="iterations">×{data.iterations}</span>
     {/if}
@@ -122,7 +145,7 @@
           data-testid="input-{port.id}"
         >
           {@render dot('in', port.id, port.type)}
-          <span class="truncate" class:text-destructive={port.hasError}>{port.name}</span>
+          <span class="truncate" class:text-destructive={port.hasError} class:text-primary={!port.hasError && data.differs?.at.includes(port.id)}>{port.name}</span>
           <span class="ml-auto max-w-28 truncate font-mono text-[11px] text-muted-foreground">
             {#if port.kind === 'const' || port.kind === 'default'}
               <span class:italic={port.kind === 'default'}>{port.detail}</span>
@@ -182,3 +205,33 @@
     {/if}
   {/if}
 </div>
+
+<style>
+  .break {
+    position: absolute;
+    z-index: 1;
+    top: -9px;
+    left: -9px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    opacity: 0;
+  }
+  .break span {
+    width: 9px;
+    height: 9px;
+    border: 1.5px solid var(--destructive);
+    border-radius: 50%;
+    background: var(--card);
+  }
+  .ov-node:hover > .break,
+  .break:focus-visible,
+  .break.set {
+    opacity: 1;
+  }
+  .break.set span,
+  .break:hover span {
+    background: var(--destructive);
+  }
+</style>

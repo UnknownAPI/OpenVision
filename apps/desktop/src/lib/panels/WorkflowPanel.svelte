@@ -14,6 +14,7 @@
   import { formatType } from '$lib/types';
   import { scrolled } from '$lib/shell/kept';
   import type { AppModel } from '$lib/state/app.svelte';
+  import Changes from './Changes.svelte';
   import VariablesSection from './VariablesSection.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -198,6 +199,8 @@
       {:else}
         <div class="px-3 py-1 text-[11px] text-muted-foreground">Drag a node from the library onto the canvas.</div>
       {/each}
+
+      {#if model.doc?.dirty || model.comparedWith !== null}<Changes {model} />{/if}
     </div>
   {/if}
 </section>

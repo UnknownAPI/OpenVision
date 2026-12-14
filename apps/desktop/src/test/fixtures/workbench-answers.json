@@ -61,6 +61,252 @@
     ],
     "total": 3
   },
+  "experiment": {
+    "base_content_hash": "fnv1a64:8765571efb8fb966",
+    "changes": [
+      {
+        "after": {
+          "const": 0.1
+        },
+        "before": {
+          "input": "max_ratio"
+        },
+        "id": "compare",
+        "kind": "changed",
+        "part": "connection",
+        "port": "b"
+      }
+    ],
+    "content_hash": "fnv1a64:f27dcbf66d308922",
+    "diagnostics": [],
+    "impact": {
+      "functions": [],
+      "nodes": [
+        "compare"
+      ],
+      "outputs": [
+        "pass"
+      ],
+      "resources": []
+    },
+    "name": "stricter",
+    "runs": [
+      {
+        "content_hash": "fnv1a64:8765571efb8fb966",
+        "duration_ns": 0,
+        "inputs": {
+          "image_path": "sample.ppm"
+        },
+        "number": 1,
+        "outputs": {
+          "foreground_pixels": {
+            "unit": "px",
+            "validity": "valid",
+            "value": {
+              "key": "14d3c0f657d11f704cb0b2ab4639d29e",
+              "literal": 12,
+              "summary": 12,
+              "type": "core.int"
+            }
+          },
+          "pass": {
+            "validity": "valid",
+            "value": {
+              "key": "b59e20ae2a7cb91b303fba82d508af98",
+              "literal": true,
+              "summary": true,
+              "type": "core.bool"
+            }
+          },
+          "ratio": {
+            "validity": "valid",
+            "value": {
+              "key": "ecac99f23e228e2b3af958cce4a6f116",
+              "literal": 0.75,
+              "summary": 0.75,
+              "type": "core.float"
+            }
+          }
+        },
+        "side": "base",
+        "simulated_effects": false,
+        "status": "completed",
+        "variables": {}
+      },
+      {
+        "content_hash": "fnv1a64:f27dcbf66d308922",
+        "duration_ns": 0,
+        "inputs": {
+          "image_path": "sample.ppm"
+        },
+        "number": 2,
+        "outputs": {
+          "foreground_pixels": {
+            "unit": "px",
+            "validity": "valid",
+            "value": {
+              "key": "14d3c0f657d11f704cb0b2ab4639d29e",
+              "literal": 12,
+              "summary": 12,
+              "type": "core.int"
+            }
+          },
+          "pass": {
+            "validity": "valid",
+            "value": {
+              "key": "797bee0c2a485a5334dc2df647055405",
+              "literal": false,
+              "summary": false,
+              "type": "core.bool"
+            }
+          },
+          "ratio": {
+            "validity": "valid",
+            "value": {
+              "key": "ecac99f23e228e2b3af958cce4a6f116",
+              "literal": 0.75,
+              "summary": 0.75,
+              "type": "core.float"
+            }
+          }
+        },
+        "side": "experiment",
+        "simulated_effects": false,
+        "status": "completed",
+        "variables": {}
+      }
+    ],
+    "values": {
+      "inputs": {
+        "image_path": "sample.ppm"
+      },
+      "variables": {}
+    },
+    "workflow": "C:/sets/part.ovflow.json"
+  },
+  "experiment_compare": {
+    "differing": [
+      {
+        "after": {
+          "validity": "valid",
+          "value": {
+            "key": "797bee0c2a485a5334dc2df647055405",
+            "literal": false,
+            "summary": false,
+            "type": "core.bool"
+          }
+        },
+        "before": {
+          "validity": "valid",
+          "value": {
+            "key": "b59e20ae2a7cb91b303fba82d508af98",
+            "literal": true,
+            "summary": true,
+            "type": "core.bool"
+          }
+        },
+        "certain": true,
+        "output": "pass"
+      }
+    ],
+    "equal": [
+      "foreground_pixels",
+      "ratio"
+    ],
+    "first": 1,
+    "same_configuration": true,
+    "second": 2,
+    "statuses": [
+      "completed",
+      "completed"
+    ]
+  },
+  "experiment_promotion": {
+    "applied": false,
+    "content_hash": "fnv1a64:8765571efb8fb966",
+    "outcome": {
+      "applied": false,
+      "changed": true,
+      "changes": {
+        "affected": [
+          "compare"
+        ],
+        "inputs_changed": [],
+        "metadata_changed": false,
+        "nodes_added": [],
+        "nodes_changed": [
+          "compare"
+        ],
+        "nodes_removed": [],
+        "outputs_changed": [],
+        "subgraphs_added": [],
+        "subgraphs_changed": [],
+        "subgraphs_removed": [],
+        "variables_changed": []
+      },
+      "content_hash": "fnv1a64:f27dcbf66d308922",
+      "content_hash_before": "fnv1a64:8765571efb8fb966",
+      "diagnostics": [],
+      "dry_run": true,
+      "executable": true,
+      "policy": "executable",
+      "resolved": {},
+      "revision": 2,
+      "revision_before": 1,
+      "schema": "openvision.patch-result",
+      "schema_version": 1
+    },
+    "patch": {
+      "description": "From the experiment \"stricter\"",
+      "expected_content_hash": "fnv1a64:8765571efb8fb966",
+      "format": "openvision.patch",
+      "format_version": 1,
+      "operations": [
+        {
+          "binding": {
+            "const": 0.1
+          },
+          "node": "compare",
+          "op": "set_binding",
+          "port": "b"
+        }
+      ],
+      "policy": "executable"
+    },
+    "problem": null,
+    "promotion": {
+      "changes": [
+        {
+          "change": {
+            "after": {
+              "const": 0.1
+            },
+            "before": {
+              "input": "max_ratio"
+            },
+            "id": "compare",
+            "kind": "changed",
+            "part": "connection",
+            "port": "b"
+          },
+          "state": "ready"
+        }
+      ],
+      "document_moved_on": false,
+      "impact": {
+        "functions": [],
+        "nodes": [
+          "compare"
+        ],
+        "outputs": [
+          "pass"
+        ],
+        "resources": []
+      },
+      "revision": 1
+    },
+    "workflow": "C:/sets/part.ovflow.json"
+  },
   "moment": {
     "around": [
       {
@@ -1673,6 +1919,27 @@
     ],
     "total": 44,
     "truncated": false
+  },
+  "project_rename": {
+    "changes": [
+      {
+        "path": "defect_area.ovflow.json",
+        "places": 1
+      },
+      {
+        "path": "part_inspection.ovflow.json",
+        "places": 1
+      },
+      {
+        "path": "refusal.ovflow.json",
+        "places": 1
+      }
+    ],
+    "done": false,
+    "path": "bench.ovcalib.json",
+    "records": [],
+    "refused": [],
+    "to": "line/bench.ovcalib.json"
   },
   "record": {
     "configuration": {

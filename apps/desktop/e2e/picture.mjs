@@ -13,6 +13,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { ov, scenario } from './app.mjs';
 import { handOf } from './hand.mjs';
 import { near, viewerTools } from './viewer.mjs';
@@ -140,7 +141,9 @@ await scenario(
     }
     await viewer.settled('both undone', `Math.abs(v.handles.find((h) => h.id === 'center').x - 310) < 1e-6`);
     box = (await saved()).nodes.box.inputs.value.const;
-    check(JSON.stringify(box) === JSON.stringify(first), 'two steps back it is exactly what it was');
+    // The values, whatever order the file names them in: `first` may be the
+    // file as this scenario wrote it, before the application saved it.
+    check(isDeepStrictEqual(box, first), 'two steps back it is exactly what it was');
     await page.click(tid('draw-tool'));
     v = await viewer.settled('the tool that draws', `v.analysis?.tool === 'draw'`);
     check((await changes(() => hand.drag(viewer.toScreen(v, 150, 120), viewer.toScreen(v, 330, 260), 800))) === 1, 'a new one drawn: one change');

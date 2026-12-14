@@ -41,6 +41,14 @@ A good result on a few images is no proof: a study on a dataset is
 
 An agent can do all of this but `promote`.
 
+**In the window.** What is not saved can be set aside as an experiment, from the list of
+changes in the *Workflow* panel or the commands: it is written to a file of its own
+first, and only then the saved workflow is shown again (one step, which undo takes
+back). The experiment is shown below, in a tab that is there while one is open: its changes,
+the values of its runs, *Run both*, the outputs of both sides with what differs first,
+and *Take over* for the chosen changes that are ready. They go into the open workflow as
+one unsaved step. The Project Explorer opens the file again later.
+
 ## Previews
 
 ```sh
@@ -79,7 +87,7 @@ measured latencies are in [performance.md](performance.md#previews).
 
 ## Interfaces
 
-`Experiment`, `Session::preview`, `Session::begin_preview` in `ov-session`; the
+`Experiment` (`begin`, `set_aside`), `Session::preview`, `Session::begin_preview` in `ov-session`; the
 operations `preview` and `experiment…` of `ov_workbench` for the command line
 and MCP ([mcp.md](mcp.md#work-on-workflow-files)).
 

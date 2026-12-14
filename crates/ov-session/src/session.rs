@@ -20,6 +20,7 @@ use ov_engine::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::compare::{DocumentChanges, document_changes};
 use crate::edit::{self, EditCommand, EditError, Position};
 use crate::images::{ImageHandle, ImageInfo, ImageStore, MAX_RASTER_BYTES, MAX_RASTER_OVERLAYS};
 use crate::layout::{
@@ -1526,6 +1527,46 @@ impl Session {
             None => Layout::default(),
         };
         Ok(())
+    }
+
+    /// The workflow as it was last read or written.
+    pub fn saved_workflow(&self) -> &Workflow {
+        &self.baseline
+    }
+
+    /// What the document has that it had not when it was last read or
+    /// written, or that the workflow file `with` has not; and the command
+    /// that takes each change back. Changes nothing.
+    pub fn changes(&self, with: Option<&Path>) -> Result<DocumentChanges, SessionError> {
+        let here = self.layout.pruned_for(&self.workflow);
+        let mut changes = match with {
+            None => document_changes(
+                (&self.baseline, &self.layout_baseline),
+                (&self.workflow, &here),
+                &self.registry,
+            ),
+            Some(path) => {
+                let text =
+                    std::fs::read_to_string(path).map_err(|source| WorkflowFileError::Read {
+                        path: path.to_path_buf(),
+                        source,
+                    })?;
+                let (workflow, _) = Workflow::from_json_migrating(&text)?;
+                let layout = match Layout::load(&layout_path(path)) {
+                    LayoutLoad::Loaded(layout) => layout.pruned_for(&workflow),
+                    // Nothing is said of a canvas that is not known.
+                    LayoutLoad::Missing | LayoutLoad::Unusable(_) => here.clone(),
+                };
+                document_changes(
+                    (&workflow, &layout),
+                    (&self.workflow, &here),
+                    &self.registry,
+                )
+            }
+        };
+        changes.revision = self.revision;
+        changes.with = (with.or(self.path())).map(|path| path.display().to_string());
+        Ok(changes)
     }
 
     /// Starts a workflow from a template: the workflow file `template` (and

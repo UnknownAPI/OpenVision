@@ -19,6 +19,8 @@ const builtin: Command[] = [
   { id: 'file.save-as', name: 'Save as…', group: 'File', keys: ['Ctrl+Shift+S'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.saveAs() },
   { id: 'file.close', name: 'Close this workflow', group: 'File', keys: ['Ctrl+W'], typing: true, ready: (b) => !b.active.blank || b.documents.length > 1, run: (b) => b.close() },
   { id: 'file.show', name: 'Show in the project', group: 'File', also: 'explorer folder reveal', ready: (b) => b.project.inside(doc(b)?.path ?? null) !== null, run: (b) => b.project.reveal(b.project.inside(doc(b)!.path)!) },
+  { id: 'file.compare', name: 'Compare with another workflow…', group: 'File', also: 'difference changes version', ready: (b) => doc(b) !== null, run: (b) => b.active.compareWith().then((chosen) => chosen && b.shell.show('workflow')) },
+  { id: 'file.set-aside', name: 'Set the changes aside as an experiment…', group: 'File', also: 'try copy compare', ready: (b) => doc(b)?.dirty === true && doc(b)?.path !== null, run: (b) => b.active.experiment.setAside() },
   { id: 'file.resource', name: 'Use a saved file…', group: 'File', also: 'model pattern calibration', ready: (b) => doc(b) !== null && b.active.resourceSuffixes.length > 0, run: (b) => b.active.useResourceFile() },
 
   { id: 'edit.undo', name: 'Undo', group: 'Edit', keys: ['Ctrl+Z'], ready: (b) => doc(b)?.can_undo === true, run: (b) => b.active.undo() },
@@ -32,6 +34,7 @@ const builtin: Command[] = [
   { id: 'run.auto', name: 'Run again after every change', group: 'Run', also: 'automatic', ready: (b) => b.active.autoRunBlockers.length === 0, on: (b) => b.active.autoRun, run: (b) => (b.active.autoRun = !b.active.autoRun) },
   { id: 'debug.start', name: 'Debug', group: 'Run', also: 'breakpoints', keys: ['Ctrl+F5'], typing: true, run: (b) => b.active.debug.start(false) },
   { id: 'debug.paused', name: 'Debug from the first node', group: 'Run', keys: ['Ctrl+Shift+F5'], typing: true, run: (b) => b.active.debug.start(true) },
+  { id: 'debug.mark', name: 'Breakpoint at the selected nodes', group: 'Run', also: 'pause debug', keys: ['F9'], ready: (b) => b.active.selection.length > 0, run: (b) => b.active.debug.mark(b.active.selection) },
   { id: 'debug.continue', name: 'Continue to the next breakpoint', group: 'Run', keys: ['F8'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('continue') },
   { id: 'debug.over', name: 'Step over', group: 'Run', keys: ['F10'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('step_over') },
   { id: 'debug.into', name: 'Step into', group: 'Run', keys: ['F11'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('step_into') },

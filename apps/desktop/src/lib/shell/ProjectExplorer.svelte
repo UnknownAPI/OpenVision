@@ -91,13 +91,25 @@
   const here = $derived(project.inside(model.doc?.path ?? null));
   const open = $derived(new Set(bench.documents.map((d) => project.inside(d.doc?.path ?? null))));
 
-  /** A file that a node can read is that node to a graph, and itself to a property. */
+  /** The name is what one wants to change, not the folder or the ending. */
+  function ready(field: HTMLInputElement) {
+    const from = field.value.lastIndexOf('/') + 1;
+    const ending = field.value.indexOf('.', from);
+    field.focus();
+    field.setSelectionRange(from, ending < 0 ? field.value.length : ending);
+  }
+  let planned: ReturnType<typeof setTimeout> | undefined;
 
   /** What can be seen, in order: as far as the arrow keys go. */
   function key(event: KeyboardEvent) {
     const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     const now = (event.target as HTMLElement).closest<HTMLElement>('[role=treeitem]');
     if (!now) return;
+    if (event.key === 'F2' && now.dataset.path) {
+      event.preventDefault();
+      void project.rename(now.dataset.path);
+      return;
+    }
     if (by !== 0) {
       event.preventDefault();
       const all = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=treeitem]')];
@@ -171,6 +183,7 @@
         if (event.detail > 0 && item && carry.moved) return;
         void project.open(entry);
       }}
+      data-path={entry.path}
       data-testid="file-{entry.path}"
     >
       <Sign size={14} class="shrink-0 text-muted-foreground" />
@@ -178,15 +191,60 @@
       {#if entry.problems?.length}<CircleAlert size={13} class="shrink-0 text-destructive" aria-label="{entry.problems.length} problems" />{/if}
     </button>
     {#if item}<button class="users add" title="Read it in the graph shown" aria-label="Read {name} in the graph" onclick={() => carry.add(item, model)} data-testid="use-{entry.path}"><Plus size={13} /></button>{/if}
-    <button class="users" class:shown={project.usage?.path === entry.path} title="What uses this file" aria-label="What uses {name}" aria-expanded={project.usage?.path === entry.path} onclick={() => project.showUsers(entry.path)}><Link2 size={13} /></button>
+    <button class="users" class:shown={project.usage?.path === entry.path} title="What is wrong with it, what uses it, another name" aria-label="About {name}" aria-expanded={project.usage?.path === entry.path} onclick={() => project.showUsers(entry.path)}><Link2 size={13} /></button>
   </div>
   {#if project.usage?.path === entry.path}
     {@const { used_by: users, may_concern: concerned } = project.usage.usage}
     <div class="ov-text mb-1 pr-2 text-[11px] text-muted-foreground" style:padding-left="{depth * 14 + 24}px" data-testid="file-users">
+      {#each entry.problems ?? [] as problem, i (i)}<p class="text-destructive">{problem.message}</p>{/each}
+      {#each entry.references.filter((r) => r.missing) as missing (missing.path + missing.from)}<p class="text-destructive">{missing.from} names {missing.path}, which is not there.</p>{/each}
+      {#if project.renaming?.path === entry.path}
+        {@const { plan } = project.renaming}
+        <form
+          class="my-1 flex flex-col gap-1"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void project.finishRename();
+          }}
+        >
+          <input
+            class="h-7 w-full rounded-md bg-field px-1.5 font-mono text-[11px] text-foreground outline-none focus:ring-1 focus:ring-ring"
+            aria-label="New name of {name}"
+            spellcheck="false"
+            use:ready
+            bind:value={project.renaming.to}
+            oninput={() => {
+              clearTimeout(planned);
+              planned = setTimeout(() => void project.planRename(), 150);
+            }}
+            onkeydown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Escape') project.renaming = null;
+            }}
+            data-testid="rename-to"
+          />
+          {#if plan && plan.refused.length > 0}
+            {#each plan.refused as reason, i (i)}<p class="text-destructive">{reason.message}</p>{/each}
+          {:else if project.unsaved.length > 0}
+            <p class="text-warning">Save first: {project.unsaved.join(', ')}</p>
+          {:else if plan}
+            <p data-testid="rename-plan">
+              {#if plan.changes.length > 0}Also changed, so that nothing is lost: {plan.changes.map((c) => c.path.split('/').pop()).join(', ')}.{:else}No other file changes.{/if}
+              {#if plan.records.length > 0}Records keep the old name: {plan.records.map((r) => r.split('/').pop()).join(', ')}.{/if}
+            </p>
+          {/if}
+          <div class="flex gap-1">
+            <Button type="submit" size="xs" disabled={!plan || plan.refused.length > 0 || project.unsaved.length > 0} data-testid="rename-done">Rename</Button>
+            <Button variant="ghost" size="xs" onclick={() => (project.renaming = null)}>Cancel</Button>
+          </div>
+        </form>
+      {/if}
+      {#if users.length > 0}<div>Used by</div>{/if}
       {#each users as user, i (i)}
         <button class="block max-w-full truncate hover:text-foreground hover:underline" title={user.path} onclick={() => { const found = project.all.find((e) => e.path === user.path); if (found) void project.open(found); }}>{user.path.split('/').pop()}</button>
       {:else}Nothing here uses it.{/each}
       {#if concerned.length > users.length}<div>A change may concern {concerned.length} files.</div>{/if}
+      {#if project.renaming?.path !== entry.path}<button class="mt-0.5 underline decoration-dotted underline-offset-2 hover:text-foreground" title="Another name or folder; what names it is changed along (F2)" onclick={() => project.rename(entry.path)} data-testid="rename">Rename or move</button>{/if}
     </div>
   {/if}
 {/snippet}

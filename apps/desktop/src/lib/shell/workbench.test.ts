@@ -249,6 +249,34 @@ describe('the files of a project', () => {
     expect(bench.project.entries?.map((e) => e.path)).toEqual(['ab.json']);
   });
 
+  it('are renamed when nothing that names them is unsaved, and shown as their files are then', async () => {
+    const { bench, backend } = await window();
+    const model = bench.active;
+    const file = 'C:/parts/part.ovflow.json';
+    backend.doc = { ...backend.doc, path: file, dirty: true, layout_dirty: false };
+    await model.refresh();
+    const plan = { path: 'a.png', to: 'b.png', changes: [{ path: 'part.ovflow.json', places: 1 }], records: [], refused: [], done: false };
+    const asked: unknown[] = [];
+    backend.workbench = (async (request: { op: string; preview?: boolean }) => {
+      if (request.op !== 'project_rename') return request.op === 'usage' ? { used_by: [], may_concern: [] } : { total: 0, entries: [], truncated: false };
+      asked.push(request.preview ?? false);
+      return { ...plan, done: !request.preview };
+    }) as never;
+    bench.project.folder = 'C:/parts';
+    await bench.project.rename('a.png');
+    bench.project.renaming!.to = 'b.png';
+    expect(await bench.project.finishRename()).toBe(false);
+    expect(bench.project.unsaved).toEqual(['part.ovflow.json']);
+    expect(asked).toEqual([true]);
+    backend.doc = { ...backend.doc, dirty: false };
+    backend.onDisk = { ...backend.doc };
+    await model.refresh();
+    expect(await bench.project.finishRename()).toBe(true);
+    expect(asked).toEqual([true, true, false]);
+    expect(backend.callsTo('reloadDocument')).toHaveLength(1);
+    expect(bench.project.renaming).toBeNull();
+  });
+
   it('are shown among the others from the menu and from the node that reads them', async () => {
     const { bench, backend } = await window();
     const model = { path: 'models/in/plate.ovpattern.json', category: 'resource' as const, bytes: 1, references: [] };

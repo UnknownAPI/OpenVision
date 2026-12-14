@@ -147,7 +147,7 @@ type Stamp = Option<(std::time::SystemTime, u64)>;
 
 /// A path as the index writes it: relative to the root, with `/`, without
 /// `..`; `None` when it leaves the root.
-fn inside(root: &Path, path: &Path) -> Option<String> {
+pub(crate) fn inside(root: &Path, path: &Path) -> Option<String> {
     let mut parts: Vec<String> = Vec::new();
     for part in path.strip_prefix(root).ok()?.components() {
         match part {
@@ -237,6 +237,11 @@ impl ProjectIndex {
             }
         }
         did
+    }
+
+    /// The folder has more files than are looked at.
+    pub fn is_truncated(&self) -> bool {
+        self.truncated
     }
 
     pub fn entry(&self, path: &str) -> Option<&ProjectEntry> {

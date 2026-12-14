@@ -6,6 +6,7 @@
   import FilePlus from '@lucide/svelte/icons/file-plus';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import FolderTree from '@lucide/svelte/icons/folder-tree';
+  import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
   import ListChecks from '@lucide/svelte/icons/list-checks';
   import Moon from '@lucide/svelte/icons/moon';
@@ -37,6 +38,7 @@
     { id: 'file.template', label: 'New from template', icon: LayoutTemplate, title: 'A copy of a workflow file as a new file (the template is never changed)' },
     { id: 'file.save-as', label: 'Save as', icon: SaveAll },
     { id: 'file.show', label: 'Show in the project', icon: ScanSearch },
+    { id: 'file.compare', label: 'Compare with another workflow', icon: GitCompareArrows, title: 'What is different, by what it means' },
     { id: 'file.resource', label: 'Use a saved file', icon: FileInput, title: 'Adds the node that loads a saved resource (a pattern model, …), after checking the file', testid: 'use-resource-file' },
     { id: 'run.validate', label: 'Validate', icon: ListChecks, title: 'Check the workflow against this installation' },
     { id: 'view.theme', label: 'Toggle theme', icon: model.theme === 'dark' ? Sun : Moon, name: model.theme === 'dark' ? 'Light theme' : 'Dark theme' },

@@ -95,7 +95,7 @@ pub struct User {
 }
 
 impl ExperimentView {
-    pub(crate) fn of(experiment: &Experiment) -> Result<Self> {
+    pub fn of(experiment: &Experiment) -> Result<Self> {
         let hash = |w| content_hash(w).map_err(|e| DataError::new("internal", e.to_string()));
         let copy = experiment.session();
         Ok(Self {

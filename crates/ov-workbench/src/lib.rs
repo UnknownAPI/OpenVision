@@ -24,8 +24,8 @@ use ov_engine::{
 };
 use ov_eval::service::{Needs, PathUse};
 use ov_session::{
-    EditCommand, ErrorView, PreviewRequest, PreviewView, ProjectPage, ProjectQuery, RunComparison,
-    SessionError, Side,
+    EditCommand, ErrorView, PreviewRequest, PreviewView, ProjectPage, ProjectQuery, RenamePlan,
+    RunComparison, SessionError, Side,
 };
 use ov_tasks::{TaskRecord, TaskStatus, Tasks};
 use serde::{Deserialize, Serialize};
@@ -288,6 +288,19 @@ ov_eval::operations! {
     } -> Usage,
         r#"{"op": "usage", "folder": ".", "path": "models/part.ovmodel.json"}"#,
         "What names a file of a project, and what a change of it may concern.";
+    project_rename ProjectRename {
+        folder: String,
+        /// From the folder, with `/`.
+        path: String,
+        /// The name it gets, from the folder too.
+        to: String,
+        /// Only says what would change.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        preview: bool,
+    } -> RenamePlan,
+        r#"{"op": "project_rename", "folder": ".", "path": "models/part.ovpattern.json", "to": "models/bracket.ovpattern.json", "preview": true}"#,
+        "Gives a file of a project another name or folder and changes the workflows, tests and datasets that name it: all or nothing. Records of what was done keep the old name; `refused` says why it is not possible.";
     tasks Tasks {
         folder: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -321,6 +334,7 @@ impl Request {
             | Self::ExperimentPromotion { .. }
             | Self::Project { .. }
             | Self::Usage { .. }
+            | Self::ProjectRename { preview: true, .. }
             | Self::Tasks { .. }
             | Self::Task { .. } => Needs::Read,
             Self::Profile { .. }
@@ -333,6 +347,7 @@ impl Request {
             | Self::ExperimentChange { .. }
             | Self::ExperimentRun { .. }
             | Self::ExperimentPromote { .. }
+            | Self::ProjectRename { .. }
             | Self::TaskCancel { .. } => Needs::Write,
         }
     }
@@ -377,7 +392,13 @@ impl Request {
             | Self::Usage { folder, .. }
             | Self::Tasks { folder, .. }
             | Self::Task { folder, .. }
-            | Self::TaskCancel { folder, .. } => vec![(Read, folder)],
+            | Self::TaskCancel { folder, .. }
+            | Self::ProjectRename {
+                folder,
+                preview: true,
+                ..
+            } => vec![(Read, folder)],
+            Self::ProjectRename { folder, .. } => vec![(Write, folder)],
         }
     }
 }
@@ -506,6 +527,20 @@ impl Workbench {
             }
             Request::Usage { folder, path } => {
                 to_json::<answers::usage>(&self.usage(&folder, &path)?)
+            }
+            Request::ProjectRename {
+                folder,
+                path,
+                to,
+                preview,
+            } => {
+                let index = self.index(&folder)?;
+                let plan = if preview {
+                    index.plan_rename(&path, &to)
+                } else {
+                    index.rename(&path, &to)
+                };
+                to_json::<answers::project_rename>(&plan.map_err(io(Path::new(&folder)))?)
             }
             Request::Tasks { folder, status } => {
                 let tasks = Tasks::existing(Path::new(&folder))?;

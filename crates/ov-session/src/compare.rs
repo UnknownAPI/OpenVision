@@ -9,11 +9,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ov_core::{InterfaceId, Literal, NodeId, PortId, Registry, SubgraphId};
+use ov_core::{InterfaceId, Literal, NodeId, PortId, Registry, SubgraphId, VariableId};
 use ov_engine::{Binding, Graph, NodeInstance, NodeKind, Workflow};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::edit::{EditCommand, Position};
 use crate::layout::Layout;
 use crate::patch::summarize;
 
@@ -283,6 +284,194 @@ fn same_canvas(a: &Layout, b: &Layout) -> bool {
         && a.groups == b.groups
         && a.comments == b.comments
         && functions(a) == functions(b)
+}
+
+/// One difference of the open document, and what takes it back.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DocumentChange {
+    #[serde(flatten)]
+    #[cfg_attr(feature = "ts", ts(flatten))]
+    pub change: Change,
+    /// The command that makes this one as it was, an ordinary edit. Absent
+    /// where no single command does (a function that was removed). It may be
+    /// refused when it needs something else that was taken away as well.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub restore: Option<EditCommand>,
+}
+
+/// What the open document has that an earlier state had not, and the other
+/// way round.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DocumentChanges {
+    /// The revision of the document that was compared.
+    pub revision: u64,
+    /// The file it was compared with; absent: a document never saved, with
+    /// an empty one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub with: Option<String>,
+    /// Nothing that a run depends on differs.
+    pub same_meaning: bool,
+    /// Places, groups or notes on the canvas differ.
+    pub layout_differs: bool,
+    pub changes: Vec<DocumentChange>,
+    /// What may behave differently, by the structure alone. Whether it does,
+    /// only running both shows.
+    pub impact: Impact,
+}
+
+/// The command that gives what `change` is about the state it had in `before`.
+fn restoring(
+    change: &Change,
+    before: &Workflow,
+    after: &Workflow,
+    places: &Layout,
+) -> Option<EditCommand> {
+    let function = change.function.as_ref();
+    let graph = |w: &'_ Workflow| match function {
+        Some(id) => w.subgraphs.get(id).cloned(),
+        None => None,
+    };
+    let (inner_before, inner_after) = (graph(before), graph(after));
+    let was = match (function, &inner_before) {
+        (Some(_), inner) => inner.as_ref()?.graph(),
+        (None, _) => before.graph(),
+    };
+    let is = match (function, &inner_after) {
+        (Some(_), inner) => inner.as_ref()?.graph(),
+        (None, _) => after.graph(),
+    };
+    let id = change.id.as_str();
+    let command = match change.part {
+        ChangedPart::Connection
+        | ChangedPart::Parameter
+        | ChangedPart::Expression
+        | ChangedPart::Resource => {
+            let node = NodeId::new(id).ok()?;
+            let port = change.port.clone()?;
+            let binding = was.nodes.get(&node)?.inputs.get(&port).cloned();
+            EditCommand::SetBinding {
+                node,
+                port,
+                binding,
+            }
+        }
+        ChangedPart::Node => {
+            let node = NodeId::new(id).ok()?;
+            match was.nodes.get(&node) {
+                None => EditCommand::RemoveNodes { nodes: vec![node] },
+                Some(instance) => {
+                    let placed = match function {
+                        Some(f) => places.subgraphs.get(f).and_then(|g| g.nodes.get(&node)),
+                        None => places.nodes.get(&node),
+                    };
+                    EditCommand::InsertNode {
+                        node: instance.clone(),
+                        position: placed.map(|at| Position {
+                            x: f64::from(at.x),
+                            y: f64::from(at.y),
+                        }),
+                        id: Some(node),
+                    }
+                }
+            }
+        }
+        ChangedPart::NodeType | ChangedPart::Operation => {
+            let node = NodeId::new(id).ok()?;
+            let with = NodeInstance {
+                kind: was.nodes.get(&node)?.kind.clone(),
+                ..is.nodes.get(&node)?.clone()
+            };
+            EditCommand::ReplaceNode { node, with }
+        }
+        ChangedPart::Order => {
+            let node = NodeId::new(id).ok()?;
+            let after = was.nodes.get(&node)?.after.clone();
+            EditCommand::SetOrder { node, after }
+        }
+        ChangedPart::Variable => {
+            let id = VariableId::new(id).ok()?;
+            match was.variables.get(&id).cloned() {
+                Some(variable) => EditCommand::SetVariable { id, variable },
+                None => EditCommand::RemoveVariable { id },
+            }
+        }
+        ChangedPart::Input => {
+            let id = InterfaceId::new(id).ok()?;
+            match was.inputs.get(&id).cloned() {
+                Some(input) => EditCommand::SetWorkflowInput { id, input },
+                None => EditCommand::RemoveWorkflowInput { id },
+            }
+        }
+        ChangedPart::Output => {
+            let id = InterfaceId::new(id).ok()?;
+            match was.outputs.get(&id).cloned() {
+                Some(output) => EditCommand::SetWorkflowOutput { id, output },
+                None => EditCommand::RemoveWorkflowOutput { id },
+            }
+        }
+        ChangedPart::Function => {
+            let id = SubgraphId::new(id).ok()?;
+            return match before.subgraphs.contains_key(&id) {
+                true => None,
+                false => Some(EditCommand::RemoveSubgraph { id }),
+            };
+        }
+        ChangedPart::Description => {
+            return Some(match &inner_before {
+                Some(s) => EditCommand::SetSubgraph {
+                    id: function?.clone(),
+                    name: s.name.clone(),
+                    description: s.description.clone(),
+                    category: Some(s.category.clone()),
+                },
+                None => EditCommand::SetMetadata {
+                    name: before.name.clone(),
+                    description: before.description.clone(),
+                },
+            });
+        }
+    };
+    Some(match function {
+        Some(id) => EditCommand::Within {
+            subgraph: id.clone(),
+            command: Box::new(command),
+        },
+        None => command,
+    })
+}
+
+/// [`compare_workflows`], [`impact`] and what takes each change back.
+pub(crate) fn document_changes(
+    (before, places): (&Workflow, &Layout),
+    (after, layout): (&Workflow, &Layout),
+    registry: &Registry,
+) -> DocumentChanges {
+    let mut compared = compare_workflows(before, after, Some((places, layout)), registry);
+    // Taken back from the first to the last, each finds what it refers to.
+    compared.changes.sort_by_key(|c| match (c.part, c.kind) {
+        (ChangedPart::Input | ChangedPart::Variable, ChangeKind::Removed) => 0,
+        (ChangedPart::Node, ChangeKind::Removed) => 1,
+        (ChangedPart::Output, _) => 3,
+        (ChangedPart::Function, _) => 4,
+        _ => 2,
+    });
+    DocumentChanges {
+        revision: 0,
+        with: None,
+        same_meaning: compared.same_meaning,
+        layout_differs: compared.layout_differs == Some(true),
+        impact: impact(before, after, registry),
+        changes: (compared.changes.into_iter())
+            .map(|change| DocumentChange {
+                restore: restoring(&change, before, after, places),
+                change,
+            })
+            .collect(),
+    }
 }
 
 /// What a change of a workflow may reach inside it.

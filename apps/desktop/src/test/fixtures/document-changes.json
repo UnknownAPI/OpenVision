@@ -1,0 +1,126 @@
+{
+  "changes": [
+    {
+      "before": {
+        "inputs": {
+          "image": {
+            "connection": {
+              "node": "gray",
+              "port": "image"
+            }
+          }
+        },
+        "type": "example.image.invert",
+        "type_version": 1
+      },
+      "id": "invert",
+      "kind": "removed",
+      "part": "node",
+      "restore": {
+        "id": "invert",
+        "node": {
+          "inputs": {
+            "image": {
+              "connection": {
+                "node": "gray",
+                "port": "image"
+              }
+            }
+          },
+          "type": "example.image.invert",
+          "type_version": 1
+        },
+        "op": "insert_node",
+        "position": {
+          "x": 560.0,
+          "y": 0.0
+        }
+      }
+    },
+    {
+      "after": {
+        "default": 90,
+        "type": "core.int"
+      },
+      "before": {
+        "default": 128,
+        "description": "Gray level separating dark from bright, applied after inversion.",
+        "type": "core.int"
+      },
+      "id": "threshold",
+      "kind": "changed",
+      "part": "input",
+      "restore": {
+        "id": "threshold",
+        "input": {
+          "default": 128,
+          "description": "Gray level separating dark from bright, applied after inversion.",
+          "type": "core.int"
+        },
+        "op": "set_workflow_input"
+      }
+    },
+    {
+      "after": {
+        "const": 0.5
+      },
+      "before": {
+        "input": "max_ratio"
+      },
+      "id": "compare",
+      "kind": "changed",
+      "part": "connection",
+      "port": "b",
+      "restore": {
+        "binding": {
+          "input": "max_ratio"
+        },
+        "node": "compare",
+        "op": "set_binding",
+        "port": "b"
+      }
+    },
+    {
+      "before": {
+        "connection": {
+          "node": "invert",
+          "port": "image"
+        }
+      },
+      "id": "threshold",
+      "kind": "removed",
+      "part": "connection",
+      "port": "image",
+      "restore": {
+        "binding": {
+          "connection": {
+            "node": "invert",
+            "port": "image"
+          }
+        },
+        "node": "threshold",
+        "op": "set_binding",
+        "port": "image"
+      }
+    }
+  ],
+  "impact": {
+    "functions": [],
+    "nodes": [
+      "compare",
+      "count",
+      "ratio",
+      "threshold"
+    ],
+    "outputs": [
+      "foreground_pixels",
+      "pass",
+      "ratio"
+    ],
+    "resources": []
+  },
+  "layout_differs": true,
+  "revision": 4,
+  "same_meaning": false,
+  "with": "foreground_ratio.ovflow.json"
+}

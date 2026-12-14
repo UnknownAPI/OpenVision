@@ -30,6 +30,16 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   ([design-system.md](ux/design-system.md#placing-a-node)): `insertion_offer`, `followers` and
   `apply_edits_moving` in the session, `graph/carry.svelte.ts` and `graph/propose.ts` in the window.
   Checked by component tests and `pnpm check:window` (a page, not the application).
+  **Latest increment** (2026-12-14): what changed in a document, said and taken back one by one
+  (`Session::changes`, `panels/Changes.svelte`); renaming with all references
+  (`ProjectIndex::rename`, [projects.md](projects.md)); debugging at the node
+  ([debugging.md](debugging.md)); unsaved changes set aside as an experiment, run on both sides
+  and taken over ([experiments.md](experiments.md)). Tested headless and as components; `window.mjs`
+  has new parts for changes, experiment and renaming, **not yet read in CI**; the marks at the
+  nodes have no scenario of the application yet.
+  CI run 49327682617 on `e60c9eb`: two Windows steps failed, the macOS jobs got no machine. `measurement`: a fault of the window, the
+  edges under a plot had lost a digit; corrected. `picture`: the scenario compared the order of keys
+  of a file, not only its values; corrected. Both corrections are still to be read in CI.
   CI run 49264591568 on `14d4949`, the first whose Windows scenarios got far into the new window: most
   passed; eight failed, and the OpenCV one. Two causes were faults of the window, corrected since: the
   value under the pointer wrapped the line below a narrow picture and moved the picture (seven

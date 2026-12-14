@@ -194,6 +194,19 @@ impl Experiment {
         }
     }
 
+    /// One that holds what the document has that its file has not: it began
+    /// from the file as the document last read or wrote it, with the values
+    /// the document runs with. The document stays as it is.
+    pub fn set_aside(document: &Session, name: impl Into<String>) -> Self {
+        let layout = document.layout();
+        Self {
+            base: document.saved_workflow().clone(),
+            inputs: layout.run_inputs.clone(),
+            variables: layout.run_variables.clone(),
+            ..Self::begin(document, name)
+        }
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }

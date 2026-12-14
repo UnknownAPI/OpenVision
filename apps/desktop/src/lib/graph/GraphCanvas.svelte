@@ -21,6 +21,7 @@
   import { connection, mayConnect, setOwner } from '$lib/graph/connection.svelte';
   import { still } from '$lib/shell/motion';
   import { parseEdgeId } from '$lib/graph/projection';
+  import type { DebugCommand } from '$lib/bindings/DebugCommand';
   import type { AppModel } from '$lib/state/app.svelte';
   import NodeHost from './NodeHost.svelte';
   import GroupFrameView from './GroupFrame.svelte';
@@ -248,7 +249,12 @@
   // A node that runs a subgraph offers to open it. The node renderer only
   // marks the control; where it leads is decided here.
   function opened(event: MouseEvent) {
-    const control = (event.target as Element | null)?.closest('[data-open-subgraph]');
+    const clicked = event.target as Element | null;
+    const mark = clicked?.closest('[data-break]')?.getAttribute('data-break');
+    if (mark) return void model.debug.mark([mark]);
+    const step = clicked?.closest('[data-debug]')?.getAttribute('data-debug');
+    if (step) return void model.debug.command(step as DebugCommand);
+    const control = clicked?.closest('[data-open-subgraph]');
     const subgraph = control?.getAttribute('data-open-subgraph');
     // Opened from the node that runs it, the canvas shows that node's run.
     const node = control?.closest('[data-id]')?.getAttribute('data-id') ?? null;

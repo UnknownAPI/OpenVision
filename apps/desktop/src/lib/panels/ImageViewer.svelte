@@ -2155,8 +2155,8 @@
       >
       {#if pane === 'primary' && model.trying.shown?.report}
         {@const tried = model.trying.shown}
-        <span class="text-warning" data-testid="preview-note" data-level={tried.level} title="What {model.trying.of} gives with the values it has in the inspector. Only a run gives a result."
-          >preview{tried.reduction ? `, reduced ${Math.round(tried.reduction.factor * 10) / 10}×: for looking only` : ': not the workflow’s result'}</span
+        <span class="text-warning" data-testid="preview-note" data-level={tried.level} title="Not the workflow's result, for looking only. What {model.trying.of} gives with the values it has in the inspector. Only a run gives a result."
+          >preview{tried.reduction ? `, reduced ${Math.round(tried.reduction.factor * 10) / 10}×` : ', not a result'}</span
         >
       {/if}
       {#if model.runIsStale}<span class="text-warning">out of date</span>{/if}

@@ -4,6 +4,7 @@
   // nothing is executed again to show them.
   import X from '@lucide/svelte/icons/x';
   import { Button } from '$lib/components/ui/button';
+  import type { OutputView } from '$lib/bindings/OutputView';
   import type { WatchView } from '$lib/bindings/WatchView';
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import Recordings from './Recordings.svelte';
@@ -37,12 +38,36 @@
   }
 </script>
 
+{#snippet values(of: Record<string, OutputView[] | undefined>, depth: number)}
+  <!-- What came since the pause before is what one steps for. -->
+  <div class="grid grid-cols-[max-content_1fr_max-content] items-center gap-x-3">
+    {#each Object.entries(of) as [node, all] (node)}
+      {#each all ?? [] as value (value.port)}
+        {@const fresh = depth === 0 && debug.fresh.has(`${node}.${value.port}`)}
+        {@const image = value.image}
+        <div class="group col-span-3 grid min-h-7 grid-cols-subgrid items-center rounded-md px-1 hover:bg-accent" class:bg-chosen={fresh} data-fresh={fresh} data-testid="debug-{depth === 0 ? 'value' : `around-value-${depth}`}-{node}-{value.port}">
+          <span class="font-mono whitespace-nowrap">{node}.{value.port}</span>
+          <span class="min-w-0"><ValueView value={value.value} types={model.types} /></span>
+          <span class="flex gap-0.5">
+            {#if image}
+              <Button variant="ghost" size="xs" title="Show this image in the image viewer while the run is paused" onclick={() => view(depth, node, value.port)}>View</Button>
+              {#if depth === 0}<Button variant="ghost" size="xs" title="Keep this image after the pause (pin)" onclick={() => pin(image.handle, `${node}.${value.port} (paused)`)}>Pin</Button>{/if}
+            {/if}
+          </span>
+        </div>
+      {/each}
+    {:else}
+      <div class="col-span-3 text-muted-foreground">Nothing had run.</div>
+    {/each}
+  </div>
+{/snippet}
+
 <div class="flex h-full min-h-0 text-xs" data-testid="debug-panel">
   <div class="min-w-0 flex-1 overflow-auto p-2">
     {#if paused}
       <div class="mb-2" data-testid="debug-paused">
         <span class="font-semibold">Paused {paused.when}</span>
-        <span class="font-mono">{paused.node}</span>
+        <button class="font-mono underline decoration-dotted underline-offset-2 hover:text-primary" title="Show it in the graph" onclick={() => model.revealNode(debug.pausedSubgraph, paused.node)}>{paused.node}</button>
         <span class="text-muted-foreground">
           ({reasons[paused.reason] ?? paused.reason})
         </span>
@@ -87,29 +112,7 @@
       {#if outputs.length === 0}
         <div class="text-muted-foreground">Nothing yet.</div>
       {:else}
-        <table class="w-full">
-          <tbody>
-            {#each outputs as [node, values] (node)}
-              {#each values ?? [] as value (value.port)}
-                <tr class="border-b" data-testid="debug-value-{node}-{value.port}">
-                  <td class="px-1 py-0.5 font-mono whitespace-nowrap">{node}.{value.port}</td>
-                  <td class="px-1 py-0.5"><ValueView value={value.value} types={model.types} /></td>
-                  <td class="px-1 py-0.5 text-right">
-                    {#if value.image}
-                      {@const image = value.image}
-                      <Button variant="outline" size="xs" title="Show this image in the image viewer while the run is paused" onclick={() => view(0, node, value.port)}>
-                        View
-                      </Button>
-                      <Button variant="ghost" size="xs" title="Keep this image after the pause (pin)" onclick={() => pin(image.handle, `${node}.${value.port} (paused)`)}>
-                        Pin
-                      </Button>
-                    {/if}
-                  </td>
-                </tr>
-              {/each}
-            {/each}
-          </tbody>
-        </table>
+        {@render values(paused.node_outputs, 0)}
       {/if}
       {#if paused.variables.length > 0}
         <div class="mt-2 text-[11px] font-semibold text-muted-foreground">Variables</div>
@@ -122,25 +125,7 @@
           <summary class="cursor-pointer text-[11px] font-semibold text-muted-foreground">
             Around: the graph that runs {frame.node} → {frame.subgraph}, as it was then
           </summary>
-          <table class="w-full">
-            <tbody>
-              {#each Object.entries(graph.node_outputs) as [node, values] (node)}
-                {#each values ?? [] as value (value.port)}
-                  <tr class="border-b" data-testid="debug-around-value-{depth}-{node}-{value.port}">
-                    <td class="px-1 py-0.5 font-mono whitespace-nowrap">{node}.{value.port}</td>
-                    <td class="px-1 py-0.5"><ValueView value={value.value} types={model.types} /></td>
-                    <td class="px-1 py-0.5 text-right">
-                      {#if value.image}
-                        <Button variant="outline" size="xs" title="Show this image in the image viewer" onclick={() => view(depth, node, value.port)}>View</Button>
-                      {/if}
-                    </td>
-                  </tr>
-                {/each}
-              {:else}
-                <tr><td class="text-muted-foreground">Nothing had run.</td></tr>
-              {/each}
-            </tbody>
-          </table>
+          {@render values(graph.node_outputs, depth)}
           {#each graph.variables as variable (variable.variable)}
             <div class="flex gap-2"><span class="font-mono">{variable.variable}</span><ValueView value={variable.value} types={model.types} /></div>
           {/each}
@@ -150,13 +135,13 @@
       <div class="text-muted-foreground">The debug run is running.</div>
     {:else}
       <div class="text-muted-foreground">
-        Debug (Ctrl+F5) runs the workflow and pauses at breakpoints; Ctrl+Shift+F5 pauses before the first node. Set
-        breakpoints in the inspector.
+        Ctrl+F5 runs the workflow and waits at breakpoints; Ctrl+Shift+F5 waits before the first node. A breakpoint is
+        the point at the corner of a node, or F9.
       </div>
       <Recordings {model} />
     {/if}
   </div>
-  <div class="w-56 shrink-0 overflow-auto border-l p-2" data-testid="debug-breakpoints">
+  <div class="w-56 shrink-0 overflow-auto rounded-lg bg-field m-1 p-2" data-testid="debug-breakpoints">
     <div class="mb-1 flex items-center text-[11px] font-semibold text-muted-foreground">
       Breakpoints
       {#if debug.breakpoints.length > 0}
@@ -166,7 +151,7 @@
     {#each debug.breakpoints as breakpoint, index (index)}
       <div class="flex items-center gap-1 font-mono" class:opacity-50={!debug.live.includes(breakpoint)}>
         <span class="size-2 shrink-0 rounded-full bg-destructive"></span>
-        <span class="truncate">{breakpoint.subgraph ? `${breakpoint.subgraph}/` : ''}{breakpoint.node} {breakpoint.when}</span>
+        <button class="min-w-0 truncate text-left hover:text-primary" title="Show it in the graph" onclick={() => debug.live.includes(breakpoint) && model.revealNode(breakpoint.subgraph ?? null, breakpoint.node)}>{breakpoint.subgraph ? `${breakpoint.subgraph}/` : ''}{breakpoint.node} {breakpoint.when}</button>
         <button
           class="ml-auto text-muted-foreground hover:text-foreground"
           aria-label="Remove breakpoint"

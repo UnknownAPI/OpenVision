@@ -107,8 +107,10 @@ shown; there is no value to show.
 - Desktop (Tauri): `debug_workflow(breakpoints, pause_at_start, run_to)`
   returns the run when it ends; `debug_state`, `debug_command`,
   `set_breakpoints`, `debug_run_to(target)`; `cancel_run` stops it.
-- Desktop editor: *Break before / after* in the inspector, a red dot on
-  the node; *Debug* in the toolbar (Ctrl+F5; Ctrl+Shift+F5 or Shift+click
+- Desktop editor: *Break before / after* in the inspector, or a dot at the
+  corner of a node (F9 for the selected ones); the steps stand at the node
+  that waits, the graph goes to it, also into a subgraph, and values that are
+  new since the last pause are marked; *Debug* in the toolbar (Ctrl+F5; Ctrl+Shift+F5 or Shift+click
   pauses before the first node); continue (F8), step over (F10), step into
   (F11), step out (Shift+F11), pause; the paused node is outlined and
   marked; the *Debug* tab lists where the run waits, the frames, the values

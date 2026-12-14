@@ -291,6 +291,19 @@ pub enum ProjectAction {
         #[arg(long)]
         json: bool,
     },
+    /// Gives a file another name or folder and changes the workflows, tests
+    /// and datasets that name it. Exit 1 if that is not possible.
+    Rename {
+        folder: PathBuf,
+        /// From the folder, with `/`.
+        path: String,
+        to: String,
+        /// Only say what would change.
+        #[arg(long)]
+        preview: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// What names a file, and what a change of it may concern.
     Usage {
         folder: PathBuf,
@@ -532,7 +545,7 @@ impl PreviewArgs {
 impl ProjectAction {
     pub fn json(&self) -> bool {
         match self {
-            Self::Find { json, .. } | Self::Usage { json, .. } => *json,
+            Self::Find { json, .. } | Self::Usage { json, .. } | Self::Rename { json, .. } => *json,
         }
     }
 
@@ -553,6 +566,18 @@ impl ProjectAction {
                 });
                 let fields = json!({ "folder": text(folder), "query": query });
                 request("project", fields, None)
+            }
+            Self::Rename {
+                folder,
+                path,
+                to,
+                preview,
+                ..
+            } => {
+                let fields = json!({
+                    "folder": text(folder), "path": path, "to": to, "preview": preview,
+                });
+                request("project_rename", fields, None)
             }
             Self::Usage { folder, path, .. } => {
                 let fields = json!({ "folder": text(folder), "path": path });
@@ -606,6 +631,7 @@ fn is_yes(request: &Request, answer: &Value) -> bool {
         Request::CompareResources { .. } => none(&answer["differences"]),
         Request::ExperimentPromotion { .. } => answer["problem"].is_null(),
         Request::Project { query, .. } if query.problems => answer["total"] == 0,
+        Request::ProjectRename { .. } => answer["refused"] == json!([]),
         _ => true,
     }
 }

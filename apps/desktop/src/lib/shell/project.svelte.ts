@@ -3,6 +3,7 @@
 // listed, sorted into kinds or checked here.
 import type { Category } from '$lib/bindings/Category';
 import type { ProjectEntry } from '$lib/bindings/ProjectEntry';
+import type { RenamePlan } from '$lib/bindings/RenamePlan';
 import type { Reference } from '$lib/bindings/Reference';
 import type { Usage } from '$lib/bindings/workbench/Usage';
 import { toBackendError } from '$lib/backend/api';
@@ -41,7 +42,10 @@ export class ProjectModel {
   usage = $state.raw<{ path: string; usage: Usage } | null>(null);
   /** The file to bring into sight; asked for again, it is another object. */
   sought = $state.raw<{ path: string } | null>(null);
+  /** A file that is being given another name, and what the service says of that. */
+  renaming = $state<{ path: string; to: string; plan: RenamePlan | null } | null>(null);
   #ticket = 0;
+  #asked = 0;
 
   constructor(bench: Workbench) {
     this.#bench = bench;
@@ -96,6 +100,70 @@ export class ProjectModel {
     }
   }
 
+  /** Begins to rename a file. */
+  async rename(path: string): Promise<void> {
+    this.renaming = { path, to: path, plan: null };
+    if (this.usage?.path !== path) await this.showUsers(path);
+  }
+
+  /** Asks what the name typed would change; the last question counts. */
+  async planRename(): Promise<void> {
+    const [folder, now] = [this.folder, this.renaming];
+    if (folder === null || now === null) return;
+    const asked = ++this.#asked;
+    const to = now.to.trim();
+    if (to === now.path) {
+      now.plan = null;
+      return;
+    }
+    try {
+      const plan = await this.#bench.backend.workbench({ op: 'project_rename', folder, path: now.path, to, preview: true });
+      if (asked === this.#asked && this.renaming) this.renaming.plan = plan;
+    } catch (error) {
+      this.error = toBackendError(error).message;
+    }
+  }
+
+  /** Open documents whose file would change, with changes that are not saved. */
+  readonly unsaved: string[] = $derived.by(() => {
+    const plan = this.renaming?.plan;
+    if (!plan) return [];
+    const files = new Set([plan.path, ...plan.changes.map((change) => change.path)]);
+    return this.#bench.documents.flatMap((model) => {
+      const path = this.inside(model.doc?.path ?? null);
+      return path !== null && files.has(path) && (model.doc?.dirty || model.doc?.layout_dirty) ? [path] : [];
+    });
+  });
+
+  /** Renames it and shows every open document as its file is then. */
+  async finishRename(): Promise<boolean> {
+    const [folder, now] = [this.folder, this.renaming];
+    if (folder === null || now === null) return false;
+    await this.planRename();
+    if (!now.plan || now.plan.refused.length > 0 || this.unsaved.length > 0) return false;
+    try {
+      const done = await this.#bench.backend.workbench({ op: 'project_rename', folder, path: now.path, to: now.plan.to });
+      if (!done.done) {
+        now.plan = done;
+        return false;
+      }
+      this.renaming = null;
+      this.usage = null;
+      const changed = new Set(done.changes.map((change) => change.path));
+      for (const model of this.#bench.documents) {
+        const path = this.inside(model.doc?.path ?? null);
+        if (path === done.path) await model.open(join(folder, done.to));
+        else if (path !== null && changed.has(path)) await model.reloadFromDisk();
+      }
+      await this.load();
+      this.sought = { path: done.to };
+      return true;
+    } catch (error) {
+      this.error = toBackendError(error).message;
+      return false;
+    }
+  }
+
   /** The path of an open document inside the folder, as the index writes it. */
   inside(file: string | null): string | null {
     return this.folder === null ? null : insideOf(this.folder, file);
@@ -121,6 +189,19 @@ export class ProjectModel {
     this.sought = { path };
   }
 
+  /** With the workflow it began from, if that is still there. */
+  async #openExperiment(file: string): Promise<void> {
+    const bench = this.#bench;
+    try {
+      const { workflow } = await bench.backend.workbench({ op: 'experiment', experiment: file });
+      if (workflow !== null) await bench.open(workflow);
+    } catch (error) {
+      this.error = toBackendError(error).message;
+      return;
+    }
+    await bench.active.experiment.open(file);
+  }
+
   /** Opens an entry where it is worked on. */
   async open(entry: ProjectEntry): Promise<void> {
     const folder = this.folder;
@@ -128,6 +209,7 @@ export class ProjectModel {
     const file = join(folder, entry.path);
     const bench = this.#bench;
     if (entry.category === 'workflow') await bench.open(file);
+    else if (entry.format === 'openvision.experiment') await this.#openExperiment(file);
     else if (entry.category === 'dataset' && entry.format !== undefined) {
       bench.studio.leave();
       await bench.data.enter();

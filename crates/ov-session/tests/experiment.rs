@@ -39,6 +39,33 @@ fn find(promotion: &Promotion, id: &str, at: Option<&str>) -> usize {
     found.unwrap_or_else(|| panic!("no change of {id}: {promotion:?}"))
 }
 
+/// What was tried in the window is kept and taken over later, from a file.
+#[test]
+fn unsaved_changes_are_set_aside_and_taken_over_again() {
+    let mut project = Project::new("experiment-aside");
+    let saved = project.session.workflow().clone();
+    (project.session)
+        .apply(set("threshold", "threshold", json!(200)))
+        .unwrap();
+    let edited = project.session.workflow().clone();
+    let aside = Experiment::set_aside(&project.session, "brighter");
+    assert_eq!(
+        (aside.base(), aside.session().workflow()),
+        (&saved, &edited)
+    );
+    assert_eq!(project.session.workflow(), &edited);
+
+    let file = project.folder.join("brighter.ovexp.json");
+    aside.save(&file).unwrap();
+    project.session.undo().unwrap();
+    let kept = Experiment::open(&file, project.registry()).unwrap();
+    let promotion = kept.promotion(&project.session);
+    assert_eq!(promotion.changes.len(), 1);
+    kept.promote(&mut project.session, &promotion, None)
+        .unwrap();
+    assert_eq!(project.session.workflow(), &edited);
+}
+
 #[test]
 fn an_experiment_leaves_the_document_alone() {
     let project = Project::new("experiment-apart");

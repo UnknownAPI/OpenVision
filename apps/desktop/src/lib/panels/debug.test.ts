@@ -51,6 +51,15 @@ describe('the debugger', () => {
     expect(model.debug.live).toEqual([{ node: 'threshold', when: 'after' }]);
   });
 
+  it('marks nodes where they are drawn: before, and then not at all', async () => {
+    const { model } = await ready();
+    await model.debug.toggle('gray', 'after');
+    await model.debug.mark(['gray', 'count']);
+    expect(model.debug.breakpoints).toEqual([]);
+    await model.debug.mark(['gray', 'count']);
+    expect(model.debug.breakpoints).toEqual([{ node: 'gray', when: 'before' }, { node: 'count', when: 'before' }]);
+  });
+
   it('pauses, shows the values computed so far, steps and continues the one run', async () => {
     const { backend, model } = await ready();
     await model.debug.toggle('threshold', 'before');
@@ -75,7 +84,11 @@ describe('the debugger', () => {
     await fireEvent.click(screen.getByTestId('debug-step-over'));
     expect(backend.callsTo('debugCommand')).toEqual([['step_over']]);
     await waitFor(() => expect(screen.getByTestId('debug-paused').textContent).toContain('count'));
-    expect(screen.getByTestId('debug-value-threshold-image')).toBeTruthy();
+    // What the step made is marked; the graph shows this run and not the last.
+    expect(screen.getByTestId('debug-value-threshold-image').dataset.fresh).toBe('true');
+    expect(screen.getByTestId('debug-value-gray-image').dataset.fresh).toBe('false');
+    const drawn = (id: string) => model.graph.nodes.find((n) => n.id === id)!.data;
+    expect([drawn('gray').status, drawn('count').status, drawn('count').outputs[0]?.valueText]).toEqual(['ok', null, '']);
 
     await fireEvent.click(screen.getByTestId('debug-continue'));
     await waitFor(() => expect(model.debug.active).toBe(false));
@@ -146,6 +159,16 @@ describe('the debugger', () => {
     expect((backend.callsTo('setDebugSettings')[0] as [{ events: string[] }])[0].events).toEqual(['failure', 'rejection']);
     await model.debug.command('continue');
     await run;
+  });
+
+  it('keeps its marks with the workflow they were set in', async () => {
+    const { model } = await ready();
+    await model.debug.toggle('threshold', 'before');
+    await model.debug.watch('1 + 1');
+    await model.refresh();
+    expect([model.debug.breakpoints.length, model.debug.watches.length]).toEqual([1, 1]);
+    await model.newDocument();
+    expect([model.debug.breakpoints.length, model.debug.watches.length]).toEqual([0, 0]);
   });
 
   it('computes an expression where the run waits, and watches one', async () => {

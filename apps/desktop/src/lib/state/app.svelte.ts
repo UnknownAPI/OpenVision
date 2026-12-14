@@ -18,12 +18,14 @@ import type { TasksModel } from './tasks.svelte';
 import type { ShellModel, Theme } from '$lib/shell/shell.svelte';
 import { between, list, Memory, orNull, shape, Shelf, small, soon, text, type Small } from '$lib/shell/kept';
 import { Workbench } from '$lib/shell/workbench.svelte';
+import { ExperimentModel } from './experiment.svelte';
 import { TryModel } from './trying.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
+import type { DocumentChanges } from '$lib/bindings/DocumentChanges';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { Fragment } from '$lib/bindings/Fragment';
@@ -42,7 +44,8 @@ import type { VariableId } from '$lib/bindings/VariableId';
 import { toBackendError, type Backend, type BackendError } from '$lib/backend/api';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import { beginConnection, endConnection, setCandidates } from '$lib/graph/connection.svelte';
-import { graphOf, outOfDate, projectGraph, type Graph, type GraphContent } from '$lib/graph/projection';
+import { differing } from '$lib/changes';
+import { graphOf, outOfDate, projectGraph, soFar, type Graph, type GraphContent } from '$lib/graph/projection';
 import { runAt, subgraphsAlong, type RunStep } from '$lib/graph/trace';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
@@ -302,6 +305,7 @@ export class AppModel {
   }
   /** Values tried without changing the workflow. */
   readonly trying: TryModel = new TryModel(this);
+  readonly experiment = new ExperimentModel(this);
   /** What results are shown of: the last run, or it with a preview in it. */
   readonly shownResults = $derived<RunView | null>(this.trying.over(this.run));
 
@@ -442,9 +446,12 @@ export class AppModel {
     const graph = projectGraph(this.doc, this.definitions, this.scope === null ? this.shownResults : this.run, this.types, this.scope, this.nestedRun);
     // Breakpoints and the paused node are the editor's, not the document's.
     const paused = this.debug.pausedHere ? this.debug.paused : null;
+    const differs = differing(this.differences, this.scope);
     for (const node of graph.nodes) {
       node.data.breakpoints = this.debug.at(node.id);
+      node.data.differs = differs.get(node.id) ?? null;
       node.data.paused = paused?.node === node.id ? paused.when : null;
+      if (paused) soFar(node.data, paused, this.types);
     }
     // A node that shows what it showed is the same object as before.
     this.#drawn = share(this.#drawn, graph);
@@ -514,7 +521,10 @@ export class AppModel {
   }
 
   async #replaceDocument(doc: DocumentState): Promise<void> {
+    this.comparedWith = null;
     this.trying.discard();
+    // They name nodes of the workflow they were set in.
+    if (this.doc && this.doc.path !== doc.path) this.debug.forget();
     this.doc = doc;
     this.scopePath = [];
     this.run = null;
@@ -643,6 +653,23 @@ export class AppModel {
    * change. Cleared by reloading, overwriting or dismissing.
    */
   diskConflict = $state(false);
+  /** The file the document is compared with, when not its own as it was saved. */
+  comparedWith = $state<string | null>(null);
+
+  /** The answer somebody is looking at; the graph marks the nodes it names. */
+  differences = $state.raw<DocumentChanges | null>(null);
+
+  /** What the document has that its saved file, or the file `other`, has not. */
+  changes(other: string | null): Promise<DocumentChanges> {
+    return this.#backend.documentChanges(other);
+  }
+  /** Asks for a workflow to compare with. */
+  async compareWith(): Promise<boolean> {
+    const other = await this.#backend.pickOpenPath();
+    if (other !== null) this.comparedWith = other;
+    return other !== null;
+  }
+
   /** A short message about something done for the person, such as a reload. */
   notice = $state<string | null>(null);
 

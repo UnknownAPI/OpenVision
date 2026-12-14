@@ -8,6 +8,8 @@
 // - a run, its results and its problems in this window, as `ov` says them;
 // - the files of a folder, two workflows in tabs and beside each other, each
 //   with its own edits and undo steps;
+// - changes that are not saved set aside as an experiment, run on both sides
+//   as `ov` computes them, taken over; a file renamed with what names it;
 // - closed and opened again: the same folder, workflows, panels and places;
 //   a workflow that has gone meanwhile is named and nothing else is lost.
 //
@@ -29,6 +31,7 @@ await scenario(
     const flow = JSON.parse(readFileSync(`${example}/foreground_ratio.ovflow.json`, 'utf8'));
     copyFileSync(`${example}/foreground_ratio.ovflow.layout.json`, file('project/first.ovflow.layout.json'));
     writeFileSync(file('project/first.ovflow.json'), JSON.stringify({ ...flow, name: 'First' }, null, 2));
+    copyFileSync(`${example}/foreground_ratio.ovflow.layout.json`, file('project/more/second.ovflow.layout.json'));
     writeFileSync(file('project/more/second.ovflow.json'), JSON.stringify({ ...flow, name: 'Second' }, null, 2));
     copyFileSync(`${example}/sample.ppm`, file('project/sample.ppm'));
     copyFileSync(`${example}/sample.ppm`, file('project/more/sample.ppm'));
@@ -144,6 +147,29 @@ await scenario(
     await has('file-menu', 'first');
     await page.waitFor(`${q('node-gray')} !== null`, 'the first graph');
     check(!(await changed()), 'what was done in one was not done in the other');
+    await ctrl('Tab', 'Tab', 9);
+    await has('file-menu', 'second');
+    await ctrl('1', 'Digit1', 49);
+    await page.waitFor(`${q('changes')} !== null`, 'what changed');
+    await page.click(`${tid('changes')} > summary`);
+    await page.waitFor(`document.querySelectorAll('${tid('change')}').length > 0`, 'the changes');
+    const said = await page.evaluate(`${q('changes')}.innerText`);
+    check(said.includes('gray') && /removed/i.test(said), 'the node that has gone is said');
+    await shot('213-changes');
+    const backs = await page.evaluate(`document.querySelectorAll('${tid('change-back')}').length`);
+    for (let left = backs; left > 0; left--) {
+      await page.click(tid('change-back'));
+      await page.waitFor(`document.querySelectorAll('${tid('change-back')}').length < ${left}`, 'one change fewer');
+    }
+    check(!(await changed()), `${backs} changes, each taken back by itself: the workflow is as it was saved`);
+    for (let i = 0; i < backs; i++) {
+      await ctrl('z', 'KeyZ', 90);
+      await page.pause(200);
+    }
+    check(await changed(), 'and taking back is undone like any edit');
+    await ctrl('Tab', 'Tab', 9);
+    await has('file-menu', 'first');
+    await page.waitFor(`${q('node-gray')} !== null`, 'the first graph');
     const below = await node();
     check(Math.abs(below.x - at.x) < 1.5 && Math.abs(below.y - at.y) < 1.5, 'and the first is where it was');
     await ctrl('\\', 'Backslash', 220);
@@ -216,6 +242,58 @@ await scenario(
       await page.pause(200);
     }
     check((await nodes()).length === known.length && !(await changed()), 'two changes, undone by two steps');
+
+    console.log('something tried beside the saved workflow');
+    const second = file('project/more/second.ovflow.json');
+    const limit = tid('inspector-input-threshold');
+    await page.click(tid('node-threshold'));
+    await page.waitFor(`document.querySelector('${limit} select') !== null`, 'the property');
+    await page.evaluate(`(() => { const s = document.querySelector('${limit} select'); s.value = 'const'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await page.waitFor(`document.querySelector('${limit} input') !== null`, 'a constant');
+    const revision = () => page.evaluate(`Number(${q('status-bar')}.innerText.match(/Revision (\\d+)/)[1])`);
+    const constant = await revision();
+    await page.fill(`${limit} input`, '200');
+    await until('the value', async () => (await revision()) > constant);
+    const stored = readFileSync(second, 'utf8');
+    answer(file('project/more/brighter.ovexp.json'));
+    await ctrl('k', 'KeyK', 75);
+    await there('palette-query');
+    await page.send('Input.insertText', { text: 'set the changes aside' });
+    await page.pause(300);
+    await page.key('Enter', { keyCode: 13, text: '\r' });
+    await there('experiment');
+    check(!(await changed()) && readFileSync(second, 'utf8') === stored, `the saved workflow is shown again, its file untouched`);
+    await click('experiment-run');
+    await there('experiment-outputs', 60_000);
+    const row = await text('experiment-output-ratio');
+    const tried = ['128', '200'].map((level) => ov('run', second, '-i', 'image_path=sample.ppm', '-i', `threshold=${level}`).outputs.ratio.value);
+    check(tried.every((value) => row.includes(String(Number(value.toPrecision(6))))), `both sides say what the CLI computes (${row}; ${tried.join(', ')})`);
+    await shot('217-experiment');
+    await click('experiment-take');
+    await until('the change to be back', changed);
+    check(readFileSync(second, 'utf8') === stored, 'taken over into the window, not into the file');
+    await ctrl('s', 'KeyS', 83);
+    await until('it to be saved', async () => !(await changed()));
+    check(JSON.parse(readFileSync(second, 'utf8')).nodes.threshold.inputs.threshold.const === 200, 'saved by hand, the file has the value that was tried');
+    await page.click('[aria-label="Undo"]');
+    await until('the change undone', changed);
+
+    console.log('a file renamed with what names it');
+    const names = () => JSON.parse(readFileSync(second.replace('.ovflow.json', '.ovflow.layout.json'), 'utf8')).run_inputs?.image_path;
+    await ctrl('s', 'KeyS', 83);
+    await until('it to be saved', async () => !(await changed()));
+    const named = names();
+    await there('file-more/sample.ppm');
+    await page.evaluate(`${q('file-more/sample.ppm')}.focus()`);
+    await page.key('F2', { keyCode: 113 });
+    await there('rename-to');
+    await page.evaluate(`${q('rename-to')}.select()`);
+    await page.send('Input.insertText', { text: 'more/part.ppm' });
+    await there('rename-plan');
+    await shot('218-rename');
+    await click('rename-done');
+    await there('file-more/part.ppm');
+    check(named === 'sample.ppm' && names() === 'part.ppm', `what names the file names it still (${named}, then ${names()})`);
 
     rmSync(file('project/first.ovflow.json'));
     await again([]);

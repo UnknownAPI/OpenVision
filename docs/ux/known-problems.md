@@ -60,7 +60,7 @@ The order is the harm done, as judged by whoever read the code.
 | 35 | A second long operation on a dataset is ignored in silence | corrected in M9.25: it says what is still going on |
 | 36 | Choosing a range skips rows that are not loaded | corrected in M9.25: they are asked for and added |
 | 37 | Many questions to a dataset show no waiting | open |
-| 38 | Breakpoints and watches go along into another document | open |
+| 38 | Breakpoints and watches go along into another document | corrected in M9.25 |
 | 39 | *Next* in annotation uses an old place after the filter changed | corrected in M9.25: the sample is found again in the changed list |
 | 40 | A run by hand always takes the panel below, also from *Debug* | open |
 | 41 | Every nudge of an annotation is one change, one undo and a reload of all rows | corrected in M9.25: presses in a row are one change when they rest |
@@ -77,6 +77,7 @@ The order is the harm done, as judged by whoever read the code.
 | 52 | Overlays of another frame that could not be placed were left out in silence | corrected in M9.25: the viewer says why |
 | 53 | `inspection.mjs` failed now and then, on an overlay that was not switched on (2 of 10 repetitions in CI, run 49311752289). The cause was the application: what an expression reads was written a moment after the node was selected, on a line of its own, and pushed the outputs down under the pointer. The line now has its place before the answer comes. Since then 10 of 10 repetitions passed (run 49317271963 on `69d39f3`) | corrected in M9.25 |
 | 54 | In a picture panel under 300 px the line below the picture cut off what it says (found by `vision-studio.mjs` and `hidpi.mjs`) | corrected in M9.25: such a panel has two lines, always, so that nothing moves |
+| 56 | The list of edges under a plot said positions with one digit less than before the plots were redone (found by `measurement.mjs`, run 49327682617) | corrected in M9.25: what is read has at least two places behind the point |
 | 55 | After the viewer was maximised with its button, its keys did nothing until one clicked the picture (found by `picture.mjs`) | corrected in M9.25 |
 | 56 | Several numbers of a study, and the trials of a search, could not be followed to the samples or settings behind them | corrected in M9.25 for studies and searches |
 

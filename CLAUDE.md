@@ -8,6 +8,39 @@ what is implemented and what is next, and `docs/specifications/` what each
 milestone must deliver. `docs/product-vision.md` and
 `docs/ai-native-architecture.md` give the long-term direction.
 
+## Language and communication
+
+- English always, for everything: conversation with the user (progress,
+  questions, approvals, explanations), code, comments, documentation, ADRs,
+  commits, pull requests, tests, reviews and interface text. Never switch
+  because of earlier conversations, the system locale, the content of a
+  resource or a context compaction; only when the user explicitly asks.
+- Report achievements, findings, decisions and blockers, concisely. Do not
+  narrate commands, tests and small corrections. Full reports only at major
+  checkpoints and milestone acceptance.
+
+## Working method
+
+- Implementation first: roughly 70 to 80 % building, 20 to 30 % focused
+  verification and documentation. A guideline, not something to measure.
+- Verify by risk: visual change → a look or a component test; interaction →
+  the relevant frontend tests; Rust → the affected crate; execution
+  semantics, resource integrity, numerics or shared infrastructure → the
+  broader suites. Finish a coherent group of changes before running these.
+- The full lists below run at integration checkpoints and on the final commit
+  of a milestone, not after every change. Say which checks ran.
+- Do not repeat builds, status checks, reads and logs that say nothing new.
+- Performance: measure before large architectural changes, after performance
+  work and before acceptance. Record unreliable local timing as a limitation
+  and leave it to CI or real hardware; never chase it, never publish it.
+- CI does the expensive and cross-platform checks: push coherent increments,
+  keep working meanwhile, read results when they are there, do not poll.
+- Documentation: decisions, statuses and findings as they come; consolidate
+  the rest at checkpoints, and say a thing in one place.
+- None of this permits removing or weakening tests, ignoring or hiding
+  failures, marking criteria complete that are not, or skipping the final
+  verification. A reproducible failure is investigated.
+
 ## Commands (run from the repository root)
 
 ```sh
@@ -39,8 +72,9 @@ cargo run -p ov-cli -- test examples/calibration/decisions.ovtest.json
 cargo run -p ov-cli -- test examples/calibration/thick_part.ovtest.json
 ```
 
-All of them must pass before a change is reported as done. Never report a
-command as passing without having run it.
+All of them must pass at an integration checkpoint and on the final commit of a
+milestone ("Working method"). Never report a command as passing without having
+run it.
 
 `--workspace` includes the Tauri shell, which embeds the built frontend: run
 `pnpm build` in `apps/desktop` first. Without `--workspace` the same commands

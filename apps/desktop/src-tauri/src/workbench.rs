@@ -8,9 +8,10 @@ use ov_core::{CancellationToken, threads};
 use ov_data::Watch;
 use ov_engine::EffectPolicy;
 use ov_session::{
-    DocumentState, ErrorView, Patch, PreviewRequest, PreviewView, RunRequest, SessionError,
+    DocumentState, ErrorView, Experiment, Patch, PreviewRequest, PreviewView, RunRequest,
+    SessionError,
 };
-use ov_workbench::{ProfileView, RecordingView, Request, Workbench};
+use ov_workbench::{ExperimentView, ProfileView, RecordingView, Request, Workbench};
 use serde_json::Value;
 use tauri::State;
 
@@ -54,6 +55,20 @@ pub fn apply_patch(state: Doc, patch: Patch) -> CommandResult<DocumentState> {
     let applied = session.apply_patch(&patch);
     applied.map_err(|e| failed("patch", e.to_string()))?;
     Ok(session.state())
+}
+
+/// Keeps what is not saved in the document as an experiment in a new file.
+/// The document stays as it is.
+#[tauri::command(async)]
+pub fn set_aside(state: Doc, name: String, to: String) -> CommandResult<ExperimentView> {
+    let path = Path::new(&to);
+    if path.exists() {
+        return Err(failed("file_exists", format!("`{to}` exists already")));
+    }
+    let experiment = Experiment::set_aside(&state.session(), name);
+    let saved = experiment.save(path);
+    saved.map_err(|e| failed("io", format!("cannot write `{to}`: {e}")))?;
+    ExperimentView::of(&experiment).map_err(|e| failed(&e.code, e.message))
 }
 
 /// Runs the document a few times to see where its time goes. Nodes with

@@ -76,7 +76,11 @@
   };
   const invert = (px: number) => xr.min + ((px - M.left) / W) * (xr.max - xr.min);
   const colour = (i: number) => (i < COLOURS ? `var(--plot-${i + 1})` : 'var(--muted-foreground)');
-  const fmt = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-4 && v !== 0) ? v.toExponential(2) : Number(v.toPrecision(Math.max(3, Math.floor(Math.log10(Math.abs(v) || 1)) + 2))).toString());
+  const digits = (v: number, least: number, behind: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-4 && v !== 0) ? v.toExponential(2) : Number(v.toPrecision(Math.max(least, Math.floor(Math.log10(Math.abs(v) || 1)) + 1 + behind))).toString());
+  /** Along an axis: short. */
+  const fmt = (v: number) => digits(v, 3, 1);
+  /** A value that is read: two places behind the point, more for a small one. */
+  const exact = (v: number) => digits(v, 4, 2);
 
   /** The samples of a series within the zoomed range. */
   const samples = (s: PlotSeries) => s.x.flatMap((x, k) => (s.y[k] === null || s.y[k] === undefined || x < xr.min || x > xr.max ? [] : [{ x, y: s.y[k] }]));
@@ -264,7 +268,7 @@
           stroke-dasharray="2 3"
           opacity="0.6"
           data-testid="plot-level-{i}"
-        ><title>{level.label}: {fmt(level.value)}</title></line>
+        ><title>{level.label}: {exact(level.value)}</title></line>
       {/if}
     {/each}
     <g>
@@ -366,8 +370,8 @@
       {@const p = marked.at(-1)!}
       {p.series.label}: x {p.x}{plot.x_axis.unit ? ` ${plot.x_axis.unit}` : ''}, {p.y}{(p.side === 'right' ? plot.y2_axis : plot.y_axis)?.unit ? ` ${(p.side === 'right' ? plot.y2_axis : plot.y_axis)!.unit}` : ''}
     {:else if reading.length > 0}
-      x {fmt(reading[0]?.x ?? 0)}{plot.x_axis.unit ? ` ${plot.x_axis.unit}` : ''}:
-      {#each reading as r (r.id)}<span class="mr-1.5">{r.label} {r.y === null ? '—' : fmt(r.y)}{r.unit ? ` ${r.unit}` : ''}</span>{/each}
+      x {exact(reading[0]?.x ?? 0)}{plot.x_axis.unit ? ` ${plot.x_axis.unit}` : ''}:
+      {#each reading as r (r.id)}<span class="mr-1.5">{r.label} {r.y === null ? '—' : exact(r.y)}{r.unit ? ` ${r.unit}` : ''}</span>{/each}
     {/if}
   </div>
   {#if decimated.length > 0}
@@ -389,7 +393,7 @@
             onclick={() => select(i)}
           >
             <span class:text-success={m.state === 'accepted'} class:text-destructive={m.state === 'rejected'}>{glyph} {word}</span>
-            · {m.label} at {fmt(m.x)}{plot.x_axis.unit ? ` ${plot.x_axis.unit}` : ''}{m.detail ? ` — ${m.detail}` : ''}
+            · {m.label} at {exact(m.x)}{plot.x_axis.unit ? ` ${plot.x_axis.unit}` : ''}{m.detail ? ` — ${m.detail}` : ''}
           </button>
         </li>
       {/each}

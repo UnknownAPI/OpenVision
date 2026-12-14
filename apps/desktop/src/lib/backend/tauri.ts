@@ -13,6 +13,7 @@ import type { BatchReport } from '$lib/bindings/BatchReport';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DatasetView } from '$lib/bindings/DatasetView';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
+import type { DocumentChanges } from '$lib/bindings/DocumentChanges';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { EditCommand } from '$lib/bindings/EditCommand';
@@ -166,6 +167,7 @@ function backendOf(document: number | null): Backend {
     applyEdits: (commands, expectedRevision) => call<DocumentState>('apply_edits', { commands, expectedRevision }),
     applyEditsMoving: (commands, expectedRevision, subgraph, moves) => call<DocumentState>('apply_edits_moving', { commands, expectedRevision, subgraph, moves }),
     insertionOffer: (command) => call<InsertionOffer>('insertion_offer', { command }),
+    documentChanges: (other) => call<DocumentChanges>('document_changes', { with: other }),
     followers: (subgraph, node) => call<NodeTypeId[]>('followers', { subgraph, node }),
     connectionCandidates: (subgraph, node, port, direction) =>
       call<PortRef[]>('connection_candidates', { subgraph, node, port, direction }),
@@ -203,6 +205,7 @@ function backendOf(document: number | null): Backend {
     cancelPreview: () => call<void>('cancel_preview'),
     applyPatch: (patch) => call<DocumentState>('apply_patch', { patch }),
     profileWorkflow: () => call('profile_workflow'),
+    setAside: (name, to) => call('set_aside', { name, to }),
     recordWorkflow: (to) => call('record_workflow', { to }),
     workbench: (request) => call('workbench_ask', { request }),
     debugState: () => call<PauseView | null>('debug_state'),

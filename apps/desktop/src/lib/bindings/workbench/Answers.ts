@@ -3,6 +3,7 @@ import type { Moment } from "../Moment";
 import type { PlanDescription } from "../PlanDescription";
 import type { PreviewView } from "../PreviewView";
 import type { ProjectPage } from "../ProjectPage";
+import type { RenamePlan } from "../RenamePlan";
 import type { ResourceComparison } from "../ResourceComparison";
 import type { RunComparison } from "../RunComparison";
 import type { TracePage } from "../TracePage";
@@ -22,4 +23,4 @@ import type { Usage } from "./Usage";
 /**
  * The answer of each operation, by its name.
  */
-export type Answers = { plan: PlanDescription, profile: ProfileView, reuse: ReuseView, dependencies: Dependencies, record: RecordingView, recording: RecordingView, events: TracePage, moment: Moment, repeat: Array<ValueDifference>, compare_recordings: Array<ValueDifference>, preview: PreviewView, compare_workflows: Comparison, compare_resources: ResourceComparison, experiment_create: ExperimentView, experiment: ExperimentView, experiment_change: ExperimentView, experiment_run: RanExperiment, experiment_compare: RunComparison, experiment_promotion: PromotionView, experiment_promote: PromotionView, project: ProjectPage, usage: Usage, tasks: TaskList, task: TaskRecord, task_cancel: TaskRecord, };
+export type Answers = { plan: PlanDescription, profile: ProfileView, reuse: ReuseView, dependencies: Dependencies, record: RecordingView, recording: RecordingView, events: TracePage, moment: Moment, repeat: Array<ValueDifference>, compare_recordings: Array<ValueDifference>, preview: PreviewView, compare_workflows: Comparison, compare_resources: ResourceComparison, experiment_create: ExperimentView, experiment: ExperimentView, experiment_change: ExperimentView, experiment_run: RanExperiment, experiment_compare: RunComparison, experiment_promotion: PromotionView, experiment_promote: PromotionView, project: ProjectPage, usage: Usage, project_rename: RenamePlan, tasks: TaskList, task: TaskRecord, task_cancel: TaskRecord, };

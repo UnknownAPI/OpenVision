@@ -903,3 +903,113 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Performance target:** none
 - **Verification:** src/lib/data/data.test.ts
 - **Review:** none
+
+## Take one change back, not all
+
+`changes.restore`
+
+- **Workspace:** graph
+- **Preconditions:** The document differs from its file
+- **Trigger:** The button of the change, in the list of changes
+- **Feedback:** The change leaves the list, its mark the graph
+- **Transient state:** none
+- **Result:** That part is again as in the file
+- **Validation:** The session: only a change whose result is still a workflow has the button
+- **Commit:** One command, one undo step
+- **Completion:** The state of the returned document
+- **Cancellation:** Ctrl+Z
+- **Failure:** The reason of the session
+- **Undo:** yes
+- **Keyboard:** Tab, Enter
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/panels/changes.test.ts; crates/ov-session; e2e/window.mjs (the application, in CI)
+- **Review:** none
+
+## Rename or move a file without losing who uses it
+
+`project.rename`
+
+- **Workspace:** project
+- **Preconditions:** A file of the project is chosen
+- **Trigger:** F2, or Rename or move
+- **Feedback:** Which files would change as well, or what speaks against it, before anything is done
+- **Transient state:** The new name
+- **Result:** The file and all that name it
+- **Validation:** The service, on the files as they are
+- **Commit:** All files or none
+- **Completion:** The index is made again
+- **Cancellation:** Escape
+- **Failure:** The reason beside the field; nothing was changed
+- **Undo:** no
+- **Keyboard:** F2, Enter, Escape
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/shell/workbench.test.ts; crates/ov-session/tests/project.rs
+- **Review:** none
+
+## Try something without losing the saved workflow
+
+`experiment.aside`
+
+- **Workspace:** graph
+- **Preconditions:** Unsaved changes and a file
+- **Trigger:** Set aside as an experiment
+- **Feedback:** The experiment is shown below
+- **Transient state:** none
+- **Result:** A file with both sides; the saved workflow is shown again
+- **Validation:** The service
+- **Commit:** The file first, then one step back to the saved state
+- **Completion:** The tab of the experiment
+- **Cancellation:** Cancel in the file dialog; Ctrl+Z brings the changes back
+- **Failure:** The document keeps its changes
+- **Undo:** yes
+- **Keyboard:** Ctrl+K
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/panels/experiment.test.ts; crates/ov-session/tests/experiment.rs
+- **Review:** none
+
+## Take over what proved good
+
+`experiment.take-over`
+
+- **Workspace:** graph
+- **Preconditions:** An experiment is open
+- **Trigger:** Take over
+- **Feedback:** How many changes; those in conflict cannot be chosen and say why
+- **Transient state:** Which are chosen
+- **Result:** The changes in the open workflow, not saved
+- **Validation:** The service, on the revision that is open
+- **Commit:** One patch, one undo step
+- **Completion:** The state of the returned document
+- **Cancellation:** Ctrl+Z
+- **Failure:** The reason of the service; nothing was changed
+- **Undo:** yes
+- **Keyboard:** Tab, Space, Enter
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/panels/experiment.test.ts; crates/ov-session/tests/experiment.rs
+- **Review:** none
+
+## Stop before a node
+
+`debug.mark`
+
+- **Workspace:** graph
+- **Preconditions:** A node
+- **Trigger:** The dot at its corner, or F9
+- **Feedback:** A filled dot
+- **Transient state:** none
+- **Result:** A debug run waits there
+- **Validation:** none needed
+- **Commit:** At once, also while a run waits
+- **Completion:** The dot
+- **Cancellation:** The same again
+- **Failure:** none
+- **Undo:** no
+- **Keyboard:** F9
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/panels/debug.test.ts
+- **Review:** none

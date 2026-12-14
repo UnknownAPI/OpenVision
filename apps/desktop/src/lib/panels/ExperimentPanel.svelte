@@ -1,0 +1,74 @@
+<script lang="ts">
+  import X from '@lucide/svelte/icons/x';
+  import type { RecordedOutput } from '$lib/bindings/RecordedOutput';
+  import type { ValueSummary } from '$lib/bindings/ValueSummary';
+  import { Button } from '$lib/components/ui/button';
+  import { partName, sides } from '$lib/changes';
+  import { formatLiteral } from '$lib/format';
+  import ValueView from '$lib/inspectors/ValueView.svelte';
+  import type { AppModel } from '$lib/state/app.svelte';
+
+  let { model }: { model: AppModel } = $props();
+  const tried = $derived(model.experiment);
+  const view = $derived(tried.view);
+  const judged = $derived(tried.promotion?.promotion.changes ?? view?.changes.map((change) => ({ change, state: 'ready' as const })) ?? []);
+  const differing = $derived(new Set(tried.comparison?.differing.map((d) => d.output) ?? []));
+  const uncertain = $derived(new Set(tried.comparison?.differing.filter((d) => !d.certain).map((d) => d.output) ?? []));
+  const outputs = $derived([...new Set([...Object.keys(tried.last.base?.outputs ?? {}), ...Object.keys(tried.last.experiment?.outputs ?? {})])].sort((a, b) => Number(differing.has(b)) - Number(differing.has(a))));
+  const given = $derived(Object.entries({ ...view?.values.inputs, ...view?.values.variables }));
+</script>
+
+{#snippet output(of: RecordedOutput | undefined)}
+  {#if !of}<span class="text-muted-foreground">none</span>
+  {:else if of.validity !== 'valid'}<span class="text-warning">{of.reason ?? 'invalid'}</span>
+  {:else}<ValueView value={(of.value?.summary ?? null) as ValueSummary} types={model.types} />{#if of.unit}<span class="text-muted-foreground"> {of.unit}</span>{/if}{/if}
+{/snippet}
+
+{#if view}
+  <div class="flex h-full min-h-0 flex-col text-xs" data-testid="experiment">
+    <div class="flex shrink-0 items-center gap-2 px-3 pb-2">
+      <span class="truncate font-semibold">{view.name}</span>
+      <span class="min-w-0 flex-1 truncate text-muted-foreground" title="Values of its runs">{given.map(([id, value]) => `${id} ${value === undefined ? '' : formatLiteral(value)}`).join(' · ')}</span>
+      <Button size="xs" variant="outline" disabled={tried.running} title="The workflow as it was and the copy, with the same values; nodes with effects do not run" onclick={() => tried.run()} data-testid="experiment-run">{tried.running ? 'Running…' : 'Run both'}</Button>
+      <Button size="xs" disabled={tried.chosen.length === 0 || !!tried.promotion?.problem} title="Into the open workflow, as one step that is not saved" onclick={() => tried.takeOver()} data-testid="experiment-take">Take over {tried.chosen.length}</Button>
+      <Button size="icon-xs" variant="ghost" title="Close the experiment; its file stays" aria-label="Close the experiment" onclick={() => tried.close()}><X /></Button>
+    </div>
+    <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3 overflow-auto px-3 pb-2">
+      <div>
+        <div class="pb-1 text-[11px] text-muted-foreground">Changed in it</div>
+        {#each judged as { change, ...how }, i (i)}
+          <label class="flex items-start gap-2 rounded-md px-1 py-1 hover:bg-accent" data-state={how.state} data-testid="experiment-change">
+            <input type="checkbox" class="mt-0.5 size-3.5 accent-primary" disabled={how.state !== 'ready'} checked={tried.chosen.includes(i)} onchange={(e) => tried.choose(i, e.currentTarget.checked)} />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-mono">{change.function ? `${change.function} / ` : ''}{change.id}{change.port ? `.${change.port}` : ''}</span>
+              <span class="block text-[11px] text-muted-foreground">{partName(change.part)} {change.kind === 'changed' ? '' : change.kind}{how.state === 'done' ? ' · the workflow has it already' : ''}</span>
+              {#each sides(change) as side (side.name)}
+                <span class="ov-text block text-[11px] break-words">{#if side.name}<span class="text-muted-foreground">{side.name}</span>{' '}{/if}<span class="text-muted-foreground line-through">{side.before}</span> {side.after}</span>
+              {/each}
+              {#if how.state === 'conflict'}<span class="block text-[11px] text-warning">The workflow was changed here too since then.</span>{/if}
+            </span>
+          </label>
+        {:else}<p class="text-muted-foreground">Nothing yet.</p>{/each}
+        {#if tried.promotion?.problem}<p class="ov-text py-1 text-[11px] text-warning">{tried.promotion.problem.message}</p>{/if}
+      </div>
+      <div>
+        {#if outputs.length > 0}
+          <table class="w-full" data-testid="experiment-outputs">
+            <thead><tr class="text-left text-[11px] text-muted-foreground"><th class="pb-1 font-normal">Output</th><th class="pb-1 font-normal">As it was</th><th class="pb-1 font-normal">Changed</th></tr></thead>
+            <tbody>
+              {#each outputs as id (id)}
+                <tr class="h-7" class:text-muted-foreground={tried.comparison !== null && !differing.has(id)} data-differs={differing.has(id)} data-testid="experiment-output-{id}">
+                  <td class="pr-2 font-mono">{id}</td>
+                  <td class="pr-2">{@render output(tried.last.base?.outputs[id])}</td>
+                  <td class:font-semibold={differing.has(id)}>{@render output(tried.last.experiment?.outputs[id])}{#if uncertain.has(id)}<span class="font-normal text-muted-foreground"> cannot be compared</span>{/if}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          {#if tried.comparison && !tried.comparison.same_configuration}<p class="pt-1 text-[11px] text-warning">The two ran with different values.</p>{/if}
+          <p class="ov-text pt-1 text-[11px] text-muted-foreground">One set of values proves little: a study on a dataset does.</p>
+        {:else}<p class="text-muted-foreground">Run both to see what the changes do.</p>{/if}
+      </div>
+    </div>
+  </div>
+{/if}

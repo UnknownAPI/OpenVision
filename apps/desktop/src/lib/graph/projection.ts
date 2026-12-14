@@ -30,6 +30,7 @@ import type { Viewport } from '$lib/bindings/Viewport';
 import type { WorkflowInput } from '$lib/bindings/WorkflowInput';
 import type { WorkflowOutput } from '$lib/bindings/WorkflowOutput';
 import type { NodeId } from '$lib/bindings/NodeId';
+import type { PauseView } from '$lib/bindings/PauseView';
 import type { NodeStatus } from '$lib/bindings/NodeStatus';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { PortId } from '$lib/bindings/PortId';
@@ -166,6 +167,8 @@ export interface NodeView extends Record<string, unknown> {
   runError: NodeError | null;
   /** The run shown is older than the current workflow. */
   stale: boolean;
+  /** It is not as in what the document is compared with, while somebody looks at that; and at which inputs. */
+  differs?: { how: 'new' | 'changed'; at: string[] } | null;
   /** Where breakpoints of the editor hold on this node. */
   breakpoints?: BreakWhen[];
   /** Where a debug run waits at this node, if it does. */
@@ -521,4 +524,23 @@ export function iterationsOf(report: NodeReport | undefined): number | null {
   const listed = (report.nested ?? []).filter((nested) => nested.iteration != null).length;
   const omitted = report.nested_omitted ?? 0;
   return listed + omitted > 0 ? listed + omitted : null;
+}
+
+/**
+ * While a debug run waits, a node shows what that run has made of it, not what
+ * the run before did.
+ */
+export function soFar(node: NodeView, paused: PauseView, types: TypeMap): void {
+  const values = paused.node_outputs[node.nodeId];
+  const failed = paused.node === node.nodeId ? (paused.error ?? null) : null;
+  node.status = failed ? 'failed' : values ? 'ok' : null;
+  node.durationNs = null;
+  node.iterations = null;
+  node.runError = failed;
+  node.stale = false;
+  node.ran = [];
+  node.outputs = node.outputs.map((port) => {
+    const view = values?.find((value) => value.port === port.id);
+    return { ...port, value: view?.value ?? null, valueText: view ? formatValue(view.value, types) : '', hasImage: Boolean(view?.image), omitted: false };
+  });
 }

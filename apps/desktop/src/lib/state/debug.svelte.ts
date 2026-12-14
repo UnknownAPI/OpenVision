@@ -23,6 +23,13 @@ export class DebugModel {
   readonly #app: AppModel;
   /** Breakpoints of the editor; not part of the workflow file. */
   breakpoints = $state.raw<Breakpoint[]>([]);
+
+  /** Another workflow is shown: what was set in the last one means nothing here. */
+  forget(): void {
+    this.breakpoints = [];
+    this.watches = [];
+  }
+
   /** What pauses a debug run wherever it happens. */
   events = $state.raw<BreakEvent[]>([]);
   /** Expressions computed at every pause. */
@@ -192,10 +199,49 @@ export class DebugModel {
     if (!this.active) return;
     const paused = await this.#app.backend.debugState();
     if (this.active) {
-      if (paused?.sequence !== this.paused?.sequence) this.answer = null;
+      const next = paused?.sequence !== this.#last;
+      if (next) this.answer = null;
+      if (paused && next) {
+        this.#last = paused.sequence;
+        this.#news(paused);
+      }
       this.paused = paused;
+      if (paused && next) this.#show(paused);
     }
     if (!this.paused) this.shownImage = null;
+  }
+
+  /** The pause shown last, and what it had computed. */
+  #last: number | null = null;
+  #known = new Set<string>();
+  #graph = '';
+  /** `node.port` of the values that were not there at the pause before, in the same graph. */
+  fresh = $state.raw<ReadonlySet<string>>(new Set());
+
+  #news(paused: PauseView): void {
+    const now = new Set(Object.entries(paused.node_outputs).flatMap(([node, views]) => (views ?? []).map((view) => `${node}.${view.port}`)));
+    const graph = JSON.stringify(paused.frames);
+    this.fresh = graph === this.#graph && paused.sequence > 1 ? new Set([...now].filter((value) => !this.#known.has(value))) : new Set();
+    this.#known = now;
+    this.#graph = graph;
+  }
+
+  /** The graph the run waits in is shown, and the node in it; nothing is selected for the person. */
+  #show(paused: PauseView): void {
+    if (this.pausedSubgraph !== this.#app.scope) {
+      this.#app.leaveTo(0);
+      for (const frame of paused.frames) this.#app.enterSubgraph(frame.subgraph);
+    }
+    this.#app.sought = paused.node;
+  }
+
+  /** At the node itself: pauses before it, or not at all any more. */
+  async mark(nodes: NodeId[]): Promise<void> {
+    const set = nodes.filter((node) => this.at(node).length > 0);
+    for (const node of set.length > 0 ? set : nodes) {
+      if (set.length === 0) await this.toggle(node, 'before');
+      else for (const when of this.at(node)) await this.toggle(node, when);
+    }
   }
 
   /** Outputs of `node` computed so far, while paused in the graph shown. */

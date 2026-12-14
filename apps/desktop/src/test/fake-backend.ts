@@ -45,6 +45,7 @@ import type { Outcome } from '$lib/bindings/Outcome';
 import type { SampleResult } from '$lib/bindings/SampleResult';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
+import type { DocumentChanges } from '$lib/bindings/DocumentChanges';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
@@ -87,6 +88,7 @@ import subgraphsDocumentJson from './fixtures/subgraphs-document.json';
 import subgraphsRunJson from './fixtures/subgraphs-run.json';
 import expressionChecksJson from './fixtures/expression-checks.json';
 import expressionsDocumentJson from './fixtures/expressions-document.json';
+import documentChangesJson from './fixtures/document-changes.json';
 import insertionOfferJson from './fixtures/insertion-offer.json';
 import emptyDocumentJson from './fixtures/empty-document.json';
 import failedRunJson from './fixtures/failed-run.json';
@@ -105,6 +107,8 @@ export const fixtures = {
   catalog: () => clone<Catalog>(catalogJson),
   document: () => clone<DocumentState>(documentJson),
   /** An Invert taken to the foreground-ratio example. */
+  /** Three edits of that example. */
+  documentChanges: () => clone<DocumentChanges>(documentChangesJson),
   insertionOffer: () => clone<InsertionOffer>(insertionOfferJson),
   emptyDocument: () => clone<DocumentState>(emptyDocumentJson),
   brokenDocument: () => clone<DocumentState>(brokenDocumentJson),
@@ -294,6 +298,10 @@ export class FakeBackend implements Backend {
       const definition = this.catalog.nodes.find((n) => n.definition.id === type)?.definition ?? { ...this.catalog.nodes[0]!.definition, id: type, inputs: [], outputs: [] };
       return { node: `${type.split('.').at(-1)}_new`, definition, inputs: {}, outputs: {}, connections: [] };
     });
+  /** What `documentChanges` answers: nothing by default. */
+  differs: DocumentChanges | null = null;
+  documentChanges = (other: string | null) =>
+    this.#answer('documentChanges', [other], (): DocumentChanges => this.differs ?? { revision: this.doc.revision, same_meaning: true, layout_differs: false, changes: [], impact: { nodes: [], outputs: [], functions: [], resources: [] } });
   /** What `followers` answers, by node. */
   after: Record<string, string[]> = {};
   followers = (subgraph: string | null, node: string) => this.#answer('followers', [subgraph, node], () => this.after[node] ?? []);
@@ -458,6 +466,7 @@ export class FakeBackend implements Backend {
   /** Answers of the operations on files, of a profile and of a recording. */
   files: Partial<WorkbenchAnswers> = { tasks: { tasks: [], active: 0, waiting: 0 } };
   profileWorkflow = () => this.#answer('profileWorkflow', [], () => this.files.profile!);
+  setAside = (name: string, to: string) => this.#answer('setAside', [name, to], () => this.files.experiment!);
   recordWorkflow = (to: string) => this.#answer('recordWorkflow', [to], () => this.files.record!);
   workbench = <O extends WorkbenchOp>(request: WorkbenchAsk<O>): Promise<WorkbenchAnswers[O]> =>
     this.#answer('workbench', [request], () => {

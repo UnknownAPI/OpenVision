@@ -160,6 +160,23 @@ fn frontend_fixtures_match_the_backend() {
         position: None,
     });
     check("insertion-offer.json", &json(&offer.unwrap()), &mut stale);
+    // What was changed since the file was read, and what takes it back.
+    let mut edited = self::session();
+    edited
+        .open(&dir.join("foreground_ratio.ovflow.json"))
+        .unwrap();
+    for command in [
+        serde_json::json!({"op": "set_workflow_input", "id": "threshold", "input": {"type": "core.int", "default": 90}}),
+        serde_json::json!({"op": "remove_nodes", "nodes": ["invert"]}),
+        serde_json::json!({"op": "set_binding", "node": "compare", "port": "b", "binding": {"const": 0.5}}),
+    ] {
+        edited
+            .apply(serde_json::from_value(command).unwrap())
+            .unwrap();
+    }
+    let mut changes = serde_json::to_value(edited.changes(None).unwrap()).unwrap();
+    changes["with"] = Value::from("foreground_ratio.ovflow.json");
+    check("document-changes.json", &json(&changes), &mut stale);
 
     let run = session.run().unwrap();
     check("run.json", &json(&run), &mut stale);
@@ -1291,7 +1308,33 @@ fn workbench_fixtures_match_the_operations() {
     };
     let kept = root.0.join("run.ovrecording");
     let calibration = repo("examples/calibration");
+    // A change that was set aside, run on both sides and looked at again.
+    let mut tried = session();
+    let part = root.0.join("part.ovflow.json");
+    std::fs::copy(&example, &part).unwrap();
+    std::fs::copy(
+        example.with_file_name("sample.ppm"),
+        root.0.join("sample.ppm"),
+    )
+    .unwrap();
+    tried.open(&part).unwrap();
+    let path = ov_core::Literal::String("sample.ppm".into());
+    tried.update_layout(LayoutUpdate::SetRunInput {
+        id: ov_core::InterfaceId::new("image_path").unwrap(),
+        value: Some(path),
+    });
+    let limit =
+        json!({"op": "set_binding", "node": "compare", "port": "b", "binding": {"const": 0.1}});
+    tried.apply(serde_json::from_value(limit).unwrap()).unwrap();
+    let aside = root.0.join("stricter.ovexp.json");
+    (ov_session::Experiment::set_aside(&tried, "stricter").save(&aside)).unwrap();
+    for side in ["base", "experiment"] {
+        ask(json!({"op": "experiment_run", "experiment": aside, "side": side}));
+    }
     let mut answers = json!({
+        "experiment": ask(json!({"op": "experiment", "experiment": aside})),
+        "experiment_compare": ask(json!({"op": "experiment_compare", "experiment": aside, "first": 1, "second": 2})),
+        "experiment_promotion": ask(json!({"op": "experiment_promotion", "experiment": aside})),
         "profile": ask(json!({"op": "profile", "workflow": example})),
         "record": ask(json!({"op": "record", "workflow": failing, "to": kept, "values": {"inputs": {"b": 0.0}}})),
         "recording": ask(json!({"op": "recording", "recording": kept})),
@@ -1300,6 +1343,7 @@ fn workbench_fixtures_match_the_operations() {
         "tasks": ask(json!({"op": "tasks", "folder": root.0})),
         "project": ask(json!({"op": "project", "folder": calibration})),
         "usage": ask(json!({"op": "usage", "folder": calibration, "path": "bench.ovcalib.json"})),
+        "project_rename": ask(json!({"op": "project_rename", "folder": calibration, "path": "bench.ovcalib.json", "to": "line/bench.ovcalib.json", "preview": true})),
     });
     // The size of a text file depends on how it was checked out.
     for entry in answers["project"]["entries"].as_array_mut().unwrap() {

@@ -22,12 +22,12 @@ use ov_core::{
 };
 use ov_session::{
     BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
-    DatasetView, DebugCommand, DebugControl, DebugSettings, DiskStatus, DocumentState, EditCommand,
-    ErrorView, ExpressionCheck, ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation,
-    ImageRequest, InsertionOffer, LayoutUpdate, MeasureShape, Measurement, OpenDataset, OutputRef,
-    PauseView, PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position,
-    Profile, RunProgressView, RunView, SampleId, Session, SessionError, WatchView, encode_preview,
-    encode_region, parse_image_request,
+    DatasetView, DebugCommand, DebugControl, DebugSettings, DiskStatus, DocumentChanges,
+    DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget, Fragment, Histogram,
+    ImageHandle, ImageRelation, ImageRequest, InsertionOffer, LayoutUpdate, MeasureShape,
+    Measurement, OpenDataset, OutputRef, PauseView, PinnedImage, PixelRect, PlacementCandidate,
+    PortDirection, PortRef, Position, Profile, RunProgressView, RunView, SampleId, Session,
+    SessionError, WatchView, encode_preview, encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State, WindowEvent};
@@ -153,6 +153,12 @@ fn insertion_offer(state: Doc, command: EditCommand) -> CommandResult<InsertionO
         .session()
         .insertion_offer(command)
         .map_err(|e| view(e.into()))
+}
+
+/// What differs from the saved file, or from another (`Session::changes`).
+#[tauri::command(async)]
+fn document_changes(state: Doc, with: Option<PathBuf>) -> CommandResult<DocumentChanges> {
+    state.session().changes(with.as_deref()).map_err(view)
 }
 
 /// The node types that may come after `node` (`Session::followers`).
@@ -1129,6 +1135,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             reload_document,
             connection_candidates,
             insertion_offer,
+            document_changes,
             followers,
             apply_edits_moving,
             check_expression,
@@ -1173,6 +1180,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             workbench::apply_patch,
             workbench::profile_workflow,
             workbench::record_workflow,
+            workbench::set_aside,
             workbench::workbench_ask,
             new_dataset,
             open_dataset,

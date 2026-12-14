@@ -10,6 +10,7 @@
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import DatasetPanel from './DatasetPanel.svelte';
   import DebugPanel from './DebugPanel.svelte';
+  import ExperimentPanel from './ExperimentPanel.svelte';
   import ProfileSummary from './ProfileSummary.svelte';
   import ResourcesPanel from './ResourcesPanel.svelte';
   import type { NodeId } from '$lib/bindings/NodeId';
@@ -29,6 +30,8 @@
     { id: 'debug', title: 'Debug' },
     { id: 'dataset', title: 'Dataset' },
     { id: 'resources', title: 'Resources' },
+    // There while one is looked at.
+    ...(model.experiment.view ? [{ id: 'experiment', title: 'Experiment' }] : []),
     ...contributed.map(([id, panel]) => ({ id, title: panel.title })),
   ]);
 
@@ -156,7 +159,9 @@
     <Button class="ml-auto" variant="ghost" size="icon-sm" title="Put this away" aria-label="Put this away" onclick={() => (model.shell.lower = false)}><X /></Button>
   </div>
 
-  {#if model.bottomTab === 'problems'}
+  {#if model.bottomTab === 'experiment'}
+  <div class="min-h-0 flex-1" role="tabpanel"><ExperimentPanel {model} /></div>
+  {:else if model.bottomTab === 'problems'}
   <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" use:scrolled={[model.memory, 'problems']} data-testid="problems">
     {#each problems as problem, index (index)}
       {@const d = problem.diagnostic}
