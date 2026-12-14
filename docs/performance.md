@@ -39,8 +39,8 @@ tests that and refuses records of other computers, builds or methods
 | Images are shared | A crop and a region are views; nothing is copied until a backend needs other memory, and those copies are counted |
 | Effects stay in order | Nothing is dropped or reordered that acts on the outside |
 
-`--threads 1` runs one after the other, to compare. Under the debugger a run
-does one thing at a time.
+`--threads 1` keeps the whole process to one thread, inference too, to compare.
+Under the debugger a run does one thing at a time.
 
 ## Results used again
 
@@ -69,25 +69,30 @@ counts for that step, not for others that ran before it.
 
 From the request to the answer, each step with a value not seen before. Intel
 Core Ultra 7 356H, 16 threads, Windows 11, release build with OpenCV and ONNX
-Runtime, 2026-12-13; every measurement is in
+Runtime, 2026-12-14; every measurement is in
 [`results/previews.json`](../examples/performance/results/previews.json)
 (`node previews.mjs`).
 
 | Setting moved | Level | First (ms) | Next: median (ms) | Next: slowest (ms) |
 | --- | --- | ---: | ---: | ---: |
-| Filter, 1920×1200 | exact | 10.2 | 2.4 | 3.1 |
-| Filter, 4096×3000 | exact | 14.3 | 7.6 | 9.9 |
-| Filter, 4096×3000 | approximate | 12.1 | 2.3 | 2.5 |
-| Threshold, 1920×1200 | exact | 4.0 | 0.7 | 0.9 |
-| Threshold, 4096×3000 | exact | 17.5 | 3.3 | 3.3 |
-| Morphology, 4096×3000 | exact | 27.3 | 9.9 | 10.6 |
-| Morphology, 4096×3000 | approximate | 19.3 | 1.1 | 1.2 |
-| Pattern search, 1920×1200 | exact | 41.3 | 28.0 | 30.0 |
-| Pattern search, 4096×3000 | exact | 155.7 | 130.5 | 143.1 |
-| Caliper search | exact | 1.0 | 0.6 | 0.6 |
-| Detection confidence (small model) | exact | 48.8 | 0.6 | 2.4 |
-| Segmentation, after the model (small model) | full | 4.4 | 1.3 | 3.8 |
-| Anomaly threshold after a network (a real board) | full | 96.4 | 6.1 | 62.0 |
+| Filter, 1920×1200 | exact | 10.2 | 2.4 | 3.3 |
+| Filter, 1920×1200 | approximate | 3.7 | 1.4 | 1.7 |
+| Threshold, 1920×1200 | exact | 3.9 | 0.7 | 0.8 |
+| Threshold, 1920×1200 | approximate | 5.0 | 1.5 | 1.6 |
+| Morphology, 1920×1200 | exact | 6.6 | 2.8 | 2.9 |
+| Morphology, 1920×1200 | approximate | 5.0 | 0.9 | 1.0 |
+| Filter, 4096×3000 | exact | 14.7 | 7.9 | 9.6 |
+| Filter, 4096×3000 | approximate | 12.0 | 2.2 | 2.7 |
+| Threshold, 4096×3000 | exact | 18.6 | 3.2 | 3.5 |
+| Threshold, 4096×3000 | approximate | 16.0 | 2.2 | 2.4 |
+| Morphology, 4096×3000 | exact | 27.4 | 10.0 | 10.4 |
+| Morphology, 4096×3000 | approximate | 18.7 | 0.9 | 1.1 |
+| Pattern search, 1920×1200 | exact | 31.8 | 27.1 | 31.6 |
+| Pattern search, 4096×3000 | exact | 149.3 | 131.1 | 139.2 |
+| Caliper search | exact | 0.9 | 0.6 | 0.7 |
+| Detection confidence, small model | exact | 49.2 | 0.5 | 0.8 |
+| Segmentation class, small model | full | 4.5 | 1.3 | 1.6 |
+| Anomaly threshold after a network | full | 96.1 | 5.9 | 6.2 |
 
 The first answer includes reading the image and loading the model. After that a
 threshold behind a model does not run the model: 6 ms against 96. A pattern

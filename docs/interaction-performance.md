@@ -74,7 +74,31 @@ of the turn. The values differ from run to run more than by what was changed.
 The backend answers a moved node in 0.24 ms (50 nodes) to 6 ms (1000 nodes) with
 0.3 MB of JSON, measured with `editor_bench` on the development computer.
 
+What else was measured, on commit `5e5a4f0`; there is no "before" for it, as the
+scenario did not get that far on an older build:
+
+| Phase | Latency | Late frames |
+| --- | --- | --- |
+| Picture of 12 megapixels: zoom | 37.8 / 41.1 / 47.8 | 0 |
+| Picture of 12 megapixels: move | 10.4 / 11.6 / 15.5 | 0 |
+| Move a region over it | 10.2 / 11.4 / 31.4 | 0 |
+| Zoom a graph of 41 nodes, nothing running | 37.3 / 39.3 / 41.4 | 0 |
+| The same while a workflow computes | 37.5 / 38.7 / 38.9 | 0 |
+| Drag a node, nothing running | 10.6 / 12.1 / 21.8 | 0 |
+| The same while a workflow computes | 10.6 / 13.6 / 15.6 | 0 |
+| Drag a node from the library | 8.7 / 15.3 / 26.1 | 0 |
+| Paint a mask | 10.7 / 12 / 18.8 | 0 |
+| Scroll 2000 samples as fast as can be | 29.6 / 57.9 / 61.9 | 26 |
+
+A workflow that computes does not slow the window: it runs in another thread and
+the window asks for its progress.
+
 ### What is not good enough
+
+- **Scrolling a large dataset** at 400 pixels per turn of the wheel draws 26
+  pictures late: every card that comes into view is made new and asks for its
+  thumbnail. Cards that are used again, and thumbnails asked for when the list slows
+  down, are the way out; neither was done.
 
 - At 1000 nodes one drag in twenty still follows after more than 29 ms, which is
   two pictures at 60 per second. The backend answers with the whole document;

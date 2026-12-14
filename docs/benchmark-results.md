@@ -1235,3 +1235,113 @@ four architectures and five whole inspections of the same board:
 [examples/model-training](../examples/model-training/README.md#how-long-it-takes);
 the numbers as measured are in `results/benchmark.json` there. No graphics card
 was measured.
+
+## Milestone 9: performance and execution
+
+M8.5 (`969cf89`) against M9 (`8f4df0d`), release builds with OpenCV and ONNX Runtime, in
+turns on 2026-12-14: 7 rounds in processes of their own, 15 runs each after 3 to warm up,
+median of the medians. Intel Core Ultra 7 356H, 16 threads, 31 GB, Windows 11, on mains,
+nothing else running. Raw numbers: `examples/performance/results/`; how to repeat it:
+[examples/performance](../examples/performance/README.md). Published values are equal in
+all 22 without tolerance (`equal.mjs`). "No difference shown": Mann-Whitney, two-sided,
+over the rounds; everything else has p = 0.001.
+
+| Workload | M8.5, ms | M9, ms | M9 takes | First run of a process, ms |
+| --- | ---: | ---: | ---: | ---: |
+| industrial inspection 640x480 | 20.2 | 5.55 | 28 % | 48.1 → 40.9 |
+| multiple components 640x480 | 8.32 | 3.82 | 46 % | 35.7 → 33.2 |
+| industrial inspection 1920x1200 | 50.3 | 8.60 | 17 % | 78.3 → 44.1 |
+| multiple components 1920x1200 | 25.4 | 8.76 | 35 % | 51.9 → 39.8 |
+| industrial inspection 4096x3000 | 199 | 29.9 | 15 % | 227 → 64.0 |
+| multiple components 4096x3000 | 77.5 | 23.7 | 31 % | 107 → 56.1 |
+| 1000 components 4096x3000 | 299 | 59.3 | 20 % | 354 → 103 |
+| precision measurement | 0.83 | 0.66 | 79 % | 27.1 → 29.5 |
+| edge localization | 23.3 | 7.06 | 30 % | 52.3 → 36.9 |
+| calibrated measurement | 20.8 | 10.3 | 49 % | 49.4 → 45.4 |
+| raster overlays | 0.24 | 0.23 | no difference shown | 26.0 → 29.8 |
+| nested functions | 0.02 | 0.03 | **137 %, slower** | 26.0 → 29.6 |
+| PCB, classical | 283 | 49.9 | 18 % | 327 → 129 |
+| PCB, fixed statistics | 192 | 44.2 | 23 % | 296 → 160 |
+| PCB, hybrid with fixed statistics | 427 | 62.1 | 15 % | 522 → 188 |
+| PCB, trained hybrid | 403 | 42.1 | 10 % | 1706 → 1465 |
+| candle, trained anomaly model | 38.6 | 23.3 | 60 % | 210 → 197 |
+| capsules | 99.4 | 61.2 | 62 % | 153 → 117 |
+| surface of macaroni | 23.0 | 14.1 | 61 % | 57.1 → 48.7 |
+| marking of a board | 408 | 42.3 | 10 % | 432 → 203 |
+| 1000 additions in 10 chains | 0.32 | 0.44 | **137 %, slower** | 34.3 → 38.8 |
+| 8 independent branches 4096x3000 | 129 | 31.1 | 24 % | 149 → 63.8 |
+
+Two small workloads got slower: their tiny steps cost 0.01 and 0.12 ms more per
+run, because dependencies, copies and reuse are kept account of. A new process that does little
+starts 2 to 4 ms later. The times of one series were thrown away and taken again: something
+else had used the computer, and the unchanged M8.5 was up to a fifth slower in it.
+
+**Finding the pattern at any angle** was the largest cost in real pictures. A position is
+given up as soon as even a perfect rest could not reach the score asked for; directions
+are computed only where a hypothesis needs them, and the turned models are kept for the next
+picture. The scores are the same to the last bit. What remains is divided among free threads.
+
+**Where the time of one inspection goes** (board found, turned upright, judged by a
+trained network):
+
+| Stage | M8.5, ms | M9, ms |
+| --- | ---: | ---: |
+| reading the picture | 5.41 | 5.05 |
+| localization | 339 | 21.4 |
+| alignment | 1.69 | 1.52 |
+| opening the model | 0.37 | 0.41 |
+| preprocessing | 10.6 | 2.39 |
+| inference | 14.2 | 12.7 |
+| postprocessing and region analysis | 5.02 | 1.62 |
+| the engine itself | 0.06 | 0.35 |
+| **whole** | 379 | 43.5 |
+| whole, with full diagnostics | 379 | 45.0 |
+| whole, held to one thread | cannot be asked for | 167 |
+
+**More threads** (all reports equal to that with one):
+
+| Workload | 1 thread, ms | 4, ms | 16, ms | 16 against 1 | Memory, 1 → 16 | Stops after its limit (1 / 16 threads) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| industrial inspection 4096x3000 | 46.2 | 31.5 | 29.9 | ×1.54 | 52 → 54 MB | 29 / 14 ms |
+| multiple components 4096x3000 | 49.2 | 27.4 | 23.8 | ×2.07 | 131 → 140 MB | 1 / 1 ms |
+| 1000 components 4096x3000 | 202 | 85.1 | 61.0 | ×3.31 | 145 → 157 MB | 31 / 1 ms |
+| nested functions | 0.03 | 0.03 | 0.03 | ×0.99 | 44 → 44 MB | too short to stop |
+| PCB, trained hybrid | 166 | 63.2 | 41.4 | ×4.01 | 784 → 786 MB | 1263 / 1231 ms |
+| capsules | 83.3 | 63.8 | 60.9 | ×1.37 | 54 → 68 MB | 16 / 13 ms |
+| 8 independent branches 4096x3000 | 134 | 42.3 | 31.7 | ×4.22 | 43 → 44 MB | 7 / 3 ms |
+
+So threads bring 1.4 to 4 times here, and the rest of the gain in the next table comes from
+doing less. What was asked to stop while it opened a model answers only when the model is
+open, over a second later: ONNX Runtime cannot be interrupted there. Until this measurement
+`--threads 1` had not held for parallel parts inside a step; now it does.
+
+**Memory**, the highest working set:
+
+| Workload | M8.5, MB | M9, MB |
+| --- | ---: | ---: |
+| industrial inspection 640x480 | 26 | 27 |
+| multiple components 640x480 | 25 | 30 |
+| industrial inspection 1920x1200 | 33 | 31 |
+| multiple components 1920x1200 | 46 | 50 |
+| industrial inspection 4096x3000 | 61 | 53 |
+| multiple components 4096x3000 | 143 | 138 |
+| 1000 components 4096x3000 | 192 | 155 |
+| precision measurement | 21 | 23 |
+| edge localization | 21 | 23 |
+| calibrated measurement | 26 | 27 |
+| raster overlays | 27 | 28 |
+| nested functions | 37 | 39 |
+| PCB, classical | 58 | 64 |
+| PCB, fixed statistics | 185 | 144 |
+| PCB, hybrid with fixed statistics | 198 | 157 |
+| PCB, trained hybrid | 783 | 786 |
+| candle, trained anomaly model | 178 | 177 |
+| capsules | 59 | 69 |
+| surface of macaroni | 35 | 35 |
+| marking of a board | 95 | 100 |
+| 1000 additions in 10 chains | 245 | 246 |
+| 8 independent branches 4096x3000 | 42 | 43 |
+
+**Again with one change** (`incremental.json`) and **previews** (`previews.json`): in
+[performance.md](performance.md) and the [report](m9-report.md). **The window**:
+[interaction-performance.md](interaction-performance.md).
