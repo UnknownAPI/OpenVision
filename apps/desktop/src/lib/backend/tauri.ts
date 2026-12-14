@@ -1,8 +1,11 @@
 // The real backend: Tauri commands, the native dialog plugin and the
 // `ovimage` URI scheme for binary image previews.
 
+import type { Leaving } from '$lib/shell/confirm.svelte';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { ask as askPerson, open, save } from '@tauri-apps/plugin-dialog';
+import { listen } from '@tauri-apps/api/event';
+import { open, save } from '@tauri-apps/plugin-dialog';
+import { confirming } from '$lib/shell/confirm.svelte';
 import type { Conversion } from '$lib/bindings/Conversion';
 import type { Reach } from '$lib/bindings/Reach';
 import type { WireEnd } from '$lib/bindings/WireEnd';
@@ -284,7 +287,8 @@ function backendOf(document: number | null): Backend {
       if (answer !== undefined) return answer;
       return save({ filters: WORKFLOW_FILTER, defaultPath: suggested ?? 'workflow.ovflow.json' });
     },
-    confirm: (message) => askPerson(message, { title: 'OpenVision Studio', kind: 'warning' }),
+    confirm: (message, sure) => confirming.ask(message, sure),
+    onLeaving: (ask) => void listen<Leaving>('leaving', async ({ payload }) => call('answer_leaving', { close: await ask(payload).catch(() => false) })),
     exportOutput: (node, port, path, overwrite) => call<ResourceInfo>('export_output', { node, port, path, overwrite }),
     outputPlot: (node, port, index) => call<Plot>('output_plot', { node, port, index }),
     tensorWindow: (node, port, index, offset, limit) => call<TensorWindow>('tensor_window', { node, port, index, offset, limit }),

@@ -234,7 +234,7 @@ describe('the dataset panel', () => {
     model.doc = { ...model.doc!, workflow: { ...model.doc!.workflow, inputs: others } };
     const ran = backend.callsTo('runWorkflow').length;
     await model.datasets.select('s000001');
-    expect(model.notice).toContain('no input that takes the name of a picture');
+    expect(model.notice).toContain('no image path input');
     expect(backend.callsTo('runWorkflow')).toHaveLength(ran);
   });
 

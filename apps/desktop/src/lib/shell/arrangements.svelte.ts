@@ -31,11 +31,11 @@ const usual: Arrangement = { side: 'workflow', inspector: true, viewer: true, lo
 
 /** Those that are always there. */
 export const GIVEN: readonly { name: string; what: string; as: Arrangement }[] = [
-  { name: 'Usual', what: 'Panel, graph, picture, properties', as: usual },
-  { name: 'Building', what: 'The nodes, the graph and the properties', as: { ...usual, side: 'nodes', viewer: false } },
-  { name: 'Looking', what: 'A large picture beside the graph', as: { ...usual, side: null, viewerShare: 0.68 } },
-  { name: 'Finding a fault', what: 'Graph and picture, with problems and results below', as: { ...usual, side: null, lower: true } },
-  { name: 'Only the graph', what: 'Everything else put away', as: { ...usual, side: null, inspector: false, viewer: false } },
+  { name: 'Usual', what: 'Side panel, graph, viewer, properties', as: usual },
+  { name: 'Building', what: 'Node library, graph and properties', as: { ...usual, side: 'nodes', viewer: false } },
+  { name: 'Looking', what: 'Large viewer beside the graph', as: { ...usual, side: null, viewerShare: 0.68 } },
+  { name: 'Troubleshooting', what: 'Graph and viewer, with problems and results below', as: { ...usual, side: null, lower: true } },
+  { name: 'Only the graph', what: 'All other panels hidden', as: { ...usual, side: null, inspector: false, viewer: false } },
 ];
 const MOST = 20;
 
@@ -87,7 +87,7 @@ export class Arrangements {
     if (wanted.length > 60) return 'That is too long.';
     if (GIVEN.some((g) => g.name.toLowerCase() === wanted.toLowerCase())) return `${wanted} is always there.`;
     if (but !== null && wanted !== but && this.names.includes(wanted)) return `${wanted} is there already.`;
-    if (but === null && !this.names.includes(wanted) && this.names.length >= MOST) return `There are ${MOST} already.`;
+    if (but === null && !this.names.includes(wanted) && this.names.length >= MOST) return `The maximum of ${MOST} is reached.`;
     return null;
   }
   /** The window as it is now, under a name; one of that name is replaced. */

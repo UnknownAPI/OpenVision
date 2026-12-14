@@ -4,6 +4,8 @@
   with it. It lies over the picture, beside the tools, and nothing moves for it.
 -->
 <script lang="ts">
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
   import type { Handle } from '$lib/bindings/Handle';
   import type { Placement } from '$lib/bindings/Placement';
   import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
@@ -48,18 +50,7 @@
 {#snippet place(of: Handle, axis: 'x' | 'y')}
   <label class="flex items-center gap-1"
     >{axis}
-    <input
-      class="h-5 w-[4.75rem] rounded bg-field px-1 font-mono text-[11px]"
-      type="number"
-      step="any"
-      aria-label="{of.name} {axis}"
-      data-testid="handle-{axis}"
-      value={Number(of[axis].toFixed(3))}
-      onchange={(event) => {
-        const to = event.currentTarget.valueAsNumber;
-        onmove(of.id, axis === 'x' ? to : of.x, axis === 'y' ? to : of.y);
-      }}
-    /></label
+    <NumberField class="w-22" step={1} digits={3} label="{of.name} {axis}" testid="handle-{axis}" value={of[axis]} onchange={(to) => onmove(of.id, axis === 'x' ? to : of.x, axis === 'y' ? to : of.y)} /></label
   >
 {/snippet}
 
@@ -69,28 +60,28 @@
   >
   {#if size && !handle}<span class="font-mono text-muted-foreground tabular-nums" data-testid="edit-size">{size}</span>{/if}
   {#if handle}
-    <span class="flex items-center gap-1.5" data-testid="handle-entry" title="The arrow keys move it by one pixel, with Shift by ten; Escape lets it go">
+    <span class="flex items-center gap-1.5" data-testid="handle-entry" title="Arrow keys move it by one pixel, with Shift by ten. Escape deselects it.">
       <span class="text-muted-foreground">{handle.name}</span>
       {@render place(handle, 'x')}
       {@render place(handle, 'y')}
       {#if handle.role === 'vertex'}
-        <button class="rounded-md px-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Take this vertex out (Delete)" data-testid="handle-remove" onclick={() => onremove(handle.id)}>Remove</button>
+        <button class="rounded-md px-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Remove this vertex (Delete)" data-testid="handle-remove" onclick={() => onremove(handle.id)}>Remove</button>
       {/if}
     </span>
   {/if}
   {#if placed}
     {#if placed.used}
-      <span class="min-w-0 truncate text-muted-foreground" data-testid="overlay-placement" title="The value stays in its own frame; the handles are mapped through this placement"
+      <span class="min-w-0 truncate text-muted-foreground" data-testid="overlay-placement" title="The value keeps its frame; handles are displayed through this placement"
         >through {keyOf(placed.used)} ({describe(placed.used.placement)})</span
       >
     {:else}
       <span class="text-warning" data-testid="overlay-placement"
-        >{usable.length > 1 ? 'choose a placement' : 'no placement'} of frame {placed.frame} in {frame}{#if stale.length > 0}; stale: {stale.map(keyOf).join(', ')}{/if}</span
+        >{usable.length > 1 ? 'Select a placement' : 'no placement'} of frame {placed.frame} in {frame}{#if stale.length > 0}; stale: {stale.map(keyOf).join(', ')}{/if}</span
       >
     {/if}
     {#if usable.length > 1}
-      <select
-        class="ov-select h-5 font-mono"
+      <Select
+        class="h-5 font-mono"
         aria-label="Placement"
         data-testid="placement-choice"
         value={placed.used ? keyOf(placed.used) : ''}
@@ -100,7 +91,7 @@
         {#each usable as candidate (keyOf(candidate))}
           <option value={keyOf(candidate)}>{keyOf(candidate)}</option>
         {/each}
-      </select>
+      </Select>
     {/if}
   {/if}
   {#if hint}<span class="text-muted-foreground" data-testid="edit-hint">{hint}</span>{/if}

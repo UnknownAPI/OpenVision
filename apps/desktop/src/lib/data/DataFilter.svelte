@@ -1,6 +1,8 @@
 <script lang="ts">
   // What is shown: conditions all of which hold, the order and groups. A
   // condition is the service's own; this only fills one in.
+  import { Popup } from '$lib/components/ui/popup';
+  import { Select } from '$lib/components/ui/select';
   import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
   import ListFilter from '@lucide/svelte/icons/list-filter';
   import Search from '@lucide/svelte/icons/search';
@@ -108,11 +110,9 @@
 
   /** One sheet at a time; a press elsewhere or Escape puts it away. */
   let open = $state<'filter' | 'order' | null>(null);
-  let around = $state<HTMLElement>();
+  let filterButton = $state<HTMLElement | null>(null);
+  let orderButton = $state<HTMLElement | null>(null);
   const turn = (what: 'filter' | 'order') => (open = open === what ? null : what);
-  function away(event: PointerEvent): void {
-    if (open !== null && event.target instanceof Node && !around?.contains(event.target)) open = null;
-  }
 
   // What is typed is looked for when the hand rests.
   const WAITS = 200;
@@ -125,25 +125,22 @@
   const ordered = $derived(data.sort[0] !== undefined || data.groupBy !== null);
 </script>
 
-<svelte:window onpointerdown={away} onkeydowncapture={(e) => { if (open !== null && e.key === 'Escape') { e.stopPropagation(); open = null; } }} />
-
-<div class="contents" data-testid="data-filter" bind:this={around}>
+<div class="contents" data-testid="data-filter">
   <label class="relative w-52 shrink-0">
     <Search class="pointer-events-none absolute top-1.5 left-2 size-3.5 text-muted-foreground" />
-    <input class="ov-select h-6.5 w-full !pl-7" type="search" placeholder="Find samples" aria-label="Find samples by name, tag or text" value={data.search} oninput={(e) => typed(e.currentTarget.value)} onkeydown={(e) => e.key === 'Enter' && typed(e.currentTarget.value, true)} spellcheck={false} data-testid="data-search" />
+    <input class="ov-field h-6.5 w-full !pl-7" type="search" placeholder="Find samples" aria-label="Search samples by name, tag or text" value={data.search} oninput={(e) => typed(e.currentTarget.value)} onkeydown={(e) => e.key === 'Enter' && typed(e.currentTarget.value, true)} spellcheck={false} data-testid="data-search" />
   </label>
-  <div class="relative shrink-0">
-    <Button variant="ghost" size="xs" aria-expanded={open === 'filter'} title="Only samples that fulfil a condition" onclick={() => turn('filter')} data-testid="data-filter-open"><ListFilter />Filter</Button>
+  <div class="shrink-0">
+    <Button bind:ref={filterButton} variant="ghost" size="xs" aria-expanded={open === 'filter'} title="Filter samples by a condition" onclick={() => turn('filter')} data-testid="data-filter-open"><ListFilter />Filter</Button>
+    <Popup anchor={filterButton ?? undefined} open={open === 'filter'} opener="data-filter-open" label="Filter" role="dialog" onclose={() => (open = null)}>
     <form
-      class="ov-float absolute top-full left-0 z-30 mt-1 flex w-72 flex-col gap-1.5 p-3 [&_select]:w-full [&_input:not([type=checkbox])]:w-full"
-      class:hidden={open !== 'filter'}
-      data-opener="data-filter-open"
+      class="flex w-72 flex-col gap-1.5 p-3 [&_select]:w-full [&_input:not([type=checkbox])]:w-full"
       onsubmit={(e) => {
         e.preventDefault();
         void add();
       }}
     >
-    <select class="ov-select" bind:value={kind} onchange={() => (text = '')} aria-label="Filter by" data-testid="data-filter-kind">
+    <Select bind:value={kind} onchange={() => (text = '')} aria-label="Filter by" data-testid="data-filter-kind">
       <option value="text">Text</option>
       <option value="annotations">Annotation</option>
       <option value="status">Status</option>
@@ -153,98 +150,97 @@
       <option value="measurement">Measurement</option>
       <option value="derived">Derived sample</option>
       {#each header.fields as f (f.id)}<option value="field:{f.id}">{f.name}</option>{/each}
-    </select>
+    </Select>
     {#if kind === 'annotations'}
-      <select class="ov-select" bind:value={text} aria-label="Class" data-testid="data-filter-class">
+      <Select bind:value={text} aria-label="Class" data-testid="data-filter-class">
         <option value="">any class</option>
         {#each header.schema.classes as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-      </select>
-      <select class="ov-select" bind:value={review} aria-label="Review state">
+      </Select>
+      <Select bind:value={review} aria-label="Review state">
         <option value="">any state</option>
         {#each STATES as s (s)}<option value={s}>{words(s)}</option>{/each}
-      </select>
-      <select class="ov-select" bind:value={source} aria-label="Source">
+      </Select>
+      <Select bind:value={source} aria-label="Source">
         <option value="">any source</option>
         {#each SOURCES as s (s)}<option value={s}>{s}</option>{/each}
-      </select>
+      </Select>
     {:else if kind === 'status'}
-      <select class="ov-select" bind:value={text} aria-label="Status">
+      <Select bind:value={text} aria-label="Status">
         <option value="">unannotated</option>
         {#each STATUS.slice(1) as s (s)}<option value={s}>{words(s)}</option>{/each}
-      </select>
+      </Select>
     {:else if kind === 'partition'}
-      <select class="ov-select" bind:value={text} aria-label="Partition" data-testid="data-filter-partition">
+      <Select bind:value={text} aria-label="Partition" data-testid="data-filter-partition">
         <option value="">none</option>
         {#each header.partitions as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-      </select>
+      </Select>
     {:else if chosen}
-      <select class="ov-select" bind:value={test} aria-label="Test">
+      <Select bind:value={test} aria-label="Test">
         <option value="contains">{numeric ? 'between' : chosen.kind === 'timestamp' ? 'during' : chosen.kind === 'text' ? 'contains' : 'is'}</option>
         {#if chosen.kind === 'text'}<option value="one_of">is</option>{/if}
-        <option value="known">is known</option>
-        <option value="unknown">is unknown</option>
-        <option value="missing">is missing</option>
-      </select>
+        <option value="known">has a value</option>
+        <option value="unknown">is marked unknown</option>
+        <option value="missing">has no value</option>
+      </Select>
       {#if test === 'contains' || test === 'one_of'}
         {#if chosen.kind === 'choice'}
-          <select class="ov-select" bind:value={text} aria-label="Value">
+          <Select bind:value={text} aria-label="Value">
             {#each chosen.allowed ?? [] as a (a)}<option value={a}>{a}</option>{/each}
-          </select>
+          </Select>
         {:else if chosen.kind === 'boolean'}
-          <select class="ov-select" bind:value={text} aria-label="Value"><option value="yes">yes</option><option value="no">no</option></select>
+          <Select bind:value={text} aria-label="Value"><option value="yes">yes</option><option value="no">no</option></Select>
         {:else if chosen.kind === 'text'}
-          <input class="ov-select w-32" bind:value={text} aria-label="Value" data-testid="data-filter-value" />
+          <input class="ov-field w-32" bind:value={text} aria-label="Value" data-testid="data-filter-value" />
         {/if}
       {/if}
     {:else if kind !== 'derived'}
-      <input class="ov-select w-36" bind:value={text} aria-label="Value" data-testid="data-filter-value" />
+      <input class="ov-field w-36" bind:value={text} aria-label="Value" data-testid="data-filter-value" />
     {/if}
     <div class="flex gap-1.5 empty:hidden">
     {#if kind === 'annotations' || kind === 'measurement' || ((numeric || chosen?.kind === 'timestamp') && test === 'contains')}
-      <input class="ov-select w-0 flex-1" bind:value={low} placeholder={kind === 'annotations' ? 'score from' : 'from'} aria-label="From" data-testid="data-filter-from" />
-      <input class="ov-select w-0 flex-1" bind:value={high} placeholder="to" aria-label="To" data-testid="data-filter-to" />
+      <input class="ov-field w-0 flex-1" bind:value={low} placeholder={kind === 'annotations' ? 'Minimum score' : 'from'} aria-label="From" data-testid="data-filter-from" />
+      <input class="ov-field w-0 flex-1" bind:value={high} placeholder="to" aria-label="To" data-testid="data-filter-to" />
     {/if}
     </div>
     <div class="flex items-center justify-between pt-1">
-      <label class="flex items-center gap-1.5" title="Those for which it does not hold"><input type="checkbox" bind:checked={negate} />not</label>
-      <Button size="xs" type="submit" disabled={!ready} title={ready ? '' : 'Say first what is looked for'} data-testid="data-filter-add">Add</Button>
+      <label class="flex items-center gap-1.5" title="Samples that do not match the condition"><input type="checkbox" bind:checked={negate} />not</label>
+      <Button size="xs" type="submit" disabled={!ready} title={ready ? '' : 'Enter a value first'} data-testid="data-filter-add">Add</Button>
     </div>
     </form>
+    </Popup>
   </div>
   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
     {#each data.conditions as c, i (i)}
       <span class="flex h-5.5 items-center gap-1 rounded-full bg-chosen pr-1 pl-2.5" data-testid="data-condition">
         {describeCondition(c, header)}
-        <button class="rounded-full p-0.5 hover:bg-accent" aria-label="Remove this condition" onclick={() => data.filter(data.conditions.filter((_, j) => j !== i))}><X class="size-3" /></button>
+        <button class="rounded-full p-0.5 hover:bg-accent" aria-label="Remove filter" onclick={() => data.filter(data.conditions.filter((_, j) => j !== i))}><X class="size-3" /></button>
       </span>
     {/each}
   </div>
-  <div class="relative shrink-0">
-    <Button variant="ghost" size="xs" class={ordered ? 'text-primary' : ''} aria-expanded={open === 'order'} title="Order, groups, and views that are kept" onclick={() => turn('order')} data-testid="data-order-open"><ArrowUpDown />View</Button>
-    <div class="ov-float absolute top-full right-0 z-30 mt-1 flex w-60 flex-col gap-1.5 p-3 [&_select]:w-full" class:hidden={open !== 'order'} data-opener="data-order-open">
-    <select
-      class="ov-select"
+  <div class="shrink-0">
+    <Button bind:ref={orderButton} variant="ghost" size="xs" class={ordered ? 'text-primary' : ''} aria-expanded={open === 'order'} title="Sort, group and saved views" onclick={() => turn('order')} data-testid="data-order-open"><ArrowUpDown />View</Button>
+    <Popup anchor={orderButton ?? undefined} open={open === 'order'} opener="data-order-open" align="end" label="View" role="dialog" onclose={() => (open = null)}><div class="flex w-60 flex-col gap-1.5 p-3 [&_select]:w-full">
+    <Select
       aria-label="Order"
       value={data.sort[0]?.by ?? ''}
       onchange={(e) => data.order(e.currentTarget.value ? [{ by: e.currentTarget.value, descending: data.sort[0]?.descending ?? false }] : [])}
       data-testid="data-sort"
     >
-      <option value="">as added</option>
+      <option value="">Import order</option>
       {#each SORTS as s (s)}<option value={s}>by {s}</option>{/each}
       {#each header.fields as f (f.id)}<option value="field:{f.id}">by {f.name}</option>{/each}
-    </select>
+    </Select>
     {#if data.sort[0]}
       <label class="flex items-center gap-1.5">
-        <input type="checkbox" checked={data.sort[0].descending ?? false} onchange={(e) => data.order([{ by: data.sort[0]!.by, descending: e.currentTarget.checked }])} />last first
+        <input type="checkbox" checked={data.sort[0].descending ?? false} onchange={(e) => data.order([{ by: data.sort[0]!.by, descending: e.currentTarget.checked }])} />Descending
       </label>
     {/if}
-    <select class="ov-select" aria-label="Group" value={data.groupBy ?? ''} onchange={(e) => data.group(e.currentTarget.value || null)} data-testid="data-group">
-      <option value="">no groups</option>
+    <Select aria-label="Group" value={data.groupBy ?? ''} onchange={(e) => data.group(e.currentTarget.value || null)} data-testid="data-group">
+      <option value="">No grouping</option>
       {#each GROUPS as g (g)}<option value={g}>group by {g}</option>{/each}
       {#each header.fields as f (f.id)}<option value="field:{f.id}">group by {f.name}</option>{/each}
-    </select>
-    <select
-      class="ov-select"
+    </Select>
+    <Select
       aria-label="Saved views"
       value=""
       onchange={(e) => {
@@ -254,26 +250,26 @@
       }}
       data-testid="data-views"
     >
-      <option value="">saved views</option>
+      <option value="">Saved views</option>
       {#each header.views as v (v.id)}<option value={v.id}>{v.name}</option>{/each}
-    </select>
+    </Select>
     {#if data.draft && header.views.length > 0}
       <details>
-        <summary class="cursor-pointer text-[11px] text-muted-foreground" data-testid="data-views-manage">Rename or remove saved views</summary>
+        <summary class="cursor-pointer text-[11px] text-muted-foreground" data-testid="data-views-manage">Manage saved views</summary>
         {#each header.views as v (v.id)}
           <div class="mt-1 flex items-center gap-1">
-            <input class="ov-select min-w-0 flex-1" value={v.name} aria-label="Name of the view {v.name}" onchange={(e) => rename(v, e.currentTarget)} data-testid="data-view-rename-{v.id}" />
-            <button class="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Remove this view; the samples stay" aria-label="Remove the view {v.name}" onclick={() => data.edit({ edit: 'remove_view', view: v.id })} data-testid="data-view-remove-{v.id}"><X class="size-3" /></button>
+            <input class="ov-field min-w-0 flex-1" value={v.name} aria-label="Name of view {v.name}" onchange={(e) => rename(v, e.currentTarget)} data-testid="data-view-rename-{v.id}" />
+            <button class="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Delete this view; samples are not affected" aria-label="Remove the view {v.name}" onclick={() => data.edit({ edit: 'remove_view', view: v.id })} data-testid="data-view-remove-{v.id}"><X class="size-3" /></button>
           </div>
         {/each}
       </details>
     {/if}
       <div class="flex gap-1">
     {#if data.draft && (data.asked.length > 0 || data.sort.length > 0 || data.groupBy)}
-      <input class="ov-select min-w-0 flex-1" bind:value={viewName} placeholder="save as…" aria-label="Name of the view" data-testid="data-view-name" />
+      <input class="ov-field min-w-0 flex-1" bind:value={viewName} placeholder="save as…" aria-label="View name" data-testid="data-view-name" />
       <Button variant="ghost" size="xs" disabled={viewName.trim() === ''} onclick={save} data-testid="data-view-save">Save</Button>
     {/if}
       </div>
-    </div>
+    </div></Popup>
   </div>
 </div>

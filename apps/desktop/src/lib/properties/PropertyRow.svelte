@@ -3,6 +3,8 @@
   // where the value comes from. What else there is to say about it (what it
   // means, its type, its range, its default) opens under its name. Everything
   // is read from the definition in the catalog.
+  import { Select } from '$lib/components/ui/select';
+  import { Slider } from '$lib/components/ui/field';
   import Cable from '@lucide/svelte/icons/cable';
   import Equal from '@lucide/svelte/icons/equal';
   import LogIn from '@lucide/svelte/icons/log-in';
@@ -22,7 +24,7 @@
   import ExpressionEditor from '$lib/editors/ExpressionEditor.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
   import { expressionFor } from '$lib/expression';
-  import { formatLiteral, typeColor } from '$lib/format';
+  import { formatLiteral, formatValue, typeColor } from '$lib/format';
   import type { InputRow, NodeView } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
   import { extent } from '$lib/state/trying.svelte';
@@ -117,6 +119,29 @@
     }
   }
 
+  /** The value a binding stands for now, with where that is known from. */
+  const effective = $derived.by(() => {
+    const short = (text: string, from: string) => (text === '' || text === '—' ? null : { text, from });
+    if (mode === 'input') {
+      const given = model.scope === null ? model.doc?.layout.run_inputs?.[row.detail] : undefined;
+      const value = given ?? model.current?.inputs?.[row.detail]?.default;
+      return value == null ? null : short(formatLiteral(value), given === undefined ? 'The default of the workflow input' : 'The run value of the workflow input');
+    }
+    if (mode === 'variable' && row.variable !== null) {
+      const variable = model.current?.variables?.[row.variable];
+      const given = model.scope === null && variable?.scope === 'configuration' ? model.doc?.layout.run_variables?.[row.variable] : undefined;
+      const value = given ?? variable?.value;
+      return value == null ? null : short(formatLiteral(value), given === undefined ? 'The value in the workflow' : 'The run value of the variable');
+    }
+    if (mode === 'connection') {
+      const at = row.detail.lastIndexOf('.');
+      const node = model.graph.nodes.find((n) => n.id === row.detail.slice(0, at))?.data;
+      const output = node?.outputs.find((o) => o.id === row.detail.slice(at + 1));
+      return !node || !output || output.value === null || output.hasImage ? null : short(output.valueText || formatValue(output.value, model.types), node.stale ? 'From a run of an earlier revision' : 'From the last run');
+    }
+    return null;
+  });
+
   /** Values of the type can be drawn over an image, or changed there by handles. */
   const creatable = $derived(typeof row.type === 'string' && model.types.get(row.type)?.creation !== undefined);
   const handled = $derived(typeof row.type === 'string' && model.types.get(row.type)?.overlay === 'editable');
@@ -154,7 +179,7 @@
   const toImage = () => (inImage ? model.editInImage(null) : model.editInImage(view.nodeId, row.id, row.type));
 </script>
 
-<div class="property" class:welcome class:here use:carry.takes={place} data-testid="inspector-input-{row.id}" data-source={mode}>
+<div class="ov-property" class:welcome class:here use:carry.takes={place} data-testid="inspector-input-{row.id}" data-source={mode}>
   <div class="line" class:wide>
     <button class="name" aria-expanded={said} title={row.description || 'More about this property'} onclick={() => (said = !said)} data-testid="about-{row.id}">
       <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
@@ -162,19 +187,19 @@
     </button>
     {#if row.type}
       <!-- Before the value for the keyboard and for readers, after it for the eye. -->
-      <label class="source" class:strong={mode !== 'const' && mode !== 'default'} title="Comes from {SOURCES[mode]}. Click to choose another source.">
+      <label class="source" class:strong={mode !== 'const' && mode !== 'default'} title="Source: {SOURCES[mode]}. Click to change.">
         <Source class="size-3.5" />
-        <select aria-label="Source of {row.name}" value={mode} onchange={(event) => from(event.currentTarget.value)}>
+        <Select bare class="absolute inset-0 size-full opacity-0" aria-label="Source of {row.name}" value={mode} onchange={(event) => from(event.currentTarget.value)}>
           <option value="default">{fallback === null && !optional ? 'Unbound' : 'Default'}</option>
           {#if editable || mode === 'const'}<option value="const">Constant</option>{/if}
           <option value="input">Workflow input</option>
           {#if variables.length > 0 || mode === 'variable'}<option value="variable">Variable</option>{/if}
           <option value="expression">Expression</option>
           {#if mode === 'connection'}<option value="connection">Connection</option>{/if}
-        </select>
+        </Select>
       </label>
       {#if changed}
-        <button class="changed" aria-label="Back to the default" title="Set to {formatLiteral(stored)}. The default is {formatLiteral(fallback)}: click to go back to it." onclick={() => bind(null)} data-testid="reset-{row.id}"></button>
+        <button class="changed" aria-label="Reset to default" title="Set to {formatLiteral(stored)}. The default is {formatLiteral(fallback)}. Click to reset." onclick={() => bind(null)} data-testid="reset-{row.id}"></button>
       {/if}
       <div class="value">
         {#if offered}
@@ -186,8 +211,7 @@
           </div>{#if names}<FileChoice {model} node={view.nodeId} {names} label={row.name} />{/if}</div>
           {#if trying && typeof now === 'number'}
             {@const [least, most] = extent(stored ?? fallback, row.range)}
-            <input
-              type="range"
+            <Slider
               class="mt-1 w-full accent-primary"
               min={least}
               max={most}
@@ -199,34 +223,35 @@
             />
           {/if}
           {#if handled}
-            <Button class="mt-1" variant={inImage ? 'secondary' : 'outline'} size="xs" aria-pressed={inImage} data-testid="edit-in-image-{row.id}" title="Drag its handles in the image viewer" onclick={toImage}>
+            <Button class="mt-1" variant={inImage ? 'secondary' : 'outline'} size="xs" aria-pressed={inImage} data-testid="edit-in-image-{row.id}" title="Edit with handles in the image viewer" onclick={toImage}>
               <Move />{inImage ? 'Editing in image' : 'Edit in image'}
             </Button>
           {/if}
         {:else if mode === 'input'}
-          <select class="ov-select w-full font-mono" aria-label="Workflow input for {row.name}" value={row.detail} onchange={(event) => bind({ input: event.currentTarget.value })}>
+          <Select class="w-full font-mono" aria-label="Workflow input for {row.name}" value={row.detail} onchange={(event) => bind({ input: event.currentTarget.value })}>
             {#each fitting as id (id)}<option value={id}>{id}</option>{/each}
             {#if !fitting.includes(row.detail)}<option value={row.detail}>{row.detail} (incompatible)</option>{/if}
-          </select>
+          </Select>
         {:else if mode === 'variable'}
-          <select class="ov-select w-full" aria-label="Variable for {row.name}" value={row.variable} onchange={(event) => bind({ variable: event.currentTarget.value })}>
+          <Select class="w-full" aria-label="Variable for {row.name}" value={row.variable} onchange={(event) => bind({ variable: event.currentTarget.value })}>
             {#each variables as [id, variable] (id)}
               {#if variable}<option value={id}>{variable.name || id} · {formatType(variable.type, model.types)}</option>{/if}
             {/each}
             {#if row.variable !== null && !variables.some(([id]) => id === row.variable)}<option value={row.variable}>{row.variable} (not declared)</option>{/if}
-          </select>
+          </Select>
         {:else if mode === 'connection'}
           <div class="flex h-6 items-center gap-1">
-            <button class="truncate rounded-md px-1 font-mono text-xs text-primary hover:bg-accent" title="Show {row.detail}" onclick={() => model.focusNode(row.detail.slice(0, row.detail.lastIndexOf('.')))}>{row.detail}</button>
-            <button class="quiet ml-auto" title="Disconnect" aria-label="Disconnect {row.name}" onclick={() => model.edit({ op: 'disconnect', node: view.nodeId, port: row.id })}><Unlink class="size-3" /></button>
+            <button class="truncate rounded-md px-1 font-mono text-xs text-primary hover:bg-accent" title="Select {row.detail}" onclick={() => model.focusNode(row.detail.slice(0, row.detail.lastIndexOf('.')))}>{row.detail}</button>
+            <button class="ov-quiet ml-auto" title="Disconnect" aria-label="Disconnect {row.name}" onclick={() => model.edit({ op: 'disconnect', node: view.nodeId, port: row.id })}><Unlink class="size-3" /></button>
           </div>
         {:else if mode === 'expression'}
-          <span class="block truncate leading-6 text-muted-foreground" title="Computed from variables, inputs and outputs of nodes">computed</span>
+          <span class="block truncate leading-6 text-muted-foreground" title="Computed from variables, inputs and outputs of nodes">Computed</span>
         {:else if row.kind === 'default'}
           <button class="block w-full truncate rounded-md px-1.5 text-left font-mono text-xs leading-6 text-muted-foreground italic hover:bg-accent" disabled={!editable} title={editable ? 'The default. Click to set another value.' : 'The default'} onclick={() => from('const')} data-testid="default-{row.id}">{row.detail}</button>
         {:else}
           <div class="flex items-center"><span class="min-w-0 flex-1 truncate leading-6 text-destructive" title="Required: connect it, or choose another source">required</span>{#if names}<FileChoice {model} node={view.nodeId} {names} label={row.name} />{/if}</div>
         {/if}
+        {#if effective}<div class="truncate px-1 font-mono text-[11px] text-muted-foreground" title={effective.from} data-testid="effective-{row.id}">= {effective.text}</div>{/if}
         {#if mode !== 'const' && mode !== 'expression' && creatable}
           <Button class="mb-1" variant={inImage ? 'secondary' : 'outline'} size="xs" aria-pressed={inImage} data-testid="draw-in-image-{row.id}" title="Draw a value in the image viewer; it replaces the binding as a constant" onclick={toImage}>
             <Move />{inImage ? 'Drawing in image' : 'Draw in image'}
@@ -260,132 +285,13 @@
     {#if row.description}<p>{row.description}</p>{/if}
     {#if note}<div class="pt-1"><ParameterNotes {note} /></div>{/if}
     <p class="flex flex-wrap items-center gap-x-3">
+      <span class="font-mono" title="Identifier">{row.id}</span>
       <span class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
       {#if row.range}<span>{row.range.min ?? '−∞'} to {row.range.max ?? '∞'}</span>{/if}
       {#if fallback !== null}<span>default {formatLiteral(fallback)}</span>{/if}
-      <button class="quiet ml-auto" onclick={onpin} data-testid="pin-{row.id}" title={pinned ? 'Among the others again' : 'Keep it at the top, for every node of this kind in the workflow'}>
+      <button class="ov-quiet ml-auto" onclick={onpin} data-testid="pin-{row.id}" title={pinned ? 'Unpin' : 'Pin to the top for all nodes of this type in the workflow'}>
         {#if pinned}<PinOff class="size-3" />Unpin{:else}<Pin class="size-3" />Pin{/if}
       </button>
     </p>
   </div>
 </div>
-
-<style>
-  .property {
-    position: relative;
-    padding: 0.125rem 0.75rem;
-  }
-  /* What is in the hand can be put here. */
-  .welcome::before {
-    content: '';
-    position: absolute;
-    inset: 0 0.375rem;
-    border-radius: var(--radius-md);
-    box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--primary) 45%, transparent);
-    pointer-events: none;
-  }
-  .here::before {
-    background: color-mix(in oklab, var(--primary) 12%, transparent);
-    box-shadow: inset 0 0 0 2px var(--primary);
-  }
-  .line {
-    display: grid;
-    grid-template-columns: minmax(4.5rem, 36%) 0.5rem minmax(0, 1fr) 1.5rem;
-    grid-template-areas: 'name changed value source';
-    align-items: start;
-    column-gap: 0.25rem;
-  }
-  /* A value of several fields takes the whole width, under its name. */
-  .line.wide {
-    grid-template-columns: minmax(0, auto) 0.5rem minmax(0, 1fr) 1.5rem;
-    grid-template-areas: 'name changed . source' 'value value value value';
-  }
-  .name {
-    grid-area: name;
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    min-width: 0;
-    height: 1.5rem;
-    margin-left: -0.25rem;
-    padding: 0 0.25rem;
-    border-radius: var(--radius-md);
-    text-align: left;
-  }
-  .name:hover,
-  .name[aria-expanded='true'] {
-    background: var(--accent);
-  }
-  .value {
-    grid-area: value;
-    min-width: 0;
-  }
-  .changed {
-    grid-area: changed;
-    position: relative;
-    width: 0.5rem;
-    height: 1.5rem;
-  }
-  .changed::before {
-    content: '';
-    position: absolute;
-    inset: 0.5625rem 0.0625rem;
-    border-radius: 999px;
-    background: var(--primary);
-  }
-  .changed:hover::before {
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent);
-  }
-  .source {
-    grid-area: source;
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: var(--radius-md);
-    color: var(--muted-foreground);
-  }
-  .source.strong {
-    color: var(--primary);
-  }
-  .source:hover {
-    background: var(--accent);
-    color: var(--foreground);
-  }
-  .source:focus-within {
-    outline: 2px solid var(--ring);
-    outline-offset: -2px;
-  }
-  .source select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .source option {
-    background: var(--popover);
-    color: var(--foreground);
-  }
-  .about {
-    padding: 0.125rem 0 0.375rem 0.875rem;
-    font-size: 11px;
-    color: var(--muted-foreground);
-  }
-  .about[hidden] {
-    display: none;
-  }
-  .quiet {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.125rem 0.25rem;
-    border-radius: var(--radius-md);
-    color: var(--muted-foreground);
-  }
-  .quiet:hover {
-    background: var(--accent);
-    color: var(--foreground);
-  }
-</style>

@@ -81,7 +81,7 @@ await scenario(
     const named = await page.evaluate(`[...document.querySelectorAll('[data-testid^="profile-work-"]')].map((e) => e.dataset.testid.slice(13))`);
     const same = ov('profile', workflow).nodes.map((n) => n.path);
     check(named.length === 5 && named.every((n) => same.includes(n)), `it names the nodes \`ov profile\` names: ${named}`);
-    check((await page.evaluate(`${q('timings')}.innerText`)).includes('not an optimized build'), 'it says that times of this build say nothing about production');
+    check((await page.evaluate(`${q('timings')}.innerText`)).includes('Not an optimized build'), 'it says that times of this build say nothing about production');
     check(/images [\d.]+ MB/.test(await text('profile-memory')), `it says what the values hold: ${await text('profile-memory')}`);
     await shot('180-profile');
 

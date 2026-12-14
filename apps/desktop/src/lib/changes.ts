@@ -12,7 +12,7 @@ const PARTS: Record<ChangedPart, string> = {
   parameter: 'Value',
   expression: 'Expression',
   resource: 'File',
-  operation: 'What it runs',
+  operation: 'Subgraphs',
   node_type: 'Kind of node',
   order: 'Order',
   variable: 'Variable',

@@ -79,7 +79,7 @@
 <section class="flex h-full min-h-0 flex-col text-xs" aria-label="Versions" data-testid="versions">
   {#if bench.project.folder === null}
     <div class="ov-text flex flex-col items-start gap-2 p-4 text-muted-foreground">
-      <p>What changed in a folder since its last commit, and what was before. Open the folder first.</p>
+      <p>Open a folder under version control to see its changes and history.</p>
       <Button variant="outline" size="sm" onclick={() => bench.project.choose()}>Open folder…</Button>
     </div>
   {:else if versions.conflict}
@@ -140,7 +140,7 @@
               void versions.commitStaged();
             }}
           >
-            <input class="field" aria-label="What the commit does, in a line" placeholder="What it does, in a line" bind:value={versions.subject} oninput={() => (versions.written = true)} data-testid="commit-subject" />
+            <input class="field" aria-label="Commit message" placeholder="Commit message" bind:value={versions.subject} oninput={() => (versions.written = true)} data-testid="commit-subject" />
             <textarea class="field min-h-14 resize-y" rows={Math.min(8, Math.max(2, versions.body.split('\n').length))} aria-label="More about the commit" placeholder="Why, if it is not plain" bind:value={versions.body} oninput={() => (versions.written = true)} data-testid="commit-body"></textarea>
             {#if status.staged_elsewhere.length > 0}
               <p class="ov-text text-[11px] text-warning" data-testid="staged-elsewhere">Also staged, outside this folder, and so in the commit: {status.staged_elsewhere.join(', ')}</p>

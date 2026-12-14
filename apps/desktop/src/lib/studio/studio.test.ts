@@ -49,7 +49,7 @@ describe('the studio', () => {
     const states = Object.fromEntries(stepsOf(view).map((s) => [s.id, s.state]));
     expect(states).toMatchObject({ target: 'done', pictures: 'done' });
     expect([states.compute, states.judge]).toContain('doubt');
-    expect(stepsOf({ ...view, fit: { ...view.fit!, stale: true } }).find((s) => s.id === 'compute')?.now).toBe('out of date');
+    expect(stepsOf({ ...view, fit: { ...view.fit!, stale: true } }).find((s) => s.id === 'compute')?.now).toBe('Out of date');
 
     await calibrated();
     render(CalibrationStudio, { model });
@@ -101,8 +101,8 @@ describe('the studio', () => {
     await model.studio.enter();
     render(CalibrationStudio, { model });
     await tab('results');
-    expect(text('studio-stale')).toContain('out of date');
-    expect(text('studio-not-validated')).toContain('not validated');
+    expect(text('studio-stale')).toContain('Out of date');
+    expect(text('studio-not-validated')).toContain('Not validated');
     expect(screen.getByTestId<HTMLButtonElement>('studio-save-calibration').disabled).toBe(true);
   });
 
@@ -130,7 +130,7 @@ describe('the studio', () => {
     await fireEvent.click(screen.getByTestId('studio-describe-target'));
     const apply = screen.getByTestId<HTMLButtonElement>('studio-make-target-apply');
     expect(apply.disabled).toBe(true);
-    expect(apply.title).toMatch(/still needed: .+/);
+    expect(apply.title).toMatch(/Missing: .+/);
   });
 
   it('measures what was pointed at, with its uncertainty, what is not in it, and the verdict', async () => {

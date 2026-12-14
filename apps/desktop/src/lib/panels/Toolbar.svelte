@@ -47,7 +47,7 @@
   <Button variant="ghost" size="icon-sm" title={withKeys(model.shell, 'edit.redo', 'Redo')} aria-label="Redo" disabled={!doc?.can_redo} onclick={() => model.redo()}><Redo2 /></Button>
   <button
     class="mx-1 flex h-[30px] min-w-0 items-center gap-1.5 rounded-[10px] bg-field px-3 text-xs hover:bg-accent"
-    title={shell.lower ? 'Put problems, results and timings away' : 'Problems, results, timings, debugging, dataset and resources'}
+    title={shell.lower ? 'Hide the bottom panel' : 'Problems, results, timings, debugging, dataset and resources'}
     aria-expanded={shell.lower}
     onclick={() => (shell.lower = !shell.lower)}
     data-testid="lower-toggle"
@@ -87,10 +87,10 @@
   {/if}
   <Tasks {model} />
   {#if !shell.viewer}
-    <Button variant="ghost" size="icon-sm" title="Show the picture" aria-label="Show the picture" onclick={() => (shell.viewer = true)} data-testid="show-viewer"><ImageIcon /></Button>
+    <Button variant="ghost" size="icon-sm" title="Show image viewer" aria-label="Show image viewer" onclick={() => (shell.viewer = true)} data-testid="show-viewer"><ImageIcon /></Button>
   {/if}
   {#if !inspector}
     <RunBar {model} />
-    <Button variant="ghost" size="icon-sm" title="Show the properties" aria-label="Show the properties" onclick={() => (shell.inspector = true)} data-testid="show-inspector"><PanelRight /></Button>
+    <Button variant="ghost" size="icon-sm" title="Show properties" aria-label="Show properties" onclick={() => (shell.inspector = true)} data-testid="show-inspector"><PanelRight /></Button>
   {/if}
 </div>

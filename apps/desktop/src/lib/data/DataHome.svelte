@@ -19,9 +19,9 @@
       }}
     >
       <h2 class="font-semibold">New dataset</h2>
-      <label class="flex flex-col gap-0.5">Name <input class="ov-select" bind:value={name} data-testid="data-new-name" /></label>
-      <label class="flex flex-col gap-0.5">Licence of the images <input class="ov-select" bind:value={license} placeholder="internal, CC BY 4.0, …" /></label>
-      <Button class="self-start" size="xs" type="submit" disabled={name.trim() === ''} data-testid="data-create">Choose an empty folder…</Button>
+      <label class="flex flex-col gap-0.5">Name <input class="ov-field" bind:value={name} data-testid="data-new-name" /></label>
+      <label class="flex flex-col gap-0.5">Image license <input class="ov-field" bind:value={license} placeholder="internal, CC BY 4.0, …" /></label>
+      <Button class="self-start" size="xs" type="submit" disabled={name.trim() === ''} data-testid="data-create">Choose empty folder…</Button>
     </form>
     <div class="flex flex-col gap-2 border p-4 rounded-lg">
       <h2 class="font-semibold">Open</h2>
@@ -32,7 +32,7 @@
         </button>
       {/each}
       {#if data.recent.length > 0}
-        <h3 class="mt-2 text-muted-foreground">Used before</h3>
+        <h3 class="mt-2 text-muted-foreground">Recent</h3>
         {#each data.recent as path (path)}
           <button class="truncate text-left hover:underline" title={path} onclick={() => data.openAt(path)}>{fileName(path)} <span class="text-muted-foreground">{path}</span></button>
         {/each}

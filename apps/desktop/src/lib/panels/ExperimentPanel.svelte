@@ -28,14 +28,14 @@
   <div class="flex h-full min-h-0 flex-col text-xs" data-testid="experiment">
     <div class="flex shrink-0 items-center gap-2 px-3 pb-2">
       <span class="truncate font-semibold">{view.name}</span>
-      <span class="min-w-0 flex-1 truncate text-muted-foreground" title="Values of its runs">{given.map(([id, value]) => `${id} ${value === undefined ? '' : formatLiteral(value)}`).join(' · ')}</span>
-      <Button size="xs" variant="outline" disabled={tried.running} title="The workflow as it was and the copy, with the same values; nodes with effects do not run" onclick={() => tried.run()} data-testid="experiment-run">{tried.running ? 'Running…' : 'Run both'}</Button>
-      <Button size="xs" disabled={tried.chosen.length === 0 || !!tried.promotion?.problem} title="Into the open workflow, as one step that is not saved" onclick={() => tried.takeOver()} data-testid="experiment-take">Take over {tried.chosen.length}</Button>
-      <Button size="icon-xs" variant="ghost" title="Close the experiment; its file stays" aria-label="Close the experiment" onclick={() => tried.close()}><X /></Button>
+      <span class="min-w-0 flex-1 truncate text-muted-foreground" title="Input values">{given.map(([id, value]) => `${id} ${value === undefined ? '' : formatLiteral(value)}`).join(' · ')}</span>
+      <Button size="xs" variant="outline" disabled={tried.running} title="Runs the original and the experiment with the same inputs. Nodes with side effects are skipped." onclick={() => tried.run()} data-testid="experiment-run">{tried.running ? 'Running…' : 'Run both'}</Button>
+      <Button size="xs" disabled={tried.chosen.length === 0 || !!tried.promotion?.problem} title="Applies the changes to the open workflow as one undoable step" onclick={() => tried.takeOver()} data-testid="experiment-take">Apply to workflow {tried.chosen.length}</Button>
+      <Button size="icon-xs" variant="ghost" title="Close the experiment. Its file is kept." aria-label="Close the experiment" onclick={() => tried.close()}><X /></Button>
     </div>
     <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3 overflow-auto px-3 pb-2">
       <div>
-        <div class="pb-1 text-[11px] text-muted-foreground">Changed in it</div>
+        <div class="pb-1 text-[11px] text-muted-foreground">Changes</div>
         {#each judged as { change, ...how }, i (i)}
           <label class="flex items-start gap-2 rounded-md px-1 py-1 hover:bg-accent" data-state={how.state} data-testid="experiment-change">
             <input type="checkbox" class="mt-0.5 size-3.5 accent-primary" disabled={how.state !== 'ready'} checked={tried.chosen.includes(i)} onchange={(e) => tried.choose(i, e.currentTarget.checked)} />
@@ -45,16 +45,16 @@
               {#each sides(change) as side (side.name)}
                 <span class="ov-text block text-[11px] break-words">{#if side.name}<span class="text-muted-foreground">{side.name}</span>{' '}{/if}<span class="text-muted-foreground line-through">{side.before}</span> {side.after}</span>
               {/each}
-              {#if how.state === 'conflict'}<span class="block text-[11px] text-warning">The workflow was changed here too since then.</span>{/if}
+              {#if how.state === 'conflict'}<span class="block text-[11px] text-warning">The workflow has also changed since this experiment was created.</span>{/if}
             </span>
           </label>
-        {:else}<p class="text-muted-foreground">Nothing yet.</p>{/each}
+        {:else}<p class="text-muted-foreground">No values yet.</p>{/each}
         {#if tried.promotion?.problem}<p class="ov-text py-1 text-[11px] text-warning">{tried.promotion.problem.message}</p>{/if}
       </div>
       <div>
         {#if outputs.length > 0}
           <table class="w-full" data-testid="experiment-outputs">
-            <thead><tr class="text-left text-[11px] text-muted-foreground"><th class="pb-1 font-normal">Output</th><th class="pb-1 font-normal">As it was</th><th class="pb-1 font-normal">Changed</th></tr></thead>
+            <thead><tr class="text-left text-[11px] text-muted-foreground"><th class="pb-1 font-normal">Output</th><th class="pb-1 font-normal">Original</th><th class="pb-1 font-normal">Changed</th></tr></thead>
             <tbody>
               {#each outputs as id (id)}
                 <tr class="h-7" class:text-muted-foreground={tried.comparison !== null && !differing.has(id)} data-differs={differing.has(id)} data-testid="experiment-output-{id}">
@@ -65,9 +65,9 @@
               {/each}
             </tbody>
           </table>
-          {#if tried.comparison && !tried.comparison.same_configuration}<p class="pt-1 text-[11px] text-warning">The two ran with different values.</p>{/if}
-          <p class="ov-text pt-1 text-[11px] text-muted-foreground">One set of values proves little: a study on a dataset does.</p>
-        {:else}<p class="text-muted-foreground">Run both to see what the changes do.</p>{/if}
+          {#if tried.comparison && !tried.comparison.same_configuration}<p class="pt-1 text-[11px] text-warning">The two runs used different input values.</p>{/if}
+          <p class="ov-text pt-1 text-[11px] text-muted-foreground">A single run is not evidence. Use an evaluation study to compare them on a dataset.</p>
+        {:else}<p class="text-muted-foreground">Run both to compare their results.</p>{/if}
       </div>
     </div>
   </div>

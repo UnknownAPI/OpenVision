@@ -154,9 +154,9 @@
     {/each}
     </div>
     {#if model.runIsStale}
-      <span class="min-w-0 truncate text-[11px] text-warning">Results are from an earlier revision — run again</span>
+      <span class="min-w-0 truncate text-[11px] text-warning">Results are out of date. Run again.</span>
     {/if}
-    <Button class="ml-auto" variant="ghost" size="icon-sm" title="Put this away" aria-label="Put this away" onclick={() => (model.shell.lower = false)}><X /></Button>
+    <Button class="ml-auto" variant="ghost" size="icon-sm" title="Close panel" aria-label="Close panel" onclick={() => (model.shell.lower = false)}><X /></Button>
   </div>
 
   {#if model.bottomTab === 'experiment'}
@@ -187,7 +187,7 @@
         <span class="w-14 shrink-0 text-right text-[11px] text-muted-foreground">{problem.source}</span>
         {#if !explained}<span class="shrink-0 pr-3 font-mono text-[11px] text-muted-foreground">{d.code}</span>{/if}
       </button>
-      {#if explained}<button class="shrink-0 py-1 pr-3 pl-2 font-mono text-[11px] text-primary hover:underline" title="{explained.title}. Click to read why and what to do." onclick={() => model.bench.learn.open(explained.id)} data-testid="explain-{d.code}">{d.code}</button>{/if}
+      {#if explained}<button class="shrink-0 py-1 pr-3 pl-2 font-mono text-[11px] text-primary hover:underline" title="{explained.title}. Click for causes and solutions." onclick={() => model.bench.learn.open(explained.id)} data-testid="explain-{d.code}">{d.code}</button>{/if}
       </div>
     {:else}
       <div class="p-3 text-xs text-muted-foreground">No problems. The workflow is valid.</div>
@@ -207,7 +207,7 @@
       {#if report.status !== 'completed'}
         {@const why = problems.find((problem) => problem.source === 'run')}
         {#if why}
-          <button class="block w-full px-3 py-1.5 text-left text-xs text-destructive hover:bg-accent" title="Show it under Problems" onclick={() => (model.bottomTab = 'problems')} data-testid="run-why">
+          <button class="block w-full px-3 py-1.5 text-left text-xs text-destructive hover:bg-accent" title="Show in Problems" onclick={() => (model.bottomTab = 'problems')} data-testid="run-why">
             {why.diagnostic.message} <span class="font-mono text-[11px] opacity-70">[{why.diagnostic.code}]</span>
           </button>
         {/if}
@@ -234,7 +234,7 @@
                   {#if published.validity.state === 'valid'}
                     <span class="text-success">valid</span>
                   {:else}
-                    <span class="text-destructive" title="No trustworthy value: the inspection itself failed">
+                    <span class="text-destructive" title="No valid value: the inspection failed">
                       invalid — {published.validity.reason}
                     </span>
                   {/if}
@@ -259,8 +259,8 @@
         <button class="rounded-md bg-field px-2 py-0.5 hover:bg-accent" data-testid="trace-expand" onclick={() => (expanded = allPaths(report))}>Expand all</button>
         <button class="rounded-md bg-field px-2 py-0.5 hover:bg-accent" data-testid="trace-collapse" onclick={() => (expanded = new Set())}>Collapse</button>
         <span>
-          Time includes the subgraphs a node ran; Own is without them. The stronger a bar, the more work of its own; thin before it: it waited.
-          {#if report.trace_truncated}<span class="text-warning" data-testid="trace-truncated">The trace was cut: some subgraph runs are only counted.</span>{/if}
+          Time includes subgraphs; Own excludes them. Solid bars show a node's own work, thin bars show waiting.
+          {#if report.trace_truncated}<span class="text-warning" data-testid="trace-truncated">Trace truncated: some subgraph runs are only counted.</span>{/if}
         </span>
       </div>
       <table class="w-full table-fixed text-xs">
@@ -292,7 +292,7 @@
                 {#if row.expandable}
                   <button
                     class="mr-1 inline-block w-3 text-muted-foreground hover:text-foreground"
-                    title={row.expanded ? 'Hide what ran inside' : 'Show what ran inside'}
+                    title={row.expanded ? 'Collapse subgraph runs' : 'Expand subgraph runs'}
                     data-testid="toggle-{row.path}"
                     onclick={(event) => {
                       event.stopPropagation();
@@ -301,7 +301,7 @@
                 {:else}<span class="mr-1 inline-block w-3"></span>{/if}
                 <span class:italic={row.kind === 'run'}>{row.title}</span>
                 {#if row.omitted > 0}
-                  <span class="text-[11px] text-muted-foreground" title="Subgraph runs that completed and are not in the report">+{row.omitted} not listed</span>
+                  <span class="text-[11px] text-muted-foreground" title="Completed subgraph runs omitted from the report">+{row.omitted} not listed</span>
                 {/if}
               </td>
               <td class="truncate px-3 py-1 font-mono text-muted-foreground" title={row.detail}>{row.detail}</td>
@@ -324,7 +324,7 @@
                       `from ${formatDuration(row.startedNs)} to ${formatDuration(row.startedNs + row.inclusiveNs)}`,
                       ...(row.startedNs > row.readyNs ? [`waited ${formatDuration(row.startedNs - row.readyNs)} for a thread or for its turn`] : []),
                       ...(row.thread === null ? [] : [`thread ${row.thread}`]),
-                      near === row.path ? 'Click to see the whole run' : 'Click to look at this time only',
+                      near === row.path ? 'Click to see the whole run' : 'Click to show this period only',
                     ].join('\n')}
                     aria-label="When {row.title} ran"
                     aria-pressed={near === row.path}

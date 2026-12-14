@@ -22,7 +22,7 @@
     if (carry.refused) return carry.refused;
     if (carry.does) return carry.does;
     if (carry.over && carry.checking) return 'Looking at the file…';
-    if (!carry.over) return carry.been ? 'Let go here and nothing changes' : '';
+    if (!carry.over) return carry.been ? 'Release here to cancel' : '';
     if (carry.proposal?.kind === 'wire') return 'Into this connection';
     if (carry.proposal?.kind === 'near') return carry.proposal.links.length === 2 ? 'Connect both sides' : 'Connect';
     return '';

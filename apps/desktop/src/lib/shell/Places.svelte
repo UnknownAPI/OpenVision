@@ -19,7 +19,7 @@
   <button
     class="ov-place {look(false)}"
     use:carry.takes={workflow}
-    title="Back to the workflow"
+    title="Return to the workflow"
     data-testid="open-workflow"
     onclick={() => {
       model.studio.leave();
@@ -30,7 +30,7 @@
 <button
   class="ov-place {look(model.data.open)}"
   use:carry.takes={model.data.open ? null : datasets}
-  title="Dataset Studio: collect, annotate and divide images, and evaluate workflows and models on them"
+  title="Dataset Studio: collect and annotate images, evaluate workflows, train models"
   aria-pressed={model.data.open}
   data-testid="open-data"
   onclick={() => {
@@ -41,7 +41,7 @@
 >
 <button
   class={look(model.studio.open)}
-  title="Calibration Studio: from pictures of a target to a calibration the workflow measures with"
+  title="Calibration Studio: calibrate a camera from images of a target"
   aria-pressed={model.studio.open}
   data-testid="open-studio"
   onclick={() => {

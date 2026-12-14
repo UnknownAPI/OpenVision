@@ -48,9 +48,9 @@
       <button type="button" class="{button} w-6 text-muted-foreground hover:text-foreground" {title} aria-label={title} data-testid="arrange-{how}" onclick={() => onarrange(how)}><Icon /></button>
     {/each}
   {/if}
-  <button type="button" class="{button} w-6 text-muted-foreground hover:text-foreground" title="Show the chosen nodes" aria-label="Show the chosen nodes" data-testid="fit-selection" onclick={fit}><Scan /></button>
+  <button type="button" class="{button} w-6 text-muted-foreground hover:text-foreground" title="Zoom to selection" aria-label="Zoom to selection" data-testid="fit-selection" onclick={fit}><Scan /></button>
   {#if model.selection.length === 1}
-    <button type="button" class="{button} w-6 {model.following ? 'bg-[var(--chosen)] text-foreground' : 'text-muted-foreground hover:text-foreground'}" title="Only what this node reads and what reads it stands out (Shift+F)" aria-label="Only what belongs to it" aria-pressed={model.following} data-testid="follow" onclick={() => (model.following = !model.following)}><Waypoints /></button>
+    <button type="button" class="{button} w-6 {model.following ? 'bg-[var(--chosen)] text-foreground' : 'text-muted-foreground hover:text-foreground'}" title="Highlight upstream and downstream nodes (Shift+F)" aria-label="Highlight connected nodes" aria-pressed={model.following} data-testid="follow" onclick={() => (model.following = !model.following)}><Waypoints /></button>
     {#if model.reach}<span class="px-1 text-[11px] text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
   {/if}
   {#if !model.reach}

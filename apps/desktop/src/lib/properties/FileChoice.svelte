@@ -2,6 +2,7 @@
   // The files of the project that a property can read, and the way to any other.
   // It lies over what follows, like every list of a property. The files are
   // those of the project index; nothing is looked for here.
+  import { Popup } from '$lib/components/ui/popup';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import FolderSearch from '@lucide/svelte/icons/folder-search';
   import { tick } from 'svelte';
@@ -9,7 +10,17 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import { takes, type FilePort } from './files';
 
-  let { model, node, names, label }: { model: AppModel; node: string; names: FilePort; label: string } = $props();
+  let { model, node, names, label, onchoose }: {
+    model: AppModel;
+    /** The node that reads the file. */
+    node: string;
+    names: FilePort;
+    label: string;
+    /** Takes the file, where it is not the property of the node itself that names it. */
+    onchoose?: (file: string) => void;
+  } = $props();
+
+  const read = (file: string) => (onchoose ? onchoose(file) : void model.readFile(node, names, file));
 
   /** More are found by writing. */
   const SEEN = 30;
@@ -19,7 +30,7 @@
   let open = $state(false);
   let wanted = $state('');
   let marked = $state(0);
-  let around = $state<HTMLElement>();
+  let button = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
 
   const reads = $derived(new Set(project.filesOf(model.doc?.path ?? null, model.scope, node).map((file) => file.path)));
@@ -44,16 +55,16 @@
   }
   function end(back = false) {
     open = false;
-    if (back) around?.querySelector('button')?.focus();
+    if (back) button?.focus();
   }
   function choose(path: string) {
     end(true);
-    if (project.folder !== null) void model.readFile(node, names, join(project.folder, path));
+    if (project.folder !== null) read(join(project.folder, path));
   }
   async function other() {
     end();
     const path = await model.backend.pickResourcePath(names.suffixes);
-    if (path !== null) await model.readFile(node, names, path);
+    if (path !== null) read(path);
   }
   function key(event: KeyboardEvent) {
     const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
@@ -66,22 +77,20 @@
   }
 </script>
 
-<svelte:window onpointerdown={(event) => { if (open && !around?.contains(event.target as Node)) end(); }} />
-
-<div class="contents" bind:this={around}>
-  <button class="choose" aria-haspopup="listbox" aria-expanded={open} aria-label="Choose a file for {label}" title="Choose a file ({names.suffixes.join(', ')}), or drop one of the project here" onclick={begin} data-testid="choose-file-{names.port}"><FolderSearch size={13} /></button>
+<div class="contents">
+  <button class="choose" bind:this={button} aria-haspopup="listbox" aria-expanded={open} aria-label="Select a file for {label}" title="Select a file ({names.suffixes.join(', ')}), or drop a project file here" onclick={begin} data-testid="choose-file-{names.port}"><FolderSearch size={13} /></button>
   {#if open}
-    <div class="ov-float list" data-testid="file-choice">
+    <Popup anchor={button} align="end" role="dialog" label="Select a file for {label}" class="w-80 p-1.5" testid="file-choice" onclose={(why) => end(why === 'escape')}>
       <input
         bind:this={field}
         bind:value={wanted}
-        class="ov-select w-full"
+        class="ov-field w-full"
         role="combobox"
         aria-expanded="true"
         aria-controls="{id}-files"
         aria-activedescendant={seen[chosen] ? `${id}-${chosen}` : undefined}
         aria-label="Find a file for {label}"
-        placeholder="Find a file of the project"
+        placeholder="Search project files"
         spellcheck={false}
         oninput={() => (marked = 0)}
         onkeydown={key}
@@ -106,12 +115,12 @@
             {#if entry.problems?.length}<CircleAlert size={12} class="shrink-0 self-center text-destructive" aria-label="has problems" />{/if}
           </button>
         {:else}
-          <p class="px-1.5 py-1 text-muted-foreground">{wanted.trim() === '' ? 'The project has no such file.' : 'No such file in the project.'}</p>
+          <p class="px-1.5 py-1 text-muted-foreground">{wanted.trim() === '' ? 'The project contains no matching file.' : 'No matching file.'}</p>
         {/each}
         {#if files.length > seen.length}<p class="px-1.5 py-1 text-muted-foreground">{files.length - seen.length} more: write a part of the name.</p>{/if}
       </div>
-      <button class="mt-1 w-full rounded-md px-1.5 py-1 text-left text-primary hover:bg-accent" onclick={other} data-testid="other-file">Another file…</button>
-    </div>
+      <button class="mt-1 w-full rounded-md px-1.5 py-1 text-left text-primary hover:bg-accent" onclick={other} data-testid="other-file">Browse…</button>
+    </Popup>
   {/if}
 </div>
 
@@ -129,13 +138,5 @@
   .choose[aria-expanded='true'] {
     background: var(--accent);
     color: var(--foreground);
-  }
-  .list {
-    position: absolute;
-    z-index: 30;
-    top: calc(100% + 0.25rem);
-    left: 0.5rem;
-    right: 0.5rem;
-    padding: 0.375rem;
   }
 </style>

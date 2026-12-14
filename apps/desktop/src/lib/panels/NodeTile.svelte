@@ -69,9 +69,9 @@
   <span class="min-w-0 flex-1 truncate">{item.name}</span>
   {@render children?.()}
   {#if favourite !== null}
-    <button class="more" class:on={favourite} title={favourite ? 'No favourite any more' : 'Keep among the favourites'} aria-label="Favourite {item.name}" aria-pressed={favourite} onclick={onfavour}><Star class="size-3" fill={favourite ? 'currentColor' : 'none'} /></button>
+    <button class="more" class:on={favourite} title={favourite ? 'Remove from favourites' : 'Add to favourites'} aria-label="Favourite {item.name}" aria-pressed={favourite} onclick={onfavour}><Star class="size-3" fill={favourite ? 'currentColor' : 'none'} /></button>
   {/if}
-  <button class="more" title="Add to the graph shown, after the node that is chosen" aria-label={addLabel ?? `Add ${item.name}`} onclick={() => void carry.add(item, model)}><Plus class="size-3.5" /></button>
+  <button class="more" title="Add to the graph after the selected node" aria-label={addLabel ?? `Add ${item.name}`} onclick={() => void carry.add(item, model)}><Plus class="size-3.5" /></button>
 </div>
 
 <style>

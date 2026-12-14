@@ -4,6 +4,7 @@
   // a node allows comes from the backend (`body_choices`); this component
   // knows no kind of operation. Every change is one `set_body` command, or
   // a batch that also creates the subgraph it names.
+  import { Select } from '$lib/components/ui/select';
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
   import type { BodyRole } from '$lib/bindings/BodyRole';
@@ -81,8 +82,8 @@
     {#each view.bodies as body, index (index)}
       <div class="flex items-center gap-1.5 py-0.5" data-testid="body-{index}">
         <span class="w-20 shrink-0 truncate font-mono text-[11px]" title={body.role}>{body.role}</span>
-        <select
-          class="ov-select min-w-0 flex-1 font-mono"
+        <Select
+          class="min-w-0 flex-1 font-mono"
           aria-label="Subgraph run as {body.role}"
           data-testid="body-select-{index}"
           value={body.subgraph}
@@ -91,11 +92,11 @@
           {#each subgraphs as id (id)}<option value={id}>{id}</option>{/each}
           {#if !subgraphs.includes(body.subgraph)}<option value={body.subgraph}>{body.subgraph} (missing)</option>{/if}
           <option value={NEW}>New subgraph…</option>
-        </select>
+        </Select>
         {#if removable(body)}
           <button
             class="p-0.5 text-muted-foreground hover:text-destructive"
-            title={body.case !== undefined ? 'Remove this case' : `Run nothing as ${body.role}`}
+            title={body.case !== undefined ? 'Remove this case' : `No subgraph for ${body.role}`}
             aria-label="Remove {body.role}"
             data-testid="body-remove-{index}"
             onclick={() => model.edit({ op: 'set_body', node: view.nodeId, role: roleOf(body), subgraph: null })}

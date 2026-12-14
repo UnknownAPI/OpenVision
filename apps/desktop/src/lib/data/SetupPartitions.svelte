@@ -1,6 +1,8 @@
 <script lang="ts">
   // Which samples serve what. Samples of one part stay together, and a
   // locked partition only ever evaluates.
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
   import type { Partition } from '$lib/bindings/data/Partition';
   import type { PartitionRole } from '$lib/bindings/data/PartitionRole';
   import type { SplitMethod } from '$lib/bindings/data/SplitMethod';
@@ -63,7 +65,7 @@
   }
 
   async function remove(p: Partition): Promise<void> {
-    if (await data.app.backend.confirm(`Remove the partition “${p.name}”? Its samples stay, in no partition. Undo brings it back.`)) await data.edit({ edit: 'remove_partition', partition: p.id });
+    if (await data.app.backend.confirm(`Delete the partition “${p.name}”? Its samples stay in the dataset, unassigned. You can undo this.`, { action: 'Delete partition', danger: true })) await data.edit({ edit: 'remove_partition', partition: p.id });
   }
 
   let near = $state(true);
@@ -84,7 +86,7 @@
           <td class="px-2" title={(p.locks ?? []).map((l) => `${l.at.slice(0, 16)} ${l.by}: ${l.locked ? 'locked' : 'unlocked'}, ${l.reason}`).join('\n')}>{p.locked ? 'locked' : 'open'}{p.locks?.length && !p.locked ? ' (was locked)' : ''}</td>
           <td class="px-2">{[...new Set((p.uses ?? []).map((u) => words(u.purpose)))].join(', ') || '—'}</td>
           <td class="px-2">
-            <Button size="xs" variant="ghost" onclick={() => data.leadTo([{ is: 'partition', partition: p.id }])} data-testid="partition-samples-{p.id}">Show its samples</Button>
+            <Button size="xs" variant="ghost" onclick={() => data.leadTo([{ is: 'partition', partition: p.id }])} data-testid="partition-samples-{p.id}">Show samples</Button>
             {#if data.draft}
               <Button size="xs" variant="ghost" onclick={() => (asked = p)} data-testid="partition-lock-{p.id}">{p.locked ? 'Unlock…' : 'Lock…'}</Button>
               {#if !p.locked}<Button size="xs" variant="ghost" onclick={() => remove(p)}>Remove</Button>{/if}
@@ -103,7 +105,7 @@
       }}
     >
       <span>{asked.locked ? 'Unlocking means it is no longer unseen: this is recorded for good.' : `Samples of ${asked.name} cannot change any more and only evaluate.`}</span>
-      <input class="ov-select flex-1" bind:value={reason} placeholder="why" aria-label="Reason" data-testid="partition-reason" />
+      <input class="ov-field flex-1" bind:value={reason} placeholder="why" aria-label="Reason" data-testid="partition-reason" />
       <Button size="xs" type="submit" disabled={reason.trim() === ''} data-testid="partition-lock-do">{asked.locked ? 'Unlock' : 'Lock'}</Button>
       <Button size="xs" variant="ghost" onclick={() => (asked = null)}>Cancel</Button>
     </form>
@@ -116,34 +118,34 @@
         if (await data.edit({ edit: 'define_partition', partition: { id: identifier(name), name: name.trim(), role } })) name = '';
       }}
     >
-      <input class="ov-select w-40" bind:value={name} placeholder="new partition" aria-label="Name of the new partition" data-testid="partition-new" />
-      <select class="ov-select" bind:value={role} aria-label="What it is for">{#each ROLES as r (r)}<option value={r}>{r}</option>{/each}</select>
+      <input class="ov-field w-40" bind:value={name} placeholder="New partition" aria-label="Name of the new partition" data-testid="partition-new" />
+      <Select bind:value={role} aria-label="Purpose">{#each ROLES as r (r)}<option value={r}>{r}</option>{/each}</Select>
       <Button size="xs" type="submit" disabled={identifier(name) === ''} data-testid="partition-add">Add</Button>
     </form>
 
     <section class="flex flex-col gap-2 ov-part">
       <h2 class="font-semibold">Divide the {data.total} samples the filter finds</h2>
-      <p class="text-muted-foreground">Samples of one group, one source image or with the same image always stay together.</p>
+      <p class="text-muted-foreground">Samples of one group, derived samples and duplicate images always stay in the same partition.</p>
       <div class="flex flex-wrap items-center gap-2">
-        <select class="ov-select" bind:value={method} aria-label="How" data-testid="split-method"><option value="random">at random</option><option value="stratified">evenly by</option><option value="temporal">by time</option></select>
-        {#if method === 'stratified'}<select class="ov-select" bind:value={by} aria-label="Evenly by"><option value="class">class</option>{#each fields as f (f.id)}<option value={f.id}>{f.name}</option>{/each}</select>{/if}
-        {#if method === 'temporal'}<select class="ov-select" bind:value={time} aria-label="By the time of"><option value="added">import</option>{#each header.fields.filter((f) => f.kind === 'timestamp') as f (f.id)}<option value="field:{f.id}">{f.name}</option>{/each}</select>
-        {:else}<label>seed <input type="number" class="ov-select w-16" bind:value={seed} data-testid="split-seed" /></label>{/if}
-        {#each open as p (p.id)}<label class="flex items-center gap-1">{p.name} <input type="number" min="0" class="ov-select w-14" value={shares[p.id] ?? 0} onchange={(e) => (shares[p.id] = Math.max(0, Number(e.currentTarget.value) || 0))} data-testid="share-{p.id}" /></label>{/each}
+        <Select bind:value={method} aria-label="How" data-testid="split-method"><option value="random">Random</option><option value="stratified">Stratified by</option><option value="temporal">by time</option></Select>
+        {#if method === 'stratified'}<Select bind:value={by} aria-label="Stratified by"><option value="class">class</option>{#each fields as f (f.id)}<option value={f.id}>{f.name}</option>{/each}</Select>{/if}
+        {#if method === 'temporal'}<Select bind:value={time} aria-label="Time field"><option value="added">import</option>{#each header.fields.filter((f) => f.kind === 'timestamp') as f (f.id)}<option value="field:{f.id}">{f.name}</option>{/each}</Select>
+        {:else}<label>seed <NumberField whole class="w-16" bind:value={seed} testid="split-seed" /></label>{/if}
+        {#each open as p (p.id)}<label class="flex items-center gap-1">{p.name} <NumberField min={0} class="w-14" value={shares[p.id] ?? 0} onchange={(n) => (shares[p.id] = n)} testid="share-{p.id}" /></label>{/each}
       </div>
       {#if fields.length > 0}
-        <div class="flex flex-wrap gap-x-3">Never apart:{#each fields as f (f.id)}<label class="flex items-center gap-1"><input type="checkbox" checked={together.includes(f.id)} onchange={(e) => (together = e.currentTarget.checked ? [...together, f.id] : together.filter((x) => x !== f.id))} />{f.name}</label>{/each}</div>
+        <div class="flex flex-wrap gap-x-3">Keep together:{#each fields as f (f.id)}<label class="flex items-center gap-1"><input type="checkbox" checked={together.includes(f.id)} onchange={(e) => (together = e.currentTarget.checked ? [...together, f.id] : together.filter((x) => x !== f.id))} />{f.name}</label>{/each}</div>
       {/if}
-      <label class="flex items-center gap-1"><input type="checkbox" bind:checked={reassign} />also samples that have a partition</label>
+      <label class="flex items-center gap-1"><input type="checkbox" bind:checked={reassign} />Reassign samples that already have a partition</label>
       <div class="flex gap-2">
-        <Button size="xs" variant="outline" onclick={() => divide(false)} data-testid="split-preview">See the result</Button>
+        <Button size="xs" variant="outline" onclick={() => divide(false)} data-testid="split-preview">Preview</Button>
         <Button size="xs" disabled={!current || data.busy !== null} onclick={() => divide(true)} data-testid="split-do">Divide</Button>
       </div>
       {#if split}
         {@const r = split.report}
         {@const names = Object.keys(r.counts)}
         <div data-testid="split-report" data-done={split.done} data-current={split.done || current}>
-          {#if !split.done && !current}<p class="text-warning">The settings were changed since: see the result again.</p>{/if}
+          {#if !split.done && !current}<p class="text-warning">Settings have changed. Preview again.</p>{/if}
           <Facts title={split.done ? 'Divided' : 'It would give'} columns={['', ...names]} rows={[['samples', ...names.map((n) => r.counts[n] ?? 0)], ['wanted', ...names.map((n) => r.wanted[n] ?? '—')], ...Object.entries(r.strata).map(([s, c]) => [s, ...names.map((n) => c[n] ?? 0)])]} />
           <p>{r.units} sets that stay together, the largest of {r.largest_unit}.</p>
           {#each [...r.notes, ...Object.entries(r.left_out).map(([why, n]) => `${n} left out: ${words(why)}`)] as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}
@@ -153,14 +155,14 @@
   {/if}
 
   <section class="flex flex-col gap-2 ov-part">
-    <h2 class="font-semibold">Is something in two partitions?</h2>
-    <label class="flex items-center gap-1"><input type="checkbox" bind:checked={near} />compare how the images look, too</label>
+    <h2 class="font-semibold">Data leakage</h2>
+    <label class="flex items-center gap-1"><input type="checkbox" bind:checked={near} />Include near-duplicates</label>
     <Button class="self-start" size="xs" disabled={data.busy !== null} onclick={look} data-testid="leakage-do">Look</Button>
     {#if leakage}
-      {#if data.reports.leakage!.of !== data.overview!.revision}<p class="text-warning" data-testid="leakage-earlier">The dataset was changed since: look again.</p>{/if}
-      <Findings {data} findings={leakage.findings} empty="Nothing was found by what was looked at." />
-      <p>Looked at: {leakage.looked_at.join('; ')}.</p>
-      <p class="text-muted-foreground" data-testid="leakage-not">Not looked at: {leakage.not_looked_at.join('; ')}.</p>
+      {#if data.reports.leakage!.of !== data.overview!.revision}<p class="text-warning" data-testid="leakage-earlier">Out of date: the dataset has changed. Check again.</p>{/if}
+      <Findings {data} findings={leakage.findings} empty="No leakage found by these checks." />
+      <p>Checked: {leakage.looked_at.join('; ')}.</p>
+      <p class="text-muted-foreground" data-testid="leakage-not">Not checked: {leakage.not_looked_at.join('; ')}.</p>
     {/if}
   </section>
 </div>

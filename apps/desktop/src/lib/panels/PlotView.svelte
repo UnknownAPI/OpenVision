@@ -217,7 +217,7 @@
     {#if zoom}
       <button type="button" class="ml-auto rounded-md px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground" title="Or double-click" data-testid="plot-reset-zoom" onclick={() => (zoom = null)}>Show all</button>
     {/if}
-    <button type="button" class="{zoom ? '' : 'ml-auto'} rounded-md p-1 text-muted-foreground opacity-0 group-hover/plot:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100" aria-label="Copy the numbers" title="Copy the numbers, to paste them into a table" onclick={copy} data-testid="plot-copy">{#if copied}<Check class="size-3" />{:else}<Copy class="size-3" />{/if}</button>
+    <button type="button" class="{zoom ? '' : 'ml-auto'} rounded-md p-1 text-muted-foreground opacity-0 group-hover/plot:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100" aria-label="Copy data" title="Copy the data as a table" onclick={copy} data-testid="plot-copy">{#if copied}<Check class="size-3" />{:else}<Copy class="size-3" />{/if}</button>
   </figcaption>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->

@@ -156,7 +156,7 @@ async function main() {
   await has('studio-feature', 'feature 0');
   await click('studio-exclude-feature');
   await has('studio-view-plane-status', '62 of 63');
-  await has('studio-stale', 'out of date');
+  await has('studio-stale', 'Out of date');
   check(true, 'a corner picked in the picture and left out makes the calibration out of date');
   await click('studio-undo');
   await has('studio-view-plane-status', '63 of 63');

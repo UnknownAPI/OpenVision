@@ -4,6 +4,10 @@
   // How it is drawn, its group and its opacity are one click away.
   // Presentation only (`viewer/layers.ts`): nothing here changes the workflow
   // or is saved with it.
+  import { ColorPicker } from '$lib/components/ui/color';
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
+  import { Slider } from '$lib/components/ui/field';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -30,11 +34,10 @@
 <div class="px-2 py-1.5 text-[11px]" data-testid="overlay-layers">
   <div class="flex h-6 items-center gap-1">
     <span class="mr-auto pl-1 text-xs font-semibold">Overlays</span>
-    <input
-      type="range"
-      min="0"
-      max="1"
-      step="0.05"
+    <Slider
+      min={0}
+      max={1}
+      step={0.05}
       class="w-20"
       value={model.overlayOpacity}
       oninput={(e) => (model.overlayOpacity = number(e))}
@@ -46,7 +49,7 @@
       class:off={model.overlayLabelsHidden}
       aria-label="Labels of all overlays"
       aria-pressed={!model.overlayLabelsHidden}
-      title="The text of the shapes (labels, names of axes) on every layer, also on the overlays of the selected node"
+      title="Show shape labels and axis names on all layers"
       onclick={() => (model.overlayLabelsHidden = !model.overlayLabelsHidden)}
       data-testid="layers-hide-labels"><Type class="size-3.5" /></button
     >
@@ -55,7 +58,7 @@
       class:off={model.overlaysHidden}
       aria-label="All overlays"
       aria-pressed={!model.overlaysHidden}
-      title="Every overlay; each layer keeps its own visibility"
+      title="Show or hide all overlays. Individual visibility is preserved."
       onclick={() => (model.overlaysHidden = !model.overlaysHidden)}
       data-testid="layers-hide-all">{#if model.overlaysHidden}<EyeOff class="size-3.5" />{:else}<Eye class="size-3.5" />{/if}</button
     >
@@ -80,7 +83,7 @@
     </div>
   {/if}
   {#if model.layers.length === 0}
-    <div class="px-1 pb-1 text-muted-foreground">What the selected node found is drawn. An output stays drawn with “Overlay” in the properties.</div>
+    <div class="px-1 pb-1 text-muted-foreground">Overlays of the selected node are shown automatically. To keep an output visible, enable Overlay in its properties.</div>
   {/if}
   {#each listed as layer, index (layer.key)}
     {@const on = layer.visible && (model.overlayAlone === null || model.overlayAlone === layer.key)}
@@ -91,24 +94,18 @@
           class:off={!on}
           aria-label="Show {layer.key}"
           aria-pressed={layer.visible}
-          title={model.overlayAlone === layer.key ? 'Alone for now: Alt and a click bring the others back' : 'Drawn or not. Alt and a click: this one alone, for now'}
+          title={model.overlayAlone === layer.key ? 'Isolated. Alt-click to show the other layers again.' : 'Show or hide. Alt-click to isolate this layer.'}
           onclick={(e) => {
             if (e.altKey) model.overlayAlone = model.overlayAlone === layer.key ? null : layer.key;
             else if (model.overlayAlone !== null) model.overlayAlone = null;
             else model.setLayer(layer.key, { visible: !layer.visible });
           }}>{#if on}<Eye class="size-3.5" />{:else}<EyeOff class="size-3.5" />{/if}</button
         >
-        <input
-          type="color"
-          class="size-4 shrink-0 cursor-pointer rounded-sm border-0 bg-transparent p-0"
-          value={layer.style.color}
-          oninput={(e) => model.setLayer(layer.key, { style: { color: e.currentTarget.value } })}
-          aria-label="Colour of {layer.key}"
-        />
+        <ColorPicker class="size-4" value={layer.style.color} onlive={(color) => model.setLayer(layer.key, { style: { color } })} onchange={(color) => model.setLayer(layer.key, { style: { color } })} used={model.layers.filter((l) => l.key !== layer.key).map((l) => ({ color: l.style.color, name: l.key }))} label="Colour of {layer.key}" />
         <button
           class="flex min-w-0 flex-1 items-center gap-1 self-stretch pl-1 text-left"
           class:opacity-50={!on || model.hiddenGroups.includes(layer.group)}
-          title="{layer.key}: how it is drawn"
+          title="{layer.key}appearance"
           aria-label="More about {layer.key}"
           aria-expanded={open === layer.key}
           onclick={() => (open = open === layer.key ? null : layer.key)}
@@ -116,8 +113,8 @@
           <span class="min-w-0 truncate font-mono">{layer.key}</span>
           <ChevronRight class="size-3 shrink-0 text-muted-foreground transition-transform {open === layer.key ? 'rotate-90' : ''}" />
         </button>
-        <button class="tool quiet" disabled={index === 0} onclick={() => model.moveLayer(layer.key, 1)} aria-label="Raise {layer.key}" title="Draw above the layer over it"><ArrowUp class="size-3" /></button>
-        <button class="tool quiet" disabled={index === listed.length - 1} onclick={() => model.moveLayer(layer.key, -1)} aria-label="Lower {layer.key}" title="Draw below the layer under it"
+        <button class="tool quiet" disabled={index === 0} onclick={() => model.moveLayer(layer.key, 1)} aria-label="Raise {layer.key}" title="Bring forward"><ArrowUp class="size-3" /></button>
+        <button class="tool quiet" disabled={index === listed.length - 1} onclick={() => model.moveLayer(layer.key, -1)} aria-label="Lower {layer.key}" title="Send backward"
           ><ArrowDown class="size-3" /></button
         >
         <button
@@ -126,41 +123,27 @@
           onclick={() => model.setLayer(layer.key, { locked: !layer.locked })}
           aria-label="{layer.locked ? 'Unlock' : 'Lock'} {layer.key}"
           aria-pressed={layer.locked}
-          title={layer.locked ? 'Locked: drawn, but a click does not pick it' : 'Lock: a click will not pick it'}
+          title={layer.locked ? 'Locked: visible but not selectable' : 'Lock: prevents selection in the image'}
           >{#if layer.locked}<Lock class="size-3" />{:else}<LockOpen class="size-3" />{/if}</button
         >
-        <button class="tool quiet" onclick={() => model.removeLayer(layer.key)} aria-label="Remove layer {layer.key}" title="Stop drawing this value"><X class="size-3" /></button>
+        <button class="tool quiet" onclick={() => model.removeLayer(layer.key)} aria-label="Remove layer {layer.key}" title="Remove this layer"><X class="size-3" /></button>
       </div>
       {#if open === layer.key}
         <div class="grid grid-cols-[4rem_1fr] items-center gap-x-2 gap-y-1 pt-0.5 pr-1 pb-2 pl-8 text-muted-foreground">
           <span>Opacity</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
+          <Slider
+            min={0}
+            max={1}
+            step={0.05}
             value={layer.style.opacity}
             oninput={(e) => model.setLayer(layer.key, { style: { opacity: number(e) } })}
             aria-label="Opacity of {layer.key}"
           />
           <span>Line</span>
           <span class="flex gap-1">
-            <input
-              type="number"
-              class="h-6 w-12 rounded-md bg-field px-1.5 text-foreground"
-              min="0.5"
-              max="8"
-              step="0.5"
-              value={layer.style.width}
-              oninput={(e) => {
-                const width = number(e);
-                if (width >= 0.5 && width <= 8) model.setLayer(layer.key, { style: { width } });
-              }}
-              title="Line width in screen pixels"
-              aria-label="Line width of {layer.key}"
-            />
-            <select
-              class="ov-select h-6 flex-1"
+            <NumberField class="w-20" min={0.5} max={8} step={0.5} unit="px" value={layer.style.width} onlive={(width) => model.setLayer(layer.key, { style: { width } })} title="Line width in screen pixels" label="Line width of {layer.key}" />
+            <Select
+              class="h-6 flex-1"
               value={layer.style.line ?? 'solid'}
               onchange={(e) => model.setLayer(layer.key, { style: { line: e.currentTarget.value as LineStyle } })}
               aria-label="Line style of {layer.key}"
@@ -169,7 +152,7 @@
               <option value="solid">solid</option>
               <option value="dashed">dashed</option>
               <option value="dotted">dotted</option>
-            </select>
+            </Select>
           </span>
           <span>Shapes</span>
           <span class="flex gap-3 text-foreground">

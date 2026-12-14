@@ -14,7 +14,12 @@
   import ArrangementList from '$lib/shell/ArrangementList.svelte';
   import CommandPalette from '$lib/shell/CommandPalette.svelte';
   import KeyList from '$lib/shell/KeyList.svelte';
+  import ConfirmQuestion from '$lib/shell/ConfirmQuestion.svelte';
+  import LeaveQuestion from '$lib/shell/LeaveQuestion.svelte';
   import SaveQuestion from '$lib/shell/SaveQuestion.svelte';
+  import Tips from '$lib/shell/Tips.svelte';
+  import { quiet } from '$lib/shell/ambient';
+  import { confirming } from '$lib/shell/confirm.svelte';
   import ShapeQuestion from '$lib/shell/ShapeQuestion.svelte';
   import { asking } from '$lib/graph/forms.svelte';
   import DocumentTabs from '$lib/shell/DocumentTabs.svelte';
@@ -45,6 +50,8 @@
     document.documentElement.classList.toggle('dark', bench.theme === 'dark');
     document.documentElement.dataset.density = shell.density;
   });
+
+  $effect(() => quiet(document));
 
   function keydown(event: KeyboardEvent) {
     // Taken already where the focus is: the measurements of the viewer have an
@@ -131,7 +138,7 @@
   {:else}
     {#each bench.panes as shown, i (i)}
       <!-- What is touched is what one works on. -->
-      <div class="absolute z-0 {bench.panes.length === 2 ? `ov-half-${i}` : ''} {i !== bench.focus ? 'ov-aside' : ''}" style={place(i === 0 ? at.graph : at.beside)} onpointerdowncapture={() => (bench.focus = i as 0 | 1)} onfocusin={() => (bench.focus = i as 0 | 1)} role="group" aria-label={i === 0 ? 'Workflow' : 'Workflow beside it'} data-testid="pane-{i}">
+      <div class="absolute z-0 {bench.panes.length === 2 ? `ov-half-${i}` : ''} {i !== bench.focus ? 'ov-aside' : ''}" style={place(i === 0 ? at.graph : at.beside)} onpointerdowncapture={() => (bench.focus = i as 0 | 1)} onfocusin={() => (bench.focus = i as 0 | 1)} role="group" aria-label={i === 0 ? 'Workflow' : 'Secondary workflow'} data-testid="pane-{i}">
         {#key shown}<div class="ov-ground h-full"><GraphEditor model={shown} pane={i} {notices} /></div>{/key}
       </div>
     {/each}
@@ -182,10 +189,10 @@
 
     {#if at.shown.viewer && !at.stacked}
       {@const both = at.viewer.x + at.viewer.w - at.graph.x}
-      <Grip label="Width of the picture" axis="x" direction={-1} place="left:{at.viewer.x - GAP}px;top:{at.viewer.y}px;height:{at.viewer.h}px" value={at.viewer.w} min={VIEWER.min} max={both - GAP - 240} usual={both * VIEWER.usual} onchange={(w) => (shell.viewerShare = Math.min(0.9, Math.max(0.1, w / (both - GAP))))} />
+      <Grip label="Viewer width" axis="x" direction={-1} place="left:{at.viewer.x - GAP}px;top:{at.viewer.y}px;height:{at.viewer.h}px" value={at.viewer.w} min={VIEWER.min} max={both - GAP - 240} usual={both * VIEWER.usual} onchange={(w) => (shell.viewerShare = Math.min(0.9, Math.max(0.1, w / (both - GAP))))} />
     {:else if at.shown.viewer}
       {@const both = at.graph.h + at.viewer.h}
-      <Grip label="Height of the picture" axis="y" direction={-1} place="left:{at.viewer.x}px;top:{at.viewer.y - GAP}px;width:{at.viewer.w}px" value={at.viewer.h} min={100} max={both - 100} usual={both * VIEWER.usual} onchange={(h) => (shell.viewerShare = Math.min(0.9, Math.max(0.1, h / both)))} />
+      <Grip label="Viewer height" axis="y" direction={-1} place="left:{at.viewer.x}px;top:{at.viewer.y - GAP}px;width:{at.viewer.w}px" value={at.viewer.h} min={100} max={both - 100} usual={both * VIEWER.usual} onchange={(h) => (shell.viewerShare = Math.min(0.9, Math.max(0.1, h / both)))} />
     {/if}
     {#if at.shown.lower}
       <Grip label="Height of the panel below" axis="y" direction={-1} place="left:{at.lower.x}px;top:{at.lower.y - GAP}px;width:{at.lower.w}px" value={at.lower.h} min={LOWER.min} max={at.most.lower} usual={LOWER.usual} onchange={(h) => (shell.lowerHeight = h)} />
@@ -199,6 +206,9 @@
   {#if shell.keyList}<KeyList {bench} />{/if}
   {#if shell.arranging}<ArrangementList {shell} />{/if}
   <CarryLayer {model} />
+  {#if bench.leaving}{#key bench.leaving}<LeaveQuestion question={bench.leaving} />{/key}{/if}
   {#if bench.unsaved}{#key bench.unsaved}<SaveQuestion question={bench.unsaved} />{/key}{/if}
+  {#if confirming.now}{#key confirming.now}<ConfirmQuestion doubt={confirming.now} />{/key}{/if}
+  <Tips />
   {#if asking.now}{#key asking.now}<ShapeQuestion question={asking.now} />{/key}{/if}
 </div>

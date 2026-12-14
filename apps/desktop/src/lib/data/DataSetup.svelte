@@ -14,10 +14,10 @@
   const PARTS = [
     { id: 'import', title: 'Import' },
     { id: 'classes', title: 'Classes' },
-    { id: 'fields', title: 'About and metadata' },
+    { id: 'fields', title: 'General' },
     { id: 'partitions', title: 'Partitions' },
     { id: 'versions', title: 'Versions' },
-    { id: 'export', title: 'Export and training data' },
+    { id: 'export', title: 'Export' },
   ] as const;
   const part = $derived(data.setup);
 </script>

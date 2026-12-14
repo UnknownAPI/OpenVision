@@ -4,6 +4,7 @@
   // extensions included, and every field comes from the node's definition:
   // no method is named here. Only settings that differ from their default
   // are kept.
+  import { Select } from '$lib/components/ui/select';
   import { Button } from '$lib/components/ui/button';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Method } from '$lib/bindings/Method';
@@ -48,17 +49,17 @@
 </script>
 
 <div class="flex flex-col gap-1.5" data-testid={testid}>
-  <select
-    class="ov-select w-full"
+  <Select
+    class="w-full"
     aria-label="Method"
     data-testid="{testid}-method"
     value={choice.node}
     {disabled}
     onchange={(e) => onchange({ node: e.currentTarget.value, inputs: {}, files: {} })}
   >
-    {#if !method}<option value={choice.node}>{choice.node || 'choose…'}</option>{/if}
+    {#if !method}<option value={choice.node}>{choice.node || 'Select…'}</option>{/if}
     {#each methods as m (m.node)}<option value={m.node}>{m.name}</option>{/each}
-  </select>
+  </Select>
   {#if method}
     <p class="text-muted-foreground">{method.description}</p>
     {#each method.inputs as input (input.definition.id)}

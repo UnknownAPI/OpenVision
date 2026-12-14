@@ -2,6 +2,8 @@
   // How well something is measured: errors against references, variation
   // of the measurement apart from that of the parts, dependence on size
   // and time. Where the data do not allow an analysis, why.
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
   import type { Evaluated } from '$lib/bindings/data/Evaluated';
   import type { GaugeFactor } from '$lib/bindings/data/GaugeFactor';
   import type { GaugeLayout } from '$lib/bindings/data/GaugeLayout';
@@ -58,29 +60,29 @@
 
 <div class="flex flex-col gap-3" data-testid="measure">
   {#if table}
-    <p class="text-muted-foreground">Readings as a table with the columns part and measured and, where known, operator, trial, reference, uncertainty and time. They can come from any instrument.</p>
-    <textarea class="ov-select h-40 font-mono" bind:value={csv} placeholder={'part,operator,trial,measured\n1,A,1,10.02'} aria-label="Readings" data-testid="measure-csv"></textarea>
+    <p class="text-muted-foreground">Import a table with the columns part and measured, and optionally operator, trial, reference, uncertainty and time.</p>
+    <textarea class="ov-field h-40 font-mono" bind:value={csv} placeholder={'part,operator,trial,measured\n1,A,1,10.02'} aria-label="Readings" data-testid="measure-csv"></textarea>
   {/if}
   <div class="flex flex-wrap items-center gap-2">
-    {#if !table}<label>class <select class="ov-select" bind:value={cls} data-testid="measure-class"><option value="">…</option>{#each measured as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>{/if}
-    <label>quantity <input class="ov-select w-24" bind:value={quantity} data-testid="measure-quantity" /></label>
-    {#if table}<label>unit <input class="ov-select w-14" bind:value={unit} /></label>
+    {#if !table}<label>class <Select bind:value={cls} data-testid="measure-class"><option value="">…</option>{#each measured as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</Select></label>{/if}
+    <label>quantity <input class="ov-field w-24" bind:value={quantity} data-testid="measure-quantity" /></label>
+    {#if table}<label>unit <input class="ov-field w-14" bind:value={unit} /></label>
     {:else}
-      <label>part <select class="ov-select" bind:value={part}><option value="">the group</option>{#each header.fields as f (f.id)}<option value={f.id}>{f.name}</option>{/each}</select></label>
-      <label>{factor} <select class="ov-select" bind:value={who}><option value="">not recorded</option>{#each header.fields as f (f.id)}<option value={f.id}>{f.name}</option>{/each}</select></label>
-      <label>time <select class="ov-select" bind:value={time}><option value="">not recorded</option>{#each header.fields.filter((f) => f.kind === 'timestamp') as f (f.id)}<option value={f.id}>{f.name}</option>{/each}</select></label>
+      <label>part <Select bind:value={part}><option value="">the group</option>{#each header.fields as f (f.id)}<option value={f.id}>{f.name}</option>{/each}</Select></label>
+      <label>{factor} <Select bind:value={who}><option value="">not recorded</option>{#each header.fields as f (f.id)}<option value={f.id}>{f.name}</option>{/each}</Select></label>
+      <label>time <Select bind:value={time}><option value="">not recorded</option>{#each header.fields.filter((f) => f.kind === 'timestamp') as f (f.id)}<option value={f.id}>{f.name}</option>{/each}</Select></label>
     {/if}
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    <label class="flex items-center gap-1"><input type="checkbox" bind:checked={gauge} />variation (gauge R&amp;R)</label>
+    <label class="flex items-center gap-1"><input type="checkbox" bind:checked={gauge} />Variation (gauge R&amp;R)</label>
     {#if gauge}
-      <select class="ov-select" bind:value={factor} aria-label="Between"><option value="operator">between operators</option><option value="camera">between cameras</option><option value="station">between stations</option></select>
-      <select class="ov-select" bind:value={layout} aria-label="Layout" data-testid="measure-layout"><option value="crossed">each measured every part</option><option value="nested">each measured other parts</option><option value="single">only one</option></select>
-      <label>tolerance width <input class="ov-select w-16" bind:value={tolerance} placeholder="from data" /></label>
+      <Select bind:value={factor} aria-label="Between"><option value="operator">between operators</option><option value="camera">between cameras</option><option value="station">between stations</option></Select>
+      <Select bind:value={layout} aria-label="Layout" data-testid="measure-layout"><option value="crossed">Crossed: each measured every part</option><option value="nested">Nested: each measured different parts</option><option value="single">only one</option></Select>
+      <label>tolerance width <input class="ov-field w-16" bind:value={tolerance} placeholder="From data" /></label>
     {/if}
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={linearity} />linearity</label>
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={stability} />stability</label>
-    <label>intervals of <input type="number" min="50" max="99.9" step="any" class="ov-select w-16" bind:value={confidence} /> %</label>
+    <label>Confidence level <NumberField min={50} max={99.9} class="w-16" bind:value={confidence} /> %</label>
     <Button size="xs" disabled={table ? csv.trim() === '' : cls === ''} onclick={run} data-testid="measure-run">Analyse</Button>
   </div>
 
@@ -98,11 +100,11 @@
       {#if study}
         <Facts
           testid="gauge-components"
-          title="Where the variation is from: {study.parts} parts, {study.operators} {factor}s, {study.repeats} repeats, {words(study.design)}"
+          title="Sources of variation: {study.parts} parts, {study.operators} {factor}s, {study.repeats} repeats, {words(study.design)}"
           columns={['', `standard deviation [${report.unit}]`, '% of the variance', '% of the study', '% of the tolerance']}
           rows={study.components.map((c) => [words(c.source), `${number(c.standard_deviation)}${c.truncated ? ' (estimate was below zero)' : ''}`, metric(c.percent_contribution), metric(c.percent_study_variation), metric(c.percent_tolerance)])}
         />
-        <p>Categories that can be told apart: {study.distinct_categories ?? metric(study.category_ratio)}.</p>
+        <p>Number of distinct categories: {study.distinct_categories ?? metric(study.category_ratio)}.</p>
         <Facts title="Analysis of variance" columns={['', 'degrees of freedom', 'sum of squares', 'F', 'p']} rows={study.anova.map((r) => [words(r.source), r.degrees_of_freedom, number(r.sum_of_squares), metric(r.f), metric(r.p_value)])} />
       {:else if refused(report.gauge)}<p data-testid="gauge-refused">Variation: {refused(report.gauge)}</p>{/if}
       {#if line}
@@ -112,12 +114,12 @@
         {@const held = finished(s)}
         <p>Stability of {of}: {held ? `${number(held.trend.slope)} ${report.unit} per day (p = ${metric(held.trend.slope_p_value)}); ${held.chart.outside.length} readings outside the control limits ${number(held.chart.lower)} to ${number(held.chart.upper)}` : refused(s)}.</p>
       {/each}
-      {#if report.uncertainty}<p>Uncertainty stated {metric(report.uncertainty.stated)}, repeatability observed {metric(report.uncertainty.repeatability)} {report.unit}: two different things.</p>{/if}
+      {#if report.uncertainty}<p>Expanded uncertainty {metric(report.uncertainty.stated)}, repeatability observed {metric(report.uncertainty.repeatability)} {report.unit}: two different things.</p>{/if}
       {#if report.conformity}
         {@const c = report.conformity}
-        <p>Of the parts out of tolerance {metric(c.false_acceptance.metric)} passed; of the conforming ones {metric(c.false_rejection.metric)} failed; {metric(c.indeterminate.metric)} could not be decided.</p>
+        <p>Parts out of tolerance {metric(c.false_acceptance.metric)} passed; of the conforming ones {metric(c.false_rejection.metric)} failed; {metric(c.indeterminate.metric)} could not be decided.</p>
       {/if}
-      {#if look}<p class="text-muted-foreground">A click on a point shows the picture it was read from.</p>{/if}
+      {#if look}<p class="text-muted-foreground">Click a point to open its sample.</p>{/if}
       <div class="grid gap-4 xl:grid-cols-2">{#each measurementPlots(report) as { plot, samples } (plot.title)}
         <PlotView {plot} onpoint={look && Object.values(samples).flat().some((s) => s !== undefined) ? (p) => { const sample = samples[p.series]?.[p.index]; if (sample !== undefined) look(sample); } : undefined} />
       {/each}</div>

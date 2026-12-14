@@ -71,6 +71,14 @@ export class FakeData implements DataApi {
     }
     const answer = this.answers[op === 'create' ? 'overview' : op];
     if (answer === undefined) throw { kind: 'not-in-the-fixtures', message: op };
+    if (request.op === 'page' && (request as Ask<'page'>).group_by === 'class') {
+      // Counted from the rows there are, as the service does it.
+      const page = structuredClone(answer) as Answers['page'];
+      const counts = new Map<string, number>();
+      for (const row of page.rows) for (const id of new Set((row.annotations ?? []).map((a) => a.class))) counts.set(id, (counts.get(id) ?? 0) + 1);
+      page.groups = [...counts].map(([value, samples]) => ({ value, samples }));
+      return page as Answers[O];
+    }
     return structuredClone(answer) as Answers[O];
   }
   /** What makes something answers with what was made in the fixtures. */

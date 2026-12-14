@@ -1,6 +1,8 @@
 <script lang="ts">
   // Variations of the training pictures. Every step is a transformation an
   // extension contributes; what it may not do to these parts is said here.
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
   import type { Augmentation } from '$lib/bindings/data/Augmentation';
   import type { Step } from '$lib/bindings/data/Step';
   import { Button } from '$lib/components/ui/button';
@@ -27,15 +29,15 @@
 </script>
 
 <details data-testid="train-variations">
-  <summary class="cursor-pointer">Variations of the training pictures ({steps.length === 0 ? 'none' : `${value!.copies} of each`})</summary>
+  <summary class="flex items-center gap-2 py-1">Data augmentation<span class="ml-auto text-muted-foreground">{steps.length === 0 ? 'None' : `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}, ${value!.copies} variants per image`}</span></summary>
   <div class="mt-1 flex flex-col gap-2">
-    <p class="text-muted-foreground">They are more pictures, not more parts, and are never made of what is validated or tested with. Take only what can happen to these parts: a turned or mirrored part may be another one.</p>
+    <p class="text-muted-foreground">Applied to training images only, never to validation or test data. Use only variations that can occur in production; a mirrored part may be a different part.</p>
     {#each steps as s, i (i)}
       {@const t = known.find((k) => k.id === s.transformation)}
-      <div class="flex flex-col gap-1 border p-2 rounded-md">
+      <div class="flex flex-col gap-1 rounded-md bg-muted p-2">
         <div class="flex items-center gap-2">
           <span class="font-medium">{t?.title ?? s.transformation}</span>
-          <label>in <input type="number" min="0.01" max="1" step="any" class="ov-select w-16" value={s.probability ?? 1} onchange={(e) => set(i, { ...s, probability: Number(e.currentTarget.value) })} /> of the cases</label>
+          <label class="flex items-center gap-1.5 text-muted-foreground">Probability <NumberField min={0.01} max={1} step={0.05} class="w-20" label="Probability of {t?.title ?? s.transformation}" value={s.probability ?? 1} onchange={(n) => set(i, { ...s, probability: n })} /></label>
           <Button class="ml-auto" size="xs" variant="ghost" onclick={() => change(steps.filter((_, j) => j !== i))}>Remove</Button>
         </div>
         {#if t}
@@ -43,22 +45,22 @@
             <Parameters fields={t.parameters} values={s.parameters} onchange={(id, v) => set(i, { ...s, parameters: withValue(s.parameters, id, v) })} />
             {#each t.parameters.filter((p) => p.kind === 'number') as p (p.id)}
               {@const now = s.ranges?.[p.id]}
-              <label class="flex items-center gap-2"><span class="w-32 shrink-0 truncate">{p.name}, at random</span><input class="ov-select flex-1" value={now ? `${now[0]} to ${now[1]}` : ''} placeholder="from to" onchange={(e) => range(i, p.id, e.currentTarget.value)} data-testid="variation-{i}-{p.id}" /></label>
+              <label class="ov-row" title="A random value from this range is used for every image"><span class="truncate">{p.name}, random range</span><input class="ov-field" value={now ? `${now[0]} to ${now[1]}` : ''} placeholder="e.g. -5 to 5" onchange={(e) => range(i, p.id, e.currentTarget.value)} data-testid="variation-{i}-{p.id}" /></label>
             {/each}
           </div>
         {/if}
       </div>
     {/each}
     <div class="flex flex-wrap items-center gap-3">
-      <select class="ov-select" value="" aria-label="Add a step" data-testid="train-variation-add" onchange={(e) => {
+      <Select value="" aria-label="Add augmentation" data-testid="train-variation-add" onchange={(e) => {
           if (e.currentTarget.value) change([...steps, { transformation: e.currentTarget.value, parameters: {} }]);
           e.currentTarget.value = '';
         }}>
-        <option value="">add a step…</option>{#each known as k (k.id)}<option value={k.id} title={k.description}>{k.title}</option>{/each}
-      </select>
+        <option value="">Add augmentation</option>{#each known as k (k.id)}<option value={k.id} title={k.description}>{k.title}</option>{/each}
+      </Select>
       {#if value}
-        <label>Variations of every picture <input type="number" min="1" max="50" class="ov-select w-16" value={value.copies} onchange={(e) => onchange({ ...value, copies: Math.max(1, Math.round(Number(e.currentTarget.value))) })} data-testid="train-copies" /></label>
-        <label>Seed <input type="number" class="ov-select w-16" value={value.recipe.seed} onchange={(e) => onchange({ ...value, recipe: { ...value.recipe, seed: Number(e.currentTarget.value) } })} /></label>
+        <label>Variants per image <NumberField min={1} max={50} whole class="w-16" value={value.copies} onchange={(n) => onchange({ ...value, copies: n })} testid="train-copies" /></label>
+        <label>Seed <NumberField whole class="w-16" value={value.recipe.seed} onchange={(n) => onchange({ ...value, recipe: { ...value.recipe, seed: n } })} /></label>
       {/if}
     </div>
   </div>

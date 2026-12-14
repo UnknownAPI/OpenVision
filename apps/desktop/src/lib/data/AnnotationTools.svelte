@@ -4,6 +4,9 @@
   the class (`AnnotateModel.typesOf`): nothing here knows a type.
 -->
 <script lang="ts">
+  import { Popup } from '$lib/components/ui/popup';
+  import { NumberField } from '$lib/components/ui/number';
+  import { Slider } from '$lib/components/ui/field';
   import Brush from '@lucide/svelte/icons/brush';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import Eraser from '@lucide/svelte/icons/eraser';
@@ -48,6 +51,8 @@
     if (drawing !== null) last = drawing;
   });
   const main = $derived(types.find((t) => t.id === last) ?? types[0] ?? null);
+  let shapes = $state<HTMLElement>();
+  let looks = $state<HTMLElement>();
   let open = $state<'shapes' | 'view' | null>(null);
   const brush = $derived(annotate.tool === 'brush' || annotate.tool === 'eraser');
 
@@ -59,18 +64,6 @@
   const place = (radius: number) => Math.log(radius);
   const radiusAt = (value: number) => Number(Math.exp(value).toPrecision(2));
 </script>
-
-<svelte:window
-  onpointerdown={(e) => {
-    if (open && !(e.target as Element | null)?.closest?.('[data-opens]')) open = null;
-  }}
-  onkeydowncapture={(e) => {
-    if (e.key === 'Escape' && open) {
-      open = null;
-      e.stopPropagation();
-    }
-  }}
-/>
 
 {#snippet one(tool: AnnotateTool, Icon: typeof Brush, label: string, title: string, off = false)}
   <button
@@ -90,53 +83,41 @@
   {#if annotate.suggestion}
     <div class="group found" data-testid="assist-found">
       <span class="px-1.5">
-        {annotate.suggestion.found.annotations.length === 0 ? 'Nothing found' : `${annotate.suggestion.found.annotations.length} proposed`}
+        {annotate.suggestion.found.annotations.length === 0 ? 'No area found' : `${annotate.suggestion.found.annotations.length} proposed`}
         <span class="text-muted-foreground">{number(annotate.suggestion.found.duration_ms, 3)} ms</span>
       </span>
-      <button class="tool word strong" disabled={annotate.suggestion.found.annotations.length === 0} title="Keeps it as a proposal, to be confirmed like any other (Enter)" onclick={() => annotate.accept()} data-testid="assist-accept">Keep</button>
+      <button class="tool word strong" disabled={annotate.suggestion.found.annotations.length === 0} title="Keeps it as a proposal to review (Enter)" onclick={() => annotate.accept()} data-testid="assist-accept">Keep</button>
       {#if annotate.refines}
-        <button class="tool word" title="Asks again with the same points, starting from the area found" onclick={() => annotate.assist(true)} data-testid="assist-refine">Refine</button>
+        <button class="tool word" title="Runs again with the same points, starting from this area" onclick={() => annotate.assist(true)} data-testid="assist-refine">Refine</button>
       {/if}
-      <button class="tool word" title="Escape" onclick={() => annotate.forgetPrompts()}>Give up</button>
-      {#if annotate.assisting}<span class="px-1.5 text-muted-foreground" role="status" data-testid="assist-busy">finding…</span>{/if}
+      <button class="tool word" title="Escape" onclick={() => annotate.forgetPrompts()}>Discard</button>
+      {#if annotate.assisting}<span class="px-1.5 text-muted-foreground" role="status" data-testid="assist-busy">Segmenting…</span>{/if}
     </div>
   {:else if annotate.assisting}
-    <div class="group found"><span class="px-1.5 py-1 text-muted-foreground" role="status" data-testid="assist-busy">finding…</span></div>
+    <div class="group found"><span class="px-1.5 py-1 text-muted-foreground" role="status" data-testid="assist-busy">Segmenting…</span></div>
   {:else if brush}
     <div class="group">
       <span class="pl-1.5 text-muted-foreground">Size</span>
-      <input
-        type="range"
+      <Slider
         class="mx-1 w-24"
         min={place(0.5)}
         max={place(500)}
-        step="0.01"
+        step={0.01}
         value={place(annotate.radius)}
-        aria-label="Size of the brush"
+        aria-label="Brush size"
         onpointerdown={() => (sizing = true)}
         onkeydown={() => (sizing = true)}
         onpointerup={() => (sizing = false)}
         onblur={() => (sizing = false)}
         oninput={(e) => (annotate.radius = radiusAt(e.currentTarget.valueAsNumber))}
       />
-      <input
-        type="number"
-        class="h-6 w-14 rounded-md bg-field px-1.5"
-        min="0.5"
-        max="500"
-        step="0.5"
-        bind:value={annotate.radius}
-        aria-label="Radius of the brush"
-        title="Radius in pixels of the image ([ and ], or Ctrl and the wheel)"
-        data-testid="brush-radius"
-      />
-      <span class="pr-1 text-muted-foreground">px</span>
-      <label class="flex items-center gap-1 px-1.5" title="Pixels painted are taken from the other areas"><input type="checkbox" bind:checked={annotate.exclusive} />no overlap</label>
+      <NumberField class="w-20" min={0.5} max={500} step={0.5} unit="px" bind:value={annotate.radius} label="Brush radius" title="Radius in pixels of the image ([ and ], or Ctrl and the wheel)" testid="brush-radius" />
+      <label class="flex items-center gap-1 px-1.5" title="Painted pixels are removed from other areas"><input type="checkbox" bind:checked={annotate.exclusive} />Prevent overlap</label>
     </div>
   {/if}
 
   <div class="group relative" role="toolbar" aria-label="Annotation tools">
-    {@render one('select', MousePointer, 'Select', 'Select, move and change (V). Space or the middle button moves the picture with any tool')}
+    {@render one('select', MousePointer, 'Select', 'Select and edit (V). Hold Space or the middle mouse button to pan with any tool')}
     {#if main}
       <button
         class="tool word"
@@ -150,31 +131,31 @@
       {#if types.length > 1}
         <button
           class="tool thin"
-          data-opens
+          bind:this={shapes}
           disabled={annotate.locked}
           aria-label="Other shapes"
           aria-haspopup="menu"
           aria-expanded={open === 'shapes'}
-          title="Other shapes (R again goes through them)"
+          title="Other shapes (press R again to cycle)"
           onclick={() => (open = open === 'shapes' ? null : 'shapes')}
           data-testid="tool-shapes"><ChevronUp class="size-3" /></button
         >
       {/if}
       {#if open === 'shapes'}
-        <div class="ov-float menu" role="menu" data-opens>
+        <Popup anchor={shapes} side="above" align="end" role="menu" label="Other shapes" class="menu" onclose={() => (open = null)}>
           {#each types.filter((t) => t.id !== main.id) as t (t.id)}
             <button role="menuitem" onclick={() => use({ draw: t.id })} data-testid="tool-{t.id}">
               {t.name}<span class="text-muted-foreground">{t.gesture.kind === 'click' ? 'a click' : t.gesture.kind === 'drag' ? 'a drag' : 'clicks'}</span>
             </button>
           {/each}
-        </div>
+        </Popup>
       {/if}
     {/if}
     {#if paints}
       <i></i>
       {@render one('brush', Brush, 'Brush', 'Paint (B)')}
-      {@render one('eraser', Eraser, 'Eraser', 'Erase from the selected area (E)')}
-      {@render one('fill', PaintBucket, 'Fill', annotate.only ? 'Fill a hole or a gap of the selected area (G)' : 'Fill: select one area first', !annotate.only)}
+      {@render one('eraser', Eraser, 'Eraser', 'Erase from Selected area (E)')}
+      {@render one('fill', PaintBucket, 'Fill', annotate.only ? 'Fill holes and gaps of Selected area (G)' : 'Fill: select an area first', !annotate.only)}
     {/if}
     {#if reads.has('positive_points') || reads.has('box')}
       <i></i>
@@ -184,28 +165,28 @@
   </div>
 </div>
 
-<div class="group relative" role="toolbar" aria-label="How it is seen">
+<div class="group relative" role="toolbar" aria-label="Display">
   <button
     class="tool"
-    data-opens
-    aria-label="What is shown"
+    bind:this={looks}
+    aria-label="Display options"
     aria-expanded={open === 'view'}
-    title="Names, areas, snapping"
+    title="Labels, opacity, snapping"
     onclick={() => (open = open === 'view' ? null : 'view')}
     data-testid="annotate-look"><Eye class="size-3.5" /></button
   >
   {#if open === 'view'}
-    <div class="ov-float menu right" data-opens>
-      <label><input type="checkbox" bind:checked={annotate.labels} />Names of the classes</label>
-      <label title="To pixel corners and points of other annotations"><input type="checkbox" bind:checked={snap} />Snap to pixels and points</label>
-      <label>Areas<input type="range" min="0" max="1" step="0.05" class="ml-auto w-24" bind:value={annotate.opacity} aria-label="Opacity of the areas" /></label>
-    </div>
+    <Popup anchor={looks} side="above" align="end" role="dialog" label="Display" class="menu" onclose={() => (open = null)}>
+      <label><input type="checkbox" bind:checked={annotate.labels} />Class names</label>
+      <label title="Snaps to pixel corners and to vertices of other annotations"><input type="checkbox" bind:checked={snap} />Snap to pixels and vertices</label>
+      <label>Areas<Slider min={0} max={1} step={0.05} class="ml-auto w-24" bind:value={annotate.opacity} aria-label="Area opacity" /></label>
+    </Popup>
   {/if}
   <i></i>
   <button class="tool" aria-label="Zoom out" title="Zoom out (−)" onclick={() => onzoom(-1)}><Minus class="size-3.5" /></button>
-  <button class="tool percent" title="One pixel of the image on one of the screen (Shift 1)" onclick={onactual}>{percent}%</button>
+  <button class="tool percent" title="Actual size: one image pixel per screen pixel (Shift 1)" onclick={onactual}>{percent}%</button>
   <button class="tool" aria-label="Zoom in" title="Zoom in (+)" onclick={() => onzoom(1)}><Plus class="size-3.5" /></button>
-  <button class="tool" aria-label="Fit" title="The whole picture (0)" onclick={onfit}><Maximize class="size-3.5" /></button>
+  <button class="tool" aria-label="Fit" title="Fit image (0)" onclick={onfit}><Maximize class="size-3.5" /></button>
 </div>
 
 <style>
@@ -260,7 +241,7 @@
     color: var(--foreground);
   }
   .tool:focus-visible,
-  .menu button:focus-visible {
+  :global(.menu) button:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -1px;
   }
@@ -276,23 +257,14 @@
     min-width: 42px;
     font-variant-numeric: tabular-nums;
   }
-  .menu {
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 28px;
-    z-index: 1;
+  :global(.menu) {
     display: flex;
-    min-width: 11rem;
+    min-width: 13rem;
     flex-direction: column;
     padding: 4px;
   }
-  .menu.right {
-    right: 0;
-    left: auto;
-    min-width: 14rem;
-  }
-  .menu button,
-  .menu label {
+  :global(.menu) button,
+  :global(.menu) label {
     display: flex;
     height: 28px;
     align-items: center;
@@ -300,10 +272,10 @@
     border-radius: 6px;
     padding: 0 8px;
   }
-  .menu button {
+  :global(.menu) button {
     justify-content: space-between;
   }
-  .menu button:hover {
+  :global(.menu) button:hover {
     background: var(--accent);
   }
 </style>

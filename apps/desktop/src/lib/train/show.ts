@@ -55,8 +55,8 @@ export function sideBySide(all: ComparedExperiment[]): Plot[] {
 /** The results that show what a model has still to learn. */
 export const WRONG: [ResultFilter['is'], string][] = [
   ['missed', 'missed something'],
-  ['false_finding', 'found what is not there'],
-  ['wrong_label', 'said the wrong class'],
+  ['false_finding', 'false detection'],
+  ['wrong_label', 'wrong class'],
   ['false_acceptance', 'accepted a bad part'],
   ['false_rejection', 'rejected a good part'],
   ['wrong_text', 'read something else'],

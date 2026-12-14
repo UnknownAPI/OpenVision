@@ -2,6 +2,7 @@
   // From a target to a calibration, step by step: each says what there is now
   // and opens for what can be set. The next one is open by itself; nothing is
   // hidden that speaks against the result.
+  import { NumberField } from '$lib/components/ui/number';
   import Check from '@lucide/svelte/icons/check';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { Button } from '$lib/components/ui/button';
@@ -54,7 +55,7 @@
   {@const step = steps.find((x) => x.id === id)!}
   <summary class="flex items-center gap-2" onclick={(e) => { e.preventDefault(); folds[id] = !opened(id); }} data-testid="studio-step-{id}" data-state={step.state}>
     <span class="flex size-4.5 shrink-0 items-center justify-center rounded-full text-[11px] {step.state === 'done' ? 'bg-success/15 text-success' : step.state === 'doubt' ? 'bg-warning/15 text-warning' : 'bg-field text-muted-foreground'}">
-      {#if step.state === 'done'}<Check class="size-3" aria-label="done" />{:else if step.state === 'doubt'}<TriangleAlert class="size-3" aria-label="look at this" />{:else}{steps.indexOf(step) + 1}{/if}
+      {#if step.state === 'done'}<Check class="size-3" aria-label="done" />{:else if step.state === 'doubt'}<TriangleAlert class="size-3" aria-label="Review" />{:else}{steps.indexOf(step) + 1}{/if}
     </span>
     <span class="shrink-0 font-semibold">{step.title}</span>
     <span class="ml-auto min-w-0 truncate {step.state === 'doubt' ? 'text-warning' : 'text-muted-foreground'}" title={step.now}>{step.now}</span>
@@ -64,19 +65,19 @@
 {#if view}
   <div class="flex flex-col gap-2 px-2 pb-3">
     <div class="flex min-h-12 flex-col items-start gap-1.5 px-1 py-1" data-testid="studio-next" data-next={next ?? 'results'}>
-      {#if next === 'target'}<p>Begin with the target: a file of it, or its kind and the sizes you measured.</p>
+      {#if next === 'target'}<p>Define the calibration target: load a target file or enter its type and measured dimensions.</p>
       {:else if next === 'pictures'}
-        <p>Now pictures of the target{view.views.length > 0 ? ' in which it is found' : ''}: where the parts will be, and spread over what is seen.</p>
-        <Button size="xs" disabled={studio.busy !== null} onclick={() => studio.addViews(false)}>Add pictures…</Button>
+        <p>Add images of the target{view.views.length > 0 ? ' in which it is found' : ''}: where the parts will be, and spread over what is seen.</p>
+        <Button size="xs" disabled={studio.busy !== null} onclick={() => studio.addViews(false)}>Add images…</Button>
       {:else if next === 'apart'}
-        <p>Keep some pictures apart: only what the fit has not seen can judge it.</p>
-        <span class="flex gap-1"><Button size="xs" disabled={studio.busy !== null} onclick={() => studio.addViews(true)}>Add pictures to judge with…</Button><Button size="xs" variant="ghost" disabled={studio.busy !== null} onclick={estimate}>Calibrate without</Button></span>
+        <p>Reserve images for validation. They are not used for the fit.</p>
+        <span class="flex gap-1"><Button size="xs" disabled={studio.busy !== null} onclick={() => studio.addViews(true)}>Add validation images…</Button><Button size="xs" variant="ghost" disabled={studio.busy !== null} onclick={estimate}>Calibrate without validation</Button></span>
       {:else if next === 'compute'}
-        <p>{view.fit ? 'Something changed since it was computed.' : 'Everything is there.'}</p>
+        <p>{view.fit ? 'Inputs have changed since the calibration.' : 'Ready to calibrate.'}</p>
         <Button size="xs" disabled={studio.busy !== null} onclick={estimate}>{view.fit ? 'Calibrate again' : 'Calibrate'}</Button>
       {:else}
-        <p>There is a calibration. Look at how good it is before you save and use it.</p>
-        <Button size="xs" variant="outline" onclick={results}>Look at the results</Button>
+        <p>Calibration complete. Review its quality before saving and using it.</p>
+        <Button size="xs" variant="outline" onclick={results}>Show results</Button>
       {/if}
     </div>
     <details class="ov-part" open={opened('target')}>
@@ -92,22 +93,22 @@
         {/if}
         <div class="flex flex-wrap gap-1">
           <Button variant="outline" size="xs" onclick={() => studio.loadTarget()} data-testid="studio-load-target">Load a target…</Button>
-          <Button variant="outline" size="xs" aria-expanded={describing} onclick={() => (describing = !describing)} data-testid="studio-describe-target">{view.target ? 'Describe another' : 'Describe it'}</Button>
+          <Button variant="outline" size="xs" aria-expanded={describing} onclick={() => (describing = !describing)} data-testid="studio-describe-target">{view.target ? 'Define another' : 'Define target'}</Button>
           <Button variant="outline" size="xs" disabled={!view.target} onclick={() => studio.saveTarget()} data-testid="studio-save-target">Save the target…</Button>
         </div>
         {#if describing}
           <MethodForm methods={targets} choice={making} {types} {pickFile} testid="studio-make-target" onchange={(c) => (draft = c)} />
-          <p class="text-muted-foreground">Enter the sizes you measured on the printed or bought target: every physical result rests on them.</p>
-          <Button class="self-start" size="xs" disabled={missing.length > 0} title={missing.length > 0 ? `still needed: ${missing.join(', ')}` : ''} onclick={make} data-testid="studio-make-target-apply">Use this target</Button>
+          <p class="text-muted-foreground">Enter the dimensions measured on the physical target. All physical results depend on them.</p>
+          <Button class="self-start" size="xs" disabled={missing.length > 0} title={missing.length > 0 ? `Missing: ${missing.join(', ')}` : ''} onclick={make} data-testid="studio-make-target-apply">Use this target</Button>
         {/if}
       </div>
     </details>
     <details class="ov-part" open={opened('pictures')}>
       {@render head('pictures')}
-      <p class="mt-2 text-muted-foreground">How the target is looked for in them.</p>
+      <p class="mt-2 text-muted-foreground">Detection settings</p>
       <div class="mt-1">
         <MethodForm methods={studio.methodsOf('detector')} choice={view.detector} {types} {pickFile} testid="studio-detector" onchange={(method) => studio.edit({ type: 'set_detector', method })} />
-        <Button class="mt-2" variant="outline" size="xs" disabled={view.views.length === 0 || studio.busy !== null} onclick={() => studio.run('Looking for the target', { type: 'detect', views: [] })} data-testid="studio-detect-all">Look again in every picture</Button>
+        <Button class="mt-2" variant="outline" size="xs" disabled={view.views.length === 0 || studio.busy !== null} onclick={() => studio.run('Detecting the target', { type: 'detect', views: [] })} data-testid="studio-detect-all">Detect in all images</Button>
       </div>
     </details>
     <details class="ov-part" open={opened('compute')}>
@@ -119,24 +120,24 @@
     <details class="ov-part" open={opened('judge')}>
       {@render head('judge')}
       <div class="mt-2">
-        <p class="mb-1 text-muted-foreground">Judges the calibration with the pictures kept apart.</p>
+        <p class="mb-1 text-muted-foreground">Evaluates the calibration on the validation images.</p>
         <MethodForm methods={studio.methodsOf('validator')} choice={view.validator} {types} {pickFile} testid="studio-validator" onchange={(method) => studio.edit({ type: 'set_validator', method })} />
       </div>
     </details>
     <details class="ov-part">
-      <summary class="flex items-center gap-2"><span class="font-semibold">Camera and lens as they were set</span><span class="ml-auto truncate text-muted-foreground">{[view.setup.camera, view.setup.lens].filter(Boolean).join(', ') || 'not written down'}</span></summary>
+      <summary class="flex items-center gap-2"><span class="font-semibold">Camera and lens settings</span><span class="ml-auto truncate text-muted-foreground">{[view.setup.camera, view.setup.lens].filter(Boolean).join(', ') || 'not written down'}</span></summary>
       <div class="grid grid-cols-[7rem_1fr] items-center gap-1 pt-2" data-testid="studio-setup">
         {#each setup as field (field.id)}
-          <label class="contents"><span class="text-muted-foreground">{field.title}</span><input class="ov-select w-full" value={view.setup[field.id]} onchange={(e) => setSetup({ [field.id]: e.currentTarget.value })} /></label>
+          <label class="contents"><span class="text-muted-foreground">{field.title}</span><input class="ov-field w-full" value={view.setup[field.id]} onchange={(e) => setSetup({ [field.id]: e.currentTarget.value })} /></label>
         {/each}
-        <label class="contents"><span class="text-muted-foreground" title="0: unknown">Binning</span><input class="ov-select w-full" type="number" min="0" value={view.setup.binning} onchange={(e) => setSetup({ binning: Number(e.currentTarget.value) })} /></label>
+        <label class="contents"><span class="text-muted-foreground" title="Unknown">Binning</span><NumberField class="w-full" min={0} whole value={view.setup.binning} onchange={(n) => setSetup({ binning: n })} /></label>
         <label class="contents"
-          ><span class="text-muted-foreground">Working distance, mm</span><input
-            class="ov-select w-full"
-            type="number"
-            min="0"
-            value={view.setup.working_distance ?? ''}
-            onchange={(e) => setSetup({ working_distance: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })}
+          ><span class="text-muted-foreground">Working distance, mm</span><NumberField
+            class="w-full"
+            min={0}
+            value={view.setup.working_distance}
+            optional
+            onchange={(n) => setSetup({ working_distance: n })}
           /></label
         >
       </div>

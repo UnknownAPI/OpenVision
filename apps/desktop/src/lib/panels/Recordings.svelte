@@ -68,7 +68,7 @@
 
 <div class="mt-3 flex flex-col gap-2" data-testid="recordings">
   <div class="flex items-center gap-2">
-    <Button size="xs" variant="outline" disabled={busy || !model.doc?.valid} title="Runs the workflow once and keeps what happened in a new folder" onclick={record} data-testid="record-run">Record a run…</Button>
+    <Button size="xs" variant="outline" disabled={busy || !model.doc?.valid} title="Runs the workflow once and records the execution in a new folder" onclick={record} data-testid="record-run">Record a run…</Button>
     <Button size="xs" variant="ghost" onclick={choose} data-testid="open-recording">Open a recording…</Button>
   </div>
   {#if kept}
@@ -76,7 +76,7 @@
       {kept.workflow} · {new Date(kept.created * 1000).toLocaleString()} ·
       <span class:text-destructive={kept.status !== 'completed'}>{kept.status}</span> in {formatDuration(kept.duration_ns)} · {kept.events} events
     </p>
-    <label class="flex items-center gap-1"><input type="checkbox" class="accent-primary" bind:checked={failed} onchange={() => void model.attempt(() => events())} />only what failed</label>
+    <label class="flex items-center gap-1"><input type="checkbox" class="accent-primary" bind:checked={failed} onchange={() => void model.attempt(() => events())} />Only failures</label>
     <div class="max-h-40 overflow-auto border rounded-md">
       {#each page?.events ?? [] as e (e.id)}
         <button class="flex w-full gap-2 border-b px-1 text-left hover:bg-accent" onclick={() => moment(e.path)} data-testid="event-{e.path}">
@@ -85,13 +85,13 @@
           <span class="w-16 text-right text-muted-foreground">{formatDuration(e.inclusive_ns)}</span>
         </button>
       {:else}
-        <p class="p-1 text-muted-foreground">{failed ? 'Nothing failed.' : 'No events.'}</p>
+        <p class="p-1 text-muted-foreground">{failed ? 'No failures.' : 'No events.'}</p>
       {/each}
       {#if page?.next !== undefined}<Button size="xs" variant="ghost" onclick={() => model.attempt(() => events(page?.next))}>More ({page.total - page.events.length})</Button>{/if}
     </div>
     {#if at}
       <table class="text-left" data-testid="moment">
-        <caption class="text-left text-[11px] font-semibold text-muted-foreground">What there was when it started, and what it made</caption>
+        <caption class="text-left text-[11px] font-semibold text-muted-foreground">Inputs and outputs</caption>
         <tbody>
           {#each Object.entries(at.values) as [node, ports] (node)}
             {#each Object.entries(ports ?? {}) as [port, value] (port)}
@@ -100,7 +100,7 @@
           {/each}
         </tbody>
       </table>
-      {#if at.not_recorded.length > 0}<p class="text-muted-foreground">Not kept: the values of {at.not_recorded.join(', ')}.</p>{/if}
+      {#if at.not_recorded.length > 0}<p class="text-muted-foreground">Values not recorded: {at.not_recorded.join(', ')}.</p>{/if}
     {/if}
   {/if}
 </div>

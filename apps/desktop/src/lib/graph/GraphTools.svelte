@@ -48,7 +48,7 @@
     <input
       class="h-full w-16 bg-transparent outline-none focus:w-28 [&:not(:placeholder-shown)]:w-28"
       placeholder="Find"
-      title="Find a node by its name (Enter: the next one)"
+      title="Find a node by name (Enter for the next match)"
       aria-label="Find node"
       data-testid="find-node"
       spellcheck="false"
@@ -62,5 +62,5 @@
     />
     {#if query.trim()}<span class="text-muted-foreground" data-testid="find-count">{found.length}</span>{/if}
   </label>
-  <button type="button" class="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" title="Write a note on the graph (layout only)" aria-label="Write a note" data-testid="add-comment" onclick={addComment}><StickyNote class="size-3.5" /></button>
+  <button type="button" class="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" title="Add a comment (layout only)" aria-label="Add comment" data-testid="add-comment" onclick={addComment}><StickyNote class="size-3.5" /></button>
 </form>

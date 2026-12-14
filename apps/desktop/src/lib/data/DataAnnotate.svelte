@@ -1,6 +1,7 @@
 <script lang="ts">
   // The annotation editor: classes and tools, the picture, and what is
   // known of the annotations selected.
+  import { Select } from '$lib/components/ui/select';
   import { devicePixelRatio } from 'svelte/reactivity/window';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -77,11 +78,11 @@
     annotate.tool = fits(tool) ? tool : types[0] ? { draw: types[0].id } : paints ? 'brush' : 'select';
   }
   const HINT = {
-    select: 'Click selects, Shift adds, dragging moves. Arrows move by a pixel, Delete removes the corner chosen, or all of it.',
+    select: 'Click to select, Shift-click to add, drag to move. Arrow keys move by one pixel. Delete removes the selected vertex or annotation.',
     brush: 'Paint. Ctrl and the wheel or [ ] change the size.',
-    eraser: 'Erase from the selected area. Ctrl and the wheel or [ ] change the size.',
-    fill: 'Click a hole or a gap of the selected area to fill it.',
-    assist: 'Click on the object; Alt or the right button marks what is not it. Enter accepts, Escape gives up.',
+    eraser: 'Erase from Selected area. Ctrl and the wheel or [ ] change the size.',
+    fill: 'Click a hole or a gap of Selected area to fill it.',
+    assist: 'Click the object to include it; Alt-click or right-click to exclude background. Enter accepts, Escape cancels.',
     'assist-box': 'Drag a box around the object.',
   };
   const hint = $derived.by(() => {
@@ -89,7 +90,7 @@
     if (typeof tool !== 'object') return HINT[tool];
     const gesture = drawable.find((t) => t.id === tool.draw)?.gesture;
     if (gesture?.kind === 'clicks') return 'Click each point; Enter, a double click or the first point ends it. Backspace takes the last one back, Shift keeps it straight.';
-    return gesture?.kind === 'click' ? 'Click where it is.' : 'Drag it; with Shift as high as wide.';
+    return gesture?.kind === 'click' ? 'Click to place the point.' : 'Drag it; with Shift as high as wide.';
   });
 </script>
 
@@ -101,8 +102,8 @@
     {#if annotate.sample && annotate.index !== null}<span class="shrink-0 text-muted-foreground tabular-nums">{annotate.index + 1} of {data.total}</span>{/if}
     {#if annotate.late}<span class="shrink-0 text-muted-foreground" role="status" data-testid="annotate-late">opening {(annotate.opening?.index ?? 0) + 1}…</span>{/if}
     {#if (annotate.sample?.images?.length ?? 0) > 1}
-      <select
-        class="ov-select ml-2"
+      <Select
+        class="ml-2"
         aria-label="Image of the sample"
         value={annotate.role ?? ''}
         onchange={(e) => {
@@ -111,17 +112,17 @@
         }}
       >
         {#each annotate.sample!.images! as image, i (image.role)}<option value={i === 0 ? '' : image.role}>{image.role}</option>{/each}
-      </select>
+      </Select>
     {/if}
     <span class="ml-auto min-w-0 truncate pl-4 text-[11px] text-muted-foreground" data-testid="annotate-hint">
-      {#if annotate.locked}This cannot be changed here: {data.draft ? 'its partition is locked.' : 'a version never changes.'}{:else}{hint}{/if}
+      {#if annotate.locked}This cannot be changed here: {data.draft ? 'Its partition is locked.' : 'Frozen versions are read-only.'}{:else}{hint}{/if}
     </span>
   </div>
   <Resizable.PaneGroup direction="horizontal" class="min-h-0 flex-1">
     <Resizable.Pane defaultSize={16} minSize={10}>
       <div class="h-full overflow-y-auto" data-testid="annotate-classes">
         {#if labels.length > 0}
-          <h3 class="ov-section">What the sample is</h3>
+          <h3 class="ov-section">Classification</h3>
           {#each labels as c (c.id)}
             <label class="flex items-center gap-2 px-2 py-0.5">
               <input
@@ -137,27 +138,27 @@
             </label>
           {/each}
         {/if}
-        <h3 class="ov-section">What is drawn</h3>
+        <h3 class="ov-section">Annotations</h3>
         {#each placed as c, nth (c.id)}
           <div class="mx-1.5 flex h-7 items-center gap-1.5 rounded-md px-1.5 {annotate.cls === c.id ? 'bg-primary/15' : 'hover:bg-accent'}">
-            <kbd class="w-3 shrink-0 text-center text-[10px] text-muted-foreground" title="This key chooses the class">{nth < 9 ? nth + 1 : ''}</kbd>
+            <kbd class="w-3 shrink-0 text-center text-[10px] text-muted-foreground" title="Shortcut for this class">{nth < 9 ? nth + 1 : ''}</kbd>
             <span class="size-2.5 shrink-0 rounded-full" style:background={c.color ?? 'transparent'}></span>
             <button class="min-w-0 flex-1 truncate text-left" aria-pressed={annotate.cls === c.id} title={c.description} onclick={() => choose(c.id)} data-testid="class-{c.id}">{c.name}</button>
             <span class="text-muted-foreground tabular-nums">{counts.get(c.id) ?? ''}</span>
-            <button class="eye" class:off={annotate.hidden.has(c.id)} aria-label="Show {c.name}" aria-pressed={!annotate.hidden.has(c.id)} title="Drawn or not" onclick={() => annotate.hide(c.id)}>
+            <button class="eye" class:off={annotate.hidden.has(c.id)} aria-label="Show {c.name}" aria-pressed={!annotate.hidden.has(c.id)} title="Show or hide" onclick={() => annotate.hide(c.id)}>
               {#if annotate.hidden.has(c.id)}<EyeOff class="size-3.5" />{:else}<Eye class="size-3.5" />{/if}
             </button>
           </div>
         {:else}
           <div class="flex flex-col items-start gap-1.5 p-2 text-muted-foreground">
-            <p>A class says what a thing is: a scratch, a hole.</p>
-            <Button size="xs" variant="outline" onclick={() => data.follow('setup', () => (data.setup = 'classes'))} data-testid="classes-none-next">Make a class…</Button>
+            <p>Classes name what is annotated, for example a scratch or a hole.</p>
+            <Button size="xs" variant="outline" onclick={() => data.follow('setup', () => (data.setup = 'classes'))} data-testid="classes-none-next">Create class…</Button>
           </div>
         {/each}
         {#if annotate.cls && annotate.selected.length > 0 && !annotate.locked}
-          <Button class="m-2" size="xs" variant="outline" onclick={() => annotate.change({ set: 'class', class: annotate.cls! })} data-testid="annotate-reclass">Make the selected {data.className(annotate.cls)}</Button>
+          <Button class="m-2" size="xs" variant="outline" onclick={() => annotate.change({ set: 'class', class: annotate.cls! })} data-testid="annotate-reclass">Change selected to {data.className(annotate.cls)}</Button>
         {/if}
-        <h3 class="ov-section">Beside it</h3>
+        <h3 class="ov-section">Compare with</h3>
         <form
           class="flex items-center gap-1 p-2"
           onsubmit={(e) => {
@@ -165,12 +166,12 @@
             void annotate.compare(besideId.trim() || null);
           }}
         >
-          <input class="ov-select flex-1" bind:value={besideId} placeholder="sample id" aria-label="Sample to show beside" data-testid="beside-id" />
+          <input class="ov-field flex-1" bind:value={besideId} placeholder="sample id" aria-label="Sample to compare with" data-testid="beside-id" />
           <Button size="xs" variant="outline" type="submit" data-testid="beside-show">Show</Button>
           {#if annotate.beside}<Button size="xs" variant="ghost" onclick={() => annotate.compare(null)}>Hide</Button>{/if}
         </form>
         <details class="p-2">
-          <summary class="cursor-pointer">A workflow that helps</summary>
+          <summary class="cursor-pointer">Assisting workflow</summary>
           <div class="mt-2"><WorkflowForm {data} choice={annotate.assistant} {types} prompts /></div>
         </details>
       </div>
@@ -194,7 +195,7 @@
               label="Sample {annotate.id ?? ''}"
             />
             {#if data.overview!.samples === 0}
-              <div class="absolute inset-0 grid place-items-center bg-background"><Empty title="No pictures yet" action="Import images…" onact={() => data.follow('setup', () => (data.setup = 'import'))} testid="annotate-none">Pictures of the parts are annotated here, one after the other.</Empty></div>
+              <div class="absolute inset-0 grid place-items-center bg-background"><Empty title="No images yet" action="Import images…" onact={() => data.follow('setup', () => (data.setup = 'import'))} testid="annotate-none">Import images to annotate them here.</Empty></div>
             {/if}
             <div class="pointer-events-none absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-1.5">
               <AnnotationTools
@@ -211,8 +212,8 @@
           {#if annotate.beside}
             <div class="relative min-w-0 flex-1 border-l">
               <AnnotationCanvas {data} shown={annotate.beside.shown} look={annotate.linked ? annotate : annotate.other} testid="data-canvas-beside" label="Sample {annotate.beside.id}" />
-              <label class="ov-float absolute bottom-2 left-2 flex items-center gap-1.5 px-2 py-1 text-[11px]" title={annotate.linkable ? 'Both images have the same size' : 'The images have different sizes: their positions do not correspond'}>
-                <input type="checkbox" disabled={!annotate.linkable} checked={annotate.linked} onchange={(e) => (annotate.link = e.currentTarget.checked)} />move together
+              <label class="ov-float absolute bottom-2 left-2 flex items-center gap-1.5 px-2 py-1 text-[11px]" title={annotate.linkable ? 'Both images have the same size' : 'The images differ in size, so positions do not correspond'}>
+                <input type="checkbox" disabled={!annotate.linkable} checked={annotate.linked} onchange={(e) => (annotate.link = e.currentTarget.checked)} />Link views
               </label>
             </div>
           {/if}

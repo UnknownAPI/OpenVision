@@ -179,7 +179,7 @@
       class="grip"
       class:off={disabled}
       aria-hidden="true"
-      title="Pull to change it. Shift: ten times as far. Alt: a tenth. Escape brings it back. In the field, the arrow keys do the same."
+      title="Drag to adjust. Shift: ×10, Alt: ×0.1, Escape: cancel. The arrow keys work in the field."
       data-testid="scrub"
       onpointerdown={take}
       onpointermove={pull}
@@ -206,7 +206,7 @@
     {disabled}
     {placeholder}
   />
-  {#if invalid}<p class="text-[11px] text-destructive" role="alert" data-testid="scalar-problem">{numeric ? `Needs ${whole ? 'a whole number' : 'a number'}${rangeText && rangeText !== 'any number' ? ` ${rangeText}` : ''}. Nothing was changed.` : 'Cannot be read. Nothing was changed.'}</p>{/if}
+  {#if invalid}<p class="text-[11px] text-destructive" role="alert" data-testid="scalar-problem">{numeric ? `Needs ${whole ? 'a whole number' : 'a number'}${rangeText && rangeText !== 'any number' ? ` ${rangeText}` : ''}. Not applied.` : 'Invalid value. Not applied.'}</p>{/if}
 </div>
 
 <style>

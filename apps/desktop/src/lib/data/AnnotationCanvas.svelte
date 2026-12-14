@@ -608,7 +608,7 @@
       if (gesture !== g) return;
       if (spoiled) {
         cancel();
-        refuse('left as it was: the outline would cross itself');
+        refuse('Not changed: the outline would intersect itself');
         return;
       }
     }

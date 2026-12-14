@@ -1,3 +1,4 @@
+import type { ClassDefinition } from '$lib/bindings/data/ClassDefinition';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeBackend } from '../../test/fake-backend';
@@ -690,7 +691,7 @@ describe('classes, partitions and files', () => {
     await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', false));
     await fireEvent.click(at('import-confirmed'));
     await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', true));
-    expect(text('import-report')).toContain('changed since');
+    expect(text('import-report')).toContain('Settings have changed');
     await click('import-preview');
     await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', false));
   });
@@ -704,6 +705,52 @@ describe('classes, partitions and files', () => {
     const schema = edits()[0]!.schema as { classes: { id: string; name: string }[] };
     expect(schema.classes.find((c) => c.id === 'dirt')?.name).toBe('Contamination');
     expect(schema.classes).toHaveLength(5);
+  });
+
+  const schemaOf = (n: number) => (edits()[n] as unknown as { schema: { classes: ClassDefinition[] }; migrate: object }).schema.classes;
+
+  it('asks a class only for what its type has, and writes what is structured as data', async () => {
+    await opened('setup');
+    await click('setup-classes');
+    const label = model.data.overview!.header.schema.classes.find((c) => c.role === 'label')!;
+    await click(`class-row-${label.id}`);
+    expect(screen.queryByRole('group', { name: 'Geometry' })).toBeNull();
+    expect(screen.queryByTestId('class-landmarks')).toBeNull();
+    expect(at('class-acceptance')).toBeTruthy();
+    await click('class-row-dirt');
+    expect(screen.queryByTestId('class-acceptance')).toBeNull();
+    expect(at('class-landmarks')).toBeTruthy();
+    // An attribute that is one of several values.
+    await type('attribute-new', 'Severity');
+    await choose('attribute-kind', 'choice');
+    expect(at('attribute-add')).toHaveProperty('disabled', true);
+    await fireEvent.input(at('attribute-new-values'), { target: { value: 'light, heavy' } });
+    await fireEvent.keyDown(at('attribute-new-values'), { key: 'Enter' });
+    await click('attribute-add');
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(schemaOf(0).find((c) => c.id === 'dirt')!.attributes?.at(-1)).toEqual({ id: 'severity', name: 'Severity', kind: 'choice', allowed: ['light', 'heavy'] });
+    // A rule says itself in the heading of the folded part.
+    const least = screen.getByRole('spinbutton', { name: 'Count per sample, minimum' });
+    await fireEvent.input(least, { target: { value: '2' } });
+    await fireEvent.blur(least);
+    await waitFor(() => expect(edits()).toHaveLength(2));
+    expect(schemaOf(1).find((c) => c.id === 'dirt')!.minimum_count).toBe(2);
+  });
+
+  it('asks what becomes of the annotations of a class that is deleted', async () => {
+    await opened('setup');
+    await click('setup-classes');
+    await click('class-row-dirt');
+    await click('class-remove');
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(edits()).toHaveLength(0);
+    await click('class-remove');
+    await fireEvent.click(at('class-reassign'));
+    const to = (at('class-reassign-to') as HTMLSelectElement).value;
+    await click('class-delete-yes');
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(schemaOf(0).some((c) => c.id === 'dirt')).toBe(false);
+    expect((edits()[0] as unknown as { migrate: object }).migrate).toEqual({ dirt: { do: 'become', class: to } });
   });
 
   it('locks and unlocks only with a reason', async () => {
@@ -739,7 +786,7 @@ describe('proposals', () => {
     await click('workflow-pick');
     await waitFor(() => expect(text('workflow-name')).toBe('Finder'));
     expect(at('propose-try')).toHaveProperty('disabled', true);
-    await fireEvent.change(screen.getByLabelText('What blobs becomes'), { target: { value: 'annotations' } });
+    await fireEvent.change(screen.getByLabelText('Target of blobs'), { target: { value: 'annotations' } });
     await click('propose-try');
     await waitFor(() => expect(text('proposal-counts')).toContain('5 annotations on 4 of 6 samples'));
     expect(backend.data.callsTo('propose')[0]).toMatchObject({ apply: false, workflow: { path: 'C:/sets/find.ovflow.json', setup: { inputs: { image: { from: 'image' } } } } });
@@ -878,7 +925,7 @@ describe('evaluation', () => {
     expect(level.metrics.some((m) => m.id === 'objects.recall')).toBe(true);
     await click('metric-results-objects.recall');
     await waitFor(() => expect(last(backend.data.callsTo('results'))).toMatchObject({ request: { filters: [{ is: 'missed' }] } }));
-    expect(text('results-only')).toBe('something missed');
+    expect(text('results-only')).toBe('missed detection');
     await click('study-tab-summary');
     // A number per class cannot be said exactly by one filter: nothing is offered.
     expect(screen.queryByTestId('metric-results-labels.recall.bad')).toBeNull();

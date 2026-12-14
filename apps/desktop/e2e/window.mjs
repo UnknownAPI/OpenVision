@@ -53,7 +53,7 @@ await scenario(
 
     console.log('panels');
     let at = await node();
-    await page.click('[aria-label="Put the panel away"]');
+    await page.click('[aria-label="Hide panel"]');
     await settled();
     check(!(await seen(panel)), 'the panel is put away');
     await still(at, await node(), 'the graph stays where it was');
@@ -297,7 +297,7 @@ await scenario(
     await page.key('Escape', { keyCode: 27 });
     await gone('rename-to');
     rmSync(file('project/more/brighter.ovexp.json'));
-    await page.click('[aria-label="Look again"]');
+    await page.click('[aria-label="Refresh"]');
     await gone('file-more/brighter.ovexp.json');
     await page.evaluate(`${q('file-more/sample.ppm')}.focus()`);
     await page.key('F2', { keyCode: 113 });

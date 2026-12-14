@@ -1,0 +1,76 @@
+<script lang="ts">
+  // A text with suggestions: what is known is offered, anything else may be typed.
+  import { Popup } from '../popup';
+
+  let { value = $bindable(''), offers, label, placeholder = '', class: more = '', testid, onchange }: { value?: string; offers: readonly { value: string; text: string }[]; label: string; placeholder?: string; class?: string; testid?: string; onchange?: (value: string) => void } = $props();
+
+  let input = $state<HTMLInputElement>();
+  let open = $state(false);
+  let narrowed = $state(false);
+  let at = $state(-1);
+  const id = $props.id();
+  const shown = $derived.by(() => {
+    const words = narrowed ? value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
+    return offers.filter((o) => words.every((w) => `${o.value} ${o.text}`.toLowerCase().includes(w)));
+  });
+  function show(): void {
+    if (open) return;
+    [open, narrowed] = [true, false];
+    at = offers.findIndex((o) => o.value === value);
+  }
+  function take(next: string): void {
+    value = next;
+    open = false;
+    onchange?.(next);
+    input?.focus();
+  }
+  function key(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) return show();
+      at = Math.max(0, Math.min(shown.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)));
+      document.getElementById(`${id}-${at}`)?.scrollIntoView?.({ block: 'nearest' });
+    } else if (event.key === 'Enter' && open && shown[at]) {
+      event.preventDefault();
+      take(shown[at]!.value);
+    } else if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      event.stopPropagation();
+      open = false;
+    } else if (event.key === 'Tab') open = false;
+  }
+</script>
+
+<input
+  class="ov-field ov-choice {more}"
+  bind:this={input}
+  bind:value
+  role="combobox"
+  aria-label={label}
+  aria-expanded={open}
+  aria-controls="{id}-list"
+  aria-autocomplete="list"
+  aria-activedescendant={open && shown[at] ? `${id}-${at}` : undefined}
+  {placeholder}
+  autocomplete="off"
+  spellcheck="false"
+  data-testid={testid}
+  onpointerdown={show}
+  oninput={() => {
+    [open, narrowed, at] = [true, true, 0];
+  }}
+  onchange={() => onchange?.(value)}
+  onkeydown={key}
+/>
+{#if open && input && shown.length > 0}
+  <Popup anchor={input} fit role="presentation" class="ov-options" onclose={() => (open = false)}>
+    <div class="ov-list" role="listbox" id="{id}-list" aria-label={label}>
+      {#each shown as offer, i (offer.value)}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div id="{id}-{i}" role="option" tabindex="-1" aria-selected={offer.value === value} data-here={i === at || undefined} onpointermove={() => (at = i)} onpointerdown={(e) => e.preventDefault()} onclick={() => take(offer.value)}>
+          <span class="min-w-0 flex-1"><span class="block">{offer.text}</span>{#if offer.text !== offer.value}<small class="font-mono">{offer.value}</small>{/if}</span>
+        </div>
+      {/each}
+    </div>
+  </Popup>
+{/if}

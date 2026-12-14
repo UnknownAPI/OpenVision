@@ -71,7 +71,7 @@
   style={place}
   role="separator"
   tabindex="0"
-  title="Pull to change the size; double-click for the usual one"
+  title="Drag to resize. Double-click to reset."
   aria-label={label}
   aria-orientation={axis === 'x' ? 'vertical' : 'horizontal'}
   aria-valuenow={Math.round(value)}

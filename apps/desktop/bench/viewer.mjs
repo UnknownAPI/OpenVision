@@ -60,7 +60,7 @@ await inBrowser(join(here, 'dist'), 9381, async (page, site) => {
 
   console.log('the tools float, and cover nothing of the whole picture');
   const v0 = await seen();
-  const foot = await page.evaluate(`document.querySelector('[aria-label="Tools of the picture"]').getBoundingClientRect().top`);
+  const foot = await page.evaluate(`document.querySelector('[aria-label="Image tools"]').getBoundingClientRect().top`);
   check(v0.area.top + v0.view.y + 480 * v0.view.scale <= foot, 'the whole picture ends above them');
   await picture('viewer-0-still');
 

@@ -79,7 +79,7 @@ describe('a sample of a study', () => {
     expect(model.data.open).toBe(false);
     // Without a breakpoint it waits at the first node.
     expect(backend.callsTo('debugWorkflow')[0]![0]).toMatchObject({ pause_at_start: true });
-    expect(model.bench.active.notice).toContain('Not as in the study: inspect.ovflow.json was changed since the study');
+    expect(model.bench.active.notice).toContain('Differs from the study: inspect.ovflow.json was changed since the study');
     // What is run with is a matter of the editor: the workflow stays as it is.
     expect(edits()).toEqual([]);
   });
@@ -134,7 +134,7 @@ it('puts a picture on an input of the workflow without running it', async () => 
   document.body.append(source);
   source.addEventListener('pointerdown', (e) => carry.press(e, { kind: 'sample', id: 's1', name: 'b', definition: null, picture: pictureOf('C:/p/b.png', 'b') }, model));
   await take(source, at('run-with-image_path'));
-  expect(carry.does).toBe('Run with b as image_path from now on');
+  expect(carry.does).toBe('Run with b as image_path for future runs');
   await drop();
   await waitFor(() => expect(runInputs().image_path).toBe('C:/p/b.png'));
   expect(backend.callsTo('runWorkflow')).toHaveLength(ran);
@@ -158,7 +158,7 @@ describe('a result', () => {
     expect(carry.does).toContain('reads count.count in every run');
     await move(251, 300, { ctrlKey: true });
     await frames();
-    expect(carry.does).toContain('a copy of what it is now');
+    expect(carry.does).toContain('a copy of the current value');
     await drop();
     await waitFor(() => expect(edits()).toEqual([{ op: 'set_binding', node: 'threshold', port: 'threshold', binding: { const: 1234 } }]));
     await waitFor(() => expect(carry.phase).toBe('idle'));
@@ -274,7 +274,7 @@ describe('a shape', () => {
     model.select(['box']);
     aside.toggle(measured());
     const use = await screen.findByTestId('use-aside-value');
-    await waitFor(() => expect(use.title).toContain('you are asked'));
+    await waitFor(() => expect(use.title).toContain('you choose how coordinates are mapped'));
     await fireEvent.click(use);
     expect((await screen.findByTestId('shape-problem')).textContent).toBe('Nothing says their pixels correspond.');
     await fireEvent.click(screen.getByTestId('assume-nothing'));

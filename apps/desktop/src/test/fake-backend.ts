@@ -2,6 +2,7 @@
 // ./fixtures, which are generated from the real backend
 // (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
 
+import type { Leaving } from '$lib/shell/confirm.svelte';
 import type { Conversion } from '$lib/bindings/Conversion';
 import type { Reach } from '$lib/bindings/Reach';
 import type { Size } from '$lib/bindings/Size';
@@ -913,6 +914,9 @@ export class FakeBackend implements Backend {
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);
+  /** Asks as closing the window does. */
+  leave: ((about: Leaving) => Promise<boolean>) | null = null;
+  onLeaving = (ask: (about: Leaving) => Promise<boolean>): void => void (this.leave = ask);
   /** What the resource dialogs answer. */
   /** What `relateImages` answers when a pose is chosen (`through`). */
   placedRelation: ImageRelation | null = null;

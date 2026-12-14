@@ -1,6 +1,8 @@
 <script lang="ts">
   // A study: what it is of, what was found, every single result, what
   // thresholds would mean, and how it compares.
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
   import { untrack } from 'svelte';
   import X from '@lucide/svelte/icons/x';
   import type { MetricValue } from '$lib/bindings/data/MetricValue';
@@ -25,10 +27,10 @@
   const summary = $derived(evaluate.summary);
 
   const TABS = [
-    { id: 'summary', title: 'What was found' },
-    { id: 'results', title: 'Every result' },
+    { id: 'summary', title: 'Summary' },
+    { id: 'results', title: 'Results' },
     { id: 'thresholds', title: 'Thresholds' },
-    { id: 'measure', title: 'Measuring' },
+    { id: 'measure', title: 'Measurement' },
     { id: 'compare', title: 'Compare' },
     { id: 'report', title: 'Report' },
   ] as const;
@@ -131,7 +133,7 @@
   <header>
     <div class="flex items-center gap-2">
       <h2 class="text-sm font-semibold">{record.definition.name}</h2>
-      {#if record.status === 'completed' && record.definition.predictions.from === 'workflow'}<Button class="ml-auto" size="xs" variant="outline" onclick={improve} data-testid="study-improve">Look for better settings…</Button>{/if}
+      {#if record.status === 'completed' && record.definition.predictions.from === 'workflow'}<Button class="ml-auto" size="xs" variant="outline" onclick={improve} data-testid="study-improve">Optimize parameters…</Button>{/if}
     </div>
     {#if record.definition.objective}<p>{record.definition.objective}</p>{/if}
     <p class="text-muted-foreground">
@@ -139,7 +141,7 @@
     </p>
     {#each record.warnings as w, i (i)}<p class="text-warning">{w}</p>{/each}
     {#if record.status === 'incomplete'}
-      <p class="mt-1 flex items-center gap-2">It was not finished; what is done is kept. <Button size="xs" disabled={data.busy !== null} onclick={() => evaluate.run()} data-testid="study-continue">Go on</Button></p>
+      <p class="mt-1 flex items-center gap-2">Incomplete. Finished results are kept. <Button size="xs" disabled={data.busy !== null} onclick={() => evaluate.run()} data-testid="study-continue">Go on</Button></p>
     {/if}
   </header>
 
@@ -150,7 +152,7 @@
       {/each}
       </div>
       {#if all.levels.length > 1}
-        <label class="ml-auto">under <select class="ov-select" value={evaluate.level} onchange={(e) => evaluate.choose(Number(e.currentTarget.value))} data-testid="study-level">{#each all.levels as l, i (i)}<option value={i}>{l.name}</option>{/each}</select></label>
+        <label class="ml-auto">under <Select value={evaluate.level} onchange={(e) => evaluate.choose(Number(e.currentTarget.value))} data-testid="study-level">{#each all.levels as l, i (i)}<option value={i}>{l.name}</option>{/each}</Select></label>
       {/if}
     </div>
 
@@ -191,7 +193,7 @@
       {#if confusion}
         {@const columns = [...confusion.classes]}
         <table class="self-start text-left tabular-nums" data-testid="confusion">
-          <caption class="pb-1 text-left text-muted-foreground">Rows: what it is. Columns: what was said. A number shows its results.</caption>
+          <caption class="pb-1 text-left text-muted-foreground">Rows: ground truth. Columns: prediction. Select a number to list its results.</caption>
           <thead><tr><th></th>{#each columns as c (c)}<th class="px-2 font-normal text-muted-foreground">{data.className(c)}</th>{/each}<th class="px-2 font-normal text-muted-foreground">declined</th><th class="px-2 font-normal text-muted-foreground">not valid</th></tr></thead>
           <tbody>
             {#each confusion.classes as row (row)}
@@ -214,35 +216,34 @@
         {#if all.levels.length > 1}{#each levelPlot(all.levels) as plot (plot.title)}<PlotView {plot} />{/each}{/if}
         {#each summary.details.scores ? scorePlots(summary.details.scores) : [] as plot (plot.title)}<PlotView {plot} onpoint={plot.series.some((x) => x.kind === 'bars') ? scored : undefined} />{/each}
       </div>
-      {#if Object.keys(summary.left_out ?? {}).length > 0}<p class="text-muted-foreground">Ground truth this condition made unusable: {names(summary.left_out!)}.</p>{/if}
+      {#if Object.keys(summary.left_out ?? {}).length > 0}<p class="text-muted-foreground">Ground truth not applicable under this condition: {names(summary.left_out!)}.</p>{/if}
       <details class="rounded-lg bg-field p-2">
-        <summary class="cursor-pointer">With what exactly</summary>
+        <summary class="cursor-pointer">Configuration</summary>
         <Facts columns={['', 'name', 'version', 'checksum']} rows={[record.dataset, ...record.resources].map((r) => [r.kind, r.name, r.version ?? '', r.checksum ?? ''])} />
         <Facts columns={['software', 'version']} rows={Object.entries(record.environment.software)} />
       </details>
     {:else if tab === 'results'}
       <div class="flex flex-wrap items-center gap-2">
-        <select class="ov-select" value={evaluate.filters.length === 1 && RESULT_KINDS.some((k) => k.is === evaluate.filters[0]!.is) ? evaluate.filters[0]!.is : ''} onchange={(e) => only(e.currentTarget.value)} aria-label="Which results" data-testid="results-filter">
+        <Select value={evaluate.filters.length === 1 && RESULT_KINDS.some((k) => k.is === evaluate.filters[0]!.is) ? evaluate.filters[0]!.is : ''} onchange={(e) => only(e.currentTarget.value)} aria-label="Which results" data-testid="results-filter">
           <option value="">{evaluate.filters.length > 0 ? 'as chosen' : 'all results'}</option>
           {#each RESULT_KINDS as k (k.is)}<option value={k.is}>{k.text}</option>{/each}
-        </select>
-        <select
-          class="ov-select"
+        </Select>
+        <Select
           value={evaluate.order}
           onchange={(e) => {
             evaluate.order = e.currentTarget.value as ResultOrder;
             void evaluate.turn(0);
           }}
-          aria-label="Order">{#each ORDERS as o (o)}<option value={o}>by {words(o)}</option>{/each}</select
+          aria-label="Order">{#each ORDERS as o (o)}<option value={o}>by {words(o)}</option>{/each}</Select
         >
         {#each evaluate.filters as f, i (i)}
           <span class="flex h-5.5 items-center gap-1 rounded-full bg-chosen pr-1 pl-2.5" data-testid="results-only">
             {describeResults(f, (c) => data.className(c))}
-            <button class="rounded-full p-0.5 hover:bg-accent" aria-label="No longer only these" onclick={() => evaluate.filter(evaluate.filters.filter((_, j) => j !== i))}><X class="size-3" /></button>
+            <button class="rounded-full p-0.5 hover:bg-accent" aria-label="Clear result filter" onclick={() => evaluate.filter(evaluate.filters.filter((_, j) => j !== i))}><X class="size-3" /></button>
           </span>
         {/each}
         {#if evaluate.page}
-          <Button class="ml-auto" size="xs" variant="ghost" title="Samples like those that went wrong, to annotate next and train with" onclick={choose} data-testid="results-choose">Choose what to annotate next…</Button>
+          <Button class="ml-auto" size="xs" variant="ghost" title="Selects samples similar to the failures to annotate and train on" onclick={choose} data-testid="results-choose">Select samples to annotate…</Button>
           <span class="text-muted-foreground" data-testid="results-total">{evaluate.page.total} results</span>
           {#if evaluate.page.total > RESULTS_A_PAGE}<Button size="xs" variant="ghost" disabled={evaluate.offset === 0} onclick={() => evaluate.turn(evaluate.offset - RESULTS_A_PAGE)}>Back</Button>
           <Button size="xs" variant="ghost" disabled={evaluate.offset + RESULTS_A_PAGE >= evaluate.page.total} onclick={() => evaluate.turn(evaluate.offset + RESULTS_A_PAGE)}>On</Button>{/if}
@@ -251,9 +252,9 @@
       <ResultView {data} />
     {:else if tab === 'thresholds'}
       <div class="flex flex-wrap items-center gap-2">
-        <select class="ov-select" bind:value={on} aria-label="Threshold on" data-testid="threshold-on"><option value="score">the score of the image</option>{#each things as c (c.id)}<option value="class:{c.id}">the score of {c.name}</option>{/each}</select>
+        <Select bind:value={on} aria-label="Threshold on" data-testid="threshold-on"><option value="score">Image score</option>{#each things as c (c.id)}<option value="class:{c.id}">the score of {c.name}</option>{/each}</Select>
         <label class="flex items-center gap-1"><input type="checkbox" bind:checked={costs} />with costs</label>
-        {#if costs}<label>defective accepted <input type="number" min="0" step="any" class="ov-select w-16" bind:value={acceptance} /></label><label>good rejected <input type="number" min="0" step="any" class="ov-select w-16" bind:value={rejection} /></label>{/if}
+        {#if costs}<label>False accept <NumberField min={0} class="w-16" bind:value={acceptance} /></label><label>False reject <NumberField min={0} class="w-16" bind:value={rejection} /></label>{/if}
       </div>
       {#if evaluate.thresholds}
         {@const t = evaluate.thresholds}
@@ -261,13 +262,13 @@
         <div class="grid gap-4 xl:grid-cols-2">{#each thresholdPlots(t) as plot (plot.title)}<PlotView {plot} cut={here ? { at: here.threshold, label: 'Threshold', move: (x) => stand(nearest(x)), step: (by) => stand(Math.min(t.points.length - 1, Math.max(0, standing! + by))) } : undefined} />{/each}</div>
         {#if here}
           <dl class="flex flex-wrap gap-x-6 gap-y-1 tabular-nums" data-testid="threshold-here">
-            {#each [['at', number(here.threshold)], ['defective accepted', metric(here.false_acceptance.metric)], ['good rejected', metric(here.false_rejection.metric)], ['precision', metric(here.precision.metric)], ['recall', metric(here.recall.metric)], ...(here.cost ? [['cost per part', metric(here.cost)]] : [])] as [what, value] (what)}
+            {#each [['at', number(here.threshold)], ['False accept', metric(here.false_acceptance.metric)], ['False reject', metric(here.false_rejection.metric)], ['precision', metric(here.precision.metric)], ['recall', metric(here.recall.metric)], ...(here.cost ? [['cost per part', metric(here.cost)]] : [])] as [what, value] (what)}
               <div><dt class="text-[11px] text-muted-foreground">{what}</dt><dd class="text-sm font-medium">{value}</dd></div>
             {/each}
           </dl>
         {/if}
         {#each t.notes as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}
-        {#if t.cheapest !== undefined}<p data-testid="threshold-cheapest">Cheapest here: <button class="text-primary hover:underline" onclick={() => stand(t.cheapest!)}>{number(t.points[t.cheapest]!.threshold)}</button>, {metric(t.points[t.cheapest]!.cost)} per part.</p>{/if}
+        {#if t.cheapest !== undefined}<p data-testid="threshold-cheapest">Lowest cost: <button class="text-primary hover:underline" onclick={() => stand(t.cheapest!)}>{number(t.points[t.cheapest]!.threshold)}</button>, {metric(t.points[t.cheapest]!.cost)} per part.</p>{/if}
         <form
           class="flex flex-wrap items-center gap-2"
           onsubmit={(e) => {
@@ -275,16 +276,16 @@
             void decide();
           }}
         >
-          <input class="ov-select w-24" bind:value={threshold} placeholder="threshold" aria-label="Threshold" data-testid="threshold-value" />
-          <input class="ov-select flex-1" bind:value={reason} placeholder="why this one" aria-label="Reason" data-testid="threshold-reason" />
-          <Button size="xs" type="submit" disabled={threshold.trim() === '' || reason.trim() === ''} data-testid="threshold-choose">Record the choice</Button>
+          <input class="ov-field w-24" bind:value={threshold} placeholder="threshold" aria-label="Threshold" data-testid="threshold-value" />
+          <input class="ov-field flex-1" bind:value={reason} placeholder="Reason" aria-label="Reason" data-testid="threshold-reason" />
+          <Button size="xs" type="submit" disabled={threshold.trim() === '' || reason.trim() === ''} data-testid="threshold-choose">Record threshold</Button>
         </form>
-        <p class="text-muted-foreground">The choice is written down with what it was made on. The workflow stays as it is.</p>
+        <p class="text-muted-foreground">The threshold is recorded with the data it was selected on. The workflow is not changed.</p>
       {/if}
       {#each evaluate.study!.choices as c, i (i)}
         <div class="rounded-lg bg-field p-2" data-testid="threshold-choice">
           <p>{number(c.request.threshold)}: {c.request.reason} <span class="text-muted-foreground">{c.by.name}, {c.at.slice(0, 16).replace('T', ' ')}, on {names(c.partitions)}</span></p>
-          <p>Defective accepted {metric(c.found.false_acceptance.metric)}, good rejected {metric(c.found.false_rejection.metric)}, recall {metric(c.found.recall.metric)}.</p>
+          <p>False accepts {metric(c.found.false_acceptance.metric)}, good rejected {metric(c.found.false_rejection.metric)}, recall {metric(c.found.recall.metric)}.</p>
           {#each c.warnings as w, j (j)}<p class="text-warning">{w}</p>{/each}
         </div>
       {/each}
@@ -292,7 +293,7 @@
       <EvaluateMeasure {data} {look} />
     {:else if tab === 'compare'}
       <div class="flex items-center gap-2">
-        with <select class="ov-select" bind:value={second} aria-label="The other study" data-testid="compare-with"><option value="">…</option>{#each evaluate.list.studies.filter((s) => s.id !== record.id && s.status === 'completed') as s (s.id)}<option value={s.id}>{s.id} {s.definition.name}</option>{/each}</select>
+        with <Select bind:value={second} aria-label="Study to compare with" data-testid="compare-with"><option value="">…</option>{#each evaluate.list.studies.filter((s) => s.id !== record.id && s.status === 'completed') as s (s.id)}<option value={s.id}>{s.id} {s.definition.name}</option>{/each}</Select>
         <Button size="xs" disabled={second === ''} onclick={() => evaluate.compare(second)} data-testid="compare-studies">Compare</Button>
       </div>
       {#if evaluate.comparison}
@@ -307,15 +308,15 @@
                 ? ` (p = ${metric(c.outcomes.test.p_value)}, McNemar)`
                 : ''}.
             </p>
-            {#if c.outcomes.lost.length > 0}<p class="ov-text">No longer right: <span class="font-mono">{c.outcomes.lost.slice(0, 40).join(', ')}</span></p>{/if}
+            {#if c.outcomes.lost.length > 0}<p class="ov-text">Regressions: <span class="font-mono">{c.outcomes.lost.slice(0, 40).join(', ')}</span></p>{/if}
           {/if}
         </div>
       {/if}
     {:else}
-      <label class="flex items-center gap-2"><span class="w-24">As</span><select class="ov-select" bind:value={format} data-testid="report-format">{#each reports as r (r.id)}<option value={r.id}>{r.title}</option>{/each}</select></label>
-      <label class="flex items-start gap-2"><span class="w-24">Conclusion</span><textarea class="ov-select h-20 flex-1" bind:value={conclusion} placeholder="Yours: the report only says what was found."></textarea></label>
-      <Button class="self-start" size="xs" onclick={() => evaluate.write(format, EXTENSIONS[format] ?? 'txt', conclusion)} data-testid="report-write">Write the report…</Button>
-      <p class="text-muted-foreground">For a PDF, print the HTML report.</p>
+      <label class="flex items-center gap-2"><span class="w-24">As</span><Select bind:value={format} data-testid="report-format">{#each reports as r (r.id)}<option value={r.id}>{r.title}</option>{/each}</Select></label>
+      <label class="flex items-start gap-2"><span class="w-24">Conclusion</span><textarea class="ov-field h-20 flex-1" bind:value={conclusion} placeholder="Your conclusion. The report itself contains only measured results."></textarea></label>
+      <Button class="self-start" size="xs" onclick={() => evaluate.write(format, EXTENSIONS[format] ?? 'txt', conclusion)} data-testid="report-write">Export report…</Button>
+      <p class="text-muted-foreground">To create a PDF, print the HTML report.</p>
     {/if}
   {/if}
 </div>

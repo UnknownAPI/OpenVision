@@ -62,7 +62,7 @@ export function scorePlots(scores: ScoreDetails): Plot[] {
   const plots: Plot[] = [];
   if (scores.roc.length > 0) {
     plots.push({
-      title: 'Detected against falsely rejected (ROC)',
+      title: 'Detection rate against false rejection rate (ROC)',
       x_axis: { label: 'good parts rejected' },
       y_axis: { label: 'defective parts found' },
       series: [curve('roc', 'ROC', scores.roc.map((p) => ({ x: p.false_positive_rate, y: p.true_positive_rate })))],
@@ -79,7 +79,7 @@ export function scorePlots(scores: ScoreDetails): Plot[] {
   const h = scores.histograms;
   if (h) {
     plots.push({
-      title: 'Scores by what is known',
+      title: 'Scores by ground truth',
       x_axis: { label: 'score' },
       y_axis: { label: 'samples' },
       series: Object.entries(h.classes).map(([name, c]) => ({
@@ -105,7 +105,7 @@ export function levelPlot(levels: LevelSummary[]): Plot[] {
     return name ? [line(id, name, by, at.map((m) => valueOf(m?.value)))] : [];
   });
   if (series.length === 0) return [];
-  return [{ title: 'How it holds', x_axis: { label: 'condition' }, y_axis: { label: 'share' }, series }];
+  return [{ title: 'Stability over conditions', x_axis: { label: 'condition' }, y_axis: { label: 'share' }, series }];
 }
 
 /** Shares in one plot and what they cost in another: they have no scale in common. */
@@ -113,19 +113,19 @@ export function thresholdPlots(a: ThresholdAnalysis): Plot[] {
   const x = a.points.map((p) => p.threshold);
   const cost = a.points.map((p) => valueOf(p.cost));
   const series = [
-    line('acceptance', 'defective accepted', x, a.points.map((p) => valueOf(p.false_acceptance.metric))),
-    line('rejection', 'good rejected', x, a.points.map((p) => valueOf(p.false_rejection.metric))),
+    line('acceptance', 'False accept', x, a.points.map((p) => valueOf(p.false_acceptance.metric))),
+    line('rejection', 'False reject', x, a.points.map((p) => valueOf(p.false_rejection.metric))),
     line('precision', 'precision', x, a.points.map((p) => valueOf(p.precision.metric))),
     line('recall', 'recall', x, a.points.map((p) => valueOf(p.recall.metric))),
   ];
   const shares: Plot = {
-    title: 'What each threshold would mean',
+    title: 'Error rates by threshold',
     x_axis: { label: 'threshold' },
     y_axis: { label: 'share' },
     series,
   };
   if (cost.every((c) => c === null)) return [shares];
-  return [shares, { title: 'What it would cost', x_axis: { label: 'threshold' }, y_axis: { label: 'cost per part' }, series: [line('cost', 'cost', x, cost)] }];
+  return [shares, { title: 'Cost by threshold', x_axis: { label: 'threshold' }, y_axis: { label: 'cost per part' }, series: [line('cost', 'cost', x, cost)] }];
 }
 
 /** Readings against their references, and what stability was looked at. */
@@ -156,7 +156,7 @@ export function measurementPlots(r: MeasurementReport): SampledPlot[] {
     }
     plots.push({ samples: Object.fromEntries([...by].map(([who, all]) => [who, all.map((m) => m.sample)])), plot: {
       title: 'Readings by part',
-      x_axis: { label: 'part, in the order of the table' },
+      x_axis: { label: 'part, in table order' },
       y_axis: { label: r.quantity, unit: r.unit },
       series: [...by].map(([who, all]) => ({
         id: who,
@@ -201,15 +201,15 @@ export function describeResults(f: ResultFilter, name: (cls: string) => string):
   }
 }
 export const RESULT_KINDS: { is: ResultFilter['is']; text: string }[] = [
-  { is: 'false_acceptance', text: 'defective, accepted' },
-  { is: 'false_rejection', text: 'good, rejected' },
+  { is: 'false_acceptance', text: 'false accept' },
+  { is: 'false_rejection', text: 'false reject' },
   { is: 'undecided', text: 'not decided' },
   { is: 'wrong_label', text: 'wrong label' },
-  { is: 'missed', text: 'something missed' },
-  { is: 'false_finding', text: 'something found that is not there' },
-  { is: 'wrong_text', text: 'text read wrongly' },
+  { is: 'missed', text: 'missed detection' },
+  { is: 'false_finding', text: 'false detection' },
+  { is: 'wrong_text', text: 'misread text' },
   { is: 'not_measured', text: 'not measured' },
-  { is: 'wrong_decision', text: 'wrong conformity' },
+  { is: 'wrong_decision', text: 'incorrect conformity decision' },
   { is: 'invalid', text: 'run not valid' },
 ];
 

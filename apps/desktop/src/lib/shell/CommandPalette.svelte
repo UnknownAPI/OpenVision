@@ -86,13 +86,13 @@
 </script>
 
 <div class="fixed inset-0 z-50" role="presentation" onpointerdown={close}></div>
-<div class="ov-float box" role="dialog" aria-label="Find anything" data-testid="palette">
+<div class="ov-float box" role="dialog" aria-label="Command palette" data-testid="palette">
   <label class="flex h-12 items-center gap-2 px-3.5 text-muted-foreground">
     <Search size={15} />
     <input
       class="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
-      placeholder="A command, a file or a node"
-      aria-label="Find anything"
+      placeholder="Search commands, files and nodes"
+      aria-label="Command palette"
       role="combobox"
       aria-expanded="true"
       aria-controls="palette-list"
@@ -113,7 +113,7 @@
         {#if entry.keys}<span class="ov-key">{entry.keys}</span>{/if}
       </button>
     {:else}
-      <p class="px-2 py-3 text-muted-foreground">Nothing is called that.</p>
+      <p class="px-2 py-3 text-muted-foreground">No matches.</p>
     {/each}
   </div>
 </div>

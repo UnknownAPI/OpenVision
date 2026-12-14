@@ -39,7 +39,9 @@ describe('overlay layers', () => {
     expect(model.shownOverlays).toEqual(['box:center', 'ring:value']);
     expect(rows()).toEqual(['layer-ring:value', 'layer-box:center']);
 
-    await fireEvent.input(screen.getByLabelText('Colour of ring:value'), { target: { value: '#ff0000' } });
+    await fireEvent.click(screen.getByLabelText('Colour of ring:value'));
+    await fireEvent.input(screen.getByTestId('color-hex'), { target: { value: '#ff0000' } });
+    await fireEvent.keyDown(screen.getByTestId('color-hex'), { key: 'Enter' });
     await fireEvent.click(screen.getByLabelText('More about ring:value'));
     await fireEvent.input(screen.getByLabelText('Line width of ring:value'), { target: { value: '3' } });
     expect(model.layers.find((l) => l.key === 'ring:value')?.style).toEqual({ color: '#ff0000', width: 3, opacity: 1 });

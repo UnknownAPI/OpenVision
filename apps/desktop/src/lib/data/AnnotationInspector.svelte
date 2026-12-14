@@ -1,5 +1,6 @@
 <script lang="ts">
   // The annotations of the sample, and everything known of the selected one.
+  import { Select } from '$lib/components/ui/select';
   import type { Annotation } from '$lib/bindings/data/Annotation';
   import type { MeasurementKind } from '$lib/bindings/data/MeasurementKind';
   import type { MeasurementReference } from '$lib/bindings/data/MeasurementReference';
@@ -106,13 +107,13 @@
         </button>
         {#if drawn?.error}<span class="text-destructive" title={drawn.error}>!</span>{/if}
         {#if a.geometry}
-          <button class="grid size-[22px] shrink-0 place-items-center rounded-md hover:bg-accent {annotate.hidden.has(a.id) ? 'text-muted-foreground opacity-70' : ''}" aria-label="Show {a.id}" aria-pressed={!annotate.hidden.has(a.id)} title="Drawn or not" onclick={() => annotate.hide(a.id)}>
+          <button class="grid size-[22px] shrink-0 place-items-center rounded-md hover:bg-accent {annotate.hidden.has(a.id) ? 'text-muted-foreground opacity-70' : ''}" aria-label="Show {a.id}" aria-pressed={!annotate.hidden.has(a.id)} title="Show or hide" onclick={() => annotate.hide(a.id)}>
             {#if annotate.hidden.has(a.id)}<EyeOff class="size-3.5" />{:else}<Eye class="size-3.5" />{/if}
           </button>
         {/if}
       </li>
     {:else}
-      <li class="p-2 text-muted-foreground">{annotate.sample ? 'Nothing is said of this sample yet.' : 'Choose a sample in the list.'}</li>
+      <li class="p-2 text-muted-foreground">{annotate.sample ? 'No annotations yet.' : 'Select a sample in the list.'}</li>
     {/each}
   </ul>
 
@@ -125,22 +126,22 @@
             <Button size="xs" variant={r.state === 'accepted' ? 'default' : 'outline'} onclick={() => review(r.state)} data-testid="review-{r.state}">{r.text}</Button>
           {/each}
         </div>
-        <input class="ov-select" bind:value={note} placeholder="a note with the review" aria-label="Note with the review" data-testid="review-note" />
+        <input class="ov-field" bind:value={note} placeholder="Review note" aria-label="Review note" data-testid="review-note" />
         <div class="flex flex-wrap gap-1">
           <Button size="xs" variant="ghost" onclick={() => annotate.copy()} title="Ctrl+C">Copy</Button>
           <Button size="xs" variant="ghost" disabled={!annotate.clipboard} onclick={() => annotate.paste()} title="Ctrl+V">Paste</Button>
           <Button size="xs" variant="ghost" onclick={() => annotate.duplicate()} title="Ctrl+D">Duplicate</Button>
-          <Button size="xs" variant="ghost" onclick={() => annotate.change({ set: 'to_mask' })} data-testid="annotate-to-mask">Make an area</Button>
+          <Button size="xs" variant="ghost" onclick={() => annotate.change({ set: 'to_mask' })} data-testid="annotate-to-mask">Convert to area</Button>
           <Button size="xs" variant="ghost" onclick={() => annotate.change({ set: 'fill_holes' })}>Fill holes</Button>
           <Button size="xs" variant="ghost" onclick={() => annotate.change({ set: 'locked', locked: !only?.locked })}>{only?.locked ? 'Release' : 'Hold'}</Button>
-          <Button size="xs" variant="destructive" onclick={() => annotate.remove()} data-testid="annotate-remove">{annotate.corner ? 'Remove the corner' : 'Delete'}</Button>
+          <Button size="xs" variant="destructive" onclick={() => annotate.remove()} data-testid="annotate-remove">{annotate.corner ? 'Remove vertex' : 'Delete'}</Button>
         </div>
         {#if annotate.selected.length > 1}
           <div class="flex flex-wrap items-center gap-1">
-            <span class="text-muted-foreground">With the one selected last:</span>
+            <span class="text-muted-foreground">Combine with the previously selected:</span>
             <Button size="xs" variant="outline" onclick={() => annotate.combine('union')} data-testid="combine-union">Join</Button>
-            <Button size="xs" variant="outline" onclick={() => annotate.combine('difference')}>Cut the others out</Button>
-            <Button size="xs" variant="outline" onclick={() => annotate.combine('intersection')}>Keep the overlap</Button>
+            <Button size="xs" variant="outline" onclick={() => annotate.combine('difference')}>Subtract others</Button>
+            <Button size="xs" variant="outline" onclick={() => annotate.combine('intersection')}>Intersect</Button>
           </div>
         {/if}
       {:else if only}
@@ -167,10 +168,10 @@
             {#if only.provenance?.format}<dt>imported as</dt>
               <dd>{only.provenance.format}</dd>{/if}
             {#if only.provenance?.proposed}<dt>corrected</dt>
-              <dd>the form first proposed is kept</dd>{/if}
+              <dd>original proposal retained</dd>{/if}
           </dl>
-          <label class="flex items-center gap-1" title="Evaluations leave it out instead of counting a miss">
-            <input type="checkbox" disabled={fixed} checked={only.difficult ?? false} onchange={(e) => annotate.change({ set: 'difficult', difficult: e.currentTarget.checked })} />hard to judge
+          <label class="flex items-center gap-1" title="Excluded from evaluations instead of counted as a miss">
+            <input type="checkbox" disabled={fixed} checked={only.difficult ?? false} onchange={(e) => annotate.change({ set: 'difficult', difficult: e.currentTarget.checked })} />Ambiguous
           </label>
 
           {#if definition?.attributes?.length}
@@ -186,7 +187,7 @@
             <fieldset class="flex flex-col gap-1 border p-2 rounded-md">
               <legend class="px-1 text-muted-foreground">Text, exactly as printed</legend>
               <input
-                class="ov-select font-mono"
+                class="ov-field font-mono"
                 disabled={fixed || (only.text?.unreadable ?? false)}
                 value={only.text?.text ?? ''}
                 onchange={(e) => text(only, { text: e.currentTarget.value })}
@@ -195,8 +196,8 @@
               />
               <label class="flex items-center gap-1"><input type="checkbox" disabled={fixed} checked={only.text?.unreadable ?? false} onchange={(e) => text(only, { unreadable: e.currentTarget.checked, ...(e.currentTarget.checked ? { text: '' } : {}) })} />cannot be read</label>
               <div class="flex gap-2">
-                <label class="flex items-center gap-1">order <input class="ov-select w-12" disabled={fixed} value={only.text?.order ?? ''} onchange={(e) => text(only, { order: whole(e.currentTarget.value) })} /></label>
-                <label class="flex items-center gap-1">direction <input class="ov-select w-14" disabled={fixed} value={only.text?.direction ?? ''} onchange={(e) => text(only, { direction: whole(e.currentTarget.value) })} />°</label>
+                <label class="flex items-center gap-1">order <input class="ov-field w-12" disabled={fixed} value={only.text?.order ?? ''} onchange={(e) => text(only, { order: whole(e.currentTarget.value) })} /></label>
+                <label class="flex items-center gap-1">direction <input class="ov-field w-14" disabled={fixed} value={only.text?.direction ?? ''} onchange={(e) => text(only, { direction: whole(e.currentTarget.value) })} />°</label>
               </div>
             </fieldset>
           {/if}
@@ -204,24 +205,24 @@
           {#if definition?.measurement || only.measurement}
             {@const m = only.measurement}
             <fieldset class="flex flex-col gap-1 border p-2 rounded-md" data-testid="annotation-measurement">
-              <legend class="px-1 text-muted-foreground">What a measurement should give</legend>
+              <legend class="px-1 text-muted-foreground">Ground truth measurement</legend>
               <div class="flex gap-1">
-                <input class="ov-select flex-1" disabled={fixed} value={m?.quantity ?? ''} placeholder="quantity" onchange={(e) => measurement(only, { quantity: e.currentTarget.value.trim() })} aria-label="Quantity" />
-                <input class="ov-select w-12" disabled={fixed} value={m?.unit ?? ''} placeholder="unit" onchange={(e) => measurement(only, { unit: e.currentTarget.value.trim() })} aria-label="Unit" />
+                <input class="ov-field flex-1" disabled={fixed} value={m?.quantity ?? ''} placeholder="quantity" onchange={(e) => measurement(only, { quantity: e.currentTarget.value.trim() })} aria-label="Quantity" />
+                <input class="ov-field w-12" disabled={fixed} value={m?.unit ?? ''} placeholder="unit" onchange={(e) => measurement(only, { unit: e.currentTarget.value.trim() })} aria-label="Unit" />
               </div>
-              <select class="ov-select" disabled={fixed} value={m?.kind ?? 'human_estimate'} onchange={(e) => measurement(only, { kind: e.currentTarget.value as MeasurementKind })} aria-label="Where the number comes from">
+              <Select disabled={fixed} value={m?.kind ?? 'human_estimate'} onchange={(e) => measurement(only, { kind: e.currentTarget.value as MeasurementKind })} aria-label="Reference method">
                 {#each KINDS as k (k)}<option value={k}>{words(k)}</option>{/each}
-              </select>
+              </Select>
               <div class="grid grid-cols-2 gap-1">
                 {#each ['value', 'uncertainty', 'nominal', 'lower', 'upper'] as const as part (part)}
-                  <label class="flex items-center gap-1"><span class="w-16">{part}</span><input class="ov-select min-w-0 flex-1" disabled={fixed} value={m?.[part] ?? ''} onchange={(e) => measurement(only, { [part]: whole(e.currentTarget.value) })} data-testid="measurement-{part}" /></label>
+                  <label class="flex items-center gap-1"><span class="w-16">{part}</span><input class="ov-field min-w-0 flex-1" disabled={fixed} value={m?.[part] ?? ''} onchange={(e) => measurement(only, { [part]: whole(e.currentTarget.value) })} data-testid="measurement-{part}" /></label>
                 {/each}
               </div>
-              <input class="ov-select" disabled={fixed} value={m?.instrument ?? ''} placeholder="instrument" onchange={(e) => measurement(only, { instrument: e.currentTarget.value.trim() || undefined })} aria-label="Instrument" />
+              <input class="ov-field" disabled={fixed} value={m?.instrument ?? ''} placeholder="instrument" onchange={(e) => measurement(only, { instrument: e.currentTarget.value.trim() || undefined })} aria-label="Instrument" />
               <div class="flex items-center gap-1">
                 <span class="min-w-0 flex-1 truncate" title={m?.calibration?.checksum} data-testid="measurement-calibration">{m?.calibration?.name ?? 'no calibration'}</span>
                 <Button size="xs" variant="outline" disabled={fixed} onclick={() => calibrate(only)} data-testid="measurement-calibration-pick">Choose…</Button>
-                {#if m?.calibration}<Button size="xs" variant="ghost" disabled={fixed} onclick={() => measurement(only, { calibration: undefined })}>Take away</Button>{/if}
+                {#if m?.calibration}<Button size="xs" variant="ghost" disabled={fixed} onclick={() => measurement(only, { calibration: undefined })}>Remove calibration</Button>{/if}
               </div>
             </fieldset>
           {/if}
@@ -230,7 +231,7 @@
             {@const geometry = only.geometry}
             <details class="border p-2 rounded-md">
               <summary class="cursor-pointer text-muted-foreground">{data.app.types.get(geometry.type)?.display_name ?? geometry.type}</summary>
-              <Button class="mt-1" size="xs" variant={aside.has(formed(only)!.id) ? 'secondary' : 'outline'} aria-pressed={aside.has(formed(only)!.id)} title="Set it aside: properties of the workflow that take such a shape offer to use it" onclick={() => aside.toggle(formed(only)!)} data-testid="annotation-use">Use in the workflow…</Button>
+              <Button class="mt-1" size="xs" variant={aside.has(formed(only)!.id) ? 'secondary' : 'outline'} aria-pressed={aside.has(formed(only)!.id)} title="Keep for a workflow: compatible properties offer to use this shape" onclick={() => aside.toggle(formed(only)!)} data-testid="annotation-use">Use in the workflow…</Button>
               <div class="mt-1">
                 <ValueField value={geometry.value} type={geometry.type} types={data.app.types} disabled={fixed} label="Form" onchange={(value) => annotate.change({ set: 'geometry', geometry: { type: geometry.type, value } })} />
               </div>

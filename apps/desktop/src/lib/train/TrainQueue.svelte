@@ -15,7 +15,7 @@
   const shown = $derived(s.chosen.map((c, i) => ({ c, waiting: queue.waiting[i] ?? 'gone' })).filter((x) => !open || x.waiting === 'open' || x.waiting === 'deferred'));
   const SAID = { open: 'to review', deferred: 'later', skipped: 'left out', done: 'reviewed', gone: 'not in the dataset any more' };
   async function remove(): Promise<void> {
-    if (await data.app.backend.confirm(`Delete the selection ${s.id}? Annotations stay. This cannot be undone.`)) await train.removeSelection(s.id);
+    if (await data.app.backend.confirm(`Delete selection ${s.id}? Its annotations are kept. This cannot be undone.`, { action: 'Delete', danger: true })) await train.removeSelection(s.id);
   }
 </script>
 
@@ -26,7 +26,7 @@
     <span data-testid="queue-open">{queue.open} of {s.chosen.length} to review</span>
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={open} data-testid="queue-only-open" />only those</label>
     <span class="ml-auto flex gap-1">
-      {#if s.model.length > 0 && !s.proposed}<Button size="xs" variant="outline" disabled={data.busy !== null} onclick={() => train.propose()} title="What the model says, as proposals nobody has accepted" data-testid="queue-propose">Propose annotations</Button>{/if}
+      {#if s.model.length > 0 && !s.proposed}<Button size="xs" variant="outline" disabled={data.busy !== null} onclick={() => train.propose()} title="Adds the model's predictions as unreviewed proposals" data-testid="queue-propose">Propose annotations</Button>{/if}
       <Button size="xs" variant="ghost" onclick={remove}>Delete</Button>
     </span>
   </header>
@@ -51,6 +51,6 @@
           </div>
         </div>
       </li>
-    {:else}<li class="col-span-full flex items-center gap-2 text-muted-foreground">Nothing is left to review. {#if data.draft && data.overview?.changed}<Button size="xs" variant="outline" onclick={() => (data.freezing = true)} data-testid="queue-freeze">Freeze a version…</Button> Then train with it.{/if}</li>{/each}
+    {:else}<li class="col-span-full flex items-center gap-2 text-muted-foreground">Nothing left to review. {#if data.draft && data.overview?.changed}<Button size="xs" variant="outline" onclick={() => (data.freezing = true)} data-testid="queue-freeze">Freeze a version…</Button> Then start a training with it.{/if}</li>{/each}
   </ul>
 </div>

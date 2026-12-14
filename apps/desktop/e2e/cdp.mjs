@@ -126,7 +126,9 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   }
 
   /** Evaluates an expression in the page and returns its JSON value. */
-  async function evaluate(expression) {
+  async function evaluate(given) {
+    // While the pointer rests on a thing its title waits in `data-title` (src/lib/shell/Tips.svelte).
+    const expression = given.replace(/\[title=((?:\\*["']).*?["'])\]/g, ':is([title=$1],[data-title=$1])');
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) {
       const details = result.exceptionDetails;

@@ -35,14 +35,14 @@
     { id: 'file.new', label: 'New workflow', icon: FilePlus },
     { id: 'file.open', label: 'Open', icon: FolderOpen },
     { id: 'file.open-folder', label: 'Open folder', icon: FolderTree },
-    { id: 'file.template', label: 'New from template', icon: LayoutTemplate, title: 'A copy of a workflow file as a new file (the template is never changed)' },
+    { id: 'file.template', label: 'New from template', icon: LayoutTemplate, title: 'Creates a new workflow from a template file' },
     { id: 'file.save-as', label: 'Save as', icon: SaveAll },
     { id: 'file.show', label: 'Show in the project', icon: ScanSearch },
-    { id: 'file.compare', label: 'Compare with another workflow', icon: GitCompareArrows, title: 'What is different, by what it means' },
-    { id: 'file.resource', label: 'Use a saved file', icon: FileInput, title: 'Adds the node that loads a saved resource (a pattern model, …), after checking the file', testid: 'use-resource-file' },
+    { id: 'file.compare', label: 'Compare with another workflow', icon: GitCompareArrows, title: 'Semantic comparison' },
+    { id: 'file.resource', label: 'Add resource from file', icon: FileInput, title: 'Verifies a saved resource and adds a node that loads it', testid: 'use-resource-file' },
     { id: 'run.validate', label: 'Validate', icon: ListChecks, title: 'Check the workflow against this installation' },
     { id: 'view.theme', label: 'Toggle theme', icon: model.theme === 'dark' ? Sun : Moon, name: model.theme === 'dark' ? 'Light theme' : 'Dark theme' },
-    ...(model.shell.appearance === 'system' ? [] : [{ id: 'view.theme-system', label: 'Theme of the system', icon: SunMoon, title: 'Light or dark as the system is set', name: 'Theme of the system' }]),
+    ...(model.shell.appearance === 'system' ? [] : [{ id: 'view.theme-system', label: 'Use system theme', icon: SunMoon, title: 'Follows the light or dark setting of the system', name: 'Use system theme' }]),
   ]);
 
   function choose(does: () => unknown) {
@@ -82,7 +82,7 @@
   <Button
     variant="ghost"
     size="icon-sm"
-    title={withKeys(model.shell, 'file.save', doc?.dirty || doc?.layout_dirty ? 'Save what changed' : 'Save')}
+    title={withKeys(model.shell, 'file.save', doc?.dirty || doc?.layout_dirty ? 'Save changes' : 'Save')}
     aria-label="Save"
     disabled={!doc || (!doc.dirty && !doc.layout_dirty && doc.path !== null)}
     onclick={() => model.save()}

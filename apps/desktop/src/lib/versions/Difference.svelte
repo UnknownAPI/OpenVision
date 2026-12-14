@@ -30,11 +30,11 @@
     {#if answer.problem}<p class="text-muted-foreground">Compared by its lines: {answer.problem}</p>{/if}
     {#if answer.text}
       <pre class="lines" data-testid="lines">{#each lines.slice(0, MOST) as line, i (i)}<span class={kind(line)}>{line || ' '}</span>{/each}</pre>
-      {#if answer.cut || lines.length > MOST}<p class="text-[11px] text-muted-foreground">There is more than is shown.</p>{/if}
+      {#if answer.cut || lines.length > MOST}<p class="text-[11px] text-muted-foreground">More changes exist than are shown.</p>{/if}
     {:else if answer.sentences.length === 0 && !answer.problem}
-      <p class="text-muted-foreground">Nothing that is known to mean something.</p>
+      <p class="text-muted-foreground">No semantic changes.</p>
     {/if}
-    {#if oncompare}<Button class="mt-1" size="xs" variant="outline" title="Marks them in the graph; each can be made as it was" onclick={oncompare} data-testid="compare-in-graph">Show in the graph</Button>{/if}
+    {#if oncompare}<Button class="mt-1" size="xs" variant="outline" title="Highlights the changes in the graph, where each can be reverted" onclick={oncompare} data-testid="compare-in-graph">Show in the graph</Button>{/if}
   {/if}
 </div>
 

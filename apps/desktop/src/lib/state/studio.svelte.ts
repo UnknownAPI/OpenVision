@@ -175,7 +175,7 @@ export class StudioModel {
 
   /** Whether unsaved work may be dropped. */
   async #mayDrop(): Promise<boolean> {
-    return !(this.view?.modified && this.view.views.length > 0) || this.#app.backend.confirm('The calibration project has unsaved changes. Discard them?');
+    return !(this.view?.modified && this.view.views.length > 0) || this.#app.backend.confirm('Discard the changes of the calibration project? They are not saved.', { action: 'Discard', danger: true });
   }
 
   async newProject(): Promise<void> {
@@ -360,7 +360,7 @@ export class StudioModel {
         } catch (e) {
           if (toBackendError(e).kind !== 'resource-exists') throw e;
           // The save dialog has asked already; the question is for paths chosen otherwise.
-          if (!(await this.#app.backend.confirm(`${path} exists. Replace it?`))) return;
+          if (!(await this.#app.backend.confirm(`Replace the existing file? ${path}`, { action: 'Replace', danger: true }))) return;
           await write(true);
         }
       }),

@@ -107,7 +107,7 @@ await scenario(
     console.log('in order');
     const untidy = await places();
     const was = await revision();
-    await command('Put the graph in order');
+    await command('Auto-layout graph');
     await until('the nodes to move', async () => !same(await places(), untidy));
     await page.pause(700);
     const tidy = await places();

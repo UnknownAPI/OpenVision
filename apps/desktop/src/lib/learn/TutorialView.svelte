@@ -18,7 +18,7 @@
   <p>{tutorial.objective}</p>
   <p class="text-muted-foreground">{tutorial.needs.join(' ')} About {tutorial.minutes} minutes, {tutorial.steps.length} steps.</p>
   <Button size="xs" onclick={() => learn.begin(view, true)} data-testid="tutorial-begin">Begin</Button>
-  <p class="text-[11px] text-muted-foreground">It opens a workflow of its own. What you have open stays as it is.</p>
+  <p class="text-[11px] text-muted-foreground">Opens a separate workflow. Your open documents are not changed.</p>
 {:else}
   {#if over}
     <div class="rounded-lg bg-field p-2" role="status" data-testid="tutorial-over">
@@ -27,7 +27,7 @@
     </div>
   {:else if !learn.taught}
     <div class="rounded-lg bg-field p-2" data-testid="tutorial-elsewhere">
-      <p>The tutorial is done in a workflow of its own, which is not the one shown.</p>
+      <p>This tutorial uses its own workflow, which is not currently shown.</p>
       <Button class="mt-1" size="xs" onclick={() => model.bench.open(`${lesson.folder}/${tutorial.open}`)}>Show it</Button>
     </div>
   {/if}
@@ -54,7 +54,7 @@
     {/each}
   </ol>
   <div class="flex flex-wrap gap-1">
-    <Button size="xs" variant="ghost" title="In a new folder; the one before stays" onclick={() => learn.begin(view, true)} data-testid="tutorial-again">Begin again</Button>
+    <Button size="xs" variant="ghost" title="Creates a new copy; the previous one is kept" onclick={() => learn.begin(view, true)} data-testid="tutorial-again">Restart</Button>
     <Button size="xs" variant="ghost" onclick={() => learn.leave()} data-testid="tutorial-leave">{over ? 'Close' : 'Leave it'}</Button>
   </div>
 {/if}

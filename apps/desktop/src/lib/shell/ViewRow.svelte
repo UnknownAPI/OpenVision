@@ -63,7 +63,7 @@
 />
 
 <div class="relative mx-3 mb-1 shrink-0" bind:this={host}>
-  <div class="flex gap-0.5 rounded-[11px] bg-field p-[3px]" role="group" aria-label="What the panel shows" bind:clientWidth={wide}>
+  <div class="flex gap-0.5 rounded-[11px] bg-field p-[3px]" role="group" aria-label="Panel views" bind:clientWidth={wide}>
     {#each shown as view (view.id)}
       {@const Icon = view.icon}
       <button class="one" class:on={view.id === side} aria-pressed={view.id === side} aria-label={view.name} title={view.id === side ? undefined : view.name} onclick={() => shell.show(view.id)} data-testid="view-{view.id}">
@@ -90,7 +90,7 @@
           >
             <Icon size={15} strokeWidth={1.75} /><span class="min-w-0 flex-1 truncate">{view.name}</span>{#if keys}<span class="ov-key">{keys}</span>{/if}
           </button>
-          <button class="pin" class:held aria-pressed={held} aria-label="Keep {view.name} in the row" title={held ? 'Take out of the row' : 'Keep in the row'} onclick={() => shell.keep(view.id)}><Pin size={13} /></button>
+          <button class="pin" class:held aria-pressed={held} aria-label="Pin {view.name}" title={held ? 'Unpin' : 'Pin'} onclick={() => shell.keep(view.id)}><Pin size={13} /></button>
         </div>
       {/each}
     </div>

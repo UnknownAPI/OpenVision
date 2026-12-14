@@ -1,6 +1,7 @@
 <script lang="ts">
   // The samples a filter finds, as pictures or a table. Only what is on
   // screen exists in the page, whatever the size of the dataset.
+  import { Slider } from '$lib/components/ui/field';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -103,7 +104,7 @@
 
 {#snippet column(by: string, title: string, width: string, says = '')}
   {@const now = data.sort[0]?.by === by ? data.sort[0] : null}
-  <button class="flex shrink-0 items-center gap-0.5 text-left hover:text-foreground {width}" class:text-foreground={now !== null} aria-label="Order by {title}{now ? (now.descending ? ', downwards now' : ', upwards now') : ''}" title={says} onclick={() => turn(by)} data-testid="data-column-{by}">
+  <button class="flex shrink-0 items-center gap-0.5 text-left hover:text-foreground {width}" class:text-foreground={now !== null} aria-label="Order by {title}{now ? (now.descending ? ', currently descending' : ', currently ascending') : ''}" title={says} onclick={() => turn(by)} data-testid="data-column-{by}">
     <span class="truncate">{title}</span>{#if now}{#if now.descending}<ChevronDown class="size-3 shrink-0" />{:else}<ChevronUp class="size-3 shrink-0" />{/if}{/if}
   </button>
 {/snippet}
@@ -111,8 +112,8 @@
 <div class="flex h-full min-h-0 flex-col">
   <div class="flex min-h-9 shrink-0 items-center gap-1.5 px-3 pb-1.5">
     <DataFilter {data} />
-    {#if !table}<input class="w-20 accent-primary" type="range" min="80" max="280" step="20" value={size} oninput={(e) => resize(e.currentTarget.valueAsNumber)} aria-label="Size of the pictures" title="Size of the pictures" />{/if}
-    <div class="ov-pick shrink-0" role="group" aria-label="Pictures or a table">
+    {#if !table}<Slider class="w-20 accent-primary" min={80} max={280} step={20} value={size} oninput={(e) => resize(e.currentTarget.valueAsNumber)} aria-label="Thumbnail size" title="Thumbnail size" />{/if}
+    <div class="ov-pick shrink-0" role="group" aria-label="Grid or table view">
       <button aria-pressed={!table} title="Pictures" aria-label="Pictures" onclick={() => (data.look.table = false)}><LayoutGrid class="size-3.5" /></button>
       <button aria-pressed={table} title="Table" aria-label="Table" onclick={() => (data.look.table = true)} data-testid="data-table"><Rows3 class="size-3.5" /></button>
     </div>
@@ -139,10 +140,10 @@
     <Resizable.Pane defaultSize={74} minSize={30} order={2}>
       <div class="flex h-full min-h-0 flex-col">
         <div class="flex h-7 shrink-0 items-center gap-2 px-3 text-muted-foreground">
-          {#if data.before}<Button variant="outline" size="xs" title="With the filter there was" onclick={() => data.back()} data-testid="data-back">Back</Button><span class="text-foreground">Only those that were meant:</span>{/if}
+          {#if data.before}<Button variant="outline" size="xs" title="Return to the previous filter" onclick={() => data.back()} data-testid="data-back">Back</Button><span class="text-foreground">Filtered to specific samples:</span>{/if}
           <span data-testid="data-total">{data.total} of {data.overview!.samples} samples</span>
           {#if data.selectedCount > 0}<span class="font-medium text-foreground" data-testid="data-selected">{data.selectedCount} selected</span>{/if}
-          <Button variant="ghost" size="xs" disabled={data.total === 0} title="Every sample that is found, whether it is loaded or not (Ctrl+A)" onclick={() => data.selectAll()} data-testid="data-select-all">Select all</Button>
+          <Button variant="ghost" size="xs" disabled={data.total === 0} title="Select every matching sample (Ctrl+A)" onclick={() => data.selectAll()} data-testid="data-select-all">Select all</Button>
           {#if data.selectedCount > 0}<Button variant="ghost" size="xs" title="Escape" onclick={() => data.clearSelection()}>Select none</Button>{/if}
         </div>
         {#if table}
@@ -150,7 +151,7 @@
             {@render column('id', 'id', 'w-16')}
             {@render column('name', 'name', 'w-40')}
             {@render column('partition', 'partition', 'w-20')}
-            {@render column('annotations', 'classes', 'w-40', 'Ordered by how many annotations there are')}
+            {@render column('annotations', 'classes', 'w-40', 'Sort by number of annotations')}
             {#each header.fields.slice(0, 6) as f (f.id)}{@render column(`field:${f.id}`, f.unit ? `${f.name} (${f.unit})` : f.name, 'w-24')}{/each}
             <span>tags</span>
           </div>
@@ -230,9 +231,9 @@
           </div>
           {#if data.total === 0}
             <p class="p-6 text-center text-muted-foreground" data-testid="data-none">
-              {data.overview!.samples === 0 ? 'There are no samples yet.' : 'No sample is like that.'}
+              {data.overview!.samples === 0 ? 'No samples yet.' : 'No matching samples.'}
               {#if data.overview!.samples === 0}<Button class="ml-1" size="xs" variant="outline" onclick={() => data.follow('setup', () => (data.setup = 'import'))}>Import images…</Button>
-              {:else}<Button class="ml-1" size="xs" variant="outline" onclick={async () => { data.search = ''; await data.filter([]); }}>Show all again</Button>{/if}
+              {:else}<Button class="ml-1" size="xs" variant="outline" onclick={async () => { data.search = ''; await data.filter([]); }}>Clear filter</Button>{/if}
             </p>
           {/if}
         </div>

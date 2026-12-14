@@ -359,7 +359,7 @@ export class ResourceModel {
       } catch (error) {
         const failure = toBackendError(error);
         if (failure.diagnostics[0]?.code !== 'workflow-exists') throw failure;
-        if (!(await backend.confirm(`${failure.message}\n\nReplace the workflow?`))) return;
+        if (!(await backend.confirm(`Replace the workflow? ${failure.message}`, { action: 'Replace', danger: true }))) return;
         written = await backend.createStarter(main, path, true);
       }
     });
@@ -427,7 +427,7 @@ export class ResourceModel {
       } catch (error) {
         const failure = toBackendError(error);
         if (failure.diagnostics[0]?.code !== 'resource-exists') throw failure;
-        if (!(await backend.confirm(`${failure.message}\n\nReplace the existing files?`))) return;
+        if (!(await backend.confirm(`Replace the existing files? ${failure.message}`, { action: 'Replace', danger: true }))) return;
         info = await backend.createResource(source, options, path, true);
       }
     });

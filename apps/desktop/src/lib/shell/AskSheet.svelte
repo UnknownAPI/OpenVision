@@ -6,8 +6,11 @@
 
   let { label, testid, leave, children }: { label: string; testid: string; /** The answer that changes nothing. */ leave: () => void; children: Snippet } = $props();
   let box: HTMLElement;
+  let layer: HTMLElement;
   const before = document.activeElement as HTMLElement | null;
   onMount(() => {
+    // Over everything, also from inside a panel.
+    layer.showPopover?.();
     box.focus();
     return () => before?.focus?.({ preventScroll: true });
   });
@@ -15,20 +18,36 @@
     event.stopPropagation();
     if (event.key === 'Escape') leave();
     if (event.key !== 'Tab') return;
-    const all = [...box.querySelectorAll('button')];
-    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const all = [...box.querySelectorAll<HTMLElement>('button, input, select, textarea')].filter((e) => !e.matches(':disabled'));
+    const at = all.indexOf(document.activeElement as HTMLElement);
     event.preventDefault();
     all[(at + (event.shiftKey ? -1 : 1) + all.length) % all.length]?.focus();
   }
 </script>
 
-<div class="fixed inset-0 z-50" role="presentation" onpointerdown={leave}></div>
+<div popover="manual" class="layer" bind:this={layer}>
+<div class="absolute inset-0" role="presentation" onpointerdown={leave}></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="ov-float box" role="dialog" aria-modal="true" aria-label={label} tabindex="-1" bind:this={box} onkeydown={key} data-testid={testid}>
   {@render children()}
 </div>
+</div>
 
 <style>
+  .layer {
+    position: fixed;
+    z-index: 50;
+    inset: 0;
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: oklch(0.15 0.01 255 / 0.28);
+    color: var(--foreground);
+    animation: in var(--motion-menu) var(--ease);
+  }
   .box {
     position: fixed;
     z-index: 51;

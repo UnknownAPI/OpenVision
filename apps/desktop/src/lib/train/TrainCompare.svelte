@@ -22,11 +22,11 @@
     <h2 class="text-sm font-semibold">{names.join(', ')}</h2>
     <Button class="ml-auto" size="xs" variant="outline" onclick={() => data.train.report(names)}>Report…</Button>
   </header>
-  {#if !comparison.same_data}<p class="text-warning" data-testid="comparison-other-data">They were not validated with the same prepared pictures: their numbers do not compare. Evaluate their models on the same part instead.</p>{/if}
+  {#if !comparison.same_data}<p class="text-warning" data-testid="comparison-other-data">These experiments used different validation data, so their metrics are not comparable. Evaluate the models on the same partition instead.</p>{/if}
   {#each comparison.notes as n, i (i)}<p class="ov-text">{n}</p>{/each}
-  <Facts title="Set differently" testid="comparison-differences" columns={['what', ...names]} rows={comparison.differences.map((d) => [d.path, ...d.values.map(said)])} />
+  <Facts title="Configuration differences" testid="comparison-differences" columns={['what', ...names]} rows={comparison.differences.map((d) => [d.path, ...d.values.map(said)])} />
   <Facts
-    title="Of the best checkpoint, on the validation part"
+    title="Best checkpoint, validation partition"
     testid="comparison-numbers"
     columns={['', ...names]}
     rows={[

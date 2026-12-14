@@ -47,7 +47,7 @@
   } = $props();
 
   const how = $derived(
-    draw?.kind === 'click' ? 'click where the new value goes' : draw?.kind === 'drag' ? 'drag over the picture' : 'click each point, then Enter or a double click',
+    draw?.kind === 'click' ? 'click to place the new value' : draw?.kind === 'drag' ? 'drag on the image' : 'click each point, then Enter or a double click',
   );
 </script>
 
@@ -57,20 +57,20 @@
   </button>
 {/snippet}
 
-<div class="group" role="toolbar" aria-label="Tools of the picture">
-  {@render one('navigate', Hand, 'Move the picture', 'Move the picture, take a shape by its handles or its outline (V). With another tool: the space bar or the middle button')}
+<div class="group" role="toolbar" aria-label="Image tools">
+  {@render one('navigate', Hand, 'Pan', 'Pan, or edit a shape by its handles or outline (V). Hold Space or the middle mouse button to pan with any tool')}
   {#if draw}
     {@render one('draw', SquareDashedMousePointer, 'Draw a new value', `Draw: ${how} (D, Esc cancels)`, 'draw-tool')}
   {/if}
   {@render one('measure', Ruler, 'Measure tool', 'Measure: distance and angle, circle, rectangle, polygon (M). Temporary, not saved in the workflow', 'measure-tool')}
-  {@render one('profile', Spline, 'Profile tool', 'Profile: drag over the picture to plot the values along a line (P, Esc clears it)')}
+  {@render one('profile', Spline, 'Profile tool', 'Profile: drag on the image to plot values along a line (P, Esc to clear)')}
   <i></i>
   {#if layers !== null}
-    <button class="tool" class:on={layers} aria-label="Overlay layers" aria-pressed={layers} title="Overlay layers: what is drawn over the picture, in which order and how" onclick={() => (layers = !layers)}>
+    <button class="tool" class:on={layers} aria-label="Overlay layers" aria-pressed={layers} title="Overlay layers: visibility, order and appearance" onclick={() => (layers = !layers)}>
       <Layers class="size-3.5" />
     </button>
   {/if}
-  <button class="tool" class:on={histogram} disabled={!ready} aria-label="Histogram" aria-pressed={histogram} title="Histogram of the part that is seen, from its source pixels" onclick={() => (histogram = !histogram)}>
+  <button class="tool" class:on={histogram} disabled={!ready} aria-label="Histogram" aria-pressed={histogram} title="Histogram of the visible region, from source pixels" onclick={() => (histogram = !histogram)}>
     <ChartColumn class="size-3.5" />
   </button>
 </div>
@@ -81,10 +81,10 @@
     disabled={!ready}
     title="Show at 100 %"
     aria-label="Show at 100 %, now {percent} %"
-    onclick={onactual}><span data-testid="image-zoom" title="Image pixels per device pixel. A click shows every image pixel on one of the screen (1)">{percent}%</span></button
+    onclick={onactual}><span data-testid="image-zoom" title="Zoom. Click for actual size (1).">{percent}%</span></button
   >
   <button class="tool" disabled={!ready} aria-label="Zoom in" title="Zoom in (+)" onclick={() => onzoom(1)}><Plus class="size-3.5" /></button>
-  <button class="tool" disabled={!ready} aria-label="Fit" title="The whole picture (0, or a double click)" onclick={onfit}><Maximize class="size-3.5" /></button>
+  <button class="tool" disabled={!ready} aria-label="Fit" title="Fit image (0 or double-click)" onclick={onfit}><Maximize class="size-3.5" /></button>
 </div>
 
 <style>

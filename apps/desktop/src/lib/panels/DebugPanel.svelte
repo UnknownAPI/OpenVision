@@ -54,13 +54,13 @@
           <span class="flex gap-0.5">
             {#if image}
               <Button variant="ghost" size="xs" title="Show this image in the image viewer while the run is paused" onclick={() => view(depth, node, value.port)}>View</Button>
-              {#if depth === 0}<Button variant="ghost" size="xs" title="Keep this image after the pause (pin)" onclick={() => pin(image.handle, `${node}.${value.port} (paused)`)}>Pin</Button>{/if}
+              {#if depth === 0}<Button variant="ghost" size="xs" title="Pin this image to keep it after the pause" onclick={() => pin(image.handle, `${node}.${value.port} (paused)`)}>Pin</Button>{/if}
             {/if}
           </span>
         </div>
       {/each}
     {:else}
-      <div class="col-span-3 text-muted-foreground">Nothing had run.</div>
+      <div class="col-span-3 text-muted-foreground">No node has run yet.</div>
     {/each}
   </div>
 {/snippet}
@@ -70,13 +70,13 @@
     {#if paused}
       <div class="mb-2" data-testid="debug-paused">
         <span class="font-semibold">Paused {paused.when}</span>
-        <button class="font-mono underline decoration-dotted underline-offset-2 hover:text-primary" title="Show it in the graph" onclick={() => model.revealNode(debug.pausedSubgraph, paused.node)}>{paused.node}</button>
+        <button class="font-mono underline decoration-dotted underline-offset-2 hover:text-primary" title="Show in graph" onclick={() => model.revealNode(debug.pausedSubgraph, paused.node)}>{paused.node}</button>
         <span class="text-muted-foreground">
           ({reasons[paused.reason] ?? paused.reason})
         </span>
       </div>
       {#if paused.error}<div class="mb-2 text-destructive" data-testid="debug-error">{paused.error.message}</div>{/if}
-      {#if paused.problem}<div class="mb-2 text-warning" data-testid="debug-problem">The condition could not be computed, so the run waits: {paused.problem}</div>{/if}
+      {#if paused.problem}<div class="mb-2 text-warning" data-testid="debug-problem">Paused because the condition could not be evaluated: {paused.problem}</div>{/if}
       {#snippet watched(w: WatchView)}
         {#if w.value !== undefined}<ValueView value={w.value} types={model.types} />{:else}<span class="text-muted-foreground">{w.problem ?? 'no value'}</span>{/if}
         {#if w.depth < paused.frames.length}<span class="text-[11px] text-muted-foreground">around</span>{/if}
@@ -88,9 +88,9 @@
           void debug.evaluate(expression);
         }}
       >
-        <input class="ov-input h-5 w-64 px-1 font-mono text-xs" bind:value={expression} placeholder="an expression, such as $count.count + 1" aria-label="Expression" data-testid="debug-expression" />
+        <input class="ov-input h-5 w-64 px-1 font-mono text-xs" bind:value={expression} placeholder="Expression, e.g. $count.count + 1" aria-label="Expression" data-testid="debug-expression" />
         <Button size="xs" variant="outline" type="submit" data-testid="debug-evaluate">Compute</Button>
-        <Button size="xs" variant="ghost" title="Compute it at every pause" onclick={async () => (await debug.watch(expression)) && (expression = '')} data-testid="debug-watch">Watch</Button>
+        <Button size="xs" variant="ghost" title="Evaluates the expression at every pause" onclick={async () => (await debug.watch(expression)) && (expression = '')} data-testid="debug-watch">Watch</Button>
         {#if debug.answer}<span class="flex gap-1" data-testid="debug-answer">= {@render watched(debug.answer)}</span>{/if}
       </form>
       {#each paused.watches as w (w.expression)}
@@ -111,9 +111,9 @@
           {/each}
         </div>
       {/if}
-      <div class="text-[11px] font-semibold text-muted-foreground">Computed so far in this graph</div>
+      <div class="text-[11px] font-semibold text-muted-foreground">Values computed so far</div>
       {#if outputs.length === 0}
-        <div class="text-muted-foreground">Nothing yet.</div>
+        <div class="text-muted-foreground">No values yet.</div>
       {:else}
         {@render values(paused.node_outputs, 0)}
       {/if}
@@ -126,7 +126,7 @@
       {#each around as { graph, depth, frame } (depth)}
         <details class="mt-2" data-testid="debug-around-{depth}" open={depth === 1}>
           <summary class="cursor-pointer text-[11px] font-semibold text-muted-foreground">
-            Around: the graph that runs {frame.node} → {frame.subgraph}, as it was then
+            Enclosing graph {frame.node} → {frame.subgraph}, as it was then
           </summary>
           {@render values(graph.node_outputs, depth)}
           {#each graph.variables as variable (variable.variable)}
@@ -135,7 +135,7 @@
         </details>
       {/each}
     {:else if debug.active}
-      <div class="text-muted-foreground">The debug run is running.</div>
+      <div class="text-muted-foreground">Debug run in progress.</div>
     {:else}
       <div class="text-muted-foreground">
         Ctrl+F5 runs the workflow and waits at breakpoints; Ctrl+Shift+F5 waits before the first node. A breakpoint is
@@ -154,7 +154,7 @@
     {#each debug.breakpoints as breakpoint, index (index)}
       <div class="flex items-center gap-1 font-mono" class:opacity-50={!debug.live.includes(breakpoint)}>
         <span class="size-2 shrink-0 rounded-full bg-destructive"></span>
-        <button class="min-w-0 truncate text-left hover:text-primary" title="Show it in the graph" onclick={() => debug.live.includes(breakpoint) && model.revealNode(breakpoint.subgraph ?? null, breakpoint.node)}>{breakpoint.subgraph ? `${breakpoint.subgraph}/` : ''}{breakpoint.node} {breakpoint.when}</button>
+        <button class="min-w-0 truncate text-left hover:text-primary" title="Show in graph" onclick={() => debug.live.includes(breakpoint) && model.revealNode(breakpoint.subgraph ?? null, breakpoint.node)}>{breakpoint.subgraph ? `${breakpoint.subgraph}/` : ''}{breakpoint.node} {breakpoint.when}</button>
         <button
           class="ml-auto text-muted-foreground hover:text-foreground"
           aria-label="Remove breakpoint"

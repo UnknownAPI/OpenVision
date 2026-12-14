@@ -6,6 +6,7 @@
   // differs in from another, or a new one made of a source file (a model file
   // and its description) with a form built from the format's options schema.
   // Generic: no format is named here.
+  import { Select } from '$lib/components/ui/select';
   import FilePlus from '@lucide/svelte/icons/file-plus';
   import Locate from '@lucide/svelte/icons/locate';
   import Plus from '@lucide/svelte/icons/plus';
@@ -38,7 +39,7 @@
   });
 
   function status(use: ResourceUse): { text: string; cls: string; title: string } {
-    if (use.path === null) return { text: 'no fixed path', cls: 'text-muted-foreground', title: 'The path is not a constant; it is known when the workflow runs.' };
+    if (use.path === null) return { text: 'no fixed path', cls: 'text-muted-foreground', title: 'The path is determined when the workflow runs.' };
     if (use.error) return { text: use.error.code, cls: 'text-destructive font-semibold', title: use.error.message };
     const differing = use.pins.filter((p) => !p.matches);
     if (differing.length > 0)
@@ -82,16 +83,16 @@
   </label>
   <div class="min-w-0">
       {#if field.kind === 'choice'}
-        <select
+        <Select
           id="resource-option-{field.key}"
-          class="ov-select w-full"
+          class="w-full"
           value={r.text[field.key] ?? ''}
           onchange={(e) => r.setField(field.key, e.currentTarget.value)}
           data-testid="resource-option-{field.key}"
         >
           <option value="">—</option>
           {#each field.choices as choice (choice)}<option value={choice}>{choice}</option>{/each}
-        </select>
+        </Select>
       {:else if field.kind === 'lines' || field.kind === 'json'}
         <textarea
           id="resource-option-{field.key}"
@@ -113,7 +114,7 @@
       {:else}
         <input
           id="resource-option-{field.key}"
-          class="ov-select w-full"
+          class="ov-field w-full"
           type={field.kind === 'number' ? 'number' : 'text'}
           step={field.kind === 'number' ? 'any' : undefined}
           placeholder={field.kind === 'numbers' ? 'numbers, separated by commas' : field.placeholder}
@@ -129,16 +130,16 @@
 <div class="flex h-full min-h-0 text-xs" data-testid="resources-panel">
   <nav class="ov-side w-72 overflow-y-auto pb-2" aria-label="Models and other resources">
     <div class="flex items-center gap-1 px-2 pb-1">
-      <Button size="xs" variant={making ? 'default' : 'outline'} onclick={() => (r.making = true)} disabled={r.creatable.length === 0} title={r.creatable.length === 0 ? 'No resource format can be created from another file.' : undefined} data-testid="resources-new"><FilePlus />New from a file…</Button>
+      <Button size="xs" variant={making ? 'default' : 'outline'} onclick={() => (r.making = true)} disabled={r.creatable.length === 0} title={r.creatable.length === 0 ? 'No resource format can be created from another file.' : undefined} data-testid="resources-new"><FilePlus />Create from file…</Button>
       <span class="flex-1"></span>
       <More testid="resources-more">
-        <button onclick={() => model.useResourceFile().then(() => r.refresh())} data-testid="resources-use">Read a file in the graph…</button>
-        <button onclick={() => r.inspect()} data-testid="resources-inspect">Look at a file…</button>
+        <button onclick={() => model.useResourceFile().then(() => r.refresh())} data-testid="resources-use">Add loader for a file…</button>
+        <button onclick={() => r.inspect()} data-testid="resources-inspect">Inspect file…</button>
       </More>
     </div>
     <h3 class="flex items-center px-2 pb-1 text-[11px] font-medium text-muted-foreground">
-      In this workflow
-      <button class="ml-1 rounded-md p-1 hover:bg-accent hover:text-foreground" onclick={() => r.refresh()} aria-label="Check the files again" title="Check the files again" data-testid="resources-refresh"><RefreshCw class="size-3" /></button>
+      Used by this workflow
+      <button class="ml-1 rounded-md p-1 hover:bg-accent hover:text-foreground" onclick={() => r.refresh()} aria-label="Verify files again" title="Verify files again" data-testid="resources-refresh"><RefreshCw class="size-3" /></button>
       {#if stale}<span data-testid="resources-stale">checking…</span>{/if}
     </h3>
     <ul data-testid="resource-uses">
@@ -146,21 +147,21 @@
         {@const s = status(use)}
         <li class="group/row" data-chosen={use.info !== null && isShown(use.info.files[0])} data-testid="resource-use-{use.node}">
           <button class="min-w-0 flex-1 px-2 py-1 text-left disabled:cursor-default" disabled={use.info === null} title={use.path ?? undefined} onclick={() => r.show(use)} data-testid="resource-use-{use.node}-details">
-            <span class="block truncate">{use.info?.summary.name ?? (use.path === null ? 'a file said by the graph' : nameOf(use.path))} <span class="text-muted-foreground" data-testid="resource-use-{use.node}-version">{pinned(use, 'version') ?? use.info?.summary.details.version ?? ''}</span></span>
+            <span class="block truncate">{use.info?.summary.name ?? (use.path === null ? 'File path from the graph' : nameOf(use.path))} <span class="text-muted-foreground" data-testid="resource-use-{use.node}-version">{pinned(use, 'version') ?? use.info?.summary.details.version ?? ''}</span></span>
             <span class="block truncate text-muted-foreground">{use.subgraph ? `${use.subgraph} › ` : ''}{use.node} · <span class={s.cls} title={s.title} data-testid="resource-use-{use.node}-status">{s.text}</span></span>
           </button>
           <span class="flex pr-1 {use.error || use.pins.some((p) => !p.matches) ? '' : 'opacity-0 group-hover/row:opacity-100 focus-within:opacity-100'}">
-            <Button variant="ghost" size="icon-sm" title="Show the node" aria-label="Show {use.node} in the graph" onclick={() => model.revealNode(use.subgraph ?? null, use.node)}><Locate /></Button>
-            <Button variant="ghost" size="icon-sm" title="Another file or version…" aria-label="Replace the file of {use.node}" onclick={() => r.replace(use)} data-testid="resource-use-{use.node}-replace"><Replace /></Button>
+            <Button variant="ghost" size="icon-sm" title="Show node" aria-label="Show {use.node} in the graph" onclick={() => model.revealNode(use.subgraph ?? null, use.node)}><Locate /></Button>
+            <Button variant="ghost" size="icon-sm" title="Replace…" aria-label="Replace the file of {use.node}" onclick={() => r.replace(use)} data-testid="resource-use-{use.node}-replace"><Replace /></Button>
           </span>
         </li>
       {:else}
-        <li class="px-2 py-1 text-muted-foreground">No node of this workflow reads a resource file.{files.length > 0 ? ' Draw one from below onto the graph.' : ''}</li>
+        <li class="px-2 py-1 text-muted-foreground">This workflow does not load resource files.{files.length > 0 ? ' Draw one from below onto the graph.' : ''}</li>
       {/each}
     </ul>
     {#if project.folder !== null}
       <h3 class="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">In the project</h3>
-      {#if files.length > 8}<input class="ov-select mx-2 mb-1" type="search" bind:value={wanted} placeholder="Find" aria-label="Find a resource" />{/if}
+      {#if files.length > 8}<input class="ov-field mx-2 mb-1" type="search" bind:value={wanted} placeholder="Find" aria-label="Find a resource" />{/if}
       <ul data-testid="resource-files">
         {#each found as entry (entry.path)}
           {@const item = itemOf(model.filePorts, project.folder, entry)}
@@ -179,9 +180,9 @@
               <span class="block truncate">{entry.name ?? nameOf(entry.path)}</span>
               <span class="block truncate text-muted-foreground" class:text-destructive={(entry.problems ?? []).length > 0}>{entry.problems?.length ? entry.problems[0]!.message : entry.path}</span>
             </button>
-            {#if item}<Button class="mr-1 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" variant="ghost" size="icon-sm" title="Read it in the graph shown" aria-label="Read {entry.path} in the graph" onclick={() => carry.add(item, model)}><Plus /></Button>{/if}
+            {#if item}<Button class="mr-1 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" variant="ghost" size="icon-sm" title="Add a loader node to the current graph" aria-label="Read {entry.path} in the graph" onclick={() => carry.add(item, model)}><Plus /></Button>{/if}
           </li>
-        {:else}<li class="px-2 py-1 text-muted-foreground">{files.length > 0 ? 'None is called so.' : 'None yet. Make one of a model file, or save what a tool has learned.'}</li>{/each}
+        {:else}<li class="px-2 py-1 text-muted-foreground">{files.length > 0 ? 'No matching resource.' : 'No resources yet. Create one from a model file or save a trained tool.'}</li>{/each}
       </ul>
     {/if}
   </nav>
@@ -193,12 +194,12 @@
         {#if shown.summary.details.version}<span class="ov-key">{shown.summary.details.version}</span>{/if}
         <span class="ml-auto flex items-center gap-1">
           {#if !used && shown.format.loader}<Button size="xs" onclick={() => model.useResourceFile(main).then(() => r.refresh())} data-testid="resource-shown-use">Use in this workflow</Button>{/if}
-          <Button variant="outline" size="xs" onclick={() => r.createStarter(main)} title="Writes and opens a workflow that tries it on its own: run it, look at its outputs and tensors, try it on a dataset." data-testid="resource-shown-starter">Try it in a new workflow…</Button>
+          <Button variant="outline" size="xs" onclick={() => r.createStarter(main)} title="Creates a workflow that loads this resource, to run it and inspect its outputs." data-testid="resource-shown-starter">Test in new workflow…</Button>
           {#if alike.length > 0}
-            <select class="ov-select w-36" value="" onchange={(e) => { const other = e.currentTarget.value; e.currentTarget.value = ''; if (other) void r.compare(other); }} aria-label="Compare with another one" data-testid="resource-compare">
+            <Select class="w-36" value="" onchange={(e) => { const other = e.currentTarget.value; e.currentTarget.value = ''; if (other) void r.compare(other); }} aria-label="Compare with another one" data-testid="resource-compare">
               <option value="">Compare with…</option>
               {#each alike as e (e.path)}<option value={whole(e)}>{e.path}</option>{/each}
-            </select>
+            </Select>
           {/if}
           <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" onclick={() => (r.shown = null)}><X /></Button>
         </span>
@@ -216,8 +217,8 @@
               <thead><tr class="text-muted-foreground"><th class="pr-5 font-normal"></th><th class="pr-5 font-normal">this one</th><th class="pr-5 font-normal">the other</th><th></th></tr></thead>
               <tbody>{#each c.differences as d, i (i)}<tr class="border-t"><td class="py-0.5 pr-5 align-top">{words(d.what)}</td><td class="max-w-72 py-0.5 pr-5 align-top break-words">{d.before ?? '—'}</td><td class="max-w-72 py-0.5 pr-5 align-top break-words">{d.after ?? '—'}</td><td class="py-0.5 align-top text-muted-foreground">{d.meaning ?? ''}</td></tr>{/each}</tbody>
             </table>
-          {:else}<p>{c.before.summary.checksum === c.after.summary.checksum ? 'They hold the same.' : 'What they say of themselves is the same; their contents are not.'}</p>{/if}
-          {#if !c.by_format}<p class="text-muted-foreground">Compared by what they say of themselves, not value by value.</p>{/if}
+          {:else}<p>{c.before.summary.checksum === c.after.summary.checksum ? 'Identical contents.' : 'Metadata is identical, contents differ.'}</p>{/if}
+          {#if !c.by_format}<p class="text-muted-foreground">Compares metadata, not individual values.</p>{/if}
         </div>
       {/if}
       <ResourceSummaryView summary={shown.summary} testid="resource-shown-summary" heading={false} />
@@ -226,26 +227,26 @@
 
   <section class="min-w-0 flex-1 overflow-y-auto px-4 pb-4" class:hidden={!making} data-opener="resources-new" aria-label="Create a resource">
     {#if r.creatable.length === 0}
-      <p class="text-muted-foreground">Choose a file at the side to see what it holds.</p>
+      <p class="text-muted-foreground">Select a resource to view its contents.</p>
     {:else}
       <div class="flex max-w-3xl flex-col gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <select class="ov-select" value={r.chosen?.format ?? ''} onchange={(e) => r.choose(e.currentTarget.value)} data-testid="resource-create-format" aria-label="Resource format">
+          <Select value={r.chosen?.format ?? ''} onchange={(e) => r.choose(e.currentTarget.value)} data-testid="resource-create-format" aria-label="Resource format">
             {#each r.creatable as f (f.format)}<option value={f.format}>{f.format} ({f.suffix})</option>{/each}
-          </select>
+          </Select>
           <span>from</span>
-          <Button variant={r.source === null ? 'default' : 'outline'} size="xs" onclick={() => r.pickSource()} data-testid="resource-create-source">{r.source === null ? 'Choose the file…' : 'Another file…'}</Button>
+          <Button variant={r.source === null ? 'default' : 'outline'} size="xs" onclick={() => r.pickSource()} data-testid="resource-create-source">{r.source === null ? 'Choose file…' : 'Change file…'}</Button>
           <span class="min-w-0 truncate text-muted-foreground" title={r.source ?? undefined} data-testid="resource-create-source-path">{r.source ?? 'no file chosen'}</span>
         </div>
         {#if r.chosen?.source}
           <p class="text-muted-foreground">{r.chosen.source.description}</p>
           <div class="flex flex-wrap items-center gap-2">
             {#if r.presets.length > 0}
-              <label for="resource-create-preset">Fill it in as</label>
-              <select id="resource-create-preset" class="ov-select" value={r.preset ?? ''} onchange={(e) => r.applyPreset(e.currentTarget.value)} data-testid="resource-create-preset">
-                <option value="" disabled>a known kind…</option>
+              <label for="resource-create-preset">Template</label>
+              <Select id="resource-create-preset" value={r.preset ?? ''} onchange={(e) => r.applyPreset(e.currentTarget.value)} data-testid="resource-create-preset">
+                <option value="" disabled>Select a template</option>
                 {#each r.presets as p (p.id)}<option value={p.id} title={p.description}>{p.name}</option>{/each}
-              </select>
+              </Select>
             {/if}
             <label class="ml-auto flex items-center gap-1">
               <input type="checkbox" checked={r.raw} onchange={(e) => r.setRaw(e.currentTarget.checked)} data-testid="resource-create-raw" />
@@ -278,17 +279,17 @@
           {/if}
           {#if r.optionsError}<p class="text-destructive" data-testid="resource-create-options-error">{r.optionsError}</p>{/if}
           <div class="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="xs" disabled={r.source === null} onclick={() => r.runPreview()} data-testid="resource-create-preview">Look at it first</Button>
+            <Button variant="outline" size="xs" disabled={r.source === null} onclick={() => r.runPreview()} data-testid="resource-create-preview">Preview</Button>
             <Button size="xs" disabled={r.source === null} onclick={() => r.create()} data-testid="resource-create-save">Save as…</Button>
             {#if r.created}
               <span class="min-w-0 truncate text-success" title={r.created.files[0]} data-testid="resource-created">created {r.created.files[0]}</span>
               <Button variant="outline" size="xs" onclick={() => r.useCreated()} data-testid="resource-created-use">Use in this workflow</Button>
-              <Button variant="outline" size="xs" onclick={() => r.createStarter()} title="Writes and opens a workflow that tries this resource on its own: for a model, its preprocessing, inference and decoder. Run it, look at its outputs and tensors, try it on a dataset." data-testid="resource-created-starter">Try it in a new workflow…</Button>
+              <Button variant="outline" size="xs" onclick={() => r.createStarter()} title="Creates a workflow for this resource, for a model with preprocessing, inference and decoder." data-testid="resource-created-starter">Test in new workflow…</Button>
             {/if}
           </div>
           {#if r.preview}
             <div class="ov-part">
-              <p class="pb-2 text-muted-foreground">What it would hold. Nothing is written yet.</p>
+              <p class="pb-2 text-muted-foreground">Preview. Nothing has been written yet.</p>
               <ResourceSummaryView summary={r.preview} testid="resource-preview" />
             </div>
           {/if}

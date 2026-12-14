@@ -34,7 +34,7 @@ taskResults.register('study', {
   },
 });
 taskResults.register('optimization', {
-  name: 'Open the search',
+  name: 'Open optimization',
   partial: true,
   open: async (bench, id, task) => {
     if (!(await dataset(bench, task, 'evaluate'))) return;
@@ -47,7 +47,7 @@ taskResults.register('model', { name: 'Open the model', partial: true, open: asy
 taskResults.register('timings', { name: 'Show the timings', open: (bench, _, task) => workflow(bench, task, 'timings') });
 taskResults.register('batch', { name: 'Show the samples', partial: true, open: (bench, _, task) => workflow(bench, task, 'dataset') });
 taskResults.register('recording', {
-  name: 'Look at the recording',
+  name: 'Open recording',
   open: async (bench, folder, task) => {
     await workflow(bench, task, 'debug');
     bench.active.recordingWanted = folder;

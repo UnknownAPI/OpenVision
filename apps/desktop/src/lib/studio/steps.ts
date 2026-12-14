@@ -21,24 +21,24 @@ export function stepsOf(view: StudioView): Step[] {
   const lost = view.views.filter((v) => v.included && !v.detected).length;
   const used = fitting.some((v) => v.included && v.detected);
   return [
-    { id: 'target', title: 'Target', state: target ? 'done' : 'open', now: target ? `${target.reference}, ${many(target.features, 'feature')}` : 'what it is, and how large' },
+    { id: 'target', title: 'Target', state: target ? 'done' : 'open', now: target ? `${target.reference}, ${many(target.features, 'feature')}` : 'type and dimensions' },
     {
       id: 'pictures',
-      title: 'Pictures of it',
+      title: 'Target images',
       state: !used ? 'open' : lost > 0 ? 'doubt' : 'done',
-      now: view.views.length === 0 ? 'none yet' : `${many(fitting.length, 'to fit with', 'to fit with')}${lost > 0 ? `, not found in ${lost}` : ''}`,
+      now: view.views.length === 0 ? 'none' : `${many(fitting.length, 'image')}${lost > 0 ? `, target not detected in ${lost}` : ''}`,
     },
     {
       id: 'compute',
       title: 'Calibration',
       state: !fit ? 'open' : fit.stale || fit.warnings.length > 0 ? 'doubt' : 'done',
-      now: !fit ? 'not computed' : fit.stale ? 'out of date' : `fits within ${fit.rms.toFixed(3)} px`,
+      now: !fit ? 'not computed' : fit.stale ? 'Out of date' : `RMS ${fit.rms.toFixed(3)} px`,
     },
     {
       id: 'judge',
-      title: 'Judged by other pictures',
+      title: 'Validation',
       state: fit?.validation_problem ? 'doubt' : fit && fit.validation_rms !== null && !fit.stale ? (fit.validation_warnings.length > 0 ? 'doubt' : 'done') : 'open',
-      now: judging.length === 0 ? 'no picture kept apart' : fit?.validation_problem ? 'could not be judged' : fit && fit.validation_rms !== null && !fit.stale ? `within ${fit.validation_rms.toFixed(3)} px` : `${many(judging.length, 'picture')} kept apart`,
+      now: judging.length === 0 ? 'no validation images' : fit?.validation_problem ? 'validation failed' : fit && fit.validation_rms !== null && !fit.stale ? `RMS ${fit.validation_rms.toFixed(3)} px` : `${many(judging.length, 'validation image')}`,
     },
   ];
 }

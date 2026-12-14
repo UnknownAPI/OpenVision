@@ -826,10 +826,13 @@ export class AppModel {
       const { commands } = await this.#backend.referenceResource(file);
       return commands.flatMap((command) => (command.op === 'set_binding' ? [{ ...command, node }] : []));
     }
-    // As the service writes it: from the folder of the workflow where it is inside it.
+    return [{ op: 'set_binding', node, port: port.port, binding: { const: this.written(file) } }];
+  }
+
+  /** A file as the service writes it: from the folder of the workflow where it is inside it. */
+  written(file: string): string {
     const folder = this.doc?.path?.replace(/[\\/][^\\/]*$/, '') ?? null;
-    const written = (folder === null ? null : insideOf(folder, file)) ?? file;
-    return [{ op: 'set_binding', node, port: port.port, binding: { const: written } }];
+    return (folder === null ? null : insideOf(folder, file)) ?? file;
   }
 
   /** Makes an input read a file: one change. A resource of another kind is refused, with the reason. */
@@ -1247,7 +1250,7 @@ export class AppModel {
       } catch (error) {
         const failure = toBackendError(error);
         if (failure.diagnostics[0]?.code !== 'resource-exists') throw failure;
-        if (!(await this.#backend.confirm(`${failure.message}\n\nReplace the existing files?`))) return;
+        if (!(await this.#backend.confirm(`Replace the existing files? ${failure.message}`, { action: 'Replace', danger: true }))) return;
         info = await this.#backend.exportOutput(node, port, path, true);
       }
     });

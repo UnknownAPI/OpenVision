@@ -135,7 +135,7 @@ async function main() {
 
   console.log('save, then run the saved file with the CLI');
   for (const id of ['guard_band', 'mode']) {
-    await page.click(variable(id, '[title="Use the default again"]'));
+    await page.click(variable(id, '[data-testid^="variable-reset-"]'));
   }
   await run();
   await page.waitFor(`${value('pass')} === 'false' && ${validity('pass')} === 'valid'`, 'the run with the defaults again', 30_000);

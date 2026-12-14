@@ -78,7 +78,7 @@
     ><span data-testid={set ? 'breakpoint-marker' : undefined}></span></button>
   {/if}
   {#if data.paused && !held}
-    <div class="ov-float nodrag nopan absolute -top-8 left-0 flex gap-0.5 p-0.5" role="group" aria-label="Go on from {data.nodeId}" data-testid="step-here">
+    <div class="ov-float nodrag nopan absolute -top-8 left-0 flex gap-0.5 p-0.5" role="group" aria-label="Continue from {data.nodeId}" data-testid="step-here">
       {#each STEPS as [command, title, Icon] (command)}
         <button class="rounded-md p-1 hover:bg-accent" {title} aria-label={title} data-debug={command}><Icon class="size-3.5" /></button>
       {/each}
@@ -111,7 +111,7 @@
     {:else if data.warnings.length > 0}
       <span title={data.warnings.map((d) => d.message).join('\n')}><TriangleAlert class="size-3.5 text-warning" /></span>
     {/if}
-    {#if data.differs}<span class="shrink-0 text-[11px] text-primary" title="Not as in what this workflow is compared with" data-testid="differs">{data.differs.how}</span>{/if}
+    {#if data.differs}<span class="shrink-0 text-[11px] text-primary" title="Differs from the compared workflow" data-testid="differs">{data.differs.how}</span>{/if}
     {#if data.iterations !== null}
       <span class="font-mono text-[11px] text-muted-foreground" title="{data.iterations} iterations in the last run" data-testid="iterations">×{data.iterations}</span>
     {/if}

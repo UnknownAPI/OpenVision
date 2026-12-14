@@ -24,7 +24,7 @@ export const runPlace = (model: AppModel, how: 'run' | 'debug'): Place => ({
 /** On the right half of the viewer an image is put beside the one that is there. */
 export const viewerPlace = (model: AppModel, pane: 'primary' | 'compare'): Place => ({
   does: (item, at) => {
-    if (shownBy(model, item)) return pane === 'compare' || at.x > 0.5 ? `Show ${item.name} beside the other` : `Show ${item.name}`;
+    if (shownBy(model, item)) return pane === 'compare' || at.x > 0.5 ? `Show ${item.name} in the second viewer` : `Show ${item.name}`;
     return pane === 'primary' ? runPlace(model, 'run').does(item, at) : null;
   },
   take: async (item, at) => {
@@ -48,13 +48,13 @@ export const debugPlace = (model: AppModel): Place => ({
 });
 
 export const inputPlace = (model: AppModel, id: InterfaceId): Place => ({
-  does: (item) => (item.picture ? `Run with ${item.picture.called} as ${id} from now on` : null),
+  does: (item) => (item.picture ? `Run with ${item.picture.called} as ${id} for future runs` : null),
   take: (item) => look(model.bench, item.picture!, 'set', model, id),
 });
 
 /** Over the way back to the workflow: it opens under the hand. Let go there: in the workflow the study used. */
 export const workflowPlace = (model: AppModel): Place => ({
-  does: (item) => (item.picture ? `Run with ${item.picture.called}. Stay here a moment to choose the place` : item.form ? 'Stay here a moment to choose the property' : null),
+  does: (item) => (item.picture ? `Run with ${item.picture.called}. Hold here to open the workflow` : item.form ? 'Hold here to open the workflow' : null),
   take: (item) => (item.picture ? look(model.bench, item.picture, 'run') : Promise.resolve(false)),
   opens: () => {
     model.studio.leave();
@@ -64,7 +64,7 @@ export const workflowPlace = (model: AppModel): Place => ({
 
 /** Over the way to the datasets: what is annotated there opens under the hand. */
 export const datasetPlace = (model: AppModel): Place => ({
-  does: (item) => (item.form && model.data.draft && model.data.annotate.sample ? 'Stay here a moment to annotate with it' : null),
+  does: (item) => (item.form && model.data.draft && model.data.annotate.sample ? 'Hold here to open the dataset' : null),
   take: () => Promise.resolve(false),
   opens: () => {
     model.studio.leave();
@@ -91,8 +91,8 @@ export const samplePlace = (data: DataModel): Pick<Place, 'does' | 'take'> => {
       const known = form.on(JSON.stringify([data.path, annotate.id, annotate.role, found.type]), annotate.shown?.image.source, (assume) => annotate.carried(found, form, assume, false).then((c) => c.carry));
       if (!possible(known)) return null;
       const what = `Propose ${item.name} as ${data.className(annotate.cls!)}, from ${form.from}`;
-      if (known?.shape === null) return `${what}. It is another picture: you are asked how it belongs here`;
-      return known?.moved ? `${what}, at the same place of the part` : what;
+      if (known?.shape === null) return `${what}. From another image: you choose how coordinates are mapped`;
+      return known?.moved ? `${what}, at the corresponding position on the part` : what;
     },
     take: async (item) => {
       const [found, { form }, { annotate }] = [value(item), item, data];

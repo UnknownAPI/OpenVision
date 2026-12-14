@@ -4,6 +4,7 @@
 // The frontend holds no workflow model of its own: every mutation is sent as
 // a command and answered with a complete `DocumentState` snapshot.
 
+import type { Leaving, Sure } from '$lib/shell/confirm.svelte';
 import type { Conversion } from '$lib/bindings/Conversion';
 import type { Reach } from '$lib/bindings/Reach';
 import type { Size } from '$lib/bindings/Size';
@@ -322,7 +323,9 @@ export interface Backend {
   pickImageFiles(): Promise<string[] | null>;
   /** A small picture of a sample of the open dataset (at most `maxDimension` pixels on its longer edge). */
   fetchThumbnail(sample: string, maxDimension: number): Promise<Preview>;
-  confirm(message: string): Promise<boolean>;
+  confirm(message: string, sure?: Sure): Promise<boolean>;
+  /** Told when the window is to be closed and something would be lost by it; the answer closes it or not. */
+  onLeaving(ask: (about: Leaving) => Promise<boolean>): void;
   /**
    * Saves output `port` of `node` from the last run as resource files
    * (ADR 0042); existing files are refused (`resource-exists`) unless

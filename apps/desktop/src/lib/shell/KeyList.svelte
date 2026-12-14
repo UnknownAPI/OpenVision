@@ -66,8 +66,8 @@
 <div class="ov-float box" role="dialog" aria-label="Keys" tabindex="-1" bind:this={box} onkeydowncapture={key} data-testid="keys">
   <header class="flex items-center gap-2 px-3 pt-3 pb-2">
     <h2 class="text-sm font-semibold">Keys</h2>
-    <input class="h-7 min-w-0 flex-1 rounded-md bg-field px-2" placeholder="A command, or its keys" aria-label="Find a command" bind:this={field} bind:value={query} onfocus={() => wait(null)} data-testid="keys-query" />
-    {#if keys.any}<Button size="xs" variant="outline" onclick={() => keys.usualForAll()} data-testid="keys-usual">All as usual</Button>{/if}
+    <input class="h-7 min-w-0 flex-1 rounded-md bg-field px-2" placeholder="Search by command or shortcut" aria-label="Find a command" bind:this={field} bind:value={query} onfocus={() => wait(null)} data-testid="keys-query" />
+    {#if keys.any}<Button size="xs" variant="outline" onclick={() => keys.usualForAll()} data-testid="keys-usual">Reset all</Button>{/if}
   </header>
   <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
     {#each groups as [group, commands] (group)}
@@ -76,26 +76,26 @@
         <div class="line" class:on={waits?.id === command.id} data-testid="keys-{command.id}">
           <span class="min-w-0 flex-1 truncate">{command.name}</span>
           {#if keys.changed(command)}
-            <button class="again" title="Its usual keys: {command.keys?.map(shown).join(' or ') || 'none'}" aria-label="Usual keys of {command.name}" onclick={() => keys.usual(command, all)}><RotateCcw size={12} /></button>
+            <button class="again" title="Its usual keys: {command.keys?.map(shown).join(' or ') || 'none'}" aria-label="Reset the shortcut of {command.name}" onclick={() => keys.usual(command, all)}><RotateCcw size={12} /></button>
           {/if}
-          <button class="has" class:none={keys.of(command).length === 0} data-command={command.id} aria-label="Change the keys of {command.name}" onclick={() => wait(command)}>
+          <button class="has" class:none={keys.of(command).length === 0} data-command={command.id} aria-label="Change the shortcut of {command.name}" onclick={() => wait(command)}>
             {#if waits?.id === command.id}{pressed ? shown(pressed) : 'Press the keys…'}{:else}{keys.of(command).map(shown).join('  ·  ') || 'none'}{/if}
           </button>
         </div>
         {#if waits?.id === command.id}
           <div class="flex flex-wrap items-center gap-1.5 px-2 pb-2 text-[11px]" role="status" data-testid="keys-answer">
             <span class="min-w-40 flex-1 {wrong || holder ? 'text-warning' : 'text-muted-foreground'}">
-              {#if wrong}{wrong}{:else if holder}{shown(pressed!)} is “{holder.name}”, which would have {keys.of(holder).length > 1 ? 'its other keys left' : 'none then'}.{:else if pressed}Nothing else has it.{:else}Escape leaves it as it was.{/if}
+              {#if wrong}{wrong}{:else if holder}{shown(pressed!)} is “{holder.name}”, which would have {keys.of(holder).length > 1 ? 'Its other shortcut is kept' : 'No shortcut'}.{:else if pressed}Nothing else has it.{:else}Escape leaves it as it was.{/if}
             </span>
-            {#if pressed && !wrong}<Button size="xs" onclick={take} data-testid="keys-take">{holder ? 'Take it from there' : 'Use it'}</Button>{/if}
+            {#if pressed && !wrong}<Button size="xs" onclick={take} data-testid="keys-take">{holder ? 'Reassign' : 'Use it'}</Button>{/if}
             {#if keys.of(command).length > 0}<Button size="xs" variant="outline" onclick={() => (keys.set(command, [], all), wait(null))} data-testid="keys-none">No keys</Button>{/if}
           </div>
         {/if}
       {/each}
     {:else}
-      <p class="px-2 py-3 text-muted-foreground">Nothing is called that.</p>
+      <p class="px-2 py-3 text-muted-foreground">No matches.</p>
     {/each}
-    <p class="px-2 pt-3 text-[11px] text-muted-foreground">Delete, Escape, the arrow keys and the letters of the picture's tools belong to what is worked on and stay as they are.</p>
+    <p class="px-2 pt-3 text-[11px] text-muted-foreground">Delete, Escape, the arrow keys and the image tool shortcuts depend on the active editor and cannot be changed.</p>
   </div>
 </div>
 

@@ -3,6 +3,7 @@
   // images that are there twice, how values are spread, what a label
   // could be guessed from, where annotators differ. It shows evidence and
   // decides nothing.
+  import { Select } from '$lib/components/ui/select';
   import type { FieldValue } from '$lib/bindings/data/FieldValue';
   import type { Query } from '$lib/bindings/data/Query';
   import type { Loose } from '$lib/backend/data';
@@ -23,11 +24,11 @@
 
   const PARTS = [
     { id: 'check', title: 'Checks' },
-    { id: 'quality', title: 'How it is spread' },
-    { id: 'duplicates', title: 'Images twice' },
-    { id: 'associations', title: 'Shortcuts to a label' },
+    { id: 'quality', title: 'Distribution' },
+    { id: 'duplicates', title: 'Duplicate images' },
+    { id: 'associations', title: 'Confounding' },
     { id: 'agreement', title: 'Annotators' },
-    { id: 'explore', title: 'Alike and unusual' },
+    { id: 'explore', title: 'Similarity and outliers' },
     { id: 'analyze', title: 'More analyses' },
   ] as const;
   type Part = (typeof PARTS)[number]['id'];
@@ -86,27 +87,27 @@
   <div class="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
     <div class="flex flex-wrap items-center gap-2">
       {#if part === 'quality'}
-        <label>separately by <select class="ov-select" bind:value={by}><option value="">nothing</option>{#each variables as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</select></label>
+        <label>separately by <Select bind:value={by}><option value="">nothing</option>{#each variables as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</Select></label>
       {:else if part === 'duplicates'}
-        <label class="flex items-center gap-1"><input type="checkbox" bind:checked={near} />also images that look nearly the same</label>
+        <label class="flex items-center gap-1"><input type="checkbox" bind:checked={near} />Include near-duplicates</label>
       {:else if part === 'associations'}
-        <label>what is told
-          <select class="ov-select" bind:value={target}>
-            <option value="label">the label</option><option value="acceptance">good or defective</option><option value="partition">the partition</option>
+        <label>Predicted variable
+          <Select bind:value={target}>
+            <option value="label">the label</option><option value="acceptance">Inspection outcome</option><option value="partition">the partition</option>
             {#each overview.header.schema.classes as c (c.id)}<option value="class:{c.id}">has {c.name}</option>{/each}
-          </select>
+          </Select>
         </label>
       {:else if part === 'agreement'}
-        <input class="ov-select" bind:value={first} placeholder="first person" aria-label="First annotator" data-testid="agreement-first" />
-        <input class="ov-select" bind:value={second} placeholder="second person" aria-label="Second annotator" data-testid="agreement-second" />
+        <input class="ov-field" bind:value={first} placeholder="first person" aria-label="First annotator" data-testid="agreement-first" />
+        <input class="ov-field" bind:value={second} placeholder="second person" aria-label="Second annotator" data-testid="agreement-second" />
       {:else if part === 'explore'}
-        <label>by <select class="ov-select" bind:value={vectors}><option value="picture">a small picture of the image</option><option value="image_values">brightness, contrast, sharpness …</option></select></label>
-        <label>like <input class="ov-select w-28 font-mono" bind:value={similar} placeholder="sample id" /></label>
+        <label>by <Select bind:value={vectors}><option value="picture">Image thumbnail</option><option value="image_values">Brightness, contrast, sharpness</option></Select></label>
+        <label>like <input class="ov-field w-28 font-mono" bind:value={similar} placeholder="sample id" /></label>
       {:else if part === 'analyze'}
-        <select class="ov-select" bind:value={analyzer} onchange={() => (parameters = {})} aria-label="Analysis"><option value="">…</option>{#each analyzers as a (a.id)}<option value={a.id}>{a.title}</option>{/each}</select>
+        <Select bind:value={analyzer} onchange={() => (parameters = {})} aria-label="Analysis"><option value="">…</option>{#each analyzers as a (a.id)}<option value={a.id}>{a.title}</option>{/each}</Select>
       {/if}
       <Button size="xs" disabled={data.busy !== null || data.total === 0 || !ready} onclick={run} data-testid="quality-run">Look at {data.total} samples</Button>
-      {#if said[part] && said[part].of !== overview.revision}<span class="text-warning" data-testid="quality-earlier">The dataset changed since: this is of an earlier state.</span>{/if}
+      {#if said[part] && said[part].of !== overview.revision}<span class="text-warning" data-testid="quality-earlier">Out of date: the dataset has changed since this analysis.</span>{/if}
     </div>
 
     {#if part === 'check' && check}
@@ -138,12 +139,12 @@
           <li class="flex gap-2 border-b px-2 py-1 last:border-b-0">
             <span class="w-24 shrink-0">{words(g.tie)}</span>{@render samples(g.samples)}
             <span class="ml-auto text-muted-foreground">{g.partitions.length > 1 ? `in ${g.partitions.map((p) => p || 'none').join(' and ')}` : ''} {g.intended ? `meant: ${words(g.intended)}` : ''}</span>
-            {#if data.draft && !g.intended}<Button size="xs" variant="ghost" onclick={() => data.edit({ edit: 'mark_repeats', samples: g.samples })}>They are meant to look alike</Button>{/if}
+            {#if data.draft && !g.intended}<Button size="xs" variant="ghost" onclick={() => data.edit({ edit: 'mark_repeats', samples: g.samples })}>Mark as intended duplicates</Button>{/if}
           </li>
         {/each}
       </ul>
     {:else if part === 'associations' && associations}
-      <p class="text-muted-foreground">A label that can be told from the camera or the lighting may teach a model the wrong thing. That two things go together does not say that one causes the other.</p>
+      <p class="text-muted-foreground">If the label can be predicted from the camera or the lighting, a model may learn that instead of the defect. Correlation does not imply causation.</p>
       <Findings {data} findings={associations.findings} />
       <Facts
         columns={['variable', 'how strongly', 'measure', 'p', 'told right by it alone', 'known of']}
@@ -171,10 +172,10 @@
           <p class="text-muted-foreground">Two of {explored.dimensions} dimensions ({explored.projection}), which show {percent(explored.shown_variance, 1)} of the differences. Distances on this map are not the distances between the images.</p>
         </div>
         <div class="flex flex-col gap-2">
-          {#if explored.similar.length > 0}<div><h3 class="font-medium">Most like {said.explore?.found.like}</h3>{@render samples(explored.similar.map((s) => s.sample))}</div>{/if}
-          <div><h3 class="font-medium">Least like any other</h3>{@render samples(explored.unusual.map((s) => s.sample))}</div>
-          {#if explored.diverse.length > 0}<div><h3 class="font-medium">Ten that cover the most</h3>{@render samples(explored.diverse)}</div>{/if}
-          {#if explored.doubtful.length > 0}<Facts title="Labelled otherwise than their neighbours" columns={['sample', 'label', 'neighbours', 'share']} rows={explored.doubtful.map((d) => [d.sample, d.label, d.neighbours, number(d.share, 2)])} />{/if}
+          {#if explored.similar.length > 0}<div><h3 class="font-medium">Most similar {said.explore?.found.like}</h3>{@render samples(explored.similar.map((s) => s.sample))}</div>{/if}
+          <div><h3 class="font-medium">Outliers</h3>{@render samples(explored.unusual.map((s) => s.sample))}</div>
+          {#if explored.diverse.length > 0}<div><h3 class="font-medium">Ten most representative</h3>{@render samples(explored.diverse)}</div>{/if}
+          {#if explored.doubtful.length > 0}<Facts title="Label differs from similar samples" columns={['sample', 'label', 'neighbours', 'share']} rows={explored.doubtful.map((d) => [d.sample, d.label, d.neighbours, number(d.share, 2)])} />{/if}
           {#each explored.notes as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}
         </div>
       </div>

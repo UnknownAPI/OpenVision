@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Select } from '$lib/components/ui/select';
   import type { Snippet } from 'svelte';
   import { SvelteFlowProvider } from '@xyflow/svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -49,7 +50,7 @@
           <span class="text-muted-foreground">Results of</span>
           <span class="font-mono">{shownNode}</span>
           {#if siblings.length > 1}
-            <select
+            <Select
               class="h-4 rounded-md bg-field px-1 font-mono text-[11px]"
               title="Which run of this node the canvas shows"
               data-testid="run-select"
@@ -59,7 +60,7 @@
               {#each siblings as run, index (index)}
                 <option value={index}>{runTitle(run)}{run.status === 'completed' ? '' : ` — ${run.status}`}</option>
               {/each}
-            </select>
+            </Select>
           {:else}
             <span>{runTitle(model.nestedRun)}</span>
           {/if}

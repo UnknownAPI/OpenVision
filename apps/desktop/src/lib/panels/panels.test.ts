@@ -399,7 +399,17 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
     expect(backend.callsTo('updateLayout')[0]?.[0]).toEqual({ op: 'set_run_input', id: 'threshold', value: 90 });
     expect(backend.callsTo('applyEdit')).toHaveLength(0);
 
+    // What declares it is apart from that, and says where the input is used.
+    await fireEvent.click(screen.getByTestId('input-about-threshold'));
+    const definition = screen.getByTestId('input-definition-threshold');
+    expect((within(definition).getByLabelText('Type of input threshold') as HTMLSelectElement).value).toBe('core.int');
+    expect((within(definition).getByLabelText('Default of input threshold') as HTMLInputElement).value).toBe('128');
+    expect(definition.textContent).toMatch(/Used by.*\./);
+    await fireEvent.click(screen.getByTestId('input-about-threshold'));
+    expect(screen.queryByTestId('input-definition-threshold')).toBeNull();
+
     // Declaring an input is a workflow edit.
+    await fireEvent.click(screen.getByLabelText('New input'));
     await fireEvent.input(screen.getByLabelText('New input id'), { target: { value: 'limit' } });
     const type = screen.getByLabelText('New input type') as HTMLSelectElement;
     // Every registered data type is offered; the pre-selected one is used here.

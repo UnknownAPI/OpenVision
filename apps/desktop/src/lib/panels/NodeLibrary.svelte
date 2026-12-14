@@ -110,7 +110,7 @@
     }
     const inside = (a: Entry, b: Entry) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name);
     const all = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, entries]): Section => ({ id: name, name, entries: entries.sort(inside), open: false }));
-    if (plain.length > 0) all.push({ id: 'structures', name: 'Build and take apart', entries: plain.sort(inside), open: false });
+    if (plain.length > 0) all.push({ id: 'structures', name: 'Construct and decompose', entries: plain.sort(inside), open: false });
     return all;
   });
   const liked = $derived.by<Section[]>(() => {
@@ -186,7 +186,7 @@
     <NodeTile {model} item={entry.item} testid="{prefix}subgraph-{id}" {chosen} addLabel="Add a call of {id}" onopen={() => model.enterSubgraph(id)} ontell={(row) => tell(entry, row)}>
       <button
         class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
-        title="Where it is used, what it runs, copying and removing it"
+        title="Usage, contents, duplicate and delete"
         aria-expanded={expanded === id}
         data-testid="function-uses-{id}"
         onclick={() => (expanded = expanded === id ? null : id)}
@@ -213,7 +213,7 @@
           {#if info.node_types.length > 0}<li class="ov-text text-muted-foreground" data-testid="function-node-types-{id}">Nodes: {info.node_types.join(', ')}</li>{/if}
         </ul>
         <div class="mt-1.5 flex gap-1">
-          <button class="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-accent" title="Copy this subgraph under a new id (nothing runs the copy yet)" aria-label="Duplicate subgraph {id}" onclick={() => model.duplicateSubgraph(id)}><Copy class="size-3" /> Copy</button>
+          <button class="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-accent" title="Duplicate this subgraph under a new identifier" aria-label="Duplicate subgraph {id}" onclick={() => model.duplicateSubgraph(id)}><Copy class="size-3" /> Copy</button>
           <button class="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-accent hover:text-destructive" title="Remove this subgraph (only possible when no node runs it)" aria-label="Remove subgraph {id}" onclick={() => model.edit({ op: 'remove_subgraph', id })}><Trash2 class="size-3" /> Remove</button>
         </div>
       </div>
@@ -239,10 +239,10 @@
       <Search class="size-3.5 shrink-0" />
       <input class="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" placeholder="Find a node" aria-label="Search nodes" aria-describedby="nodes-how" bind:value={search} oninput={() => (at = 0)} onkeydown={key} spellcheck="false" />
       {#if from !== null || filtered}
-        <button class="flex shrink-0 rounded-md p-1 hover:text-foreground {filtered ? 'text-primary' : ''}" title={filtered ? 'Show every node' : `Only what can follow ${title}`} aria-label="Only what can follow the chosen node" aria-pressed={filtered} data-testid="nodes-following" onclick={() => (filtered = !filtered)}><ListFilter class="size-3.5" /></button>
+        <button class="flex shrink-0 rounded-md p-1 hover:text-foreground {filtered ? 'text-primary' : ''}" title={filtered ? 'Show every node' : `Only what can follow ${title}`} aria-label="Compatible with the selected node" aria-pressed={filtered} data-testid="nodes-following" onclick={() => (filtered = !filtered)}><ListFilter class="size-3.5" /></button>
       {/if}
     </div>
-    <span id="nodes-how" class="sr-only">Up and down go through what is found, Enter adds it after the node that is chosen.</span>
+    <span id="nodes-how" class="sr-only">Use the arrow keys to select a node and Enter to add it after the selected node.</span>
     <span class="sr-only" aria-live="polite">{words && found[at] ? `${found[at]!.name}, ${at + 1} of ${found.length}` : ''}</span>
     {#if filtered}<p class="px-1 pt-1.5 text-[11px] text-muted-foreground">{#if from !== null}What can follow <span class="text-foreground">{title}</span>{:else}Choose a node to see what can follow it{/if}</p>{/if}
   </div>
@@ -279,7 +279,7 @@
               void create();
             }}
           >
-            <input class="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" placeholder="New subgraph…" title="Its id: letters, digits and _" aria-label="New subgraph id" bind:value={newSubgraph} spellcheck="false" />
+            <input class="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" placeholder="New subgraph…" title="Identifier: letters, digits and _" aria-label="New subgraph id" bind:value={newSubgraph} spellcheck="false" />
             <button type="submit" class="p-1 hover:text-foreground disabled:opacity-40" title="Create an empty subgraph and open it" aria-label="Create subgraph" disabled={!newSubgraph.trim()}><Plus class="size-3.5" /></button>
             <button
               type="button"
@@ -310,7 +310,7 @@
           {/each}
         </div>
       {:else}
-        <p class="p-3 text-xs text-muted-foreground">{model.catalog ? 'Nothing in the library can follow it.' : 'No node catalog loaded.'}</p>
+        <p class="p-3 text-xs text-muted-foreground">{model.catalog ? 'No compatible node.' : 'No node catalog loaded.'}</p>
       {/each}
     {/if}
   </div>

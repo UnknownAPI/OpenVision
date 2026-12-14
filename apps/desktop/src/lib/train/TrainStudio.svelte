@@ -30,7 +30,7 @@
   <nav class="ov-side w-64 overflow-y-auto pb-3" aria-label="Training">
     <div class="flex flex-wrap gap-1 p-2">
       <Button size="xs" onclick={() => (train.view = 'new')} data-testid="train-new">New training…</Button>
-      <Button size="xs" variant="ghost" onclick={() => train.repeat()} title="Makes an experiment of a configuration file" data-testid="train-repeat">From a file…</Button>
+      <Button size="xs" variant="ghost" onclick={() => train.repeat()} title="Creates an experiment from a configuration file" data-testid="train-repeat">From a file…</Button>
     </div>
     <h3 class="flex items-center gap-1 px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
       Experiments
@@ -53,7 +53,7 @@
             {#if working(e.status) && e.progress?.epochs}<progress class="mt-1 block h-1 w-full" max={e.progress.epochs} value={e.progress.epoch ?? 0} aria-label="Epochs of {e.id}"></progress>{/if}
           </button>
         </li>
-      {:else}<li class="p-2 text-muted-foreground">No experiment yet. One needs a frozen version with a training part.</li>{/each}
+      {:else}<li class="p-2 text-muted-foreground">No experiments yet. An experiment requires a frozen version with a training partition.</li>{/each}
     </ul>
     <h3 class="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">Models</h3>
     <ul data-testid="train-models">
@@ -64,10 +64,10 @@
             <span class="block truncate text-muted-foreground">{m.id} · {m.stage} · of {m.from.experiment}</span>
           </button>
         </li>
-      {:else}<li class="p-2 text-muted-foreground">None. A model is exported from an experiment.</li>{/each}
+      {:else}<li class="p-2 text-muted-foreground">No models yet. Export one from an experiment.</li>{/each}
     </ul>
     <h3 class="flex items-center px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">
-      What to annotate next
+      Active learning
       <Button class="ml-auto" size="xs" variant="ghost" onclick={() => (train.view = 'select')} data-testid="select-new">Choose…</Button>
     </h3>
     <ul data-testid="train-selections">
@@ -80,13 +80,13 @@
         </li>
       {/each}
     </ul>
-    <h3 class="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">Where it runs</h3>
+    <h3 class="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">Compute environment</h3>
     <ul>
       {#each train.backends as b (b.id)}
         <li data-chosen={train.view === 'computer' && train.environments[b.id] !== undefined}>
           <button class={entry} onclick={() => train.computer(b.id)} data-testid="backend-{b.id}">
             <span class="block truncate">{b.name}</span>
-            <span class="block truncate text-muted-foreground">{b.remote ? 'another computer' : 'this computer'} · {b.architectures.length} architecture{b.architectures.length === 1 ? '' : 's'}</span>
+            <span class="block truncate text-muted-foreground">{b.remote ? 'Remote computer' : 'This computer'} · {b.architectures.length} architecture{b.architectures.length === 1 ? '' : 's'}</span>
           </button>
         </li>
       {/each}

@@ -131,7 +131,7 @@
 <section class="flex h-full min-h-0 flex-col" data-testid="project-explorer">
   {#if project.folder === null}
     <div class="flex flex-col items-start gap-2 p-4 text-xs text-muted-foreground">
-      <p>The workflows, models, calibrations, datasets and images of a folder, what is wrong with them and what uses what.</p>
+      <p>Open a folder to browse its workflows, models, calibrations, datasets and images.</p>
       <Button variant="outline" size="sm" onclick={() => project.choose()} data-testid="open-folder"><FolderOpen />Open folder…</Button>
     </div>
   {:else}
@@ -145,7 +145,7 @@
             void create('workflow');
           }}
         >
-          <Input class="h-7 text-xs" placeholder="name, or folder/name" aria-label="Name of what is new" bind:value={made} oninput={() => (refused = null)} spellcheck={false} data-testid="create-name" />
+          <Input class="h-7 text-xs" placeholder="Name or folder/name" aria-label="Name of the new file" bind:value={made} oninput={() => (refused = null)} spellcheck={false} data-testid="create-name" />
           {#if refused}<p class="ov-text text-[11px] text-destructive" role="alert" data-testid="create-refused">{refused}</p>{/if}
           <div class="flex gap-1">
             <Button size="xs" type="submit" disabled={made.trim() === ''} data-testid="create-workflow">Workflow</Button>
@@ -153,13 +153,13 @@
           </div>
         </form>
       </More>
-      <Button variant="ghost" size="icon-sm" title="Look again" aria-label="Look again" onclick={() => project.load()}><RefreshCw class={project.loading ? 'animate-spin' : ''} /></Button>
+      <Button variant="ghost" size="icon-sm" title="Refresh" aria-label="Refresh" onclick={() => project.load()}><RefreshCw class={project.loading ? 'animate-spin' : ''} /></Button>
     </div>
     <div class="relative px-3 pb-1.5">
       <Search class="pointer-events-none absolute top-[9px] left-5.5 size-3.5 text-muted-foreground" />
       <Input class="h-8 rounded-[10px] pl-8 text-xs" placeholder="Files, functions, node types" aria-label="Search the project" bind:value={project.query} oninput={typed} spellcheck={false} data-testid="project-query" />
     </div>
-    <div class="flex shrink-0 gap-0.5 px-3 pb-1.5" role="group" aria-label="Only one kind of file">
+    <div class="flex shrink-0 gap-0.5 px-3 pb-1.5" role="group" aria-label="Filter by file type">
       {#each KINDS as [of, name, Sign] (of)}
         <button class="flex h-6 flex-1 items-center justify-center rounded-md {of === chosen ? 'bg-chosen text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}" title={name} aria-label={name} aria-pressed={of === chosen} onclick={() => kind(of)} data-testid="project-kind-{of}"><Sign size={14} /></button>
       {/each}
@@ -170,16 +170,16 @@
       <div role="tree" aria-label="Files of the project" onkeydown={key} bind:this={rows}>
         {@render branch(tree)}
       </div>
-      {#if project.entries?.length === 0 && !project.error}<p class="px-2 py-2 text-muted-foreground">{searched ? 'Nothing in this folder is like that.' : 'Nothing here that OpenVision knows.'}</p>{/if}
+      {#if project.entries?.length === 0 && !project.error}<p class="px-2 py-2 text-muted-foreground">{searched ? 'No matching files.' : 'No supported files in this folder.'}</p>{/if}
       {#if project.total > (project.entries?.length ?? 0)}<p class="px-2 py-2 text-muted-foreground">{project.entries?.length} of {project.total}: search for the others.</p>{/if}
       {#if project.tied.length > 0 && !searched}
         <details class="mt-2 px-2 text-muted-foreground" data-testid="project-tied">
           <summary class="cursor-pointer">{project.tied.length === 1 ? 'One file needs' : `${project.tied.length} files need`} something outside this folder</summary>
-          <p class="ov-text py-1">Copied to another place or computer, they do not find it. Put it into the folder and name it from there.</p>
+          <p class="ov-text py-1">External files are not found when the project is moved. Copy them into the project folder and update the path.</p>
           {#each project.tied as entry (entry.path)}<button class="block max-w-full truncate hover:text-foreground hover:underline" title={entry.references.filter((r) => r.outside).map((r) => r.path).join('\n')} onclick={() => project.reveal(entry.path)}>{entry.path}</button>{/each}
         </details>
       {/if}
-      {#if project.truncated}<p class="px-2 py-2 text-warning">The folder has more files than are looked at.</p>{/if}
+      {#if project.truncated}<p class="px-2 py-2 text-warning">The folder contains more files than can be indexed.</p>{/if}
     </div>
   {/if}
 </section>
@@ -219,11 +219,11 @@
     >
       <Sign size={14} class="shrink-0 text-muted-foreground" />
       <span class="truncate" class:font-semibold={open.has(entry.path)}>{name}</span>
-      {#if changed}<span class="size-1.5 shrink-0 rounded-full {changed.conflicted ? 'bg-destructive' : 'bg-primary'}" title={changed.conflicted ? 'Changed by both sides of a merge' : changed.untracked ? 'Not in version control yet' : 'Not as in the last commit'} data-testid="uncommitted-{entry.path}"></span><span class="sr-only">, not as committed</span>{/if}
+      {#if changed}<span class="size-1.5 shrink-0 rounded-full {changed.conflicted ? 'bg-destructive' : 'bg-primary'}" title={changed.conflicted ? 'Changed by both sides of a merge' : changed.untracked ? 'Not tracked by Git' : 'Modified since the last commit'} data-testid="uncommitted-{entry.path}"></span><span class="sr-only">, not as committed</span>{/if}
       {#if entry.problems?.length}<CircleAlert size={13} class="shrink-0 text-destructive" aria-label="{entry.problems.length} problems" />{/if}
     </button>
-    {#if item}<button class="users add" title="Read it in the graph shown" aria-label="Read {name} in the graph" onclick={() => carry.add(item, model)} data-testid="use-{entry.path}"><Plus size={13} /></button>{/if}
-    <button class="users" class:shown={project.usage?.path === entry.path} title="What is wrong with it, what uses it, another name" aria-label="About {name}" aria-expanded={project.usage?.path === entry.path} onclick={() => project.showUsers(entry.path)}><Link2 size={13} /></button>
+    {#if item}<button class="users add" title="Add to the current graph" aria-label="Read {name} in the graph" onclick={() => carry.add(item, model)} data-testid="use-{entry.path}"><Plus size={13} /></button>{/if}
+    <button class="users" class:shown={project.usage?.path === entry.path} title="Details: problems, usage, rename" aria-label="About {name}" aria-expanded={project.usage?.path === entry.path} onclick={() => project.showUsers(entry.path)}><Link2 size={13} /></button>
   </div>
   {#if project.usage?.path === entry.path}
     {@const { used_by: users, may_concern: concerned } = project.usage.usage}
@@ -276,8 +276,8 @@
       {#each users as user, i (i)}
         <button class="block max-w-full truncate hover:text-foreground hover:underline" title={user.path} onclick={() => { const found = project.all.find((e) => e.path === user.path); if (found) void project.open(found); }}>{user.path.split('/').pop()}</button>
       {:else}Nothing here uses it.{/each}
-      {#if concerned.length > users.length}<div>A change may concern {concerned.length} files.</div>{/if}
-      {#if project.renaming?.path !== entry.path}<button class="mt-0.5 underline decoration-dotted underline-offset-2 hover:text-foreground" title="Another name or folder; what names it is changed along (F2)" onclick={() => project.rename(entry.path)} data-testid="rename">Rename or move</button>{/if}
+      {#if concerned.length > users.length}<div>Affected by changes {concerned.length} files.</div>{/if}
+      {#if project.renaming?.path !== entry.path}<button class="mt-0.5 underline decoration-dotted underline-offset-2 hover:text-foreground" title="Rename or move (F2). References are updated." onclick={() => project.rename(entry.path)} data-testid="rename">Rename or move</button>{/if}
     </div>
   {/if}
 {/snippet}

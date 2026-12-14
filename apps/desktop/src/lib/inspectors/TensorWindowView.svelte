@@ -9,6 +9,7 @@
   // selection as block means (ADR 0059) and draws them in grey levels from
   // the finite minimum to the maximum; it is a picture of numbers, labelled
   // as such, not an image of the scene.
+  import { NumberField } from '$lib/components/ui/number';
   import type { FeatureMap } from '$lib/bindings/FeatureMap';
   import type { TensorSummary } from '$lib/bindings/TensorSummary';
   import type { TensorWindow } from '$lib/bindings/TensorWindow';
@@ -158,15 +159,15 @@
       {#each { length: fixed } as _, axis (axis)}
         <label class="flex items-center gap-1 text-muted-foreground">
           {axisName(axis)}
-          <input
-            type="number"
-            class="w-12 rounded bg-field px-1 font-mono"
-            min="0"
+          <NumberField
+            class="w-16"
+            whole
+            min={0}
             max={(summary.shape[axis] ?? 1) - 1}
             value={index[axis] ?? 0}
-            data-testid="tensor-index-{axis}"
-            onchange={(event) => {
-              const v = Math.min(Math.max(Math.trunc(Number(event.currentTarget.value)) || 0, 0), (summary.shape[axis] ?? 1) - 1);
+            label="Index of axis {axisName(axis)}"
+            testid="tensor-index-{axis}"
+            onchange={(v) => {
               index = index.map((x, i) => (i === axis ? v : x));
               offset = 0;
             }}

@@ -85,12 +85,12 @@
           <div class="flex items-center gap-1">
             <div class="min-w-0 flex-1 truncate text-sm font-semibold">{view.title}</div>
             {#if triable && !trying}
-              <button class="tool" title="Change values and see what they do before they become part of the workflow" disabled={model.debug.active} onclick={() => model.trying.begin(view.nodeId)} data-testid="try-values">Try values</button>
+              <button class="tool" title="Change values and preview the result before applying them to the workflow" disabled={model.debug.active} onclick={() => model.trying.begin(view.nodeId)} data-testid="try-values">Try values</button>
             {/if}
             {#if view.known && view.bodies.length === 0}<button class="tool" aria-label="Explain {view.title}" title="Explain this node (F1)" onclick={() => model.bench.learn.open(`node:${view.typeId}`)} data-testid="node-explain"><CircleQuestionMark class="size-3.5" /></button>{/if}
-            <button class="tool" aria-expanded={more} aria-label="Pauses and display" title="Pauses and display" onclick={() => (more = !more)} data-testid="node-more"><Settings2 class="size-3.5" /></button>
+            <button class="tool" aria-expanded={more} aria-label="Node details" title="Details, breakpoints and display" onclick={() => (more = !more)} data-testid="node-more"><Settings2 class="size-3.5" /></button>
           </div>
-          <div class="truncate font-mono text-[11px] text-muted-foreground" title="{view.nodeId}: {view.typeId}">{view.nodeId} · {view.typeId}{definition ? ` v${definition.version}` : ''}</div>
+          <div class="truncate font-mono text-[11px] text-muted-foreground" title="Identifier of this node">{view.nodeId}</div>
           {#each view.bodies as body, index (index)}
             <button class="mt-1 mr-1 rounded-md bg-field px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent" title="Show the graph of this subgraph" data-testid="open-subgraph-{body.subgraph}" onclick={() => model.enterSubgraph(body.subgraph, view.nodeId)}>
               {view.bodies.length > 1 ? `${body.role}: ` : 'open '}{body.subgraph}
@@ -111,14 +111,15 @@
               Everything the workflow says about the node is kept and saved as it is.
             </div>
           {:else}
-            <div class="mt-1 text-muted-foreground">{view.description}</div>
-            <div class="mt-1 flex flex-wrap gap-x-2 text-[11px] text-muted-foreground">
-              <span>{view.category}</span>
-              {#if view.extension}<span title="Extension that registered this node">{view.extension}</span>{/if}
-              {#if definition?.capabilities.stateful}<span>stateful</span>{/if}
-              {#if definition && !definition.capabilities.deterministic}<span>non-deterministic</span>{/if}
-              {#if definition?.capabilities.side_effects}<span class="text-warning">side effects</span>{/if}
-            </div>
+            <!-- Two lines say what it is for; the rest is read on request. -->
+            <button class="mt-1 block w-full text-left text-muted-foreground {more ? '' : 'line-clamp-2'}" aria-expanded={more} title={more ? '' : view.description} onclick={() => (more = !more)} data-testid="node-description">{view.description}</button>
+            {#if definition && (definition.capabilities.stateful || !definition.capabilities.deterministic || definition.capabilities.side_effects)}
+              <div class="mt-1 flex flex-wrap gap-1 text-[11px]">
+                {#if definition.capabilities.side_effects}<span class="rounded-md bg-muted px-1.5 text-warning" title="Running this node changes something outside the workflow">Side effects</span>{/if}
+                {#if definition.capabilities.stateful}<span class="rounded-md bg-muted px-1.5 text-muted-foreground" title="Its result depends on earlier runs">Stateful</span>{/if}
+                {#if !definition.capabilities.deterministic}<span class="rounded-md bg-muted px-1.5 text-muted-foreground" title="The same inputs may give another result">Non-deterministic</span>{/if}
+              </div>
+            {/if}
           {/if}
           {#each files as file (file.path)}
             <button
@@ -133,28 +134,33 @@
           {/each}
           <div class="mt-2 rounded-lg bg-field px-2 py-1.5 text-[11px] text-muted-foreground" class:hidden={!more && breaks.length === 0} data-opener="node-more">
             <div class="flex items-center gap-3" title="Pause a debug run (Ctrl+F5) at this node">
-              Pause
+              Breakpoint
               {#each ['before', 'after'] as const as when (when)}
                 <label class="flex items-center gap-1">
                   <input type="checkbox" class="size-3.5 accent-destructive" checked={breaks.includes(when)} onchange={() => model.debug.toggle(view.nodeId, when)} data-testid="breakpoint-{when}" />
                   {when}
                 </label>
               {/each}
-              <button class="tool ml-auto" title="Debug: go on to this node and pause before it, once (starts a debug run if none is in progress)" disabled={model.debug.active && !model.debug.paused} onclick={() => model.debug.runTo(view.nodeId)} data-testid="run-to-node">run to here</button>
+              <button class="tool ml-auto" title="Debug: go on to this node and pause before it, once (starts a debug run if none is in progress)" disabled={model.debug.active && !model.debug.paused} onclick={() => model.debug.runTo(view.nodeId)} data-testid="run-to-node">Run to here</button>
             </div>
             <label class="mt-1 flex items-center gap-1">
               <input type="checkbox" class="size-3.5 accent-primary" checked={view.collapsed} onchange={(event) => model.updateLayout({ op: 'set_collapsed', node: view.nodeId, collapsed: event.currentTarget.checked })} />
-              Drawn small on the canvas
+              Collapse on the canvas
             </label>
+            <dl class="mt-1.5 grid grid-cols-[5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 border-t pt-1.5" data-testid="node-details">
+              <dt>Node type</dt><dd class="truncate font-mono" title={view.typeId}>{view.typeId}{definition ? ` v${definition.version}` : ''}</dd>
+              {#if view.category}<dt>Category</dt><dd class="truncate">{view.category}</dd>{/if}
+              {#if view.extension}<dt>Extension</dt><dd class="truncate">{view.extension}</dd>{/if}
+            </dl>
           </div>
         </div>
 
         {#if trying}
           <div class="sticky top-0 z-10 mx-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted px-2 py-1 text-[11px]" data-testid="trying">
-            <span class="min-w-0 flex-1">Trying values: the workflow stays as it is.{model.trying.pending ? ' …' : ''}</span>
-            <Button size="xs" disabled={!model.trying.changed} onclick={() => model.trying.keep()} data-testid="try-keep">Keep</Button>
+            <span class="min-w-0 flex-1">Preview: the workflow is unchanged.{model.trying.pending ? ' …' : ''}</span>
+            <Button size="xs" disabled={!model.trying.changed} onclick={() => model.trying.keep()} data-testid="try-keep">Apply</Button>
             <Button size="xs" variant="outline" onclick={() => model.trying.discard()} data-testid="try-discard">Discard</Button>
-            <label class="flex w-full items-center gap-1 text-[11px] text-muted-foreground"><input type="checkbox" class="size-3.5 accent-primary" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />also what comes after it</label>
+            <label class="flex w-full items-center gap-1 text-[11px] text-muted-foreground"><input type="checkbox" class="size-3.5 accent-primary" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />Include downstream nodes</label>
           </div>
         {/if}
         {#if model.trying.problem && model.trying.of === view.nodeId}<div class="px-3 py-1 text-[11px] text-destructive" data-testid="try-problem">{model.trying.problem}</div>{/if}
@@ -171,7 +177,10 @@
         {/if}
 
         {#if view.typeParams.length > 0}
-          <div class="ov-section">Type parameters</div>
+          <!-- Found out by the compiler in nearly every case: one line says them. -->
+          {@const open = view.typeParams.some((p) => p.explicit !== null || p.resolved === null)}
+          <details {open} data-testid="type-params">
+            <summary class="truncate px-3 pt-3 pb-1 text-muted-foreground"><span class="font-semibold">Types</span>&ensp;{view.typeParams.map((p) => `${p.name}: ${p.resolvedText}`).join(', ')}</summary>
           {#each view.typeParams as param (param.id)}
             <div class="px-3 py-1" data-testid="inspector-type-param-{param.id}">
               <div class="flex items-center gap-1.5">
@@ -180,14 +189,15 @@
                 <span class="ml-auto font-mono text-[11px]" class:text-destructive={param.resolved === null} data-testid="type-param-resolved">{param.resolvedText}</span>
               </div>
               <div class="mt-1">
-                <TypePicker value={param.explicit} types={model.types} allowNone="inferred" label="Type for {param.name}" onchange={(type) => model.edit({ op: 'set_type_argument', node: view.nodeId, param: param.id, type })} />
+                <TypePicker value={param.explicit} types={model.types} allowNone="Inferred" label="Type for {param.name}" onchange={(type) => model.edit({ op: 'set_type_argument', node: view.nodeId, param: param.id, type })} />
               </div>
             </div>
           {/each}
+          </details>
         {/if}
 
         {#if view.inputs.length >= MANY}
-          <label class="mx-3 mt-2 flex h-7 items-center gap-1.5 rounded-md bg-field px-2 text-muted-foreground focus-within:outline-2 focus-within:outline-ring">
+          <label class="ov-field mx-3 mt-2 flex items-center gap-1.5 text-muted-foreground focus-within:outline-2 focus-within:outline-ring">
             <Search class="size-3.5 shrink-0" />
             <input class="min-w-0 flex-1 bg-transparent text-foreground outline-none" placeholder="Find a property" aria-label="Find a property" bind:value={wanted} onkeydown={(e) => { if (e.key === 'Escape' && wanted !== '') { e.stopPropagation(); wanted = ''; } }} data-testid="find-property" />
           </label>
@@ -195,7 +205,7 @@
         {#each groups as group (group.title)}
           <div class="ov-section">{group.title}</div>
           {@render rows(group.rows)}
-          {#if group.rows.length === 0}<p class="px-3 text-muted-foreground">No property is called that.</p>{/if}
+          {#if group.rows.length === 0}<p class="px-3 text-muted-foreground">No matching property.</p>{/if}
         {/each}
         {#if advanced.length > 0}
           <details data-testid="advanced-inputs" open={model.memory.get('advanced', false) || advanced.some((r) => r.hasError || (r.kind !== 'default' && r.kind !== 'unbound'))}>

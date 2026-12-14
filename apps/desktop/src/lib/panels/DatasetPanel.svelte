@@ -5,6 +5,7 @@
   // over all listed samples as a batch. Expected classifications (what a
   // person says) and batch outcomes (what the workflow said) stay in
   // separate columns; accepted, rejected and invalid are never merged.
+  import { Select } from '$lib/components/ui/select';
   import { untrack } from 'svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -114,7 +115,7 @@
       <span class="mx-1 h-4 w-px bg-border"></span>
       <label class="flex items-center gap-1" title="The workflow input that receives each sample's file">
         input
-        <select
+        <Select
           class="rounded bg-field px-1"
           value={data.target ?? ''}
           onchange={(e) => (data.input = e.currentTarget.value || null)}
@@ -122,11 +123,11 @@
         >
           {#if !data.target}<option value="">—</option>{/if}
           {#each data.stringInputs as id (id)}<option value={id}>{id}</option>{/each}
-        </select>
+        </Select>
       </label>
       <label class="flex items-center gap-1" title="The boolean output that accepts (true) or rejects (false) a part">
         verdict
-        <select
+        <Select
           class="rounded bg-field px-1"
           value={data.verdictOutput ?? ''}
           onchange={(e) => (data.verdict = e.currentTarget.value || null)}
@@ -134,11 +135,11 @@
         >
           {#if !data.verdictOutput}<option value="">—</option>{/if}
           {#each data.boolOutputs as id (id)}<option value={id}>{id}</option>{/each}
-        </select>
+        </Select>
       </label>
       <label class="flex items-center gap-1" title="A string output naming each part's outcome (good, to clean, unknown …), one of the dataset's outcomes; none: classify by the verdict">
         outcome
-        <select
+        <Select
           class="rounded bg-field px-1"
           value={data.outcomeOutput ?? ''}
           onchange={(e) => (data.outcome = e.currentTarget.value)}
@@ -146,10 +147,10 @@
         >
           <option value="">— (verdict)</option>
           {#each data.stringOutputs as id (id)}<option value={id}>{id}</option>{/each}
-        </select>
+        </Select>
       </label>
       {#if data.batchRunning}
-        <Button variant="ghost" size="xs" disabled={data.stopping} title={data.stopping ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => data.cancelBatch()} data-testid="batch-cancel">{data.stopping ? 'Stopping…' : 'Cancel batch'}</Button>
+        <Button variant="ghost" size="xs" disabled={data.stopping} title={data.stopping ? 'Stopping after the current computation' : undefined} onclick={() => data.cancelBatch()} data-testid="batch-cancel">{data.stopping ? 'Stopping…' : 'Cancel batch'}</Button>
         <span class="text-muted-foreground" data-testid="batch-progress">{data.progress?.results.length ?? 0} of {data.progress?.total ?? 0}</span>
       {:else}
         <Button
@@ -175,7 +176,7 @@
           {/if}
           <span class={OUTCOME_CLASS.invalid}>{counts.invalid} invalid</span>
           {#if counts.cancelled > 0}· <span class={OUTCOME_CLASS.cancelled}>{counts.cancelled} cancelled</span>{/if}
-          {#if disagreements > 0}· <button class="text-destructive underline decoration-dotted underline-offset-2" aria-pressed={data.said === 'wrong'} title="List only these" onclick={() => (data.said = data.said === 'wrong' ? null : 'wrong')} data-testid="batch-wrong">{disagreements} disagree with expected</button>{/if}
+          {#if disagreements > 0}· <button class="text-destructive underline decoration-dotted underline-offset-2" aria-pressed={data.said === 'wrong'} title="Show only these samples" onclick={() => (data.said = data.said === 'wrong' ? null : 'wrong')} data-testid="batch-wrong">{disagreements} disagree with expected</button>{/if}
         </span>
         {#each byExpected as row (row.expected)}
           <span class="text-muted-foreground" data-testid="batch-expected-{row.expected}"
@@ -198,22 +199,22 @@
         oninput={(e) => (data.text = e.currentTarget.value)}
         aria-label="Filter samples by name"
       />
-      <select class="rounded bg-field px-1" value={data.expected ?? ''} onchange={(e) => (data.expected = (e.currentTarget.value || null) as Expected | null)} aria-label="Filter by expected">
+      <Select class="rounded bg-field px-1" value={data.expected ?? ''} onchange={(e) => (data.expected = (e.currentTarget.value || null) as Expected | null)} aria-label="Filter by expected">
         <option value="">any expected</option>
         {#each EXPECTED as e (e)}<option value={e}>{e}</option>{/each}
-      </select>
-      <select class="rounded bg-field px-1" value={data.tag ?? ''} onchange={(e) => (data.tag = e.currentTarget.value || null)} aria-label="Filter by tag">
+      </Select>
+      <Select class="rounded bg-field px-1" value={data.tag ?? ''} onchange={(e) => (data.tag = e.currentTarget.value || null)} aria-label="Filter by tag">
         <option value="">any tag</option>
         {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
-      </select>
+      </Select>
       {#if data.results.size > 0 || data.said !== null}
-        <select class="rounded bg-field px-1" value={data.said ?? ''} onchange={(e) => (data.said = (e.currentTarget.value || null) as typeof data.said)} aria-label="Filter by what the batch said" data-testid="dataset-said">
+        <Select class="rounded bg-field px-1" value={data.said ?? ''} onchange={(e) => (data.said = (e.currentTarget.value || null) as typeof data.said)} aria-label="Filter by batch result" data-testid="dataset-said">
           <option value="">any outcome</option>
           <option value="wrong">not as expected</option>
           <option value="invalid">invalid</option>
           <option value="accepted">accepted</option>
           <option value="rejected">rejected</option>
-        </select>
+        </Select>
       {/if}
       <span class="text-muted-foreground">{data.samples.length} listed</span>
       {#if view.check.missing.length + view.check.changed.length > 0}
@@ -226,9 +227,9 @@
           <tr>
             <th class="w-12 px-1 font-normal"></th>
             <th class="px-2 font-normal">Sample</th>
-            <th class="px-2 font-normal" title="What a person says the part is">Expected</th>
+            <th class="px-2 font-normal" title="Expected classification">Expected</th>
             <th class="px-2 font-normal">Tags</th>
-            <th class="px-2 font-normal" title="What the last batch said">Outcome</th>
+            <th class="px-2 font-normal" title="Result of the last batch">Outcome</th>
             <th class="px-2 font-normal"></th>
           </tr>
         </thead>
@@ -255,16 +256,16 @@
                 {#if data.changed.has(sample.id)}<span class="text-warning">changed</span>{/if}
               </td>
               <td class="px-2">
-                <select
+                <Select
                   class="rounded bg-field px-1"
                   value={sample.expected ?? 'unknown'}
                   onchange={(e) => data.setExpected(sample.id, e.currentTarget.value as Expected)}
                   aria-label="Expected for {sample.name}"
                 >
                   {#each EXPECTED as e (e)}<option value={e}>{e}</option>{/each}
-                </select>
+                </Select>
                 {#if data.outcomes.length > 0}
-                  <select
+                  <Select
                     class="rounded bg-field px-1"
                     value={sample.expected_outcome ?? ''}
                     onchange={(e) => data.setExpectedOutcome(sample.id, e.currentTarget.value || null)}
@@ -273,7 +274,7 @@
                   >
                     <option value="">—</option>
                     {#each data.outcomes as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
-                  </select>
+                  </Select>
                 {/if}
               </td>
               <td class="px-2">
@@ -314,7 +315,7 @@
               </td>
             </tr>
           {:else}
-            <tr><td class="p-3 text-muted-foreground" colspan="6">{view.dataset.samples.length > 0 ? 'No sample is like that.' : 'No samples. Import a folder of images.'}</td></tr>
+            <tr><td class="p-3 text-muted-foreground" colspan="6">{view.dataset.samples.length > 0 ? 'No matching samples.' : 'No samples. Import images to begin.'}</td></tr>
           {/each}
           {#if last < data.samples.length}<tr aria-hidden="true" style:height="{(data.samples.length - last) * LINE}px"></tr>{/if}
         </tbody>

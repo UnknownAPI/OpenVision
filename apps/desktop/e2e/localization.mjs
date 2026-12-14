@@ -234,7 +234,7 @@ async function reuse() {
     await page.click(tid('use-resource-file'));
     await page.waitFor(`${q(tid('node-bracket_large_model'))} !== null || ${q(tid('node-bracket_model'))} !== null`, 'the loader node of the saved file', 30_000);
     const loader = (await page.evaluate(`${q(tid('node-bracket_model'))} !== null`)) ? 'bracket_model' : 'bracket_large_model';
-    check(true, `"Use a saved file" adds its loader node (${loader}), selected`);
+    check(true, `"Add resource from file" adds its loader node (${loader}), selected`);
     const file = JSON.parse(readFileSync(join(work, 'industrial_localization.ovflow.json'), 'utf8'));
     check(!file.nodes[loader], 'nothing is written until the workflow is saved');
     await page.fill('[aria-label="Run value of image_path"]', 'rotated.pgm');
@@ -304,7 +304,7 @@ async function views() {
     writeFileSync(join(output, '96-pattern-views-ambiguous.png'), await page.screenshot());
 
     for (const index of [1, 0]) {
-      check(await select(pane(1), 'Relate the images through', `find.matches[${index}]`), `match ${index} is chosen`);
+      check(await select(pane(1), 'Relate images through', `find.matches[${index}]`), `match ${index} is chosen`);
       c = await settled('compare', `v.link?.via === 'find.matches[${index}]' && v.link.following`, `the panes linked through match ${index}`);
       check(c.link.kind === 'placed', `linked through find.matches[${index}] (${c.link.exact ? 'exact' : 'centre and scale follow, the image is turned'})`);
       p = await of('primary');

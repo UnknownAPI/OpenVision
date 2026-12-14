@@ -35,7 +35,7 @@
     <div
       class="h-full overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       role="group"
-      aria-label="Results; the arrows go from one to the next"
+      aria-label="Results (use the arrow keys to navigate)"
       tabindex="0"
       onkeydown={(e) => {
         const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : null;
@@ -71,13 +71,13 @@
         <div class="max-h-48 overflow-y-auto border-t p-2">
           <p class="flex items-center gap-2">
             <span class="font-medium">{detail.sample.name}</span><span class="font-mono">{detail.sample.id}</span>
-            <span class="text-muted-foreground">Solid: what is known. Dashed: what was found.</span>
+            <span class="text-muted-foreground">Solid: ground truth. Dashed: prediction.</span>
             <span class="ml-auto"></span>
             {#if itsWorkflow}
-              <Button size="xs" variant="outline" title="Open the workflow of the study and run it with this sample, as the study did" onclick={() => again('run')} data-testid="result-run">Run in the workflow</Button>
+              <Button size="xs" variant="outline" title="Open the workflow of the study and run it with this sample" onclick={() => again('run')} data-testid="result-run">Run in the workflow</Button>
               <Button size="xs" variant="outline" title="Open the workflow of the study and debug it with this sample" onclick={() => again('debug')} data-testid="result-debug">Debug</Button>
             {/if}
-            <Button size="xs" variant="ghost" onclick={() => annotate(detail!.sample.id)} data-testid="result-annotate">Look at its annotations</Button>
+            <Button size="xs" variant="ghost" onclick={() => annotate(detail!.sample.id)} data-testid="result-annotate">Show annotations</Button>
           </p>
           {#each detail.result.problems ?? [] as p, i (i)}<p class="ov-text text-destructive">{p.message}</p>{/each}
           {#if detail.evidence.objects}<p>{detail.evidence.objects.found} things found, {detail.evidence.objects.missed} missed, {detail.evidence.objects.false_found} found that are not there.</p>{/if}
@@ -89,6 +89,6 @@
           {#if detail.result.duration_ms !== undefined}<p class="text-muted-foreground">{number(detail.result.duration_ms)} ms</p>{/if}
         </div>
       </div>
-    {:else}<p class="p-3 text-muted-foreground">Choose a result to see it.</p>{/if}
+    {:else}<p class="p-3 text-muted-foreground">Select a result to view it.</p>{/if}
   </Resizable.Pane>
 </Resizable.PaneGroup>

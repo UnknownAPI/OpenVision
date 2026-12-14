@@ -60,7 +60,7 @@ it('offers what goes on from there and adds it connected, as one change', async 
   render(WireMenu, { model, surface, open, zoom: 1, onclose: () => closed++ });
   const field = await screen.findByTestId('wire-query');
   await screen.findByTestId('wire-example.image.invert');
-  expect(screen.getByTestId('wire-title').textContent).toContain('Goes on from gray');
+  expect(screen.getByTestId('wire-title').textContent).toContain('Continue from gray');
   expect(backend.callsTo('applyEdits')).toEqual([]);
   await fireEvent.input(field, { target: { value: 'inv' } });
   await waitFor(() => expect(screen.queryByTestId('wire-std.image.threshold')).toBeNull());

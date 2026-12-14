@@ -381,7 +381,7 @@ async function main() {
   // The workflow finds nothing on the dark one; a person boxes it in.
   await open(id('plate_5'));
   check(drawn('plate_5', 'dirt').length === 0, 'nothing is proposed where the workflow is blind');
-  await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('A workflow that helps')).click()`);
+  await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('Assisting workflow')).click()`);
   answer(file('in_box.ovflow.json'));
   await click('workflow-pick');
   await has('workflow-name', 'Bright in the box');
@@ -515,7 +515,7 @@ async function main() {
   async function pointing(what, workflow, name, things, trained, picture) {
     console.log(what);
     await open(id('plate_2'));
-    await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('A workflow that helps')).click()`);
+    await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('Assisting workflow')).click()`);
     answer(workflow);
     await click('workflow-pick');
     await has('workflow-name', name);

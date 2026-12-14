@@ -193,7 +193,8 @@ export class DatasetModel {
   async remove(samples: SampleId[]): Promise<void> {
     if (samples.length === 0) return;
     const ok = await this.#app.backend.confirm(
-      `Remove ${samples.length === 1 ? 'this sample' : `${samples.length} samples`} from the dataset? The image files stay where they are.`,
+      `Remove ${samples.length === 1 ? 'this sample' : `${samples.length} samples`} from the dataset? The image files are not deleted.`,
+      { action: 'Remove', danger: true },
     );
     if (!ok) return;
     if ((await this.edit({ op: 'remove', samples })) && this.selected && samples.includes(this.selected)) this.selected = null;
@@ -214,7 +215,7 @@ export class DatasetModel {
     const input = this.target;
     if (!file) return;
     if (!input) {
-      this.#app.notice = 'This workflow has no input that takes the name of a picture. Add one of type text in the Workflow panel, and let Load image read it.';
+      this.#app.notice = 'This workflow has no image path input. Add an input of type String and connect it to the path of Load Image.';
       return;
     }
     this.selected = sample;

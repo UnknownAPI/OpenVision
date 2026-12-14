@@ -73,7 +73,7 @@ const NOT_KEPT: Record<NotKept, string> = {
   not_deterministic: 'it may come out differently each time',
   unknown_input: 'an input cannot be recognised again',
   cheap: 'faster than looking it up',
-  too_large: 'its result is too large to keep',
+  too_large: 'its result is too large to cache',
   file_in_motion: 'it read a file that has just been written',
 };
 
@@ -83,7 +83,7 @@ export function reuseText(cache: CacheOutcome | undefined): { again: boolean; wh
     case undefined:
       return null;
     case 'reused':
-      return { again: true, why: 'nothing it depends on changed' };
+      return { again: true, why: 'its inputs have not changed' };
     case 'invariant':
       return { again: true, why: 'the same in every iteration' };
     case 'first':
@@ -95,7 +95,7 @@ export function reuseText(cache: CacheOutcome | undefined): { again: boolean; wh
     case 'file_changed':
       return { again: false, why: `${cache.file} changed` };
     case 'forgotten':
-      return { again: false, why: 'its result was no longer kept' };
+      return { again: false, why: 'its result was evicted from the cache' };
     case 'not_kept':
       return { again: false, why: NOT_KEPT[cache.reason] };
   }

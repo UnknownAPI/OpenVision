@@ -6,6 +6,7 @@
   are not saved.
 -->
 <script lang="ts">
+  import { Select } from '$lib/components/ui/select';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
@@ -37,30 +38,30 @@
 <div class="bg-panel px-2 py-1.5 text-[11px]" data-testid="measurements">
   <div class="flex flex-wrap items-center gap-1">
     <span class="font-medium">Measure</span>
-    <select class="ov-select min-w-24 max-w-40" aria-label="Measurement shape" value={tool.kind} onchange={(e) => (tool.kind = e.currentTarget.value as typeof tool.kind)}>
+    <Select class="min-w-24 max-w-40" aria-label="Measurement shape" value={tool.kind} onchange={(e) => (tool.kind = e.currentTarget.value as typeof tool.kind)}>
       <option value="segment">Distance and angle</option>
       <option value="circle">Circle</option>
       <option value="rectangle">Rectangle</option>
       <option value="polygon">Polygon (Enter ends)</option>
       <option value="polyline">Path (Enter ends)</option>
       <option value="angle">Angle (arm, corner, arm)</option>
-    </select>
+    </Select>
     {#if mappings.length > 0}
-      <select
-        class="ov-select min-w-24 max-w-40"
+      <Select
+        class="min-w-24 max-w-40"
         aria-label="Calibration to measure through"
         data-testid="measure-through"
         value={mappings.findIndex((m) => m === chosen)}
         onchange={(e) => tool.setThrough(mappings[Number(e.currentTarget.value)] ?? null)}
       >
-        <option value={-1}>image's own scale</option>
+        <option value={-1}>Image scale</option>
         {#each mappings as m, i (`${m.node}.${m.port}`)}
           <option value={i} disabled={m.problem !== null} title={m.problem?.message}>{m.calibration || m.node}{m.problem ? ' (does not fit)' : ''}</option>
         {/each}
-      </select>
+      </Select>
     {/if}
-    <select
-      class="ov-select min-w-16 max-w-32"
+    <Select
+      class="min-w-16 max-w-32"
       aria-label="Measurement unit"
       value={tool.unit ?? ''}
       onchange={(e) => tool.setUnit(e.currentTarget.value === '' ? null : e.currentTarget.value)}
@@ -69,7 +70,7 @@
       {#each calibration?.units ?? [] as unit (unit.id)}
         <option value={unit.id}>{unit.symbol}</option>
       {/each}
-    </select>
+    </Select>
     <span class="order-last basis-full truncate text-muted-foreground" data-testid="measure-calibration" title={status}>{status}</span>
     <Button variant="ghost" size="icon-xs" title="Undo the last measurement change (Ctrl+Z in the image)" aria-label="Undo measurement" disabled={!tool.canUndo} onclick={() => tool.undo()}>
       <Undo2 />
@@ -82,7 +83,7 @@
     </Button>
   </div>
   {#if tool.items.length === 0}
-    <p class="text-muted-foreground">Drag on the image to measure; temporary, not part of the workflow.</p>
+    <p class="text-muted-foreground">Drag on the image to measure. Measurements are temporary and not part of the workflow.</p>
   {/if}
   <ul>
     {#each tool.items as measure (measure.id)}
@@ -93,7 +94,7 @@
       >
         <button
           class="shrink-0 touch-none font-mono"
-          title="Select. Drag it to a property that takes such a shape, or to a picture that is annotated"
+          title="Select. Drag to a compatible property or to an annotated image."
           onpointerdown={(event) => {
             const item = tool.itemOf(measure);
             if (item) carry.press(event, item, model);
@@ -120,7 +121,7 @@
         <button
           class="shrink-0 rounded px-1 hover:bg-accent {used(measure) ? 'bg-chosen' : 'text-muted-foreground'}"
           aria-pressed={used(measure)}
-          title="Set it aside: properties and annotations that take such a shape offer to use it"
+          title="Keep for reuse: compatible properties and annotations offer to use this shape"
           onclick={() => {
             const item = tool.itemOf(measure);
             if (item) aside.toggle(item);

@@ -108,7 +108,7 @@ export class ProjectModel {
       bench.studio.leave();
       await bench.data.enter();
       if (!(await bench.data.createIn(join(folder, path), clean.split('/').pop()!))) {
-        const message = bench.data.error?.message ?? 'The dataset could not be made.';
+        const message = bench.data.error?.message ?? 'The dataset could not be created.';
         bench.data.leave();
         return message;
       }

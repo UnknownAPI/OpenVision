@@ -30,10 +30,10 @@ describe('a profile', () => {
     expect(screen.queryByTestId('profile')).toBeNull();
     await fireEvent.click(screen.getByTestId('profile-measure'));
     await waitFor(() => expect(text('profile-work-threshold')).toContain('60 %'));
-    expect(text('profile-work-threshold')).toContain('makes the run longer');
-    expect(text('profile-work-count')).toContain('others take longer meanwhile');
+    expect(text('profile-work-threshold')).toContain('Extends the run');
+    expect(text('profile-work-count')).toContain('Slows concurrent nodes');
     // A test is not built for speed, and that is said beside every number.
-    expect(document.body.textContent).toContain('not an optimized build');
+    expect(document.body.textContent).toContain('Not an optimized build');
     expect(text('profile-memory')).toContain('images');
     await fireEvent.click(screen.getByTestId('profile-work-threshold'));
     expect(model.selection).toEqual(['threshold']);

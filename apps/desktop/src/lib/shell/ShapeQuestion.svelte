@@ -11,14 +11,14 @@
   const picture = $derived(question.form.picture);
   const problem = $derived(question.problem.charAt(0).toUpperCase() + question.problem.slice(1) + (/[.?!]$/.test(question.problem) ? '' : '.'));
   const ways = $derived<Record<Assumption, { title: string; about: string }>>({
-    same_pixels: { title: 'The same pixels are the same place', about: `Both pictures are ${picture.width} × ${picture.height}. For a fixed camera and parts that always lie the same way.` },
-    whole_picture: { title: 'The same scene in another size', about: 'It is made larger or smaller with the whole picture.' },
-    same_frame: { title: `“${picture.frame}” is the same frame there`, about: 'Its coordinates stay as they are.' },
+    same_pixels: { title: 'Same pixel coordinates', about: `Both images are ${picture.width} × ${picture.height}. Use this for a fixed camera and consistently positioned parts.` },
+    whole_picture: { title: 'Same scene at a different resolution', about: 'Coordinates are scaled with the image size.' },
+    same_frame: { title: `“${picture.frame}” is the same frame in both images`, about: 'Coordinates are kept unchanged.' },
   });
 </script>
 
-<AskSheet label="Does the shape belong there?" testid="shape-question" leave={() => question.answer(null)}>
-  <h2 class="text-sm font-semibold">{question.choices.length > 0 ? 'Does it belong there?' : 'It cannot be used there'}</h2>
+<AskSheet label="Transfer shape" testid="shape-question" leave={() => question.answer(null)}>
+  <h2 class="text-sm font-semibold">{question.choices.length > 0 ? 'Confirm transfer' : 'Shape cannot be transferred'}</h2>
   <p class="ov-text"><b class="font-medium">{question.name}</b> was drawn on {question.form.from}, and {question.onto} {question.choices.length > 0 ? 'is of another picture' : 'does not take it'}.</p>
   <p class="ov-text text-muted-foreground" data-testid="shape-problem">{problem}</p>
   {#each question.choices as choice (choice)}

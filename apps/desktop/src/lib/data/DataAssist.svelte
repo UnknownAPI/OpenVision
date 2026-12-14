@@ -2,6 +2,8 @@
   // Proposals: what workflows and models find in the samples. They are
   // looked at before they are stored, and are never known to be right
   // until a person says so.
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
   import type { Carrier } from '$lib/bindings/data/Carrier';
   import type { Existing } from '$lib/bindings/data/Existing';
   import type { PropagateRequest } from '$lib/bindings/data/PropagateRequest';
@@ -87,16 +89,16 @@
 
 <div class="grid h-full content-start gap-4 overflow-y-auto p-4 lg:grid-cols-2" data-testid="data-assist">
   <section class="flex flex-col gap-2 ov-part">
-    <h2 class="font-semibold">Let a workflow propose</h2>
-    <p class="text-muted-foreground">It runs on the {which}. What it finds is a proposal until a person accepts it.</p>
+    <h2 class="font-semibold">Generate proposals with a workflow</h2>
+    <p class="text-muted-foreground">Runs on the {which}. What it finds is a proposal until a person accepts it.</p>
     <WorkflowForm {data} {choice} {types} />
     <label class="flex items-center gap-2">
-      Earlier proposals
-      <select class="ov-select" bind:value={existing}>
-        <option value="replace_same">replace those of the same workflow</option>
-        <option value="keep">keep all</option>
-        <option value="only_unannotated">only samples without annotations</option>
-      </select>
+      Existing proposals
+      <Select bind:value={existing}>
+        <option value="replace_same">Replace those of this workflow</option>
+        <option value="keep">Keep all</option>
+        <option value="only_unannotated">Only samples without annotations</option>
+      </Select>
     </label>
     <Button
       class="self-start"
@@ -108,30 +110,30 @@
   </section>
 
   <section class="flex flex-col gap-2 ov-part">
-    <h2 class="font-semibold">Carry annotations over to other images</h2>
-    <p class="text-muted-foreground">For the same scene moved or turned: the confirmed annotations of one sample become proposals on the {which}.</p>
-    <label class="flex items-center gap-2">From sample <input class="ov-select w-32 font-mono" bind:value={from} placeholder={data.annotate.id ?? 's000001'} data-testid="propagate-from" /></label>
+    <h2 class="font-semibold">Propagate annotations to other images</h2>
+    <p class="text-muted-foreground">For images of the same scene, shifted or rotated. Confirmed annotations of one sample become proposals on the {which}.</p>
+    <label class="flex items-center gap-2">From sample <input class="ov-field w-32 font-mono" bind:value={from} placeholder={data.annotate.id ?? 's000001'} data-testid="propagate-from" /></label>
     <label class="flex items-center gap-2">
       Motion
-      <select class="ov-select" bind:value={by}>
-        <option value="matrix">a known shift</option>
-        <option value="workflow">found by the workflow chosen for proposals</option>
-      </select>
+      <Select bind:value={by}>
+        <option value="matrix">Known transform</option>
+        <option value="workflow">Registration by the selected workflow</option>
+      </Select>
     </label>
     {#if by === 'matrix'}
       <div class="flex gap-2">
-        <label>x <input type="number" class="ov-select w-20" bind:value={dx} /></label>
-        <label>y <input type="number" class="ov-select w-20" bind:value={dy} /></label> pixels
+        <label>x <NumberField class="w-20" bind:value={dx} /></label>
+        <label>y <NumberField class="w-20" bind:value={dy} /></label> pixels
       </div>
     {:else}
       <label class="flex items-center gap-2">
-        Output with the transform
-        <select class="ov-select" bind:value={output}>
+        Transform output
+        <Select bind:value={output}>
           <option value="">…</option>
           {#each choice.face?.outputs ?? [] as o (o.id)}<option value={o.id}>{o.id}</option>{/each}
-        </select>
+        </Select>
       </label>
-      <label class="flex items-center gap-1"><input type="checkbox" bind:checked={inverse} />it leads from the other image back to this one</label>
+      <label class="flex items-center gap-1"><input type="checkbox" bind:checked={inverse} />Transform maps the target image to the source</label>
     {/if}
     <Button
       class="self-start"
@@ -161,30 +163,30 @@
         </ul>
       {/if}
       {#if !found.stored}
-        <Button class="self-start" size="xs" disabled={p.annotations + p.values === 0 || data.busy !== null} onclick={() => found?.again()} data-testid="propose-store">Store them as proposals</Button>
+        <Button class="self-start" size="xs" disabled={p.annotations + p.values === 0 || data.busy !== null} onclick={() => found?.again()} data-testid="propose-store">Create proposals</Button>
       {/if}
     </section>
   {/if}
 
   <section class="flex flex-col gap-2 ov-part" data-testid="review-many">
-    <h2 class="font-semibold">Review many proposals</h2>
-    <p class="text-muted-foreground">Only of the {which}, and only those not reviewed yet. One step to undo.</p>
+    <h2 class="font-semibold">Review proposals in bulk</h2>
+    <p class="text-muted-foreground">Limit to {which}, and only those not reviewed yet. One step to undo.</p>
     <div class="flex flex-wrap gap-2">
-      <select class="ov-select" bind:value={cls} aria-label="Class">
+      <Select bind:value={cls} aria-label="Class">
         <option value="">any class</option>
         {#each classes as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-      </select>
-      <select class="ov-select" bind:value={source} aria-label="Source">
+      </Select>
+      <Select bind:value={source} aria-label="Source">
         <option value="">any source</option>
         {#each ['classical', 'model', 'propagation', 'import'] as s (s)}<option value={s}>{s}</option>{/each}
-      </select>
-      <input class="ov-select w-20" bind:value={least} placeholder="score from" aria-label="Least score" />
-      <input class="ov-select w-20" bind:value={most} placeholder="to" aria-label="Greatest score" />
+      </Select>
+      <input class="ov-field w-20" bind:value={least} placeholder="Minimum score" aria-label="Minimum score" />
+      <input class="ov-field w-20" bind:value={most} placeholder="to" aria-label="Maximum score" />
     </div>
     <div class="flex gap-2">
       <Button size="xs" disabled={!data.draft} onclick={() => review('accepted')} data-testid="review-many-accept">Accept</Button>
       <Button size="xs" variant="outline" disabled={!data.draft} onclick={() => review('rejected')}>Reject</Button>
-      <Button size="xs" variant="outline" disabled={!data.draft} onclick={() => review('awaiting_review')}>Put up for review</Button>
+      <Button size="xs" variant="outline" disabled={!data.draft} onclick={() => review('awaiting_review')}>Mark for review</Button>
     </div>
   </section>
 </div>

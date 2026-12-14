@@ -16,7 +16,7 @@
 </script>
 
 {#if model.running}
-  <Button variant="destructive" size="sm" title={model.stopping ? 'Asked to stop. What computes right now ends first; nothing more is begun' : 'Cancel the run'} disabled={model.stopping} onclick={() => model.cancelRun()} data-testid="run-cancel">
+  <Button variant="destructive" size="sm" title={model.stopping ? 'Stopping after the current computation' : 'Cancel the run'} disabled={model.stopping} onclick={() => model.cancelRun()} data-testid="run-cancel">
     <Square />{model.stopping ? 'Stopping…' : 'Cancel'}
   </Button>
 {:else}

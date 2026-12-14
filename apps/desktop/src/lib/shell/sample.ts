@@ -60,7 +60,7 @@ export async function look(bench: Workbench, picture: Pictured, how: 'run' | 'de
   bench.studio.leave();
   bench.data.leave();
   if (model.running) {
-    model.notice = 'A run is in progress: stop it first, then try the picture.';
+    model.notice = 'A run is in progress. Stop it before running with another image.';
     return false;
   }
   // The values of a study are for its own workflow only.
@@ -69,7 +69,7 @@ export async function look(bench: Workbench, picture: Pictured, how: 'run' | 'de
   if (!own) {
     const to = input ?? model.datasets.target;
     if (to === null) {
-      model.notice = 'This workflow has no input that takes the name of a picture.';
+      model.notice = 'This workflow has no image path input.';
       return false;
     }
     set.push([to, inputs.file]);
@@ -78,7 +78,7 @@ export async function look(bench: Workbench, picture: Pictured, how: 'run' | 'de
   if (own) for (const [id, value] of Object.entries(inputs.variables)) await model.updateLayout({ op: 'set_run_variable', id, value: value as Literal });
   model.datasets.selected = picture.sample ?? null;
   const differs = own ? [...inputs.differs, ...(model.doc.dirty ? ['The workflow has changes that are not saved'] : [])] : [];
-  if (differs.length > 0) model.notice = `${picture.called}. Not as in the study: ${differs.join('. ')}.`;
+  if (differs.length > 0) model.notice = `${picture.called}. Differs from the study: ${differs.join('. ')}.`;
   else if (picture.sample === undefined && how !== 'set') model.notice = `${how === 'run' ? 'Run' : 'Debugged'} with ${picture.called}.`;
   if (how === 'set' || !model.doc.valid) return true;
   // Without a pause anywhere it would be over before one sees it.

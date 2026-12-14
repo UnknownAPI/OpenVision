@@ -2,6 +2,7 @@
   // What is known of the selected samples, one line each, as in the properties
   // of a node. What is changed is changed for all of them: one edit, all of it
   // or nothing, one step to undo. Without a draft it can only be read.
+  import { Select } from '$lib/components/ui/select';
   import HelpCircle from '@lucide/svelte/icons/circle-question-mark';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Play from '@lucide/svelte/icons/play';
@@ -71,7 +72,7 @@
   }
 
   async function remove(): Promise<void> {
-    if (!(await data.app.backend.confirm(`Take ${many} samples out of the draft? Versions keep them, and undo brings them back.`))) return;
+    if (!(await data.app.backend.confirm(`Remove ${many} samples from the draft? Frozen versions keep them. You can undo this.`, { action: 'Remove', danger: true }))) return;
     if (await data.edit({ edit: 'remove_samples', samples: data.selection })) data.clearSelection();
   }
   async function calibrate(): Promise<void> {
@@ -99,8 +100,8 @@
 <div class="h-full overflow-y-auto pb-4" data-testid="data-selection">
   {#if many === 0}
     <div class="ov-text p-4 text-muted-foreground">
-      <p>Select samples to see and change what is known of them.</p>
-      <p class="mt-2">Shift selects up to the one clicked, Ctrl adds one, Ctrl A takes all. A double click, or Enter, annotates.</p>
+      <p>Select samples to view and edit their properties.</p>
+      <p class="mt-2">Shift-click selects a range, Ctrl-click adds to the selection, Ctrl+A selects all. Double-click or press Enter to annotate.</p>
     </div>
   {:else}
     {#if row}
@@ -110,9 +111,9 @@
       <div class="min-w-0 flex-1">
         <div class="truncate text-sm font-semibold" title={row?.name}>{row ? row.name : `${many} samples`}</div>
         {#if row}<div class="truncate text-[11px] text-muted-foreground"><span class="font-mono">{row.id}</span> · {row.width} × {row.height}{row.images > 1 ? `, ${row.images} images` : ''}{row.linked ? ', linked file' : ''}</div>
-        {:else if data.draft}<div class="text-[11px] text-muted-foreground">A change is made to all of them, one step to undo.</div>{/if}
+        {:else if data.draft}<div class="text-[11px] text-muted-foreground">Changes apply to all selected samples and are undone in one step.</div>{/if}
       </div>
-      {#if row}<Button size="xs" variant="ghost" title="Run the workflow with this picture" onclick={() => void look(data.app.bench, sampleItem(data.app.bench, row).picture!, 'run', data.app)} data-testid="data-run"><Play />Run</Button>{/if}
+      {#if row}<Button size="xs" variant="ghost" title="Run the workflow with this image" onclick={() => void look(data.app.bench, sampleItem(data.app.bench, row).picture!, 'run', data.app)} data-testid="data-run"><Play />Run</Button>{/if}
       {#if row && place !== null}<Button size="xs" variant="outline" onclick={() => annotate(place)} data-testid="data-annotate"><Pencil />Annotate</Button>{/if}
     </div>
 
@@ -123,10 +124,10 @@
           <div class="value flex flex-wrap items-center gap-1">
             {@render chips(labels, (id) => data.className(id), (id) => edit({ edit: 'label', samples: data.selection, class: id, present: false }))}
             {#if data.draft}
-              <select class="ov-select min-w-0 flex-1" aria-label="Give a label" value="" onchange={(e) => { const c = e.currentTarget.value; e.currentTarget.value = ''; if (c) edit({ edit: 'label', samples: data.selection, class: c, present: true }); }} data-testid="data-bulk-label">
-                <option value="">{labels.length > 0 && !header.schema.single_label ? 'and…' : 'choose…'}</option>
+              <Select class="min-w-0 flex-1" aria-label="Add a classification" value="" onchange={(e) => { const c = e.currentTarget.value; e.currentTarget.value = ''; if (c) edit({ edit: 'label', samples: data.selection, class: c, present: true }); }} data-testid="data-bulk-label">
+                <option value="">{labels.length > 0 && !header.schema.single_label ? 'and…' : 'Select…'}</option>
                 {#each offered as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-              </select>
+              </Select>
             {:else if labels.length === 0}<span class="text-muted-foreground">none</span>{/if}
           </div>
         </div>
@@ -136,28 +137,28 @@
         <div class="value flex flex-wrap items-center gap-1">
           {@render chips(tags, (id) => id, (id) => edit({ edit: 'tag', samples: data.selection, remove: [id] }))}
           {#if data.draft}
-            <input class="ov-select w-0 min-w-20 flex-1" placeholder="add…" aria-label="Add tags, with commas between them" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTags(e.currentTarget); } else if (e.key === 'Escape') e.currentTarget.value = ''; }} onblur={(e) => addTags(e.currentTarget)} data-testid="data-bulk-tags" />
+            <input class="ov-field w-0 min-w-20 flex-1" placeholder="add…" aria-label="Add tags, separated by commas" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTags(e.currentTarget); } else if (e.key === 'Escape') e.currentTarget.value = ''; }} onblur={(e) => addTags(e.currentTarget)} data-testid="data-bulk-tags" />
           {:else if tags.length === 0}<span class="text-muted-foreground">none</span>{/if}
         </div>
       </div>
       <label class="line">
         <span class="name">Partition</span>
         {#if data.draft}
-          <select class="value ov-select" value={partition.kind === 'same' ? (partition.value ?? '') : '…'} onchange={(e) => edit({ edit: 'set_partition', samples: data.selection, partition: e.currentTarget.value || null })} data-testid="data-bulk-partition">
+          <Select class="value ov-field" value={partition.kind === 'same' ? (partition.value ?? '') : '…'} onchange={(e) => edit({ edit: 'set_partition', samples: data.selection, partition: e.currentTarget.value || null })} data-testid="data-bulk-partition">
             {#if partition.kind !== 'same'}<option value="…" disabled>{partition.kind === 'mixed' ? 'various' : 'not all are loaded'}</option>{/if}
             <option value="">none</option>
             {#each header.partitions as p (p.id)}<option value={p.id} disabled={p.locked ?? false}>{p.name}{p.locked ? ' (locked)' : ''}</option>{/each}
-          </select>
+          </Select>
         {:else}<span class="value">{partition.kind === 'same' ? (partition.value ?? 'none') : hint(partition)}</span>{/if}
       </label>
-      <label class="line" title="The physical part seen: pictures of one part stay together when the dataset is divided">
+      <label class="line" title="Physical part shown. Samples of one group stay in the same partition.">
         <span class="name">Group</span>
         {#if data.draft}
           {@const now = group.kind === 'same' ? (group.value ?? '') : ''}
-          <input class="value ov-select" value={now} data-now={now} placeholder={group.kind === 'same' ? 'none' : hint(group)} onkeydown={key} onblur={(e) => { const g = e.currentTarget.value.trim(); if (g !== now) edit({ edit: 'set_group', samples: data.selection, group: g || null }); }} data-testid="data-bulk-group" />
+          <input class="value ov-field" value={now} data-now={now} placeholder={group.kind === 'same' ? 'none' : hint(group)} onkeydown={key} onblur={(e) => { const g = e.currentTarget.value.trim(); if (g !== now) edit({ edit: 'set_group', samples: data.selection, group: g || null }); }} data-testid="data-bulk-group" />
         {:else}<span class="value">{group.kind === 'same' ? (group.value ?? 'none') : hint(group)}</span>{/if}
       </label>
-      {#if row?.derived_from}<div class="line"><span class="name">Made from</span><span class="value font-mono">{row.derived_from}</span></div>{/if}
+      {#if row?.derived_from}<div class="line"><span class="name">Derived from</span><span class="value font-mono">{row.derived_from}</span></div>{/if}
 
       {#each header.fields as f (f.id)}
         {@const of = common(chosen, (r) => r.metadata?.[f.id])}
@@ -170,15 +171,15 @@
           {:else}
             <div class="value flex items-center gap-1">
               {#if f.kind === 'choice' || f.kind === 'boolean'}
-                <select class="ov-select min-w-0 flex-1" aria-label={f.name} value={now === '' ? '…' : now} onchange={(e) => set(f, e.currentTarget.value, now)} data-testid="data-bulk-{f.id}">
+                <Select class="min-w-0 flex-1" aria-label={f.name} value={now === '' ? '…' : now} onchange={(e) => set(f, e.currentTarget.value, now)} data-testid="data-bulk-{f.id}">
                   {#if now === ''}<option value="…" disabled>{hint(of)}</option>{/if}
                   {#each allowed as a (a)}<option value={a}>{a}</option>{/each}
                   <option value="">no value</option>
-                </select>
+                </Select>
               {:else}
-                <input class="ov-select min-w-0 flex-1" class:wrong={refused[f.id] !== undefined} aria-label={f.name} aria-invalid={refused[f.id] !== undefined} value={now} data-now={now} placeholder={f.kind === 'timestamp' && of.kind === 'same' ? '2026-12-12T08:00:00Z' : hint(of, f.unit)} onkeydown={key} onblur={(e) => set(f, e.currentTarget.value, now)} data-testid="data-bulk-{f.id}" />
+                <input class="ov-field min-w-0 flex-1" class:wrong={refused[f.id] !== undefined} aria-label={f.name} aria-invalid={refused[f.id] !== undefined} value={now} data-now={now} placeholder={f.kind === 'timestamp' && of.kind === 'same' ? '2026-12-12T08:00:00Z' : hint(of, f.unit)} onkeydown={key} onblur={(e) => set(f, e.currentTarget.value, now)} data-testid="data-bulk-{f.id}" />
               {/if}
-              <button class="quiet" title="Nobody knows it, which is not the same as missing. What is written in the field is the reason." aria-label="{f.name} is unknown" onpointerdown={(e) => e.preventDefault()} onclick={(e) => unknown(f, e.currentTarget.parentElement?.querySelector('input') ?? null)} data-testid="data-unknown-{f.id}"><HelpCircle class="size-3.5" /></button>
+              <button class="quiet" title="Marks the value as unknown, which is distinct from missing. The text in the field is recorded as the reason." aria-label="{f.name} is marked unknown" onpointerdown={(e) => e.preventDefault()} onclick={(e) => unknown(f, e.currentTarget.parentElement?.querySelector('input') ?? null)} data-testid="data-unknown-{f.id}"><HelpCircle class="size-3.5" /></button>
             </div>
           {/if}
           {#if refused[f.id]}<p class="col-span-2 text-destructive" role="alert">{refused[f.id]}</p>{/if}
@@ -188,16 +189,16 @@
       <div class="line">
         <span class="name">Review</span>
         {#if data.draft}
-          <select class="value ov-select" aria-label="Review" value={reviewed.kind === 'same' && reviewed.value && STATES.includes(reviewed.value) ? reviewed.value : '…'} onchange={(e) => edit({ edit: 'set_state', samples: data.selection, state: e.currentTarget.value as ReviewState })} data-testid="data-bulk-state">
+          <Select class="value ov-field" aria-label="Review" value={reviewed.kind === 'same' && reviewed.value && STATES.includes(reviewed.value) ? reviewed.value : '…'} onchange={(e) => edit({ edit: 'set_state', samples: data.selection, state: e.currentTarget.value as ReviewState })} data-testid="data-bulk-state">
             <option value="…" disabled>{reviewed.kind === 'same' ? (reviewed.value ? words(reviewed.value) : 'not begun') : hint(reviewed)}</option>
             {#each STATES as s (s)}<option value={s}>{words(s)}</option>{/each}
-          </select>
+          </Select>
         {:else}<span class="value">{reviewed.kind === 'same' ? (reviewed.value ? words(reviewed.value) : 'not begun') : hint(reviewed)}</span>{/if}
       </div>
     </div>
 
     {#if row?.annotations?.some((a) => !isLabel.has(a.class))}
-      <h3 class="ov-section">Drawn on it</h3>
+      <h3 class="ov-section">Annotations</h3>
       <ul class="px-3">
         {#each row.annotations.filter((a) => !isLabel.has(a.class)) as a, i (i)}
           <li class="flex items-center gap-1.5 truncate py-0.5">
@@ -212,9 +213,9 @@
     <div class="mt-3 flex flex-wrap items-center gap-1 px-3" data-testid={data.draft ? 'data-bulk' : undefined}>
       {#if row}<Button variant="ghost" size="xs" aria-expanded={history !== null} onclick={async () => (history = history ? null : await data.answer({ op: 'history', sample: row.id }))} data-testid="data-history-show">History</Button>{/if}
       {#if data.draft}
-        <Button variant="ghost" size="xs" title="The calibration of the images, named by its checksum: another file with the same name is another calibration" onclick={calibrate} data-testid="data-bulk-calibration">Calibration…</Button>
-        <Button variant="ghost" size="xs" title="They have no calibration any more" onclick={() => edit({ edit: 'set_calibration', samples: data.selection, calibration: null })}>No calibration</Button>
-        <Button class="ml-auto text-destructive" size="icon-xs" variant="ghost" title="Take them out of the draft" aria-label="Take them out of the draft" onclick={remove} data-testid="data-remove"><Trash2 /></Button>
+        <Button variant="ghost" size="xs" title="Calibration of the images, identified by its checksum" onclick={calibrate} data-testid="data-bulk-calibration">Calibration…</Button>
+        <Button variant="ghost" size="xs" title="Removes the calibration from the selected samples" onclick={() => edit({ edit: 'set_calibration', samples: data.selection, calibration: null })}>No calibration</Button>
+        <Button class="ml-auto text-destructive" size="icon-xs" variant="ghost" title="Remove from the draft" aria-label="Remove from the draft" onclick={remove} data-testid="data-remove"><Trash2 /></Button>
       {/if}
     </div>
     {#if history}

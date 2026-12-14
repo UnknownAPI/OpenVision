@@ -1,6 +1,7 @@
 <script lang="ts">
   // Everything that explains something, found by words: guides, concepts,
   // nodes, problems, examples, tutorials. One page is open at a time.
+  import { Select } from '$lib/components/ui/select';
   import Search from '@lucide/svelte/icons/search';
   import type { Found } from '$lib/bindings/Found';
   import type { LearningKind } from '$lib/bindings/LearningKind';
@@ -47,12 +48,12 @@
     <div class="shrink-0 px-3 pt-1 pb-2">
       <label class="flex h-7 items-center gap-1.5 rounded-md bg-field px-2 focus-within:outline-2 focus-within:outline-ring">
         <Search class="size-3.5 shrink-0 text-muted-foreground" />
-        <input class="min-w-0 flex-1 bg-transparent outline-none" placeholder="A word, a node, a code" aria-label="Look for an explanation" spellcheck="false" bind:value={learn.query} oninput={() => learn.search()} data-testid="learn-query" />
+        <input class="min-w-0 flex-1 bg-transparent outline-none" placeholder="Search topics, nodes and error codes" aria-label="Search the Learning Center" spellcheck="false" bind:value={learn.query} oninput={() => learn.search()} data-testid="learn-query" />
         {#if learn.query || learn.kind}
-          <select class="max-w-20 bg-transparent text-muted-foreground" aria-label="Only" bind:value={learn.kind} onchange={() => learn.search()} data-testid="learn-kind">
+          <Select class="max-w-20 bg-transparent text-muted-foreground" aria-label="Only" bind:value={learn.kind} onchange={() => learn.search()} data-testid="learn-kind">
             <option value={null}>All</option>
             {#each KINDS as [kind, name] (kind)}<option value={kind}>{name}</option>{/each}
-          </select>
+          </Select>
         {/if}
       </label>
     </div>
@@ -61,12 +62,12 @@
       {#if plain}
         {#if learn.lesson}
           <button class="row going" onclick={() => learn.open(learn.lesson!.id)} data-testid="learn-go-on">
-            <span class="block font-medium">Go on with the tutorial</span>
+            <span class="block font-medium">Continue tutorial</span>
             <span class="summary">You are at step {learn.lesson.at + 1}.</span>
           </button>
         {/if}
         {#if learn.recent.length > 0}
-          <h3 class="head">Read last</h3>
+          <h3 class="head">Recently viewed</h3>
           <ul>{#each learn.recent.slice(0, 4) as entry (entry.id)}{@render row(entry, true)}{/each}</ul>
         {/if}
         {#each KINDS as [kind, name] (kind)}
@@ -78,7 +79,7 @@
         {/each}
       {:else}
         <ul aria-label="Found">{#each learn.found as entry (entry.id)}{@render row(entry, learn.kind === null)}{/each}</ul>
-        {#if learn.found.length === 0 && !learn.problem}<p class="px-2 py-2 text-muted-foreground">Nothing explains that. Fewer words find more.</p>{/if}
+        {#if learn.found.length === 0 && !learn.problem}<p class="px-2 py-2 text-muted-foreground">No matching topics. Try fewer words.</p>{/if}
         {#if learn.total > learn.found.length}<p class="px-2 py-2 text-muted-foreground">{learn.total - learn.found.length} more. Another word narrows it.</p>{/if}
       {/if}
     </div>

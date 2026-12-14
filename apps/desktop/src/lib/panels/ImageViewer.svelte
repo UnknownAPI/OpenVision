@@ -7,6 +7,7 @@
   // image's frame are drawn; the viewer says which frames it left out. A
   // constant of another frame is edited through a placement (a fixture)
   // when the last run found one from its frame to the image's.
+  import { Select } from '$lib/components/ui/select';
   import { onDestroy, untrack } from 'svelte';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Link from '@lucide/svelte/icons/link';
@@ -1815,8 +1816,8 @@
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="image-viewer" bind:this={outer}>
   <div class="flex shrink-0 flex-wrap items-center gap-0.5 p-2">
-    <select
-      class="ov-select mr-auto min-w-32 max-w-md flex-1 font-mono"
+    <Select
+      class="mr-auto min-w-32 max-w-md flex-1 font-mono"
       aria-label="Image output"
       disabled={images.length + pinnedEntries.length + pausedEntries.length === 0}
       value={current?.key ?? ''}
@@ -1848,7 +1849,7 @@
           {/each}
         </optgroup>
       {/if}
-    </select>
+    </Select>
     {#if current?.pinned}
       <Button variant="ghost" size="icon-xs" title="Unpin this image" aria-label="Unpin" onclick={() => current && model.unpinImage(current.info.handle)}>
         <PinOff />
@@ -1881,7 +1882,7 @@
         <Button
           variant={model.syncViews ? 'secondary' : 'ghost'}
           size="icon-xs"
-          title="Move both panes together where their images are spatially related (same acquisition or a shared frame)"
+          title="Link pan and zoom where the images are spatially related (same acquisition or shared frame)"
           aria-label="Link views"
           aria-pressed={model.syncViews}
           onclick={() => (model.syncViews = !model.syncViews)}
@@ -1911,7 +1912,7 @@
         <Expand />
       </Button>
       {#if !model.viewerMaximised}
-        <Button variant="ghost" size="icon-xs" title="Put the picture away" aria-label="Put the picture away" onclick={() => (model.shell.viewer = false)}><X /></Button>
+        <Button variant="ghost" size="icon-xs" title="Close the viewer" aria-label="Close the viewer" onclick={() => (model.shell.viewer = false)}><X /></Button>
       {/if}
     {/if}
   </div>
@@ -2058,19 +2059,19 @@
           >
         {/if}
         {#if linkChoices.length > 1}
-          <select
+          <Select
             class="shrink-0 rounded rounded-md bg-field px-1 text-[11px]"
-            aria-label="Relate the images through"
+            aria-label="Relate images through"
             data-testid="link-through"
             value={chosenLink}
             onpointerdown={(event) => event.stopPropagation()}
             onchange={(event) => chooseLink(event.currentTarget.value)}
           >
-            <option value="">{link?.via ? 'every pose agrees' : 'choose a pose…'}</option>
+            <option value="">{link?.via ? 'All poses agree' : 'Select a pose'}</option>
             {#each linkChoices as candidate (placementLabel(candidate))}
               <option value={placementLabel(candidate)}>{placementLabel(candidate)} ({describe(candidate.placement)})</option>
             {/each}
-          </select>
+          </Select>
         {/if}
       </div>
     {/if}
@@ -2120,13 +2121,13 @@
           ondone={() => model.editInImage(null)}
         />
       {:else if tool === 'profile' && !line}
-        <div class="ov-float px-2.5 py-1 text-[11px] text-muted-foreground">Drag a line over the picture</div>
+        <div class="ov-float px-2.5 py-1 text-[11px] text-muted-foreground">Drag a line across the image</div>
       {/if}
       {#if pane === 'primary' && model.trying.comparable && !model.debug.active}
-        <div class="ov-float ov-switch" role="group" aria-label="Before the change, or with it" data-testid="preview-before-after">
-          <button aria-pressed={model.trying.before} title="What the last run gave" onclick={() => (model.trying.before = true)} data-testid="preview-before">Before</button>
-          <button aria-pressed={!model.trying.before} title="With the value it has now" onclick={() => (model.trying.before = false)} data-testid="preview-after">With the change</button>
-          {#if !model.comparing}<button aria-label="Both beside each other" title="Both beside each other" onclick={() => ((model.trying.before = false), (model.compareKey = null), (model.comparing = true))} data-testid="preview-beside"><Columns2 size={13} /></button>{/if}
+        <div class="ov-float ov-switch" role="group" aria-label="Before or after the change" data-testid="preview-before-after">
+          <button aria-pressed={model.trying.before} title="Result of the last run" onclick={() => (model.trying.before = true)} data-testid="preview-before">Before</button>
+          <button aria-pressed={!model.trying.before} title="Result with the current value" onclick={() => (model.trying.before = false)} data-testid="preview-after">Preview</button>
+          {#if !model.comparing}<button aria-label="Side by side" title="Side by side" onclick={() => ((model.trying.before = false), (model.compareKey = null), (model.comparing = true))} data-testid="preview-beside"><Columns2 size={13} /></button>{/if}
         </div>
       {/if}
       <div class="row" class:middle={wide}>
@@ -2152,7 +2153,7 @@
         {loadError}
       </div>
     {:else if late && loaded?.handle !== handle}
-      <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground" role="status">Loading the picture…</div>
+      <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground" role="status">Loading image…</div>
     {:else if !current}
       <div class="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-muted-foreground">
         {model.run ? 'The last run produced no images.' : 'Run the workflow to see its images.'}
@@ -2187,7 +2188,7 @@
       >
       {#if pane === 'primary' && model.trying.shown?.report}
         {@const tried = model.trying.shown}
-        <span class="text-warning" data-testid="preview-note" data-level={tried.level} title="Not the workflow's result, for looking only. What {model.trying.of} gives with the values it has in the inspector. Only a run gives a result."
+        <span class="text-warning" data-testid="preview-note" data-level={tried.level} title="Preview only, not an inspection result: output of {model.trying.of} with the values in the inspector. Run the workflow for a result."
           >{model.trying.before ? 'before the change; ' : ''}preview{tried.reduction ? `, reduced ${Math.round(tried.reduction.factor * 10) / 10}×` : ', not a result'}</span
         >
       {/if}

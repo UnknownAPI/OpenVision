@@ -76,7 +76,7 @@ export function propertyPlace(model: AppModel, node: string, port: { id: string;
     const known = carry.known;
     const literal = port.type !== null && given.type !== null && typesEqual(given.type, port.type) && isSerializable(port.type, model.types) ? literalOf(given.value) : undefined;
     const fits = known?.has(portKey(node, port.id)) ?? false;
-    if (literal !== undefined && (at.copy || !fits)) return { says: `${port.name} keeps a copy of what it is now`, command: { op: 'set_binding', node, port: port.id, binding: { const: literal } } };
+    if (literal !== undefined && (at.copy || !fits)) return { says: `${port.name} is set to a copy of the current value`, command: { op: 'set_binding', node, port: port.id, binding: { const: literal } } };
     if (!fits) return null;
     return { says: `${port.name} reads ${item.name} in every run${literal === undefined ? '' : '. Ctrl: a copy of what it is now'}`, command: { op: 'connect', from_node: given.node, from_port: given.port, to_node: node, to_port: port.id } };
   };
@@ -91,8 +91,8 @@ export function propertyPlace(model: AppModel, node: string, port: { id: string;
     if (!possible(known)) return null;
     const what = `${port.name} becomes ${item.name}`;
     if (known === undefined) return what;
-    if (known.shape === null) return `${what}. It is of another picture: you are asked how it belongs here`;
-    return `${what}, in the frame “${frameIn(known.shape.value) ?? form.picture.frame}”${known.moved ? ', at the same place of the part' : ''}`;
+    if (known.shape === null) return `${what}. From another image: you choose how coordinates are mapped`;
+    return `${what}, in the frame “${frameIn(known.shape.value) ?? form.picture.frame}”${known.moved ? ', at the corresponding position on the part' : ''}`;
   };
   return {
     does: (item, at) => {
@@ -106,7 +106,7 @@ export function propertyPlace(model: AppModel, node: string, port: { id: string;
         const made = settled?.carry.shape;
         if (!made) return false;
         if (!port.type || !typesEqual(made.type, port.type)) {
-          await asking.tell(item, port.name, 'on this picture it is turned or of another form, which the property cannot hold');
+          await asking.tell(item, port.name, 'The shape would be rotated or distorted on this image, which the property cannot represent');
           return false;
         }
         return done({ op: 'set_binding', node, port: port.id, binding: { const: made.value } });

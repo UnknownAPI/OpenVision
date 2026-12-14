@@ -30,7 +30,7 @@
   };
   const start = $derived(`${open.from.node}.${nameOf(open.from.node, open.from.port)}`);
   const title = $derived(
-    open.to ? `${start} does not fit ${open.to.node}.${nameOf(open.to.node, open.to.port)}. Between them:` : open.ports.length > 0 ? `${start} with ${open.ports[0]!.node}` : open.direction === 'output' ? `Goes on from ${start}` : `Gives ${start}`,
+    open.to ? `${start} does not fit ${open.to.node}.${nameOf(open.to.node, open.to.port)}. Between them:` : open.ports.length > 0 ? `${start} with ${open.ports[0]!.node}` : open.direction === 'output' ? `Continue from ${start}` : `Gives ${start}`,
   );
   /** The connection as it was let go of, until it is decided. */
   const line = $derived.by(() => {
@@ -117,7 +117,7 @@
       </button>
     {:else}
       <p class="ov-text px-1.5 py-2 text-muted-foreground" role="status" data-testid="wire-nothing">
-        {#if refused}{refused}{:else if all === null}Looking…{:else if all.length > 0}Nothing is called that.{:else if round}{open.from.node} and {open.to?.node} depend on each other already: this would go round in a circle.{:else if open.to}No single node makes one of the other.{:else}Nothing fits here.{/if}
+        {#if refused}{refused}{:else if all === null}Looking…{:else if all.length > 0}No matches.{:else if round}{open.from.node} and {open.to?.node} depend on each other already: this would go round in a circle.{:else if open.to}No single node makes one of the other.{:else}Nothing fits here.{/if}
       </p>
     {/each}
   </div>

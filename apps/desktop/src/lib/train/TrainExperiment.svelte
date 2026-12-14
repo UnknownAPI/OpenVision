@@ -1,6 +1,7 @@
 <script lang="ts">
   // One experiment: what it is, how far it is and what came of it. What is
   // done is counted; what is left is an estimate and said to be one.
+  import { Select } from '$lib/components/ui/select';
   import type { Checkpoint } from '$lib/bindings/training/Checkpoint';
   import type { ExperimentDetail } from '$lib/bindings/training/ExperimentDetail';
   import { Button } from '$lib/components/ui/button';
@@ -45,12 +46,12 @@
     const parts = vary.map((v) => ({ path: v.path.trim(), values: sweepValues(v.values) })).filter((v) => v.path !== '' && v.values.length > 0);
     if (parts.length > 0) void train.sweep({ vary: parts, ...(Number(draw) > 0 ? { draw: Number(draw) } : {}) });
   }
-  const sure = (question: string) => data.app.backend.confirm(question);
+  const sure = (question: string) => data.app.backend.confirm(question, { action: 'Delete', danger: true });
   async function forget(c: Checkpoint): Promise<void> {
     if (await sure(`Delete the checkpoint ${c.file}? This cannot be undone.`)) await train.deleteCheckpoint(c.file);
   }
   async function remove(): Promise<void> {
-    if (await sure(`Delete the experiment ${e.id} with its checkpoints? This cannot be undone. Models made of it stay.`)) await train.remove(e.id);
+    if (await sure(`Delete the experiment ${e.id} with its checkpoints? This cannot be undone. Models exported from it are kept.`)) await train.remove(e.id);
   }
 </script>
 
@@ -63,9 +64,9 @@
       {#if s.status === 'draft'}<Button size="xs" onclick={() => train.start()} data-testid="experiment-start">Train</Button>{/if}
       {#if working(s.status)}<Button size="xs" variant="destructive" disabled={s.status === 'cancelling'} onclick={() => train.cancel(e.id)} data-testid="experiment-cancel">Stop</Button>{/if}
       <More testid="experiment-more">
-        <button onclick={() => train.copy()} data-testid="experiment-copy">Another one like it…</button>
-        <button onclick={() => train.configuration()} data-testid="experiment-configuration">Keep its configuration as a file…</button>
-        <button onclick={() => train.report([e.id])} data-testid="experiment-report">Write a report…</button>
+        <button onclick={() => train.copy()} data-testid="experiment-copy">Duplicate…</button>
+        <button onclick={() => train.configuration()} data-testid="experiment-configuration">Export configuration…</button>
+        <button onclick={() => train.report([e.id])} data-testid="experiment-report">Export report…</button>
         {#if !working(s.status)}<button class="text-destructive" onclick={remove} data-testid="experiment-delete">Delete…</button>{/if}
       </More>
     </span>
@@ -81,9 +82,9 @@
   {#if train.transfer}
     {@const t = train.transfer}
     <section class="flex flex-col gap-2 rounded-lg bg-warning/10 p-3" data-testid="experiment-transfer">
-      <p class="font-semibold">This training runs on another computer. Its pictures would leave this one.</p>
+      <p class="font-semibold">This training runs on Remote computer. Its images will be transferred there.</p>
       <p>{t.pictures} pictures{t.weights ? ' and the model file it begins with' : ''}, {size(t.bytes)}, to {t.place}. Parts kept for tests are not among them.</p>
-      <Button class="self-start" size="sm" variant="outline" onclick={() => train.allowTransfer()} data-testid="experiment-transfer-allow">Send them there and train</Button>
+      <Button class="self-start" size="sm" variant="outline" onclick={() => train.allowTransfer()} data-testid="experiment-transfer-allow">Transfer images and train</Button>
     </section>
   {/if}
 
@@ -107,10 +108,10 @@
       {#each plots as plot (plot.title)}<PlotView {plot} {span} {marks} />{/each}
     </section>
   {:else if architecture && !architecture.learns && s.outcome}
-    <p class="text-muted-foreground" data-testid="experiment-no-curves">This method computes once what it needs: there are no epochs and no loss to show.</p>
+    <p class="text-muted-foreground" data-testid="experiment-no-curves">This method is fitted in one pass. It has no epochs or loss curve.</p>
   {/if}
   {#if Object.keys(s.metrics).length > 0}
-    <Facts title="After the last epoch" testid="experiment-metrics" columns={['', ...parts]} rows={ids.map((id) => [words(id), ...parts.map((x) => said(x, id))])} />
+    <Facts title="Saved after the last epoch" testid="experiment-metrics" columns={['', ...parts]} rows={ids.map((id) => [words(id), ...parts.map((x) => said(x, id))])} />
   {/if}
 
   {#if s.checkpoints.length > 0}
@@ -127,7 +128,7 @@
               <td class="px-2" title={c.sha256}>{c.sha256.slice(0, 15)}…</td>
               <td>
                 {#if !working(s.status)}
-                  <Button size="xs" variant="ghost" class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" onclick={() => train.copy(c.file)}>Train on from this…</Button>
+                  <Button size="xs" variant="ghost" class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" onclick={() => train.copy(c.file)}>Continue training from here…</Button>
                   <Button size="xs" variant="ghost" class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" onclick={() => forget(c)} aria-label="Delete {c.file}">×</Button>
                 {/if}
               </td>
@@ -140,33 +141,33 @@
 
   {#if done}
     <section class="flex flex-wrap items-center gap-2 ov-part" data-testid="experiment-export">
-      <span class="font-semibold">Make a model of</span>
-      <select class="ov-select" bind:value={checkpoint} aria-label="Checkpoint" data-testid="export-checkpoint"><option value="">the best checkpoint</option>{#each s.checkpoints as c (c.file)}<option value={c.file}>{c.file}</option>{/each}</select>
-      <input class="ov-select w-56 font-mono" bind:value={identity} placeholder="its identity, as usual" aria-label="Identity of the model" data-testid="export-identity" />
-      <input class="ov-select w-24" bind:value={version} placeholder="version" aria-label="Version of the model" />
+      <span class="font-semibold">Export model from</span>
+      <Select bind:value={checkpoint} aria-label="Checkpoint" data-testid="export-checkpoint"><option value="">Best checkpoint</option>{#each s.checkpoints as c (c.file)}<option value={c.file}>{c.file}</option>{/each}</Select>
+      <input class="ov-field w-56 font-mono" bind:value={identity} placeholder="Default: model identifier" aria-label="Model identifier" data-testid="export-identity" />
+      <input class="ov-field w-24" bind:value={version} placeholder="version" aria-label="Model version" />
       <Button size="xs" disabled={data.busy !== null} onclick={exported} data-testid="export-do">Export</Button>
       {#each detail.models as m (m)}<Button size="xs" variant="ghost" onclick={() => train.show(m)}>{m}</Button>{/each}
     </section>
   {/if}
 
   <details class="ov-part" data-testid="experiment-sweep">
-    <summary class="font-semibold">Try several values</summary>
+    <summary class="font-semibold">Parameter sweep</summary>
     <div class="mt-2 flex flex-col gap-2">
       {#each vary as v, i (i)}
-        <div class="flex gap-2"><input class="ov-select w-64 font-mono" bind:value={v.path} aria-label="What is varied" data-testid="sweep-path-{i}" /><input class="ov-select flex-1" bind:value={v.values} placeholder="values, with commas" aria-label="Values" data-testid="sweep-values-{i}" /></div>
+        <div class="flex gap-2"><input class="ov-field w-64 font-mono" bind:value={v.path} aria-label="Varied parameter" data-testid="sweep-path-{i}" /><input class="ov-field flex-1" bind:value={v.values} placeholder="Values, separated by commas" aria-label="Values" data-testid="sweep-values-{i}" /></div>
       {/each}
       <div class="flex items-center gap-2">
-        <Button size="xs" variant="ghost" onclick={() => (vary = [...vary, { path: 'parameters.', values: '' }])}>Add a setting</Button>
-        <label>draw at random <input class="ov-select w-14" bind:value={draw} placeholder="all" /> combinations</label>
-        <Button size="xs" variant="outline" onclick={sweep} data-testid="sweep-do">Write the experiments down</Button>
+        <Button size="xs" variant="ghost" onclick={() => (vary = [...vary, { path: 'parameters.', values: '' }])}>Add parameter</Button>
+        <label>Random combinations <input class="ov-field w-14" bind:value={draw} placeholder="all" /> combinations</label>
+        <Button size="xs" variant="outline" onclick={sweep} data-testid="sweep-do">Create experiments</Button>
       </div>
     </div>
   </details>
   <details class="ov-part">
-    <summary class="font-semibold">Everything that was set</summary>
+    <summary class="font-semibold">Full configuration</summary>
     <div class="mt-2 flex flex-col gap-2">
       <Facts columns={['parameter', 'value']} rows={[...Object.entries(e.definition.parameters ?? {}).map(([k, v]) => [k, field(v)]), ['begins with', e.definition.initialization?.id ?? '—'], ['seed', String(e.definition.seed ?? 0)], ['picture', `${e.definition.picture?.width ?? '?'} × ${e.definition.picture?.height ?? '?'}`]]} />
-      {#if s.data}<p class="text-muted-foreground">{s.data.training} pictures to learn from, {s.data.validation} to validate with; checksum {s.data.checksum.slice(0, 23)}…</p>{/if}
+      {#if s.data}<p class="text-muted-foreground">{s.data.training} training images, {s.data.validation} validation images; checksum {s.data.checksum.slice(0, 23)}…</p>{/if}
       <p class="ov-text text-muted-foreground">In {detail.folder}</p>
     </div>
   </details>

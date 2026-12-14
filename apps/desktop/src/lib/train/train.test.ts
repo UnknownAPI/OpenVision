@@ -123,7 +123,7 @@ describe('a new training', () => {
     await waitFor(() => expect(model.data.train.definition?.data.augmentation?.recipe.steps).toHaveLength(1));
     await choose('train-copies', '3');
     expect(model.data.train.definition?.data.augmentation?.copies).toBe(3);
-    expect(text('train-variations')).toContain('3 of each');
+    expect(text('train-variations')).toContain('3 variants per image');
   });
 
   it('says what to install, and installs nothing', async () => {
@@ -136,7 +136,7 @@ describe('a new training', () => {
     await waitFor(() => expect(text('train-cannot')).toContain('environment is missing'));
     await model.data.train.computer('example.training');
     await waitFor(() => expect(text('train-setup-cpu')).toContain('about 130 MB from pypi.org'));
-    expect(text('train-setup-cpu')).toContain('Run this yourself');
+    expect(text('train-setup-cpu')).toContain('Run this command');
   });
 });
 
@@ -160,7 +160,7 @@ describe('an experiment', () => {
     model.data.train.backends = structuredClone(all);
     await open();
     expect(screen.queryByTestId('experiment-curves')).toBeNull();
-    expect(text('experiment-no-curves')).toContain('no loss');
+    expect(text('experiment-no-curves')).toContain('no epochs or loss');
   });
 
   it('is duplicated with only what is changed', async () => {

@@ -237,7 +237,7 @@ describe('spatially linked views', () => {
     expect(other().link).toMatchObject({ following: false, via: null, choices: ['find.matches[0]', 'find.matches[1]'] });
     const status = screen.getByTestId('link-status');
     expect(status.textContent).toContain('Not linked');
-    const choice = within(status).getByRole('combobox', { name: 'Relate the images through' });
+    const choice = within(status).getByRole('combobox', { name: 'Relate images through' });
     await fireEvent.change(choice, { target: { value: 'find.matches[1]' } });
     expect(model.linkThrough).toEqual({ node: 'find', port: 'matches', index: 1 });
     await waitFor(() => expect(other().link?.via).toBe('find.matches[1]'));

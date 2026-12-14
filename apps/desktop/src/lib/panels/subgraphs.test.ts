@@ -143,7 +143,8 @@ describe('navigating into a subgraph', () => {
     const { model } = await ready();
     model.focusNode('first');
     render(Inspector, { model });
-    expect(screen.getByTestId('inspector').textContent).toContain('first · core.call');
+    expect(screen.getByTitle('Identifier of this node').textContent).toBe('first');
+    expect(screen.getByTestId('node-details').textContent).toContain('core.call');
     await fireEvent.click(screen.getByTestId('open-subgraph-scale'));
     expect(model.scope).toBe('scale');
   });

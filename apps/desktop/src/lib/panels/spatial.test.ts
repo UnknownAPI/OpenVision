@@ -302,7 +302,7 @@ describe('spatial values in the image viewer', () => {
       { node: 'b', port: 'pose', placement: { ...fixture, x: 9 } },
     ]);
     await fireEvent.click(await screen.findByTestId('edit-variable-in-image-roi'));
-    await waitFor(() => expect(screen.getByTestId('overlay-placement').textContent).toContain('choose a placement of frame part in image'));
+    await waitFor(() => expect(screen.getByTestId('overlay-placement').textContent).toContain('Select a placement of frame part in image'));
     expect(screen.queryByTestId('overlay-count')).toBeNull();
     const choice = screen.getByTestId('placement-choice') as HTMLSelectElement;
     await fireEvent.change(choice, { target: { value: 'a.fixture' } });

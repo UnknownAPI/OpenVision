@@ -23,8 +23,8 @@
   const example = $derived(entry?.example);
 
   const LABELS: Record<ExampleLabel, [string, string]> = {
-    synthetic: ['Synthetic', 'Its pictures are drawn or computed.'],
-    real_images: ['Real images', 'Its pictures were taken by a camera.'],
+    synthetic: ['Synthetic', 'Uses synthetic images.'],
+    real_images: ['Real images', 'Uses camera images.'],
     trained_model: ['Trained model', 'It uses a model that was trained.'],
     illustrative: ['Illustrative', 'It shows how something is done; its limits are not those of a real part.'],
     independently_validated: ['Independently validated', 'Someone else checked its results.'],
@@ -75,13 +75,13 @@
   {#if learn.problem}<p class="text-destructive" role="alert">{learn.problem}</p>{/if}
 
   {#if example}
-    <ul class="flex flex-wrap gap-1" aria-label="What stands behind it">
+    <ul class="flex flex-wrap gap-1" aria-label="References">
       {#each example.labels as label (label)}<li class="rounded-md bg-field px-1.5 py-0.5 text-[11px]" title={LABELS[label][1]}>{LABELS[label][0]}</li>{/each}
     </ul>
     {#if example.open}
       <div class="flex flex-wrap items-center gap-1.5 py-1">
         <Button size="xs" onclick={() => learn.begin(view)} data-testid="example-open">Open a copy</Button>
-        <Button size="xs" variant="outline" title="Write its {view.files.length} files into a folder of yours" onclick={() => learn.copy(view)} data-testid="example-copy">Copy to a folder…</Button>
+        <Button size="xs" variant="outline" title="Copies its {view.files.length} files to a folder you choose" onclick={() => learn.copy(view)} data-testid="example-copy">Copy to a folder…</Button>
       </div>
     {/if}
     {#if example.obtain}
@@ -99,7 +99,7 @@
   {#if entry?.demonstration}<DemonstrationView {model} id={view.id} demo={entry.demonstration} unavailable={view.unavailable ?? null} />{/if}
 
   {#if entry && !node && entry.parameters.length > 0}
-    <h3>What changes what</h3>
+    <h3>Parameter effects</h3>
     {#each entry.parameters as note (note.port)}<div class="py-1"><span class="font-medium">{nameOf(note.port)}</span><ParameterNotes {note} /></div>{/each}
   {/if}
 
@@ -107,11 +107,11 @@
     {#if addable}
       <div class="py-1"><Button size="xs" variant="outline" onclick={() => carry.add({ kind: 'node', id: addable.id, name: addable.display_name, definition: addable }, model)} data-testid="learn-add">Add to the graph</Button></div>
     {/if}
-    {#if entry}<h3>Exactly</h3><p>{node.definition.description}</p>{/if}
+    {#if entry}<h3>Specification</h3><p>{node.definition.description}</p>{/if}
     {@render ports('Inputs', node.definition.inputs)}
     {@render ports('Outputs', node.definition.outputs)}
     {#if node.codes.length > 0}
-      <h3>How it can fail</h3>
+      <h3>Failure modes</h3>
       <ul>
         {#each node.codes as [code, found] (code)}
           <li>{#if found}<button class="link" onclick={() => learn.open(found.id)}>{found.title}</button> {/if}<code>{code}</code></li>

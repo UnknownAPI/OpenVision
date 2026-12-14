@@ -1,6 +1,7 @@
 <script lang="ts">
   // Frozen versions: what is in them, what changed, whether the files are
   // still what they were.
+  import { Select } from '$lib/components/ui/select';
   import type { IntegrityReport } from '$lib/bindings/data/IntegrityReport';
   import { Button } from '$lib/components/ui/button';
   import type { DataModel } from '$lib/state/data.svelte';
@@ -23,7 +24,7 @@
   }
   async function restart(version: string): Promise<void> {
     const lost = overview.changed;
-    if (lost && !(await data.app.backend.confirm(`The draft has changes no version holds. Give them up and begin again from ${version}?`))) return;
+    if (lost && !(await data.app.backend.confirm(`Discard the changes of the draft and restart from ${version}? No version contains these changes.`, { action: 'Discard changes', danger: true }))) return;
     if (await data.answer({ op: 'restart', version, discard: lost }, null)) await data.show(null);
   }
   function look(samples: string[]): void {
@@ -33,14 +34,14 @@
 </script>
 
 <div class="flex max-w-4xl flex-col gap-4" data-testid="setup-versions-view">
-  {#if overview.versions.length === 0}<Empty title="Nothing is frozen yet" action={data.draft ? 'Freeze a version…' : undefined} onact={() => (data.freezing = true)} testid="versions-none">The draft changes as you work. A version never does: what learns from it or is judged by it can be repeated.</Empty>{/if}
+  {#if overview.versions.length === 0}<Empty title="No frozen versions yet" action={data.draft ? 'Freeze a version…' : undefined} onact={() => (data.freezing = true)} testid="versions-none">Frozen versions are read-only, so training and evaluation can be reproduced exactly.</Empty>{/if}
   <ul>
     {#each [...overview.versions].reverse() as v (v.id)}
       <li class="flex items-center gap-2 border-b py-1" data-testid="version-{v.id}">
         <span class="w-14 font-mono">{v.id}</span>
         <span class="min-w-0 flex-1"><span class="block truncate">{v.message}</span><span class="text-muted-foreground" title={v.manifest}>{v.samples} samples, {v.annotations} annotations · {v.author}, {v.created.slice(0, 10)} · {v.manifest.slice(0, 12)}{v.linked ? ` · ${v.linked} images are outside` : ''}</span></span>
         <Button size="xs" variant="ghost" disabled={data.busy !== null} onclick={() => verify(v.id)} data-testid="version-verify-{v.id}">Check files</Button>
-        <Button size="xs" variant="ghost" onclick={() => restart(v.id)}>Begin again from it</Button>
+        <Button size="xs" variant="ghost" onclick={() => restart(v.id)}>Restore into draft</Button>
       </li>
     {/each}
   </ul>
@@ -52,10 +53,10 @@
   {/if}
   {#if overview.versions.length > 0}
     <div class="flex items-center gap-2">
-      What changed from
-      <select class="ov-select" bind:value={from} aria-label="From" data-testid="compare-from"><option value="">the draft</option>{#each overview.versions as v (v.id)}<option value={v.id}>{v.id}</option>{/each}</select>
+      Changes from
+      <Select bind:value={from} aria-label="From" data-testid="compare-from"><option value="">the draft</option>{#each overview.versions as v (v.id)}<option value={v.id}>{v.id}</option>{/each}</Select>
       to
-      <select class="ov-select" bind:value={to} aria-label="To" data-testid="compare-to"><option value="">the draft</option>{#each overview.versions as v (v.id)}<option value={v.id}>{v.id}</option>{/each}</select>
+      <Select bind:value={to} aria-label="To" data-testid="compare-to"><option value="">the draft</option>{#each overview.versions as v (v.id)}<option value={v.id}>{v.id}</option>{/each}</Select>
       <Button size="xs" disabled={from === to} onclick={compare} data-testid="compare-do">Compare</Button>
     </div>
   {/if}

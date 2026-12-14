@@ -1,6 +1,7 @@
 <script lang="ts">
   // What one value does to a picture, carried out by the same nodes as any
   // inspection. The workflow one has open has no part in it.
+  import { Slider } from '$lib/components/ui/field';
   import { onDestroy } from 'svelte';
   import type { Demonstration } from '$lib/bindings/Demonstration';
   import type { DemonstrationShown } from '$lib/backend/api';
@@ -58,12 +59,12 @@
 
 <div class="rounded-lg bg-field p-2" role="group" aria-label="Try it: {demo.name}" data-testid="demonstration">
   {#if unavailable}
-    <p class="text-muted-foreground">Cannot be shown here: {unavailable}</p>
+    <p class="text-muted-foreground">Not available here: {unavailable}</p>
   {:else}
     <canvas bind:this={after} class="w-full rounded-md" aria-label="The result"></canvas>
     <label class="mt-2 flex items-center gap-2">
       <span class="shrink-0">{demo.name}</span>
-      <input class="min-w-0 flex-1 accent-primary" type="range" min={demo.from} max={demo.to} step={demo.step} bind:value oninput={show} data-testid="demonstration-value" />
+      <Slider class="min-w-0 flex-1 accent-primary" min={demo.from} max={demo.to} step={demo.step} bind:value oninput={show} data-testid="demonstration-value" />
       <output class="w-12 shrink-0 text-right tabular-nums">{value}{demo.unit ? ` ${demo.unit}` : ''}</output>
     </label>
     {#if shown}
@@ -73,6 +74,6 @@
     {/if}
     {#if problem}<p class="mt-1 text-destructive" role="alert">{problem}</p>{/if}
     <p class="mt-1">{demo.look}</p>
-    <details class="mt-1 text-muted-foreground"><summary>The picture it starts from</summary><canvas bind:this={before} class="mt-1 w-full rounded-md" aria-label="The picture before"></canvas>Drawn, not taken by a camera. The result is computed by the nodes of OpenVision.</details>
+    <details class="mt-1 text-muted-foreground"><summary>Input image</summary><canvas bind:this={before} class="mt-1 w-full rounded-md" aria-label="Input image"></canvas>Synthetic image. The result is computed by OpenVision nodes.</details>
   {/if}
 </div>

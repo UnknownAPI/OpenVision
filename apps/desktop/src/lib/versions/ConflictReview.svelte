@@ -23,7 +23,7 @@
 
 {#if conflict}
   <header class="flex shrink-0 items-center gap-1 px-2 pb-1">
-    <Button variant="ghost" size="icon-xs" aria-label="Back" title="Back; nothing is written" onclick={() => (versions.conflict = null)} data-testid="conflict-back"><ArrowLeft /></Button>
+    <Button variant="ghost" size="icon-xs" aria-label="Back" title="Back without writing" onclick={() => (versions.conflict = null)} data-testid="conflict-back"><ArrowLeft /></Button>
     <span class="min-w-0 truncate font-semibold" title={conflict.path}>{conflict.path}</span>
   </header>
   <div class="ov-text min-h-0 flex-1 overflow-y-auto px-4 pb-4" data-testid="conflict">
@@ -41,7 +41,7 @@
         {/each}
       </fieldset>
     {:else}
-      <p>Nothing has to be decided: the two sides changed different things.</p>
+      <p>No conflicts: the two sides changed different parts.</p>
     {/each}
     {#each alone as [title, all] (title)}
       {#if all.length > 0}
@@ -52,6 +52,6 @@
       {/if}
     {/each}
     <Button class="mt-3" size="xs" disabled={open > 0} onclick={() => versions.resolve()} data-testid="resolve">{open > 0 ? `${open} to decide` : 'Write the workflow'}</Button>
-    <p class="pt-1 text-[11px] text-muted-foreground">It is then shown. Run it before you stage it: that it can run does not say that it is right.</p>
+    <p class="pt-1 text-[11px] text-muted-foreground">The merged workflow opens for review. Run and check it before staging; a valid workflow is not necessarily correct.</p>
   </div>
 {/if}

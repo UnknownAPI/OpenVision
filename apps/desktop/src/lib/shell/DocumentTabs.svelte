@@ -72,7 +72,7 @@
       <button class="close" title={withKeys(bench.shell, 'file.close', 'Close')} aria-label="Close {name(model)}" onclick={() => void bench.close(model)}><X size={12} /></button>
     </div>
   {/each}
-  <button class="beside" title={bench.panes.length === 2 ? 'One workflow (Ctrl+\\)' : 'Two workflows beside each other (Ctrl+\\)'} aria-label="Two workflows beside each other" aria-pressed={bench.panes.length === 2} onclick={() => bench.split()} data-testid="split"><Columns2 size={14} /></button>
+  <button class="beside" title={bench.panes.length === 2 ? 'Close split view (Ctrl+\\)' : 'Split view (Ctrl+\\)'} aria-label="Split view" aria-pressed={bench.panes.length === 2} onclick={() => bench.split()} data-testid="split"><Columns2 size={14} /></button>
 </div>
 
 <style>

@@ -222,7 +222,7 @@ export class TrainModel {
   async check(): Promise<void> {
     const definition = this.definition;
     if (!definition) return;
-    const found = await this.#long('Preparing pictures', { op: 'review', definition: definition as Loose<Definition>, thorough: true });
+    const found = await this.#long('Preparing images', { op: 'review', definition: definition as Loose<Definition>, thorough: true });
     if (this.definition === definition) this.review = found;
   }
   /** Writes it down and, with `start`, trains. */
@@ -294,7 +294,7 @@ export class TrainModel {
     if (!refused) return;
     this.#data.error = refused;
     // What would leave this computer, for the person to decide about.
-    if (refused.kind === 'transfer-not-allowed') this.transfer = await this.#long('Preparing pictures', { op: 'transfer', experiment: id });
+    if (refused.kind === 'transfer-not-allowed') this.transfer = await this.#long('Preparing images', { op: 'transfer', experiment: id });
   }
   async allowTransfer(): Promise<void> {
     const id = this.detail?.experiment.id;
@@ -323,7 +323,7 @@ export class TrainModel {
     const made = await this.#ask({ op: 'sweep', experiment: id, ...request } as TrainAsk<'sweep'>);
     if (!made) return;
     this.marked = new Set(made);
-    this.#data.notice = `${made.length} experiments were written down and marked; none runs yet.`;
+    this.#data.notice = `${made.length} experiments were created and selected. None has been started.`;
     await this.#data.guard(() => this.#lists());
   }
   /** Trains what is marked and has not run; the service does one after the other. */

@@ -67,7 +67,7 @@
     <span class="min-w-0 truncate">{other === null ? 'Changed since it was saved' : `Not as in ${model.comparedAs ?? fileName(other)}`}</span>
     {#if open && found}<span class="font-normal text-muted-foreground" data-testid="changes-count">{found.changes.length}</span>{/if}
     {#if other !== null}
-      <button class="ml-auto p-0.5 text-muted-foreground hover:text-foreground" title="Compare with the saved file again" aria-label="Stop comparing" onclick={(e) => (e.preventDefault(), (model.comparedWith = null))}><X class="size-3" /></button>
+      <button class="ml-auto p-0.5 text-muted-foreground hover:text-foreground" title="Compare with the saved file" aria-label="Stop comparing" onclick={(e) => (e.preventDefault(), (model.comparedWith = null))}><X class="size-3" /></button>
     {/if}
   </summary>
   {#if refused !== null}
@@ -83,24 +83,24 @@
           {/each}
         </button>
         {#if change.restore}
-          <button class="back p-1 text-muted-foreground hover:text-foreground" title="Make only this as it was" aria-label="Make {about(change)} as it was" data-testid="change-back" onclick={() => model.edit(change.restore!, { unscoped: true })}><Undo2 class="size-3.5" /></button>
+          <button class="back p-1 text-muted-foreground hover:text-foreground" title="Revert this change" aria-label="Make {about(change)} as it was" data-testid="change-back" onclick={() => model.edit(change.restore!, { unscoped: true })}><Undo2 class="size-3.5" /></button>
         {/if}
       </div>
     {:else}
-      <p class="px-3 py-1 text-[11px] text-muted-foreground">{found.layout_differs ? 'Only where things are on the canvas.' : 'Nothing.'}</p>
+      <p class="px-3 py-1 text-[11px] text-muted-foreground">{found.layout_differs ? 'Layout changes only.' : 'Nothing.'}</p>
     {/each}
     {#if other !== null && found.changes.length > 1 && found.changes.every((c) => c.restore)}
-      <button class="mx-3 my-1 text-[11px] underline decoration-dotted underline-offset-2 hover:text-foreground" title="One change of this workflow: it can be undone, and is saved only when you save" onclick={() => model.edit(found.changes.flatMap((c) => c.restore ?? []), { unscoped: true })} data-testid="changes-all-back">Make everything as it was there</button>
+      <button class="mx-3 my-1 text-[11px] underline decoration-dotted underline-offset-2 hover:text-foreground" title="Applied as one undoable change and not saved until you save" onclick={() => model.edit(found.changes.flatMap((c) => c.restore ?? []), { unscoped: true })} data-testid="changes-all-back">Revert all changes</button>
     {/if}
     {#if found.changes.length > 0 && other === null && model.doc?.path != null}
-      <button class="mx-3 my-1 text-[11px] underline decoration-dotted underline-offset-2 hover:text-foreground" title="Keeps them in a file of their own, to run beside the saved workflow and take over later; the saved workflow is shown again" onclick={() => model.experiment.setAside()} data-testid="set-aside">Set aside as an experiment</button>
+      <button class="mx-3 my-1 text-[11px] underline decoration-dotted underline-offset-2 hover:text-foreground" title="Moves the changes to a separate file to compare with the saved workflow and apply later. The saved workflow is shown again." onclick={() => model.experiment.setAside()} data-testid="set-aside">Move to experiment</button>
     {/if}
     {#if found.changes.length > 0}
       <p class="ov-text px-3 py-1 text-[11px] text-muted-foreground" data-testid="changes-reach">
         {#if found.same_meaning}
           Nothing that a run depends on.
         {:else}
-          May change {#if reached.length > 0}<button class="underline decoration-dotted underline-offset-2 hover:text-foreground" title="Select them in the graph" onclick={() => model.select(reached)}>{reached.length} {reached.length === 1 ? 'node' : 'nodes'}</button> here{/if}{#if found.impact.outputs.length > 0}{reached.length > 0 ? ' and ' : ''}{found.impact.outputs.join(', ')}{:else if reached.length === 0}no published result{/if}. Only a run shows it.
+          May change {#if reached.length > 0}<button class="underline decoration-dotted underline-offset-2 hover:text-foreground" title="Select in graph" onclick={() => model.select(reached)}>{reached.length} {reached.length === 1 ? 'node' : 'nodes'}</button> here{/if}{#if found.impact.outputs.length > 0}{reached.length > 0 ? ' and ' : ''}{found.impact.outputs.join(', ')}{:else if reached.length === 0}no published result{/if}. Only a run shows it.
         {/if}
       </p>
     {/if}

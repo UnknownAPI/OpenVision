@@ -86,12 +86,12 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await system('dark');
   await go();
   check(!(await dark()), 'a theme chosen by hand stays, in the next window too');
-  await page.click('[aria-label="Theme of the system"]');
+  await page.click('[aria-label="Use system theme"]');
   await page.pause(100);
   check(await dark(), 'and is given back to the system');
   const node = () => box('.svelte-flow__node');
   const before = await node();
-  await page.click('[aria-label="Put the panel away"]');
+  await page.click('[aria-label="Hide panel"]');
   await page.pause(400);
   let now = await node();
   check(Math.abs(now.x - before.x) < 1.5 && !(await there(tid('node-library'))), 'the panel put away: the graph stays where it was in the window');
@@ -171,7 +171,7 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   check(inside, 'no sheet lies over the place of the graph');
 
   await page.click('[aria-label="Put the properties away"]');
-  await page.click('[aria-label="Put the picture away"]');
+  await page.click('[aria-label="Close the viewer"]');
   await page.pause(400);
   await picture('window-graph-alone');
   check((await there(tid('debug-run'))) && (await box('.svelte-flow__pane')).w > 900, 'without properties Run stands with the tools, and the graph has the room');

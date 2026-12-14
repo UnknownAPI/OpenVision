@@ -41,7 +41,7 @@
         onclick={onrecolour}
       ></button>
     {/if}
-    <button class="opacity-60 hover:opacity-100" title="Remove the group (its nodes stay)" aria-label="Ungroup {frame.label}" onclick={onremove}
+    <button class="opacity-60 hover:opacity-100" title="Ungroup (nodes are kept)" aria-label="Ungroup {frame.label}" onclick={onremove}
       ><X class="size-3" /></button
     >
   </div>

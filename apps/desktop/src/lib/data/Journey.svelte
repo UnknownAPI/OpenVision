@@ -15,16 +15,16 @@
   const of = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
   const STEPS: Record<Step, { title: string; waits: (s: JourneyLine) => string; done: (s: JourneyLine) => string; go: (s: JourneyLine) => void }> = {
-    images: { title: 'Pictures', waits: () => 'Import pictures', done: (s) => of(s.count, 'sample'), go: () => setup('import') },
+    images: { title: 'Pictures', waits: () => 'Import images', done: (s) => of(s.count, 'sample'), go: () => setup('import') },
     classes: { title: 'Classes', waits: () => 'Make a class', done: (s) => of(s.count, 'class', 'classes'), go: () => setup('classes') },
     annotate: { title: 'Annotate', waits: (s) => `Annotate ${of(s.count, 'sample')}`, done: () => 'everything is annotated', go: (s) => annotate(s) },
     review: { title: 'Review', waits: (s) => `Review ${of(s.count, 'sample')}`, done: () => 'nothing waits for a decision', go: (s) => annotate(s) },
     divide: { title: 'Divide', waits: (s) => `Divide ${of(s.count, 'sample')}`, done: () => 'every sample has a partition', go: () => setup('partitions') },
-    leakage: { title: 'Keep apart', waits: (s) => `${of(s.count, 'thing')} in two partitions`, done: () => 'no file or group is in two partitions', go: () => setup('partitions') },
+    leakage: { title: 'Lock test data', waits: (s) => `${of(s.count, 'thing')} in two partitions`, done: () => 'no file or group is in two partitions', go: () => setup('partitions') },
     freeze: { title: 'Freeze', waits: () => 'Freeze a version', done: (s) => `${s.about ?? ''} holds all of it`, go: (s) => (s.standing === 'done' ? setup('versions') : void (data.freezing = true)) },
     train: { title: 'Train', waits: () => 'Train a model', done: (s) => `${of(s.count, 'training')} with ${s.about ?? ''}`, go: (s) => train(s) },
     evaluate: { title: 'Evaluate', waits: (s) => `Evaluate with ${s.about ?? 'a version'}`, done: (s) => of(s.count, 'study', 'studies') + ` with ${s.about ?? ''}`, go: (s) => evaluate(s) },
-    improve: { title: 'Choose what is next', waits: (s) => `Look at ${of(s.count, 'chosen sample')}`, done: () => '', go: (s) => improve(s) },
+    improve: { title: 'Select next samples', waits: (s) => `Look at ${of(s.count, 'chosen sample')}`, done: () => '', go: (s) => improve(s) },
   };
 
   function setup(part: DataModel['setup']): void {
@@ -59,9 +59,9 @@
 </script>
 
 {#if journey}
-  <More testid="data-journey" label="Where the work on this dataset stands" wide>
+  <More testid="data-journey" label="Dataset progress" wide>
     {#snippet trigger()}
-      <span class="max-w-52 truncate" data-testid="journey-next">{next ? `Next: ${STEPS[next.step].waits(next)}` : 'Nothing waits'}</span>
+      <span class="max-w-52 truncate" data-testid="journey-next">{next ? `Next: ${STEPS[next.step].waits(next)}` : 'No open reviews'}</span>
       <ChevronDown class="size-3 opacity-60" />
     {/snippet}
     <ol aria-label="Steps" class="flex flex-col">

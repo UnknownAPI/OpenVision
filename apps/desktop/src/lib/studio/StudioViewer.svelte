@@ -227,7 +227,7 @@
 
   const hint = $derived.by(() => {
     if (studio.correction !== null) return 'Measure and correct on the original picture.';
-    if (studio.tool === 'select') return studio.feature === null ? 'Click a feature to select it.' : 'Drag it to correct it; Delete leaves it out or takes it back.';
+    if (studio.tool === 'select') return studio.feature === null ? 'Click a feature to select it.' : 'Drag to correct it. Delete excludes or restores it.';
     if (studio.tool === 'place') return `Click where feature ${studio.placing} is.`;
     return `${TOOL_POINTS[studio.tool].name}: ${TOOL_POINTS[studio.tool].hint}.`;
   });
@@ -240,7 +240,7 @@
       class="absolute inset-0 size-full touch-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
       class:cursor-crosshair={studio.tool !== 'select'}
       tabindex="0"
-      aria-label={info ? `Picture ${studio.selected}. ${hint} Wheel zooms, drag moves, 0 fits.` : 'No picture'}
+      aria-label={info ? `Picture ${studio.selected}. ${hint} Wheel zooms, drag moves, 0 fits.` : 'No image'}
       data-testid="studio-canvas"
       data-scale={view.scale}
       data-x={view.x}
@@ -256,15 +256,15 @@
     ></canvas>
     {#if info}
       <div class="ov-float absolute right-2 bottom-2 flex items-center p-0.5" role="toolbar" aria-label="Zoom">
-        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Smaller" title="Smaller (-)" onclick={() => zoom(0.8)}><Minus class="size-3.5" /></button>
+        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Smaller" title="Zoom out (−)" onclick={() => zoom(0.8)}><Minus class="size-3.5" /></button>
         <span class="w-11 text-center tabular-nums">{Math.round(view.scale * 100)}%</span>
-        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Larger" title="Larger (+)" onclick={() => zoom(1.25)}><Plus class="size-3.5" /></button>
-        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Show all of it" title="Show all of it (0)" onclick={reset}><Maximize class="size-3.5" /></button>
+        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Larger" title="Zoom in (+)" onclick={() => zoom(1.25)}><Plus class="size-3.5" /></button>
+        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Fit image" title="Fit image (0)" onclick={reset}><Maximize class="size-3.5" /></button>
       </div>
     {/if}
     {#if !info}
       <div class="absolute inset-0 flex items-center justify-center text-xs text-neutral-400">
-        {studio.view?.target ? 'Add pictures of the target.' : 'Describe the target first, then add pictures of it.'}
+        {studio.view?.target ? 'Add images of the target.' : 'Define the target, then add images of it.'}
       </div>
     {/if}
   </div>

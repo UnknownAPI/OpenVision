@@ -4,6 +4,7 @@
 // Each document is an `AppModel` with a session of its own in the backend, its
 // undo steps, its runs and its place. Opening a file never takes the place of
 // work on another one.
+import type { Leaving } from './confirm.svelte';
 import { untrack } from 'svelte';
 import type { Backend } from '$lib/backend/api';
 import type { Catalog } from '$lib/bindings/Catalog';
@@ -105,6 +106,7 @@ export class Workbench {
 
   /** Reads what is open in the backend, and opens again what was open the last time. */
   async start(): Promise<void> {
+    this.backend.onLeaving((about) => this.mayClose(about));
     const [first, ...others] = await this.backend.documents.list().catch(() => [0]);
     const model = this.documents[0]!;
     model.attach(first ?? 0);
@@ -262,6 +264,26 @@ export class Workbench {
     await model.save();
     // No file was chosen, or it could not be written: the work stays.
     return !changed();
+  }
+
+  /** The window is to close: what would be lost, until it is answered. */
+  leaving = $state.raw<(Leaving & { answer: (what: 'save' | 'lose' | null) => void }) | null>(null);
+
+  async mayClose(about: Leaving): Promise<boolean> {
+    this.leaving?.answer(null);
+    const answer = await new Promise<'save' | 'lose' | null>((resolve) => {
+      this.leaving = { ...about, answer: (what) => ((this.leaving = null), resolve(what)) };
+    });
+    if (answer !== 'save') return answer === 'lose';
+    for (const model of this.documents) {
+      if (!model.doc?.dirty && !model.doc?.layout_dirty) continue;
+      await model.save();
+      // Not saved: no file was chosen, or it could not be written. The window stays.
+      if (model.doc?.dirty || model.doc?.layout_dirty) return false;
+    }
+    if (!about.unsaved.includes('the calibration project')) return true;
+    await this.studio.saveProject();
+    return !this.studio.view?.modified;
   }
 
   /** Closes a document; asks when something would be lost. */

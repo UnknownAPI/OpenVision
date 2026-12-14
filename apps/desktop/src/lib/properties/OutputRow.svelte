@@ -1,6 +1,7 @@
 <script lang="ts">
   // One output of a node: what the last run gave for it, and what can be done
   // with that. The actions are quiet until the line is pointed at or reached.
+  import { Select } from '$lib/components/ui/select';
   import ChartLine from '@lucide/svelte/icons/chart-line';
   import Eye from '@lucide/svelte/icons/eye';
   import FileDown from '@lucide/svelte/icons/file-down';
@@ -42,6 +43,12 @@
    * Plots, tensors and saving reach the last finished run's values by the
    * node's path: its id, or inside subgraph runs `call/0/node` (D2).
    */
+  /** A value of one word stands beside its name. */
+  const flat = $derived.by(() => {
+    const { value } = row;
+    if (value === null || typeof value !== 'object') return String(value ?? row.valueText).length <= 28;
+    return 'kind' in value && (value.kind === 'enum' || value.kind === 'quantity' || (value.kind === 'optional' && (value.value === null || typeof value.value !== 'object')));
+  });
   const reachable = $derived(path !== null && !view.stale && !model.debug.paused);
   const drawn = $derived(path !== null && model.shownOverlays.includes(`${path}:${row.id}`));
   const suffix = $derived.by(() => {
@@ -96,28 +103,21 @@
 
 <div class="output" data-testid="inspector-output-{row.id}">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="head" title="Drag it to a property, to a viewer or to what is watched" onpointerdown={(event) => carry.press(event, resultOf(model, { node: view.nodeId, port: row.id, type: row.type, value: row.value, path, image: image !== null }), model)} data-testid="take-{row.id}">
-    <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
-    <span class="min-w-0 truncate" title={row.description}>{row.name}</span>
-    {#if row.diagnostic}
-      <span class="rounded-md bg-muted px-1 text-[10px] text-muted-foreground" data-testid="diagnostic-tag" title="A diagnostic output: filled only when a run asks for {row.diagnostic} diagnostics; results do not depend on it.">diagnostic</span>
-    {/if}
-    {#if row.omitted}
-      <span class="rounded-md bg-muted px-1 text-[10px] text-muted-foreground" data-testid="omitted-tag" title="The last run asked for fewer diagnostics: this output was not computed.">not computed</span>
-    {/if}
-    <span class="ml-auto truncate font-mono text-[11px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
-  </div>
-  <div class="flex items-start gap-1 pl-3.5">
-    <div class="min-w-0 flex-1 overflow-hidden" class:opacity-60={view.stale} title={view.stale ? 'From a run of an earlier revision' : ''}>
-      {#if row.value === null && row.valueText}
-        <span class="font-mono text-xs leading-6" data-testid="inspector-value-text">{row.valueText}</span>
-      {:else if row.value === null}
-        <span class="leading-6 text-muted-foreground">no value yet</span>
-      {:else}
-        <ValueView value={row.value} types={model.types} {image} source={path === null ? null : `${path}:${row.id}`} />
+  <div class="head" class:flat title="Drag to a property, a viewer or the watch list" onpointerdown={(event) => carry.press(event, resultOf(model, { node: view.nodeId, port: row.id, type: row.type, value: row.value, path, image: image !== null }), model)} data-testid="take-{row.id}">
+    <span class="flex min-w-0 items-center gap-1.5">
+      <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
+      <span class="truncate" title={row.description || row.name}>{row.name}</span>
+      {#if row.diagnostic}
+        <span class="rounded-md bg-muted px-1 text-[10px] text-muted-foreground" data-testid="diagnostic-tag" title="A diagnostic output: filled only when a run asks for {row.diagnostic} diagnostics; results do not depend on it.">diagnostic</span>
       {/if}
-      {#if was}<div class="font-mono text-[11px] text-muted-foreground" title="What the last run gave" data-testid="was-{row.id}">before: {was}</div>{/if}
-    </div>
+      {#if row.omitted}
+        <span class="rounded-md bg-muted px-1 text-[10px] text-muted-foreground" data-testid="omitted-tag" title="The last run asked for fewer diagnostics: this output was not computed.">not computed</span>
+      {/if}
+    </span>
+    <span class="min-w-0 truncate">
+      {#if flat}{@render given()}{/if}
+      <span class={flat ? 'sr-only' : 'font-mono text-[11px] text-muted-foreground'} class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
+    </span>
     <div class="does">
       {#if image && path !== null}
         <button title="Show in the image viewer" onclick={() => model.showImage({ node: path, port: row.id })}><Eye class="size-3.5" /><span class="sr-only">View</span></button>
@@ -126,26 +126,28 @@
         <button aria-pressed={plotOpen} data-testid="plot-toggle-{row.id}" title="The diagnostic plot of this value" onclick={() => { plotOpen = !plotOpen; plotIndex = 0; }}><ChartLine class="size-3.5" /><span class="sr-only">Plot</span></button>
       {/if}
       {#if tensor && reachable}
-        <button aria-pressed={tensorOpen} data-testid="tensor-toggle-{row.id}" title="Statistics and some of the elements of this tensor" onclick={() => (tensorOpen = !tensorOpen)}><Grid3x3 class="size-3.5" /><span class="sr-only">Elements</span></button>
+        <button aria-pressed={tensorOpen} data-testid="tensor-toggle-{row.id}" title="Statistics and elements of this tensor" onclick={() => (tensorOpen = !tensorOpen)}><Grid3x3 class="size-3.5" /><span class="sr-only">Elements</span></button>
       {/if}
       {#if overlays.length > 0 && path !== null}
-        <button aria-pressed={drawn} data-testid="overlay-toggle-{row.id}" title="Draw over the image also when the node is not selected" onclick={() => model.toggleOverlay(path, row.id)}><Shapes class="size-3.5" /><span class="sr-only">Overlay</span></button>
+        <button aria-pressed={drawn} data-testid="overlay-toggle-{row.id}" title="Keep the overlay visible when the node is not selected" onclick={() => model.toggleOverlay(path, row.id)}><Shapes class="size-3.5" /><span class="sr-only">Overlay</span></button>
       {/if}
       {#if suffix !== null && reachable && path !== null}
-        <button data-testid="export-{row.id}" title="Save this value of the last run as files that a workflow can load again ({suffix})" onclick={() => model.exportOutput(path, row.id, suffix)}><FileDown class="size-3.5" /><span class="sr-only">Save as file</span></button>
+        <button data-testid="export-{row.id}" title="Save this value as a resource file that a workflow can load ({suffix})" onclick={() => model.exportOutput(path, row.id, suffix)}><FileDown class="size-3.5" /><span class="sr-only">Save as file</span></button>
       {/if}
-      <button aria-pressed={published !== null} data-testid="publish-{row.id}" title={published ? `An output of the workflow: ${published}. Click: no longer` : 'Publish as a workflow output'} onclick={publish}><LogOut class="size-3.5" /><span class="sr-only">{published ? 'Unpublish' : 'Publish'}</span></button>
+      <button aria-pressed={published !== null} data-testid="publish-{row.id}" title={published ? `An output of the workflow: ${published}. Click to remove` : 'Add as a workflow output'} onclick={publish}><LogOut class="size-3.5" /><span class="sr-only">{published ? 'Unpublish' : 'Publish'}</span></button>
     </div>
   </div>
+  {#if !flat}<div class="min-w-0 overflow-hidden pl-3.5">{@render given()}</div>{/if}
+  {#if was}<div class="pl-3.5 font-mono text-[11px] text-muted-foreground" title="Value from the last run" data-testid="was-{row.id}">before: {was}</div>{/if}
   {#if published}<div class="pl-3.5 font-mono text-[11px] text-primary" title="An output of the workflow">⇢ {published}</div>{/if}
   {#if plotOpen && reachable}
     <div class="mt-1 flex flex-col gap-1" data-testid="plot-panel-{row.id}">
       {#if plots.length > 1}
         <label class="flex items-center gap-1 text-[11px] text-muted-foreground">
           Plot of
-          <select class="ov-select" data-testid="plot-select" value={plotIndex} onchange={(event) => (plotIndex = Number((event.currentTarget as HTMLSelectElement).value))}>
+          <Select data-testid="plot-select" value={plotIndex} onchange={(event) => (plotIndex = Number((event.currentTarget as HTMLSelectElement).value))}>
             {#each plots as entry (entry.index)}<option value={entry.index}>{entry.label || 'the value'}</option>{/each}
-          </select>
+          </Select>
           of {plots.length}
         </label>
       {/if}
@@ -175,15 +177,32 @@
   {/if}
 </div>
 
+{#snippet given()}
+  <span class={flat ? '' : 'block'} class:opacity-60={view.stale} title={view.stale ? 'From a run of an earlier revision' : typeIdText(row.type)}>
+    {#if row.value === null && row.valueText}
+      <span class="font-mono text-xs leading-6" data-testid="inspector-value-text">{row.valueText}</span>
+    {:else if row.value === null}
+      <span class="leading-6 text-muted-foreground" title="Run the workflow to compute it">no value yet</span>
+    {:else}
+      <ValueView value={row.value} types={model.types} {image} source={path === null ? null : `${path}:${row.id}`} />
+    {/if}
+  </span>
+{/snippet}
+
 <style>
   .output {
-    padding: 0.25rem 0.75rem;
+    padding: 0.0625rem 0.75rem;
   }
   .head {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.375rem;
-    min-height: 1.25rem;
+    min-height: 1.5rem;
+  }
+  /* One value in one line, under the values of the properties. */
+  .head.flat {
+    grid-template-columns: minmax(4.5rem, 36%) minmax(0, 1fr) auto;
   }
   .does {
     display: flex;

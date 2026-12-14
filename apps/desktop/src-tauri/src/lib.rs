@@ -32,8 +32,9 @@ use ov_session::{
     Profile, Reach, RunProgressView, RunView, SampleId, Session, SessionError, ShapeValue, Size,
     WatchView, WireEnd, encode_preview, encode_region, parse_image_request,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::http::{Response, StatusCode, header};
-use tauri::{Manager, State, WindowEvent};
+use tauri::{Emitter, Manager, State, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 /// Name of the URI scheme that serves image previews as binary data.
@@ -1100,6 +1101,19 @@ fn context() -> tauri::Context<tauri::Wry> {
     context
 }
 
+/// Whether the window was asked if it may close, and did not answer yet.
+#[derive(Default)]
+struct Leaving(AtomicBool);
+
+/// The answer to `leaving`: closes the window, or lets it be asked anew.
+#[tauri::command]
+fn answer_leaving(window: tauri::Window, leaving: State<'_, Leaving>, close: bool) {
+    leaving.0.store(false, Ordering::Release);
+    if close {
+        let _ = window.destroy();
+    }
+}
+
 /// What closing the window would lose.
 fn unsaved_work(documents: &[Arc<documents::Document>], calibration: bool) -> Vec<String> {
     let mut unsaved = Vec::new();
@@ -1156,6 +1170,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
+        .manage(Leaving::default())
         .manage(tasks::WindowTasks::new())
         .manage(learning::Demonstrations::default())
         .manage(studio::StudioState::new(registry.clone()))
@@ -1183,6 +1198,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             // Nothing is lost without a question, however the window is closed.
             api.prevent_close();
+            // The window asks, as it asks everything. Should it not answer, the
+            // next press on its cross is asked by the system.
+            let asked = &window.state::<Leaving>().0;
+            if !asked.swap(true, Ordering::AcqRel) {
+                let question = serde_json::json!({ "unsaved": unsaved, "working": working });
+                if window.emit("leaving", question).is_ok() {
+                    return;
+                }
+            }
             let closing = window.clone();
             window
                 .dialog()
@@ -1286,6 +1310,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             debug_run_to,
             new_from_template,
             e2e_dialog_answer,
+            answer_leaving,
             debug_settings,
             debug_evaluate,
             workbench::preview,

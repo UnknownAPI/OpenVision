@@ -3,6 +3,8 @@
   // calibration a workflow can name, over the headless service the command
   // line and agents use too (ADR 0064). Left the views, in the middle the
   // picture, right the steps.
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Crosshair from '@lucide/svelte/icons/crosshair';
@@ -39,9 +41,9 @@
   const corrections = $derived<{ id: Correction | null; title: string; ok: boolean }[]>([
     { id: null, title: 'Original', ok: true },
     { id: 'undistorted', title: 'Undistorted', ok: view?.fit?.has_camera ?? false },
-    { id: 'undistorted_mask', title: 'Undistorted: seen pixels', ok: view?.fit?.has_camera ?? false },
-    { id: 'plane', title: 'Plane, seen straight', ok: view?.fit?.has_plane ?? false },
-    { id: 'plane_mask', title: 'Plane: seen pixels', ok: view?.fit?.has_plane ?? false },
+    { id: 'undistorted_mask', title: 'Undistorted: valid pixels', ok: view?.fit?.has_camera ?? false },
+    { id: 'plane', title: 'Rectified plane', ok: view?.fit?.has_plane ?? false },
+    { id: 'plane_mask', title: 'Rectified plane: valid pixels', ok: view?.fit?.has_plane ?? false },
   ]);
 
   async function estimate(): Promise<void> {
@@ -66,7 +68,7 @@
   <header class="flex h-12 shrink-0 items-center gap-1 px-3">
     <span class="font-semibold">Calibration Studio</span>
     <span class="max-w-64 truncate text-muted-foreground" title={view?.file ?? ''} data-testid="studio-file">{view?.file ? fileName(view.file) : 'new project'}{view?.modified ? ' •' : ''}</span>
-    <Button variant="ghost" size="icon-sm" disabled={!view?.target} aria-label="Save the project" title="Save the views, what was found and the settings (Ctrl+S)" onclick={() => studio.saveProject()} data-testid="studio-save"><Save /></Button>
+    <Button variant="ghost" size="icon-sm" disabled={!view?.target} aria-label="Save the project" title="Save images, detections and settings (Ctrl+S)" onclick={() => studio.saveProject()} data-testid="studio-save"><Save /></Button>
     <More testid="studio-more">
       <button onclick={() => studio.newProject()} data-testid="studio-new">New project</button>
       <button onclick={() => studio.openProject()} data-testid="studio-open">Open a project…</button>
@@ -76,7 +78,7 @@
     <span class="w-2"></span>
     {#if studio.busy}
       <span data-testid="studio-busy">{studio.busy.label}{studio.busy.total > 0 ? ` ${studio.busy.done} of ${studio.busy.total}` : '…'}</span>
-      <Button variant="destructive" size="xs" disabled={studio.stopping} title={studio.stopping ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => studio.cancel()} data-testid="studio-cancel">{studio.stopping ? 'Stopping…' : 'Cancel'}</Button>
+      <Button variant="destructive" size="xs" disabled={studio.stopping} title={studio.stopping ? 'Stopping after the current computation' : undefined} onclick={() => studio.cancel()} data-testid="studio-cancel">{studio.stopping ? 'Stopping…' : 'Cancel'}</Button>
     {:else}
       <Button size="xs" variant={view?.fit && !view.fit.stale ? 'outline' : 'default'} disabled={!view?.views.some((v) => v.detected && !v.validation)} onclick={estimate} data-testid="studio-estimate">Calibrate</Button>
     {/if}
@@ -110,29 +112,29 @@
     <Resizable.Pane defaultSize={50} minSize={25}>
       <div class="flex h-full min-h-0 flex-col">
         <div class="flex h-11 shrink-0 items-center gap-2 px-2">
-          <select
-            class="ov-select"
-            aria-label="Picture shown"
+          <Select
+            class=""
+            aria-label="Image"
             data-testid="studio-correction"
             value={studio.correction ?? ''}
             onchange={(e) => studio.correct((e.currentTarget.value || null) as Correction | null)}
           >
             {#each corrections as c (c.id)}<option value={c.id ?? ''} disabled={!c.ok}>{c.title}</option>{/each}
-          </select>
+          </Select>
           <div class="ov-pick" role="toolbar" aria-label="Tool" data-testid="studio-tool">
-            <button aria-pressed={studio.tool === 'select'} title="Select a feature, and correct it by hand" aria-label="Select and correct" onclick={() => studio.setTool('select')} data-testid="studio-tool-select"><MousePointer2 class="size-3.5" /></button>
-            <button aria-pressed={studio.tool === 'place'} title="Place a feature that was not found" aria-label="Place a feature" onclick={() => studio.setTool('place')} data-testid="studio-tool-place"><Crosshair class="size-3.5" /></button>
+            <button aria-pressed={studio.tool === 'select'} title="Select and correct a feature" aria-label="Select and correct" onclick={() => studio.setTool('select')} data-testid="studio-tool-select"><MousePointer2 class="size-3.5" /></button>
+            <button aria-pressed={studio.tool === 'place'} title="Add a feature that was not detected" aria-label="Place a feature" onclick={() => studio.setTool('place')} data-testid="studio-tool-place"><Crosshair class="size-3.5" /></button>
           </div>
           {#if studio.tool === 'place'}
-            <label class="flex items-center gap-1">feature <input class="ov-select w-16" type="number" min="0" bind:value={studio.placing} aria-label="Feature to place" data-testid="studio-placing" /></label>
+            <label class="flex items-center gap-1">feature <NumberField class="w-16" min={0} bind:value={studio.placing} label="Feature to add" testid="studio-placing" /></label>
           {:else if studio.tool !== 'select'}
             <span class="flex h-5.5 items-center gap-1 rounded-full bg-chosen pr-1 pl-2.5" data-testid="studio-measuring">
               {TOOL_POINTS[studio.tool].name}
-              <button class="rounded-full p-0.5 hover:bg-accent" aria-label="Measure no more" onclick={() => studio.setTool('select')}><X class="size-3" /></button>
+              <button class="rounded-full p-0.5 hover:bg-accent" aria-label="Stop measuring" onclick={() => studio.setTool('select')}><X class="size-3" /></button>
             </span>
           {/if}
           <span class="flex-1"></span>
-          <More testid="studio-layers" label="What is drawn over the picture" icon={Layers} stays disabled={(studio.shown?.layers ?? []).length === 0}>
+          <More testid="studio-layers" label="Overlays" icon={Layers} stays disabled={(studio.shown?.layers ?? []).length === 0}>
             {#each studio.shown?.layers ?? [] as layer (layer.id)}
               <label class="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-accent" data-testid="studio-layer-{layer.id}">
                 <input type="checkbox" checked={!studio.hiddenLayers.has(layer.id)} onchange={() => studio.toggleLayer(layer.id)} /><span class="size-2 rounded-full" style:background={LAYER_COLOURS[layer.id] ?? MARK}></span>{layer.title}

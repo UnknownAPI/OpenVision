@@ -109,7 +109,7 @@ describe('what a search found', () => {
     expect(at('trial-choose')).toHaveProperty('disabled', true);
     await fireEvent.input(at('trial-reason'), { target: { value: 'no dust' } });
     await click('trial-choose');
-    await waitFor(() => expect(text('trial-chosen')).toContain('The workflow file is as it was'));
+    await waitFor(() => expect(text('trial-chosen')).toContain('The workflow file is unchanged'));
     expect(backend.data.callsTo('select')).toEqual([{ op: 'select', optimization: 'o0001', trial: best(), reason: 'no dust' }]);
     expect(backend.callsTo('applyPatch')).toEqual([]);
 

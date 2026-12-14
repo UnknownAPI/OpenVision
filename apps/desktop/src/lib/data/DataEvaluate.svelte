@@ -24,11 +24,11 @@
     if (evaluate.study && (await optimize.begin(evaluate.study.record.definition))) evaluate.part = 'search';
   }
   async function removeSearch(id: string): Promise<void> {
-    if (await data.app.backend.confirm(`Delete the search ${id} with its trials? This cannot be undone.`)) await optimize.remove(id);
+    if (await data.app.backend.confirm(`Delete search ${id} and its trials? This cannot be undone.`, { action: 'Delete', danger: true })) await optimize.remove(id);
   }
 
   async function remove(id: string): Promise<void> {
-    if (await data.app.backend.confirm(`Delete the study ${id} with its results? This cannot be undone.`)) await evaluate.remove(id);
+    if (await data.app.backend.confirm(`Delete study ${id} and its results? This cannot be undone.`, { action: 'Delete', danger: true })) await evaluate.remove(id);
   }
 </script>
 
@@ -36,7 +36,7 @@
   <nav class="ov-side w-64" aria-label="Studies">
     <div class="flex flex-wrap gap-1 p-2">
       <Button size="xs" onclick={() => (evaluate.part = 'new')} data-testid="study-new">New study…</Button>
-      <Button size="xs" variant="ghost" onclick={() => (evaluate.part = 'table')} data-testid="study-table">Readings from a table…</Button>
+      <Button size="xs" variant="ghost" onclick={() => (evaluate.part = 'table')} data-testid="study-table">Import measurements…</Button>
     </div>
     <ul class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
       {#each evaluate.list.studies as s (s.id)}
@@ -55,9 +55,9 @@
           <Button size="xs" variant="ghost" class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" aria-label="Delete {s.id}" onclick={() => remove(s.id)}>×</Button>
         </li>
       {:else}
-        <li class="p-2 text-muted-foreground">No study yet. One needs a frozen version and a workflow.</li>
+        <li class="p-2 text-muted-foreground">No studies yet. A study requires a frozen version and a workflow.</li>
       {/each}
-      {#if optimize.list.optimizations.length > 0}<li class="px-2 pt-3 pb-1 text-[11px] font-semibold text-muted-foreground">Searches for better settings</li>{/if}
+      {#if optimize.list.optimizations.length > 0}<li class="px-2 pt-3 pb-1 text-[11px] font-semibold text-muted-foreground">Optimizations</li>{/if}
       {#each optimize.list.optimizations as o (o.id)}
         <li class="group/row flex items-center rounded-lg pr-1 {evaluate.part === 'search' && optimize.id === o.id ? 'bg-chosen' : 'hover:bg-accent'}">
           <button
@@ -93,10 +93,10 @@
     {:else if evaluate.study}<EvaluateStudy {data} {improve} />
     {:else}
       <div>
-        {#if evaluate.list.studies.length > 0}<p class="ov-text p-6 text-muted-foreground">Choose a study to see what was found, and which samples are behind each number.</p>
+        {#if evaluate.list.studies.length > 0}<p class="ov-text p-6 text-muted-foreground">Select a study to see its metrics and the samples behind each result.</p>
         {:else}
-          <Empty title="Nothing was evaluated yet" action={data.overview?.versions.length ? 'New study…' : 'Freeze a version…'} onact={() => (data.overview?.versions.length ? (evaluate.part = 'new') : (data.freezing = true))} testid="evaluate-none">
-            A study says how good a workflow or a model is on samples whose truth is known.{data.overview?.versions.length ? '' : ' It needs a version, which never changes: so the numbers stay true.'}
+          <Empty title="No evaluations yet" action={data.overview?.versions.length ? 'New study…' : 'Freeze a version…'} onact={() => (data.overview?.versions.length ? (evaluate.part = 'new') : (data.freezing = true))} testid="evaluate-none">
+            A study measures the performance of a workflow or model against ground truth.{data.overview?.versions.length ? '' : ' Requires a frozen version, so results remain reproducible.'}
           </Empty>
         {/if}
       </div>

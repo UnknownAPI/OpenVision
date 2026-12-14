@@ -406,7 +406,7 @@ export class DataModel {
     if (found.length === 1) await this.openAt(found[0]!.path);
     else {
       this.found = found;
-      if (found.length === 0) this.notice = 'There is no dataset in that folder.';
+      if (found.length === 0) this.notice = 'The folder contains no dataset.';
     }
   }
 
@@ -536,6 +536,17 @@ export class DataModel {
   }
 
   // Samples ----------------------------------------------------------------
+
+  /** How many samples have each class, whatever is filtered now; null when it cannot be said. */
+  async classUse(): Promise<Record<string, number> | null> {
+    try {
+      const page = await this.ask({ op: 'page', query: {}, sort: [], group_by: 'class', offset: 0, limit: 1 });
+      if (page.groups.length === 0 && page.total > 0) return null;
+      return Object.fromEntries(page.groups.flatMap((g) => (g.value === null ? [] : [[g.value, g.samples]])));
+    } catch {
+      return null;
+    }
+  }
 
   /** Asks again for everything on screen. */
   async refresh(): Promise<void> {
@@ -817,7 +828,7 @@ export class DataModel {
   async freeze(message: string, allowErrors: boolean, manage: boolean): Promise<string | null> {
     const record = await this.long('Freezing a version', { op: 'freeze', message, allow_errors: allowErrors, manage_images: manage }, null);
     if (!record) return null;
-    this.notice = `Version ${record.id} holds ${record.samples} samples and never changes.`;
+    this.notice = `Version ${record.id} holds ${record.samples} samples and is read-only.`;
     this.made = record.id;
     await this.refresh();
     void this.survey();

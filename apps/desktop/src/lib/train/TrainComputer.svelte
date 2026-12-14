@@ -31,12 +31,12 @@
           ]}
         />
       {:else}
-        <p class="ov-text text-destructive" data-testid="train-environment-problem">{found.problem ?? 'It cannot work here.'}</p>
+        <p class="ov-text text-destructive" data-testid="train-environment-problem">{found.problem ?? 'Not available on this computer.'}</p>
         {#each found.setup as s (s.id)}
           <div class="border p-2 rounded-md" data-testid="train-setup-{s.id}">
             <p class="font-medium">{s.title}</p>
             <p>Downloads about {s.download_mb} MB from {s.sources.join(', ')} and takes about {s.disk_mb} MB. It needs {s.needs}.</p>
-            <p>Run this yourself, in <span class="font-mono select-text">{found.folder}</span>:</p>
+            <p>Run this command in <span class="font-mono select-text">{found.folder}</span>:</p>
             <pre class="ov-text bg-muted p-1 select-text">{s.command.join(' ')}</pre>
           </div>
         {/each}
@@ -44,5 +44,5 @@
       {#if b.problem}<p class="ov-text text-destructive">{b.problem}</p>{/if}
       <Facts columns={['architecture', 'learns']} rows={b.architectures.map((a) => [a.title, a.tasks.map((t) => t.replaceAll('_', ' ')).join(', ')])} />
     </section>
-  {:else}<p class="text-muted-foreground">Asking…</p>{/each}
+  {:else}<p class="text-muted-foreground">Checking…</p>{/each}
 </div>
