@@ -953,7 +953,7 @@
                   "pass": true
                 }
               ],
-              "how": "Select the node and press “Publish as a workflow output” beside its result. Then F5.",
+              "how": "Select the node and press “Add as a workflow output” beside its result. Then F5.",
               "text": "The results of an inspection are its outputs. Publish the result of Less or Equal as an output and run: the clean plate is accepted.",
               "title": "Publish the output"
             },
