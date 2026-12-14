@@ -39,7 +39,9 @@
   let shares = $state<Record<string, number>>({ train: 70, validation: 15, test: 15 });
   let together = $state<string[]>([]);
   let reassign = $state(false);
-  let split = $state.raw<{ report: SplitReport; done: boolean } | null>(null);
+  let split = $state.raw<{ report: SplitReport; done: boolean; of: string } | null>(null);
+  /** Only what was shown may be done: a changed setting asks to look again. */
+  const current = $derived(split !== null && !split.done && split.of === JSON.stringify(request()));
   function request(): Loose<SplitRequest> {
     return {
       query: data.query as Loose<typeof data.query>,
@@ -50,13 +52,14 @@
     };
   }
   async function divide(apply: boolean): Promise<void> {
+    const of = JSON.stringify(request());
     if (apply) {
       const made = await data.long('Dividing', { op: 'split', ...request() });
-      if (made) split = { report: made.report, done: true };
+      if (made) split = { report: made.report, done: true, of };
       if (made) await data.refresh();
     } else {
       const made = await data.answer({ op: 'preview_split', ...request() });
-      if (made) split = { report: made.report, done: false };
+      if (made) split = { report: made.report, done: false, of };
     }
   }
 
@@ -129,12 +132,13 @@
       <label class="flex items-center gap-1"><input type="checkbox" bind:checked={reassign} />also samples that have a partition</label>
       <div class="flex gap-2">
         <Button size="xs" variant="outline" onclick={() => divide(false)} data-testid="split-preview">See the result</Button>
-        <Button size="xs" disabled={!split || split.done || data.busy !== null} onclick={() => divide(true)} data-testid="split-do">Divide</Button>
+        <Button size="xs" disabled={!current || data.busy !== null} onclick={() => divide(true)} data-testid="split-do">Divide</Button>
       </div>
       {#if split}
         {@const r = split.report}
         {@const names = Object.keys(r.counts)}
-        <div data-testid="split-report" data-done={split.done}>
+        <div data-testid="split-report" data-done={split.done} data-current={split.done || current}>
+          {#if !split.done && !current}<p class="text-warning">The settings were changed since: see the result again.</p>{/if}
           <Facts title={split.done ? 'Divided' : 'It would give'} columns={['', ...names]} rows={[['samples', ...names.map((n) => r.counts[n] ?? 0)], ['wanted', ...names.map((n) => r.wanted[n] ?? '—')], ...Object.entries(r.strata).map(([s, c]) => [s, ...names.map((n) => c[n] ?? 0)])]} />
           <p>{r.units} sets that stay together, the largest of {r.largest_unit}.</p>
           {#each [...r.notes, ...Object.entries(r.left_out).map(([why, n]) => `${n} left out: ${words(why)}`)] as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}

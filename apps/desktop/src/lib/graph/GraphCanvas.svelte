@@ -130,7 +130,19 @@
     return false;
   }
 
+  /**
+   * The library hears Delete wherever the focus is. Pressed on a button or in
+   * the picture it is not meant for the graph. After a selection elsewhere
+   * (the problems, the list of nodes) nothing or that list has the focus.
+   */
+  let canvas: HTMLElement;
+  function meant(): boolean {
+    const at = document.activeElement;
+    return at === null || at === document.body || canvas.contains(at) || at.closest('[data-testid="image-viewer"], [data-testid="inspector"], [data-testid="toolbar"], [role="dialog"]') === null;
+  }
+
   async function remove(selection: { nodes: Node[]; edges: Edge[] }): Promise<boolean> {
+    if (!meant()) return false;
     const removed = new Set(selection.nodes.map((node) => node.id));
     // Removing a node removes its connections; only disconnect the rest.
     for (const edge of selection.edges) {
@@ -152,6 +164,17 @@
     // Where the document has them, also when it did not change: a movement
     // that was refused, or one that rounds to the place it came from.
     redraw(model.graph);
+  }
+
+  /** The arrow keys move the selected nodes on the canvas: stored when they are let go. */
+  function keyup(event: KeyboardEvent) {
+    if (!event.key.startsWith('Arrow')) return;
+    const stored = new Map(model.graph.nodes.map((node) => [node.id, node.position]));
+    const away = nodes.filter((node) => {
+      const at = stored.get(node.id);
+      return node.selected && at && (Math.round(node.position.x) !== Math.round(at.x) || Math.round(node.position.y) !== Math.round(at.y));
+    });
+    if (away.length > 0) void moved(away);
   }
 
   function viewportMoved(next: Viewport) {
@@ -189,6 +212,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class="h-full w-full"
+  bind:this={canvas}
+  onkeyup={keyup}
   role="application"
   aria-label="Workflow graph"
   ondragover={(event) => {

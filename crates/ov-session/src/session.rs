@@ -1275,6 +1275,23 @@ impl Session {
         self.layout.pruned_for(&self.workflow) != self.layout_baseline
     }
 
+    /// Whether closing now would lose work: a change of the workflow, or of a
+    /// saved one's layout. What part of the canvas is in view is not work.
+    pub fn has_unsaved_work(&self) -> bool {
+        let without_view = |layout: &Layout| {
+            let mut layout = layout.clone();
+            layout.viewport = Default::default();
+            for graph in layout.subgraphs.values_mut() {
+                graph.viewport = Default::default();
+            }
+            layout
+        };
+        self.is_dirty()
+            || (self.path.is_some()
+                && without_view(&self.layout.pruned_for(&self.workflow))
+                    != without_view(&self.layout_baseline))
+    }
+
     /// Validates the current workflow.
     pub fn diagnostics(&self) -> Vec<Diagnostic> {
         compile(&self.workflow, &self.registry).diagnostics

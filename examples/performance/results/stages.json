@@ -1,7 +1,7 @@
 {
  "schema": "openvision.performance.stages",
  "schema_version": 1,
- "taken": "2026-12-14T03:04:15.234Z",
+ "taken": "2026-12-14T05:32:25.974Z",
  "workload": "PCB, trained hybrid",
  "processor": "Intel(R) Core(TM) Ultra 7 356H",
  "method": {
@@ -12,18 +12,18 @@
  },
  "summary": {
   "before": {
-   "whole_ms": 379.15,
+   "whole_ms": 406.2,
    "one_thread_ms": null,
-   "engine_ms": 0.0621,
-   "diagnostics_full_ms": 378.97,
+   "engine_ms": 0.0645,
+   "diagnostics_full_ms": 406.09,
    "stages_ms": {
-    "reading the picture": 5.4057,
-    "localization": 338.97,
-    "alignment": 1.6854,
-    "opening the model": 0.3716,
-    "preprocessing": 10.569,
-    "inference": 14.211,
-    "postprocessing and region analysis": 5.022,
+    "reading the picture": 6.8918,
+    "localization": 368.7,
+    "alignment": 1.6039,
+    "opening the model": 0.4716,
+    "preprocessing": 9.5672,
+    "inference": 12.961,
+    "postprocessing and region analysis": 3.5277,
     "everything else": 0
    },
    "nodes": {
@@ -82,18 +82,18 @@
    }
   },
   "after": {
-   "whole_ms": 43.526,
-   "one_thread_ms": 166.62,
-   "engine_ms": 0.3503,
-   "diagnostics_full_ms": 44.984,
+   "whole_ms": 55.325,
+   "one_thread_ms": 279.1,
+   "engine_ms": 0.3349,
+   "diagnostics_full_ms": 56.69,
    "stages_ms": {
-    "reading the picture": 5.0505,
-    "localization": 21.397,
-    "alignment": 1.5192,
-    "opening the model": 0.4138,
-    "preprocessing": 2.3885,
-    "inference": 12.669,
-    "postprocessing and region analysis": 1.6179,
+    "reading the picture": 4.9733,
+    "localization": 27.383,
+    "alignment": 1.4106,
+    "opening the model": 38.365,
+    "preprocessing": 2.4287,
+    "inference": 12.234,
+    "postprocessing and region analysis": 1.573,
     "everything else": 0
    },
    "nodes": {
@@ -155,76 +155,76 @@
  "raw": {
   "before": {
    "whole_ms": [
-    417.23,
-    407.06,
-    379.15,
-    363.25,
-    366.75
+    406.24,
+    406.2,
+    402.32,
+    334.66,
+    412.96
    ],
    "one_thread_ms": [],
    "engine_ms": [
-    0.0701,
-    0.0677,
-    0.0621,
-    0.0593,
-    0.0575
+    0.0645,
+    0.0667,
+    0.0643,
+    0.0579,
+    0.065
    ],
    "diagnostics_full_ms": [
-    423.22,
-    378.97,
-    376.49,
-    419.75,
-    366.65
+    406.09,
+    411.65,
+    407.05,
+    339.8,
+    336.04
    ],
    "stages": {
     "reading the picture": [
-     7.4137,
-     6.9356,
-     5.4057,
-     5.2463,
-     5.3029
+     6.9385,
+     6.8844,
+     6.8918,
+     4.7921,
+     6.9261
     ],
     "localization": [
-     370.88,
-     368.02,
-     338.97,
-     320.75,
-     326.63
+     368.7,
+     368.84,
+     368.25,
+     296.9,
+     373.28
     ],
     "alignment": [
-     1.6481,
-     1.7219,
-     1.6854,
-     1.7526,
-     1.6706
+     1.6351,
+     1.6513,
+     1.5894,
+     1.5831,
+     1.6039
     ],
     "opening the model": [
-     0.4688,
-     0.4627,
-     0.3716,
-     0.3672,
-     0.3649
+     0.4716,
+     0.5139,
+     0.4421,
+     0.3558,
+     0.5015
     ],
     "preprocessing": [
-     10.453,
-     10.802,
-     10.654,
-     10.569,
-     10.208
+     9.4058,
+     9.5672,
+     10.214,
+     9.5301,
+     10.095
     ],
     "inference": [
-     14.552,
-     14.351,
-     14.211,
-     13.715,
-     13.877
+     13.123,
+     12.961,
+     12.645,
+     12.834,
+     14.605
     ],
     "postprocessing and region analysis": [
-     3.9265,
-     4.0687,
-     5.2983,
-     5.022,
-     5.0387
+     3.4848,
+     3.5817,
+     3.5277,
+     4.3555,
+     3.506
     ],
     "everything else": [
      0,
@@ -291,82 +291,82 @@
   },
   "after": {
    "whole_ms": [
-    52.883,
-    41.321,
-    47.596,
-    41.169,
-    43.526
+    54.308,
+    55.325,
+    58.196,
+    53.162,
+    56.68
    ],
    "one_thread_ms": [
-    166.5,
-    166.62,
-    168.64,
-    165.01,
-    169.76
+    276.01,
+    280.35,
+    279.1,
+    281.3,
+    275.07
    ],
    "engine_ms": [
-    0.4346,
-    0.3154,
-    0.3813,
-    0.3279,
-    0.3503
+    0.3165,
+    0.3349,
+    0.3642,
+    0.3192,
+    0.3744
    ],
    "diagnostics_full_ms": [
-    54.144,
-    42.216,
-    48.927,
-    41.644,
-    44.984
+    56.117,
+    56.69,
+    69.277,
+    54.262,
+    61.067
    ],
    "stages": {
     "reading the picture": [
-     6.4231,
-     4.6876,
-     5.2745,
-     4.466,
-     5.0505
+     5.2015,
+     4.8878,
+     5.0974,
+     4.9265,
+     4.9733
     ],
     "localization": [
-     25.529,
-     20.128,
-     23.495,
-     20.119,
-     21.397
+     27.005,
+     27.383,
+     29.343,
+     27.119,
+     27.588
     ],
     "alignment": [
-     1.9549,
-     1.4024,
-     1.614,
-     1.3988,
-     1.5192
+     1.4106,
+     1.2769,
+     1.3446,
+     1.4183,
+     1.4108
     ],
     "opening the model": [
-     0.4363,
-     0.4,
-     0.4232,
-     0.3867,
-     0.4138
+     38.365,
+     38.257,
+     40.699,
+     36.999,
+     39.618
     ],
     "preprocessing": [
-     2.7835,
-     2.2387,
-     2.6584,
-     2.234,
-     2.3885
+     2.4287,
+     2.2696,
+     2.4605,
+     2.3671,
+     2.5286
     ],
     "inference": [
-     14.118,
-     11.957,
-     13.2,
-     11.71,
-     12.669
+     12.234,
+     12.228,
+     13.193,
+     11.939,
+     12.396
     ],
     "postprocessing and region analysis": [
-     1.921,
-     1.499,
-     1.895,
-     1.5132,
-     1.6179
+     1.5856,
+     1.5526,
+     1.573,
+     1.5517,
+     1.7057
     ],
     "everything else": [
      0,

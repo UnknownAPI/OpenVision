@@ -924,7 +924,8 @@ Accepted by the owner on 2026-12-13: 119 criteria done, one deferred. Not done:
 
 ## Milestone 9 — Performance, Execution and Engineering Optimisation
 
-Implemented, waits for acceptance; from `main` at `969cf89`. Specification:
+Accepted by the owner on 2026-12-14 with the limits listed in the
+[report](m9-report.md#what-remains-48-to-51); pull request #11, from `main` at `969cf89`. Specification:
 [specifications/m9-performance-execution-engineering-optimization.md](specifications/m9-performance-execution-engineering-optimization.md).
 The status of each of the 150 criteria, with evidence and limits, is in
 [m9-acceptance-review.md](m9-acceptance-review.md) and is not repeated here.

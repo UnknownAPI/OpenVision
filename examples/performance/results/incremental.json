@@ -5,8 +5,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 83.1059,
-        "ms": 81.4524,
+        "fresh_ms": 75.8531,
+        "ms": 76.1236,
         "name": "first run",
         "outputs": {
           "aligned_board": {
@@ -62,8 +62,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 81.002,
-        "ms": 0.6022,
+        "fresh_ms": 73.7822,
+        "ms": 4.4313,
         "name": "nothing changed",
         "outputs": {
           "aligned_board": {
@@ -120,8 +120,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 79.0695,
-        "ms": 4.5327,
+        "fresh_ms": 114.553,
+        "ms": 9.3671,
         "name": "threshold of the anomaly map 0.84 → 0.9",
         "outputs": {
           "aligned_board": {
@@ -178,8 +178,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 86.8447,
-        "ms": 1.9892,
+        "fresh_ms": 78.4145,
+        "ms": 5.8795,
         "name": "smallest region 400 → 600 px²",
         "outputs": {
           "aligned_board": {
@@ -236,8 +236,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 86.1444,
-        "ms": 30.1851,
+        "fresh_ms": 85.5471,
+        "ms": 42.9504,
         "name": "the learned statistics replaced",
         "outputs": {
           "aligned_board": {
@@ -294,8 +294,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 111.868,
-        "ms": 73.1024,
+        "fresh_ms": 83.6049,
+        "ms": 75.2698,
         "name": "the model file replaced",
         "outputs": {
           "aligned_board": {
@@ -354,8 +354,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 10.9986,
-        "ms": 12.2704,
+        "fresh_ms": 10.7541,
+        "ms": 11.7531,
         "name": "first run",
         "outputs": {
           "a": 9.99816,
@@ -386,7 +386,7 @@
           "hole_uncertainty": "not_kept: cheap",
           "image": "first",
           "image_of_plane": "not_kept: cheap",
-          "judge_a": "not_kept: cheap",
+          "judge_a": "first",
           "judge_b": "not_kept: cheap",
           "judge_pitch": "not_kept: cheap",
           "judge_slot": "not_kept: cheap",
@@ -417,8 +417,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 11.9626,
-        "ms": 1.0612,
+        "fresh_ms": 11.8167,
+        "ms": 1.1789,
         "name": "nothing changed",
         "outputs": {
           "a": 9.99816,
@@ -431,7 +431,7 @@
           "turn": 0.00275435,
           "width": 55.9999
         },
-        "reused_at_any_depth": 12,
+        "reused_at_any_depth": 13,
         "reused": [
           "above",
           "below",
@@ -440,6 +440,7 @@
           "hole_a",
           "hole_b",
           "image",
+          "judge_a",
           "left",
           "model",
           "pitch",
@@ -455,7 +456,6 @@
           "here": "not_kept: cheap",
           "hole_uncertainty": "not_kept: cheap",
           "image_of_plane": "not_kept: cheap",
-          "judge_a": "not_kept: cheap",
           "judge_b": "not_kept: cheap",
           "judge_pitch": "not_kept: cheap",
           "judge_slot": "not_kept: cheap",
@@ -481,8 +481,8 @@
       {
         "differing": [],
         "failed": "a required value is absent",
-        "fresh_ms": 8.4799,
-        "ms": 12.1001,
+        "fresh_ms": 7.9558,
+        "ms": 11.4125,
         "name": "the calibration replaced by one of another bench",
         "outputs": {
           "a": null,
@@ -547,8 +547,8 @@
       {
         "differing": [],
         "failed": null,
-        "fresh_ms": 11.3066,
-        "ms": 5.954,
+        "fresh_ms": 10.7875,
+        "ms": 2.3471,
         "name": "the first calibration again",
         "outputs": {
           "a": 9.99816,
@@ -561,40 +561,40 @@
           "turn": 0.00275435,
           "width": 55.9999
         },
-        "reused_at_any_depth": 4,
+        "reused_at_any_depth": 12,
         "reused": [
+          "above",
+          "below",
           "find",
+          "hole_a",
+          "hole_b",
           "image",
+          "judge_a",
+          "left",
           "model",
+          "pitch",
+          "right",
           "taught"
         ],
         "computed": {
-          "a_mm": "input_changed: value",
-          "above": "input_changed: mapping",
-          "b_mm": "input_changed: value",
+          "a_mm": "not_kept: cheap",
+          "b_mm": "not_kept: cheap",
           "back": "input_changed: transform",
-          "below": "input_changed: mapping",
           "bench": "file_changed",
-          "decisions": "input_changed: value",
+          "decisions": "not_kept: cheap",
           "edge_source": "not_kept: cheap",
           "here": "input_changed: value",
-          "hole_a": "input_changed: calibration, mapping",
-          "hole_b": "input_changed: calibration, mapping",
-          "hole_uncertainty": "input_changed: value",
+          "hole_uncertainty": "not_kept: cheap",
           "image_of_plane": "input_changed: mapping",
-          "judge_a": "input_changed: measurement",
-          "judge_b": "input_changed: measurement",
-          "judge_pitch": "input_changed: measurement",
+          "judge_b": "not_kept: cheap",
+          "judge_pitch": "not_kept: cheap",
           "judge_slot": "input_changed: measurement",
           "judge_width": "input_changed: measurement",
-          "left": "input_changed: mapping",
-          "measurements": "input_changed: value",
+          "measurements": "not_kept: cheap",
           "moved": "input_changed: first, second",
           "on_plane": "input_changed: mapping",
-          "outcome": "input_changed: value",
-          "pitch": "input_changed: first, second, mapping, sigma",
-          "pitch_mm": "input_changed: value",
-          "right": "input_changed: mapping",
+          "outcome": "not_kept: cheap",
+          "pitch_mm": "not_kept: cheap",
           "slot": "input_changed: first, second, span, mapping, sigma",
           "slot_mm": "input_changed: value",
           "sources": "not_kept: cheap",

@@ -3,14 +3,14 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 waits for acceptance).
+Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted the same day, merged with PR #11 once CI passed on its last commit).
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
 | `main` | Milestones 1–8.5 and the real-world showcase | `969cf89`: PR #10 (M8.5), merged 2026-12-13 with the owner's approval, parents `4ac5953` and `b49ac08`; its tree equals the M8.5 head; CI run 49143801101 on that head passed 17 of 17 jobs. Before: `4ac5953`: PR #9 (M8), merged 2026-12-13 with the owner's approval, parents `af8accd` and `c4222c4`; its tree equals the M8 head; CI run 49090192932 on that head passed 14 of 14 jobs. Before: `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m9-performance-engineering-optimization` | Milestone 9, waits for acceptance | from `main` at `969cf89`, the baseline commit of M9; draft PR; merging needs the owner's separate approval |
+| `claude/m9-performance-engineering-optimization` | Milestone 9, accepted by the owner on 2026-12-14 | from `main` at `969cf89`, the baseline commit of M9; PR #11, to be merged as soon as CI has passed on its last commit (authorized for M9 only) |
 | `claude/m8.5-model-training-active-learning` | merged work (PR #10) | still on the remote; deleting it needs the owner's approval |
 | `claude/m8-dataset-annotation-validation` | merged work (PR #9) | still on the remote; deleting it needs the owner's approval |
 | `claude/m7-baseline` | merged work (PR #8) | still on the remote; deleting it needs the owner's approval |
@@ -159,9 +159,13 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 waits for acc
 
 ## Next task
 
-**Milestone 9** (performance, execution, optimisation) is implemented on
-`claude/m9-performance-engineering-optimization`, from `main` at `969cf89`, and waits
-for the owner: merging it, and beginning M9.25, need a decision each.
+**Milestone 9.25** (the product experience) is begun on
+`claude/m9.25-product-experience-redesign`: audit, design exploration and prototypes first,
+then the owner's review, then the rest. No broad rewrite of the window before that
+review; merging M9.25 needs a separate approval.
+
+**Milestone 9** (performance, execution, optimisation) was accepted by the owner on
+2026-12-14 with its limits.
 [Report](m9-report.md), [state of each criterion](m9-acceptance-review.md),
 [what M9.25 starts from](m9.25-handoff.md),
 [specification](specifications/m9-performance-execution-engineering-optimization.md).
@@ -198,7 +202,7 @@ card deferred to
 pictures are worth:
 [README](../examples/model-training/README.md#what-the-locked-pictures-were-used-for).
 
-Waiting for the owner: whether M9 is accepted and merged, and whether M9.25 begins. Standing limits: no paid or remote compute, no
+Standing limits: no paid or remote compute, no
 model weights beyond the two MobileSAM files without asking, no local automation
 of the desktop application.
 

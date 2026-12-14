@@ -82,15 +82,15 @@ that with one thread (`parallel.mjs`):
 
 | Workload | 1 thread, ms | 4, ms | 16, ms | 16 against 1 | Memory, 1 → 16 | Stops after its limit (1 / 16 threads) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| industrial inspection 4096x3000 | 46.2 | 31.5 | 29.9 | ×1.54 | 52 → 54 MB | 29 / 14 ms |
-| multiple components 4096x3000 | 49.2 | 27.4 | 23.8 | ×2.07 | 131 → 140 MB | 1 / 1 ms |
-| 1000 components 4096x3000 | 202 | 85.1 | 61.0 | ×3.31 | 145 → 157 MB | 31 / 1 ms |
-| nested functions | 0.03 | 0.03 | 0.03 | ×0.99 | 44 → 44 MB | too short to stop |
-| PCB, trained hybrid | 166 | 63.2 | 41.4 | ×4.01 | 784 → 786 MB | 1263 / 1231 ms |
-| capsules | 83.3 | 63.8 | 60.9 | ×1.37 | 54 → 68 MB | 16 / 13 ms |
-| 8 independent branches 4096x3000 | 134 | 42.3 | 31.7 | ×4.22 | 43 → 44 MB | 7 / 3 ms |
+| industrial inspection 4096x3000 | 47.0 | 31.1 | 29.6 | ×1.59 | 51 → 54 MB | 29 / 14 ms |
+| multiple components 4096x3000 | 48.1 | 27.2 | 23.5 | ×2.05 | 131 → 140 MB | 1 / 1 ms |
+| 1000 components 4096x3000 | 198 | 85.0 | 72.3 | ×2.73 | 144 → 155 MB | 33 / 1 ms |
+| nested functions | 0.03 | 0.03 | 0.03 | ×1.02 | 36 → 36 MB | too short to stop |
+| PCB, trained hybrid | 271 | 91.2 | 61.1 | ×4.43 | 784 → 785 MB | 1438 / 1253 ms |
+| capsules | 82.4 | 63.0 | 60.2 | ×1.37 | 54 → 68 MB | 18 / 13 ms |
+| 8 independent branches 4096x3000 | 137 | 41.4 | 31.0 | ×4.44 | 43 → 43 MB | 5 / 1 ms |
 
-So threads bring 1.4 to 4 times here, and the rest of the gain in the next table comes from
+So threads bring 1.4 to 4.4 times here, and the rest of the gain in the next table comes from
 doing less. What was asked to stop while it opened a model answers only when the model is
 open, over a second later: ONNX Runtime cannot be interrupted there. Until this measurement
 `--threads 1` had not held for parallel parts inside a step; now it does.
@@ -101,42 +101,51 @@ fresh run, all equal (`incremental.json`), a trained board inspection:
 
 | Changed | Time | A fresh run |
 | --- | --- | --- |
-| first run | 81.5 ms | |
-| nothing | 0.6 ms | |
-| the threshold after the model | 4.5 ms | 79 ms |
-| the smallest region | 2.0 ms | |
-| the statistics of what is normal | 30.2 ms | |
-| the model | 73.1 ms | 111.9 ms |
+| first run | 76 ms | |
+| nothing | 4.4 ms | 74 ms |
+| the threshold after the model | 9.4 ms | 115 ms |
+| the smallest region | 5.9 ms | 78 ms |
+| the statistics of what is normal | 43 ms | 86 ms |
+| the model | 75 ms | 84 ms |
 
 This demonstration found the one case that was wrong: a network replaced beside an
-unchanged resource file had gone unnoticed. Fixed, with a test.
+unchanged resource file had gone unnoticed. The last check found a second: a file
+replaced by one of equal length and times. Files are now known by what they hold, with
+tests for both.
+
+**What knowing files by content costs.** Until the last day of M9 a file counted as
+unchanged when its size and times were the same, and a model replaced under the same ones
+gave the old result. Now every file is read and compared: about 10 ms for 100 MB in memory
+with several threads, three times that with one. The board inspection carries 376 MB of
+learned statistics and pays the most: 42 → 53 ms, with one thread 166 → 271 ms; a model of
+some megabytes pays nothing that shows; a preview of a 12-megapixel picture 1 to 2 ms more.
 
 **12 to 15. Every workload, before and after.**
 
 | Workload | M8.5, ms | M9, ms | M9 takes | First run of a process, ms |
 | --- | ---: | ---: | ---: | ---: |
-| industrial inspection 640x480 | 20.2 | 5.55 | 28 % | 48.1 → 40.9 |
-| multiple components 640x480 | 8.32 | 3.82 | 46 % | 35.7 → 33.2 |
-| industrial inspection 1920x1200 | 50.3 | 8.60 | 17 % | 78.3 → 44.1 |
-| multiple components 1920x1200 | 25.4 | 8.76 | 35 % | 51.9 → 39.8 |
-| industrial inspection 4096x3000 | 199 | 29.9 | 15 % | 227 → 64.0 |
-| multiple components 4096x3000 | 77.5 | 23.7 | 31 % | 107 → 56.1 |
-| 1000 components 4096x3000 | 299 | 59.3 | 20 % | 354 → 103 |
-| precision measurement | 0.83 | 0.66 | 79 % | 27.1 → 29.5 |
-| edge localization | 23.3 | 7.06 | 30 % | 52.3 → 36.9 |
-| calibrated measurement | 20.8 | 10.3 | 49 % | 49.4 → 45.4 |
-| raster overlays | 0.24 | 0.23 | no difference shown | 26.0 → 29.8 |
-| nested functions | 0.02 | 0.03 | **137 %, slower** | 26.0 → 29.6 |
-| PCB, classical | 283 | 49.9 | 18 % | 327 → 129 |
-| PCB, fixed statistics | 192 | 44.2 | 23 % | 296 → 160 |
-| PCB, hybrid with fixed statistics | 427 | 62.1 | 15 % | 522 → 188 |
-| PCB, trained hybrid | 403 | 42.1 | 10 % | 1706 → 1465 |
-| candle, trained anomaly model | 38.6 | 23.3 | 60 % | 210 → 197 |
-| capsules | 99.4 | 61.2 | 62 % | 153 → 117 |
-| surface of macaroni | 23.0 | 14.1 | 61 % | 57.1 → 48.7 |
-| marking of a board | 408 | 42.3 | 10 % | 432 → 203 |
-| 1000 additions in 10 chains | 0.32 | 0.44 | **137 %, slower** | 34.3 → 38.8 |
-| 8 independent branches 4096x3000 | 129 | 31.1 | 24 % | 149 → 63.8 |
+| industrial inspection 640x480 | 20.4 | 5.56 | 27 % | 49.5 → 39.7 |
+| multiple components 640x480 | 8.66 | 4.00 | 46 % | 37.3 → 32.9 |
+| industrial inspection 1920x1200 | 50.8 | 8.55 | 17 % | 77.6 → 43.4 |
+| multiple components 1920x1200 | 25.7 | 8.92 | 35 % | 52.8 → 38.8 |
+| industrial inspection 4096x3000 | 197 | 29.5 | 15 % | 225 → 64.4 |
+| multiple components 4096x3000 | 77.9 | 24.3 | 31 % | 108 → 55.9 |
+| 1000 components 4096x3000 | 303 | 59.7 | 20 % | 343 → 103 |
+| precision measurement | 0.79 | 0.63 | 79 % | 30.2 → 30.3 |
+| edge localization | 23.7 | 7.18 | 30 % | 50.9 → 38.1 |
+| calibrated measurement | 21.0 | 10.1 | 48 % | 51.5 → 45.3 |
+| raster overlays | 0.26 | 0.24 | no difference shown | 25.7 → 27.9 |
+| nested functions | 0.02 | 0.03 | **130 %, slower** | 25.7 → 28.1 |
+| PCB, classical | 281 | 49.7 | 18 % | 314 → 125 |
+| PCB, fixed statistics | 202 | 43.8 | 22 % | 301 → 157 |
+| PCB, hybrid with fixed statistics | 459 | 61.6 | 13 % | 506 → 186 |
+| PCB, trained hybrid | 398 | 53.1 | 13 % | 1729 → 1525 |
+| candle, trained anomaly model | 35.6 | 19.6 | 55 % | 190 → 179 |
+| capsules | 102 | 62.2 | 61 % | 156 → 115 |
+| surface of macaroni | 23.3 | 14.4 | 62 % | 58.6 → 48.4 |
+| marking of a board | 326 | 33.9 | 10 % | 437 → 201 |
+| 1000 additions in 10 chains | 0.33 | 0.46 | **137 %, slower** | 34.1 → 37.9 |
+| 8 independent branches 4096x3000 | 128 | 30.8 | 24 % | 158 → 63.3 |
 
 Two small workloads got slower: their tiny steps cost 0.01 and 0.12 ms more per
 run, because dependencies, copies and reuse are kept account of. A new process that does little
@@ -147,17 +156,17 @@ Where the time of the trained board inspection goes (`stages.json`):
 
 | Stage | M8.5, ms | M9, ms |
 | --- | ---: | ---: |
-| reading the picture | 5.41 | 5.05 |
-| localization | 339 | 21.4 |
-| alignment | 1.69 | 1.52 |
-| opening the model | 0.37 | 0.41 |
-| preprocessing | 10.6 | 2.39 |
-| inference | 14.2 | 12.7 |
-| postprocessing and region analysis | 5.02 | 1.62 |
-| the engine itself | 0.06 | 0.35 |
-| **whole** | 379 | 43.5 |
-| whole, with full diagnostics | 379 | 45.0 |
-| whole, held to one thread | cannot be asked for | 167 |
+| reading the picture | 6.89 | 4.97 |
+| localization | 369 | 27.4 |
+| alignment | 1.60 | 1.41 |
+| opening the model | 0.47 | 38.4 |
+| preprocessing | 9.57 | 2.43 |
+| inference | 13.0 | 12.2 |
+| postprocessing and region analysis | 3.53 | 1.57 |
+| the engine itself | 0.06 | 0.33 |
+| **whole** | 406 | 55.3 |
+| whole, with full diagnostics | 406 | 56.7 |
+| whole, held to one thread | cannot be asked for | 279 |
 
 **16. The same answers.** `equal.mjs` compares the published values of all 22 workloads
 between M8.5 and M9 exactly, without tolerance: 22 of 22 equal.
@@ -218,17 +227,17 @@ again at the end:
 
 | Setting moved | Level | First (ms) | Next: median (ms) | Next: slowest (ms) |
 | --- | --- | ---: | ---: | ---: |
-| Filter, 4096×3000 | exact | 14.7 | 7.9 | 9.6 |
-| Filter, 4096×3000 | approximate | 12.0 | 2.2 | 2.7 |
-| Threshold, 4096×3000 | exact | 18.6 | 3.2 | 3.5 |
-| Threshold, 4096×3000 | approximate | 16.0 | 2.2 | 2.4 |
-| Morphology, 4096×3000 | exact | 27.4 | 10.0 | 10.4 |
-| Morphology, 4096×3000 | approximate | 18.7 | 0.9 | 1.1 |
-| Pattern search, 4096×3000 | exact | 149.3 | 131.1 | 139.2 |
-| Caliper search | exact | 0.9 | 0.6 | 0.7 |
-| Detection confidence, small model | exact | 49.2 | 0.5 | 0.8 |
-| Segmentation class, small model | full | 4.5 | 1.3 | 1.6 |
-| Anomaly threshold after a network | full | 96.1 | 5.9 | 6.2 |
+| Filter, 4096×3000 | exact | 16.7 | 9.7 | 12.5 |
+| Filter, 4096×3000 | approximate | 13.1 | 4.0 | 4.3 |
+| Threshold, 4096×3000 | exact | 19.0 | 5.2 | 6.0 |
+| Threshold, 4096×3000 | approximate | 19.9 | 4.1 | 4.9 |
+| Morphology, 4096×3000 | exact | 27.6 | 11.8 | 12.4 |
+| Morphology, 4096×3000 | approximate | 21.0 | 2.6 | 3.3 |
+| Pattern search, 4096×3000 | exact | 172.9 | 156.6 | 196.0 |
+| Caliper search | exact | 2.2 | 1.4 | 1.6 |
+| Detection confidence, small model | exact | 93.6 | 0.8 | 1.3 |
+| Segmentation class, small model | full | 10.5 | 2.0 | 2.3 |
+| Anomaly threshold after a network | full | 136.0 | 11.9 | 14.5 |
 
 **33, 34.** Studies, searches, trainings and indexes are tasks with one lifecycle, seen by
 every program ([ADR 0080](adr/0080-tasks.md)). While a workflow computes, zooming and
@@ -271,6 +280,24 @@ experiment over or unlock a partition.
 defect of the application in M9: an answer about the layout brought a closed
 document back.
 
+**44a. Found by the last check before the merge, and corrected.** Besides the files known by
+size and times ([ADR 0075](adr/0075-results-used-again.md)),
+the window had defects older than M9 that could lose or change work:
+
+- closing the window asked nothing when the workflow or the calibration project was not saved;
+- `Ctrl+Z` and `Delete` meant for a measurement in the picture undid or removed something of the
+  workflow as well, and `Delete` on a button removed the selected nodes;
+- *Divide*, *Import* and storing proposals used the form as it was then, not as it was when
+  the result was shown;
+- pictures in the queue of chosen samples could show another sample;
+- a remark typed for one annotation, model, experiment or calibration stayed for the next;
+- nodes moved with the arrow keys went back.
+
+Tests hold each of them except the arrow keys and the question of the system when closing, which no
+scenario answers: what it depends on is tested, the dialog itself nobody has seen yet. The audit for
+M9.25 found more that is inconvenient but loses nothing: it goes to its
+[list of problems](ux/known-problems.md).
+
 **45.** The independent showcase is as it was accepted in M6.5. **No independent check of M9
 took place.**
 
@@ -283,7 +310,8 @@ took place.**
 - one computer and no graphics card for all times; CI for the window;
 - several cameras on one computer, and priorities between runs, are M10 and M11;
 - ONNX Runtime keeps the number of threads it was prepared with;
-- a file replaced by one of equal length and times goes unnoticed on Windows;
+- a file replaced in the very moment it is read, by one whose times were put back to
+  long ago, goes unnoticed on Windows; a moment later it is noticed;
 - memory inside native libraries and processor time per step are not measured;
 - an approximate preview of a pattern search does not exist.
 

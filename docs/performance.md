@@ -75,27 +75,28 @@ Runtime, 2026-12-14; every measurement is in
 
 | Setting moved | Level | First (ms) | Next: median (ms) | Next: slowest (ms) |
 | --- | --- | ---: | ---: | ---: |
-| Filter, 1920×1200 | exact | 10.2 | 2.4 | 3.3 |
-| Filter, 1920×1200 | approximate | 3.7 | 1.4 | 1.7 |
-| Threshold, 1920×1200 | exact | 3.9 | 0.7 | 0.8 |
-| Threshold, 1920×1200 | approximate | 5.0 | 1.5 | 1.6 |
-| Morphology, 1920×1200 | exact | 6.6 | 2.8 | 2.9 |
-| Morphology, 1920×1200 | approximate | 5.0 | 0.9 | 1.0 |
-| Filter, 4096×3000 | exact | 14.7 | 7.9 | 9.6 |
-| Filter, 4096×3000 | approximate | 12.0 | 2.2 | 2.7 |
-| Threshold, 4096×3000 | exact | 18.6 | 3.2 | 3.5 |
-| Threshold, 4096×3000 | approximate | 16.0 | 2.2 | 2.4 |
-| Morphology, 4096×3000 | exact | 27.4 | 10.0 | 10.4 |
-| Morphology, 4096×3000 | approximate | 18.7 | 0.9 | 1.1 |
-| Pattern search, 1920×1200 | exact | 31.8 | 27.1 | 31.6 |
-| Pattern search, 4096×3000 | exact | 149.3 | 131.1 | 139.2 |
-| Caliper search | exact | 0.9 | 0.6 | 0.7 |
-| Detection confidence, small model | exact | 49.2 | 0.5 | 0.8 |
-| Segmentation class, small model | full | 4.5 | 1.3 | 1.6 |
-| Anomaly threshold after a network | full | 96.1 | 5.9 | 6.2 |
+| Filter, 1920×1200 | exact | 10.8 | 3.0 | 4.5 |
+| Filter, 1920×1200 | approximate | 4.3 | 2.2 | 2.4 |
+| Threshold, 1920×1200 | exact | 4.8 | 1.4 | 1.6 |
+| Threshold, 1920×1200 | approximate | 5.5 | 2.2 | 2.4 |
+| Morphology, 1920×1200 | exact | 7.3 | 3.7 | 4.1 |
+| Morphology, 1920×1200 | approximate | 5.6 | 1.7 | 1.9 |
+| Filter, 4096×3000 | exact | 16.7 | 9.7 | 12.5 |
+| Filter, 4096×3000 | approximate | 13.1 | 4.0 | 4.3 |
+| Threshold, 4096×3000 | exact | 19.0 | 5.2 | 6.0 |
+| Threshold, 4096×3000 | approximate | 19.9 | 4.1 | 4.9 |
+| Morphology, 4096×3000 | exact | 27.6 | 11.8 | 12.4 |
+| Morphology, 4096×3000 | approximate | 21.0 | 2.6 | 3.3 |
+| Pattern search, 1920×1200 | exact | 36.0 | 30.9 | 36.9 |
+| Pattern search, 4096×3000 | exact | 172.9 | 156.6 | 196.0 |
+| Caliper search | exact | 2.2 | 1.4 | 1.6 |
+| Detection confidence, small model | exact | 93.6 | 0.8 | 1.3 |
+| Segmentation class, small model | full | 10.5 | 2.0 | 2.3 |
+| Anomaly threshold after a network | full | 136.0 | 11.9 | 14.5 |
 
 The first answer includes reading the image and loading the model. After that a
-threshold behind a model does not run the model: 6 ms against 96. A pattern
+threshold behind a model does not run the model: 12 ms against 136. Every answer
+includes reading the files behind it, to see that they are the same. A pattern
 search over 4096 × 3000 is the exception: it has no approximate preview, since a
 smaller picture would find other poses, and it is the search itself that takes
 the time. On images that fit a smaller size the approximate level gains little

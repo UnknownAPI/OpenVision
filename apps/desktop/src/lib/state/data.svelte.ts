@@ -490,10 +490,13 @@ export class DataModel {
 
   /** An object URL of a sample's small picture; a few are made at a time. */
   async thumbnail(sample: string, sha256: string): Promise<string | null> {
-    const known = this.#thumbnails.get(sha256);
+    // Who knows only the sample (the queue of a selection) gives no checksum:
+    // such pictures must not stand for each other.
+    const key = sha256 || `sample:${sample}`;
+    const known = this.#thumbnails.get(key);
     if (known !== undefined) {
-      this.#thumbnails.delete(sha256);
-      this.#thumbnails.set(sha256, known);
+      this.#thumbnails.delete(key);
+      this.#thumbnails.set(key, known);
       return known;
     }
     const [path, version] = [this.path, this.version];
@@ -503,8 +506,10 @@ export class DataModel {
     try {
       const png = await this.api.thumbnail(path, version, sample, THUMBNAIL);
       if (path !== this.path) return null;
+      const made = this.#thumbnails.get(key);
+      if (made !== undefined) return made;
       const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
-      this.#thumbnails.set(sha256, url);
+      this.#thumbnails.set(key, url);
       const first = this.#thumbnails.keys().next().value;
       if (this.#thumbnails.size > MAX_THUMBNAILS && first !== undefined) {
         URL.revokeObjectURL(this.#thumbnails.get(first)!);

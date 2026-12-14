@@ -37,8 +37,9 @@ never be one for another picture.
 - Changing the workflow so that the prepared picture differs is a new question
   without anyone having to think of it.
 - The inputs are kept as well, so an answer costs the memory of both.
-- A file changed without changing size and time is not noticed by the prepared
-  assistant until it is closed; provenance names the checksum that was used.
+- The prepared assistant compares what its files hold before it answers (until
+  2026-12-14 only their sizes and times); provenance names the checksum that was
+  used.
 
 ## Open
 

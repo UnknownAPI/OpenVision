@@ -26,7 +26,8 @@ use ov_session::{
     encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
-use tauri::{Manager, State};
+use tauri::{Manager, State, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 /// Name of the URI scheme that serves image previews as binary data.
 const IMAGE_SCHEME: &str = "ovimage";
@@ -1010,6 +1011,18 @@ fn context() -> tauri::Context<tauri::Wry> {
     context
 }
 
+/// What closing the window would lose.
+fn unsaved_work(session: &Session, calibration: bool) -> Vec<&'static str> {
+    let mut unsaved = Vec::new();
+    if session.has_unsaved_work() {
+        unsaved.push("the workflow");
+    }
+    if calibration {
+        unsaved.push("the calibration project");
+    }
+    unsaved
+}
+
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Work in the background leaves a thread to what a person waits for.
     ov_core::threads::set_reserved(1);
@@ -1047,6 +1060,38 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .manage(AppState::new(session, dataset))
         .manage(studio::StudioState::new(registry.clone()))
         .manage(data::DataState::new(registry, host, installed))
+        .on_window_event(|window, event| {
+            let WindowEvent::CloseRequested { api, .. } = event else {
+                return;
+            };
+            let unsaved = unsaved_work(
+                &window.state::<AppState>().session(),
+                window.state::<studio::StudioState>().unsaved(),
+            );
+            if unsaved.is_empty() {
+                return;
+            }
+            // Nothing is lost without a question, however the window is closed.
+            api.prevent_close();
+            let closing = window.clone();
+            window
+                .dialog()
+                .message(format!(
+                    "Not saved: {}. Close and lose the changes?",
+                    unsaved.join(" and ")
+                ))
+                .title("OpenVision Studio")
+                .kind(MessageDialogKind::Warning)
+                .buttons(MessageDialogButtons::OkCancelCustom(
+                    "Close without saving".into(),
+                    "Keep working".into(),
+                ))
+                .show(move |close| {
+                    if close {
+                        let _ = closing.destroy();
+                    }
+                });
+        })
         .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             // Converting pixels is CPU work: keep it off the UI thread.
@@ -1169,6 +1214,21 @@ mod tests {
 
     use super::*;
     use ov_session::{PREVIEW_HEADER_LEN, PREVIEW_MAGIC};
+
+    #[test]
+    fn closing_asks_only_when_something_would_be_lost() {
+        let mut session = Session::new(Arc::new(build_registry(&Default::default()).unwrap()));
+        assert!(unsaved_work(&session, false).is_empty());
+        assert_eq!(unsaved_work(&session, true), ["the calibration project"]);
+        session
+            .apply(EditCommand::AddNode {
+                id: Some("sum".parse().unwrap()),
+                node_type: "std.math.add".parse().unwrap(),
+                position: None,
+            })
+            .unwrap();
+        assert_eq!(unsaved_work(&session, false), ["the workflow"]);
+    }
 
     /// A state whose session has run the example workflow once.
     fn state_after_run() -> (AppState, RunView) {

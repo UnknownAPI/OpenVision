@@ -1238,43 +1238,51 @@ was measured.
 
 ## Milestone 9: performance and execution
 
-M8.5 (`969cf89`) against M9 (`8f4df0d`), release builds with OpenCV and ONNX Runtime, in
+M8.5 (`969cf89`) against M9 (`e573354`), release builds with OpenCV and ONNX Runtime, in
 turns on 2026-12-14: 7 rounds in processes of their own, 15 runs each after 3 to warm up,
 median of the medians. Intel Core Ultra 7 356H, 16 threads, 31 GB, Windows 11, on mains,
 nothing else running. Raw numbers: `examples/performance/results/`; how to repeat it:
 [examples/performance](../examples/performance/README.md). Published values are equal in
-all 22 without tolerance (`equal.mjs`). "No difference shown": Mann-Whitney, two-sided,
-over the rounds; everything else has p = 0.001.
+all 22 without tolerance (`equal.mjs`). "No difference shown": some
+rounds of one build were as fast as some of the other; everything else has p = 0.001
+(Mann-Whitney, two-sided, over the rounds).
 
 | Workload | M8.5, ms | M9, ms | M9 takes | First run of a process, ms |
 | --- | ---: | ---: | ---: | ---: |
-| industrial inspection 640x480 | 20.2 | 5.55 | 28 % | 48.1 → 40.9 |
-| multiple components 640x480 | 8.32 | 3.82 | 46 % | 35.7 → 33.2 |
-| industrial inspection 1920x1200 | 50.3 | 8.60 | 17 % | 78.3 → 44.1 |
-| multiple components 1920x1200 | 25.4 | 8.76 | 35 % | 51.9 → 39.8 |
-| industrial inspection 4096x3000 | 199 | 29.9 | 15 % | 227 → 64.0 |
-| multiple components 4096x3000 | 77.5 | 23.7 | 31 % | 107 → 56.1 |
-| 1000 components 4096x3000 | 299 | 59.3 | 20 % | 354 → 103 |
-| precision measurement | 0.83 | 0.66 | 79 % | 27.1 → 29.5 |
-| edge localization | 23.3 | 7.06 | 30 % | 52.3 → 36.9 |
-| calibrated measurement | 20.8 | 10.3 | 49 % | 49.4 → 45.4 |
-| raster overlays | 0.24 | 0.23 | no difference shown | 26.0 → 29.8 |
-| nested functions | 0.02 | 0.03 | **137 %, slower** | 26.0 → 29.6 |
-| PCB, classical | 283 | 49.9 | 18 % | 327 → 129 |
-| PCB, fixed statistics | 192 | 44.2 | 23 % | 296 → 160 |
-| PCB, hybrid with fixed statistics | 427 | 62.1 | 15 % | 522 → 188 |
-| PCB, trained hybrid | 403 | 42.1 | 10 % | 1706 → 1465 |
-| candle, trained anomaly model | 38.6 | 23.3 | 60 % | 210 → 197 |
-| capsules | 99.4 | 61.2 | 62 % | 153 → 117 |
-| surface of macaroni | 23.0 | 14.1 | 61 % | 57.1 → 48.7 |
-| marking of a board | 408 | 42.3 | 10 % | 432 → 203 |
-| 1000 additions in 10 chains | 0.32 | 0.44 | **137 %, slower** | 34.3 → 38.8 |
-| 8 independent branches 4096x3000 | 129 | 31.1 | 24 % | 149 → 63.8 |
+| industrial inspection 640x480 | 20.4 | 5.56 | 27 % | 49.5 → 39.7 |
+| multiple components 640x480 | 8.66 | 4.00 | 46 % | 37.3 → 32.9 |
+| industrial inspection 1920x1200 | 50.8 | 8.55 | 17 % | 77.6 → 43.4 |
+| multiple components 1920x1200 | 25.7 | 8.92 | 35 % | 52.8 → 38.8 |
+| industrial inspection 4096x3000 | 197 | 29.5 | 15 % | 225 → 64.4 |
+| multiple components 4096x3000 | 77.9 | 24.3 | 31 % | 108 → 55.9 |
+| 1000 components 4096x3000 | 303 | 59.7 | 20 % | 343 → 103 |
+| precision measurement | 0.79 | 0.63 | 79 % | 30.2 → 30.3 |
+| edge localization | 23.7 | 7.18 | 30 % | 50.9 → 38.1 |
+| calibrated measurement | 21.0 | 10.1 | 48 % | 51.5 → 45.3 |
+| raster overlays | 0.26 | 0.24 | no difference shown | 25.7 → 27.9 |
+| nested functions | 0.02 | 0.03 | **130 %, slower** | 25.7 → 28.1 |
+| PCB, classical | 281 | 49.7 | 18 % | 314 → 125 |
+| PCB, fixed statistics | 202 | 43.8 | 22 % | 301 → 157 |
+| PCB, hybrid with fixed statistics | 459 | 61.6 | 13 % | 506 → 186 |
+| PCB, trained hybrid | 398 | 53.1 | 13 % | 1729 → 1525 |
+| candle, trained anomaly model | 35.6 | 19.6 | 55 % | 190 → 179 |
+| capsules | 102 | 62.2 | 61 % | 156 → 115 |
+| surface of macaroni | 23.3 | 14.4 | 62 % | 58.6 → 48.4 |
+| marking of a board | 326 | 33.9 | 10 % | 437 → 201 |
+| 1000 additions in 10 chains | 0.33 | 0.46 | **137 %, slower** | 34.1 → 37.9 |
+| 8 independent branches 4096x3000 | 128 | 30.8 | 24 % | 158 → 63.3 |
 
 Two small workloads got slower: their tiny steps cost 0.01 and 0.12 ms more per
 run, because dependencies, copies and reuse are kept account of. A new process that does little
 starts 2 to 4 ms later. The times of one series were thrown away and taken again: something
 else had used the computer, and the unchanged M8.5 was up to a fifth slower in it.
+
+**What knowing files by content costs.** Until the last day of M9 a file counted as
+unchanged when its size and times were the same, and a model replaced under the same ones
+gave the old result. Now every file is read and compared: about 10 ms for 100 MB in memory
+with several threads, three times that with one. The board inspection carries 376 MB of
+learned statistics and pays the most: 42 → 53 ms, with one thread 166 → 271 ms; a model of
+some megabytes pays nothing that shows; a preview of a 12-megapixel picture 1 to 2 ms more.
 
 **Finding the pattern at any angle** was the largest cost in real pictures. A position is
 given up as soon as even a perfect rest could not reach the score asked for; directions
@@ -1286,31 +1294,31 @@ trained network):
 
 | Stage | M8.5, ms | M9, ms |
 | --- | ---: | ---: |
-| reading the picture | 5.41 | 5.05 |
-| localization | 339 | 21.4 |
-| alignment | 1.69 | 1.52 |
-| opening the model | 0.37 | 0.41 |
-| preprocessing | 10.6 | 2.39 |
-| inference | 14.2 | 12.7 |
-| postprocessing and region analysis | 5.02 | 1.62 |
-| the engine itself | 0.06 | 0.35 |
-| **whole** | 379 | 43.5 |
-| whole, with full diagnostics | 379 | 45.0 |
-| whole, held to one thread | cannot be asked for | 167 |
+| reading the picture | 6.89 | 4.97 |
+| localization | 369 | 27.4 |
+| alignment | 1.60 | 1.41 |
+| opening the model | 0.47 | 38.4 |
+| preprocessing | 9.57 | 2.43 |
+| inference | 13.0 | 12.2 |
+| postprocessing and region analysis | 3.53 | 1.57 |
+| the engine itself | 0.06 | 0.33 |
+| **whole** | 406 | 55.3 |
+| whole, with full diagnostics | 406 | 56.7 |
+| whole, held to one thread | cannot be asked for | 279 |
 
 **More threads** (all reports equal to that with one):
 
 | Workload | 1 thread, ms | 4, ms | 16, ms | 16 against 1 | Memory, 1 → 16 | Stops after its limit (1 / 16 threads) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| industrial inspection 4096x3000 | 46.2 | 31.5 | 29.9 | ×1.54 | 52 → 54 MB | 29 / 14 ms |
-| multiple components 4096x3000 | 49.2 | 27.4 | 23.8 | ×2.07 | 131 → 140 MB | 1 / 1 ms |
-| 1000 components 4096x3000 | 202 | 85.1 | 61.0 | ×3.31 | 145 → 157 MB | 31 / 1 ms |
-| nested functions | 0.03 | 0.03 | 0.03 | ×0.99 | 44 → 44 MB | too short to stop |
-| PCB, trained hybrid | 166 | 63.2 | 41.4 | ×4.01 | 784 → 786 MB | 1263 / 1231 ms |
-| capsules | 83.3 | 63.8 | 60.9 | ×1.37 | 54 → 68 MB | 16 / 13 ms |
-| 8 independent branches 4096x3000 | 134 | 42.3 | 31.7 | ×4.22 | 43 → 44 MB | 7 / 3 ms |
+| industrial inspection 4096x3000 | 47.0 | 31.1 | 29.6 | ×1.59 | 51 → 54 MB | 29 / 14 ms |
+| multiple components 4096x3000 | 48.1 | 27.2 | 23.5 | ×2.05 | 131 → 140 MB | 1 / 1 ms |
+| 1000 components 4096x3000 | 198 | 85.0 | 72.3 | ×2.73 | 144 → 155 MB | 33 / 1 ms |
+| nested functions | 0.03 | 0.03 | 0.03 | ×1.02 | 36 → 36 MB | too short to stop |
+| PCB, trained hybrid | 271 | 91.2 | 61.1 | ×4.43 | 784 → 785 MB | 1438 / 1253 ms |
+| capsules | 82.4 | 63.0 | 60.2 | ×1.37 | 54 → 68 MB | 18 / 13 ms |
+| 8 independent branches 4096x3000 | 137 | 41.4 | 31.0 | ×4.44 | 43 → 43 MB | 5 / 1 ms |
 
-So threads bring 1.4 to 4 times here, and the rest of the gain in the next table comes from
+So threads bring 1.4 to 4.4 times here, and the rest of the gain in the next table comes from
 doing less. What was asked to stop while it opened a model answers only when the model is
 open, over a second later: ONNX Runtime cannot be interrupted there. Until this measurement
 `--threads 1` had not held for parallel parts inside a step; now it does.

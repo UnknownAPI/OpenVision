@@ -514,6 +514,10 @@ Stated so that nothing here is mistaken for more than it is.
   reloaded, with them a banner offers *Reload* (undoable), *Overwrite* and
   *Keep editing*; an ordinary save never replaces the changed file
   ([transactions.md](transactions.md#files-changed-by-other-programs)).
+- **Closing the window** asks when the workflow, the places of its nodes or the
+  calibration project are not saved (`Session::has_unsaved_work`); what part of
+  the canvas is in view is not work. It offers to close or to keep working, not
+  to save.
 - **The viewport is not undoable**, and undoing a layout step does not move
   the view to it.
 - **Constants exist for serializable types only.** Images and opaque

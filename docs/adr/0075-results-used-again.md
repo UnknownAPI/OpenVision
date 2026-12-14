@@ -33,8 +33,9 @@ not name. A failure is not kept either.
 
 **Files are named.** A node whose result depends on files declares
 `reads_files` and tells its context each file (`ExecContext::depends_on`).
-Length and times of the files are noted with the result and compared before it
-is used. A file that was written while it was read, or within two seconds
+What the files hold is noted with the result and compared before it is used
+(`ov_core::file_key`: a fast 128-bit hash, read by several threads; it tells
+files apart and is no protection against somebody who forges one). A file that was written while it was read, or within two seconds
 before, is in motion: the result is not kept, since file systems tell times in
 steps of up to two seconds.
 
@@ -56,10 +57,14 @@ results are given to the others.
   One that declares `deterministic` and reads a file without naming it gives
   old results. The documentation of the SDK says it, and
   `everything_in_the_catalog_is_described` cannot find it.
-- On Windows a file that is replaced by one of equal length with equal times
-  goes unnoticed; on Linux and macOS the system's own note of the change and
-  the number of the file are compared too. Content is not read again to find
-  out.
+- Every use of a result reads the files behind it: about 10 ms for 100 MB the
+  system has in memory. Size and times were compared at first (until
+  2026-12-14). A file put in the place of another with the same ones then gave
+  the old result, on Windows always, and for an opened model on every system.
+  That was not acceptable for a model or a calibration.
+- A file replaced between being read by the step and being looked at here is
+  noticed by its times. On Windows a program can put those back; Linux and
+  macOS note the change themselves.
 - Results in memory only. Nothing is written to disk, so nothing can be
   committed, leaked or outlive a version.
 

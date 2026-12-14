@@ -1,7 +1,7 @@
 {
  "schema": "openvision.performance.parallel",
  "schema_version": 1,
- "taken": "2026-12-14T02:32:22.501Z",
+ "taken": "2026-12-14T05:44:40.765Z",
  "processor": "Intel(R) Core(TM) Ultra 7 356H",
  "logical_processors": 16,
  "method": {
@@ -17,57 +17,57 @@
     {
      "threads": 1,
      "same_report_as_one_thread": true,
-     "median_ms": 46.194,
-     "lowest_ms": 45.272,
-     "highest_ms": 46.841,
-     "p95_ms": 47.43,
+     "median_ms": 46.97,
+     "lowest_ms": 46.888,
+     "highest_ms": 47.443,
+     "p95_ms": 48.278,
      "times_one_thread": 1,
-     "per_second": 21.648,
-     "highest_working_set_mb": 51.56
+     "per_second": 21.29,
+     "highest_working_set_mb": 51.266
     },
     {
      "threads": 2,
      "same_report_as_one_thread": true,
-     "median_ms": 35.876,
-     "lowest_ms": 35.565,
-     "highest_ms": 36.39,
-     "p95_ms": 36.848,
-     "times_one_thread": 1.2876,
-     "per_second": 27.874,
-     "highest_working_set_mb": 53.322
+     "median_ms": 35.66,
+     "lowest_ms": 34.702,
+     "highest_ms": 36.161,
+     "p95_ms": 36.715,
+     "times_one_thread": 1.3172,
+     "per_second": 28.043,
+     "highest_working_set_mb": 52.511
     },
     {
      "threads": 4,
      "same_report_as_one_thread": true,
-     "median_ms": 31.477,
-     "lowest_ms": 31.329,
-     "highest_ms": 31.534,
-     "p95_ms": 32.219,
-     "times_one_thread": 1.4676,
-     "per_second": 31.769,
-     "highest_working_set_mb": 53.567
+     "median_ms": 31.111,
+     "lowest_ms": 30.941,
+     "highest_ms": 31.318,
+     "p95_ms": 31.853,
+     "times_one_thread": 1.5097,
+     "per_second": 32.143,
+     "highest_working_set_mb": 52.851
     },
     {
      "threads": 8,
      "same_report_as_one_thread": true,
-     "median_ms": 29.882,
-     "lowest_ms": 29.764,
-     "highest_ms": 30.206,
-     "p95_ms": 31.231,
-     "times_one_thread": 1.5459,
-     "per_second": 33.465,
-     "highest_working_set_mb": 53.789
+     "median_ms": 29.674,
+     "lowest_ms": 29.335,
+     "highest_ms": 29.894,
+     "p95_ms": 30.42,
+     "times_one_thread": 1.5829,
+     "per_second": 33.7,
+     "highest_working_set_mb": 53.625
     },
     {
      "threads": 16,
      "same_report_as_one_thread": true,
-     "median_ms": 29.934,
-     "lowest_ms": 29.569,
-     "highest_ms": 30.239,
-     "p95_ms": 30.955,
-     "times_one_thread": 1.5432,
-     "per_second": 33.406,
-     "highest_working_set_mb": 54.301
+     "median_ms": 29.553,
+     "lowest_ms": 29.227,
+     "highest_ms": 29.79,
+     "p95_ms": 30.459,
+     "times_one_thread": 1.5893,
+     "per_second": 33.837,
+     "highest_working_set_mb": 53.961
     }
    ],
    "stopped": [
@@ -75,15 +75,15 @@
      "threads": 1,
      "limit_ms": 12,
      "status": "failed",
-     "answered_after_the_limit_ms": 28.693,
-     "at_most_ms": 30.063
+     "answered_after_the_limit_ms": 29.068,
+     "at_most_ms": 29.883
     },
     {
      "threads": 16,
      "limit_ms": 12,
      "status": "failed",
-     "answered_after_the_limit_ms": 13.771,
-     "at_most_ms": 14.842
+     "answered_after_the_limit_ms": 13.748,
+     "at_most_ms": 14.368
     }
    ]
   },
@@ -93,62 +93,62 @@
     {
      "threads": 1,
      "same_report_as_one_thread": true,
-     "median_ms": 49.228,
-     "lowest_ms": 48.276,
-     "highest_ms": 49.54,
-     "p95_ms": 50.552,
+     "median_ms": 48.136,
+     "lowest_ms": 47.851,
+     "highest_ms": 49.719,
+     "p95_ms": 48.647,
      "times_one_thread": 1,
-     "per_second": 20.313,
-     "pieces_per_second": 1218.8,
-     "highest_working_set_mb": 131.44
+     "per_second": 20.775,
+     "pieces_per_second": 1246.5,
+     "highest_working_set_mb": 131.19
     },
     {
      "threads": 2,
      "same_report_as_one_thread": true,
-     "median_ms": 35.382,
-     "lowest_ms": 35.091,
-     "highest_ms": 35.66,
-     "p95_ms": 36.708,
-     "times_one_thread": 1.3914,
-     "per_second": 28.263,
-     "pieces_per_second": 1695.8,
-     "highest_working_set_mb": 134.35
+     "median_ms": 34.996,
+     "lowest_ms": 34.714,
+     "highest_ms": 35.516,
+     "p95_ms": 35.911,
+     "times_one_thread": 1.3755,
+     "per_second": 28.575,
+     "pieces_per_second": 1714.5,
+     "highest_working_set_mb": 134.62
     },
     {
      "threads": 4,
      "same_report_as_one_thread": true,
-     "median_ms": 27.404,
-     "lowest_ms": 27.252,
-     "highest_ms": 27.824,
-     "p95_ms": 28.168,
-     "times_one_thread": 1.7964,
-     "per_second": 36.491,
-     "pieces_per_second": 2189.5,
-     "highest_working_set_mb": 137.64
+     "median_ms": 27.16,
+     "lowest_ms": 26.809,
+     "highest_ms": 27.396,
+     "p95_ms": 27.868,
+     "times_one_thread": 1.7723,
+     "per_second": 36.819,
+     "pieces_per_second": 2209.1,
+     "highest_working_set_mb": 136.16
     },
     {
      "threads": 8,
      "same_report_as_one_thread": true,
-     "median_ms": 23.877,
-     "lowest_ms": 23.802,
-     "highest_ms": 24.486,
-     "p95_ms": 24.842,
-     "times_one_thread": 2.0618,
-     "per_second": 41.881,
-     "pieces_per_second": 2512.9,
-     "highest_working_set_mb": 138.27
+     "median_ms": 23.678,
+     "lowest_ms": 23.572,
+     "highest_ms": 23.939,
+     "p95_ms": 24.372,
+     "times_one_thread": 2.0329,
+     "per_second": 42.233,
+     "pieces_per_second": 2534,
+     "highest_working_set_mb": 137.83
     },
     {
      "threads": 16,
      "same_report_as_one_thread": true,
-     "median_ms": 23.782,
-     "lowest_ms": 23.221,
-     "highest_ms": 23.861,
-     "p95_ms": 24.591,
-     "times_one_thread": 2.07,
-     "per_second": 42.048,
-     "pieces_per_second": 2522.9,
-     "highest_working_set_mb": 139.85
+     "median_ms": 23.505,
+     "lowest_ms": 23.443,
+     "highest_ms": 23.916,
+     "p95_ms": 24.547,
+     "times_one_thread": 2.0479,
+     "per_second": 42.544,
+     "pieces_per_second": 2552.6,
+     "highest_working_set_mb": 139.83
     }
    ],
    "stopped": [
@@ -156,15 +156,15 @@
      "threads": 1,
      "limit_ms": 12,
      "status": "failed",
-     "answered_after_the_limit_ms": 0.8252,
-     "at_most_ms": 28.679
+     "answered_after_the_limit_ms": 0.8331,
+     "at_most_ms": 1.0646
     },
     {
      "threads": 16,
      "limit_ms": 12,
      "status": "failed",
-     "answered_after_the_limit_ms": 0.8383,
-     "at_most_ms": 1.2072
+     "answered_after_the_limit_ms": 0.7562,
+     "at_most_ms": 0.8422
     }
    ]
   },
@@ -174,78 +174,78 @@
     {
      "threads": 1,
      "same_report_as_one_thread": true,
-     "median_ms": 201.83,
-     "lowest_ms": 200.08,
-     "highest_ms": 205.12,
-     "p95_ms": 206.4,
+     "median_ms": 197.77,
+     "lowest_ms": 194.06,
+     "highest_ms": 201.92,
+     "p95_ms": 206.74,
      "times_one_thread": 1,
-     "per_second": 4.9546,
-     "pieces_per_second": 4954.6,
-     "highest_working_set_mb": 144.68
+     "per_second": 5.0563,
+     "pieces_per_second": 5056.3,
+     "highest_working_set_mb": 144.43
     },
     {
      "threads": 2,
      "same_report_as_one_thread": true,
-     "median_ms": 123.54,
-     "lowest_ms": 120.75,
-     "highest_ms": 128.19,
-     "p95_ms": 133.44,
-     "times_one_thread": 1.6337,
-     "per_second": 8.0943,
-     "pieces_per_second": 8094.3,
-     "highest_working_set_mb": 150.32
+     "median_ms": 123.34,
+     "lowest_ms": 119.43,
+     "highest_ms": 129.18,
+     "p95_ms": 130.81,
+     "times_one_thread": 1.6035,
+     "per_second": 8.1076,
+     "pieces_per_second": 8107.6,
+     "highest_working_set_mb": 149.12
     },
     {
      "threads": 4,
      "same_report_as_one_thread": true,
-     "median_ms": 85.067,
-     "lowest_ms": 83.84,
-     "highest_ms": 95.466,
-     "p95_ms": 88.04,
-     "times_one_thread": 2.3726,
-     "per_second": 11.755,
-     "pieces_per_second": 11755,
-     "highest_working_set_mb": 153.44
+     "median_ms": 84.987,
+     "lowest_ms": 81.763,
+     "highest_ms": 98.942,
+     "p95_ms": 87.793,
+     "times_one_thread": 2.3271,
+     "per_second": 11.767,
+     "pieces_per_second": 11767,
+     "highest_working_set_mb": 150.79
     },
     {
      "threads": 8,
      "same_report_as_one_thread": true,
-     "median_ms": 67.762,
-     "lowest_ms": 67.007,
-     "highest_ms": 77.807,
-     "p95_ms": 70.616,
-     "times_one_thread": 2.9785,
-     "per_second": 14.757,
-     "pieces_per_second": 14757,
-     "highest_working_set_mb": 153.51
+     "median_ms": 69.239,
+     "lowest_ms": 65.458,
+     "highest_ms": 89.658,
+     "p95_ms": 77.462,
+     "times_one_thread": 2.8564,
+     "per_second": 14.443,
+     "pieces_per_second": 14443,
+     "highest_working_set_mb": 154.41
     },
     {
      "threads": 16,
      "same_report_as_one_thread": true,
-     "median_ms": 60.993,
-     "lowest_ms": 60.093,
-     "highest_ms": 67.078,
-     "p95_ms": 63.744,
-     "times_one_thread": 3.3091,
-     "per_second": 16.395,
-     "pieces_per_second": 16395,
-     "highest_working_set_mb": 156.52
+     "median_ms": 72.323,
+     "lowest_ms": 61.267,
+     "highest_ms": 81.323,
+     "p95_ms": 76.389,
+     "times_one_thread": 2.7346,
+     "per_second": 13.827,
+     "pieces_per_second": 13827,
+     "highest_working_set_mb": 155.42
     }
    ],
    "stopped": [
     {
      "threads": 1,
-     "limit_ms": 50,
+     "limit_ms": 49,
      "status": "failed",
-     "answered_after_the_limit_ms": 30.802,
-     "at_most_ms": 39.424
+     "answered_after_the_limit_ms": 32.515,
+     "at_most_ms": 38.698
     },
     {
      "threads": 16,
-     "limit_ms": 50,
+     "limit_ms": 49,
      "status": "failed",
-     "answered_after_the_limit_ms": 1.0089,
-     "at_most_ms": 1.0942
+     "answered_after_the_limit_ms": 0.9558,
+     "at_most_ms": 1.1089
     }
    ]
   },
@@ -255,57 +255,57 @@
     {
      "threads": 1,
      "same_report_as_one_thread": true,
-     "median_ms": 0.028,
-     "lowest_ms": 0.0273,
-     "highest_ms": 0.0378,
-     "p95_ms": 0.0306,
+     "median_ms": 0.0282,
+     "lowest_ms": 0.0281,
+     "highest_ms": 0.0289,
+     "p95_ms": 0.0358,
      "times_one_thread": 1,
-     "per_second": 35714,
-     "highest_working_set_mb": 43.569
+     "per_second": 35461,
+     "highest_working_set_mb": 35.856
     },
     {
      "threads": 2,
      "same_report_as_one_thread": true,
-     "median_ms": 0.0284,
-     "lowest_ms": 0.0277,
-     "highest_ms": 0.0307,
-     "p95_ms": 0.035,
-     "times_one_thread": 0.98592,
-     "per_second": 35211,
-     "highest_working_set_mb": 46.227
+     "median_ms": 0.0283,
+     "lowest_ms": 0.0275,
+     "highest_ms": 0.0292,
+     "p95_ms": 0.0312,
+     "times_one_thread": 0.99647,
+     "per_second": 35336,
+     "highest_working_set_mb": 35.836
     },
     {
      "threads": 4,
      "same_report_as_one_thread": true,
-     "median_ms": 0.0286,
-     "lowest_ms": 0.0265,
-     "highest_ms": 0.0318,
-     "p95_ms": 0.0571,
-     "times_one_thread": 0.97902,
-     "per_second": 34965,
-     "highest_working_set_mb": 46.17
+     "median_ms": 0.0285,
+     "lowest_ms": 0.0276,
+     "highest_ms": 0.037,
+     "p95_ms": 0.0353,
+     "times_one_thread": 0.98947,
+     "per_second": 35088,
+     "highest_working_set_mb": 37.765
     },
     {
      "threads": 8,
      "same_report_as_one_thread": true,
-     "median_ms": 0.0296,
-     "lowest_ms": 0.0264,
-     "highest_ms": 0.0394,
-     "p95_ms": 0.0368,
-     "times_one_thread": 0.94595,
-     "per_second": 33784,
-     "highest_working_set_mb": 43.434
+     "median_ms": 0.038,
+     "lowest_ms": 0.028,
+     "highest_ms": 0.0387,
+     "p95_ms": 0.0401,
+     "times_one_thread": 0.74211,
+     "per_second": 26316,
+     "highest_working_set_mb": 37.818
     },
     {
      "threads": 16,
      "same_report_as_one_thread": true,
-     "median_ms": 0.0283,
-     "lowest_ms": 0.0279,
-     "highest_ms": 0.0386,
-     "p95_ms": 0.0347,
-     "times_one_thread": 0.9894,
-     "per_second": 35336,
-     "highest_working_set_mb": 43.639
+     "median_ms": 0.0277,
+     "lowest_ms": 0.026,
+     "highest_ms": 0.0291,
+     "p95_ms": 0.0332,
+     "times_one_thread": 1.0181,
+     "per_second": 36101,
+     "highest_working_set_mb": 36.049
     }
    ],
    "stopped": [
@@ -313,15 +313,15 @@
      "threads": 1,
      "limit_ms": 1,
      "status": "completed",
-     "answered_after_the_limit_ms": -0.8505,
-     "at_most_ms": -0.844
+     "answered_after_the_limit_ms": -0.8692,
+     "at_most_ms": -0.8543
     },
     {
      "threads": 16,
      "limit_ms": 1,
      "status": "completed",
-     "answered_after_the_limit_ms": -0.7057,
-     "at_most_ms": -0.652
+     "answered_after_the_limit_ms": -0.7083,
+     "at_most_ms": -0.5639
     }
    ]
   },
@@ -331,73 +331,73 @@
     {
      "threads": 1,
      "same_report_as_one_thread": true,
-     "median_ms": 165.92,
-     "lowest_ms": 164.54,
-     "highest_ms": 168.81,
-     "p95_ms": 173.79,
+     "median_ms": 270.55,
+     "lowest_ms": 265.5,
+     "highest_ms": 273.74,
+     "p95_ms": 281.59,
      "times_one_thread": 1,
-     "per_second": 6.027,
-     "highest_working_set_mb": 783.71
+     "per_second": 3.6961,
+     "highest_working_set_mb": 783.57
     },
     {
      "threads": 2,
      "same_report_as_one_thread": true,
-     "median_ms": 95.982,
-     "lowest_ms": 95.704,
-     "highest_ms": 98.178,
-     "p95_ms": 100.03,
-     "times_one_thread": 1.7287,
-     "per_second": 10.419,
-     "highest_working_set_mb": 783.45
+     "median_ms": 145.49,
+     "lowest_ms": 142.66,
+     "highest_ms": 150.2,
+     "p95_ms": 159.33,
+     "times_one_thread": 1.8596,
+     "per_second": 6.8734,
+     "highest_working_set_mb": 783.24
     },
     {
      "threads": 4,
      "same_report_as_one_thread": true,
-     "median_ms": 63.194,
-     "lowest_ms": 62.568,
-     "highest_ms": 65.414,
-     "p95_ms": 66.757,
-     "times_one_thread": 2.6256,
-     "per_second": 15.824,
-     "highest_working_set_mb": 784.28
+     "median_ms": 91.21,
+     "lowest_ms": 90.603,
+     "highest_ms": 96.11,
+     "p95_ms": 103.07,
+     "times_one_thread": 2.9662,
+     "per_second": 10.964,
+     "highest_working_set_mb": 783.92
     },
     {
      "threads": 8,
      "same_report_as_one_thread": true,
-     "median_ms": 49.183,
-     "lowest_ms": 48.736,
-     "highest_ms": 49.269,
-     "p95_ms": 50.319,
-     "times_one_thread": 3.3735,
-     "per_second": 20.332,
-     "highest_working_set_mb": 785.29
+     "median_ms": 74.677,
+     "lowest_ms": 72.921,
+     "highest_ms": 75.503,
+     "p95_ms": 79.075,
+     "times_one_thread": 3.623,
+     "per_second": 13.391,
+     "highest_working_set_mb": 785.06
     },
     {
      "threads": 16,
      "same_report_as_one_thread": true,
-     "median_ms": 41.366,
-     "lowest_ms": 40.643,
-     "highest_ms": 43.087,
-     "p95_ms": 83.727,
-     "times_one_thread": 4.011,
-     "per_second": 24.174,
-     "highest_working_set_mb": 785.78
+     "median_ms": 61.058,
+     "lowest_ms": 55.788,
+     "highest_ms": 66.399,
+     "p95_ms": 83.843,
+     "times_one_thread": 4.4311,
+     "per_second": 16.378,
+     "highest_working_set_mb": 785.16
     }
    ],
    "stopped": [
     {
      "threads": 1,
-     "limit_ms": 41,
+     "limit_ms": 68,
      "status": "failed",
-     "answered_after_the_limit_ms": 1263.1,
-     "at_most_ms": 1301.7
+     "answered_after_the_limit_ms": 1438,
+     "at_most_ms": 1492.8
     },
     {
      "threads": 16,
-     "limit_ms": 41,
+     "limit_ms": 68,
      "status": "failed",
-     "answered_after_the_limit_ms": 1231.4,
-     "at_most_ms": 1245.8
+     "answered_after_the_limit_ms": 1253.2,
+     "at_most_ms": 1261.3
     }
    ]
   },
@@ -407,57 +407,57 @@
     {
      "threads": 1,
      "same_report_as_one_thread": true,
-     "median_ms": 83.302,
-     "lowest_ms": 81.926,
-     "highest_ms": 85.066,
-     "p95_ms": 86.663,
+     "median_ms": 82.405,
+     "lowest_ms": 81.442,
+     "highest_ms": 82.788,
+     "p95_ms": 85.538,
      "times_one_thread": 1,
-     "per_second": 12.005,
-     "highest_working_set_mb": 54.096
+     "per_second": 12.135,
+     "highest_working_set_mb": 53.981
     },
     {
      "threads": 2,
      "same_report_as_one_thread": true,
-     "median_ms": 70.697,
-     "lowest_ms": 68.982,
-     "highest_ms": 70.825,
-     "p95_ms": 72.106,
-     "times_one_thread": 1.1783,
-     "per_second": 14.145,
-     "highest_working_set_mb": 56.484
+     "median_ms": 68.658,
+     "lowest_ms": 68.595,
+     "highest_ms": 69.041,
+     "p95_ms": 70.995,
+     "times_one_thread": 1.2002,
+     "per_second": 14.565,
+     "highest_working_set_mb": 56.132
     },
     {
      "threads": 4,
      "same_report_as_one_thread": true,
-     "median_ms": 63.802,
-     "lowest_ms": 63.219,
-     "highest_ms": 64.591,
-     "p95_ms": 67.124,
-     "times_one_thread": 1.3056,
-     "per_second": 15.674,
-     "highest_working_set_mb": 58.04
+     "median_ms": 62.985,
+     "lowest_ms": 62.883,
+     "highest_ms": 64.09,
+     "p95_ms": 65.269,
+     "times_one_thread": 1.3083,
+     "per_second": 15.877,
+     "highest_working_set_mb": 60.219
     },
     {
      "threads": 8,
      "same_report_as_one_thread": true,
-     "median_ms": 61.777,
-     "lowest_ms": 61.408,
-     "highest_ms": 62.138,
-     "p95_ms": 64.509,
-     "times_one_thread": 1.3484,
-     "per_second": 16.187,
-     "highest_working_set_mb": 64.184
+     "median_ms": 61.258,
+     "lowest_ms": 60.319,
+     "highest_ms": 61.411,
+     "p95_ms": 62.598,
+     "times_one_thread": 1.3452,
+     "per_second": 16.324,
+     "highest_working_set_mb": 62.972
     },
     {
      "threads": 16,
      "same_report_as_one_thread": true,
-     "median_ms": 60.938,
-     "lowest_ms": 60.357,
-     "highest_ms": 61.39,
-     "p95_ms": 63.115,
-     "times_one_thread": 1.367,
-     "per_second": 16.41,
-     "highest_working_set_mb": 67.682
+     "median_ms": 60.158,
+     "lowest_ms": 59.358,
+     "highest_ms": 60.589,
+     "p95_ms": 61.722,
+     "times_one_thread": 1.3698,
+     "per_second": 16.623,
+     "highest_working_set_mb": 68.342
     }
    ],
    "stopped": [
@@ -465,15 +465,15 @@
      "threads": 1,
      "limit_ms": 21,
      "status": "failed",
-     "answered_after_the_limit_ms": 16.457,
-     "at_most_ms": 18.053
+     "answered_after_the_limit_ms": 18.109,
+     "at_most_ms": 18.675
     },
     {
      "threads": 16,
      "limit_ms": 21,
      "status": "failed",
-     "answered_after_the_limit_ms": 13.358,
-     "at_most_ms": 14.323
+     "answered_after_the_limit_ms": 12.568,
+     "at_most_ms": 13.999
     }
    ]
   },
@@ -483,78 +483,78 @@
     {
      "threads": 1,
      "same_report_as_one_thread": true,
-     "median_ms": 133.76,
-     "lowest_ms": 131.68,
-     "highest_ms": 137.52,
-     "p95_ms": 139.78,
+     "median_ms": 137.38,
+     "lowest_ms": 128.8,
+     "highest_ms": 137.99,
+     "p95_ms": 138.96,
      "times_one_thread": 1,
-     "per_second": 7.4763,
-     "pieces_per_second": 59.811,
-     "highest_working_set_mb": 42.996
+     "per_second": 7.2792,
+     "pieces_per_second": 58.234,
+     "highest_working_set_mb": 42.697
     },
     {
      "threads": 2,
      "same_report_as_one_thread": true,
-     "median_ms": 71.003,
-     "lowest_ms": 69.863,
-     "highest_ms": 72.206,
-     "p95_ms": 74.227,
-     "times_one_thread": 1.8838,
-     "per_second": 14.084,
-     "pieces_per_second": 112.67,
-     "highest_working_set_mb": 44.253
+     "median_ms": 71.723,
+     "lowest_ms": 69.767,
+     "highest_ms": 72.475,
+     "p95_ms": 74.278,
+     "times_one_thread": 1.9154,
+     "per_second": 13.943,
+     "pieces_per_second": 111.54,
+     "highest_working_set_mb": 42.975
     },
     {
      "threads": 4,
      "same_report_as_one_thread": true,
-     "median_ms": 42.274,
-     "lowest_ms": 41.517,
-     "highest_ms": 42.587,
-     "p95_ms": 49.652,
-     "times_one_thread": 3.164,
-     "per_second": 23.655,
-     "pieces_per_second": 189.24,
-     "highest_working_set_mb": 43.143
+     "median_ms": 41.447,
+     "lowest_ms": 40.525,
+     "highest_ms": 42.987,
+     "p95_ms": 43.593,
+     "times_one_thread": 3.3145,
+     "per_second": 24.127,
+     "pieces_per_second": 193.02,
+     "highest_working_set_mb": 42.93
     },
     {
      "threads": 8,
      "same_report_as_one_thread": true,
-     "median_ms": 32.861,
-     "lowest_ms": 29.981,
-     "highest_ms": 33.831,
-     "p95_ms": 38.597,
-     "times_one_thread": 4.0704,
-     "per_second": 30.431,
-     "pieces_per_second": 243.45,
-     "highest_working_set_mb": 43.291
+     "median_ms": 32.616,
+     "lowest_ms": 28.966,
+     "highest_ms": 33.738,
+     "p95_ms": 38.292,
+     "times_one_thread": 4.212,
+     "per_second": 30.66,
+     "pieces_per_second": 245.28,
+     "highest_working_set_mb": 43.213
     },
     {
      "threads": 16,
      "same_report_as_one_thread": true,
-     "median_ms": 31.685,
-     "lowest_ms": 30.511,
-     "highest_ms": 31.854,
-     "p95_ms": 33.848,
-     "times_one_thread": 4.2214,
-     "per_second": 31.561,
-     "pieces_per_second": 252.49,
-     "highest_working_set_mb": 43.508
+     "median_ms": 30.975,
+     "lowest_ms": 29.526,
+     "highest_ms": 31.486,
+     "p95_ms": 32.824,
+     "times_one_thread": 4.4351,
+     "per_second": 32.284,
+     "pieces_per_second": 258.27,
+     "highest_working_set_mb": 43.389
     }
    ],
    "stopped": [
     {
      "threads": 1,
-     "limit_ms": 33,
+     "limit_ms": 34,
      "status": "failed",
-     "answered_after_the_limit_ms": 6.7558,
-     "at_most_ms": 8.6123
+     "answered_after_the_limit_ms": 5.4164,
+     "at_most_ms": 7.7895
     },
     {
      "threads": 16,
-     "limit_ms": 33,
+     "limit_ms": 34,
      "status": "failed",
-     "answered_after_the_limit_ms": 2.7065,
-     "at_most_ms": 4.4988
+     "answered_after_the_limit_ms": 0.7346,
+     "at_most_ms": 2.1554
     }
    ]
   }

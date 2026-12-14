@@ -1423,6 +1423,8 @@
     if (!source) return;
     if (tool === 'measure' && measureKey(event)) {
       event.preventDefault();
+      // The graph listens to the whole window: Delete would remove its nodes, too.
+      event.stopPropagation();
       return;
     }
     const chosen = selected;
