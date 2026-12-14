@@ -3,6 +3,9 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+// Asking Windows for the time zone takes seconds on a busy machine.
+if (process.env.VITEST) process.env.TZ ??= 'UTC';
+
 // Tauri serves the dev build from a fixed port and expects a relative base.
 export default defineConfig({
   plugins: [tailwindcss(), svelte()],

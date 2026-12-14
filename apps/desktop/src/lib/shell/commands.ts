@@ -1,0 +1,97 @@
+// What can be done, each thing once: the menu, the keys and the list of
+// everything (`CommandPalette`) read it here. A contribution registers its own
+// in the same registry and is then in all three.
+import { commands, type Command } from '$lib/extensibility/registry';
+import type { Workbench } from './workbench.svelte';
+import { sideViews } from './views';
+
+const atWork = (bench: Workbench) => !bench.studio.open && !bench.data.open;
+const doc = (bench: Workbench) => bench.active.doc;
+const textSelected = () => (globalThis.getSelection?.()?.toString() ?? '') !== '';
+
+const builtin: Command[] = [
+  { id: 'go.anything', name: 'Find anything', group: 'Go', keys: ['Ctrl+K', 'Ctrl+P'], typing: true, anywhere: true, run: (b) => (b.shell.palette = !b.shell.palette) },
+  { id: 'file.new', name: 'New workflow', group: 'File', keys: ['Ctrl+N'], typing: true, run: (b) => b.newDocument() },
+  { id: 'file.open', name: 'Open…', group: 'File', keys: ['Ctrl+O'], typing: true, run: (b) => b.open() },
+  { id: 'file.open-folder', name: 'Open folder…', group: 'File', also: 'project explorer', run: (b) => b.project.choose().then(() => b.shell.show('project')) },
+  { id: 'file.template', name: 'New from template…', group: 'File', run: (b) => b.newFromTemplate() },
+  { id: 'file.save', name: 'Save', group: 'File', keys: ['Ctrl+S'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.save() },
+  { id: 'file.save-as', name: 'Save as…', group: 'File', keys: ['Ctrl+Shift+S'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.saveAs() },
+  { id: 'file.close', name: 'Close this workflow', group: 'File', keys: ['Ctrl+W'], typing: true, ready: (b) => !b.active.blank || b.documents.length > 1, run: (b) => b.close() },
+  { id: 'file.resource', name: 'Use a saved file…', group: 'File', also: 'model pattern calibration', ready: (b) => doc(b) !== null && b.active.resourceSuffixes.length > 0, run: (b) => b.active.useResourceFile() },
+
+  { id: 'edit.undo', name: 'Undo', group: 'Edit', keys: ['Ctrl+Z'], ready: (b) => doc(b)?.can_undo === true, run: (b) => b.active.undo() },
+  { id: 'edit.redo', name: 'Redo', group: 'Edit', keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], ready: (b) => doc(b)?.can_redo === true, run: (b) => b.active.redo() },
+  { id: 'edit.copy', name: 'Copy the selected nodes', group: 'Edit', keys: ['Ctrl+C'], ready: (b) => b.active.selection.length > 0 && !textSelected(), run: (b) => b.active.copySelection() },
+  { id: 'edit.paste', name: 'Paste nodes', group: 'Edit', keys: ['Ctrl+V'], ready: (b) => b.clipboard !== null, run: (b) => b.active.paste() },
+
+  { id: 'run.run', name: 'Run', group: 'Run', keys: ['F5'], typing: true, run: (b) => b.active.runWorkflow() },
+  { id: 'run.stop', name: 'Stop the run', group: 'Run', keys: ['Shift+F5'], typing: true, ready: (b) => b.active.running, run: (b) => b.active.cancelRun() },
+  { id: 'run.validate', name: 'Validate', group: 'Run', also: 'check problems', keys: ['F7'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.validate() },
+  { id: 'run.auto', name: 'Run again after every change', group: 'Run', also: 'automatic', ready: (b) => b.active.autoRunBlockers.length === 0, on: (b) => b.active.autoRun, run: (b) => (b.active.autoRun = !b.active.autoRun) },
+  { id: 'debug.start', name: 'Debug', group: 'Run', also: 'breakpoints', keys: ['Ctrl+F5'], typing: true, run: (b) => b.active.debug.start(false) },
+  { id: 'debug.paused', name: 'Debug from the first node', group: 'Run', keys: ['Ctrl+Shift+F5'], typing: true, run: (b) => b.active.debug.start(true) },
+  { id: 'debug.continue', name: 'Continue to the next breakpoint', group: 'Run', keys: ['F8'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('continue') },
+  { id: 'debug.over', name: 'Step over', group: 'Run', keys: ['F10'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('step_over') },
+  { id: 'debug.into', name: 'Step into', group: 'Run', keys: ['F11'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('step_into') },
+  { id: 'debug.out', name: 'Step out', group: 'Run', keys: ['Shift+F11'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('step_out') },
+
+  { id: 'view.side', name: 'Panel on the left', group: 'View', keys: ['Ctrl+B'], typing: true, on: (b) => b.shell.side !== null, run: (b) => (b.shell.side === null ? b.shell.callSide() : b.shell.hideSide()) },
+  { id: 'view.inspector', name: 'Properties', group: 'View', keys: ['Ctrl+Shift+B'], typing: true, on: (b) => b.shell.inspector, run: (b) => (b.shell.inspector = !b.shell.inspector) },
+  { id: 'view.viewer', name: 'Picture', group: 'View', also: 'image viewer', keys: ['Ctrl+I'], typing: true, on: (b) => b.shell.viewer, run: (b) => (b.shell.viewer = !b.shell.viewer) },
+  { id: 'view.lower', name: 'Problems and results', group: 'View', also: 'timings dataset resources debug', keys: ['Ctrl+J'], typing: true, on: (b) => b.shell.lower, run: (b) => (b.shell.lower = !b.shell.lower) },
+  { id: 'view.split', name: 'Two workflows beside each other', group: 'View', also: 'split', keys: ['Ctrl+\\'], typing: true, ready: (b) => b.documents.length > 1, on: (b) => b.panes.length === 2, run: (b) => b.split() },
+  { id: 'view.sizes', name: 'Usual sizes of the panels', group: 'View', also: 'reset layout', run: (b) => b.shell.usualSizes() },
+  { id: 'view.theme', name: 'Light or dark', group: 'View', also: 'theme appearance', anywhere: true, run: (b) => b.setTheme(b.theme === 'dark' ? 'light' : 'dark') },
+  { id: 'view.theme-system', name: 'Light or dark as the system', group: 'View', also: 'theme appearance', anywhere: true, ready: (b) => b.shell.appearance !== 'system', run: (b) => b.setTheme('system') },
+
+  { id: 'go.next', name: 'Next workflow', group: 'Go', keys: ['Ctrl+Tab', 'Ctrl+PageDown'], typing: true, ready: (b) => b.documents.length > 1, run: (b) => b.turn(1) },
+  { id: 'go.previous', name: 'Workflow before', group: 'Go', keys: ['Ctrl+Shift+Tab', 'Ctrl+PageUp'], typing: true, ready: (b) => b.documents.length > 1, run: (b) => b.turn(-1) },
+  { id: 'go.workflow', name: 'Back to the workflow', group: 'Go', anywhere: true, ready: (b) => !atWork(b), run: (b) => (b.studio.leave(), b.data.leave()) },
+  { id: 'go.datasets', name: 'Datasets', group: 'Go', also: 'studio annotate evaluate train optimize', anywhere: true, ready: (b) => !b.data.open, run: (b) => (b.studio.leave(), b.data.enter()) },
+  { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', anywhere: true, ready: (b) => !b.studio.open, run: (b) => (b.data.leave(), b.studio.enter()) },
+];
+for (const command of builtin) commands.register(command.id, command);
+
+/** The subjects of the panel are commands too, the first nine with a key. */
+function views(): Command[] {
+  return sideViews().map((view, i) => ({
+    id: `view.side.${view.id}`,
+    name: view.name,
+    group: 'View',
+    also: 'panel',
+    typing: true,
+    ...(i < 9 ? { keys: [`Ctrl+${i + 1}`] } : {}),
+    run: (b) => b.shell.show(view.id),
+  }));
+}
+
+export const allCommands = (): Command[] => [...commands.entries().map(([, command]) => command), ...views()];
+
+/** Whether it can be done now. */
+export const can = (bench: Workbench, command: Command): boolean => (command.anywhere === true || atWork(bench)) && (command.ready?.(bench) ?? true);
+
+export function command(id: string): Command {
+  const found = commands.get(id);
+  if (!found) throw new Error(`no command ${id}`);
+  return found;
+}
+
+/** The key as a command names it: `Ctrl+Shift+S`. */
+export function keysOf(event: KeyboardEvent): string {
+  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  return [event.ctrlKey || event.metaKey ? 'Ctrl+' : '', event.altKey ? 'Alt+' : '', event.shiftKey ? 'Shift+' : '', key].join('');
+}
+
+const isTextField = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
+
+/** The command a key means here, if one does. Inside a text field undo, copy and paste are the field's. */
+export function heard(bench: Workbench, event: KeyboardEvent): Command | null {
+  const keys = keysOf(event);
+  const found = allCommands().find((command) => command.keys?.includes(keys));
+  if (!found || (!found.typing && isTextField(event.target))) return null;
+  return can(bench, found) ? found : null;
+}
+
+/** As it stands in a menu: `Ctrl ⇧ S`. */
+export const shownKeys = (command: Command): string => (command.keys?.[0] ?? '').replace('Shift', '⇧').replaceAll('+', ' ');

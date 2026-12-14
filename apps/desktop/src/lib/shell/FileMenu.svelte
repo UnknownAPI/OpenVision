@@ -76,15 +76,15 @@
         <Icon class="size-4 shrink-0 text-muted-foreground" /><span class="min-w-0 flex-1 truncate">{name}</span>{#if keys}<span class="ov-key">{keys}</span>{/if}
       </button>
     {/snippet}
-    {@render entry('New workflow', 'New workflow', FilePlus, 'Ctrl N', '', () => model.newDocument())}
-    {@render entry('Open…', 'Open', FolderOpen, 'Ctrl O', '', () => model.open())}
-    {@render entry('New from template…', 'New from template', LayoutTemplate, '', 'A copy of a workflow file as a new file (the template is never changed)', () => model.newFromTemplate())}
+    {@render entry('New workflow', 'New workflow', FilePlus, 'Ctrl N', '', () => model.bench.newDocument())}
+    {@render entry('Open…', 'Open', FolderOpen, 'Ctrl O', '', () => model.bench.open())}
+    {@render entry('New from template…', 'New from template', LayoutTemplate, '', 'A copy of a workflow file as a new file (the template is never changed)', () => model.bench.newFromTemplate())}
     {@render entry('Save as…', 'Save as', SaveAll, 'Ctrl Shift S', '', () => model.saveAs(), !doc)}
     {@render entry('Use a saved file…', 'Use a saved file', FileInput, '', 'Adds the node that loads a saved resource (a pattern model, …), after checking the file', () => model.useResourceFile(), !doc || model.resourceSuffixes.length === 0, 'use-resource-file')}
     {@render entry('Validate', 'Validate', ListChecks, 'F7', 'Check the workflow against this installation', () => model.validate(), !doc)}
-    {@render entry(model.theme === 'dark' ? 'Light theme' : 'Dark theme', 'Toggle theme', model.theme === 'dark' ? Sun : Moon, '', '', () => model.setTheme(model.theme === 'dark' ? 'light' : 'dark'))}
-    {#if model.appearance !== 'system'}
-      {@render entry('Theme of the system', 'Theme of the system', SunMoon, '', 'Light or dark as the system is set', () => model.setTheme('system'))}
+    {@render entry(model.theme === 'dark' ? 'Light theme' : 'Dark theme', 'Toggle theme', model.theme === 'dark' ? Sun : Moon, '', '', () => model.bench.setTheme(model.theme === 'dark' ? 'light' : 'dark'))}
+    {#if model.shell.appearance !== 'system'}
+      {@render entry('Theme of the system', 'Theme of the system', SunMoon, '', 'Light or dark as the system is set', () => model.bench.setTheme('system'))}
     {/if}
     <StatusBar {model} />
   </div>

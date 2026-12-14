@@ -15,7 +15,8 @@ use serde_json::Value;
 use tauri::State;
 
 use crate::data::DataState;
-use crate::{AppState, CommandResult, view};
+use crate::documents::Doc;
+use crate::{CommandResult, view};
 
 /// Runs of a profile before the one that is measured.
 const WARMUP: u32 = 2;
@@ -34,21 +35,21 @@ fn failed(kind: &str, message: impl Into<String>) -> ErrorView {
 /// The session is locked to prepare and to present, not while it computes,
 /// and one that a later one overtook is refused.
 #[tauri::command(async)]
-pub fn preview(state: State<'_, AppState>, request: PreviewRequest) -> CommandResult<PreviewView> {
+pub fn preview(state: Doc, request: PreviewRequest) -> CommandResult<PreviewView> {
     let job = state.session().begin_preview(&request).map_err(view)?;
     let outcome = threads::urgent(|| job.execute()).map_err(view)?;
     state.session().finish_preview(outcome).map_err(view)
 }
 
 #[tauri::command(async)]
-pub fn cancel_preview(state: State<'_, AppState>) {
+pub fn cancel_preview(state: Doc) {
     state.session().end_previews();
 }
 
 /// Applies a patch as one change that can be undone. One made for another
 /// content is refused.
 #[tauri::command(async)]
-pub fn apply_patch(state: State<'_, AppState>, patch: Patch) -> CommandResult<DocumentState> {
+pub fn apply_patch(state: Doc, patch: Patch) -> CommandResult<DocumentState> {
     let mut session = state.session();
     let applied = session.apply_patch(&patch);
     applied.map_err(|e| failed("patch", e.to_string()))?;
@@ -58,7 +59,7 @@ pub fn apply_patch(state: State<'_, AppState>, patch: Patch) -> CommandResult<Do
 /// Runs the document a few times to see where its time goes. Nodes with
 /// effects do not run: nothing may happen several times for a measurement.
 #[tauri::command(async)]
-pub fn profile_workflow(state: State<'_, AppState>) -> CommandResult<ProfileView> {
+pub fn profile_workflow(state: Doc) -> CommandResult<ProfileView> {
     let cancel = CancellationToken::new();
     let request = RunRequest {
         effects: EffectPolicy::Refuse,
@@ -77,7 +78,7 @@ pub fn profile_workflow(state: State<'_, AppState>) -> CommandResult<ProfileView
 
 /// Runs the document once and keeps what happened in a new folder.
 #[tauri::command(async)]
-pub fn record_workflow(state: State<'_, AppState>, to: String) -> CommandResult<RecordingView> {
+pub fn record_workflow(state: Doc, to: String) -> CommandResult<RecordingView> {
     let request = RunRequest {
         record: Some(Default::default()),
         ..RunRequest::default()

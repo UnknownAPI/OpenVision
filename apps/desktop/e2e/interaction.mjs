@@ -261,7 +261,7 @@ await scenario(
     }
 
     console.log('panels');
-    const handle = await page.evaluate(`(() => { const r = document.querySelector('[data-slot="resizable-handle"][data-direction="horizontal"]:not([data-pane-group] [data-pane-group] *)').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    const handle = await page.evaluate(`(() => { const r = document.querySelector('[aria-label="Width of the panel"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
     await measure('1000 nodes: resize a panel', async () => {
       await stroke(handle, { x: 120, y: 0 });
       await stroke({ x: handle.x + 120, y: handle.y }, { x: -120, y: 0 });

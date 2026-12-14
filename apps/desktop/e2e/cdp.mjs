@@ -161,7 +161,9 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   }
 
   /** Waits on the page's own clock, so that its pending work has run. */
-  const pause = (ms) => evaluate(`new Promise((resolve) => setTimeout(resolve, ${ms}))`);
+  function pause(ms) {
+    return evaluate(`new Promise((resolve) => setTimeout(resolve, ${ms}))`);
+  }
 
   async function mouse(type, x, y, extra = {}) {
     await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });

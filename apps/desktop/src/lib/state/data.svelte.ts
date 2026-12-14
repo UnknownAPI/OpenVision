@@ -63,7 +63,11 @@ function all(of: Condition[]): Query {
 }
 
 export class DataModel {
-  readonly app: AppModel;
+  readonly #at: () => AppModel;
+  /** The document one works on. */
+  get app(): AppModel {
+    return this.#at();
+  }
   readonly annotate: AnnotateModel;
   readonly evaluate: EvaluateModel;
   readonly optimize: OptimizeModel;
@@ -117,8 +121,8 @@ export class DataModel {
   #waiting: { go: (begin: boolean) => void; wanted: () => boolean }[] = [];
   #running = 0;
 
-  constructor(app: AppModel) {
-    this.app = app;
+  constructor(at: () => AppModel) {
+    this.#at = at;
     this.annotate = new AnnotateModel(this);
     this.evaluate = new EvaluateModel(this);
     this.optimize = new OptimizeModel(this);

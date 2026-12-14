@@ -2,11 +2,13 @@
 // contribution to the area `left` stands beside the built-in ones.
 import type { Component } from 'svelte';
 import Blocks from '@lucide/svelte/icons/blocks';
+import FolderTree from '@lucide/svelte/icons/folder-tree';
 import Puzzle from '@lucide/svelte/icons/puzzle';
 import Workflow from '@lucide/svelte/icons/workflow';
 import { panels } from '$lib/extensibility/registry';
 import NodeLibrary from '$lib/panels/NodeLibrary.svelte';
 import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
+import ProjectExplorer from './ProjectExplorer.svelte';
 import type { AppModel } from '$lib/state/app.svelte';
 
 export interface View {
@@ -14,12 +16,15 @@ export interface View {
   name: string;
   icon: Component<{ size?: number; strokeWidth?: number }>;
   component: Component<{ model: AppModel }>;
+  /** It belongs to the window and stays as it is when another document is shown. */
+  shared?: boolean;
 }
 
 export function sideViews(): View[] {
   return [
     { id: 'workflow', name: 'Workflow', icon: Workflow, component: WorkflowPanel },
-    { id: 'nodes', name: 'Nodes', icon: Blocks, component: NodeLibrary },
+    { id: 'nodes', name: 'Nodes', icon: Blocks, component: NodeLibrary, shared: true },
+    { id: 'project', name: 'Project', icon: FolderTree, component: ProjectExplorer, shared: true },
     ...panels
       .entries()
       .filter(([, panel]) => panel.area === 'left')

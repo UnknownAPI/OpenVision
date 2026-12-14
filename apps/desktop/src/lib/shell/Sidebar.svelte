@@ -14,12 +14,12 @@
 <aside class="ov-sheet relative z-10 flex h-full min-h-0 flex-col" aria-label="Panel">
   <header class="flex shrink-0 items-center gap-1 py-2 pr-2 pl-2.5">
     <FileMenu {model} />
-    <Button variant="ghost" size="icon-sm" title="Put the panel away" aria-label="Put the panel away" onclick={() => model.shell.hideSide()}><PanelLeft /></Button>
+    <Button variant="ghost" size="icon-sm" title="Put the panel away (Ctrl+B)" aria-label="Put the panel away" onclick={() => model.shell.hideSide()}><PanelLeft /></Button>
   </header>
   <ViewRow shell={model.shell} {views} />
   <!-- All of them stay: what was searched and where a list stood is kept. -->
   {#each views as view (view.id)}
     {@const Subject = view.component}
-    <div class="min-h-0 flex-1 overflow-hidden rounded-b-xl" class:hidden={view.id !== side} data-opener="view-{view.id}"><Subject {model} /></div>
+    <div class="min-h-0 flex-1 overflow-hidden rounded-b-xl" class:hidden={view.id !== side} data-opener="view-{view.id}">{#if view.shared}<Subject {model} />{:else}{#key model}<Subject {model} />{/key}{/if}</div>
   {/each}
 </aside>

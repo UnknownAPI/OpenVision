@@ -741,6 +741,11 @@ jobs:
         run: node apps/desktop/e2e/optimization.mjs
       # Numbers of this runner, not of a desktop: see interaction.json among
       # the screenshots and docs/interaction-performance.md.
+      - name: End-to-end the window (panels, keys, theme, folder, two workflows, opened again)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/window.mjs
       - name: End-to-end interaction (graphs, images, masks, lists, while computing)
         if: runner.os == 'Windows' && !cancelled()
         env:

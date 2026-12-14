@@ -175,6 +175,28 @@ export class FakeBackend implements Backend {
   /** Lets a test change the document in response to an edit. */
   onEdit: ((doc: DocumentState, command: unknown) => void) | null = null;
 
+  /** The other open documents, each with a state of its own. */
+  others = new Map<number, FakeBackend>();
+  #nextDocument = 1;
+  documents: Backend['documents'] = {
+    list: () => Promise.resolve([0, ...this.others.keys()]),
+    add: () =>
+      this.#answer('addDocument', [], () => {
+        const other = new FakeBackend();
+        other.doc = fixtures.emptyDocument();
+        other.catalog = this.catalog;
+        // One record of calls for the window, whichever document they were for.
+        other.calls = this.calls;
+        other.failures = this.failures;
+        other.openDocument = (path) => other.#answer('openDocument', [path], () => (other.doc = { ...fixtures.document(), path }));
+        this.others.set(this.#nextDocument, other);
+        return this.#nextDocument++;
+      }),
+    of: (path) => Promise.resolve([[0, this] as const, ...this.others].find(([, backend]) => backend.doc.path === path)?.[0] ?? null),
+    close: (id) => this.#answer('closeDocument', [id], () => this.others.delete(id)),
+    at: (id) => this.others.get(id) ?? this,
+  };
+
   #answer<T>(method: string, args: unknown[], value: () => T): Promise<T> {
     this.calls.push([method, ...args]);
     if (this.failures.has(method)) {

@@ -20,7 +20,16 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import Tasks from './Tasks.svelte';
 
-  let { model }: { model: AppModel } = $props();
+  let {
+    model,
+    side = model.shell.side !== null,
+    inspector = model.shell.inspector,
+  }: {
+    model: AppModel;
+    /** What has room: a panel left out in a small window is called back from here. */
+    side?: boolean;
+    inspector?: boolean;
+  } = $props();
 
   const doc = $derived(model.doc);
   const shell = $derived(model.shell);
@@ -30,7 +39,7 @@
 </script>
 
 <div class="ov-sheet pointer-events-auto relative z-10 flex h-11 max-w-full min-w-0 items-center gap-0.5 px-2" role="toolbar" aria-label="Workflow" data-testid="toolbar">
-  {#if shell.side === null}
+  {#if !side}
     <Button variant="ghost" size="icon-sm" title="Show the panel" aria-label="Show the panel" onclick={() => shell.callSide()} data-testid="show-panel"><PanelLeft /></Button>
   {/if}
   <Button variant="ghost" size="icon-sm" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!doc?.can_undo} onclick={() => model.undo()}><Undo2 /></Button>
@@ -79,7 +88,7 @@
   {#if !shell.viewer}
     <Button variant="ghost" size="icon-sm" title="Show the picture" aria-label="Show the picture" onclick={() => (shell.viewer = true)} data-testid="show-viewer"><ImageIcon /></Button>
   {/if}
-  {#if !shell.inspector}
+  {#if !inspector}
     <RunBar {model} />
     <Button variant="ghost" size="icon-sm" title="Show the properties" aria-label="Show the properties" onclick={() => (shell.inspector = true)} data-testid="show-inspector"><PanelRight /></Button>
   {/if}

@@ -26,7 +26,7 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   const go = async (query = '') => {
     await page.send('Page.navigate', { url: `${site}/?page=window&${query}&r=${Math.random()}` });
     await page.pause(150);
-    await page.waitFor(`document.documentElement.dataset.ready === 'true' && document.querySelectorAll('.svelte-flow__node').length > 2`, 'the window', 30_000);
+    await page.waitFor(`document.documentElement.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
     await page.pause(600);
   };
   for (const theme of ['dark', 'light']) {
@@ -93,11 +93,48 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   check(!(await there('[aria-label="Save as"]')) && (await page.evaluate(`document.activeElement?.dataset.testid`)) === 'file-menu', 'Escape closes it and gives the focus back');
 
   // What the tray gives is put down beside the panel, and not on it.
-  const gap = await box('[data-slot="resizable-handle"]');
+  const gap = await box('[aria-label="Width of the panel"]');
   const library = await box(tid('node-library'));
-  await page.drag({ x: gap.x + 5, y: gap.y + 300 }, { x: gap.x + 85, y: gap.y + 300 });
-  await page.pause(300);
-  check(Math.abs((await box(tid('node-library'))).w - library.w - 80) < 6, 'the gap between two sheets changes their width');
+  check(gap.w >= 16, `the hand has ${gap.w} pixels between two sheets, 10 are seen`);
+  // At the very edge of what can be taken hold of.
+  const start = { x: gap.x + 1, y: gap.y + 300 };
+  let while80 = null;
+  const still = await node();
+  await page.drag(start, { x: start.x + 80, y: start.y }, 8, async () => (while80 = [(await box(tid('node-library'))).w, (await node()).x]));
+  check(Math.abs(while80[0] - library.w - 80) < 1.5, 'the width is under the hand while it is moved, not after');
+  check(Math.abs(while80[1] - still.x) < 1.5, 'and the graph is not moved by it');
+  const followed = await page.evaluate(`(async () => {
+    const grip = document.querySelector('[aria-label="Width of the panel"]');
+    const sheet = document.querySelector('aside[aria-label="Panel"]');
+    const from = grip.getBoundingClientRect().x + 8;
+    const send = (type, x) => grip.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 300, button: 0, pointerId: 1, bubbles: true }));
+    grip.setPointerCapture = () => {};
+    send('pointerdown', from);
+    const apart = [];
+    for (let i = 1; i <= 60; i++) {
+      const x = from + Math.sin(i / 8) * 60;
+      const want = sheet.offsetWidth;
+      send('pointermove', x);
+      await new Promise(requestAnimationFrame);
+      apart.push(Math.abs(grip.getBoundingClientRect().x + 8 - x));
+    }
+    send('pointermove', from);
+    send('pointerup', from);
+    delete grip.setPointerCapture;
+    return Math.max(...apart);
+  })()`);
+  check(followed < 1.5, `in every picture the edge is where the hand is (${followed.toFixed(2)} pixels at most)`);
+  const at80 = (await box(tid('node-library'))).w;
+  await page.key('ArrowLeft', { keyCode: 37 });
+  await page.pause(80);
+  check(Math.abs((await box(tid('node-library'))).w - at80 + 16) < 1, 'the arrow keys move it too');
+  await page.key('Enter', { keyCode: 13, text: '\r' });
+  await page.pause(80);
+  check(Math.abs((await box(tid('node-library'))).w - 264) < 1, 'Enter gives the usual width back');
+  await page.drag(start, { x: start.x - 200, y: start.y });
+  const least = (await box(tid('node-library'))).w;
+  check(Math.abs(least - 220) < 1, `and it stops at ${least} where its content would no longer fit`);
+  await page.evaluate(`window.model.shell.usualSizes()`);
   const inside = await page.evaluate(`(() => {
     const pane = document.querySelector('.svelte-flow__pane').getBoundingClientRect();
     return [...document.querySelectorAll('.ov-sheet')].filter((s) => !s.closest('.ov-ground')).every((s) => { const r = s.getBoundingClientRect(); return r.right <= pane.left + 1 || r.left >= pane.right - 1 || r.top >= pane.bottom - 1; });
@@ -122,6 +159,73 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await page.click(tid('viewer-maximise'));
   await page.pause(200);
 
+  // Opened and closed in quick succession: it turns round, and ends where it was sent last.
+  const toggled = await page.evaluate(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const shell = window.model.shell;
+    shell.inspector = false;
+    let leaving = 1;
+    for (let i = 0; i < 4; i++) { await new Promise(requestAnimationFrame); leaving = Math.min(leaving, getComputedStyle(document.querySelector('aside[aria-label="Properties"]')).opacity); }
+    const graph = document.querySelector('[data-testid="pane-0"]').offsetWidth;
+    shell.inspector = true; await wait(40); shell.inspector = false; await wait(30); shell.inspector = true; await wait(400);
+    return { leaving: Number(leaving), graph, n: document.querySelectorAll('aside[aria-label="Properties"]').length, after: getComputedStyle(document.querySelector('aside[aria-label="Properties"]')).opacity };
+  })()`);
+  check(toggled.leaving > 0 && toggled.leaving < 1 && toggled.n === 1 && toggled.after === '1', `a panel that leaves can be called back on its way (${JSON.stringify(toggled)})`);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'dark' }] });
+  await page.evaluate(`window.model.shell.inspector = false`);
+  await page.pause(40);
+  check(!(await there('aside[aria-label="Properties"]')), 'without movement, where a person wants none');
+  await page.evaluate(`window.model.shell.inspector = true`);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+
+  // Everything by name.
+  await page.key('k', { keyCode: 75, modifiers: 2 });
+  await page.pause(250);
+  check((await page.evaluate(`document.activeElement?.dataset.testid`)) === 'palette-query', 'Ctrl K: the list of everything, ready to type');
+  await picture('window-palette');
+  await page.send('Input.insertText', { text: 'threshold' });
+  await page.pause(150);
+  await picture('window-palette-found');
+  check((await page.evaluate(`document.querySelectorAll('${tid('palette-item')}').length`)) > 1, 'nodes are found by name');
+  await page.key('Escape', { keyCode: 27 });
+  await page.pause(100);
+  check(!(await there(tid('palette'))), 'Escape closes it');
+
+  // The project: its files, and a workflow opened beside the other one.
+  await page.key('3', { keyCode: 51, modifiers: 2 });
+  await page.pause(200);
+  await page.click(tid('open-folder'));
+  await page.waitFor(`document.querySelector('[data-testid="file-planar.ovflow.json"]') !== null`, 'the files of the project', 5000);
+  await page.pause(300);
+  await picture('window-project');
+  const stays = await node();
+  await page.click(tid('file-planar.ovflow.json'));
+  await page.waitFor(`document.querySelector('${tid('document-tabs')}') !== null`, 'the tabs', 5000);
+  await page.pause(400);
+  await picture('window-tabs');
+  check((await page.evaluate(`window.model.bench.documents.length`)) === 2, 'a file is opened beside the one that is there');
+  await page.evaluate(`window.model.bench.show(window.model)`);
+  await page.pause(300);
+  now = await node();
+  check(Math.abs(now.x - stays.x) < 1.5 && Math.abs(now.y - stays.y) < 1.5, 'the first one is where it was, also below the tabs');
+  await page.key('\\', { keyCode: 220, modifiers: 2 });
+  await page.pause(500);
+  await picture('window-split');
+  const halves = [await box(tid('pane-0')), await box(tid('pane-1'))];
+  check(halves[1] && halves[1].x >= halves[0].x + halves[0].w + 9, 'Ctrl \\ puts two beside each other');
+  await page.click(`${tid('pane-1')} .svelte-flow__pane`);
+  await page.pause(250);
+  check((await page.evaluate(`window.model.bench.focus`)) === 1, 'the one touched is worked on');
+  await page.evaluate(`window.model.bench.split()`);
+  // The window closed and opened again.
+  await page.evaluate(`(window.model.shell.sideWidth = 310, window.model.shell.lower = false)`);
+  await page.pause(600);
+  await go('empty=1');
+  const again = await page.evaluate(`({ w: document.querySelector('aside[aria-label="Panel"]').offsetWidth, side: window.model.shell.side, folder: window.model.bench.project.folder, open: window.model.bench.documents.map((m) => m.doc.path) })`);
+  check(again.w === 310 && again.side === 'project' && again.folder === 'C:/work/calibration', 'the next window has the same panels, sizes and project');
+  await page.evaluate(`localStorage.clear()`);
+  await go();
+
   for (const [id, studio] of [['open-data', 'dataset-studio'], ['open-studio', 'calibration-studio']]) {
     await page.click(tid(id));
     await page.waitFor(`document.querySelector('${tid(studio)}') !== null`, studio);
@@ -141,14 +245,14 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await page.click('[aria-label="Validate"]');
   await page.pause(200);
   check(!(await there('[aria-label="Validate"]')), 'an entry of the file menu is chosen, and the menu closes');
-  for (const [w, h] of [[1100, 700], [1920, 1080]]) {
+  for (const [w, h] of [[1100, 700], [960, 600], [1920, 1080]]) {
     await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await page.pause(500);
     await picture(`window-${w}`);
     const over = await page.evaluate(`[...document.querySelectorAll('.ov-sheet')].filter((s) => { const r = s.getBoundingClientRect(); return r.right > innerWidth || r.bottom > innerHeight || r.left < 0; }).length`);
     await page.evaluate(`window.model.shell.show('workflow')`);
     await page.pause(200);
-    check(await there(tid('view-nodes')), `both subjects stand in the row at ${w} × ${h}`);
+    check(await there(tid('view-nodes')), `the subjects stand in the row at ${w} × ${h}`);
     for (const font of ['', 'Verdana, DejaVu Sans, monospace']) {
       const whole = await page.evaluate(`(() => { document.body.style.fontFamily = ${JSON.stringify(font)}; const s = document.querySelector('${tid('view-workflow')} span'); return s.scrollWidth <= s.clientWidth; })()`);
       check(whole, `the name of the subject is whole at ${w} × ${h}${font ? ', in a wide font too' : ''}`);

@@ -22,20 +22,18 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
 
 ## Where things stand
 
-- **M9.25: the approved look and arrangement are in the application** (2026-12-14, checkpoint B
-  in work): round sheets on the graph, row of subjects, file menu, tools below the graph, theme
-  of the system (`src/lib/shell`, `App.svelte`, `app.css`; where new things go:
-  [ux/README.md](ux/README.md#the-window)). Checked by component tests and `pnpm check:window`
-  (a page, not the application); the scenarios in CI are adapted in `e2e/cdp.mjs` and have to
-  be read. **Next:** kept arrangement, list of commands, several documents and splits, Project
-  Explorer on the index; then the node tray (checkpoint C). [Report of the first review](m9.25-first-review.md), [270 criteria](m9.25-acceptance-review.md),
-  [audit](ux/audit.md), [three concepts](ux/concepts.md). The owner chose
-  the arrangement of concept A and asked for a rounder look with fewer lines, less like
-  VS Code; the second version was found much better, and only the row of
-  subjects in the panel was made again, and approved
-  ([what changed](ux/concepts.md#after-the-answer)).
-  CI on `46a2892`: every job that got a machine passed (two macOS jobs got none); its
-  numbers are in [interaction-performance.md](interaction-performance.md#numbers).
+- **M9.25: the approved window is being completed** (2026-12-14, checkpoint B). In the
+  application: round sheets on the graph, panels in pixels with wide handles, Ctrl K, tabs, two
+  workflows beside each other, a Project Explorer on the index, and a window that is found again
+  as it was ([ADR 0081](adr/0081-several-documents-in-one-window.md), [ux/README.md](ux/README.md#the-window)).
+  Checked by component tests and `pnpm check:window` (a page, not the application);
+  `e2e/window.mjs` drives the real one in CI. On `634d9d5` every Windows scenario failed before its
+  first step: the helper `e2e/cdp.mjs` used a function before it was defined; corrected since,
+  so **what the scenarios say of the new window is still to be read.**
+  **Next:** the node library and the drag of a node into the graph, with a recording (checkpoint C);
+  then the insides: viewer, annotation, properties, datasets, calibration, training, validation,
+  debugging, optimization. [Report of the first review](m9.25-first-review.md),
+  [270 criteria](m9.25-acceptance-review.md), [audit](ux/audit.md), [concepts](ux/concepts.md).
 - Specification of M5: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);
   status per criterion in the roadmap's Milestone 5 table.
 - **M5.0 (closing M4).** A read-only test interface

@@ -28,7 +28,7 @@
   import { DRAW_ALL_UP_TO, selectNodes, showEdges, showNodes } from './flow';
   import { groupFrames } from './groups';
 
-  let { model }: { model: AppModel } = $props();
+  let { model, pane = 0 }: { model: AppModel; pane?: number } = $props();
 
   const nodeTypes = { ov: NodeHost };
   const flow = useSvelteFlow();
@@ -98,23 +98,33 @@
   $effect(() => {
     void model.documentEpoch;
     void model.scope;
+    const seen = untrack(() => model.seen);
     const stored = untrack(() => model.current?.viewport);
-    if (stored) viewport = { ...stored };
+    if (seen && seen.epoch === model.documentEpoch && seen.scope === model.scope && seen.pane === pane) {
+      // Shown again in the same place: what was seen stands where it stood in
+      // the window, whatever lies around it now.
+      const now = canvas.getBoundingClientRect();
+      viewport = { ...seen.viewport, x: seen.viewport.x + seen.left - now.left, y: seen.viewport.y + seen.top - now.top };
+    } else if (stored) viewport = { ...stored };
   });
 
-  // A panel beside the graph that opens, closes or grows moves the place the
-  // graph is drawn from. What is seen stays where it is in the window.
+  // A panel beside the graph (or the tabs above it) that opens, closes or grows
+  // moves the place the graph is drawn from. What is seen stays where it is in the window.
   $effect(() => {
     if (typeof ResizeObserver === 'undefined') return;
-    let left: number | null = null;
+    let was: DOMRect | null = null;
     const watch = new ResizeObserver(() => {
-      const now = canvas.getBoundingClientRect().left;
-      const by = left === null ? 0 : now - left;
-      left = now;
-      if (Math.abs(by) > 0.5) viewport = { ...viewport, x: viewport.x - by };
+      const now = canvas.getBoundingClientRect();
+      const [x, y] = was === null ? [0, 0] : [now.left - was.left, now.top - was.top];
+      was = now;
+      if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) viewport = { ...viewport, x: viewport.x - x, y: viewport.y - y };
     });
     watch.observe(canvas);
-    return () => watch.disconnect();
+    return () => {
+      watch.disconnect();
+      const at = was ?? canvas.getBoundingClientRect();
+      untrack(() => (model.seen = { epoch: model.documentEpoch, scope: model.scope, pane, viewport: { ...viewport }, left: at.left, top: at.top }));
+    };
   });
 
   // Selection made elsewhere (problems list, timings table).

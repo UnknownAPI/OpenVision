@@ -9,11 +9,13 @@ import type { Patch } from '$lib/bindings/data/Patch';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
 import { ResourceModel } from './resource-manager.svelte';
-import { DataModel } from './data.svelte';
-import { StudioModel } from './studio.svelte';
+import type { DataModel } from './data.svelte';
+import type { StudioModel } from './studio.svelte';
 import { DebugModel } from './debug.svelte';
-import { TasksModel } from './tasks.svelte';
-import { ShellModel } from '$lib/shell/shell.svelte';
+import type { TasksModel } from './tasks.svelte';
+import type { ShellModel, Theme } from '$lib/shell/shell.svelte';
+import { between, list, Memory, orNull, shape, Shelf, small, soon, text, type Small } from '$lib/shell/kept';
+import { Workbench } from '$lib/shell/workbench.svelte';
 import { TryModel } from './trying.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
@@ -55,20 +57,6 @@ import { freshGroupId } from '$lib/graph/groups';
 import { share } from '$lib/share';
 import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
 
-export type Theme = 'dark' | 'light';
-
-const APPEARANCE = 'openvision.appearance';
-const SYSTEM_DARK = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
-function keptAppearance(): Theme | 'system' {
-  try {
-    const kept = localStorage.getItem(APPEARANCE);
-    return kept === 'dark' || kept === 'light' ? kept : 'system';
-  } catch {
-    return 'system';
-  }
-}
-/** `problems`, `results`, `timings`, or the id of a contributed panel. */
-/** How long automatic recomputation waits for the end of a burst of changes. */
 /** How often a run in progress is asked for its progress (and a debug run where it waits). */
 export const RUN_POLL_MS = 150;
 
@@ -116,8 +104,51 @@ export function editLabel(target: EditTarget): string {
   return target.kind === 'input' ? `${target.node}.${target.port}` : `variable ${target.id}`;
 }
 
+export interface ImageView {
+  width: number;
+  height: number;
+  cx: number;
+  cy: number;
+  scale: number;
+}
+
+/** Where one was in a document. */
+interface Place {
+  scopePath: SubgraphId[];
+  selection: NodeId[];
+  bottomTab: BottomTab;
+  imageSelection: ImageSelection | null;
+  imageView: ImageView | null;
+  viewport: { x: number; y: number; zoom: number } | null;
+  memory: Record<string, Small>;
+}
+const anywhere = between(-1e9, 1e9);
+const PLACES = new Shelf<Place>(
+  'openvision.places',
+  1,
+  {
+    scopePath: list(text(200), 50),
+    selection: list(text(200), 500),
+    bottomTab: text(80),
+    imageSelection: orNull(shape<ImageSelection>({ node: text(), port: text() })),
+    imageView: orNull(shape<ImageView>({ width: between(1, 1e6), height: between(1, 1e6), cx: anywhere, cy: anywhere, scale: between(1e-4, 1e4) })),
+    viewport: orNull(shape({ x: anywhere, y: anywhere, zoom: between(0.05, 10) })),
+    memory: small,
+  },
+  { scopePath: [], selection: [], bottomTab: 'problems', imageSelection: null, imageView: null, viewport: null, memory: {} },
+);
+
 export class AppModel {
-  catalog = $state.raw<Catalog | null>(null);
+  /** The window this document is open in, with what belongs to no document. */
+  readonly bench: Workbench;
+  /** The number the backend knows it by. */
+  id: number | null = null;
+  get catalog(): Catalog | null {
+    return this.bench.catalog;
+  }
+  set catalog(catalog: Catalog | null) {
+    this.bench.catalog = catalog;
+  }
   #doc = $state.raw<DocumentState | null>(null);
   /**
    * The document as the backend last answered. Parts of it that are what
@@ -144,7 +175,12 @@ export class AppModel {
    * Nodes copied with `copySelection`. Kept by this window, not the system
    * clipboard, and across documents: a fragment pastes into any graph.
    */
-  clipboard = $state.raw<Fragment | null>(null);
+  get clipboard(): Fragment | null {
+    return this.bench.clipboard;
+  }
+  set clipboard(fragment: Fragment | null) {
+    this.bench.clipboard = fragment;
+  }
   /** How often the clipboard was pasted: each paste lands further away. */
   #pastes = 0;
   /** A pinned image shown instead of a run image, by its handle. */
@@ -213,11 +249,9 @@ export class AppModel {
     this.#bottomTab = tab;
     if (tab !== 'results') this.shell.lower = true;
   }
-  /** Light, dark, or as the system has it: what is kept for the next window. */
-  appearance = $state<Theme | 'system'>(keptAppearance());
-  #systemDark = $state(SYSTEM_DARK?.matches ?? true);
-  /** The theme that is shown. */
-  readonly theme: Theme = $derived(this.appearance === 'system' ? (this.#systemDark ? 'dark' : 'light') : this.appearance);
+  get theme(): Theme {
+    return this.bench.theme;
+  }
   /** Increases whenever a different document becomes current. */
   documentEpoch = $state(0);
   /** Increases when something outside the canvas changes the selection. */
@@ -229,31 +263,50 @@ export class AppModel {
    */
   scopePath = $state.raw<SubgraphId[]>([]);
 
-  readonly #backend: Backend;
+  #backend: Backend;
   /** What of the window is shown. */
-  readonly shell: ShellModel = new ShellModel();
+  get shell(): ShellModel {
+    return this.bench.shell;
+  }
+  /** What parts of the window remember for this document: searches, folds, how far a list was scrolled. */
+  readonly memory = new Memory({}, () => this.#remember());
+  /** Where the person looks in the picture, when it is not all of it: its size, the point in the middle, the zoom. */
+  imageView = $state.raw<ImageView | null>(null);
+  /** What the canvas showed when it went away, and where in the window. */
+  seen: { epoch: number; scope: SubgraphId | null; pane: number; viewport: { x: number; y: number; zoom: number }; left: number; top: number } | null = null;
+  readonly #end: () => void;
   /** The dataset open beside the document, and batches over it. */
   readonly datasets: DatasetModel = new DatasetModel(this);
   /** Resource files: created from source files, checked, referenced and replaced (ADR 0057). */
   readonly resources: ResourceModel = new ResourceModel(this);
-  readonly studio: StudioModel = new StudioModel(this);
+  get studio(): StudioModel {
+    return this.bench.studio;
+  }
   /** The Dataset Studio: datasets, annotations and evaluation. */
-  readonly data: DataModel = new DataModel(this);
+  get data(): DataModel {
+    return this.bench.data;
+  }
   /** Breakpoints and the debug run in progress. */
   readonly debug: DebugModel = new DebugModel(this);
   /** Runs use what did not change since an earlier run again (docs/performance.md); automatic ones always do. */
   reuse = $state(false);
   /** Work in the background, of every program. */
-  readonly tasks: TasksModel = new TasksModel(this);
+  get tasks(): TasksModel {
+    return this.bench.tasks;
+  }
   /** Values tried without changing the workflow. */
   readonly trying: TryModel = new TryModel(this);
   /** What results are shown of: the last run, or it with a preview in it. */
   readonly shownResults = $derived<RunView | null>(this.trying.over(this.run));
 
-  constructor(backend: Backend) {
+  constructor(backend: Backend, bench?: Workbench) {
     this.#backend = backend;
-    SYSTEM_DARK?.addEventListener?.('change', (event) => (this.#systemDark = event.matches));
-    $effect.root(() => {
+    this.bench = bench ?? new Workbench(backend, this);
+    this.#end = $effect.root(() => {
+      $effect(() => {
+        void JSON.stringify(this.#standing());
+        untrack(() => this.#remember());
+      });
       $effect(() => {
         const doc = this.doc;
         // Read so that the effect follows both counters and the switch.
@@ -283,6 +336,55 @@ export class AppModel {
 
   get backend(): Backend {
     return this.#backend;
+  }
+
+  /** This is the document the backend knows by `id`. */
+  attach(id: number): void {
+    this.id = id;
+    this.#backend = this.bench.backend.documents.at(id);
+  }
+
+  /** The document is closed: nothing follows it any more. */
+  dispose(): void {
+    this.#end();
+    if (this.#autoTimer !== null) clearTimeout(this.#autoTimer);
+    this.autoRun = false;
+  }
+
+  /** Nothing was done here: opening a file may take its place. */
+  get blank(): boolean {
+    const { doc } = this;
+    if (!doc || doc.path !== null || doc.dirty || doc.can_undo || doc.can_redo) return false;
+    return Object.keys(doc.workflow.nodes).length === 0 && Object.keys(doc.workflow.subgraphs ?? {}).length === 0;
+  }
+
+  // Where one was, kept by the file of the document (`shell/kept.ts`).
+
+  #standing(): Omit<Place, 'memory'> {
+    const { scopePath, selection, bottomTab, imageSelection, imageView } = this;
+    const viewport = this.current?.viewport ?? null;
+    return { scopePath, selection, bottomTab, imageSelection, imageView, viewport };
+  }
+  #remember(): void {
+    const path = this.doc?.path ?? null;
+    if (path !== null) soon(`place ${path}`, () => PLACES.put(path, { ...this.#standing(), memory: this.memory.all() }));
+  }
+  /** Goes back to where one was. What is no longer there is passed over. */
+  async #recall(): Promise<void> {
+    const doc = this.doc;
+    const was = doc?.path ? PLACES.get(doc.path) : null;
+    this.memory.replace(was?.memory ?? {});
+    this.imageView = was?.imageView ?? null;
+    if (!doc || !was) return;
+    const known = was.scopePath.findIndex((id) => doc.workflow.subgraphs?.[id] === undefined);
+    this.scopePath = known < 0 ? was.scopePath : was.scopePath.slice(0, known);
+    this.#bottomTab = was.bottomTab;
+    this.imageSelection = was.imageSelection;
+    this.selection = was.selection.filter((id) => this.current?.nodes[id] !== undefined);
+    if (was.viewport && known < 0) {
+      const update: LayoutUpdate = { op: 'set_viewport', viewport: was.viewport };
+      this.doc = await this.#backend.updateLayout(this.scope === null ? update : { op: 'within', subgraph: this.scope, update });
+    }
   }
 
   /** Node definitions by type id, as registered in the backend. */
@@ -366,10 +468,11 @@ export class AppModel {
 
   async init(): Promise<void> {
     await this.#guard(async () => {
-      this.catalog = await this.#backend.getCatalog();
+      this.catalog ??= await this.#backend.getCatalog();
       this.doc = await this.#backend.getDocument();
       this.run = await this.#backend.getLastRun();
       clearEmphasis();
+      await this.#recall();
       this.documentEpoch += 1;
     });
     await this.datasets.load().catch(() => undefined);
@@ -395,7 +498,12 @@ export class AppModel {
     }
   }
 
-  #replaceDocument(doc: DocumentState): void {
+  /** Shows the document the backend has under this number. */
+  refresh(): Promise<boolean> {
+    return this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.getDocument())));
+  }
+
+  async #replaceDocument(doc: DocumentState): Promise<void> {
     this.trying.discard();
     this.doc = doc;
     this.scopePath = [];
@@ -410,6 +518,7 @@ export class AppModel {
     this.editTarget = null;
     this.diskConflict = false;
     this.notice = null;
+    await this.#recall().catch(() => undefined);
     this.documentEpoch += 1;
   }
 
@@ -452,12 +561,15 @@ export class AppModel {
     await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.newDocument())));
   }
 
-  /** Opens `path`, or asks the user for a file when none is given. */
-  async open(path?: string): Promise<void> {
-    if (!(await this.#confirmDiscard())) return;
+  /**
+   * Opens `path` in the place of this document, or asks for a file when none is
+   * given. A person opens files with `bench.open`, which gives each its own.
+   */
+  async open(path?: string): Promise<boolean> {
+    if (!(await this.#confirmDiscard())) return false;
     const target = path ?? (await this.#backend.pickOpenPath());
-    if (!target) return;
-    await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target))));
+    if (!target) return false;
+    return this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target))));
   }
 
   /**
@@ -465,11 +577,15 @@ export class AppModel {
    * looks at it and decides. Refused when the file is no longer the one the
    * patch was written for.
    */
+  applyPatch(patch: Patch): Promise<boolean> {
+    return this.#inOrder(() => this.#guard(async () => this.#accept(await this.#backend.applyPatch(patch))));
+  }
+
   async openWith(path: string, patch: Patch): Promise<boolean> {
     if (!(await this.#confirmDiscard())) return false;
     return this.#inOrder(() =>
       this.#guard(async () => {
-        this.#replaceDocument(await this.#backend.openDocument(path));
+        await this.#replaceDocument(await this.#backend.openDocument(path));
         this.#accept(await this.#backend.applyPatch(patch));
       }),
     );
@@ -482,12 +598,20 @@ export class AppModel {
    */
   async newFromTemplate(): Promise<void> {
     if (!(await this.#confirmDiscard())) return;
+    const files = await this.templateFiles();
+    if (files) await this.startFrom(files.template, files.target);
+  }
+
+  async templateFiles(): Promise<{ template: string; target: string } | null> {
     const template = await this.#backend.pickOpenPath();
-    if (!template) return;
+    if (!template) return null;
     const name = (template.split(/[\\/]/).pop() ?? 'workflow.ovflow.json').replace(/\.ovflow\.json$/, '');
     const target = await this.#backend.pickSavePath(`${name}-copy.ovflow.json`);
-    if (!target) return;
-    await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.newFromTemplate(template, target))));
+    return target ? { template, target } : null;
+  }
+
+  startFrom(template: string, target: string): Promise<boolean> {
+    return this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.newFromTemplate(template, target))));
   }
 
   async save(): Promise<void> {
@@ -1193,14 +1317,5 @@ export class AppModel {
 
   dismissError(): void {
     this.error = null;
-  }
-
-  setTheme(appearance: Theme | 'system'): void {
-    this.appearance = appearance;
-    try {
-      localStorage.setItem(APPEARANCE, appearance);
-    } catch {
-      // Kept for this window only.
-    }
   }
 }

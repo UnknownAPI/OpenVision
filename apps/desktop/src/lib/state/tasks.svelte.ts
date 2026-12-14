@@ -12,15 +12,19 @@ const OVER: ReadonlySet<TaskStatus> = new Set<TaskStatus>(['cancelled', 'complet
 export const isOver = (task: TaskRecord): boolean => OVER.has(task.status);
 
 export class TasksModel {
-  readonly #app: AppModel;
+  readonly #at: () => AppModel;
+  /** The document one works on. */
+  get #app(): AppModel {
+    return this.#at();
+  }
   tasks = $state.raw<TaskRecord[]>([]);
   readonly active = $derived(this.tasks.filter((t) => !isOver(t)));
 
   #timer: ReturnType<typeof setTimeout> | null = null;
   #following = false;
 
-  constructor(app: AppModel) {
-    this.#app = app;
+  constructor(at: () => AppModel) {
+    this.#at = at;
   }
 
   get folder(): string | null {

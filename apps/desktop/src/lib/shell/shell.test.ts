@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeBackend } from '../../test/fake-backend';
 import { AppModel } from '$lib/state/app.svelte';
+import { flushSync } from 'svelte';
+import { settle } from './kept';
 import { ShellModel } from './shell.svelte';
 import { rowOf } from './views';
 
@@ -28,10 +30,20 @@ describe('the subjects of the panel', () => {
   });
 
   it('keep what stands in the row for the next window, and bear with a broken store', () => {
-    new ShellModel().keep('nodes');
-    expect(new ShellModel().kept).toEqual(['workflow']);
-    localStorage.setItem('openvision.views', '{"not": "a list"');
-    expect(new ShellModel().kept).toEqual(['workflow', 'nodes']);
+    const shell = new ShellModel();
+    shell.keep('nodes');
+    shell.sideWidth = 301;
+    flushSync();
+    settle();
+    const next = new ShellModel();
+    expect([next.kept, next.sideWidth]).toEqual([['workflow', 'project'], 301]);
+    // One part that is not what it should be is as if it had not been kept.
+    const kept = JSON.parse(localStorage.getItem('openvision.window')!);
+    localStorage.setItem('openvision.window', JSON.stringify({ ...kept, value: { ...kept.value, sideWidth: 'wide', lastSide: 7 } }));
+    const part = new ShellModel();
+    expect([part.kept, part.sideWidth, part.lastSide]).toEqual([['workflow', 'project'], 264, 'workflow']);
+    localStorage.setItem('openvision.window', '{"not": "whole"');
+    expect(new ShellModel().kept).toEqual(['workflow', 'nodes', 'project']);
   });
 });
 

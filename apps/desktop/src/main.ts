@@ -15,4 +15,4 @@ const model = new AppModel(tauriBackend);
 const target = document.getElementById('app');
 if (!target) throw new Error('missing #app element');
 mount(App, { target, props: { model } });
-void model.init();
+void model.bench.start();

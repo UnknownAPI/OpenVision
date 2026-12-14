@@ -69,7 +69,22 @@ import type { Preview, Region, RegionRequest } from './preview';
 export type WorkbenchOp = WorkbenchRequest['op'] & keyof WorkbenchAnswers;
 export type WorkbenchAsk<O extends WorkbenchOp = WorkbenchOp> = { op: O } & Loose<Omit<Extract<WorkbenchRequest, { op: O }>, 'op'>>;
 
+/** The documents open in the window, by a number never given twice. */
+export interface DocumentsApi {
+  /** Oldest first; there is one from the start. */
+  list(): Promise<number[]>;
+  /** One more, empty. */
+  add(): Promise<number>;
+  /** The open document that shows this file, however the path is written. */
+  of(path: string): Promise<number | null>;
+  /** Without a question: the window has asked. */
+  close(id: number): Promise<boolean>;
+  /** Everything below as this document has it. */
+  at(id: number): Backend;
+}
+
 export interface Backend {
+  documents: DocumentsApi;
   /** The Calibration Studio (`backend/studio.ts`). */
   studio: StudioApi;
   /** Datasets, annotations and evaluation (`backend/data.ts`). */

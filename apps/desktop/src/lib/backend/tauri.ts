@@ -2,7 +2,7 @@
 // `ovimage` URI scheme for binary image previews.
 
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import { ask as askPerson, open, save } from '@tauri-apps/plugin-dialog';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { Measurement } from '$lib/bindings/Measurement';
@@ -57,7 +57,7 @@ async function scripted<T>(): Promise<T | null | undefined> {
 
 const IMAGE_FILTER = [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'tif', 'tiff', 'pgm', 'ppm', 'pnm', 'webp'] }];
 
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+async function ask<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(command, args);
   } catch (error) {
@@ -89,41 +89,41 @@ async function pixels(path: string, query: string): Promise<ArrayBuffer> {
 const regionQuery = (r: RegionRequest) => `x=${r.x}&y=${r.y}&w=${r.width}&h=${r.height}&level=${r.level}`;
 
 const studio: StudioApi = {
-  methods: () => call<Method[]>('studio_methods'),
-  state: () => call<StudioView | null>('studio_state'),
-  open: (path) => call<StudioView>('studio_open', { path }),
-  close: () => call<void>('studio_close'),
-  edit: (commands, expected) => call<StudioView>('studio_edit', { commands, expected }),
-  undo: () => call<StudioView>('studio_undo'),
-  redo: () => call<StudioView>('studio_redo'),
-  run: (task) => call<TaskDone>('studio_run', { task }),
-  progress: () => call<[number, number] | null>('studio_progress'),
-  cancel: () => call<void>('studio_cancel'),
-  show: (view, what) => call<ShownView>('studio_show', { view, what }),
-  plots: () => call<Plot[]>('studio_plots'),
-  measure: (request) => call<PlaneMeasurement>('studio_measure', { request }),
-  transform: (points) => call<TransformedPoint[]>('studio_transform', { points }),
-  save: (path, overwrite) => call<StudioView>('studio_save', { path, overwrite }),
-  saveTarget: (path, overwrite) => call<void>('studio_save_target', { path, overwrite }),
-  saveCalibration: (path, about, overwrite) => call<[SavedCalibration, StudioView]>('studio_save_calibration', { path, about, overwrite }),
-  compare: (first, second) => call<CalibrationComparison>('calibration_compare', { first, second }),
-  mark: (path, status, note) => call<SavedCalibration>('calibration_mark', { path, status, note }),
-  check: (path, image) => call<string[]>('calibration_check', { path, image }),
+  methods: () => ask<Method[]>('studio_methods'),
+  state: () => ask<StudioView | null>('studio_state'),
+  open: (path) => ask<StudioView>('studio_open', { path }),
+  close: () => ask<void>('studio_close'),
+  edit: (commands, expected) => ask<StudioView>('studio_edit', { commands, expected }),
+  undo: () => ask<StudioView>('studio_undo'),
+  redo: () => ask<StudioView>('studio_redo'),
+  run: (task) => ask<TaskDone>('studio_run', { task }),
+  progress: () => ask<[number, number] | null>('studio_progress'),
+  cancel: () => ask<void>('studio_cancel'),
+  show: (view, what) => ask<ShownView>('studio_show', { view, what }),
+  plots: () => ask<Plot[]>('studio_plots'),
+  measure: (request) => ask<PlaneMeasurement>('studio_measure', { request }),
+  transform: (points) => ask<TransformedPoint[]>('studio_transform', { points }),
+  save: (path, overwrite) => ask<StudioView>('studio_save', { path, overwrite }),
+  saveTarget: (path, overwrite) => ask<void>('studio_save_target', { path, overwrite }),
+  saveCalibration: (path, about, overwrite) => ask<[SavedCalibration, StudioView]>('studio_save_calibration', { path, about, overwrite }),
+  compare: (first, second) => ask<CalibrationComparison>('calibration_compare', { first, second }),
+  mark: (path, status, note) => ask<SavedCalibration>('calibration_mark', { path, status, note }),
+  check: (path, image) => ask<string[]>('calibration_check', { path, image }),
   fetchPreview: async (handle, max) => decodePreview(await pixels(`studio/${handle}`, `max=${max}`)),
   fetchRegion: async (handle, region) => decodeRegion(await pixels(`studio/${handle}`, regionQuery(region))),
 };
 
 const data: DataApi = {
-  author: () => call<string>('data_author'),
-  ask: (path, version, request, by, task = null) => call('data_ask', { path, version, request, by, task }),
-  train: (path, request, by, task = null) => call('train_ask', { path, request, by, task }),
-  optimize: (path, request, by, task = null) => call('optimize_ask', { path, request, by, task }),
-  progress: (task) => call<[number, number] | null>('data_progress', { task }),
-  cancel: (task) => call<void>('data_cancel', { task }),
-  find: (folder) => call('data_find', { folder }),
-  close: (path) => call<void>('data_close', { path }),
-  thumbnail: (path, version, sample, side) => call<ArrayBuffer>('data_thumbnail', { path, version, sample, side }),
-  show: (path, version, of, hidden, pane) => call<ShownSample>('data_show', { path, version, of, hidden, pane }),
+  author: () => ask<string>('data_author'),
+  ask: (path, version, request, by, task = null) => ask('data_ask', { path, version, request, by, task }),
+  train: (path, request, by, task = null) => ask('train_ask', { path, request, by, task }),
+  optimize: (path, request, by, task = null) => ask('optimize_ask', { path, request, by, task }),
+  progress: (task) => ask<[number, number] | null>('data_progress', { task }),
+  cancel: (task) => ask<void>('data_cancel', { task }),
+  find: (folder) => ask('data_find', { folder }),
+  close: (path) => ask<void>('data_close', { path }),
+  thumbnail: (path, version, sample, side) => ask<ArrayBuffer>('data_thumbnail', { path, version, sample, side }),
+  show: (path, version, of, hidden, pane) => ask<ShownSample>('data_show', { path, version, of, hidden, pane }),
   fetchPreview: async (handle, max) => decodePreview(await pixels(`data/${handle}`, `max=${max}`)),
   fetchRegion: async (handle, region) => decodeRegion(await pixels(`data/${handle}`, regionQuery(region))),
   async pickFile(name, extensions) {
@@ -139,143 +139,156 @@ const data: DataApi = {
   },
 };
 
-export const tauriBackend: Backend = {
-  studio,
-  data,
-  getCatalog: () => call<Catalog>('get_catalog'),
-  getDocument: () => call<DocumentState>('get_document'),
-  newDocument: () => call<DocumentState>('new_document'),
-  openDocument: (path) => call<DocumentState>('open_document', { path }),
-  newFromTemplate: (template, target) => call<DocumentState>('new_from_template', { template, target }),
-  saveDocument: (path, overwrite = false) => call<DocumentState>('save_document', { path, overwrite }),
-  diskStatus: () => call<DiskStatus>('disk_status'),
-  reloadDocument: () => call<DocumentState>('reload_document'),
-  applyEdit: (command, expectedRevision) => call<DocumentState>('apply_edit', { command, expectedRevision }),
-  applyEdits: (commands, expectedRevision) => call<DocumentState>('apply_edits', { commands, expectedRevision }),
-  connectionCandidates: (subgraph, node, port, direction) =>
-    call<PortRef[]>('connection_candidates', { subgraph, node, port, direction }),
-  checkExpression: (subgraph, target, text) => call<ExpressionCheck>('check_expression', { subgraph, target, text }),
-  literalOverlays: (type, literal, placement = null) => call<Overlay[]>('literal_overlays', { ty: type, literal, placement }),
-  placeOverlays: (overlays, placement) => call<Overlay[]>('place_overlays', { overlays, placement }),
-  moveHandle: (type, literal, handle, x, y, placement = null) =>
-    call<Literal>('move_handle', { ty: type, literal, handle, x, y, placement }),
-  createGeometry: (type, frame, points, placement = null) =>
-    call<Literal>('create_geometry', { ty: type, frame, points, placement }),
-  placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
-  imageHistogram: (image, region) => call<Histogram>('image_histogram', { image, region }),
-  imageProfile: (image, from, to) => call<Profile>('image_profile', { image, from, to }),
-  relateImages: (a, b, through) => call<ImageRelation>('relate_images', { a, b, through: through ?? null }),
-  imageCalibration: (image) => call<CalibrationQuery>('image_calibration', { image }),
-  sampleValues: (image, x, y) => call<number[] | null>('sample_values', { image, x, y }),
-  measureImage: (image, shape, unit, through = null) => call<Measurement>('measure_image', { image, shape, unit, through }),
-  pinImage: (image, label) => call<PinnedImage>('pin_image', { image, label }),
-  unpinImage: (image) => call<void>('unpin_image', { image }),
-  pinnedImages: () => call<PinnedImage[]>('pinned_images'),
-  copyNodes: (subgraph, nodes) => call<Fragment>('copy_nodes', { subgraph, nodes }),
-  pasteCommands: (subgraph, fragment, offset) => call<EditCommand[]>('paste_commands', { subgraph, fragment, offset }),
-  undo: () => call<DocumentState>('undo'),
-  redo: () => call<DocumentState>('redo'),
-  updateLayout: (update) => call<DocumentState>('update_layout', { update }),
-  runWorkflow: (reuse = false) => call<RunView>('run_workflow', { reuse }),
-  cancelRun: () => call<void>('cancel_run'),
-  runProgress: () => call<RunProgressView | null>('run_progress'),
-  debugWorkflow: (settings, runTo = null) => call<RunView>('debug_workflow', { settings, runTo }),
-  setDebugSettings: (settings) => call<void>('debug_settings', { settings }),
-  debugEvaluate: (text) => call<WatchView | null>('debug_evaluate', { text }),
-  preview: (request) => call<PreviewView>('preview', { request }),
-  cancelPreview: () => call<void>('cancel_preview'),
-  applyPatch: (patch) => call<DocumentState>('apply_patch', { patch }),
-  profileWorkflow: () => call('profile_workflow'),
-  recordWorkflow: (to) => call('record_workflow', { to }),
-  workbench: (request) => call('workbench_ask', { request }),
-  debugState: () => call<PauseView | null>('debug_state'),
-  debugCommand: (command) => call<boolean>('debug_command', { command }),
-  debugRunTo: (target) => call<boolean>('debug_run_to', { target }),
-  getLastRun: () => call<RunView | null>('get_last_run'),
-  testInterface: () => call<boolean>('test_interface'),
-  newDataset: (path, name) => call<DatasetView>('new_dataset', { path, name }),
-  openDataset: (path) => call<DatasetView>('open_dataset', { path }),
-  closeDataset: () => call<void>('close_dataset'),
-  getDataset: () => call<DatasetView | null>('get_dataset'),
-  editDataset: (edit) => call<DatasetView>('edit_dataset', { edit }),
-  runBatch: (request) => call<BatchReport>('run_batch', { request }),
-  batchProgress: () => call<BatchProgress | null>('batch_progress'),
-  cancelBatch: () => call<void>('cancel_batch'),
+/** The backend as the document `document` has it; without one, as the window has it. */
+function backendOf(document: number | null): Backend {
+  const call = <T>(command: string, args?: Record<string, unknown>) => ask<T>(command, document === null ? args : { ...args, document });
+  return {
+    studio,
+    data,
+    documents: {
+      list: () => call<number[]>('open_documents'),
+      add: () => call<number>('add_document'),
+      of: (path) => call<number | null>('document_of', { path }),
+      close: (id) => call<boolean>('close_document', { id }),
+      at: backendOf,
+    },
+    getCatalog: () => call<Catalog>('get_catalog'),
+    getDocument: () => call<DocumentState>('get_document'),
+    newDocument: () => call<DocumentState>('new_document'),
+    openDocument: (path) => call<DocumentState>('open_document', { path }),
+    newFromTemplate: (template, target) => call<DocumentState>('new_from_template', { template, target }),
+    saveDocument: (path, overwrite = false) => call<DocumentState>('save_document', { path, overwrite }),
+    diskStatus: () => call<DiskStatus>('disk_status'),
+    reloadDocument: () => call<DocumentState>('reload_document'),
+    applyEdit: (command, expectedRevision) => call<DocumentState>('apply_edit', { command, expectedRevision }),
+    applyEdits: (commands, expectedRevision) => call<DocumentState>('apply_edits', { commands, expectedRevision }),
+    connectionCandidates: (subgraph, node, port, direction) =>
+      call<PortRef[]>('connection_candidates', { subgraph, node, port, direction }),
+    checkExpression: (subgraph, target, text) => call<ExpressionCheck>('check_expression', { subgraph, target, text }),
+    literalOverlays: (type, literal, placement = null) => call<Overlay[]>('literal_overlays', { ty: type, literal, placement }),
+    placeOverlays: (overlays, placement) => call<Overlay[]>('place_overlays', { overlays, placement }),
+    moveHandle: (type, literal, handle, x, y, placement = null) =>
+      call<Literal>('move_handle', { ty: type, literal, handle, x, y, placement }),
+    createGeometry: (type, frame, points, placement = null) =>
+      call<Literal>('create_geometry', { ty: type, frame, points, placement }),
+    placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),
+    imageHistogram: (image, region) => call<Histogram>('image_histogram', { image, region }),
+    imageProfile: (image, from, to) => call<Profile>('image_profile', { image, from, to }),
+    relateImages: (a, b, through) => call<ImageRelation>('relate_images', { a, b, through: through ?? null }),
+    imageCalibration: (image) => call<CalibrationQuery>('image_calibration', { image }),
+    sampleValues: (image, x, y) => call<number[] | null>('sample_values', { image, x, y }),
+    measureImage: (image, shape, unit, through = null) => call<Measurement>('measure_image', { image, shape, unit, through }),
+    pinImage: (image, label) => call<PinnedImage>('pin_image', { image, label }),
+    unpinImage: (image) => call<void>('unpin_image', { image }),
+    pinnedImages: () => call<PinnedImage[]>('pinned_images'),
+    copyNodes: (subgraph, nodes) => call<Fragment>('copy_nodes', { subgraph, nodes }),
+    pasteCommands: (subgraph, fragment, offset) => call<EditCommand[]>('paste_commands', { subgraph, fragment, offset }),
+    undo: () => call<DocumentState>('undo'),
+    redo: () => call<DocumentState>('redo'),
+    updateLayout: (update) => call<DocumentState>('update_layout', { update }),
+    runWorkflow: (reuse = false) => call<RunView>('run_workflow', { reuse }),
+    cancelRun: () => call<void>('cancel_run'),
+    runProgress: () => call<RunProgressView | null>('run_progress'),
+    debugWorkflow: (settings, runTo = null) => call<RunView>('debug_workflow', { settings, runTo }),
+    setDebugSettings: (settings) => call<void>('debug_settings', { settings }),
+    debugEvaluate: (text) => call<WatchView | null>('debug_evaluate', { text }),
+    preview: (request) => call<PreviewView>('preview', { request }),
+    cancelPreview: () => call<void>('cancel_preview'),
+    applyPatch: (patch) => call<DocumentState>('apply_patch', { patch }),
+    profileWorkflow: () => call('profile_workflow'),
+    recordWorkflow: (to) => call('record_workflow', { to }),
+    workbench: (request) => call('workbench_ask', { request }),
+    debugState: () => call<PauseView | null>('debug_state'),
+    debugCommand: (command) => call<boolean>('debug_command', { command }),
+    debugRunTo: (target) => call<boolean>('debug_run_to', { target }),
+    getLastRun: () => call<RunView | null>('get_last_run'),
+    testInterface: () => call<boolean>('test_interface'),
+    newDataset: (path, name) => call<DatasetView>('new_dataset', { path, name }),
+    openDataset: (path) => call<DatasetView>('open_dataset', { path }),
+    closeDataset: () => call<void>('close_dataset'),
+    getDataset: () => call<DatasetView | null>('get_dataset'),
+    editDataset: (edit) => call<DatasetView>('edit_dataset', { edit }),
+    runBatch: (request) => call<BatchReport>('run_batch', { request }),
+    batchProgress: () => call<BatchProgress | null>('batch_progress'),
+    cancelBatch: () => call<void>('cancel_batch'),
 
-  fetchPreview: async (handle, maxDimension) => decodePreview(await pixels(String(handle), maxDimension ? `max=${maxDimension}` : '')),
-  fetchRegion: async (handle, region) => decodeRegion(await pixels(String(handle), regionQuery(region))),
+    fetchPreview: async (handle, maxDimension) => decodePreview(await pixels(String(handle), maxDimension ? `max=${maxDimension}` : '')),
+    fetchRegion: async (handle, region) => decodeRegion(await pixels(String(handle), regionQuery(region))),
 
-  async pickOpenPath() {
-    const answer = await scripted<string>();
-    if (answer !== undefined) return answer;
-    const selected = await open({ multiple: false, directory: false, filters: WORKFLOW_FILTER });
-    return typeof selected === 'string' ? selected : null;
-  },
-  async pickDatasetPath(create) {
-    const answer = await scripted<string>();
-    if (answer !== undefined) return answer;
-    if (create) return save({ filters: DATASET_FILTER, defaultPath: 'parts.ovdata.json' });
-    const selected = await open({ multiple: false, directory: false, filters: DATASET_FILTER });
-    return typeof selected === 'string' ? selected : null;
-  },
-  async pickFolder() {
-    const answer = await scripted<string>();
-    if (answer !== undefined) return answer;
-    const selected = await open({ multiple: false, directory: true });
-    return typeof selected === 'string' ? selected : null;
-  },
-  async pickImageFiles() {
-    const answer = await scripted<string[]>();
-    if (answer !== undefined) return answer;
-    const selected = await open({ multiple: true, directory: false, filters: IMAGE_FILTER });
-    return Array.isArray(selected) && selected.length > 0 ? selected : null;
-  },
-  async fetchThumbnail(sample, maxDimension) {
-    // `convertFileSrc` encodes a slash in its path: add the id after it.
-    const base = `${convertFileSrc('sample', 'ovimage')}/${encodeURIComponent(sample)}`;
-    const response = await fetch(`${base}?max=${maxDimension}`, { cache: 'no-store' });
-    if (!response.ok) {
-      throw toBackendError({ kind: 'image_request', message: (await response.text()) || `thumbnail request failed (${response.status})`, diagnostics: [] });
-    }
-    return decodePreview(await response.arrayBuffer());
-  },
-  async pickSavePath(suggested) {
-    const answer = await scripted<string>();
-    if (answer !== undefined) return answer;
-    return save({ filters: WORKFLOW_FILTER, defaultPath: suggested ?? 'workflow.ovflow.json' });
-  },
-  confirm: (message) => ask(message, { title: 'OpenVision Studio', kind: 'warning' }),
-  exportOutput: (node, port, path, overwrite) => call<ResourceInfo>('export_output', { node, port, path, overwrite }),
-  outputPlot: (node, port, index) => call<Plot>('output_plot', { node, port, index }),
-  tensorWindow: (node, port, index, offset, limit) => call<TensorWindow>('tensor_window', { node, port, index, offset, limit }),
-  tensorFeatureMap: (node, port, index, maxSide) => call<FeatureMap>('tensor_feature_map', { node, port, index, maxSide }),
-  inspectResource: (path) => call<ResourceInfo>('inspect_resource', { path }),
-  referenceResource: (path) => call<ResourceReference>('reference_resource', { path }),
-  previewResource: (format, source, options) => call<ResourceSummary>('preview_resource', { format, source, options }),
-  createResource: (source, options, path, overwrite) => call<ResourceInfo>('create_resource', { source, options, path, overwrite }),
-  createStarter: (resource, to, overwrite) => call<string>('create_starter', { resource, to, overwrite }),
-  resourceUses: () => call<ResourceUse[]>('resource_uses'),
-  replaceResource: (subgraph, node, path) => call<ResourceReference>('replace_resource', { subgraph, node, path }),
-  async pickSourcePath(suffixes) {
-    const answer = await scripted<string>();
-    if (answer !== undefined) return answer;
-    const extensions = [...new Set(suffixes.map((s) => s.split('.').filter(Boolean).pop() ?? ''))].filter(Boolean);
-    const filters = extensions.length > 0 ? [{ name: 'Source files', extensions }] : [];
-    const selected = await open({ multiple: false, directory: false, filters });
-    return typeof selected === 'string' ? selected : null;
-  },
-  async pickResourceSavePath(suggested, suffix) {
-    const answer = await scripted<string>();
-    if (answer !== undefined) return answer;
-    // The dialog filters by the last extension; the full suffix is checked by the backend.
-    const extension = suffix.split('.').filter(Boolean).pop() ?? 'json';
-    return save({ filters: [{ name: `*${suffix}`, extensions: [extension] }], defaultPath: suggested });
-  },
-  async pickResourcePath(suffixes) {
-    const answer = await scripted<string>();
-    if (answer !== undefined) return answer;
-    const extensions = [...new Set(suffixes.map((s) => s.split('.').filter(Boolean).pop() ?? 'json'))];
-    const selected = await open({ multiple: false, directory: false, filters: [{ name: 'Saved resources', extensions }] });
-    return typeof selected === 'string' ? selected : null;
-  },
-};
+    async pickOpenPath() {
+      const answer = await scripted<string>();
+      if (answer !== undefined) return answer;
+      const selected = await open({ multiple: false, directory: false, filters: WORKFLOW_FILTER });
+      return typeof selected === 'string' ? selected : null;
+    },
+    async pickDatasetPath(create) {
+      const answer = await scripted<string>();
+      if (answer !== undefined) return answer;
+      if (create) return save({ filters: DATASET_FILTER, defaultPath: 'parts.ovdata.json' });
+      const selected = await open({ multiple: false, directory: false, filters: DATASET_FILTER });
+      return typeof selected === 'string' ? selected : null;
+    },
+    async pickFolder() {
+      const answer = await scripted<string>();
+      if (answer !== undefined) return answer;
+      const selected = await open({ multiple: false, directory: true });
+      return typeof selected === 'string' ? selected : null;
+    },
+    async pickImageFiles() {
+      const answer = await scripted<string[]>();
+      if (answer !== undefined) return answer;
+      const selected = await open({ multiple: true, directory: false, filters: IMAGE_FILTER });
+      return Array.isArray(selected) && selected.length > 0 ? selected : null;
+    },
+    async fetchThumbnail(sample, maxDimension) {
+      // `convertFileSrc` encodes a slash in its path: add the id after it.
+      const base = `${convertFileSrc('sample', 'ovimage')}/${encodeURIComponent(sample)}`;
+      const response = await fetch(`${base}?max=${maxDimension}&document=${document ?? 0}`, { cache: 'no-store' });
+      if (!response.ok) {
+        throw toBackendError({ kind: 'image_request', message: (await response.text()) || `thumbnail request failed (${response.status})`, diagnostics: [] });
+      }
+      return decodePreview(await response.arrayBuffer());
+    },
+    async pickSavePath(suggested) {
+      const answer = await scripted<string>();
+      if (answer !== undefined) return answer;
+      return save({ filters: WORKFLOW_FILTER, defaultPath: suggested ?? 'workflow.ovflow.json' });
+    },
+    confirm: (message) => askPerson(message, { title: 'OpenVision Studio', kind: 'warning' }),
+    exportOutput: (node, port, path, overwrite) => call<ResourceInfo>('export_output', { node, port, path, overwrite }),
+    outputPlot: (node, port, index) => call<Plot>('output_plot', { node, port, index }),
+    tensorWindow: (node, port, index, offset, limit) => call<TensorWindow>('tensor_window', { node, port, index, offset, limit }),
+    tensorFeatureMap: (node, port, index, maxSide) => call<FeatureMap>('tensor_feature_map', { node, port, index, maxSide }),
+    inspectResource: (path) => call<ResourceInfo>('inspect_resource', { path }),
+    referenceResource: (path) => call<ResourceReference>('reference_resource', { path }),
+    previewResource: (format, source, options) => call<ResourceSummary>('preview_resource', { format, source, options }),
+    createResource: (source, options, path, overwrite) => call<ResourceInfo>('create_resource', { source, options, path, overwrite }),
+    createStarter: (resource, to, overwrite) => call<string>('create_starter', { resource, to, overwrite }),
+    resourceUses: () => call<ResourceUse[]>('resource_uses'),
+    replaceResource: (subgraph, node, path) => call<ResourceReference>('replace_resource', { subgraph, node, path }),
+    async pickSourcePath(suffixes) {
+      const answer = await scripted<string>();
+      if (answer !== undefined) return answer;
+      const extensions = [...new Set(suffixes.map((s) => s.split('.').filter(Boolean).pop() ?? ''))].filter(Boolean);
+      const filters = extensions.length > 0 ? [{ name: 'Source files', extensions }] : [];
+      const selected = await open({ multiple: false, directory: false, filters });
+      return typeof selected === 'string' ? selected : null;
+    },
+    async pickResourceSavePath(suggested, suffix) {
+      const answer = await scripted<string>();
+      if (answer !== undefined) return answer;
+      // The dialog filters by the last extension; the full suffix is checked by the backend.
+      const extension = suffix.split('.').filter(Boolean).pop() ?? 'json';
+      return save({ filters: [{ name: `*${suffix}`, extensions: [extension] }], defaultPath: suggested });
+    },
+    async pickResourcePath(suffixes) {
+      const answer = await scripted<string>();
+      if (answer !== undefined) return answer;
+      const extensions = [...new Set(suffixes.map((s) => s.split('.').filter(Boolean).pop() ?? 'json'))];
+      const selected = await open({ multiple: false, directory: false, filters: [{ name: 'Saved resources', extensions }] });
+      return typeof selected === 'string' ? selected : null;
+    },
+  };
+}
+
+export const tauriBackend: Backend = backendOf(null);

@@ -378,7 +378,7 @@ export class TrainModel {
     const workflow = this.model?.workflow;
     if (!workflow) return;
     this.#data.leave();
-    await this.#data.app.open(this.#place(workflow));
+    await this.#data.app.bench.open(this.#place(workflow));
   }
   /** The model in the Model Manager, like any other. */
   async manage(): Promise<void> {

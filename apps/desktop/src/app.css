@@ -266,50 +266,29 @@
   white-space: nowrap;
 }
 
-/* A pane of the window: its sheet's light and the ground go beyond it. */
-.ov-free {
-  overflow: visible !important;
-  min-width: 0;
-  min-height: 0;
+/* Of two workflows neither goes on under the other. */
+.ov-half-0 {
+  clip-path: inset(-200vh 0 -200vh -200vw);
 }
-/* Between two sheets: a gap that can be taken hold of, and no line. */
-.ov-gap {
-  background: transparent !important;
-  z-index: 11;
+.ov-half-1 {
+  clip-path: inset(-200vh -200vw -200vh 0);
 }
-.ov-gap[data-direction="horizontal"] {
-  width: 10px !important;
-}
-.ov-gap[data-direction="vertical"] {
-  height: 10px !important;
-}
-.ov-gap::after {
-  inset: auto !important;
-  left: 50% !important;
-  top: 50% !important;
-  width: 4px !important;
-  height: 36px !important;
-  translate: -50% -50%;
-  transform: none !important;
-  border-radius: 2px;
-  background: var(--muted-foreground);
-  opacity: 0;
-  transition: opacity var(--motion-press) var(--ease);
-}
-.ov-gap[data-direction="vertical"]::after {
-  width: 36px !important;
-  height: 4px !important;
-}
-.ov-gap:hover::after,
-.ov-gap:focus-visible::after,
-.ov-gap[data-active]::after {
-  opacity: 0.8;
+/* Of two workflows the one that is not worked on steps back a little. */
+.ov-aside [data-testid="breadcrumbs"] {
+  opacity: 0.65;
 }
 
 /* The graph is the ground: it goes on under the sheets around its pane, while
    its place, its controls and what is dropped on it keep to the pane. */
 .ov-ground .svelte-flow {
   overflow: visible !important;
+  container: graph / size;
+}
+/* A map of what is seen anyway would only lie on it. */
+@container graph (height < 300px) or (width < 380px) {
+  .ov-ground .svelte-flow__minimap {
+    display: none;
+  }
 }
 .ov-ground .svelte-flow__controls,
 .ov-ground .svelte-flow__minimap {

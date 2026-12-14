@@ -1,0 +1,186 @@
+// End-to-end scenario: the window itself (docs/ux/README.md, "The window").
+//
+// - panels are put away, called back and pulled wider; the graph stays where
+//   it is in the window while that happens;
+// - subjects of the panel, the file menu, the theme and the list of
+//   everything (Ctrl K), by pointer and by keyboard, and where the focus is
+//   afterwards;
+// - a run, its results and its problems in this window, as `ov` says them;
+// - the files of a folder, two workflows in tabs and beside each other, each
+//   with its own edits and undo steps;
+// - closed and opened again: the same folder, workflows, panels and places;
+//   a workflow that has gone meanwhile is named and nothing else is lost.
+//
+// Windows only. Build first: pnpm tauri build --debug --no-bundle,
+// cargo build -p ov-cli. Then: node e2e/window.mjs
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ov, scenario } from './app.mjs';
+
+const example = resolve(dirname(fileURLToPath(import.meta.url)), '../../../examples/foreground-ratio');
+
+await scenario(
+  'window',
+  9351,
+  (file) => {
+    mkdirSync(file('project/more'), { recursive: true });
+    const flow = JSON.parse(readFileSync(`${example}/foreground_ratio.ovflow.json`, 'utf8'));
+    copyFileSync(`${example}/foreground_ratio.ovflow.layout.json`, file('project/first.ovflow.layout.json'));
+    writeFileSync(file('project/first.ovflow.json'), JSON.stringify({ ...flow, name: 'First' }, null, 2));
+    writeFileSync(file('project/more/second.ovflow.json'), JSON.stringify({ ...flow, name: 'Second' }, null, 2));
+    copyFileSync(`${example}/sample.ppm`, file('project/sample.ppm'));
+    copyFileSync(`${example}/sample.ppm`, file('project/more/sample.ppm'));
+    return [file('project/first.ovflow.json')];
+  },
+  async ({ page, again, file, answer, tid, q, text, click, check, shot, there, gone, has, until }) => {
+    const box = (selector) => page.evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; })()`);
+    const seen = async (selector) => ((await box(selector))?.w ?? 0) > 0;
+    const node = () => box(tid('node-gray'));
+    const focus = () => page.evaluate(`(document.activeElement?.dataset.testid ?? document.activeElement?.ariaLabel ?? document.activeElement?.tagName)`);
+    const ctrl = (key, code, keyCode, more = 0) => page.key(key, { code, keyCode, modifiers: 2 + more });
+    const still = async (a, b, what) => {
+      check(Math.abs(a.x - b.x) < 1.5 && Math.abs(a.y - b.y) < 1.5, `${what} (moved ${(b.x - a.x).toFixed(1)}, ${(b.y - a.y).toFixed(1)})`);
+    };
+    const changed = () => page.evaluate(`document.querySelector('[aria-label="Save"] .bg-primary') !== null`);
+    const settled = () => page.pause(350);
+    const wide = '[aria-label="Width of the panel"]';
+    const panel = 'aside[aria-label="Panel"]';
+
+    console.log('panels');
+    let at = await node();
+    await page.click('[aria-label="Put the panel away"]');
+    await settled();
+    check(!(await seen(panel)), 'the panel is put away');
+    await still(at, await node(), 'the graph stays where it was');
+    await ctrl('b', 'KeyB', 66);
+    await settled();
+    check(await seen(panel), 'Ctrl B calls it back');
+    await still(at, await node(), 'and the graph is still there');
+    const before = await box(panel);
+    const grip = await box(wide);
+    check(grip.w >= 14, `${grip.w} pixels between the sheets can be taken hold of`);
+    const from = { x: grip.x + grip.w / 2, y: grip.y + 260 };
+    let held = null;
+    await page.drag(from, { x: from.x + 70, y: from.y }, 10, async () => (held = [await box(panel), await node()]));
+    check(Math.abs(held[0].w - before.w - 70) < 1.5, `the panel is 70 pixels wider while the hand still holds it (${(held[0].w - before.w).toFixed(1)})`);
+    await still(at, held[1], 'the graph is not moved by it');
+    await page.evaluate(`document.querySelector('${wide}').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+    await page.pause(100);
+    check(Math.abs((await box(panel)).w - before.w) < 1, 'a double click gives the usual width back');
+    for (const [key, code, keyCode, more, what] of [['b', 'KeyB', 66, 8, 'aside[aria-label="Properties"]'], ['i', 'KeyI', 73, 0, tid('image-viewer')], ['j', 'KeyJ', 74, 0, tid('tab-results')]]) {
+      const was = await seen(what);
+      await ctrl(key, code, keyCode, more);
+      await settled();
+      const then = await seen(what);
+      await ctrl(key, code, keyCode, more);
+      await settled();
+      check(was !== then && (await seen(what)) === was, `Ctrl ${more ? 'Shift ' : ''}${key.toUpperCase()}: ${what} goes and comes`);
+    }
+    await still(at, await node(), 'after all of that the graph is where it was');
+    await shot('210-window');
+
+    console.log('subjects, menu, theme, everything by name');
+    await ctrl('2', 'Digit2', 50);
+    await settled();
+    check(await seen(tid('node-library')), 'Ctrl 2 shows the nodes');
+    await ctrl('1', 'Digit1', 49);
+    await settled();
+    check(await seen(tid('workflow-panel')), 'Ctrl 1 the workflow');
+    await click('file-menu');
+    check(await seen('[aria-label="Save as"]'), 'the file menu is open');
+    await page.key('ArrowDown', { keyCode: 40 });
+    check((await focus()) === 'New workflow', 'the arrow keys go through it');
+    await page.key('Escape', { keyCode: 27 });
+    await page.pause(100);
+    check(!(await seen('[aria-label="Save as"]')) && (await focus()) === 'file-menu', 'Escape closes it and the focus is back');
+    const dark = () => page.evaluate(`document.documentElement.classList.contains('dark')`);
+    const was = await dark();
+    await page.click('[aria-label="Toggle theme"]');
+    await page.pause(150);
+    check((await dark()) !== was, `the window is ${was ? 'light' : 'dark'}`);
+    await shot('211-window-other-theme');
+    await page.evaluate(`${q('find-node')}.focus()`);
+    await ctrl('k', 'KeyK', 75);
+    await there('palette-query');
+    check((await focus()) === 'palette-query', 'Ctrl K: the list of everything waits for a word');
+    await page.send('Input.insertText', { text: 'put on one line nothing like this' });
+    await page.pause(150);
+    await page.key('Escape', { keyCode: 27 });
+    await gone('palette-query');
+    check((await focus()) === 'find-node', 'closed, the focus is where it was');
+    await ctrl('k', 'KeyK', 75);
+    await there('palette-query');
+    await page.send('Input.insertText', { text: 'run' });
+    await page.pause(150);
+    await shot('212-window-palette');
+    await page.key('Enter', { keyCode: 13, text: '\r' });
+    await gone('palette-query');
+
+    console.log('a run in this window');
+    if (!(await seen(tid('tab-results')))) await ctrl('j', 'KeyJ', 74);
+    await click('tab-results');
+    const ratio = ov('run', file('project/first.ovflow.json'), '-i', 'image_path=sample.ppm').outputs.ratio.value;
+    await page.waitFor(`document.body.innerText.includes(${JSON.stringify(String(ratio).slice(0, 6))})`, 'the ratio in the results', 30_000);
+    check(true, `the result is that of \`ov run\` (${ratio})`);
+    await still(at, await node(), 'the graph stays where it was');
+
+    console.log('a folder and two workflows');
+    await click('view-project');
+    answer(file('project'));
+    await click('open-folder');
+    await there('file-first.ovflow.json');
+    if (!(await page.evaluate(`${q('file-more/second.ovflow.json')} !== null`))) await click('folder-more');
+    await click('file-more/second.ovflow.json');
+    await there('document-tabs');
+    await page.waitFor(`document.querySelectorAll('.ov-node').length > 3`, 'the nodes of the second');
+    await has('file-menu', 'second');
+    check(true, 'the second stands beside the first');
+    await page.click(tid('node-gray'));
+    await page.key('Delete', { code: 'Delete', keyCode: 46 });
+    await page.waitFor(`${q('node-gray')} === null`, 'the node to go');
+    await ctrl('Tab', 'Tab', 9);
+    await has('file-menu', 'first');
+    await page.waitFor(`${q('node-gray')} !== null`, 'the first graph');
+    check(!(await changed()), 'what was done in one was not done in the other');
+    const below = await node();
+    check(Math.abs(below.x - at.x) < 1.5 && Math.abs(below.y - at.y) < 1.5, 'and the first is where it was');
+    await ctrl('\\', 'Backslash', 220);
+    await there('pane-1');
+    await settled();
+    const halves = [await box(tid('pane-0')), await box(tid('pane-1'))];
+    check(halves[1].x >= halves[0].x + halves[0].w, 'both are there side by side');
+    await shot('213-window-two');
+    await page.click(`${tid('pane-1')} .svelte-flow__pane`);
+    await has('file-menu', 'second');
+    await ctrl('z', 'KeyZ', 90);
+    await page.waitFor(`document.querySelectorAll('[data-testid="node-gray"]').length === 2`, 'the node to be back');
+    check(!(await changed()), 'undo works in the one that was touched');
+
+    console.log('closed and opened again');
+    await ctrl('\\', 'Backslash', 220);
+    await gone('pane-1');
+    const pull = await box(wide);
+    await page.drag({ x: pull.x + 8, y: pull.y + 260 }, { x: pull.x + 48, y: pull.y + 260 });
+    const width = (await box(panel)).w;
+    await settled();
+    const where = await node();
+    await again([]);
+    await there('document-tabs', 30_000);
+    await page.waitFor(`${q('node-gray')} !== null`, 'the graph');
+    await settled();
+    check((await text('file-menu')) === 'second' && (await page.evaluate(`document.querySelectorAll('${tid('document-tabs')} [role=tab]').length`)) === 2, 'both workflows are open, the same one is shown');
+    check(Math.abs((await box(panel)).w - width) < 1 && (await seen(tid('project-explorer'))), 'the panel has its width and its subject');
+    check((await dark()) !== was, 'and the window its theme');
+    await still(where, await node(), 'the graph is where one left it');
+    await there('file-first.ovflow.json');
+    check((await text('project-name')) === 'project', 'in the same folder');
+    await shot('214-window-again');
+
+    rmSync(file('project/first.ovflow.json'));
+    await again([]);
+    await page.waitFor(`${q('node-gray')} !== null`, 'the graph', 30_000);
+    await until('the one that has gone to be named', () => page.evaluate(`document.body.innerText.includes('first.ovflow.json')`), 10_000);
+    check((await text('file-menu')) === 'second', 'a workflow that has gone is named, the other one is there');
+  },
+);

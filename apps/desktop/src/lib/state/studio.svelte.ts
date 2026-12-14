@@ -60,7 +60,11 @@ const POLL_MS = 150;
 const CALIBRATION = 'openvision.calibration';
 
 export class StudioModel {
-  readonly #app: AppModel;
+  readonly #at: () => AppModel;
+  /** The document one works on. */
+  get #app(): AppModel {
+    return this.#at();
+  }
 
   /** Whether the studio takes the window in place of the graph. */
   open = $state(false);
@@ -104,8 +108,8 @@ export class StudioModel {
   #next = 1;
   #reading = false;
 
-  constructor(app: AppModel) {
-    this.#app = app;
+  constructor(at: () => AppModel) {
+    this.#at = at;
   }
 
   get #api() {

@@ -6,7 +6,8 @@ import './app.css';
 import App from '../src/App.svelte';
 import DatasetStudio from '../src/lib/data/DatasetStudio.svelte';
 import { AppModel } from '../src/lib/state/app.svelte';
-import { FakeBackend } from '../src/test/fake-backend';
+import { FakeBackend, fixtures } from '../src/test/fake-backend';
+import files from '../src/test/fixtures/workbench-answers.json';
 import type { Answers } from '../src/lib/bindings/data/Answers';
 
 Object.assign(globalThis, { process: { cwd: () => '.', env: {} } });
@@ -30,11 +31,16 @@ if (what.get('page') === 'nothing') {
   target.innerHTML = `<div data-testid="still" style="height:800px;width:1060px;overflow-y:auto">${Array.from({ length: 1400 }, (_, i) => `<div style="display:inline-block;width:140px;height:174px;padding:2px"><img src="${url}" width="130"><br>picture ${i}</div>`).join('')}</div>`;
 } else {
   const backend = new FakeBackend();
+  backend.files = { ...backend.files, ...(files as object) };
+  backend.folderPath = 'C:/work/calibration';
+  // As it is started without a file.
+  if (what.get('empty')) backend.doc = fixtures.emptyDocument();
   const model = new AppModel(backend);
-  await model.init();
+  // As the application starts: with what was open before, if anything was.
+  await model.bench.start();
   if (what.get('page') === 'window') {
     // The whole window as it is at work, to look at it (shell.mjs).
-    if (what.get('theme')) model.setTheme(what.get('theme') as 'light');
+    if (what.get('theme')) model.bench.setTheme(what.get('theme') as 'light');
     mount(App, { target, props: { model } });
     Object.assign(window, { model });
   } else if (what.get('page') === 'samples') {

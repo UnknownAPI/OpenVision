@@ -360,7 +360,7 @@ export class ResourceModel {
     });
     if (written === null) return null;
     this.starter = written;
-    await this.#app.open(written);
+    await this.#app.bench.open(written);
     return written;
   }
 
@@ -450,9 +450,9 @@ export class ResourceModel {
   }
 
   /** Reads and checks a resource file the person picks, to show it. */
-  async inspect(): Promise<void> {
+  async inspect(file?: string): Promise<void> {
     const backend = this.#app.backend;
-    const path = await backend.pickResourcePath(this.#appCatalogFormats().map((f) => f.suffix));
+    const path = file ?? (await backend.pickResourcePath(this.#appCatalogFormats().map((f) => f.suffix)));
     if (path === null) return;
     await this.#app.attempt(async () => {
       this.shown = await backend.inspectResource(path);

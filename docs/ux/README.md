@@ -24,7 +24,19 @@ The graph is the ground and fills what the sheets leave. Where something new goe
 | What concerns the selected thing | the properties on the right, in a section |
 | What is done with the open file | the file menu |
 | What a run or a check said | the panel below the graph, closed until one wants it |
+| Another workflow | a tab above the graph; the row is there from the second one on |
+| Anything that can be done | `commands` in `extensibility/registry.ts`: it is then found by Ctrl K and has its key |
 | Another place to work (datasets, calibration) | beside the workflow's name at the top |
+
+Sheets lie 10 pixels apart (`shell/layout.ts` computes every box in pixels); the
+gap between two of them is the handle (`Grip.svelte`), 16 pixels wide for the hand,
+and follows it without a transition. Opening and closing takes 160 ms, can be
+turned round at any moment and takes none where a person wants less movement. The
+graph stays where it is in the window whatever happens around it.
+
+What a window keeps has three owners ([ADR 0081](../adr/0081-several-documents-in-one-window.md)):
+`shell` for the person, `project.memory` for a folder, `model.memory` for a file. A
+list that is scrolled says so with `use:scrolled`. Never a fourth store.
 
 A container that can be put away names the control that brings it back
 (`data-opener="<test id>"`); the scenarios in `e2e/` open it the way a person does.

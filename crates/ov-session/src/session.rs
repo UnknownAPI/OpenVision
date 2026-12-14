@@ -1096,6 +1096,12 @@ impl Session {
         self.inputs_revision += 1;
     }
 
+    /// Gives images handles that follow `first`, for a host that keeps several
+    /// sessions and tells their images apart by the handle alone.
+    pub fn number_images_from(&mut self, first: u64) {
+        self.images.number_from(first);
+    }
+
     pub fn registry(&self) -> &Registry {
         &self.registry
     }

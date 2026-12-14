@@ -57,8 +57,7 @@ export async function scenario(name, port, prepare, steps) {
   let app = null;
   let said = '';
   let failed = false;
-  try {
-    const args = await prepare(file);
+  async function start(args) {
     app = spawn(APP, args, {
       env: {
         ...process.env,
@@ -71,7 +70,22 @@ export async function scenario(name, port, prepare, steps) {
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     app.stderr.on('data', (chunk) => (said = (said + chunk).slice(-4000)));
-    page = await connect(port);
+    const connected = await connect(port);
+    // The steps hold on to the page they were given.
+    page = page ? Object.assign(page, connected) : connected;
+  }
+  /** Closes the window as its own cross does, and waits until it is gone. */
+  async function leave() {
+    const gone = new Promise((done) => app.once('exit', done));
+    await page.pause(1000); // what is kept is written a moment after it changed
+    page.close();
+    spawnSync('taskkill', ['/PID', String(app.pid)]);
+    const late = setTimeout(() => app.kill(), 15_000);
+    await gone;
+    clearTimeout(late);
+  }
+  try {
+    await start(await prepare(file));
 
     const tid = (id) => `[data-testid="${id}"]`;
     const q = (id) => `document.querySelector(${JSON.stringify(tid(id))})`;
@@ -83,7 +97,11 @@ export async function scenario(name, port, prepare, steps) {
     };
     await steps({
       page,
-      app,
+      /** The window closed and opened again, with another command line. */
+      again: async (args) => {
+        await leave();
+        await start(args);
+      },
       file,
       answer,
       tid,

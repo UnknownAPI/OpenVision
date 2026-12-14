@@ -17,6 +17,7 @@ import type { Type } from '$lib/bindings/Type';
 import type { TypeId } from '$lib/bindings/TypeId';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import type { NodeView } from '$lib/graph/projection';
+import type { Workbench } from '$lib/shell/workbench.svelte';
 import type { TypeMap } from '$lib/types';
 
 /** Draws a node on the canvas in place of the generic renderer. */
@@ -64,6 +65,29 @@ export interface PanelContribution {
   component: Component;
 }
 
+/**
+ * Something a person can do in the window. It is in the list of everything
+ * (Ctrl K), and its keys work, as soon as it is registered.
+ */
+export interface Command {
+  id: string;
+  name: string;
+  group: string;
+  /** Other words it is found by. */
+  also?: string;
+  /** `Ctrl+Shift+S`; the first is shown. */
+  keys?: string[];
+  /** The keys work inside a text field too. */
+  typing?: boolean;
+  /** Also in the studios; otherwise only where the workflow is. */
+  anywhere?: boolean;
+  /** Whether it can be done now. */
+  ready?: (bench: Workbench) => boolean;
+  /** For something that is on or off. */
+  on?: (bench: Workbench) => boolean;
+  run: (bench: Workbench) => unknown;
+}
+
 class Registry<Key, Item> {
   readonly #items = new Map<Key, Item>();
 
@@ -88,4 +112,5 @@ export const nodeRenderers = new Registry<NodeTypeId, NodeRenderer>();
 export const valueEditors = new Registry<TypeId, ValueEditor>();
 export const typeInspectors = new Registry<TypeId, TypeInspector>();
 export const listInspectors = new Registry<TypeId, ListInspector>();
+export const commands = new Registry<string, Command>();
 export const panels = new Registry<string, PanelContribution>();

@@ -1283,6 +1283,7 @@ fn workbench_fixtures_match_the_operations() {
         unwatched(|watch| files.ask(request, watch)).unwrap_or_else(|e| panic!("{name}: {e}"))
     };
     let kept = root.0.join("run.ovrecording");
+    let calibration = repo("examples/calibration");
     let mut answers = json!({
         "profile": ask(json!({"op": "profile", "workflow": example})),
         "record": ask(json!({"op": "record", "workflow": failing, "to": kept, "values": {"inputs": {"b": 0.0}}})),
@@ -1290,7 +1291,13 @@ fn workbench_fixtures_match_the_operations() {
         "events": ask(json!({"op": "events", "recording": kept, "query": {"status": "failed"}})),
         "moment": ask(json!({"op": "moment", "recording": kept})),
         "tasks": ask(json!({"op": "tasks", "folder": root.0})),
+        "project": ask(json!({"op": "project", "folder": calibration})),
+        "usage": ask(json!({"op": "usage", "folder": calibration, "path": "bench.ovcalib.json"})),
     });
+    // The size of a text file depends on how it was checked out.
+    for entry in answers["project"]["entries"].as_array_mut().unwrap() {
+        entry["bytes"] = json!(1000);
+    }
     steady(&mut answers, &root.0.to_string_lossy().replace('\\', "/"));
     steady_search(&mut answers);
     // Shares of a time differ from run to run.

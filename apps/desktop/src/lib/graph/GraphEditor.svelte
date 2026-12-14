@@ -7,7 +7,7 @@
   import Places from '$lib/shell/Places.svelte';
   import GraphCanvas from './GraphCanvas.svelte';
 
-  let { model, notices }: { model: AppModel; notices?: Snippet } = $props();
+  let { model, notices, pane = 0 }: { model: AppModel; notices?: Snippet<[AppModel]>; pane?: number } = $props();
 
   const names = $derived(model.doc?.workflow.subgraphs ?? {});
   /** The runs of the node whose run is shown: iterations, attempts, branches. */
@@ -70,14 +70,16 @@
         </span>
       {/if}
     {/if}
-    <span class="mx-1 h-4 w-px shrink-0 bg-border"></span>
-    <Places {model} />
+    {#if pane === 0}
+      <span class="mx-1 h-4 w-px shrink-0 bg-border"></span>
+      <Places {model} />
+    {/if}
   </nav>
   </div>
   <div class="relative min-h-0 flex-1">
-    {#if notices}<div class="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-col gap-2">{@render notices()}</div>{/if}
+    {#if notices}<div class="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-col gap-2">{@render notices(model)}</div>{/if}
     <SvelteFlowProvider>
-      <GraphCanvas {model} />
+      <GraphCanvas {model} {pane} />
     </SvelteFlowProvider>
   </div>
 </div>

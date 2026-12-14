@@ -342,6 +342,1338 @@
       "work_ns": 0
     }
   },
+  "project": {
+    "entries": [
+      {
+        "bytes": 1000,
+        "category": "other",
+        "format": "openvision.calibration",
+        "format_version": 1,
+        "path": "bench.ovcalib.json",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "other",
+        "format": "openvision.calibration-observations",
+        "format_version": 1,
+        "path": "bench.ovobservations.json",
+        "references": [
+          {
+            "from": "image",
+            "missing": false,
+            "path": "C:/Users/birli/Documents/rust/OpenVision/examples/calibration/plane.png"
+          },
+          {
+            "from": "image",
+            "missing": false,
+            "path": "C:/Users/birli/Documents/rust/OpenVision/examples/calibration/plane_check.png"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "other",
+        "format": "openvision.calibration",
+        "format_version": 1,
+        "path": "bench_altered.ovcalib.json",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "other",
+        "format": "openvision.calibration",
+        "format_version": 1,
+        "path": "bench_invalidated.ovcalib.json",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "other",
+        "format": "openvision.calibration",
+        "format_version": 1,
+        "path": "bench_singular.ovcalib.json",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "other",
+        "format": "openvision.calibration-target",
+        "format_version": 1,
+        "path": "board.ovtarget.json",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "workflow",
+        "format": "openvision.workflow",
+        "format_version": 5,
+        "functions": [
+          "view"
+        ],
+        "name": "Camera calibration against known optics",
+        "node_types": [
+          "calib.calibration.validate",
+          "calib.camera.estimate",
+          "calib.camera.make",
+          "calib.camera.project",
+          "calib.pose.make",
+          "calib.target.detect",
+          "calib.target.grid",
+          "calib.target.simulate",
+          "std.angle.from_number",
+          "std.value.identity"
+        ],
+        "path": "camera.ovflow.json",
+        "problems": [
+          {
+            "code": "unknown-type",
+            "message": "type `calib.camera_model` is not registered"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.target.grid` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.camera.make` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.camera.estimate` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.validate` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.pose.make` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.camera.project` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.observation` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.target` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.camera` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.observation` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.target` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.camera` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.camera` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.coverage` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.view_set` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.residual_set` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.target` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.camera` is not registered"
+          }
+        ],
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "test",
+        "format": "openvision.test",
+        "format_version": 1,
+        "path": "camera.ovtest.json",
+        "references": [
+          {
+            "from": "workflow",
+            "missing": false,
+            "path": "camera.ovflow.json"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "other",
+        "format": "openvision.calibration",
+        "format_version": 1,
+        "path": "camera_only.ovcalib.json",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "workflow",
+        "format": "openvision.workflow",
+        "format_version": 5,
+        "functions": [
+          "word"
+        ],
+        "name": "Decisions with uncertainty",
+        "node_types": [
+          "calib.conform.length",
+          "calib.measure.distance",
+          "calib.scale.stated",
+          "std.image.load",
+          "std.optional.some",
+          "std.point2d.make",
+          "std.value.identity"
+        ],
+        "path": "decisions.ovflow.json",
+        "problems": [
+          {
+            "code": "unknown-type",
+            "message": "type `calib.missing_uncertainty` is not registered"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.distance` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.scale.stated` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.decision` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.decision` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.decision` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.decision` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.decision` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.decision` is not registered"
+          },
+          {
+            "code": "type-mismatch",
+            "message": "`calib.decision` is not a structure"
+          },
+          {
+            "code": "type-mismatch",
+            "message": "`calib.decision` is not a structure"
+          },
+          {
+            "code": "type-mismatch",
+            "message": "`calib.decision` is not a structure"
+          }
+        ],
+        "references": [
+          {
+            "from": "const",
+            "missing": false,
+            "path": "plane.png"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "test",
+        "format": "openvision.test",
+        "format_version": 1,
+        "path": "decisions.ovtest.json",
+        "references": [
+          {
+            "from": "workflow",
+            "missing": false,
+            "path": "decisions.ovflow.json"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "workflow",
+        "format": "openvision.workflow",
+        "format_version": 5,
+        "functions": [
+          "defect"
+        ],
+        "name": "Area of a defect found by a model",
+        "node_types": [
+          "ai.infer",
+          "ai.model.load",
+          "ai.segment.semantic",
+          "ai.tensor_map.get",
+          "ai.tensor_map.single",
+          "calib.calibration.load",
+          "calib.conform.length",
+          "calib.fixture.on_plane",
+          "calib.measure.circle",
+          "calib.measure.mask_area",
+          "std.circle.make",
+          "std.find.circle",
+          "std.image.load",
+          "std.length.from_number",
+          "std.mapping.compose",
+          "std.mapping.invert",
+          "std.mapping.map_point",
+          "std.optional.require",
+          "std.pattern.find_shape",
+          "std.pattern.train",
+          "std.pixel_length.to_number",
+          "std.segment.blobs",
+          "std.segment.label",
+          "std.segment.label_mask",
+          "std.segment.select",
+          "std.tensor.cast",
+          "std.tensor.from_image",
+          "std.tensor.scale_offset",
+          "std.transform.compose",
+          "std.transform.invert",
+          "std.transform2d.make",
+          "std.value.identity"
+        ],
+        "path": "defect_area.ovflow.json",
+        "problems": [
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.load` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `ai.infer` comes from extension `openvision.ai` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `ai.tensor_map.single` comes from extension `openvision.ai` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `ai.tensor_map.get` comes from extension `openvision.ai` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `ai.model.load` comes from extension `openvision.ai` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.fixture.on_plane` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `ai.segment.semantic` comes from extension `openvision.ai` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.fixture.on_plane` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.area_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.area_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.mask_area` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.circle` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.area_result` is not registered"
+          }
+        ],
+        "references": [
+          {
+            "from": "const",
+            "missing": false,
+            "path": "../onnx-inference/brightness_segmenter.onnx"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "bench.ovcalib.json"
+          },
+          {
+            "from": "const",
+            "missing": false,
+            "path": "part_good.png"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "part_stained.png"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "test",
+        "format": "openvision.test",
+        "format_version": 1,
+        "path": "defect_area.ovtest.json",
+        "references": [
+          {
+            "from": "workflow",
+            "missing": false,
+            "path": "defect_area.ovflow.json"
+          },
+          {
+            "from": "image_path",
+            "missing": false,
+            "path": "part_good.png"
+          },
+          {
+            "from": "image_path",
+            "missing": false,
+            "path": "part_turned.png"
+          },
+          {
+            "from": "image_path",
+            "missing": false,
+            "path": "plane.png"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left01.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left02.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left03.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left04.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left05.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left06.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left07.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left08.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left09.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left11.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left12.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left13.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "opencv-left/left14.jpg",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "part_good.png",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "workflow",
+        "format": "openvision.workflow",
+        "format_version": 5,
+        "functions": [
+          "edge",
+          "hole"
+        ],
+        "name": "Physical inspection of a flat part",
+        "node_types": [
+          "calib.calibration.load",
+          "calib.conform.length",
+          "calib.contribution.make",
+          "calib.fixture.on_plane",
+          "calib.measure.centre_distance",
+          "calib.measure.circle",
+          "calib.measure.width",
+          "std.angle.from_number",
+          "std.angle.to_number",
+          "std.find.ellipse",
+          "std.find.line",
+          "std.image.load",
+          "std.list.single",
+          "std.mapping.compose",
+          "std.mapping.invert",
+          "std.mapping.map_circle",
+          "std.mapping.map_segment",
+          "std.optional.require",
+          "std.pattern.find_shape",
+          "std.pattern.train",
+          "std.point2d.make",
+          "std.rotated_rectangle.make",
+          "std.transform.compose",
+          "std.transform.invert",
+          "std.transform2d.make",
+          "std.value.identity"
+        ],
+        "path": "part_inspection.ovflow.json",
+        "problems": [
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.load` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.contribution.make` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.fixture.on_plane` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.centre_distance` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.width` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.fixture.on_plane` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.width` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.contribution` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.contribution` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.decision` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          }
+        ],
+        "references": [
+          {
+            "from": "default",
+            "missing": false,
+            "path": "bench.ovcalib.json"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "part_good.png"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "test",
+        "format": "openvision.test",
+        "format_version": 1,
+        "path": "part_inspection.ovtest.json",
+        "references": [
+          {
+            "from": "workflow",
+            "missing": false,
+            "path": "part_inspection.ovflow.json"
+          },
+          {
+            "from": "image_path",
+            "missing": false,
+            "path": "part_large_hole.png"
+          },
+          {
+            "from": "image_path",
+            "missing": false,
+            "path": "part_turned.png"
+          },
+          {
+            "from": "image_path",
+            "missing": false,
+            "path": "plane.png"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "part_large_hole.png",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "part_stained.png",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "part_turned.png",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "workflow",
+        "format": "openvision.workflow",
+        "format_version": 5,
+        "name": "Planar calibration against a known mapping",
+        "node_types": [
+          "calib.calibration.validate",
+          "calib.measure.distance",
+          "calib.measure.polygon_area",
+          "calib.observation.from_points",
+          "calib.planar.estimate",
+          "calib.target.points",
+          "std.list.append",
+          "std.list.single",
+          "std.mapping.invert",
+          "std.mapping.map_point",
+          "std.mapping.map_points",
+          "std.matrix.identity",
+          "std.matrix.to_list",
+          "std.point2d.make",
+          "std.polygon.make",
+          "std.value.identity"
+        ],
+        "path": "planar.ovflow.json",
+        "problems": [
+          {
+            "code": "unknown-type",
+            "message": "type `calib.planar_model` is not registered"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.polygon_area` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.target.points` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.observation.from_points` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.distance` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.planar.estimate` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.validate` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.target.points` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.observation.from_points` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          }
+        ],
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "test",
+        "format": "openvision.test",
+        "format_version": 1,
+        "path": "planar.ovtest.json",
+        "references": [
+          {
+            "from": "workflow",
+            "missing": false,
+            "path": "planar.ovflow.json"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "plane.png",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "plane_check.png",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "workflow",
+        "format": "openvision.workflow",
+        "format_version": 5,
+        "functions": [
+          "find"
+        ],
+        "name": "Calibration of a real camera",
+        "node_types": [
+          "calib.calibration.validate",
+          "calib.camera.estimate",
+          "calib.target.detect",
+          "calib.target.grid",
+          "calib.view.undistorted",
+          "std.fit.line",
+          "std.image.load",
+          "std.image.to_gray8",
+          "std.image.warp",
+          "std.mapping.map_points",
+          "std.value.identity"
+        ],
+        "path": "real_camera.ovflow.json",
+        "problems": [
+          {
+            "code": "unknown-type",
+            "message": "type `calib.camera_model` is not registered"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.target.grid` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.camera.estimate` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.validate` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.view.undistorted` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.observation` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.target` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.observation` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.target` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.observation` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.target` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.coverage` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.residual_set` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.target` is not registered"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.target.detect` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.observation` is not registered"
+          }
+        ],
+        "references": [
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left01.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left02.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left03.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left04.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left05.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left06.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left07.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left08.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left09.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left11.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left12.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left13.jpg"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "opencv-left/left14.jpg"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "test",
+        "format": "openvision.test",
+        "format_version": 1,
+        "path": "real_camera.ovtest.json",
+        "references": [
+          {
+            "from": "checks",
+            "missing": false,
+            "path": "opencv-left/left01.jpg"
+          },
+          {
+            "from": "checks",
+            "missing": false,
+            "path": "opencv-left/left02.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left03.jpg"
+          },
+          {
+            "from": "checks",
+            "missing": false,
+            "path": "opencv-left/left04.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left05.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left06.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left07.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left08.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left09.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left11.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left12.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left13.jpg"
+          },
+          {
+            "from": "pictures",
+            "missing": false,
+            "path": "opencv-left/left14.jpg"
+          },
+          {
+            "from": "workflow",
+            "missing": false,
+            "path": "real_camera.ovflow.json"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "workflow",
+        "format": "openvision.workflow",
+        "format_version": 5,
+        "functions": [
+          "measure",
+          "refused"
+        ],
+        "name": "When not to measure",
+        "node_types": [
+          "calib.calibration.check_image",
+          "calib.calibration.describe",
+          "calib.calibration.load",
+          "calib.conform.length",
+          "calib.measure.distance",
+          "std.image.load",
+          "std.length.from_number",
+          "std.value.identity"
+        ],
+        "path": "refusal.ovflow.json",
+        "problems": [
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.load` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.distance` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.conform.length` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.describe` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.check_image` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          }
+        ],
+        "references": [
+          {
+            "from": "default",
+            "missing": false,
+            "path": "bench.ovcalib.json"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "part_good.png"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "test",
+        "format": "openvision.test",
+        "format_version": 1,
+        "path": "refusal.ovtest.json",
+        "references": [
+          {
+            "from": "image_path",
+            "missing": false,
+            "path": "../precision-measurement/nominal.pgm"
+          },
+          {
+            "from": "calibration_path",
+            "missing": false,
+            "path": "bench_altered.ovcalib.json"
+          },
+          {
+            "from": "calibration_path",
+            "missing": false,
+            "path": "bench_invalidated.ovcalib.json"
+          },
+          {
+            "from": "calibration_path",
+            "missing": false,
+            "path": "bench_singular.ovcalib.json"
+          },
+          {
+            "from": "calibration_path",
+            "missing": false,
+            "path": "camera_only.ovcalib.json"
+          },
+          {
+            "from": "workflow",
+            "missing": false,
+            "path": "refusal.ovflow.json"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "other",
+        "format": "openvision.calibration",
+        "format_version": 1,
+        "path": "table.ovcalib.json",
+        "references": []
+      },
+      {
+        "bytes": 1000,
+        "category": "workflow",
+        "format": "openvision.workflow",
+        "format_version": 5,
+        "functions": [
+          "edge",
+          "hole"
+        ],
+        "name": "A thick part measured on its top",
+        "node_types": [
+          "calib.calibration.at_height",
+          "calib.calibration.load",
+          "calib.measure.circle",
+          "calib.measure.parallelism",
+          "calib.measure.position",
+          "calib.measure.roundness",
+          "calib.measure.straightness",
+          "calib.measure.width",
+          "std.angle.from_number",
+          "std.circle.make",
+          "std.find.ellipse",
+          "std.find.line",
+          "std.fit.ellipse",
+          "std.image.load",
+          "std.length.from_number",
+          "std.mapping.invert",
+          "std.mapping.map_circle",
+          "std.mapping.map_segment",
+          "std.optional.require",
+          "std.point2d.make",
+          "std.rotated_rectangle.make",
+          "std.segment2d.make",
+          "std.value.identity"
+        ],
+        "path": "thick_part.ovflow.json",
+        "problems": [
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.parallelism` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.straightness` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.load` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.calibration.at_height` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "extension-missing",
+            "message": "node type `calib.measure.width` comes from extension `openvision.calibration` (version 0.1.0 when saved), which is not installed here"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.length_result` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "unknown-type",
+            "message": "type `calib.calibration` is not registered"
+          },
+          {
+            "code": "type-mismatch",
+            "message": "expected `std.mapping` but the source is `calib.calibration`"
+          }
+        ],
+        "references": [
+          {
+            "from": "default",
+            "missing": false,
+            "path": "table.ovcalib.json"
+          },
+          {
+            "from": "default",
+            "missing": false,
+            "path": "thick_part.png"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "test",
+        "format": "openvision.test",
+        "format_version": 1,
+        "path": "thick_part.ovtest.json",
+        "references": [
+          {
+            "from": "workflow",
+            "missing": false,
+            "path": "thick_part.ovflow.json"
+          }
+        ]
+      },
+      {
+        "bytes": 1000,
+        "category": "image",
+        "path": "thick_part.png",
+        "references": []
+      }
+    ],
+    "total": 44,
+    "truncated": false
+  },
   "record": {
     "configuration": {
       "debugged": false,
@@ -464,5 +1796,41 @@
     "active": 0,
     "tasks": [],
     "waiting": 0
+  },
+  "usage": {
+    "may_concern": [
+      "defect_area.ovflow.json",
+      "defect_area.ovtest.json",
+      "part_inspection.ovflow.json",
+      "part_inspection.ovtest.json",
+      "refusal.ovflow.json",
+      "refusal.ovtest.json"
+    ],
+    "used_by": [
+      {
+        "path": "defect_area.ovflow.json",
+        "reference": {
+          "from": "default",
+          "missing": false,
+          "path": "bench.ovcalib.json"
+        }
+      },
+      {
+        "path": "part_inspection.ovflow.json",
+        "reference": {
+          "from": "default",
+          "missing": false,
+          "path": "bench.ovcalib.json"
+        }
+      },
+      {
+        "path": "refusal.ovflow.json",
+        "reference": {
+          "from": "default",
+          "missing": false,
+          "path": "bench.ovcalib.json"
+        }
+      }
+    ]
   }
 }
