@@ -105,7 +105,7 @@
     </div>
   {/if}
 {:else if typeof value === 'object' && 'width' in value}
-  <span class="font-mono text-xs" data-testid="value-image">{formatValue(value, types)}</span>
+  <span class="block truncate font-mono text-xs" title={formatValue(value, types)} data-testid="value-image">{formatValue(value, types)}</span>
 {:else if typeof value === 'object' && 'element' in value}
   <!-- The shape is what is asked for; the first elements take one line. -->
   <span class="block font-mono text-xs" title={formatValue(value, types)} data-testid="value-tensor">

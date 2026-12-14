@@ -112,6 +112,9 @@
     return rows.find((row) => row.kind === 'run' && row.steps.length === steps.length && row.steps.every((s, i) => s.node === steps[i]?.node && s.index === steps[i]?.index))?.path ?? null;
   });
 
+  /** What the types of the nodes are called. */
+  const names = $derived(new Map([...(model.catalog?.nodes ?? []).map((n) => n.definition), ...(model.catalog?.operations ?? []).map((o) => ({ id: o.id, display_name: o.display_name }))].map((d) => [d.id, d.display_name])));
+
   function toggle(path: string) {
     const next = new Set(expanded);
     if (!next.delete(path)) next.add(path);
@@ -256,18 +259,18 @@
     <ProfileSummary {model} />
     {#if report}
       <div class="flex items-center gap-2 px-2 py-1 text-[11px] text-muted-foreground">
-        <button class="rounded-md bg-field px-2 py-0.5 hover:bg-accent" data-testid="trace-expand" onclick={() => (expanded = allPaths(report))}>Expand all</button>
-        <button class="rounded-md bg-field px-2 py-0.5 hover:bg-accent" data-testid="trace-collapse" onclick={() => (expanded = new Set())}>Collapse</button>
+        <Button variant="ghost" size="xs" data-testid="trace-expand" onclick={() => (expanded = allPaths(report))}>Expand all</Button>
+        <Button variant="ghost" size="xs" data-testid="trace-collapse" onclick={() => (expanded = new Set())}>Collapse all</Button>
         <span>
-          Time includes subgraphs; Own excludes them. Solid bars show a node's own work, thin bars show waiting.
+          <span title="Solid bars: the node is at work. Thin bars: it waits for a thread or for its turn.">Time includes subgraphs, Own does not.</span>
           {#if report.trace_truncated}<span class="text-warning" data-testid="trace-truncated">Trace truncated: some subgraph runs are only counted.</span>{/if}
         </span>
       </div>
       <table class="w-full table-fixed text-xs">
         <thead class="text-left text-[11px] text-muted-foreground">
           <tr class="border-b">
-            <th class="w-[16%] px-3 py-1 font-medium">Node / run</th>
-            <th class="w-[14%] px-3 py-1 font-medium">Type / subgraph</th>
+            <th class="w-[16%] px-3 py-1 font-medium">Node or run</th>
+            <th class="w-[14%] px-3 py-1 font-medium">Type</th>
             <th class="px-3 py-1 font-medium">Status</th>
             <th class="px-3 py-1 w-20 text-right font-medium">Time</th>
             <th class="px-3 py-1 w-20 text-right font-medium">Own</th>
@@ -304,7 +307,7 @@
                   <span class="text-[11px] text-muted-foreground" title="Completed subgraph runs omitted from the report">+{row.omitted} not listed</span>
                 {/if}
               </td>
-              <td class="truncate px-3 py-1 font-mono text-muted-foreground" title={row.detail}>{row.detail}</td>
+              <td class="truncate px-3 py-1 text-muted-foreground {names.has(row.detail) ? '' : 'font-mono'}" title={row.detail}>{names.get(row.detail) ?? row.detail}</td>
               <td class="truncate px-3 py-1" title={row.outputs.map(([port, text]) => `${port} = ${text}`).join('\n') || undefined} class:text-success={row.status === 'ok' || row.status === 'completed'} class:text-destructive={row.status === 'failed' || row.status === 'cancelled'}>
                 {row.status}
                 {#if row.reuse}<span class="ml-1 text-[11px] text-muted-foreground" title={row.reuse.why} data-testid="reuse-{row.path}" data-again={row.reuse.again}>{row.reuse.again ? 'used again' : `computed: ${row.reuse.why}`}</span>{/if}

@@ -41,6 +41,22 @@ if (what.get('page') === 'nothing') {
     await (await import('./picture')).picture(backend);
     installTestInterface(window);
   }
+  // Work that left something behind: nested runs, a pause, tasks, recordings.
+  const work = what.get('work');
+  if (work) {
+    backend.doc = work === 'failed' || work === 'nested' ? fixtures.componentsDocument() : { ...fixtures.document(), path: 'C:/work/part.ovflow.json', dirty: true };
+    backend.nextRun = work === 'failed' ? fixtures.componentsFailedRun() : work === 'nested' ? fixtures.componentsRun() : fixtures.run();
+    backend.onDisk = fixtures.document();
+    const task = (id: string, title: string, status: string, over = {}) => ({ id, kind: 'optimization.run', title, by: { name: 'Ada' }, status, program: { name: 'ov', process: 2 }, created: '2026-12-14T10:00:00Z', priority: 'normal', needs: {}, progress: { done: 0, of: 0 }, seconds: 73, ...over });
+    backend.windowWork = [task('k0006', 'Analysis of Plates with a long name that does not fit', 'interrupted', { kind: 'dataset.analyse' }), task('k0005', 'Training t0004', 'running', { kind: 'training.run', progress: { done: 12, of: 40, stage: 'epochs' } }), task('k0004', 'Search o0002', 'running', { progress: { done: 4, of: 16 } }), task('k0003', 'Study e0004', 'queued', { kind: 'evaluation.run' }), task('k0002', 'Training t0003', 'failed', { kind: 'training.run', failure: { code: 'out-of-memory', message: 'The worker stopped: not enough memory for a batch of 32 images.' } }), task('k0001', 'Recording of part', 'completed', { kind: 'workflow.record', result: { recording: 'C:/runs/a' } })] as never;
+    const file = (path: string, more = {}) => ({ path, untracked: false, conflicted: false, ...more });
+    backend.files.git_status = { status: { root: 'C:/work', branch: 'feature/darker-parts', upstream: 'origin/main', head: 'a'.repeat(40), ahead: 2, behind: 1, staged_elsewhere: ['../other.txt'], index: 'i1', ...(work === 'merge' ? { underway: 'merge' } : {}), files: [...(work === 'merge' ? [file('line/part.ovflow.json', { conflicted: true })] : []), file('part_inspection.ovflow.json', { staged: 'modified' }), file('line/limits.ovtolerance.json', { staged: 'added' }), file('defect_area.ovflow.json', { unstaged: 'modified' }), file('images/nominal.png', { untracked: true }), file('old.ovflow.json', { unstaged: 'deleted' })] } } as never;
+    backend.files.git_compare = { sentences: ['Changed threshold.threshold from 120 to 145', 'Added node blur (Gaussian Blur)'], cut: false } as never;
+    backend.files.git_history = { more: true, commits: ['Darker parts are found', 'Allow a tolerance of 0.2 mm', 'First version of the part inspection'].map((subject, i) => ({ id: String.fromCharCode(98 + i).repeat(40), parents: ['a'.repeat(40)], author: 'Ada', date: '2026-12-01T10:00:00+01:00', subject, body: i === 0 ? 'The lamp was replaced.' : '' })) } as never;
+    backend.files = { ...backend.files, experiment_run: { run: (files as unknown as { experiment: { runs: unknown[] } }).experiment.runs[0], recording: null } as never };
+    const outputs = fixtures.run().node_outputs;
+    backend.pauses = [{ sequence: 1, frames: [], node: 'threshold', when: 'before', reason: 'breakpoint', node_outputs: Object.fromEntries(['load', 'gray', 'invert'].map((id) => [id, outputs[id] ?? []])), variables: [], around: [], watches: [] }] as never;
+  }
   const model = new AppModel(backend);
   // As the application starts: with what was open before, if anything was.
   await model.bench.start();

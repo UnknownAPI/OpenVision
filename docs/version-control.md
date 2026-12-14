@@ -33,7 +33,7 @@ Nothing happens by itself: no fetch, no stage, no commit. The network is never u
   see; files staged outside this folder, which a commit has too; staged files the
   project has problems with.
 - **History**, of everything or of the open workflow (*Earlier versions of this
-  workflow* in Ctrl K), with *compare with now* for every workflow of a commit.
+  workflow* in Ctrl K), with *Compare* for every workflow of a commit.
 
 The Project Explorer marks files that are not as committed.
 
@@ -47,7 +47,7 @@ commit can be made: a hook runs programs, and a commit is a person's statement.
 
 ## Conflicts
 
-When a merge stops at a workflow, *Decide…* reads its three versions (the common
+When a merge stops at a workflow, *Resolve…* reads its three versions (the common
 one, this branch's, the other's) as workflows:
 
 - what only one side changed goes together;

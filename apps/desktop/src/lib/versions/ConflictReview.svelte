@@ -12,18 +12,18 @@
   const conflicts = $derived(conflict?.view.merge.conflicts ?? []);
   const open = $derived(conflicts.filter((c) => !versions.decided[c.id]).length);
   const SIDES: [Whose, string][] = [
-    ['ours', 'This branch'],
-    ['theirs', 'The other'],
+    ['ours', 'Current'],
+    ['theirs', 'Incoming'],
   ];
   const alone = $derived<[string, string[]][]>([
-    ['Comes from the other branch', conflict?.view.theirs ?? []],
-    ['Stays from this branch', conflict?.view.ours ?? []],
+    ['Incoming changes, merged automatically', conflict?.view.theirs ?? []],
+    ['Current changes, kept', conflict?.view.ours ?? []],
   ]);
 </script>
 
 {#if conflict}
   <header class="flex shrink-0 items-center gap-1 px-2 pb-1">
-    <Button variant="ghost" size="icon-xs" aria-label="Back" title="Back without writing" onclick={() => (versions.conflict = null)} data-testid="conflict-back"><ArrowLeft /></Button>
+    <Button variant="ghost" size="icon-xs" aria-label="Back" title="Back without saving" onclick={() => (versions.conflict = null)} data-testid="conflict-back"><ArrowLeft /></Button>
     <span class="min-w-0 truncate font-semibold" title={conflict.path}>{conflict.path}</span>
   </header>
   <div class="ov-text min-h-0 flex-1 overflow-y-auto px-4 pb-4" data-testid="conflict">
@@ -36,12 +36,12 @@
         {#each SIDES as [whose, name] (whose)}
           <label class="flex items-start gap-1.5 py-0.5">
             <input class="mt-0.5 accent-primary" type="radio" name={c.id} value={whose} bind:group={versions.decided[c.id]} data-testid="{whose}-{c.id}" />
-            <span class="min-w-0"><span class="text-muted-foreground">{name}:</span> {whose === 'ours' ? ours || 'stays without that change' : theirs}</span>
+            <span class="min-w-0"><span class="text-muted-foreground">{name}:</span> {whose === 'ours' ? ours || 'without this change' : theirs}</span>
           </label>
         {/each}
       </fieldset>
     {:else}
-      <p>No conflicts: the two sides changed different parts.</p>
+      <p>No conflicts. Both branches changed different parts.</p>
     {/each}
     {#each alone as [title, all] (title)}
       {#if all.length > 0}
@@ -51,7 +51,7 @@
         </ul>
       {/if}
     {/each}
-    <Button class="mt-3" size="xs" disabled={open > 0} onclick={() => versions.resolve()} data-testid="resolve">{open > 0 ? `${open} to decide` : 'Write the workflow'}</Button>
+    <Button class="mt-3" size="xs" disabled={open > 0} onclick={() => versions.resolve()} data-testid="resolve">{open > 0 ? `${open} conflict${open === 1 ? '' : 's'} left` : 'Save merged workflow'}</Button>
     <p class="pt-1 text-[11px] text-muted-foreground">The merged workflow opens for review. Run and check it before staging; a valid workflow is not necessarily correct.</p>
   </div>
 {/if}

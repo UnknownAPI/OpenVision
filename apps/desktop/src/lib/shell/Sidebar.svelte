@@ -9,7 +9,9 @@
 
   let { model }: { model: AppModel } = $props();
   const views = sideViews();
-  const side = $derived(model.shell.side ?? model.shell.lastSide);
+  // A view that was kept and is no longer there is not shown as an empty panel.
+  const wanted = $derived(model.shell.side ?? model.shell.lastSide);
+  const side = $derived(views.some((v) => v.id === wanted) ? wanted : views[0]?.id);
 </script>
 
 <aside class="ov-sheet relative z-10 flex h-full min-h-0 flex-col" aria-label="Panel">

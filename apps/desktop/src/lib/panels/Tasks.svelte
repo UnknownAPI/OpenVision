@@ -8,7 +8,7 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import { Popup } from '$lib/components/ui/popup';
   import { Button } from '$lib/components/ui/button';
-  import { words } from '$lib/data/show';
+  import { titled, words } from '$lib/data/show';
   import { fileName } from '$lib/format';
   import type { TaskRecord } from '$lib/bindings/tasks/TaskRecord';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -36,13 +36,14 @@
     }
     const [last, ...others] = ended;
     if (!last) return 'No background tasks';
-    return others.length > 0 ? `${ended.length} have ended` : `${last.task.title}: ${words(last.task.status)}`;
+    return others.length > 0 ? `${ended.length} tasks finished` : `${last.task.title}: ${words(last.task.status)}`;
   });
 
   function lasted(seconds: number): string {
     const s = Math.round(seconds);
     return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
   }
+  const when = (date: string) => new Date(date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
   function far(t: TaskRecord): string {
     const { done, of, stage } = t.progress;
     return [of > 0 ? `${done} of ${of}` : '', stage ?? '', t.waits_for ? `waits for ${t.waits_for}` : '', t.seconds >= 1 ? lasted(t.seconds) : ''].filter(Boolean).join(' · ');
@@ -57,17 +58,17 @@
       {#if badly(t)}<CircleX class="size-3.5 shrink-0 text-destructive" />{:else if t.status === 'completed'}<CircleCheck class="size-3.5 shrink-0 text-success" />{:else if isOver(t)}<CircleX class="size-3.5 shrink-0 text-muted-foreground" />{:else}<LoaderCircle class="size-3.5 shrink-0 text-primary {t.status === 'queued' || t.status === 'waiting' ? '' : 'animate-spin motion-reduce:animate-none'}" />{/if}
       <button class="min-w-0 flex-1 text-left" aria-expanded={chosen === known.key} onclick={() => (chosen = chosen === known.key ? null : known.key)}>
         <span class="block truncate">{t.title}</span>
-        <span class="block truncate text-[11px] text-muted-foreground">{t.status === 'cancelling' ? 'asked to stop, not stopped yet' : words(t.status)}{far(t) ? ` · ${far(t)}` : ''}</span>
+        <span class="block truncate text-[11px] text-muted-foreground">{t.status === 'cancelling' ? 'Stopping' : titled(t.status)}{far(t) ? ` · ${far(t)}` : ''}</span>
       </button>
       {#if leads}<Button size="xs" variant="ghost" onclick={() => tasks.go(known)} data-testid="task-go-{t.id}">{leads.to.name}</Button>{/if}
       {#if !isOver(t) && t.status !== 'cancelling'}<Button size="xs" variant="ghost" onclick={() => tasks.stop(known)} data-testid="task-stop-{t.id}">Stop</Button>{/if}
     </div>
     {#if t.progress.of > 0 && !isOver(t)}<progress class="mt-1 block h-1 w-full" max={t.progress.of} value={t.progress.done} aria-label="How far {t.title} is"></progress>{/if}
     {#if t.failure}<p class="ov-text mt-1 ml-5.5 text-[11px] text-destructive">{t.failure.message}</p>{/if}
-    {#if t.status === 'interrupted'}<p class="ov-text mt-1 ml-5.5 text-[11px] text-muted-foreground">The application ended before this task finished. Completed work is kept.{leads ? ': can be resumed in its studio' : ''}.</p>{/if}
+    {#if t.status === 'interrupted'}<p class="ov-text mt-1 ml-5.5 text-[11px] text-muted-foreground">The application ended before this task finished. Completed work is kept{leads ? ' and can be resumed in its studio' : ''}.</p>{/if}
     {#if chosen === known.key}
       <dl class="mt-1 ml-5.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-[11px]" data-testid="task-details">
-        {#each [['what', t.kind], ['about', t.subject], ['begun', t.started ?? t.created], ['ended', t.ended], ['by', `${t.by.name || 'nobody named'}${t.by.agent ? ', a program' : ''}`], ['runs in', `${t.program.name}, process ${t.program.process}`], ['backend', t.needs.backend], ['memory', t.needs.memory_mb ? `${t.needs.memory_mb} MiB expected` : null], ['code', t.failure?.code]] as [what, value] (what)}
+        {#each [['Type', t.kind], ['Subject', t.subject], ['Started', when(t.started ?? t.created)], ['Ended', t.ended ? when(t.ended) : null], ['Started by', `${t.by.name || 'not recorded'}${t.by.agent ? ' (program)' : ''}`], ['Runs in', `${t.program.name}, process ${t.program.process}`], ['Backend', t.needs.backend], ['Memory', t.needs.memory_mb ? `${t.needs.memory_mb} MiB expected` : null], ['Error code', t.failure?.code]] as [what, value] (what)}
           {#if value}<dt class="text-muted-foreground">{what}</dt><dd class="truncate" title={value}>{value}</dd>{/if}
         {/each}
       </dl>
@@ -89,9 +90,9 @@
           {/if}
           {#if tasks.all.some((t) => isOver(t.task))}
             <div class="flex items-center gap-2 px-2 pt-2 pb-1 text-[11px] text-muted-foreground">
-              <span class="flex-1">Ended</span>
+              <span class="flex-1">Finished</span>
               {#if which === 'failed' || tasks.all.some((t) => badly(t.task))}
-                <button class="rounded-md px-1.5 hover:bg-accent" aria-pressed={which === 'failed'} class:text-primary={which === 'failed'} onclick={() => (which = which === 'all' ? 'failed' : 'all')} data-testid="tasks-failed">failed only</button>
+                <button class="rounded-md px-1.5 hover:bg-accent" aria-pressed={which === 'failed'} class:text-primary={which === 'failed'} onclick={() => (which = which === 'all' ? 'failed' : 'all')} data-testid="tasks-failed">Failures only</button>
               {/if}
             </div>
             <ul aria-label="Ended" data-testid="tasks-over">{#each over.slice(0, most) as t (t.key)}{@render one(t)}{/each}</ul>
