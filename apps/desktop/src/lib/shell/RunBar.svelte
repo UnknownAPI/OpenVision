@@ -45,5 +45,5 @@
     onchange={(e) => (model.autoRun = e.currentTarget.checked)}
     data-testid="auto-run"
   />
-  <span class="truncate">on change</span>
+  <span class="truncate">On change</span>
 </label>

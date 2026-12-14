@@ -15,6 +15,7 @@
   import { carry } from '$lib/graph/carry.svelte';
   import { samplePlace } from '$lib/shell/drops';
   import AnnotationCanvas from './AnnotationCanvas.svelte';
+  import SampleChoice from './SampleChoice.svelte';
   import AnnotationInspector from './AnnotationInspector.svelte';
   import AnnotationTools from './AnnotationTools.svelte';
   import WorkflowForm from './WorkflowForm.svelte';
@@ -92,9 +93,20 @@
     if (gesture?.kind === 'clicks') return 'Click each point; Enter, a double click or the first point ends it. Backspace takes the last one back, Shift keeps it straight.';
     return gesture?.kind === 'click' ? 'Click to place the point.' : 'Drag it; with Shift as high as wide.';
   });
+
+  // The letters of the picture (next sample, tools, classes) hold in the whole
+  // view: whoever pressed a button beside it goes on without a click into it.
+  // What acts on the thing with the focus (Enter, arrows, Delete) stays there.
+  const OWN = 'input, textarea, select, [contenteditable], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"], [role="slider"]';
+  function beside(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !/^([a-z0-9[\]+=-]|page(up|down))$/i.test(e.key)) return;
+    if (e.target instanceof Element && e.target.closest(OWN)) return;
+    canvas?.key(e);
+  }
 </script>
 
-<div class="flex h-full min-h-0 flex-col" data-testid="data-annotate-view">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="flex h-full min-h-0 flex-col" onkeydown={beside} data-testid="data-annotate-view">
   <div class="flex h-9 shrink-0 items-center gap-1 px-2">
     <button class="step" onclick={() => annotate.step(-1)} disabled={!annotate.index} aria-label="Previous sample" title="Previous sample (P)" data-testid="annotate-previous"><ChevronLeft class="size-4" /></button>
     <button class="step" onclick={() => annotate.step(1)} disabled={annotate.index === null || annotate.index + 1 >= data.total} aria-label="Next sample" title="Next sample (N)" data-testid="annotate-next"><ChevronRight class="size-4" /></button>
@@ -159,17 +171,10 @@
           <Button class="m-2" size="xs" variant="outline" onclick={() => annotate.change({ set: 'class', class: annotate.cls! })} data-testid="annotate-reclass">Change selected to {data.className(annotate.cls)}</Button>
         {/if}
         <h3 class="ov-section">Compare with</h3>
-        <form
-          class="flex items-center gap-1 p-2"
-          onsubmit={(e) => {
-            e.preventDefault();
-            void annotate.compare(besideId.trim() || null);
-          }}
-        >
-          <input class="ov-field flex-1" bind:value={besideId} placeholder="sample id" aria-label="Sample to compare with" data-testid="beside-id" />
-          <Button size="xs" variant="outline" type="submit" data-testid="beside-show">Show</Button>
-          {#if annotate.beside}<Button size="xs" variant="ghost" onclick={() => annotate.compare(null)}>Hide</Button>{/if}
-        </form>
+        <div class="flex items-center gap-1 p-2">
+          <SampleChoice {data} class="min-w-0 flex-1" bind:value={besideId} label="Sample to compare with" testid="beside-id" onchange={(id) => void annotate.compare(id.trim() || null)} />
+          {#if annotate.beside}<Button size="xs" variant="ghost" onclick={() => ((besideId = ''), annotate.compare(null))} data-testid="beside-close">Close</Button>{/if}
+        </div>
         <details class="p-2">
           <summary class="cursor-pointer">Assisting workflow</summary>
           <div class="mt-2"><WorkflowForm {data} choice={annotate.assistant} {types} prompts /></div>

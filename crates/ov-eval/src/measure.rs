@@ -575,14 +575,7 @@ pub(crate) fn measures<'a>(
             times,
             at(0.95),
         );
-        b.values(
-            "time.mean",
-            "Mean run time",
-            Some("ms"),
-            Lower,
-            times,
-            mean,
-        );
+        b.values("time.mean", "Mean run time", Some("ms"), Lower, times, mean);
     }
     if evidence.iter().any(|e| e.memory_bytes.is_some()) {
         let held = |e: &Evidence| {
@@ -967,12 +960,9 @@ fn areas(b: &mut Builder<'_>) {
                 reason::NO_PREDICTIONS,
                 |c| (c.true_positives, c.true_positives + c.false_positives),
             ),
-            (
-                "recall",
-                "Pixel recall of",
-                reason::NO_POSITIVES,
-                |c| (c.true_positives, c.true_positives + c.false_negatives),
-            ),
+            ("recall", "Pixel recall of", reason::NO_POSITIVES, |c| {
+                (c.true_positives, c.true_positives + c.false_negatives)
+            }),
         ];
         for (id, name, why, part) in parts {
             b.share(
@@ -1044,9 +1034,11 @@ fn areas(b: &mut Builder<'_>) {
             "False positive pixels per image",
             (|c| c.false_positives) as fn(&BinaryCounts) -> u64,
         ),
-        ("areas.missed_area", "False negative pixels per image", |c| {
-            c.false_negatives
-        }),
+        (
+            "areas.missed_area",
+            "False negative pixels per image",
+            |c| c.false_negatives,
+        ),
     ] {
         b.values(
             id,

@@ -39,7 +39,17 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   **After it**: keys a person can change, more room around things, less movement also where a
   script moves the view (`shell/motion.test.ts`), and shapes that were measured or annotated
   carried to properties and to samples (`Session::shape_values`).
-  **Now** (same day), three things that belong together:
+  **Latest** (same day): the design review of the whole application the owner asked for. One set of
+  controls drawn by the window and none by the browser, classes, properties, inputs, studies,
+  searches, trainings and proposals designed around what a person decides, standard names for
+  metrics, professional wording. Rules: [design-system.md](ux/design-system.md#controls) and
+  `CLAUDE.md`; what was found and what is open: [surfaces.md](ux/surfaces.md). Looked at in pages
+  and tested as components; **the application has not been read in CI with it, and no person has
+  judged it**. CI run 49381878328 on `cb868bd` failed in two Windows scenarios: `picture` found a
+  fault of the window (keys without effect after a button, corrected), `wiring` read the state
+  from a menu that *Only the graph* puts away (it reads it above the graph now).
+  Next: what surfaces.md has open, then the before and after pictures.
+  **Before it**, three things that belong together:
   *A shape and its place.* Equal size is no relation any more. `ov_session::carry_shape`,
   `Session::place_shape` and the operation `carry` of the dataset service relate two pictures by
   what they are, or say what is missing and what a person may assume

@@ -64,7 +64,7 @@ The order is the harm done, as judged by whoever read the code.
 | 39 | *Next* in annotation uses an old place after the filter changed | corrected in M9.25: the sample is found again in the changed list |
 | 40 | A run by hand always takes the panel below, also from *Debug* | corrected in M9.25: what is looked at stays; only *Problems* and *Results* change places |
 | 41 | Every nudge of an annotation is one change, one undo and a reload of all rows | corrected in M9.25: presses in a row are one change when they rest |
-| 42 | Sample names, paths of settings and ranges have to be typed from memory | in part: files are chosen or dropped on the property (M9.25) |
+| 42 | Sample names, paths of settings and ranges have to be typed from memory | corrected in M9.25 for files and samples: both are found by name; ranges are still typed |
 | 43 | An incomplete filter does nothing and says nothing; saved views cannot be renamed or removed | corrected in M9.25 |
 | 44 | An invalid number stays in its field without a message | corrected in M9.25: it says what it needs, and Escape brings the old one back |
 | 45 | The dataset panel of the editor draws every row | corrected in M9.25: from 300 samples on only what is looked at |
@@ -80,6 +80,7 @@ The order is the harm done, as judged by whoever read the code.
 | 56 | The list of edges under a plot said positions with one digit less than before the plots were redone (found by `measurement.mjs`, run 49327682617) | corrected in M9.25: what is read has at least two places behind the point |
 | 55 | After the viewer was maximised with its button, its keys did nothing until one clicked the picture (found by `picture.mjs`) | corrected in M9.25 |
 | 56 | Several numbers of a study, and the trials of a search, could not be followed to the samples or settings behind them | corrected in M9.25 for studies and searches |
+| 57 | After a button beside the picture was pressed, the letters of the annotation tools and *next sample* did nothing (found by `picture.mjs`, run 49381878328) | corrected in M9.25: they hold in the whole view, except where one types or chooses |
 
 What works and should survive: changes are commands with one undo step each;
 fit and compatibility come from the backend and not from the interface; results

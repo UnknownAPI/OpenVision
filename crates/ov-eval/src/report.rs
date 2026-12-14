@@ -68,15 +68,9 @@ impl Study {
             ("False rejects", ResultFilter::FalseRejection),
             ("Incorrect labels", ResultFilter::WrongLabel),
             ("Missed objects", ResultFilter::Missed),
-            (
-                "False detections",
-                ResultFilter::FalseFinding,
-            ),
+            ("False detections", ResultFilter::FalseFinding),
             ("Text reading errors", ResultFilter::WrongText),
-            (
-                "Missing measurements",
-                ResultFilter::NotMeasured,
-            ),
+            ("Missing measurements", ResultFilter::NotMeasured),
             (
                 "Decisions that contradict the reference",
                 ResultFilter::WrongDecision,

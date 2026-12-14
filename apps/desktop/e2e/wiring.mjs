@@ -27,7 +27,7 @@ await scenario(
     for (const name of [workflow, 'foreground_ratio.ovflow.layout.json', 'sample.ppm']) copyFileSync(`${example}/${name}`, file(name));
     return [file(workflow)];
   },
-  async ({ page, file, tid, q, text, check, shot, there, gone, until }) => {
+  async ({ page, file, tid, q, text, check, shot, there, gone, has, until }) => {
     const box = (selector) => page.evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r && r.width > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; })()`);
     const revision = () => page.evaluate(`Number(document.querySelector('[data-pane="0"]').dataset.revision)`);
     const places = () => page.evaluate(`Object.fromEntries([...document.querySelectorAll('.svelte-flow__node')].map((n) => { const m = new DOMMatrix(getComputedStyle(n).transform); return [n.dataset.id, [Math.round(m.e), Math.round(m.f)]]; }))`);
@@ -92,7 +92,10 @@ await scenario(
     const between = Object.keys(await places()).find((id) => !(id in before.places));
     const now = await links();
     check((await revision()) === start + 1 && now.some((id) => id.startsWith(`${between}:`)) && now.includes('compare:a'), `one change puts ${between} between the two`);
-    check((await text('status-bar')).includes('0 errors'), 'the workflow is valid');
+    // Only the graph is shown: the state is said above it, and the file menu
+    // with its count of errors is away.
+    await has('toolbar-status', 'Valid');
+    check((await page.evaluate(`document.querySelectorAll('.ov-node .text-destructive').length`)) === 0, 'the workflow is valid');
 
     console.log('what belongs to a node');
     await page.click(`${tid('node-threshold')} .truncate`);

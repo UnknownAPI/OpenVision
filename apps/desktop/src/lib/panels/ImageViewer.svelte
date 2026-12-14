@@ -1826,7 +1826,7 @@
       {#each images as entry (entry.key)}
         <option value={entry.key}>{entry.node}.{entry.port}</option>
       {:else}
-        <option value="">no images</option>
+        <option value="">No images</option>
       {/each}
       {#if pausedEntries.length > 0 && pane === 'primary'}
         <optgroup label="Paused run">

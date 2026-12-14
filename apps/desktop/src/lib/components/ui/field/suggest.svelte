@@ -2,7 +2,7 @@
   // A text with suggestions: what is known is offered, anything else may be typed.
   import { Popup } from '../popup';
 
-  let { value = $bindable(''), offers, label, placeholder = '', class: more = '', testid, onchange }: { value?: string; offers: readonly { value: string; text: string }[]; label: string; placeholder?: string; class?: string; testid?: string; onchange?: (value: string) => void } = $props();
+  let { value = $bindable(''), offers, label, placeholder = '', class: more = '', testid, onchange, onquery }: { value?: string; offers: readonly { value: string; text: string }[]; label: string; placeholder?: string; class?: string; testid?: string; onchange?: (value: string) => void; /** Who finds the offers; they are then shown as they come. */ onquery?: (words: string) => void } = $props();
 
   let input = $state<HTMLInputElement>();
   let open = $state(false);
@@ -10,7 +10,7 @@
   let at = $state(-1);
   const id = $props.id();
   const shown = $derived.by(() => {
-    const words = narrowed ? value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
+    const words = narrowed && !onquery ? value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
     return offers.filter((o) => words.every((w) => `${o.value} ${o.text}`.toLowerCase().includes(w)));
   });
   // What a known value is called covers it until a person goes into the field.
@@ -20,6 +20,7 @@
     if (open) return;
     [open, narrowed] = [true, false];
     at = offers.findIndex((o) => o.value === value);
+    onquery?.('');
   }
   function take(next: string): void {
     value = next;
@@ -63,6 +64,7 @@
   onpointerdown={show}
   oninput={() => {
     [open, narrowed, at] = [true, true, 0];
+    onquery?.(value);
   }}
   onchange={() => onchange?.(value)}
   onkeydown={key}

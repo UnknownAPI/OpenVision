@@ -299,6 +299,16 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   folds the rest away, keeps meaning out of components, makes one gesture one
   command and one undo step, and never shows a late answer for something else.
   Answer the review questions there in the pull request.
+- Product design, permanent from M9.25 on (docs/ux/design-system.md#controls): no
+  control looks like the browser's (`components/ui`, guarded by `native.test.ts`),
+  and there is one component per task, not one per studio. Design around what the
+  person wants to do, not around the structure behind it: essentials first, the
+  rest folded but saying what is set; never configure several things at once
+  without need; one option is a value, not a list. Saved, default, overridden,
+  effective and previewed values stay distinguishable and exact. Keyboard, focus
+  and names are part of a component. Wording is professional English. A change is
+  reviewed as the whole way a person goes, in light and dark, narrow and wide,
+  with its popups open.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow

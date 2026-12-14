@@ -99,7 +99,7 @@ await inBrowser(join(here, 'dist'), 9381, async (page, site) => {
   await page.evaluate(`window.backend.calls.length = 0`);
   await page.key('k', { code: 'KeyK', keyCode: 75, modifiers: 2 });
   await page.waitFor(`document.querySelector('${tid('palette-query')}') !== null`, 'the list of everything', 5000);
-  await page.send('Input.insertText', { text: 'graph in order' });
+  await page.send('Input.insertText', { text: 'auto-layout' });
   await page.pause(200);
   await page.key('Enter', { keyCode: 13, text: '\r' });
   await page.pause(900);

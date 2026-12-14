@@ -650,7 +650,7 @@
     look.view = zoomAt(view, x, y, wheelFactor(e));
   }
 
-  function key(e: KeyboardEvent): void {
+  export function key(e: KeyboardEvent): void {
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
     const plain = !ctrl && !e.altKey;

@@ -23,8 +23,17 @@ export function formatBytes(bytes: number): string {
   return `${at === 0 || value >= 100 ? Math.round(value) : Number(value.toPrecision(3))} ${units[at]}`;
 }
 
+/** A constant in words: `x 4, y 3`; what is made of others in parentheses. Numbers are exact. */
 export function formatLiteral(literal: Literal): string {
-  return typeof literal === 'number' || typeof literal === 'boolean' ? String(literal) : JSON.stringify(literal);
+  if (literal === null || typeof literal !== 'object') return typeof literal === 'string' ? JSON.stringify(literal) : String(literal);
+  if (Array.isArray(literal)) return `[${literal.map(formatLiteral).join(', ')}]`;
+  const part = (value: Literal) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? `(${formatLiteral(value)})` : formatLiteral(value));
+  return Object.entries(literal)
+    .filter((e): e is [string, Literal] => e[1] !== undefined && e[1] !== null)
+    // What is measured first, what it is called after it.
+    .sort((a, b) => Number(typeof a[1] === 'string') - Number(typeof b[1] === 'string'))
+    .map(([name, value]) => `${name} ${part(value)}`)
+    .join(', ');
 }
 
 function formatNumber(value: number): string {

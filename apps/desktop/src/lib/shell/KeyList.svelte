@@ -63,9 +63,9 @@
 
 <div class="fixed inset-0 z-50" role="presentation" onpointerdown={close}></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="ov-float box" role="dialog" aria-label="Keys" tabindex="-1" bind:this={box} onkeydowncapture={key} data-testid="keys">
+<div class="ov-float box" role="dialog" aria-label="Keyboard shortcuts" tabindex="-1" bind:this={box} onkeydowncapture={key} data-testid="keys">
   <header class="flex items-center gap-2 px-3 pt-3 pb-2">
-    <h2 class="text-sm font-semibold">Keys</h2>
+    <h2 class="text-sm font-semibold">Keyboard shortcuts</h2>
     <input class="h-7 min-w-0 flex-1 rounded-md bg-field px-2" placeholder="Search by command or shortcut" aria-label="Find a command" bind:this={field} bind:value={query} onfocus={() => wait(null)} data-testid="keys-query" />
     {#if keys.any}<Button size="xs" variant="outline" onclick={() => keys.usualForAll()} data-testid="keys-usual">Reset all</Button>{/if}
   </header>
@@ -76,10 +76,10 @@
         <div class="line" class:on={waits?.id === command.id} data-testid="keys-{command.id}">
           <span class="min-w-0 flex-1 truncate">{command.name}</span>
           {#if keys.changed(command)}
-            <button class="again" title="Its usual keys: {command.keys?.map(shown).join(' or ') || 'none'}" aria-label="Reset the shortcut of {command.name}" onclick={() => keys.usual(command, all)}><RotateCcw size={12} /></button>
+            <button class="again" title="Default: {command.keys?.map(shown).join(' or ') || 'none'}" aria-label="Reset the shortcut of {command.name}" onclick={() => keys.usual(command, all)}><RotateCcw size={12} /></button>
           {/if}
           <button class="has" class:none={keys.of(command).length === 0} data-command={command.id} aria-label="Change the shortcut of {command.name}" onclick={() => wait(command)}>
-            {#if waits?.id === command.id}{pressed ? shown(pressed) : 'Press the keys…'}{:else}{keys.of(command).map(shown).join('  ·  ') || 'none'}{/if}
+            {#if waits?.id === command.id}{pressed ? shown(pressed) : 'Press the keys…'}{:else}{keys.of(command).map(shown).join('  ·  ') || 'Assign'}{/if}
           </button>
         </div>
         {#if waits?.id === command.id}
@@ -88,7 +88,7 @@
               {#if wrong}{wrong}{:else if holder}{shown(pressed!)} is “{holder.name}”, which would have {keys.of(holder).length > 1 ? 'Its other shortcut is kept' : 'No shortcut'}.{:else if pressed}Nothing else has it.{:else}Escape leaves it as it was.{/if}
             </span>
             {#if pressed && !wrong}<Button size="xs" onclick={take} data-testid="keys-take">{holder ? 'Reassign' : 'Use it'}</Button>{/if}
-            {#if keys.of(command).length > 0}<Button size="xs" variant="outline" onclick={() => (keys.set(command, [], all), wait(null))} data-testid="keys-none">No keys</Button>{/if}
+            {#if keys.of(command).length > 0}<Button size="xs" variant="outline" onclick={() => (keys.set(command, [], all), wait(null))} data-testid="keys-none">Remove shortcut</Button>{/if}
           </div>
         {/if}
       {/each}

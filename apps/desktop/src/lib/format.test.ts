@@ -44,6 +44,7 @@ describe('formatting', () => {
   it('formats literals and run-time values', () => {
     expect(formatLiteral('a')).toBe('"a"');
     expect(formatLiteral(false)).toBe('false');
+    expect(formatLiteral({ center: { x: 3.25, y: 3 }, radius: 2, frame: null })).toBe('center (x 3.25, y 3), radius 2');
     expect(formatValue(0.6875)).toBe('0.6875');
     expect(
       formatValue({ type: 'core.tensor', element: 'f32', shape: [1, 3, 2, 2], bytes: 48, preview: [0.5, null, 2] }),

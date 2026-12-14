@@ -286,6 +286,17 @@ describe('annotating', () => {
     expect(edits()[0]).toMatchObject({ type: 'std.polygon', points: [[2, 2], [30, 2], [30, 25]] });
   });
 
+  it('keeps the letters of the picture while a button beside it has the focus', async () => {
+    await annotating();
+    const tool = () => at('tool-select').getAttribute('aria-pressed');
+    await shape('std.polygon');
+    expect(tool()).toBe('false');
+    await fireEvent.keyDown(at('beside-id'), { key: 'v' });
+    expect(tool()).toBe('false');
+    await fireEvent.keyDown(at('annotate-next'), { key: 'v' });
+    expect(tool()).toBe('true');
+  });
+
   it('takes a point back with Ctrl Z before it undoes a change', async () => {
     const canvas = await annotating();
     await shape('std.polygon');
@@ -776,6 +787,21 @@ describe('classes, partitions and files', () => {
     await click('setup-export');
     expect(at('training-needs-version')).toBeTruthy();
     expect(at('training-do')).toHaveProperty('disabled', true);
+  });
+});
+
+describe('a sample to compare with', () => {
+  it('is found by its name and shown at once', async () => {
+    await opened('annotate');
+    const field = at('beside-id') as HTMLInputElement;
+    field.value = 'plate_1';
+    await fireEvent.input(field);
+    await waitFor(() => expect(last(backend.data.callsTo('page'))).toMatchObject({ query: { condition: { is: 'text', contains: 'plate_1' } } }));
+    const option = await screen.findByRole('option', { name: /plate_1/ });
+    await fireEvent.click(option);
+    await waitFor(() => expect(model.data.annotate.beside?.id).toBe(field.value));
+    await click('beside-close');
+    expect(model.data.annotate.beside).toBeNull();
   });
 });
 

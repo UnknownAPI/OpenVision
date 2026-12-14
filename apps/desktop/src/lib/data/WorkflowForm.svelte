@@ -1,5 +1,6 @@
 <script lang="ts">
   // Chooses a workflow and says what its inputs get and its outputs become.
+  import { NumberField } from '$lib/components/ui/number';
   import { Select } from '$lib/components/ui/select';
   import type { InputSource } from '$lib/bindings/data/InputSource';
   import type { InterfaceOutput } from '$lib/bindings/data/InterfaceOutput';
@@ -48,7 +49,6 @@
     const next = Object.fromEntries(Object.entries({ ...now, ...change }).filter(([, v]) => v !== undefined && v !== ''));
     choice.become(output, next as Target);
   }
-  const numeric = (text: string) => (text.trim() === '' || !Number.isFinite(Number(text)) ? undefined : Number(text));
 </script>
 
 <div class="flex flex-col gap-1" data-testid="workflow-form">
@@ -107,7 +107,7 @@
               <option value="">Class named by the output</option>
               {#each classes as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
             </Select>
-            <input class="ov-field w-20" placeholder="Minimum score" value={now.minimum_score ?? ''} onchange={(e) => change(output.id, { minimum_score: numeric(e.currentTarget.value) })} aria-label="Minimum score of {output.id}" />
+            <NumberField class="w-32" optional placeholder="Minimum score" value={now.minimum_score ?? null} onchange={(v) => change(output.id, { minimum_score: v ?? undefined })} label="Minimum score of {output.id}" />
             <label class="flex items-center gap-1"><input type="checkbox" checked={now.best ?? false} onchange={(e) => change(output.id, { best: e.currentTarget.checked || undefined })} />Highest score only</label>
             {#if output.fields.length > 0}
               <Select value={now.text ?? ''} onchange={(e) => change(output.id, { text: e.currentTarget.value })} aria-label="Text of {output.id}">

@@ -34,7 +34,7 @@ function written(value: unknown): string {
   if (typeof input === 'string') return `input ${input}`;
   if (typeof variable === 'string') return `@${variable}`;
   if (typeof expression === 'string') return `= ${short(expression)}`;
-  return short(typeof value === 'object' ? JSON.stringify(value) : formatLiteral(value as Literal));
+  return short(formatLiteral(value as Literal));
 }
 
 const OF_A_NODE: ChangedPart[] = ['node', 'connection', 'parameter', 'expression', 'resource', 'operation', 'node_type', 'order'];

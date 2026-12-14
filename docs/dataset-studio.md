@@ -153,7 +153,7 @@ how it was moved and what was assumed.
 ## Proposals
 
 Any workflow can propose. Rules say what becomes of its outputs: annotations
-of a class, the class they name, or a metadata value. *Try it* stores
+of a class, the class they name, or a metadata value. *Preview proposals* stores
 nothing. Stored proposals name the workflow with its checksum, the models and
 the score, and are no ground truth before a person accepted them.
 

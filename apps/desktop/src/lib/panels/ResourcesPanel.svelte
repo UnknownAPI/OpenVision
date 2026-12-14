@@ -236,7 +236,7 @@
           </Select>
           <span>from</span>
           <Button variant={r.source === null ? 'default' : 'outline'} size="xs" onclick={() => r.pickSource()} data-testid="resource-create-source">{r.source === null ? 'Choose file…' : 'Change file…'}</Button>
-          <span class="min-w-0 truncate text-muted-foreground" title={r.source ?? undefined} data-testid="resource-create-source-path">{r.source ?? 'no file chosen'}</span>
+          <span class="min-w-0 truncate text-muted-foreground" title={r.source ?? undefined} data-testid="resource-create-source-path">{r.source ?? 'No file selected'}</span>
         </div>
         {#if r.chosen?.source}
           <p class="text-muted-foreground">{r.chosen.source.description}</p>
@@ -250,7 +250,7 @@
             {/if}
             <label class="ml-auto flex items-center gap-1">
               <input type="checkbox" checked={r.raw} onchange={(e) => r.setRaw(e.currentTarget.checked)} data-testid="resource-create-raw" />
-              as JSON
+              Edit as JSON
             </label>
           </div>
           {#if r.preset}

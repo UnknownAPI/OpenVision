@@ -106,7 +106,7 @@
   {/if}
   {#if model.doc && model.doc.migrated_from !== null}
     <div
-      class="ov-float pointer-events-auto shrink-0 px-3 py-2 text-xs text-warning"
+      class="ov-float pointer-events-auto shrink-0 self-start px-3 py-1.5 text-xs text-warning"
       data-testid="migration-notice"
       title="The file on disk is unchanged. Saving writes the current format and keeps the original next to it as a .v{model.doc.migrated_from}.bak file."
     >

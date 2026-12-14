@@ -2,46 +2,10 @@
   "list": {
     "found": [
       {
-        "id": "openvision.demo.arc",
-        "kind": "guide",
-        "summary": "The less of the circumference is seen, the less is known of the circle.",
-        "title": "A circle from a short arc"
-      },
-      {
-        "id": "openvision.problem.fit",
+        "id": "openvision.problem.order",
         "kind": "problem",
-        "summary": "The edges that were found do not support the shape that was expected.",
-        "title": "A circle or line could not be fitted"
-      },
-      {
-        "id": "openvision.problem.undefined-metric",
-        "kind": "problem",
-        "summary": "There is nothing to divide by: no such samples, or nothing was reported.",
-        "title": "A metric is undefined"
-      },
-      {
-        "id": "openvision.problem.model",
-        "kind": "problem",
-        "summary": "No model was chosen, nothing here can run it, or its inputs are others.",
-        "title": "A model or an optional part is missing"
-      },
-      {
-        "id": "openvision.example.part-check",
-        "kind": "example",
-        "summary": "Find the part, let two regions follow it, and tell rejected parts from inspections that failed.",
-        "title": "A part that moves"
-      },
-      {
-        "id": "openvision.problem.roi-outside",
-        "kind": "problem",
-        "summary": "The region covers no pixel, or not only pixels, of this image.",
-        "title": "A region lies outside the image"
-      },
-      {
-        "id": "openvision.problem.missing-input",
-        "kind": "problem",
-        "summary": "The node needs something that is neither connected nor set.",
-        "title": "An input has no value"
+        "summary": "Two nodes access the same state and no connection defines which runs first.",
+        "title": "Ambiguous execution order"
       },
       {
         "id": "openvision.concept.anomaly",
@@ -62,6 +26,12 @@
         "title": "Calibration"
       },
       {
+        "id": "openvision.problem.calibration",
+        "kind": "problem",
+        "summary": "The calibration belongs to another image or plane, or was withdrawn.",
+        "title": "Calibration not applicable"
+      },
+      {
         "id": "openvision.concept.caliper",
         "kind": "concept",
         "summary": "A narrow strip laid across an edge, along which the edge is searched.",
@@ -70,20 +40,26 @@
       {
         "id": "openvision.example.capsules",
         "kind": "example",
-        "summary": "Real photographs of many parts each: separated, then judged one by one; surfaces; markings read by a model.",
+        "summary": "Real photographs with many parts: separated and judged individually, with surface and marking checks.",
         "title": "Capsules and other small parts"
+      },
+      {
+        "id": "openvision.demo.arc",
+        "kind": "guide",
+        "summary": "The shorter the visible arc, the less certain the fitted circle.",
+        "title": "Circle fit from a short arc"
+      },
+      {
+        "id": "openvision.problem.fit",
+        "kind": "problem",
+        "summary": "The detected edges do not support the expected shape.",
+        "title": "Circle or line fit failed"
       },
       {
         "id": "openvision.example.pcb",
         "kind": "example",
         "summary": "Real photographs: alignment, a reference board, an anomaly model, and both together.",
-        "title": "Circuit boards, by rules and by a model"
-      },
-      {
-        "id": "openvision.demo.surface",
-        "kind": "guide",
-        "summary": "The same picture as for the threshold, but every pixel is compared with those around it.",
-        "title": "Compared with its surroundings"
+        "title": "Circuit board inspection, rule-based and with a model"
       },
       {
         "id": "openvision.concept.contour",
@@ -98,6 +74,12 @@
         "title": "Coordinate frame"
       },
       {
+        "id": "openvision.problem.cycle",
+        "kind": "problem",
+        "summary": "A node depends on its own result.",
+        "title": "Cyclic connections"
+      },
+      {
         "id": "openvision.concept.leakage",
         "kind": "concept",
         "summary": "The test knows something it should not, and the result looks better than it is.",
@@ -106,8 +88,14 @@
       {
         "id": "openvision.guide.datasets",
         "kind": "guide",
-        "summary": "Collect, label, divide, freeze, evaluate, and why in this order.",
-        "title": "Datasets and honest numbers"
+        "summary": "Collect, annotate, split, freeze and evaluate, and why in this order.",
+        "title": "Datasets and reliable evaluation"
+      },
+      {
+        "id": "openvision.guide.inspection",
+        "kind": "guide",
+        "summary": "The order in which an inspection is usually built.",
+        "title": "Designing an inspection"
       },
       {
         "id": "openvision.concept.false-acceptance",
@@ -122,22 +110,10 @@
         "title": "False rejection"
       },
       {
-        "id": "openvision.example.localization",
-        "kind": "example",
-        "summary": "A pattern made from one picture, found turned and moved, and refused where it is ambiguous.",
-        "title": "Find a bracket by its shape"
-      },
-      {
         "id": "openvision.concept.fixture",
         "kind": "concept",
         "summary": "Where a part lies in this image, so that regions and measurements can follow it.",
         "title": "Fixture"
-      },
-      {
-        "id": "openvision.guide.inspection",
-        "kind": "guide",
-        "summary": "The order in which an inspection is usually built.",
-        "title": "From a picture to a decision"
       },
       {
         "id": "openvision.concept.gauge",
@@ -146,10 +122,34 @@
         "title": "Gauge R&R"
       },
       {
+        "id": "openvision.problem.image",
+        "kind": "problem",
+        "summary": "The file does not exist or is not a supported image.",
+        "title": "Image cannot be loaded"
+      },
+      {
+        "id": "openvision.problem.types",
+        "kind": "problem",
+        "summary": "The output of one node does not have the type the other node expects.",
+        "title": "Incompatible port types"
+      },
+      {
+        "id": "openvision.problem.tolerance",
+        "kind": "problem",
+        "summary": "The uncertainty interval contains a tolerance limit, or the uncertainty is unknown.",
+        "title": "Indeterminate tolerance decision"
+      },
+      {
         "id": "openvision.concept.inference",
         "kind": "concept",
         "summary": "Running a trained model on an image.",
         "title": "Inference"
+      },
+      {
+        "id": "openvision.guide.window",
+        "kind": "guide",
+        "summary": "The main areas of the window, the command palette and the essential shortcuts.",
+        "title": "Interface overview"
       },
       {
         "id": "openvision.concept.distortion",
@@ -158,10 +158,16 @@
         "title": "Lens distortion"
       },
       {
+        "id": "openvision.demo.surface",
+        "kind": "guide",
+        "summary": "The same image as for the threshold, with every pixel compared to its neighbourhood.",
+        "title": "Local comparison"
+      },
+      {
         "id": "openvision.example.calibrated",
         "kind": "example",
-        "summary": "Millimetres with their uncertainty, and a decision that can also say: not certain.",
-        "title": "Measured on a calibrated plane"
+        "summary": "Millimetres with uncertainty, and a decision that can be indeterminate.",
+        "title": "Measurement on a calibrated plane"
       },
       {
         "id": "openvision.concept.uncertainty",
@@ -172,8 +178,44 @@
       {
         "id": "openvision.guide.calibration",
         "kind": "guide",
-        "summary": "What to prepare, and how to know that the calibration is good.",
+        "summary": "How to prepare a calibration and verify its quality.",
         "title": "Measuring in millimetres"
+      },
+      {
+        "id": "openvision.demo.area",
+        "kind": "guide",
+        "summary": "Specks, defects and noise are all regions; a minimum area separates them by size.",
+        "title": "Minimum area filter"
+      },
+      {
+        "id": "openvision.demo.contrast",
+        "kind": "guide",
+        "summary": "One caliper strip with a strong edge, a weak edge and noise.",
+        "title": "Minimum edge contrast"
+      },
+      {
+        "id": "openvision.problem.frames",
+        "kind": "problem",
+        "summary": "Positions that are combined are expressed in different frames.",
+        "title": "Mismatched coordinate frames"
+      },
+      {
+        "id": "openvision.problem.missing-input",
+        "kind": "problem",
+        "summary": "A required input is neither connected nor set.",
+        "title": "Missing input value"
+      },
+      {
+        "id": "openvision.problem.model",
+        "kind": "problem",
+        "summary": "No model is selected, no installed runtime can execute it, or its inputs differ.",
+        "title": "Model or optional component missing"
+      },
+      {
+        "id": "openvision.demo.opening",
+        "kind": "guide",
+        "summary": "Removes specks smaller than the kernel and keeps larger regions.",
+        "title": "Morphological opening"
       },
       {
         "id": "openvision.concept.morphology",
@@ -182,16 +224,16 @@
         "title": "Morphology"
       },
       {
-        "id": "openvision.problem.tolerance",
-        "kind": "problem",
-        "summary": "The value lies so near a limit that its uncertainty reaches over it, or the uncertainty is not known.",
-        "title": "Not decided, though there is a value"
+        "id": "openvision.example.part-check",
+        "kind": "example",
+        "summary": "Locates the part, moves two regions with it, and distinguishes rejected parts from failed inspections.",
+        "title": "Moving part with fixtured regions"
       },
       {
         "id": "openvision.example.industrial",
         "kind": "example",
         "summary": "Pose, bore, slot, glue bead, screws, scratches against a reference, and a Data Matrix code.",
-        "title": "One plate, many checks"
+        "title": "Multi-feature plate inspection"
       },
       {
         "id": "openvision.concept.overfitting",
@@ -200,16 +242,16 @@
         "title": "Overfitting"
       },
       {
+        "id": "openvision.problem.fixture",
+        "kind": "problem",
+        "summary": "No pose was found, or several poses match equally well.",
+        "title": "Part not found or ambiguous"
+      },
+      {
         "id": "openvision.concept.pattern",
         "kind": "concept",
         "summary": "Finding where a known shape appears in an image, and at which angle.",
         "title": "Pattern matching"
-      },
-      {
-        "id": "openvision.problem.frames",
-        "kind": "problem",
-        "summary": "Two things that should be combined are measured from different origins.",
-        "title": "Positions of different frames"
       },
       {
         "id": "openvision.concept.precision",
@@ -236,6 +278,12 @@
         "title": "Region of interest"
       },
       {
+        "id": "openvision.problem.roi-outside",
+        "kind": "problem",
+        "summary": "The region lies completely or partly outside this image.",
+        "title": "Region outside the image"
+      },
+      {
         "id": "openvision.concept.invalid",
         "kind": "concept",
         "summary": "A rejected part was judged and failed; an invalid inspection judged nothing.",
@@ -256,8 +304,14 @@
       {
         "id": "openvision.example.components",
         "kind": "example",
-        "summary": "Every region is judged by itself, by the same small function.",
-        "title": "Several parts in one picture"
+        "summary": "Evaluates every region separately with the same subgraph.",
+        "title": "Several parts in one image"
+      },
+      {
+        "id": "openvision.example.localization",
+        "kind": "example",
+        "summary": "A pattern trained from one image, found rotated and shifted, and refused where the match is ambiguous.",
+        "title": "Shape-based localization"
       },
       {
         "id": "openvision.concept.subpixel",
@@ -266,99 +320,45 @@
         "title": "Subpixel localization"
       },
       {
-        "id": "openvision.problem.calibration",
-        "kind": "problem",
-        "summary": "It is for another image, another place, or it was withdrawn.",
-        "title": "The calibration does not apply"
-      },
-      {
-        "id": "openvision.problem.cycle",
-        "kind": "problem",
-        "summary": "A node waits for itself.",
-        "title": "The connections go round in a circle"
-      },
-      {
-        "id": "openvision.problem.format",
-        "kind": "problem",
-        "summary": "Colour where gray is wanted, 16 bits where 8 are, or another size.",
-        "title": "The node takes another kind of picture"
-      },
-      {
-        "id": "openvision.problem.order",
-        "kind": "problem",
-        "summary": "Two nodes touch the same thing, and nothing says which is first.",
-        "title": "The order is not certain"
-      },
-      {
-        "id": "openvision.problem.fixture",
-        "kind": "problem",
-        "summary": "No pose, or several that are equally good.",
-        "title": "The part was not found, or not clearly"
-      },
-      {
-        "id": "openvision.problem.image",
-        "kind": "problem",
-        "summary": "The file is not there, or it is no picture.",
-        "title": "The picture cannot be loaded"
-      },
-      {
-        "id": "openvision.guide.window",
-        "kind": "guide",
-        "summary": "Where things are, and how to call what is not on the screen.",
-        "title": "The window in two minutes"
-      },
-      {
         "id": "openvision.concept.threshold",
         "kind": "concept",
         "summary": "A level that divides values into two sides: pixels into foreground and background, scores into accepted and rejected.",
         "title": "Threshold"
       },
       {
-        "id": "openvision.example.training",
-        "kind": "example",
-        "summary": "Classification, detection, segmentation, anomalies and text, with what came out and what did not.",
-        "title": "Training on real pictures"
-      },
-      {
-        "id": "openvision.problem.types",
-        "kind": "problem",
-        "summary": "What comes out of one node is not what the other one takes.",
-        "title": "Two ports do not fit"
-      },
-      {
         "id": "openvision.demo.threshold",
         "kind": "guide",
-        "summary": "One level for a picture whose light is not even.",
-        "title": "What a threshold does"
+        "summary": "One level applied to an image with uneven lighting.",
+        "title": "Threshold level"
       },
       {
-        "id": "openvision.demo.opening",
-        "kind": "guide",
-        "summary": "Specks smaller than the kernel go; what is larger stays.",
-        "title": "What opening does"
+        "id": "openvision.example.training",
+        "kind": "example",
+        "summary": "Classification, detection, segmentation, anomaly detection and text, with results and limitations.",
+        "title": "Training on real images"
       },
       {
-        "id": "openvision.demo.area",
-        "kind": "guide",
-        "summary": "Specks, defects and noise are all regions; their size tells some of them apart.",
-        "title": "What the least area does"
+        "id": "openvision.problem.undefined-metric",
+        "kind": "problem",
+        "summary": "The denominator is zero: there are no such samples, or nothing was reported.",
+        "title": "Undefined metric"
       },
       {
-        "id": "openvision.demo.contrast",
-        "kind": "guide",
-        "summary": "One strip, a strong edge, a weak one, and noise.",
-        "title": "What the least contrast of a caliper does"
+        "id": "openvision.problem.format",
+        "kind": "problem",
+        "summary": "The node requires a different channel count, bit depth or size.",
+        "title": "Unsupported image format"
       },
       {
         "id": "openvision.example.precision",
         "kind": "example",
-        "summary": "Find a plate, measure it with calipers and fitted shapes, and compare with tolerances.",
-        "title": "Width, slot and hole"
+        "summary": "Locates a plate, measures it with calipers and fitted shapes, and checks tolerances.",
+        "title": "Width, slot and hole measurement"
       },
       {
         "id": "openvision.tutorial.first",
         "kind": "tutorial",
-        "summary": "Is the plate clean? From a picture to a yes or no, and to a no that is right.",
+        "summary": "Build a workflow that accepts a clean plate and rejects a dirty one.",
         "title": "Your first inspection"
       }
     ],
@@ -382,12 +382,12 @@
         ],
         "parameters": [],
         "related": [],
-        "summary": "The file is not there, or it is no picture.",
+        "summary": "The file does not exist or is not a supported image.",
         "text": [
           "A path without a drive or a slash at the beginning starts from the folder of the workflow. A workflow that was never saved has none yet.",
           "PNG, JPEG, BMP and PNM can be read."
         ],
-        "title": "The picture cannot be loaded"
+        "title": "Image cannot be loaded"
       },
       "extension": "openvision.learn",
       "files": [],
@@ -517,8 +517,8 @@
         {
           "id": "openvision.demo.threshold",
           "kind": "guide",
-          "summary": "One level for a picture whose light is not even.",
-          "title": "What a threshold does"
+          "summary": "One level applied to an image with uneven lighting.",
+          "title": "Threshold level"
         },
         {
           "id": "node:std.segment.blobs",
@@ -531,19 +531,19 @@
         {
           "id": "openvision.example.components",
           "kind": "example",
-          "summary": "Every region is judged by itself, by the same small function.",
-          "title": "Several parts in one picture"
+          "summary": "Evaluates every region separately with the same subgraph.",
+          "title": "Several parts in one image"
         },
         {
           "id": "openvision.example.part-check",
           "kind": "example",
-          "summary": "Find the part, let two regions follow it, and tell rejected parts from inspections that failed.",
-          "title": "A part that moves"
+          "summary": "Locates the part, moves two regions with it, and distinguishes rejected parts from failed inspections.",
+          "title": "Moving part with fixtured regions"
         },
         {
           "id": "openvision.tutorial.first",
           "kind": "tutorial",
-          "summary": "Is the plate clean? From a picture to a yes or no, and to a no that is right.",
+          "summary": "Build a workflow that accepts a clean plate and rejects a dirty one.",
           "title": "Your first inspection"
         }
       ]
@@ -673,9 +673,9 @@
           "openvision.concept.blob",
           "openvision.concept.segmentation"
         ],
-        "summary": "Specks, defects and noise are all regions; their size tells some of them apart.",
+        "summary": "Specks, defects and noise are all regions; a minimum area separates them by size.",
         "text": [],
-        "title": "What the least area does"
+        "title": "Minimum area filter"
       },
       "extension": "openvision.learn",
       "files": [],
@@ -729,12 +729,12 @@
           "openvision.concept.fixture",
           "openvision.concept.invalid"
         ],
-        "summary": "Find the part, let two regions follow it, and tell rejected parts from inspections that failed.",
+        "summary": "Locates the part, moves two regions with it, and distinguishes rejected parts from failed inspections.",
         "text": [
           "The regions are drawn once, in the frame of the part. A block must be complete and the ring around it clear.",
           "The dataset beside it has good, defective and unjudgeable parts. Open the dataset panel below and run it: three different answers come out."
         ],
-        "title": "A part that moves"
+        "title": "Moving part with fixtured regions"
       },
       "extension": "openvision.learn",
       "files": [
@@ -828,13 +828,13 @@
           "openvision.guide.inspection",
           "openvision.concept.invalid"
         ],
-        "summary": "Is the plate clean? From a picture to a yes or no, and to a no that is right.",
+        "summary": "Build a workflow that accepts a clean plate and rejects a dirty one.",
         "text": [],
         "title": "Your first inspection",
         "tutorial": {
           "minutes": 10,
           "needs": [
-            "No prior knowledge. Two drawn pictures come with it."
+            "No prior knowledge. Two synthetic images are included."
           ],
           "objective": "A saved workflow that accepts a clean plate and rejects a dirty one.",
           "open": "first_inspection.ovflow.json",
@@ -848,7 +848,7 @@
               ],
               "how": "Press Ctrl K and type “load image”, or drag it from Nodes on the left onto the graph.",
               "text": "Add the node Load Image. A node does one thing; this one reads a file.",
-              "title": "Put a picture in"
+              "title": "Load an image"
             },
             {
               "goals": [
@@ -859,9 +859,9 @@
                   "port": "path"
                 }
               ],
-              "how": "Choose the node and type clean.pgm into Path on the right, or pick the file there.",
-              "text": "Give its Path the picture clean.pgm. It lies beside this workflow, so its name is enough.",
-              "title": "Say which one"
+              "how": "Select the node and enter clean.pgm as Path on the right, or select the file there.",
+              "text": "Set Path to the image clean.pgm. It is in the folder of this workflow, so the file name is sufficient.",
+              "title": "Select the image file"
             },
             {
               "goals": [
@@ -874,9 +874,9 @@
                   "node": "std.image.load"
                 }
               ],
-              "how": "F5 runs. A click on the node, or the arrow keys on the graph, choose it.",
-              "text": "Run the workflow, then choose the node: its picture appears. This is how one looks at every step of an inspection.",
-              "title": "Run it and look"
+              "how": "Press F5 to run. Click the node, or use the arrow keys on the graph, to select it.",
+              "text": "Run the workflow, then select the node to see its image. Every step of an inspection can be viewed this way.",
+              "title": "Run and view the result"
             },
             {
               "goals": [
@@ -887,8 +887,8 @@
                 }
               ],
               "how": "Drag from the output of Load Image into empty space and choose it from the list: it is connected at once. Without a pointer: choose Load Image, then add the node with Ctrl K.",
-              "text": "A picture file is loaded in colour, and the next tools read gray values. Add Convert to Grayscale and connect the picture to it.",
-              "title": "From colour to gray"
+              "text": "The image is loaded in colour, and the next tools require gray values. Add Convert to Grayscale and connect the image to it.",
+              "title": "Convert to grayscale"
             },
             {
               "goals": [
@@ -904,9 +904,9 @@
                   "port": "mode"
                 }
               ],
-              "how": "Set Mode on the right. A level of about 110 fits; try others and watch the picture.",
+              "how": "Set Mode on the right. A level of about 110 works; try others and observe the image.",
               "text": "Add Threshold after it, with the mode Binary Inverse: what is darker than the level becomes white. The dirt is dark, the plate is bright.",
-              "title": "Make the dirt stand out"
+              "title": "Segment the dirt"
             },
             {
               "goals": [
@@ -921,9 +921,9 @@
                   "port": "roi"
                 }
               ],
-              "how": "Choose the node, press “Draw in image” at Region on the right, and pull a rectangle over the left half of the plate, without its border. Numbers can be typed as well.",
+              "how": "Choose the node, press “Draw in image” at Region on the right, and draw a rectangle over the left half of the plate, without its border. Numbers can be typed as well.",
               "text": "The background and the hole are dark as well. Add Region Statistics and draw a region on the plate, left of the hole: only there the white pixels are counted.",
-              "title": "Look only at the plate"
+              "title": "Restrict the region"
             },
             {
               "goals": [
@@ -940,7 +940,7 @@
               ],
               "how": "The node is in Nodes under Math, or with Ctrl K: “less or equal”.",
               "text": "Connect Non-zero Pixels, the number of white ones, to A of the node Less or Equal, and give B a limit: 20 pixels of dirt may stay.",
-              "title": "Decide"
+              "title": "Add the decision"
             },
             {
               "goals": [
@@ -953,9 +953,9 @@
                   "pass": true
                 }
               ],
-              "how": "Choose the node and press “Publish as a workflow output” beside its result. Then F5.",
-              "text": "What an inspection tells the outside are its outputs. Make the result of Less or Equal one, and run: the clean plate is accepted.",
-              "title": "Publish the answer"
+              "how": "Select the node and press “Publish as a workflow output” beside its result. Then F5.",
+              "text": "The results of an inspection are its outputs. Publish the result of Less or Equal as an output and run: the clean plate is accepted.",
+              "title": "Publish the output"
             },
             {
               "goals": [
@@ -971,8 +971,8 @@
                 }
               ],
               "how": "If it is still accepted, look at the picture of Threshold: the region must cover the dirt at the left.",
-              "text": "Change the path to dirty.pgm and run. The answer is no. Nothing went wrong: the part was inspected and rejected. Had the picture been missing, there would be no answer at all, and that is something else.",
-              "title": "Now a dirty one"
+              "text": "Change the path to dirty.pgm and run. The part is rejected. This is a valid inspection result; if the image were missing, the inspection would be invalid and there would be no decision.",
+              "title": "Test a defective part"
             },
             {
               "goals": [
@@ -981,8 +981,8 @@
                 }
               ],
               "how": "Ctrl S.",
-              "text": "Save the workflow. The file has what the inspection does, and nothing about the window.",
-              "title": "Keep it"
+              "text": "Save the workflow. The file contains the inspection only, not the window layout.",
+              "title": "Save the workflow"
             }
           ]
         }
@@ -1037,14 +1037,14 @@
         {
           "id": "openvision.guide.window",
           "kind": "guide",
-          "summary": "Where things are, and how to call what is not on the screen.",
-          "title": "The window in two minutes"
+          "summary": "The main areas of the window, the command palette and the essential shortcuts.",
+          "title": "Interface overview"
         },
         {
           "id": "openvision.guide.inspection",
           "kind": "guide",
           "summary": "The order in which an inspection is usually built.",
-          "title": "From a picture to a decision"
+          "title": "Designing an inspection"
         },
         {
           "id": "openvision.concept.invalid",

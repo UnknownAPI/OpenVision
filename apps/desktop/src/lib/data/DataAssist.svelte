@@ -16,6 +16,8 @@
   import { Button } from '$lib/components/ui/button';
   import type { DataModel } from '$lib/state/data.svelte';
   import type { TypeMap } from '$lib/types';
+  import { Section } from '$lib/components/ui/section';
+  import SampleChoice from './SampleChoice.svelte';
   import { words } from './show';
   import WorkflowForm from './WorkflowForm.svelte';
 
@@ -29,7 +31,10 @@
     return { condition: { is: 'listed', samples: [...data.selected] } };
   });
   const count = $derived(data.selectedCount || data.total);
-  const which = $derived(`${count} samples ${data.selectedCount > 0 ? 'selected' : 'the filter finds'}`);
+  const which = $derived(`${count} ${data.selectedCount > 0 ? 'selected ' : ''}sample${count === 1 ? '' : 's'}`);
+  const held = $derived(!data.draft || data.busy !== null);
+  /** The one thing that is missing before proposals can be looked at. */
+  const missing = $derived(!data.draft ? 'A frozen version cannot be changed' : !choice.use ? '' : choice.rules.length === 0 ? 'Map at least one output to a target' : !choice.ready ? 'Assign all required inputs' : '');
 
   let existing = $state<Existing>('replace_same');
   const found = $derived(data.reports.proposal?.found ?? null);
@@ -39,7 +44,7 @@
     const request: Loose<ProposeRequest> = { query: where as Loose<Query>, rules: choice.rules as Loose<ProposeRequest['rules']>, existing };
     const workflow = choice.use as Loose<WorkflowUse>;
     const go = async (apply: boolean): Promise<void> => {
-      const made = await data.long(apply ? 'Storing proposals' : 'Looking', { op: 'propose', workflow, request, apply });
+      const made = await data.long(apply ? 'Storing proposals' : 'Previewing proposals', { op: 'propose', workflow, request, apply });
       if (made) data.report('proposal', { proposal: made.proposal, stored: apply, again: () => go(true) });
       if (made && apply) await data.refresh();
     };
@@ -57,7 +62,7 @@
     const request: Loose<PropagateRequest> = { from: from.trim(), annotations: [], to: where as Loose<Query>, carrier };
     const workflow = by === 'workflow' && choice.use ? { workflow: choice.use as Loose<WorkflowUse> } : {};
     const go = async (apply: boolean): Promise<void> => {
-      const made = await data.long(apply ? 'Storing proposals' : 'Carrying over', { op: 'propagate', request, apply, ...workflow });
+      const made = await data.long(apply ? 'Storing proposals' : 'Previewing proposals', { op: 'propagate', request, apply, ...workflow });
       if (made) data.report('proposal', { proposal: made.proposal, stored: apply, again: () => go(true) });
       if (made && apply) await data.refresh();
     };
@@ -66,19 +71,17 @@
 
   let cls = $state('');
   let source = $state('');
-  let least = $state('');
-  let most = $state('');
-  const limit = (t: string) => (t.trim() === '' || !Number.isFinite(Number(t)) ? undefined : Number(t));
+  let least = $state<number | null>(null);
+  let most = $state<number | null>(null);
   async function review(state: ReviewState): Promise<void> {
-    const [minimum_score, maximum_score] = [limit(least), limit(most)];
     const done = await data.edit({
       edit: 'review_proposals',
       samples: data.selectedCount > 0 ? data.selection : { query: data.query },
       state,
       ...(cls ? { class: cls } : {}),
       ...(source ? { source: source as Source } : {}),
-      ...(minimum_score === undefined ? {} : { minimum_score }),
-      ...(maximum_score === undefined ? {} : { maximum_score }),
+      ...(least === null ? {} : { minimum_score: least }),
+      ...(most === null ? {} : { maximum_score: most }),
     });
     if (done) data.notice = `${done.summary}: ${done.annotations.length} annotations.`;
   }
@@ -87,106 +90,122 @@
   }
 </script>
 
-<div class="grid h-full content-start gap-4 overflow-y-auto p-4 lg:grid-cols-2" data-testid="data-assist">
-  <section class="flex flex-col gap-2 ov-part">
-    <h2 class="font-semibold">Generate proposals with a workflow</h2>
-    <p class="text-muted-foreground">Runs on the {which}. What it finds is a proposal until a person accepts it.</p>
-    <WorkflowForm {data} {choice} {types} />
-    <label class="flex items-center gap-2">
-      Existing proposals
-      <Select bind:value={existing}>
-        <option value="replace_same">Replace those of this workflow</option>
-        <option value="keep">Keep all</option>
-        <option value="only_unannotated">Only samples without annotations</option>
-      </Select>
-    </label>
-    <Button
-      class="self-start"
-      size="xs"
-      disabled={!choice.ready || choice.rules.length === 0 || !data.draft || data.busy !== null}
-      onclick={propose}
-      data-testid="propose-try">Try it</Button
-    >
-  </section>
+<div class="h-full overflow-y-auto p-4" data-testid="data-assist">
+  <div class="mx-auto flex max-w-2xl flex-col gap-3">
+  <p class="ov-text text-muted-foreground" data-testid="assist-scope">
+    Applies to {which}{data.selectedCount > 0 ? '' : data.asked.length > 0 ? ' matching the filter' : ', the entire dataset'}. A proposal is not ground truth until a person accepts it.
+  </p>
 
-  <section class="flex flex-col gap-2 ov-part">
-    <h2 class="font-semibold">Propagate annotations to other images</h2>
-    <p class="text-muted-foreground">For images of the same scene, shifted or rotated. Confirmed annotations of one sample become proposals on the {which}.</p>
-    <label class="flex items-center gap-2">From sample <input class="ov-field w-32 font-mono" bind:value={from} placeholder={data.annotate.id ?? 's000001'} data-testid="propagate-from" /></label>
-    <label class="flex items-center gap-2">
-      Motion
+  <Section title="Generate proposals with a workflow" testid="assist-generate">
+    <WorkflowForm {data} {choice} {types} />
+    {#if choice.use}
+      <label class="ov-row"><span>Existing proposals</span>
+        <Select bind:value={existing}>
+          <option value="replace_same">Replace proposals of this workflow</option>
+          <option value="keep">Keep all</option>
+          <option value="only_unannotated">Skip annotated samples</option>
+        </Select>
+      </label>
+    {/if}
+    <div class="mt-1 flex items-center gap-2">
+      <Button size="xs" disabled={held || !choice.use || missing !== ''} onclick={propose} data-testid="propose-try">Preview proposals</Button>
+      {#if missing}<span class="text-muted-foreground">{missing}</span>{/if}
+    </div>
+  </Section>
+
+  <Section title="Propagate annotations from a sample" folds open={false} testid="assist-propagate" summary={from ? (by === 'matrix' ? 'Known offset' : 'Registration') : ''} note="For images of the same scene, shifted or rotated. Confirmed annotations of the source sample become proposals on the others.">
+    <div class="ov-row"><span>Source sample</span><SampleChoice {data} class="w-full" bind:value={from} label="Source sample" testid="propagate-from" /></div>
+    <label class="ov-row"><span>Alignment</span>
       <Select bind:value={by}>
-        <option value="matrix">Known transform</option>
+        <option value="matrix">Known offset</option>
         <option value="workflow">Registration by the selected workflow</option>
       </Select>
     </label>
     {#if by === 'matrix'}
-      <div class="flex gap-2">
-        <label>x <NumberField class="w-20" bind:value={dx} /></label>
-        <label>y <NumberField class="w-20" bind:value={dy} /></label> pixels
+      <div class="ov-row"><span>Offset</span>
+        <div class="flex items-center gap-2">
+          <span class="text-muted-foreground">X</span><NumberField class="w-24" bind:value={dx} unit="px" label="Offset X" />
+          <span class="text-muted-foreground">Y</span><NumberField class="w-24" bind:value={dy} unit="px" label="Offset Y" />
+        </div>
       </div>
+    {:else if !choice.use}
+      <p class="text-muted-foreground">Choose the registration workflow above.</p>
     {:else}
-      <label class="flex items-center gap-2">
-        Transform output
+      <label class="ov-row"><span>Transform output</span>
         <Select bind:value={output}>
-          <option value="">…</option>
+          <option value="">Not selected</option>
           {#each choice.face?.outputs ?? [] as o (o.id)}<option value={o.id}>{o.id}</option>{/each}
         </Select>
       </label>
-      <label class="flex items-center gap-1"><input type="checkbox" bind:checked={inverse} />Transform maps the target image to the source</label>
+      <label class="ov-row"><span>Direction</span>
+        <Select value={inverse ? 'back' : 'on'} onchange={(e) => (inverse = e.currentTarget.value === 'back')}>
+          <option value="on">Source image to target image</option>
+          <option value="back">Target image to source image</option>
+        </Select>
+      </label>
     {/if}
     <Button
-      class="self-start"
+      class="mt-1 self-start"
       size="xs"
-      disabled={from.trim() === '' || (by === 'workflow' && (!choice.ready || output === '')) || !data.draft || data.busy !== null}
+      disabled={from.trim() === '' || (by === 'workflow' && (!choice.ready || output === '')) || held}
       onclick={propagate}
-      data-testid="propagate-try">Try it</Button
+      data-testid="propagate-try">Preview proposals</Button
     >
-  </section>
+  </Section>
 
   {#if found}
     {@const p = found.proposal}
-    <section class="flex flex-col gap-2 ov-part" data-testid="proposal" data-stored={found.stored}>
-      <h2 class="font-semibold">{found.stored ? 'Stored' : 'It would make'}</h2>
+    <div data-testid="proposal" data-stored={found.stored}>
+    <Section title={found.stored ? 'Proposals created' : 'Preview'} summary={found.stored ? '' : 'Not stored'}>
       <p data-testid="proposal-counts">
-        {p.annotations} annotations{p.values > 0 ? ` and ${p.values} values` : ''} on {p.with_proposals} of {p.samples} samples{p.replaced > 0 ? `, in place of ${p.replaced} earlier proposals` : ''}.
+        {p.annotations} annotations{p.values > 0 ? ` and ${p.values} values` : ''} on {p.with_proposals} of {p.samples} samples{p.replaced > 0 ? `, replacing ${p.replaced} earlier proposals` : ''}.
       </p>
-      {#if p.left_out > 0}<p>{p.left_out} results were left out by the rules.</p>{/if}
-      {#if p.locked > 0}<p>{p.locked} samples are in locked partitions and stay as they are.</p>{/if}
-      {#if p.annotated > 0}<p>{p.annotated} samples have annotations already and were left alone.</p>{/if}
+      {#if p.left_out > 0}<p class="text-muted-foreground">{p.left_out} results excluded by the output mapping.</p>{/if}
+      {#if p.locked > 0}<p class="text-muted-foreground">{p.locked} samples in locked partitions were not changed.</p>{/if}
+      {#if p.annotated > 0}<p class="text-muted-foreground">{p.annotated} annotated samples were skipped.</p>{/if}
       {#each Object.entries(p.problem_counts) as [code, n] (code)}<p class="text-destructive">{words(code)}: {n} samples</p>{/each}
       {#if p.problems.length > 0}
-        <ul class="max-h-40 overflow-y-auto border p-1 rounded-md">
+        <ul class="max-h-40 overflow-y-auto rounded-md bg-field p-1.5">
           {#each p.problems as q, i (i)}
             <li class="ov-text"><button class="font-mono underline" onclick={() => look([q.sample])}>{q.sample}</button> {q.message}</li>
           {/each}
         </ul>
       {/if}
       {#if !found.stored}
-        <Button class="self-start" size="xs" disabled={p.annotations + p.values === 0 || data.busy !== null} onclick={() => found?.again()} data-testid="propose-store">Create proposals</Button>
+        <Button class="mt-1 self-start" size="xs" disabled={p.annotations + p.values === 0 || data.busy !== null} onclick={() => found?.again()} data-testid="propose-store">Create proposals</Button>
       {/if}
-    </section>
+    </Section>
+    </div>
   {/if}
 
-  <section class="flex flex-col gap-2 ov-part" data-testid="review-many">
-    <h2 class="font-semibold">Review proposals in bulk</h2>
-    <p class="text-muted-foreground">Limit to {which}, and only those not reviewed yet. One step to undo.</p>
-    <div class="flex flex-wrap gap-2">
+  <Section title="Review proposals in bulk" testid="review-many" note="Changes only proposals that are not reviewed yet, as one undo step.">
+    <label class="ov-row"><span>Class</span>
       <Select bind:value={cls} aria-label="Class">
-        <option value="">any class</option>
+        <option value="">All classes</option>
         {#each classes as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
       </Select>
+    </label>
+    <label class="ov-row"><span>Source</span>
       <Select bind:value={source} aria-label="Source">
-        <option value="">any source</option>
-        {#each ['classical', 'model', 'propagation', 'import'] as s (s)}<option value={s}>{s}</option>{/each}
+        <option value="">All sources</option>
+        <option value="classical">Classical workflow</option>
+        <option value="model">Model</option>
+        <option value="propagation">Propagation</option>
+        <option value="import">Import</option>
       </Select>
-      <input class="ov-field w-20" bind:value={least} placeholder="Minimum score" aria-label="Minimum score" />
-      <input class="ov-field w-20" bind:value={most} placeholder="to" aria-label="Maximum score" />
+    </label>
+    <div class="ov-row"><span>Score</span>
+      <div class="flex items-center gap-2">
+        <NumberField class="w-24" optional bind:value={least} placeholder="Minimum" label="Minimum score" />
+        <span class="text-muted-foreground">to</span>
+        <NumberField class="w-24" optional bind:value={most} placeholder="Maximum" label="Maximum score" />
+      </div>
     </div>
-    <div class="flex gap-2">
-      <Button size="xs" disabled={!data.draft} onclick={() => review('accepted')} data-testid="review-many-accept">Accept</Button>
-      <Button size="xs" variant="outline" disabled={!data.draft} onclick={() => review('rejected')}>Reject</Button>
+    <div class="mt-1 flex gap-2">
+      <Button size="xs" disabled={!data.draft} onclick={() => review('accepted')} data-testid="review-many-accept">Accept matching</Button>
+      <Button size="xs" variant="outline" disabled={!data.draft} onclick={() => review('rejected')}>Reject matching</Button>
       <Button size="xs" variant="outline" disabled={!data.draft} onclick={() => review('awaiting_review')}>Mark for review</Button>
     </div>
-  </section>
+  </Section>
+  </div>
 </div>

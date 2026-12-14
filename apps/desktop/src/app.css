@@ -949,6 +949,7 @@ button.ov-chip:hover:not(:disabled) {
 .ov-ground .svelte-flow__controls,
 .ov-ground .svelte-flow__minimap {
   overflow: hidden;
+  background: var(--panel);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-small);
 }

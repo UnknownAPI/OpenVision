@@ -30,7 +30,7 @@ card, muted, popover; 4.5 is the least for this size, WCAG 2 AA):
 | Text on the main button | 5.9 | 7.7 |
 
 Not there yet: tokens for type and spacing (the sizes are written into the components;
-the smallest is 11 px), hover and pressed states of every component.
+the smallest is 11 px).
 
 ## Approved, in the prototypes
 
@@ -73,6 +73,49 @@ values. The exact value stays available.
 
 **Density and scaling** (14): comfortable and compact; both themes with equal
 care; contrast measured, not assumed.
+
+## Controls
+
+Nothing in the window is drawn by the browser. A native element may stay underneath, for its
+keyboard, its name and its value; what is seen is ours. `components/ui/native.test.ts` refuses
+the native ones in the code. What belongs to the operating system stays its own: choosing
+files and folders, permissions, the frame of the window.
+
+| For | Use | Not |
+| --- | --- | --- |
+| Two or three fixed options | `ov-pick` (segmented) | a list |
+| One of several | `Select` (type-ahead; a search from many on; groups; a second line from `title`) | `<select>` |
+| One of one | nothing to choose: `Select` shows the value as text | a list with one entry |
+| A known name or any text | `Suggest` | `<datalist>` |
+| A number | `NumberField`: typed, pulled, arrows (Shift coarse, Alt fine), unit, limits, empty = default | `type="number"` |
+| A value in a range one feels | `Slider` beside its number | `type="range"` |
+| A colour | `ColorPicker`: area, hue, hex, RGB, HSV, palette, recent; Escape gives back what was | `type="color"` |
+| A date | `DateField` | `type="date"` |
+| Several words | `Tags` | commas in a text field |
+| Yes or no before something is lost | `backend.confirm(question, { action, danger })`; the button says the action | *OK* |
+| A hint | `title`; `shell/Tips.svelte` draws it | a bubble of one's own |
+| A menu, a list, a small form at a place | `Popup`: top layer, turns at the edge of the window, Escape, focus back | `position: absolute` in a panel |
+
+**Forms.** One setting is an `ov-row`: label, control. Rows that belong together are a
+`Section` with a title, what is set in it at its right, and one sentence only where the title
+does not suffice. What is set now and then is a `Section` that `folds`; folded, it still says
+what is set. A value that is not the default has a blue point that leads back
+(`ov-modified`); parameters of extensions go through `data/Parameters.svelte`, which does
+this and finds and filters them. A long form ends in `ov-actions`: what will happen, or the one
+thing that is missing, beside the button.
+
+**A list one manages** (classes, metadata fields, inputs, variables) is a list with the name,
+what matters and the number of uses; the definition opens for the chosen one. Values of a run
+and the definition are different places.
+
+**Values** are said exactly where they are edited and rounded only where they are read, with
+the exact one in the hint. Default, modified, inherited, previewed and effective values are
+told apart by a word, never by colour alone.
+
+**Wording.** Professional English: a button names the action (*Apply split*), a label the thing
+(*Validation*), an error what happened and what to do. Sentence case. Identifiers are shown as
+they are, and only where one needs them. The usual term of the field, not a description of it:
+*False acceptance rate*, not *defective parts accepted*.
 
 ## Placing a node
 
