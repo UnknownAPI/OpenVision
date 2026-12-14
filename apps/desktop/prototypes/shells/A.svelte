@@ -1,17 +1,15 @@
 <script lang="ts">
-  // Concept A, Workbench. One sidebar whose subject is chosen on the rail,
-  // editors as tabs that can stand beside each other, properties of what is
-  // chosen, and a lower panel that is closed until something calls for it.
+  // The workbench (concept A) as the owner asked for it on 2026-12-14: rounder,
+  // smoother, few lines. The graph is the ground; a panel with its subjects as
+  // words, other documents, the properties and the tools lie on it as sheets.
   import { untrack } from 'svelte';
-  import Files from '@lucide/svelte/icons/files';
-  import Blocks from '@lucide/svelte/icons/blocks';
-  import Images from '@lucide/svelte/icons/images';
   import Play from '@lucide/svelte/icons/play';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Search from '@lucide/svelte/icons/search';
+  import PanelLeft from '@lucide/svelte/icons/panel-left';
   import PanelRight from '@lucide/svelte/icons/panel-right';
-  import CircleX from '@lucide/svelte/icons/circle-x';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import X from '@lucide/svelte/icons/x';
   import SunMoon from '@lucide/svelte/icons/sun-moon';
   import Explorer from '../shared/Explorer.svelte';
@@ -27,9 +25,11 @@
   import { nameOf, OUTCOMES, runs } from '../shared/runs.svelte';
   import { shell } from '../shared/shell.svelte';
 
-  const SIDES = [['project', 'Project', Files], ['nodes', 'Nodes', Blocks], ['pictures', 'Pictures', Images]] as const;
+  const SIDES = [['project', 'Project'], ['nodes', 'Nodes'], ['pictures', 'Pictures']] as const;
+  const EDGE = 10;
+  const PROPS = 280;
   let side = $state<'project' | 'nodes' | 'pictures' | null>('project');
-  let wide = $state(248);
+  let wide = $state(256);
   let props = $state(true);
   let lower = $state<'problems' | 'timings' | null>(null);
   $effect(() => {
@@ -44,7 +44,7 @@
   function size(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    const go = (m: PointerEvent) => { const w = m.clientX - 44; if (w < 130) side = null; else wide = Math.min(460, Math.max(190, w)); };
+    const go = (m: PointerEvent) => { const w = m.clientX - EDGE; if (w < 150) side = null; else wide = Math.min(460, Math.max(224, w)); };
     el.addEventListener('pointermove', go);
     el.addEventListener('pointerup', () => el.removeEventListener('pointermove', go), { once: true });
   }
@@ -52,74 +52,79 @@
 </script>
 
 <div class="a">
-  <header>
-    <strong>Parts line</strong>
-    <button class="icon" title="Undo (Ctrl Z)" aria-label="Undo" disabled={!graph.past.length} onclick={graph.undo}><Undo2 /></button>
-    <button class="icon" title="Redo (Ctrl Y)" aria-label="Redo" disabled={!graph.future.length} onclick={graph.redo}><Redo2 /></button>
-    <button class="find" onclick={() => (shell.palette = true)}><Search size={13} /><span class="grow">Find anything</span><span class="key">Ctrl K</span></button>
-    <button class="btn" title="The picture the workflow runs on" onclick={() => (side = 'pictures')}>{nameOf(runs.sample)}</button>
-    <button class="btn main" disabled={problems.stops > 0} title={problems.stops ? 'Something keeps it from running' : 'Run (F5)'}><Play />Run</button>
-    <button class="icon" class:on={props} title="Properties" aria-label="Properties" onclick={() => (props = !props)}><PanelRight /></button>
-  </header>
-  <nav aria-label="Sidebar">
-    {#each SIDES as [id, name, Icon] (id)}
-      <button class="rail" class:on={side === id} title={name} aria-label={name} aria-pressed={side === id} onclick={() => (side = side === id ? null : id)} data-testid="rail-{id}"><Icon size={19} strokeWidth={1.6} /></button>
-    {/each}
-    <span class="grow"></span>
-    <button class="rail" title="Light or dark" aria-label="Light or dark" onclick={() => (shell.theme = shell.theme === 'dark' ? 'light' : 'dark')}><SunMoon size={18} strokeWidth={1.6} /></button>
-  </nav>
+  <main><Groups left={side ? wide + 2 * EDGE : 10} right={props ? PROPS + 2 * EDGE : 10} bottom={66} /></main>
+
   {#if side}
-    <aside class="left" style:width="{wide}px">
-      <div class="head">{SIDES.find((s) => s[0] === side)![1]}</div>
+    <aside class="sheet left" style:width="{wide}px" aria-label="Project">
+      <header><strong class="grow cut">Parts line</strong>
+        <button class="icon" title="Light or dark" aria-label="Light or dark" onclick={() => (shell.theme = shell.theme === 'dark' ? 'light' : 'dark')}><SunMoon /></button>
+        <button class="icon" title="Put the panel away" aria-label="Put the panel away" onclick={() => (side = null)}><PanelLeft /></button>
+      </header>
+      <div class="pick" role="group" aria-label="What the panel shows">
+        {#each SIDES as [id, name] (id)}<button class:on={side === id} aria-pressed={side === id} onclick={() => (side = id)} data-testid="rail-{id}">{name}</button>{/each}
+      </div>
       <div class="fill">{#if side === 'project'}<Explorer />{:else if side === 'nodes'}<Tray />{:else}<Samples onopen={() => shell.open('picture')} />{/if}</div>
       <div class="edge" role="separator" aria-orientation="vertical" onpointerdown={size}></div>
     </aside>
   {/if}
-  <main>
-    <div class="fill"><Groups /></div>
+
+  {#if props}
+    <aside class="sheet right" aria-label="Properties">
+      <header>
+        <button class="btn grow" title="The picture the workflow runs on" onclick={() => (side = 'pictures')}><span class="cut grow">{nameOf(runs.sample)}</span><ChevronDown /></button>
+        <button class="btn main" disabled={problems.stops > 0} title={problems.stops ? 'Something keeps it from running' : 'Run (F5)'}><Play />Run</button>
+        <button class="icon" title="Put the panel away" aria-label="Properties" onclick={() => (props = false)}><PanelRight /></button>
+      </header>
+      <div class="fill"><Props ask="Choose a node to see what it reads, its settings and what it gave." /></div>
+    </aside>
+  {/if}
+
+  <div class="low" style:left="{side ? wide + 2 * EDGE : 10}px" style:right="{props ? PROPS + 2 * EDGE : 10}px">
     {#if lower}
-      <section class="lower">
-        <div class="tabs">
-          <button class:on={lower === 'problems'} onclick={() => (lower = 'problems')}>Problems</button>
-          <button class:on={lower === 'timings'} onclick={() => (lower = 'timings')}>Timings</button>
+      <section class="sheet lower" aria-label={lower === 'problems' ? 'Problems' : 'Timings'}>
+        <header>
+          <div class="pick"><button class:on={lower === 'problems'} onclick={() => (lower = 'problems')}>Problems</button><button class:on={lower === 'timings'} onclick={() => (lower = 'timings')}>Timings</button></div>
           <span class="grow"></span><button class="icon" aria-label="Close" onclick={() => (lower = null)}><X /></button>
-        </div>
+        </header>
         <div class="fill">{#if lower === 'problems'}<Problems />{:else}<Timings />{/if}</div>
       </section>
     {/if}
-  </main>
-  {#if props}<aside class="right"><Props ask="Choose a node to see what it reads, its settings and what it gave." /></aside>{/if}
-  <footer>
-    <button onclick={() => (lower = lower === 'problems' ? null : 'problems')} class:bad={problems.stops > 0} data-testid="status-problems"><CircleX size={13} />{problems.list.length} {problems.list.length === 1 ? 'problem' : 'problems'}</button>
-    <button onclick={() => (lower = lower === 'timings' ? null : 'timings')}>{nameOf(runs.sample)}: <b class={outcome[1]}>{outcome[0]}</b></button>
-    <span class="grow cut quiet" role="status">{graph.said}</span>
-    <Tasks />
-  </footer>
+    <div class="sheet tools" role="toolbar" aria-label="Workflow">
+      {#if !side}<button class="icon" title="Project, nodes, pictures" aria-label="Show the panel" onclick={() => (side = 'project')}><PanelLeft /></button>{/if}
+      <button class="icon" title="Undo (Ctrl Z)" aria-label="Undo" disabled={!graph.past.length} onclick={graph.undo}><Undo2 /></button>
+      <button class="icon" title="Redo (Ctrl Y)" aria-label="Redo" disabled={!graph.future.length} onclick={graph.redo}><Redo2 /></button>
+      <button class="icon" title="Find anything (Ctrl K)" aria-label="Find anything" onclick={() => (shell.palette = true)}><Search /></button>
+      <button class="told" onclick={() => (lower = lower ? null : 'problems')} aria-expanded={lower !== null} data-testid="status-problems">
+        <i class="light {outcome[1]}"></i><b class={outcome[1]}>{outcome[0]}</b><span class="quiet">{problems.list.length === 0 ? 'no problems' : `${problems.list.length} ${problems.list.length === 1 ? 'problem' : 'problems'}`}</span>
+      </button>
+      <Tasks calm />
+      {#if !props}<button class="btn main" disabled={problems.stops > 0} title="Run (F5)"><Play />Run</button><button class="icon" title="Properties" aria-label="Properties" onclick={() => (props = true)}><PanelRight /></button>{/if}
+    </div>
+  </div>
+  <span class="said" role="status">{graph.said}</span>
 </div>
 
 <style>
-  .a { display: grid; grid-template: 'h h h h' 40px 'n s m r' minmax(0, 1fr) 'f f f f' 26px / 44px auto minmax(0, 1fr) auto; height: 100%; background: var(--surface); }
-  header { grid-area: h; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); background: var(--app); }
-  header strong { margin-right: 8px; white-space: nowrap; }
+  .a { position: relative; height: 100%; background: var(--canvas); overflow: hidden; }
+  main { position: absolute; inset: 0; }
+  aside { position: absolute; z-index: 10; top: 10px; bottom: 10px; display: flex; flex-direction: column; min-height: 0; }
+  .left { left: 10px; animation: from-left var(--m-panel) var(--ease-out); }
+  .right { right: 10px; width: 280px; animation: from-right var(--m-panel) var(--ease-out); }
+  header { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; flex: none; }
+  .left header { padding: 8px 8px 6px 16px; } strong { font-size: 14px; }
+  .left .pick { margin: 0 12px 10px; }
+  .btn.grow { min-width: 0; } .btn.grow :global(svg) { color: var(--text-3); }
+  .fill { flex: 1; min-height: 0; display: flex; flex-direction: column; } .fill > :global(*) { min-height: 0; }
+  .edge { position: absolute; right: -8px; top: 20px; bottom: 20px; width: 12px; cursor: col-resize; touch-action: none; }
   .icon:disabled { opacity: 0.35; }
-  .find { display: flex; align-items: center; gap: 8px; width: min(420px, 34vw); margin: 0 auto; height: 26px; padding: 0 8px; border-radius: var(--r-2); border: 1px solid var(--line); background: var(--surface); color: var(--text-3); }
-  .find:hover { border-color: var(--line-2); }
-  nav { grid-area: n; display: flex; flex-direction: column; background: var(--app); border-right: 1px solid var(--line); }
-  .rail { height: 44px; display: grid; place-items: center; color: var(--text-3); border-left: 2px solid transparent; }
-  .rail:hover { color: var(--text); }
-  .rail.on { color: var(--text); border-color: var(--accent); }
-  aside { position: relative; display: flex; flex-direction: column; min-height: 0; }
-  .left { grid-area: s; border-right: 1px solid var(--line); }
-  .right { grid-area: r; width: 272px; border-left: 1px solid var(--line); }
-  .fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .fill > :global(*) { min-height: 0; }
-  main { grid-area: m; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .edge { position: absolute; right: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; touch-action: none; }
-  .lower { height: 210px; border-top: 1px solid var(--line); display: flex; flex-direction: column; animation: up var(--m-panel) var(--ease-out); }
-  .tabs { display: flex; align-items: center; gap: 14px; padding: 0 4px 0 12px; height: 32px; color: var(--text-3); }
-  .tabs .on { color: var(--text); font-weight: 600; }
-  footer { grid-area: f; display: flex; align-items: center; gap: 4px; padding: 0 8px; border-top: 1px solid var(--line); background: var(--app); color: var(--text-2); }
-  footer > button { display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: var(--r-1); white-space: nowrap; }
-  footer > button:hover { background: var(--hover); }
-  @keyframes up { from { translate: 0 12px; opacity: 0; } }
+  .low { position: absolute; z-index: 9; bottom: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; } .low > * { pointer-events: auto; }
+  .tools { display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 9px; white-space: nowrap; }
+  .told { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; margin: 0 4px; border-radius: 10px; background: var(--field); transition: background var(--m-press) var(--ease-out); } .told:hover { background: var(--active); }
+  .light { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .lower { width: min(680px, 100%); max-height: 260px; display: flex; flex-direction: column; overflow: hidden; animation: up var(--m-panel) var(--ease-out); }
+  .lower .fill { flex: 0 1 auto; overflow-y: auto; } .lower .fill > :global(*) { height: auto; }
+  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @keyframes up { from { translate: 0 14px; opacity: 0; } }
+  @keyframes from-left { from { translate: -14px 0; opacity: 0; } }
+  @keyframes from-right { from { translate: 14px 0; opacity: 0; } }
 </style>

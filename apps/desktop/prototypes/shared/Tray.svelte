@@ -108,17 +108,17 @@
 
 <style>
   .tray { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .find { display: flex; align-items: center; gap: 6px; margin: 0 8px 6px; padding: 0 8px; height: 28px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--canvas); color: var(--text-3); }
+  .find { display: flex; align-items: center; gap: 6px; margin: 0 12px 6px; padding: 0 10px; height: 32px; border-radius: 10px; background: var(--field); color: var(--text-3); }
   .find:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
   .find input { border: 0; background: none; outline: 0; width: 100%; color: var(--text); user-select: text; }
-  .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 12px; }
-  .group { display: flex; align-items: center; gap: 5px; width: 100%; height: 26px; padding: 0 8px 0 4px; color: var(--text-2); font-size: var(--t-1); font-weight: 600; margin-top: 4px; }
+  .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 14px; }
+  .group { display: flex; align-items: center; gap: 5px; width: 100%; height: 28px; padding: 0 10px 0 4px; color: var(--text-3); margin-top: 8px; }
   .group :global(svg) { transition: rotate var(--m-unfold) var(--ease-out); }
   .group[aria-expanded='true'] :global(svg) { rotate: 90deg; }
-  .tile { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 4px 0 12px; border-radius: var(--r-2); cursor: grab; border: 1px solid transparent; touch-action: none; transition: background var(--m-press) var(--ease-out), border-color var(--m-press) var(--ease-out), opacity var(--m-press) var(--ease-out); }
+  .tile { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px 0 10px; border-radius: var(--r-2); cursor: grab; border: 1px solid transparent; touch-action: none; transition: background var(--m-press) var(--ease-out), border-color var(--m-press) var(--ease-out), opacity var(--m-press) var(--ease-out); }
   .tile:hover { background: var(--hover); }
   .tile.at { background: var(--chosen); }
-  .tile.pressed { background: var(--active); border-color: var(--line-2); }
+  .tile.pressed { background: var(--active); border-color: transparent; }
   .tile.taken:not(.pressed) { opacity: 0.35; }
   .tile i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
   .star { opacity: 0; padding: 5px; color: var(--text-3); display: flex; }

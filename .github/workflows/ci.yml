@@ -523,7 +523,7 @@ jobs:
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - name: TypeScript and Svelte checks
-        run: pnpm check
+        run: for f in e2e/*.mjs; do node --check "$f" || exit 1; done; pnpm check
       - name: Unit and component tests
         run: pnpm test
       - name: Build

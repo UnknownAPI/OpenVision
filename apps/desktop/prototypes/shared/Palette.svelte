@@ -36,10 +36,10 @@
 
 <style>
   .veil { position: fixed; inset: 0; z-index: 90; }
-  .box { position: fixed; z-index: 91; top: 84px; left: 50%; translate: -50% 0; width: min(560px, 92vw); animation: in var(--m-menu) var(--ease-out); overflow: hidden; }
-  label { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 42px; border-bottom: 1px solid var(--line); color: var(--text-3); }
+  .box { position: fixed; z-index: 91; top: 84px; left: 50%; translate: -50% 0; width: min(560px, 92vw); animation: in var(--m-menu) var(--ease-out); overflow: hidden; border-radius: var(--r-4); }
+  label { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 48px; color: var(--text-3); }
   input { flex: 1; border: 0; outline: 0; background: none; font-size: var(--t-3); color: var(--text); user-select: text; }
-  .list { max-height: 360px; overflow-y: auto; padding: 4px; }
+  .list { max-height: 360px; overflow-y: auto; padding: 0 8px 8px; }
   .none { padding: 14px; }
   @keyframes in { from { opacity: 0; translate: -50% -6px; } }
 </style>

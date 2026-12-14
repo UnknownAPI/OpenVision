@@ -5,8 +5,10 @@
 :root {
   color-scheme: light;
   --app: oklch(0.945 0.002 255);
-  --canvas: oklch(0.972 0.0015 255);
-  --surface: oklch(0.99 0.001 255);
+  --canvas: oklch(0.955 0.002 255);
+  --field: oklch(0.2 0.02 255 / 0.055);
+  --rim: 0 0 0 1px oklch(0.2 0.02 255 / 0.05);
+  --surface: oklch(1 0 0);
   --surface-2: oklch(0.965 0.002 255);
   --raised: oklch(1 0 0);
   --hover: oklch(0.2 0.02 255 / 0.05);
@@ -27,14 +29,15 @@
   --shadow-2: 0 2px 6px oklch(0.2 0.02 255 / 0.08), 0 8px 24px oklch(0.2 0.02 255 / 0.12);
   --shadow-held: 0 3px 8px oklch(0.2 0.02 255 / 0.12), 0 14px 32px oklch(0.2 0.02 255 / 0.2);
 
-  --r-1: 3px;
-  --r-2: 5px;
-  --r-3: 8px;
+  --r-1: 6px;
+  --r-2: 8px;
+  --r-3: 12px;
+  --r-4: 18px;
   --t-1: 11px;
   --t-2: 12px;
   --t-3: 13px;
   --t-4: 16px;
-  --row: 26px;
+  --row: 28px;
   --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   --mono: 'Cascadia Mono', Consolas, ui-monospace, 'SF Mono', Menlo, monospace;
 
@@ -53,10 +56,12 @@
 .dark {
   color-scheme: dark;
   --app: oklch(0.165 0.004 255);
-  --canvas: oklch(0.19 0.004 255);
-  --surface: oklch(0.215 0.005 255);
-  --surface-2: oklch(0.245 0.005 255);
-  --raised: oklch(0.265 0.006 255);
+  --canvas: oklch(0.185 0.004 255);
+  --field: oklch(0.95 0.01 255 / 0.07);
+  --rim: 0 0 0 1px oklch(0.95 0.01 255 / 0.06);
+  --surface: oklch(0.235 0.005 255);
+  --surface-2: oklch(0.262 0.005 255);
+  --raised: oklch(0.262 0.006 255);
   --hover: oklch(0.95 0.01 255 / 0.055);
   --active: oklch(0.95 0.01 255 / 0.1);
   --chosen: oklch(0.7 0.12 250 / 0.17);
@@ -94,28 +99,36 @@ h1, h2, h3, p { margin: 0; }
 .row { display: flex; align-items: center; gap: 6px; }
 
 /* A button that says what it does, and one that is only a sign. */
-.btn { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-2); border: 1px solid var(--line-2); background: var(--surface); white-space: nowrap; transition: background var(--m-press) var(--ease-out), border-color var(--m-press) var(--ease-out); }
-.btn:hover { background: var(--surface-2); }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--r-2); border: 0; background: var(--field); white-space: nowrap; transition: background var(--m-press) var(--ease-out), border-color var(--m-press) var(--ease-out); }
+.btn:hover { background: var(--active); }
 .btn:active { background: var(--active); }
 .btn.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
 .btn.main:hover { background: color-mix(in oklch, var(--accent) 90%, var(--text)); }
 .btn:disabled { opacity: 0.45; }
-.icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--r-2); color: var(--text-2); flex: none; transition: background var(--m-press) var(--ease-out), color var(--m-press) var(--ease-out); }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--r-2); color: var(--text-2); flex: none; transition: background var(--m-press) var(--ease-out), color var(--m-press) var(--ease-out); }
 .icon:hover { background: var(--hover); color: var(--text); }
 .icon:active { background: var(--active); }
 .icon.on { background: var(--chosen); color: var(--accent); }
 .btn :is(svg), .icon :is(svg) { width: 15px; height: 15px; stroke-width: 1.75; }
 
-.field { height: 26px; padding: 0 8px; border-radius: var(--r-2); border: 1px solid var(--line-2); background: var(--canvas); min-width: 0; user-select: text; }
+.field { height: 28px; padding: 0 10px; border-radius: var(--r-2); border: 0; background: var(--field); min-width: 0; user-select: text; }
 .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-.item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--row); padding: 0 10px; border-radius: var(--r-1); transition: background var(--m-press) var(--ease-out); }
+.item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--row); padding: 0 10px; border-radius: var(--r-2); transition: background var(--m-press) var(--ease-out); }
 .item:hover { background: var(--hover); }
 .item.on { background: var(--chosen); }
 .item svg { width: 14px; height: 14px; stroke-width: 1.75; color: var(--text-3); flex: none; }
 .head { display: flex; align-items: center; height: 34px; padding: 0 6px 0 12px; font-weight: 600; flex: none; }
-.sub { padding: 10px 12px 4px; font-size: var(--t-1); color: var(--text-3); font-weight: 600; }
-.float { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-3); box-shadow: var(--shadow-2); }
-.key { font: 500 10.5px var(--sans); color: var(--text-3); border: 1px solid var(--line-2); border-radius: var(--r-1); padding: 0 4px; line-height: 15px; }
+.sub { padding: 14px 16px 4px; color: var(--text); font-weight: 600; }
+.float { background: var(--raised); border-radius: var(--r-3); box-shadow: var(--rim), var(--shadow-2); }
+/* A sheet that lies on the ground: no line around it, only its own light. */
+.sheet { background: var(--surface); border-radius: var(--r-4); box-shadow: var(--rim), var(--shadow-2); }
+/* One of a few, in one piece. */
+.pick { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--field); }
+.pick > button { flex: 1; height: 26px; padding: 0 10px; border-radius: var(--r-2); text-align: center; color: var(--text-2); transition: background var(--m-press) var(--ease-out), color var(--m-press) var(--ease-out); }
+.pick > button:hover { color: var(--text); }
+.pick > button.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); }
+.dark .pick > button.on { background: var(--active); box-shadow: none; }
+.key { font: 500 10.5px var(--sans); color: var(--text-3); border-radius: 5px; background: var(--field); padding: 0 5px; line-height: 17px; }
 .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); } .accent { color: var(--accent); }
 
 /* Svelte Flow in these tokens. */

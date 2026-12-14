@@ -38,10 +38,10 @@
 {/if}
 
 <style>
-  .box { width: 100%; height: 26px; }
-  .scrub { position: relative; overflow: hidden; display: flex; align-items: center; gap: 4px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--canvas); cursor: ew-resize; touch-action: none; }
-  .scrub:hover { border-color: var(--text-3); }
-  .scrub.held { border-color: var(--accent); }
+  .box { width: 100%; height: 28px; }
+  .scrub { position: relative; overflow: hidden; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-radius: var(--r-2); background: var(--field); cursor: ew-resize; touch-action: none; }
+  .scrub:hover { background: var(--active); }
+  .scrub.held { box-shadow: 0 0 0 1.5px var(--accent); }
   i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--chosen); }
   span, em { position: relative; } em { font-style: normal; color: var(--text-3); }
 </style>

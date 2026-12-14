@@ -2,8 +2,12 @@
 
 Three pages that work (`apps/desktop/prototypes`, `pnpm prototypes`), with a
 real workflow of 35 nodes, eleven pictures and what OpenVision computed for them.
-They are **prototypes and not the application**. The choice is the owner's and
-has not been made.
+They are **prototypes and not the application**.
+
+**The owner's answer, 2026-12-14:** A, but its side panel and its panes look too much like
+VS Code; smoother, rounder corners as in Figma, fewer lines between panes. The
+page `#/a` was made again for it, see [after the answer](#after-the-answer). The owner has
+not judged that second version yet. What follows up to there compares the first one.
 
 | | A Workbench | B Canvas | C Stages |
 | --- | --- | --- | --- |
@@ -69,3 +73,25 @@ and C are in their idea.
 
 Not decided by this, and asked again at a later checkpoint: what a new person sees
 first, the look of nodes, icons or words in the rail.
+
+## After the answer
+
+What changed in A (`apps/desktop/prototypes/shells/A.svelte`); its order of things
+(documents beside each other, one panel, one inspector) did not.
+
+| First version | Now |
+| --- | --- |
+| Rail of three signs and a side bar | one panel with *Project*, *Nodes*, *Pictures* as words; it can be put away |
+| Panes divided by lines | the graph is the ground and goes on under everything; panels and other documents lie on it as sheets with round corners (18 px), without a line |
+| Tabs underlined in a strip across the window | round tabs in the piece they belong to |
+| Bar at the top, bar at the bottom | neither: *Run* stands over the properties, one small bar of tools below |
+| Panel for problems across the window | a sheet as high as what it holds |
+| Fields and buttons with an outline | filled, without one |
+| Nodes with an outline and a line under the title | a round sheet without either |
+
+What lies under a panel is not the canvas for the hand: a node let go over it is
+not added, and going to a node brings it to the middle of what can be seen. Both are
+checked by `film.mjs`.
+
+The price: the panels cover a part of the graph, and a node can lie half under one.
+Putting the panels away gives the whole window.

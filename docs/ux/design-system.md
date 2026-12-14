@@ -23,17 +23,18 @@ judge in both themes.
 | Colour | Neutral grounds with a trace of blue; **one** accent, for what is chosen and the main action. Green, amber and red appear only where an outcome or a problem is said, and never without a word or a sign beside them |
 | Grounds | application, canvas, surface, second surface, raised; depth by ground first, by shadow only for what floats or is held |
 | Type | 11, 12, 13 and 16 px; nothing smaller. Segoe UI on Windows, the system's elsewhere; figures of equal width |
-| Corners | 3, 5 and 8 px |
-| Row | 26 px |
+| Corners | 6 and 8 px for what is pressed or filled in, 12 for nodes and small sheets, 18 for panels and documents |
+| Lines | none between panes and around fields; a sheet is told from the ground by its light and a soft shadow |
+| Row | 28 px |
 | Motion | seven durations of 80 to 220 ms, two curves; nothing for what follows the pointer |
 
 Contrast, computed from the tokens (text on its ground, lowest of five grounds):
 
 | | Light | Dark |
 | --- | --- | --- |
-| Text / second / third | 14.0 / 6.9 / 4.7 | 12.5 / 7.4 / 4.9 |
-| Accent as text | 5.2 | 6.2 |
-| Good / warning / bad as text | 5.3 / 4.6 / 5.2 | 7.5 / 8.4 / 5.5 |
+| Text / second / third | 14.0 / 6.9 / 4.7 | 12.6 / 7.5 / 5.0 |
+| Accent as text | 5.2 | 6.3 |
+| Good / warning / bad as text | 5.3 / 4.6 / 5.2 | 7.6 / 8.5 / 5.6 |
 | Text on the main button | 5.9 | 7.7 |
 
 4.5 is the least for text of this size (WCAG 2, AA). Disabled text and lines are

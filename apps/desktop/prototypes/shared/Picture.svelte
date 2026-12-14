@@ -142,7 +142,7 @@
 </div>
 
 <style>
-  .view { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--app); cursor: default; outline-offset: -2px; touch-action: none; }
+  .view { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--under, var(--surface)); cursor: default; outline-offset: -2px; touch-action: none; }
   .panning { cursor: grabbing; }
   .paper { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   canvas, svg { position: absolute; left: 0; top: 0; }
@@ -158,8 +158,8 @@
   .handle:hover { fill: oklch(0.8 0.11 250); }
   .turn { cursor: grab; }
   .says { position: absolute; padding: 2px 7px; border-radius: var(--r-1); background: var(--text); color: var(--surface); font-size: var(--t-1); pointer-events: none; white-space: nowrap; }
-  .bar { position: absolute; top: 8px; right: 8px; padding: 2px; display: flex; flex-direction: column; border-radius: var(--r-2); box-shadow: var(--shadow-1); }
-  .layers { position: absolute; right: 36px; top: 54px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-2); padding: 6px 10px; box-shadow: var(--shadow-2); display: grid; gap: 4px; }
-  .foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; padding: 3px 10px; font-size: var(--t-1); color: var(--text-2); background: color-mix(in oklch, var(--app) 82%, transparent); }
+  .bar { position: absolute; top: 8px; right: 10px; padding: 3px; display: flex; flex-direction: column; border-radius: 11px; box-shadow: var(--rim), var(--shadow-1); }
+  .layers { position: absolute; right: 36px; top: 54px; background: var(--raised); border-radius: var(--r-3); padding: 8px 12px; box-shadow: var(--shadow-2); display: grid; gap: 4px; }
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; padding: 8px 16px; font-size: var(--t-1); color: var(--text-2); }
   .link { color: var(--accent); } .link:hover { text-decoration: underline; }
 </style>

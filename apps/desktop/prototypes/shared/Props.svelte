@@ -74,21 +74,21 @@
 
 <style>
   .props { overflow-y: auto; height: 100%; padding-bottom: 20px; }
-  header { padding: 12px 12px 8px; border-bottom: 1px solid var(--line); }
-  h2 { font-size: var(--t-3); font-weight: 600; }
+  header { padding: 8px 16px 4px; }
+  h2 { font-size: 14px; font-weight: 600; }
   .about { margin-top: 6px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; user-select: text; }
   .about.whole { -webkit-line-clamp: unset; line-clamp: unset; }
   .link { color: var(--accent); font-size: var(--t-1); } .link:hover { text-decoration: underline; }
-  .find { margin: 10px 12px 0; width: calc(100% - 24px); }
-  .from, .value { display: grid; grid-template-columns: 42% 1fr; gap: 8px; align-items: center; padding: 3px 12px; min-height: 26px; }
+  .find { margin: 10px 16px 0; width: calc(100% - 32px); }
+  .from, .value { display: grid; grid-template-columns: 42% 1fr; gap: 8px; align-items: center; padding: 3px 16px; min-height: 30px; }
   .from span:last-child { text-align: right; user-select: text; }
   .from b { font-weight: 600; }
   .value > span { color: var(--text-2); display: flex; align-items: center; gap: 4px; }
   .value .field { width: 100%; }
   .back { color: var(--accent); display: inline-flex; padding: 2px; }
-  .fold { display: flex; align-items: center; gap: 5px; padding: 8px 10px; color: var(--text-2); width: 100%; }
+  .fold { display: flex; align-items: center; gap: 5px; padding: 8px 14px; color: var(--text-2); width: 100%; }
   .fold :global(svg) { transition: rotate var(--m-unfold) var(--ease-out); } .fold[aria-expanded='true'] :global(svg) { rotate: 90deg; }
   .unfold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-unfold) var(--ease-both); }
   .unfold.open { grid-template-rows: 1fr; } .unfold > div { overflow: hidden; min-height: 0; }
-  .ask { padding: 12px; }
+  .ask { padding: 14px 16px; }
 </style>

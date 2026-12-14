@@ -39,15 +39,15 @@
 </div>
 
 <style>
-  .face { background: var(--raised); border: 1px solid var(--line-2); border-radius: var(--r-2); font-size: var(--t-1); box-shadow: var(--shadow-1); transition: border-color var(--m-press) var(--ease-out), box-shadow var(--m-place) var(--ease-out); box-sizing: border-box; }
-  .face:hover { border-color: var(--text-3); }
-  .face.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-1); }
-  .face.held { box-shadow: var(--shadow-held); border-color: var(--text-3); }
-  .title { display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: var(--t-2); font-weight: 600; margin: -1px 0 0; }
+  .face { background: var(--raised); border: 1px solid transparent; background-clip: padding-box; border-radius: 12px; font-size: var(--t-1); box-shadow: var(--rim), var(--shadow-1); transition: border-color var(--m-press) var(--ease-out), box-shadow var(--m-place) var(--ease-out); box-sizing: border-box; }
+  .face:hover { box-shadow: 0 0 0 1px var(--line-2), var(--shadow-1); }
+  .face.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-2); }
+  .face.held { box-shadow: var(--rim), var(--shadow-held); }
+  .title { display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: var(--t-2); font-weight: 600; margin: -1px 0 0; }
   .ms { font-weight: 400; font-size: 10.5px; color: var(--text-3); }
   .ms.bad { color: var(--bad); }
-  .body { padding: 5px 0; border-top: 1px solid var(--line); margin-bottom: -1px; }
-  .line { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 10px; margin: 0; width: 100%; color: var(--text-2); }
+  .body { padding: 5px 0; border-top: 1px solid transparent; margin-bottom: -1px; }
+  .line { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin: 0; width: 100%; color: var(--text-2); }
   .value { margin-left: auto; color: var(--text); max-width: 60%; }
   .out .value { margin: 0 auto 0 0; }
   .more { color: var(--text-3); justify-content: flex-start; }

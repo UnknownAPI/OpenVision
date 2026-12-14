@@ -154,8 +154,8 @@ await inBrowser(join(here, 'dist'), 9377, async (page, site) => {
         // A tab beside the others, then onto the other editor.
         await move(await centre('[data-tab="study"]'), 400);
         await press();
-        const right = await box('[data-group]:last-of-type');
-        await move({ x: right.x + right.w * 0.85, y: right.y + 320 }, 900, true);
+        const right = await box('[data-group]:last-of-type .body');
+        await move({ x: right.x + right.w * 0.85, y: right.y + 280 }, 900, true);
         await page.pause(300);
         check((await page.evaluate(`${q('dock')} !== null`)) === true, 'the place a tab would take is shown');
         await picture('concept-a-docking');
@@ -172,6 +172,28 @@ await inBrowser(join(here, 'dist'), 9377, async (page, site) => {
         await key('Enter', 13);
         await page.pause(900);
         await click('[data-testid="rail-nodes"]');
+        await page.pause(600);
+        // From the panel that lies over the graph: over itself nothing is added, beside it a node is.
+        const [had, sent] = [await nodes(), await page.evaluate(`document.querySelector('[aria-label="Undo"]').disabled`)];
+        await move(await centre(tile('std.image.threshold')), 400);
+        await press();
+        await move({ x: 150, y: 520 }, 400, true);
+        await release();
+        await page.pause(400);
+        check((await nodes()) === had && sent === (await page.evaluate(`document.querySelector('[aria-label="Undo"]').disabled`)), 'let go over the panel: nothing changed, though the graph goes on under it');
+        await move(await centre(tile('std.image.threshold')), 400);
+        await press();
+        await move({ x: 560, y: 700 }, 800, true);
+        await page.pause(300);
+        await release();
+        await page.pause(600);
+        check((await nodes()) === had + 1, 'let go beside the panel: one node more');
+        await key('z', 90, 2);
+        await page.pause(500);
+        check((await nodes()) === had, 'one step back takes it away');
+        await click('[aria-label="Put the panel away"]');
+        await page.pause(700);
+        await click('[aria-label="Show the panel"]');
         await page.pause(600);
       });
       await picture('concept-a-working');

@@ -13,7 +13,7 @@
         <td class="num">{typeof o.hole_diameter === 'number' && o.hole_diameter >= 0 ? o.hole_diameter.toFixed(2) : '—'}</td></tr>{/each}</tbody></table>
 </div>
 <style>
-  .study { height: 100%; overflow: auto; } header { padding: 14px 16px 8px; } h2 { font-size: var(--t-4); font-weight: 600; }
-  table { border-collapse: collapse; margin: 4px 16px 20px; white-space: nowrap; } th { text-align: left; font-weight: 400; color: var(--text-3); position: sticky; top: 0; background: var(--surface); } th, td { padding: 5px 14px 5px 0; border-bottom: 1px solid var(--line); } th.num { text-align: right; }
-  tbody tr:hover { background: var(--hover); } tr.on { background: var(--chosen); } td button:hover { color: var(--accent); text-decoration: underline; } td:first-child { padding-left: 8px; }
+  .study { height: 100%; overflow: auto; } header { padding: 8px 18px 8px; } h2 { font-size: var(--t-4); font-weight: 600; }
+  table { border-collapse: collapse; margin: 4px 8px 20px; white-space: nowrap; } th { text-align: left; font-weight: 400; color: var(--text-3); position: sticky; top: 0; background: var(--surface); } th, td { padding: 6px 14px 6px 0; } th.num { text-align: right; }
+  tbody tr:hover { background: var(--hover); } tr.on { background: var(--chosen); } td button:hover { color: var(--accent); text-decoration: underline; } td:first-child, th:first-child { padding-left: 10px; border-radius: 8px 0 0 8px; } td:last-child { border-radius: 0 8px 8px 0; }
 </style>

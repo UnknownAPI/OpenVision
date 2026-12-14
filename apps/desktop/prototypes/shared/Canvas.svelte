@@ -67,8 +67,8 @@
     carry.canvas = host;
     view.flow = flow;
     const first = requestAnimationFrame(() => setTimeout(() => {
-      if (start === 'fit') void flow.fitView({ padding: 0.08, maxZoom: 1 });
-      else void flow.fitView({ nodes: ['find', 'screws', 'hole'].map((id) => ({ id })), padding: 0.06, maxZoom: 1, minZoom: 0.62 });
+      if (start === 'fit') void flow.fitView({ padding: view.pad(0.08), maxZoom: 1 });
+      else void flow.fitView({ nodes: ['find', 'screws', 'hole'].map((id) => ({ id })), padding: view.pad(0.06), maxZoom: 1, minZoom: 0.62 });
     }, 30));
     return () => { cancelAnimationFrame(first); if (carry.flow === flow) carry.flow = null; };
   });
@@ -79,7 +79,7 @@
 
 <div class="canvas" bind:this={host} data-testid="canvas">
   <SvelteFlow
-    bind:nodes bind:edges bind:viewport {nodeTypes} minZoom={0.15} maxZoom={2.5} proOptions={{ hideAttribution: false }}
+    bind:nodes bind:edges bind:viewport {nodeTypes} minZoom={0.15} maxZoom={2.5} attributionPosition="bottom-left" proOptions={{ hideAttribution: false }}
     deleteKey={['Delete', 'Backspace']}
     onbeforedelete={async ({ nodes: gone }) => { graph.remove(new Set(gone.map((n) => n.id))); return false; }}
     onselectionchange={({ nodes: now }) => untrack(() => { const next = new Set(now.map((n) => n.id)); if (next.size !== graph.selected.size || [...next].some((i) => !graph.selected.has(i))) graph.selected = next; })}
@@ -94,14 +94,14 @@
     onbeforeconnect={(c) => { if (c.sourceHandle && c.targetHandle) graph.connect(c.source, c.sourceHandle, c.target, c.targetHandle); return false; }}
     connectionRadius={28}
   >
-    <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} />
+    <Background variant={BackgroundVariant.Dots} gap={24} size={1.4} />
     <ViewportPortal target="front">
       <svg class="over" width="1" height="1">
         {#each carry.guides as g (g.axis)}
           {#if g.axis === 'x'}<line x1={g.at} x2={g.at} y1={g.from} y2={g.to} class="guide" />{:else}<line y1={g.at} y2={g.at} x1={g.from} x2={g.to} class="guide" />{/if}
         {/each}
         {#each carry.ghosts as w, i (i)}<path d={bend(w)} class="ghost" style:stroke={typeHue(w.hue.type)} />{/each}
-        {#if carry.landing && carry.def}<rect class="landing" x={carry.landing.x} y={carry.landing.y} width={WIDTH} height={graph.height(carry.fake) || HEAD} rx="5" />{/if}
+        {#if carry.landing && carry.def}<rect class="landing" x={carry.landing.x} y={carry.landing.y} width={WIDTH} height={graph.height(carry.fake) || HEAD} rx="12" />{/if}
       </svg>
     </ViewportPortal>
     {@render children?.()}

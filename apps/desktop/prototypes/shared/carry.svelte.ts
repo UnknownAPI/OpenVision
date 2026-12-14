@@ -5,6 +5,7 @@
 // state, no easing, no new drawing of anything else. What is proposed (guides,
 // a wire, a place in a wire) is found once per frame and is only drawn. Nothing
 // is sent before the hand lets go, and then it is one command.
+import { view } from './view.svelte';
 import type { useSvelteFlow } from '@xyflow/svelte';
 import { HEAD, WIDTH, fits, graph, needed, type GNode, type NodeDef, type PortDef } from './graph.svelte';
 
@@ -134,7 +135,9 @@ class Carry {
     if (this.phase !== 'held') return;
     const passed = Math.min(50, now - this.#last);
     this.#last = now;
-    const box = this.canvas!.getBoundingClientRect();
+    // What a panel covers is not the canvas.
+    const all = this.canvas!.getBoundingClientRect();
+    const box = new DOMRect(all.x + view.under.left, all.y, all.width - view.under.left - view.under.right, all.height);
     const { x, y } = this.#hand;
     const over = x > box.left && x < box.right && y > box.top && y < box.bottom;
     if (over !== this.over) this.over = over;
