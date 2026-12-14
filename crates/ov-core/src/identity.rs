@@ -11,6 +11,9 @@
 //! tell apart.
 
 use std::fmt;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
 
 use crate::checksum::sha256;
 use crate::image::Image;
@@ -250,6 +253,39 @@ pub fn content_key(value: &Value) -> Option<ContentKey> {
     describe(&mut builder, value).then(|| builder.finish())
 }
 
+/// What a file holds now, by its content: sizes and times do not tell, since a
+/// program can put a file in the place of another with the same ones. `None`
+/// when there is no such file or it cannot be read to its end. Read at the same
+/// time where threads are free: about 10 ms for 100 MB the system has in memory.
+pub fn file_key(path: &Path) -> Option<ContentKey> {
+    const PIECE: usize = 1 << 20;
+    let meta = std::fs::metadata(path).ok().filter(|m| m.is_file())?;
+    let length = usize::try_from(meta.len()).ok()?;
+    let parts = crate::threads::in_parts(length.div_ceil(PIECE).max(1), 2, 8, |pieces| {
+        let mut file = File::open(path).ok()?;
+        file.seek(SeekFrom::Start((pieces.start * PIECE) as u64))
+            .ok()?;
+        let mut buffer = vec![0u8; PIECE.min(length)];
+        let mut keys = Vec::with_capacity(pieces.len());
+        for piece in pieces {
+            let here = PIECE.min(length - piece * PIECE);
+            file.read_exact(&mut buffer[..here]).ok()?;
+            let mut builder = KeyBuilder::new("piece");
+            bulk(&mut builder, std::iter::once(&buffer[..here]));
+            keys.push(builder.finish());
+        }
+        Some(keys)
+    });
+    let mut builder = KeyBuilder::new("file");
+    builder.number(length as u64);
+    for part in parts {
+        for key in part? {
+            builder.key(&key);
+        }
+    }
+    Some(builder.finish())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -292,6 +328,31 @@ mod tests {
         let padded = [padded.clone(), padded.clone(), padded].concat();
         let padded = Image::from_vec_with_stride(4, 3, PixelFormat::Gray8, 6, padded).unwrap();
         assert_eq!(content_key(&Value::Image(padded)), Some(keys[12]));
+    }
+
+    #[test]
+    fn a_file_is_known_by_what_it_holds_and_nothing_else() {
+        let folder = std::env::temp_dir().join(format!("ov-file-key-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (a, b) = (folder.join("a"), folder.join("b"));
+        for length in [0usize, 1, 9, 1 << 20, (5 << 20) + 3] {
+            let mut bytes: Vec<u8> = (0..length).map(|i| (i % 251) as u8).collect();
+            std::fs::write(&a, &bytes).unwrap();
+            std::fs::write(&b, &bytes).unwrap();
+            let before = file_key(&a).unwrap();
+            assert_eq!(Some(before), file_key(&b));
+            for at in [0, length / 2, length.saturating_sub(1)] {
+                if at < length {
+                    bytes[at] ^= 1;
+                    std::fs::write(&b, &bytes).unwrap();
+                    assert_ne!(Some(before), file_key(&b), "{length} {at}");
+                    bytes[at] ^= 1;
+                }
+            }
+        }
+        assert_eq!(file_key(&folder), None);
+        assert_eq!(file_key(&folder.join("none")), None);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

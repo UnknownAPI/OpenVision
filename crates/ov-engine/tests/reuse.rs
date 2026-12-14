@@ -259,6 +259,47 @@ fn a_changed_file_is_read_again_and_so_is_what_depends_on_it() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+#[test]
+fn a_file_put_in_the_place_of_another_with_its_size_and_times_is_noticed() {
+    let folder = std::env::temp_dir().join(format!("ov-same-times-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("number.txt");
+    let then = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    let write = |text: &str| {
+        std::fs::write(&file, text).unwrap();
+        let handle = std::fs::File::options().write(true).open(&file).unwrap();
+        handle.set_modified(then).unwrap();
+    };
+    write("41");
+    std::thread::sleep(std::time::Duration::from_millis(2100));
+    let bench = Bench::new();
+    let wf = workflow(json!({
+        "outputs": {"out": {"type": "core.int", "source": {"node": "after", "port": "x"}}},
+        "nodes": {
+            "read": {"type": "test.number", "type_version": 1,
+                     "inputs": {"path": {"const": file.to_str().unwrap()}}},
+            "after": work(from("read", "x"))}
+    }));
+    bench.run(&wf, &BTreeMap::new());
+    let report = bench.run(&wf, &BTreeMap::new());
+    assert_eq!(of(&report, "read"), &CacheOutcome::Reused);
+    assert_eq!(out(&report, "out"), 41);
+    let was = std::fs::metadata(&file).unwrap();
+    write("42");
+    let is = std::fs::metadata(&file).unwrap();
+    assert_eq!(
+        (was.len(), was.modified().unwrap()),
+        (is.len(), is.modified().unwrap())
+    );
+    let report = bench.run(&wf, &BTreeMap::new());
+    assert_eq!(
+        of(&report, "read"),
+        &CacheOutcome::FileChanged { file: file.clone() }
+    );
+    assert_eq!(out(&report, "out"), 42);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 fn each() -> Workflow {
     workflow(json!({
         "inputs": {"values": {"type": {"type": "core.list", "args": ["core.int"]}}},

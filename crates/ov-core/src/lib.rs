@@ -52,7 +52,7 @@ pub use id::{
     ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, SubgraphId,
     TypeId, TypeVarId, UnitId, VariableId, VariantId,
 };
-pub use identity::{ContentKey, KeyBuilder, content_key};
+pub use identity::{ContentKey, KeyBuilder, content_key, file_key};
 pub use image::{
     Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
 };

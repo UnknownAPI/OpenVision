@@ -294,7 +294,7 @@ impl Extension for TestExtension {
                 ctx.set_output("x", x)
             }),
         );
-        // The length of a file, and a number nobody can foresee.
+        // The length of a file.
         r.register_node(
             def("test.length")
                 .with_input(InputDefinition::new(
@@ -312,6 +312,27 @@ impl Extension for TestExtension {
                 ctx.set_output("x", text.len() as i64)
             }),
         );
+        // The number in a file.
+        r.register_node(
+            def("test.number")
+                .with_input(InputDefinition::new(
+                    port("path"),
+                    "Path",
+                    core_types::STRING,
+                ))
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT))
+                .with_capabilities(Capabilities::READS_FILES),
+            stateless(|ctx| {
+                let path: Arc<str> = ctx.input("path")?;
+                let file = ctx.resolve_path(&path);
+                let text =
+                    std::fs::read_to_string(&file).map_err(|e| NodeError::io(e.to_string()))?;
+                std::thread::sleep(std::time::Duration::from_micros(200));
+                let number: i64 = text.parse().map_err(|_| NodeError::io("no number"))?;
+                ctx.set_output("x", number)
+            }),
+        );
+        // A number nobody can foresee.
         let next = std::sync::atomic::AtomicI64::new(0);
         r.register_node(
             def("test.tick")

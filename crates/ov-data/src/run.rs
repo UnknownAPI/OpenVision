@@ -8,12 +8,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::SystemTime;
 
 use ov_core::data::{DataError, Geometry, ImageRef, ResourceLink, Sample, Shapes};
 use ov_core::{
-    CancellationToken, Image, InterfaceId, Literal, NodeDefinition, NodeId, PortId, Registry,
-    Resources, SubgraphId, Type, TypeId, Value, VariableId, core_types,
+    CancellationToken, ContentKey, Image, InterfaceId, Literal, NodeDefinition, NodeId, PortId,
+    Registry, Resources, SubgraphId, Type, TypeId, Value, VariableId, core_types, file_key,
 };
 use ov_engine::{
     Binding, Budget, Cache, EffectPolicy, ExecutionReport, Executor, NodeInstance, NodeKind, Plan,
@@ -368,7 +367,7 @@ pub struct PreparedWorkflow {
     /// Whether a node remembers earlier runs: single runs then start anew.
     remembers: bool,
     /// The workflow and the files it names as they were when it was prepared.
-    files: Vec<(PathBuf, Option<Stamp>)>,
+    files: Vec<(PathBuf, Option<ContentKey>)>,
     registry: Arc<Registry>,
     inputs: BTreeMap<InterfaceId, (InputSource, Type)>,
     fixed: BTreeMap<InterfaceId, Value>,
@@ -384,14 +383,6 @@ pub struct PreparedWorkflow {
     pub outputs: BTreeMap<InterfaceId, Type>,
     /// The metadata fields it reads.
     pub fields: BTreeSet<String>,
-}
-
-/// Size and time of the last change.
-type Stamp = (u64, SystemTime);
-
-fn stamp(path: &Path) -> Option<Stamp> {
-    let meta = std::fs::metadata(path).ok()?;
-    Some((meta.len(), meta.modified().ok()?))
 }
 
 /// One run: what was published, or why there is no result.
@@ -604,8 +595,8 @@ impl PreparedWorkflow {
             .map(PathBuf::from)
             .chain(named.iter().map(|(_, path)| path.clone()))
             .map(|path| {
-                let stamp = stamp(&path);
-                (path, stamp)
+                let held = file_key(&path);
+                (path, held)
             })
             .collect();
         let mut resources = vec![source.link.clone()];
@@ -852,7 +843,9 @@ impl PreparedWorkflow {
     /// Whether the workflow and the files it names are unchanged since it was
     /// prepared, by their size and time.
     pub fn is_current(&self) -> bool {
-        self.files.iter().all(|(path, then)| *then == stamp(path))
+        self.files
+            .iter()
+            .all(|(path, then)| *then == file_key(path))
     }
 
     /// Runs it for every item and hands each run to `finish` on the

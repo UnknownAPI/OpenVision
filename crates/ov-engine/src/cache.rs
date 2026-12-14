@@ -8,8 +8,8 @@
 //!
 //! What is never kept: the result of a node that keeps state, has effects, or
 //! depends on something it does not name. Files are no part of a key. A node
-//! names every file it reads to its context; they are written down with the
-//! result and compared before it is used again.
+//! names every file it reads to its context; what they hold is written down with
+//! the result and compared before it is used again.
 //!
 //! A cache belongs to whoever runs workflows (an editing session, an
 //! optimisation study), not to a run. It holds at most a number of bytes; what
@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use ov_core::{Capabilities, ContentKey, KeyBuilder, MemoryReport, PortId, Value};
+use ov_core::{Capabilities, ContentKey, KeyBuilder, MemoryReport, PortId, Value, file_key};
 use serde::Serialize;
 
 use crate::execute::NestedRun;
@@ -90,53 +90,36 @@ impl NotKept {
     }
 }
 
-/// What a file was when it was read.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct FileStamp {
-    length: u64,
-    modified: Option<SystemTime>,
-    created: Option<SystemTime>,
-    /// Which file it is, and when the system last noted a change of it. A
-    /// program can put back when a file was modified, but not this.
+/// When something last happened to a file, as far as the system tells.
+fn times(path: &Path) -> Vec<SystemTime> {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return Vec::new();
+    };
+    // When the system noted a change: no program can put this back.
     #[cfg(unix)]
-    noted: (u64, u64, i64, i64),
-}
-
-impl FileStamp {
-    /// When something last happened to the file.
-    fn times(&self) -> impl Iterator<Item = SystemTime> {
-        #[cfg(unix)]
-        let noted = u64::try_from(self.noted.2)
+    let noted = {
+        use std::os::unix::fs::MetadataExt;
+        u64::try_from(meta.ctime())
             .ok()
-            .and_then(|seconds| SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds)));
-        #[cfg(not(unix))]
-        let noted = None;
-        [self.modified, self.created, noted].into_iter().flatten()
-    }
-}
-
-fn stamp(path: &Path) -> Option<FileStamp> {
-    let meta = std::fs::metadata(path).ok()?;
-    Some(FileStamp {
-        length: meta.len(),
-        modified: meta.modified().ok(),
-        created: meta.created().ok(),
-        #[cfg(unix)]
-        noted: {
-            use std::os::unix::fs::MetadataExt;
-            (meta.dev(), meta.ino(), meta.ctime(), meta.ctime_nsec())
-        },
-    })
+            .and_then(|seconds| SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds)))
+    };
+    #[cfg(not(unix))]
+    let noted = None;
+    [meta.modified().ok(), meta.created().ok(), noted]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 /// File systems tell times in steps of up to two seconds: a file changed
-/// within this time of being read may look unchanged.
+/// within this time of being read may be another one than was read.
 const MOTION: Duration = Duration::from_secs(2);
 
 /// The files a step read, as they are now.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Files {
-    stamps: Vec<(PathBuf, Option<FileStamp>)>,
+    /// By content ([`file_key`]): neither size nor times tell two files apart.
+    keys: Vec<(PathBuf, Option<ContentKey>)>,
     /// None of them was written while the step ran or a moment before.
     quiet: bool,
 }
@@ -144,22 +127,21 @@ pub(crate) struct Files {
 impl Files {
     /// `began` is when the step that named them started.
     pub fn take(files: impl IntoIterator<Item = PathBuf>, began: SystemTime) -> Self {
-        let stamps: Vec<_> = files
+        let mut quiet = true;
+        let keys = files
             .into_iter()
             .map(|file| {
-                let now = stamp(&file);
-                (file, now)
+                let key = file_key(&file);
+                // Looked at after reading: what came meanwhile is seen.
+                quiet &= key.is_some() && times(&file).iter().all(|time| *time + MOTION < began);
+                (file, key)
             })
             .collect();
-        let quiet = stamps.iter().all(|(_, now)| {
-            now.as_ref()
-                .is_some_and(|now| now.times().all(|time| time + MOTION < began))
-        });
-        Self { stamps, quiet }
+        Self { keys, quiet }
     }
 
     pub fn paths(&self) -> impl Iterator<Item = &PathBuf> {
-        self.stamps.iter().map(|(path, _)| path)
+        self.keys.iter().map(|(path, _)| path)
     }
 
     /// The key the outputs of a step are known by: that of the step when it
@@ -167,7 +149,7 @@ impl Files {
     /// may have changed unnoticed give a key that never comes again.
     pub fn key(&self, step: &ContentKey) -> ContentKey {
         static NEVER_AGAIN: AtomicU64 = AtomicU64::new(0);
-        if self.stamps.is_empty() {
+        if self.keys.is_empty() {
             return *step;
         }
         let mut builder = KeyBuilder::new("files");
@@ -175,10 +157,12 @@ impl Files {
         if !self.quiet {
             builder.number(NEVER_AGAIN.fetch_add(1, Ordering::Relaxed));
         }
-        for (path, stamp) in &self.stamps {
-            builder
-                .text(&path.to_string_lossy())
-                .text(&format!("{stamp:?}"));
+        for (path, key) in &self.keys {
+            builder.text(&path.to_string_lossy());
+            match key {
+                Some(key) => builder.number(1).key(key),
+                None => builder.number(0),
+            };
         }
         builder.finish()
     }
@@ -334,9 +318,9 @@ impl Cache {
         };
         let changed = files.and_then(|files| {
             files
-                .stamps
+                .keys
                 .into_iter()
-                .find(|(path, was)| was.is_none() || stamp(path) != *was)
+                .find(|(path, was)| was.is_none() || file_key(path) != *was)
                 .map(|(path, _)| path)
         });
         let mut state = self.lock();
@@ -407,7 +391,7 @@ impl Cache {
         if cost < CHEAP {
             return not(NotKept::Cheap);
         }
-        if !files.stamps.is_empty() && !files.quiet {
+        if !files.keys.is_empty() && !files.quiet {
             return not(NotKept::FileInMotion);
         }
         let kept = kept();
