@@ -23,8 +23,10 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
 ## Where things stand
 
 - **M9.25 is at its first review**: [report](m9.25-first-review.md), [270 criteria](m9.25-acceptance-review.md),
-  [audit](ux/audit.md), [three concepts](ux/concepts.md). The owner chooses the
-  arrangement and the visual direction; only then the window is changed. Open: the
+  [audit](ux/audit.md), [three concepts](ux/concepts.md). The owner chose
+  the arrangement of concept A and asked for a rounder look with fewer lines, less like
+  VS Code; the second version of that prototype waits for the owner's judgement
+  ([what changed](ux/concepts.md#after-the-answer)). Only then the window is changed. Open: the
   numbers of `interaction.mjs` for scrolling and the control of the wheel in the CI
   run of draft PR #12 go into [interaction-performance.md](interaction-performance.md).
 - Specification of M5: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);
