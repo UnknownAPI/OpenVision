@@ -199,6 +199,55 @@ await inBrowser(join(here, 'dist'), 9377, async (page, site) => {
       await picture('concept-a-working');
     },
 
+    // The row of views: it grows with what there is, not with the width it has.
+    async views() {
+      const shot = async (name) => {
+        const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 28, width: 300, height: 400, scale: 2 } });
+        writeFileSync(join(out, `${name}.png`), Buffer.from(data, 'base64'));
+      };
+      const row = () => page.evaluate(`[...document.querySelectorAll('.row-of [data-testid]')].map((b) => b.dataset.testid.slice(5)).join(' ')`);
+      const cut = () => page.evaluate(`[...document.querySelectorAll('.row-of .on span')].some((s) => s.scrollWidth > s.clientWidth)`);
+      for (const theme of ['light', 'dark']) {
+        await go(`a?theme=${theme}`);
+        await shot(`views-${theme}`);
+        await click('[data-testid="rail-more"]');
+        await shot(`views-${theme}-all`);
+      }
+      await go('a');
+      await film('panel-views', async () => {
+        check((await row()) === 'project nodes pictures git more', `four stand in the row (${await row()})`);
+        for (const id of ['nodes', 'pictures', 'git', 'project']) { await click(`[data-testid="rail-${id}"]`); await page.pause(350); }
+        await click('[data-testid="rail-more"]');
+        await page.pause(500);
+        check((await page.evaluate(`document.querySelectorAll('[data-view]').length`)) === 8, 'all of them are in the list');
+        await click('[data-view="recordings"]');
+        await page.pause(600);
+        check((await row()) === 'project nodes pictures recordings more' && !(await cut()), 'one from the list takes the last place, its name whole');
+        await key('4', 52, 2);
+        await page.pause(500);
+        check((await row()) === 'project nodes pictures git more', 'Ctrl 4 shows the fourth');
+        await click('[data-testid="rail-more"]');
+        await click('[aria-label="Keep Debug in the row"]');
+        await key('ArrowDown', 40);
+        check((await page.evaluate(`document.activeElement?.dataset.view`)) === 'checks', 'the arrows go through the list');
+        await key('Escape', 27);
+        check((await page.evaluate(`document.activeElement?.dataset.testid + (${q('views')} === null)`)) === 'rail-moretrue', 'Escape closes it and gives the focus back');
+        const edge = await centre('.left .edge');
+        await move(edge, 400);
+        await press();
+        await move({ x: edge.x + 150, y: edge.y }, 800, true);
+        await release();
+        await page.pause(400);
+        check((await row()) === 'project nodes pictures git debug more', 'a wider panel shows what was kept');
+        await page.pause(300);
+        await press();
+        await move({ x: edge.x - 40, y: edge.y }, 900, true);
+        await release();
+        await page.pause(500);
+        check((await row()) === 'project nodes git more', `a narrow one keeps what is shown (${await row()})`);
+      });
+    },
+
     async canvas() {
       await go('b');
       await film('concept-b', async () => {

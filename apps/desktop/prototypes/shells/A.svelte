@@ -1,7 +1,7 @@
 <script lang="ts">
   // The workbench (concept A) as the owner asked for it on 2026-12-14: rounder,
-  // smoother, few lines. The graph is the ground; a panel with its subjects as
-  // words, other documents, the properties and the tools lie on it as sheets.
+  // smoother, few lines. The graph is the ground; a panel with its subjects
+  // in one row (Views), other documents, the properties and the tools lie on it as sheets.
   import { untrack } from 'svelte';
   import Play from '@lucide/svelte/icons/play';
   import Undo2 from '@lucide/svelte/icons/undo-2';
@@ -11,6 +11,14 @@
   import PanelRight from '@lucide/svelte/icons/panel-right';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import X from '@lucide/svelte/icons/x';
+  import Folder from '@lucide/svelte/icons/folder';
+  import Blocks from '@lucide/svelte/icons/blocks';
+  import Images from '@lucide/svelte/icons/images';
+  import GitBranch from '@lucide/svelte/icons/git-branch';
+  import Bug from '@lucide/svelte/icons/bug';
+  import ListChecks from '@lucide/svelte/icons/list-checks';
+  import History from '@lucide/svelte/icons/history';
+  import Puzzle from '@lucide/svelte/icons/puzzle';
   import SunMoon from '@lucide/svelte/icons/sun-moon';
   import Explorer from '../shared/Explorer.svelte';
   import Groups from '../shared/Groups.svelte';
@@ -20,21 +28,37 @@
   import Tasks from '../shared/Tasks.svelte';
   import Timings from '../shared/Timings.svelte';
   import Tray from '../shared/Tray.svelte';
+  import Views, { type View } from '../shared/Views.svelte';
   import { graph } from '../shared/graph.svelte';
   import { problems } from '../shared/wrong.svelte';
   import { nameOf, OUTCOMES, runs } from '../shared/runs.svelte';
   import { shell } from '../shared/shell.svelte';
 
-  const SIDES = [['project', 'Project'], ['nodes', 'Nodes'], ['pictures', 'Pictures']] as const;
+  // A view more is a line more. The last five stand for what may come; only their
+  // place is drawn, not what they hold, and none of them is decided.
+  const SIDES: View[] = [
+    { id: 'project', name: 'Project', icon: Folder, says: '' },
+    { id: 'nodes', name: 'Nodes', icon: Blocks, says: '' },
+    { id: 'pictures', name: 'Pictures', icon: Images, says: '' },
+    { id: 'git', name: 'Git', icon: GitBranch, news: 3, says: 'Files changed since the last commit.' },
+    { id: 'debug', name: 'Debug', icon: Bug, says: 'Where a run is paused, and the values there.' },
+    { id: 'checks', name: 'Checks', icon: ListChecks, says: 'Suites of the project and what they said last.' },
+    { id: 'recordings', name: 'Recordings', icon: History, says: 'Runs that were recorded.' },
+    { id: 'extensions', name: 'Extensions', icon: Puzzle, says: 'What brings the nodes.' },
+  ];
+  let kept = $state(['project', 'nodes', 'pictures', 'git']);
   const EDGE = 10;
   const PROPS = 280;
-  let side = $state<'project' | 'nodes' | 'pictures' | null>('project');
-  let wide = $state(256);
+  let side = $state<string | null>('project');
+  let last = $state('project');
+  $effect(() => { if (side) last = side; });
+  const about = $derived(SIDES.find((v) => v.id === side));
+  let wide = $state(264);
   let props = $state(true);
   let lower = $state<'problems' | 'timings' | null>(null);
   $effect(() => {
     untrack(() => (shell.extra = [
-      ...SIDES.map(([id, name]) => ({ id: `side-${id}`, name: `Show ${name.toLowerCase()}`, group: 'View', run: () => { side = id; } })),
+      ...SIDES.map(({ id, name }, i) => ({ id: `side-${id}`, name: `Show ${name.toLowerCase()}`, group: 'View', keys: `Ctrl ${i + 1}`, run: () => { side = id; } })),
       { id: 'problems', name: 'Show problems', group: 'View', run: () => { lower = 'problems'; } },
       { id: 'timings', name: 'Show timings of the last run', group: 'View', run: () => { lower = 'timings'; } },
       { id: 'props', name: 'Show or hide properties', group: 'View', run: () => { props = !props; } },
@@ -44,13 +68,18 @@
   function size(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    const go = (m: PointerEvent) => { const w = m.clientX - EDGE; if (w < 150) side = null; else wide = Math.min(460, Math.max(224, w)); };
+    const go = (m: PointerEvent) => { const w = m.clientX - EDGE; if (w < 150) side = null; else wide = Math.min(460, Math.max(232, w)); };
     el.addEventListener('pointermove', go);
     el.addEventListener('pointerup', () => el.removeEventListener('pointermove', go), { once: true });
+  }
+  function key(e: KeyboardEvent) {
+    const v = e.ctrlKey && !e.altKey && !e.shiftKey ? SIDES[Number(e.key) - 1] : undefined;
+    if (v) { e.preventDefault(); side = v.id; }
   }
   const outcome = $derived(OUTCOMES[runs.current.outputs.outcome]);
 </script>
 
+<svelte:window onkeydown={key} />
 <div class="a">
   <main><Groups left={side ? wide + 2 * EDGE : 10} right={props ? PROPS + 2 * EDGE : 10} bottom={66} /></main>
 
@@ -60,10 +89,8 @@
         <button class="icon" title="Light or dark" aria-label="Light or dark" onclick={() => (shell.theme = shell.theme === 'dark' ? 'light' : 'dark')}><SunMoon /></button>
         <button class="icon" title="Put the panel away" aria-label="Put the panel away" onclick={() => (side = null)}><PanelLeft /></button>
       </header>
-      <div class="pick" role="group" aria-label="What the panel shows">
-        {#each SIDES as [id, name] (id)}<button class:on={side === id} aria-pressed={side === id} onclick={() => (side = id)} data-testid="rail-{id}">{name}</button>{/each}
-      </div>
-      <div class="fill">{#if side === 'project'}<Explorer />{:else if side === 'nodes'}<Tray />{:else}<Samples onopen={() => shell.open('picture')} />{/if}</div>
+      <Views views={SIDES} {side} {wide} bind:kept onchoose={(id) => (side = id)} />
+      <div class="fill">{#if side === 'project'}<Explorer />{:else if side === 'nodes'}<Tray />{:else if side === 'pictures'}<Samples onopen={() => shell.open('picture')} />{:else}<p class="quiet later">{about?.says} Not drawn in the prototype.</p>{/if}</div>
       <div class="edge" role="separator" aria-orientation="vertical" onpointerdown={size}></div>
     </aside>
   {/if}
@@ -90,7 +117,7 @@
       </section>
     {/if}
     <div class="sheet tools" role="toolbar" aria-label="Workflow">
-      {#if !side}<button class="icon" title="Project, nodes, pictures" aria-label="Show the panel" onclick={() => (side = 'project')}><PanelLeft /></button>{/if}
+      {#if !side}<button class="icon" title="Show the panel" aria-label="Show the panel" onclick={() => (side = last)}><PanelLeft /></button>{/if}
       <button class="icon" title="Undo (Ctrl Z)" aria-label="Undo" disabled={!graph.past.length} onclick={graph.undo}><Undo2 /></button>
       <button class="icon" title="Redo (Ctrl Y)" aria-label="Redo" disabled={!graph.future.length} onclick={graph.redo}><Redo2 /></button>
       <button class="icon" title="Find anything (Ctrl K)" aria-label="Find anything" onclick={() => (shell.palette = true)}><Search /></button>
@@ -112,7 +139,7 @@
   .right { right: 10px; width: 280px; animation: from-right var(--m-panel) var(--ease-out); }
   header { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; flex: none; }
   .left header { padding: 8px 8px 6px 16px; } strong { font-size: 14px; }
-  .left .pick { margin: 0 12px 10px; }
+  .later { padding: 6px 16px; }
   .btn.grow { min-width: 0; } .btn.grow :global(svg) { color: var(--text-3); }
   .fill { flex: 1; min-height: 0; display: flex; flex-direction: column; } .fill > :global(*) { min-height: 0; }
   .edge { position: absolute; right: -8px; top: 20px; bottom: 20px; width: 12px; cursor: col-resize; touch-action: none; }

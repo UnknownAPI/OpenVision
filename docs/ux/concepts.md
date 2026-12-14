@@ -81,7 +81,7 @@ What changed in A (`apps/desktop/prototypes/shells/A.svelte`); its order of thin
 
 | First version | Now |
 | --- | --- |
-| Rail of three signs and a side bar | one panel with *Project*, *Nodes*, *Pictures* as words; it can be put away |
+| Rail of three signs and a side bar | one panel, its subjects in one row at its top ([below](#the-subjects-of-the-panel)); it can be put away |
 | Panes divided by lines | the graph is the ground and goes on under everything; panels and other documents lie on it as sheets with round corners (18 px), without a line |
 | Tabs underlined in a strip across the window | round tabs in the piece they belong to |
 | Bar at the top, bar at the bottom | neither: *Run* stands over the properties, one small bar of tools below |
@@ -95,3 +95,22 @@ checked by `film.mjs`.
 
 The price: the panels cover a part of the graph, and a node can lie half under one.
 Putting the panels away gives the whole window.
+
+### The subjects of the panel
+
+The owner found the second version "much better", except that three words side by side
+leave no place for more (Git, debugging and whatever comes). That part was made
+again (`prototypes/shared/Views.svelte`):
+
+- The subject shown has its sign and its name, the others their sign. A name never
+  has to fit beside seven others.
+- As many stand in the row as the panel is wide. All of them are in one list behind
+  the last sign, with name, shortcut and a pin that keeps one in the row.
+- What is chosen from the list takes the last place, so what is shown is always seen.
+- A dot says that something is new there, on the list too when it stands only there.
+- A subject more is one entry of a list, no new place in the window.
+
+The price: the signs have to be learned; pointing at one says its name, and the list has
+them all. The order cannot be changed by hand yet. Git, Debug, Checks, Recordings and
+Extensions are examples to show eight of them. None is decided, and what they would
+hold is not drawn. The owner has not judged this version yet.
