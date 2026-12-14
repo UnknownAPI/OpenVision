@@ -250,3 +250,148 @@ fn what_may_come_after_a_node() {
         assert!(offer.inputs.values().any(from), "{ty}");
     }
 }
+
+#[test]
+fn what_could_stand_at_the_open_end_of_a_connection() {
+    let session = opened(RATIO);
+    let ends = |id: &str, p: &str, side| session.wire_ends(None, &node(id), &port(p), side);
+    let images = ends("gray", "image", PortDirection::Output);
+    let threshold = images
+        .iter()
+        .find(|end| end.node_type.as_str() == "std.image.threshold")
+        .unwrap();
+    assert_eq!((threshold.port.as_str(), threshold.wanted), ("image", true));
+    assert!(
+        !images
+            .iter()
+            .any(|end| end.node_type.as_str() == "std.logic.not")
+    );
+    // What is made for it stands first.
+    assert!(images.windows(2).all(|two| two[0].wanted >= two[1].wanted));
+
+    let sources = ends("gray", "image", PortDirection::Input);
+    assert!(
+        sources
+            .iter()
+            .any(|end| end.node_type.as_str() == "std.image.load")
+    );
+    assert!(
+        !sources
+            .iter()
+            .any(|end| end.node_type.as_str() == "std.logic.not")
+    );
+    assert!(ends("gone", "image", PortDirection::Output).is_empty());
+    assert!(ends("gray", "gone", PortDirection::Output).is_empty());
+
+    // Each of them can really be connected there, as one change.
+    for end in images.iter().take(25) {
+        let mut session = opened(RATIO);
+        let new = node("put_here");
+        let connected = session.transact(
+            None,
+            vec![
+                add(end.node_type.as_str(), Some("put_here"), None),
+                EditCommand::Connect {
+                    from_node: node("gray"),
+                    from_port: port("image"),
+                    to_node: new,
+                    to_port: end.port.clone(),
+                },
+            ],
+        );
+        connected.unwrap_or_else(|e| panic!("{}: {e}", end.node_type));
+        let about = session.state().diagnostics;
+        assert!(
+            !about.iter().any(|d| d.code == "type-mismatch"),
+            "{}",
+            end.node_type
+        );
+    }
+}
+
+#[test]
+fn what_makes_one_value_fit_where_another_is_wanted() {
+    let session = opened(RATIO);
+    let between = |a: PortRef, b: PortRef| session.conversions(None, &a, &b);
+    // A number is wanted and a picture is there: something has to measure it.
+    let found = between(at("gray", "image"), at("compare", "a"));
+    for way in &found {
+        let mut trial = opened(RATIO);
+        let connect = |from: PortRef, to: PortRef| EditCommand::Connect {
+            from_node: from.node,
+            from_port: from.port,
+            to_node: to.node,
+            to_port: to.port,
+        };
+        trial
+            .transact(
+                None,
+                vec![
+                    add(way.node_type.as_str(), Some("between"), None),
+                    connect(at("gray", "image"), at("between", way.input.as_str())),
+                    connect(at("between", way.output.as_str()), at("compare", "a")),
+                ],
+            )
+            .unwrap_or_else(|e| panic!("{}: {e}", way.node_type));
+        let codes: Vec<_> = trial
+            .state()
+            .diagnostics
+            .into_iter()
+            .map(|d| d.code)
+            .collect();
+        assert!(
+            !codes.contains(&"type-mismatch"),
+            "{}: {codes:?}",
+            way.node_type
+        );
+    }
+    assert!(!found.is_empty());
+    // It would read itself: nothing helps there.
+    assert!(between(at("compare", "result"), at("gray", "image")).is_empty());
+    assert!(between(at("gray", "image"), at("gray", "image")).is_empty());
+}
+
+#[test]
+fn what_a_node_reads_and_what_reads_it() {
+    let session = opened(RATIO);
+    let gray = session.reach(None, &node("gray"));
+    assert_eq!(gray.reads, [node("load")].into());
+    assert!(gray.read_by.contains(&node("ratio")) && gray.read_by.contains(&node("compare")));
+    let load = session.reach(None, &node("load"));
+    assert!(load.reads.is_empty() && load.read_by.contains(&node("gray")));
+    assert!(session.reach(None, &node("gone")).read_by.is_empty());
+}
+
+#[test]
+fn a_graph_in_order_is_read_from_left_to_right_and_nothing_lies_on_anything() {
+    for example in [
+        RATIO,
+        "vision-studio/part_check.ovflow.json",
+        "industrial-inspection/industrial_inspection.ovflow.json",
+    ] {
+        let session = opened(example);
+        let size = ov_session::Size { w: 224.0, h: 150.0 };
+        let sizes = session
+            .workflow()
+            .nodes
+            .keys()
+            .map(|id| (id.clone(), size))
+            .collect();
+        let places = session.arrangement(None, &sizes);
+        assert_eq!(places.len(), session.workflow().nodes.len(), "{example}");
+        assert_eq!(places, session.arrangement(None, &sizes), "{example}");
+        for (id, place) in &places {
+            for source in session.reach(None, id).reads {
+                assert!(
+                    places[&source].x + size.w < place.x,
+                    "{example}: {source} before {id}"
+                );
+            }
+            for (other, beside) in &places {
+                let apart =
+                    (place.x - beside.x).abs() >= size.w || (place.y - beside.y).abs() >= size.h;
+                assert!(id == other || apart, "{example}: {id} and {other}");
+            }
+        }
+    }
+}

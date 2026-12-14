@@ -4,6 +4,10 @@
 // The frontend holds no workflow model of its own: every mutation is sent as
 // a command and answered with a complete `DocumentState` snapshot.
 
+import type { Conversion } from '$lib/bindings/Conversion';
+import type { Reach } from '$lib/bindings/Reach';
+import type { Size } from '$lib/bindings/Size';
+import type { WireEnd } from '$lib/bindings/WireEnd';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
@@ -138,6 +142,14 @@ export interface Backend {
   insertionOffer(command: EditCommand): Promise<InsertionOffer>;
   /** The node types that take something `node` gives. */
   followers(subgraph: SubgraphId | null, node: NodeId): Promise<NodeTypeId[]>;
+  /** The nodes that could stand at the other end of a connection that begins at this port; what is made for it first. */
+  wireEnds(subgraph: SubgraphId | null, node: NodeId, port: PortId, direction: PortDirection): Promise<WireEnd[]>;
+  /** The nodes that make of what `from` gives something `to` takes. */
+  conversions(subgraph: SubgraphId | null, from: PortRef, to: PortRef): Promise<Conversion[]>;
+  /** What a node reads and what reads it, however much lies between. */
+  reach(subgraph: SubgraphId | null, node: NodeId): Promise<Reach>;
+  /** Where the nodes of a graph would stand in order, drawn in these sizes; changes nothing. */
+  arrangement(subgraph: SubgraphId | null, sizes: Record<NodeId, Size>): Promise<Record<NodeId, Position>>;
   /**
    * The ports a connection starting at this port could end at, judged by the
    * compiler. `subgraph` is the graph the port is in; `null` is the

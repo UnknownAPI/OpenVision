@@ -1,6 +1,7 @@
 // What of the window is shown and how large: how this person likes it, whatever
 // is open. Never part of a document and never in its layout file.
 import { between, flag, list, Memory, oneOf, orNull, read, small, soon, sound, text, write } from './kept';
+import { Arrangements } from './arrangements.svelte';
 import { INSPECTOR, LOWER, SIDE, VIEWER, type Wishes } from './layout';
 
 const KEY = 'openvision.window';
@@ -84,6 +85,9 @@ export class ShellModel {
   #latest = $state<Wishes['latest']>('inspector');
   /** The list of everything that can be done or opened (`CommandPalette`). */
   palette = $state(false);
+  /** Arrangements of the window by name, and whether their list is open. */
+  readonly arrangements: Arrangements = new Arrangements(this);
+  arranging = $state(false);
   /** What parts of the window remember that belong to no document. */
   readonly memory: Memory;
 

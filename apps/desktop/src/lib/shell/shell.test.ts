@@ -4,6 +4,9 @@ import { AppModel } from '$lib/state/app.svelte';
 import { flushSync } from 'svelte';
 import { settle } from './kept';
 import { ShellModel } from './shell.svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import ArrangementList from './ArrangementList.svelte';
+import { allCommands } from './commands';
 import { rowOf } from './views';
 
 beforeEach(() => localStorage.clear());
@@ -63,5 +66,48 @@ describe('the window', () => {
     model.shell.viewer = false;
     model.editInImage('load', 'path', { name: 'core.rectangle' } as never);
     expect(model.shell.viewer).toBe(true);
+  });
+});
+
+describe('arrangements of the window', () => {
+  it('are kept under a name for the next window, and taken with the way back', () => {
+    const shell = new ShellModel();
+    shell.show('project');
+    shell.viewer = false;
+    shell.sideWidth = 320;
+    expect(shell.arrangements.save('  Mine ')).toBe(true);
+    const next = new ShellModel();
+    expect(next.arrangements.names).toEqual(['Mine']);
+    expect(next.arrangements.take('Looking')).toBe(true);
+    expect([next.side, next.viewer]).toEqual([null, true]);
+    next.arrangements.take('Mine');
+    expect([next.side, next.viewer, next.sideWidth]).toEqual(['project', false, 320]);
+    next.arrangements.back();
+    expect([next.side, next.viewer]).toEqual([null, true]);
+    expect(next.arrangements.take('No such')).toBe(false);
+  });
+
+  it('do not replace another by a new name, nor one that is always there', () => {
+    const { arrangements } = new ShellModel();
+    arrangements.save('A');
+    arrangements.save('B');
+    expect(arrangements.rename('A', 'B')).toBe(false);
+    expect(arrangements.save('usual')).toBe(false);
+    expect(arrangements.rename('A', 'C')).toBe(true);
+    arrangements.remove('B');
+    expect(arrangements.names).toEqual(['C']);
+  });
+
+  it('are all in the list, where each can be taken by its name', async () => {
+    const model = new AppModel(new FakeBackend());
+    await model.init();
+    const { shell } = model.bench;
+    render(ArrangementList, { shell });
+    await fireEvent.click(screen.getByTestId('arrangement-Only the graph'));
+    expect([shell.side, shell.inspector, shell.viewer]).toEqual([null, false, false]);
+    await fireEvent.input(screen.getByTestId('arrangement-name'), { target: { value: 'Quiet' } });
+    await fireEvent.click(screen.getByTestId('arrangement-save'));
+    expect(await screen.findByTestId('arrangement-Quiet')).toBeTruthy();
+    expect(allCommands(model.bench).map((c) => c.name)).toContain('Arrangement: Quiet');
   });
 });

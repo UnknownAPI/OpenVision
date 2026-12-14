@@ -171,7 +171,7 @@ async function main() {
   // The cursor: a position under the pointer is shown in the image too.
   await page.click(tid('plot-marker-row-0'));
   await page.evaluate(`(() => {
-    const svg = document.querySelector('${panel('profile')} svg');
+    const svg = document.querySelector('${panel('profile')} svg[role="img"]');
     const box = svg.getBoundingClientRect();
     svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }));
   })()`);

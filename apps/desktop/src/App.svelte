@@ -11,6 +11,7 @@
   import LearnView from '$lib/learn/LearnView.svelte';
   import Toolbar from '$lib/panels/Toolbar.svelte';
   import Tasks from '$lib/panels/Tasks.svelte';
+  import ArrangementList from '$lib/shell/ArrangementList.svelte';
   import CommandPalette from '$lib/shell/CommandPalette.svelte';
   import DocumentTabs from '$lib/shell/DocumentTabs.svelte';
   import Grip from '$lib/shell/Grip.svelte';
@@ -58,7 +59,8 @@
 </script>
 
 <!-- Another program may have changed the file while the window was in the background. -->
-<svelte:window onkeydown={keydown} onfocus={() => (void model.checkDisk(), bench.versions.again())} bind:devicePixelRatio={() => ratio, (now) => (ratio = now || 1)} />
+<!-- The two buttons at the side of a mouse go back and forth. -->
+<svelte:window onkeydown={keydown} onmouseup={(event) => (event.button === 3 || event.button === 4) && (event.preventDefault(), bench.way.go(event.button === 3 ? -1 : 1))} onfocus={() => (void model.checkDisk(), bench.versions.again())} bind:devicePixelRatio={() => ratio, (now) => (ratio = now || 1)} />
 
 <!-- What the window has to say lies over the graph, at the top of it. -->
 {#snippet notices(model: AppModel)}
@@ -189,5 +191,6 @@
     <div class="pointer-events-none absolute z-10 flex justify-center" style={place(at.tools)}><Toolbar {model} side={at.shown.side} inspector={at.shown.inspector} /></div>
   {/if}
   {#if shell.palette}<CommandPalette {bench} />{/if}
+  {#if shell.arranging}<ArrangementList {shell} />{/if}
   <CarryLayer {model} />
 </div>

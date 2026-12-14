@@ -11,7 +11,7 @@
   import type { Plot } from '$lib/bindings/Plot';
   import type { TensorSummary } from '$lib/bindings/TensorSummary';
   import type { ValueSummary } from '$lib/bindings/ValueSummary';
-  import { fileName, typeColor } from '$lib/format';
+  import { fileName, formatValue, typeColor } from '$lib/format';
   import type { NodeView, OutputRow } from '$lib/graph/projection';
   import TensorWindowView from '$lib/inspectors/TensorWindowView.svelte';
   import ValueView from '$lib/inspectors/ValueView.svelte';
@@ -29,6 +29,13 @@
   const result = $derived(model.outputsOf(view.nodeId).find((r) => r.port === row.id) ?? null);
   const image = $derived(result?.image ?? null);
   const plots = $derived(result?.plots ?? []);
+  /** While values are tried: what it was, where that can be said in a word and is something else. */
+  const was = $derived.by(() => {
+    const before = model.scope === null ? model.trying.was(view.nodeId, row.id) : null;
+    if (before === null || model.trying.before) return null;
+    const said = [before.value, row.value].map((v) => (v === null || v === undefined ? '' : formatValue(v, model.types)));
+    return before.image || said[0] === said[1] || said[0]!.length > 40 ? null : said[0]!;
+  });
   const overlays = $derived(result?.overlays ?? []);
   const tensor = $derived(tensorOf(row.value));
   /**
@@ -109,6 +116,7 @@
       {:else}
         <ValueView value={row.value} types={model.types} {image} source={path === null ? null : `${path}:${row.id}`} />
       {/if}
+      {#if was}<div class="font-mono text-[11px] text-muted-foreground" title="What the last run gave" data-testid="was-{row.id}">before: {was}</div>{/if}
     </div>
     <div class="does">
       {#if image && path !== null}

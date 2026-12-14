@@ -23,13 +23,14 @@ use ov_core::{
     SubgraphId, Type,
 };
 use ov_session::{
-    BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
-    DatasetView, DebugCommand, DebugControl, DebugSettings, DiskStatus, DocumentChanges,
-    DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget, Fragment, Histogram,
-    ImageHandle, ImageRelation, ImageRequest, InsertionOffer, LayoutUpdate, MeasureShape,
-    Measurement, OpenDataset, OutputRef, PauseView, PinnedImage, PixelRect, PlacementCandidate,
-    PortDirection, PortRef, Position, Profile, RunProgressView, RunView, SampleId, Session,
-    SessionError, WatchView, encode_preview, encode_region, parse_image_request,
+    BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, Conversion,
+    DatasetEdit, DatasetView, DebugCommand, DebugControl, DebugSettings, DiskStatus,
+    DocumentChanges, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
+    Fragment, Histogram, ImageHandle, ImageRelation, ImageRequest, InsertionOffer, LayoutUpdate,
+    MeasureShape, Measurement, OpenDataset, OutputRef, PauseView, PinnedImage, PixelRect,
+    PlacementCandidate, PortDirection, PortRef, Position, Profile, Reach, RunProgressView, RunView,
+    SampleId, Session, SessionError, Size, WatchView, WireEnd, encode_preview, encode_region,
+    parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State, WindowEvent};
@@ -167,6 +168,47 @@ fn document_changes(state: Doc, with: Option<PathBuf>) -> CommandResult<Document
 #[tauri::command(async)]
 fn followers(state: Doc, subgraph: Option<SubgraphId>, node: NodeId) -> Vec<NodeTypeId> {
     state.session().followers(subgraph.as_ref(), &node)
+}
+
+/// What could stand at the open end of a connection (`Session::wire_ends`).
+#[tauri::command(async)]
+fn wire_ends(
+    state: Doc,
+    subgraph: Option<SubgraphId>,
+    node: NodeId,
+    port: PortId,
+    direction: PortDirection,
+) -> Vec<WireEnd> {
+    let session = state.session();
+    session.wire_ends(subgraph.as_ref(), &node, &port, direction)
+}
+
+/// What makes `from` fit `to` (`Session::conversions`).
+#[tauri::command(async)]
+fn conversions(
+    state: Doc,
+    subgraph: Option<SubgraphId>,
+    from: PortRef,
+    to: PortRef,
+) -> Vec<Conversion> {
+    let session = state.session();
+    session.conversions(subgraph.as_ref(), &from, &to)
+}
+
+/// What `node` reads and what reads it, all the way (`Session::reach`).
+#[tauri::command(async)]
+fn reach(state: Doc, subgraph: Option<SubgraphId>, node: NodeId) -> Reach {
+    state.session().reach(subgraph.as_ref(), &node)
+}
+
+/// The nodes of a graph in order, as a proposal (`Session::arrangement`).
+#[tauri::command(async)]
+fn arrangement(
+    state: Doc,
+    subgraph: Option<SubgraphId>,
+    sizes: BTreeMap<NodeId, Size>,
+) -> BTreeMap<NodeId, Position> {
+    state.session().arrangement(subgraph.as_ref(), &sizes)
 }
 
 /// One change for which other nodes make room (`Session::transact_moving`).
@@ -1175,6 +1217,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             insertion_offer,
             document_changes,
             followers,
+            wire_ends,
+            conversions,
+            reach,
+            arrangement,
             apply_edits_moving,
             check_expression,
             literal_overlays,

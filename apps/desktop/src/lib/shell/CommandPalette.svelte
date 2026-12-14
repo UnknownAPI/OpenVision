@@ -29,7 +29,7 @@
   const before = document.activeElement as HTMLElement | null;
   const recent = $derived(bench.shell.memory.get(RECENT, '').split('\n').filter(Boolean));
 
-  const commands = $derived<Entry[]>(allCommands()
+  const commands = $derived<Entry[]>(allCommands(bench)
     .filter((c) => c.id !== 'go.anything' && can(bench, c))
     .map((c) => ({ id: c.id, name: c.name, also: `${c.also ?? ''} ${c.group}`, group: c.group, keys: shownKeys(c), ...(c.on ? { on: c.on(bench) } : {}), run: () => c.run(bench) })));
   const open = $derived<Entry[]>(bench.documents.length < 2 ? [] : bench.documents.map((m) => ({ id: `tab ${m.id}`, name: fileName(m.doc?.path ?? null), also: m.doc?.path ?? '', group: 'Open', run: () => bench.show(m) })));

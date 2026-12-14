@@ -14,7 +14,7 @@
   import StepOver from '@lucide/svelte/icons/step-forward';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { carry } from '$lib/graph/carry.svelte';
-  import { ownerOf, portFeedback } from '$lib/graph/connection.svelte';
+  import { apart, ownerOf, portFeedback } from '$lib/graph/connection.svelte';
   import type { NodeView } from '$lib/graph/projection';
   import type { Type } from '$lib/bindings/Type';
   import { formatDuration, typeColor } from '$lib/format';
@@ -56,6 +56,8 @@
   class:ring-primary={selected}
   class:opacity-80={data.stale}
   class:invisible={arriving}
+  class:ov-apart={!held && apart(owner?.(), data.nodeId)}
+  data-title={data.title}
   data-testid={held ? undefined : `node-${data.nodeId}`}
   data-status={data.status ?? 'none'}
   data-invalid={invalid}

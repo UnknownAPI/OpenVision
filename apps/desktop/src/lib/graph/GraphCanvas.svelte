@@ -18,7 +18,7 @@
   } from '@xyflow/svelte';
   import { untrack } from 'svelte';
   import { carry } from '$lib/graph/carry.svelte';
-  import { connection, mayConnect, setOwner } from '$lib/graph/connection.svelte';
+  import { apart, connection, mayConnect, setOwner } from '$lib/graph/connection.svelte';
   import { still } from '$lib/shell/motion';
   import { parseEdgeId } from '$lib/graph/projection';
   import type { DebugCommand } from '$lib/bindings/DebugCommand';
@@ -31,14 +31,24 @@
   import { groupFrames } from './groups';
   import ProposalLayer from './ProposalLayer.svelte';
   import SelectionTools from './SelectionTools.svelte';
+  import WireMenu from './WireMenu.svelte';
+  import { inOrder, letGo, onlyOne, type Open } from './wire';
+  import type { Surface } from './carry.svelte';
 
   let { model, pane = 0 }: { model: AppModel; pane?: number } = $props();
 
+  /** Further away than this nobody reads the ports: the nodes say their names instead. */
+  const FAR = 0.45;
   const nodeTypes = { ov: NodeHost };
   const flow = useSvelteFlow();
   setOwner(() => model);
   // Nodes can be put here from the library, and by the keyboard.
-  $effect(() => carry.register({ model, flow, element: canvas, enter: () => { if (model.bench.panes.length > pane) model.bench.focus = pane as 0 | 1; } }));
+  let surface = $state.raw<Surface | null>(null);
+  $effect(() => {
+    const here: Surface = { model, flow, element: canvas, tidy, enter: () => { if (model.bench.panes.length > pane) model.bench.focus = pane as 0 | 1; } };
+    surface = here;
+    return carry.register(here);
+  });
 
   let nodes = $state.raw<Node[]>([]);
   let edges = $state.raw<Edge[]>([]);
@@ -61,11 +71,65 @@
   // current selection.
   function redraw(graph: typeof model.graph) {
     nodes = showNodes(nodes, graph.nodes);
-    edges = showEdges(edges, graph.edges);
+    edges = showEdges(edges, graph.edges.map((edge) => (apart(model, edge.source, edge.target) ? { ...edge, class: `${edge.class ?? ''} ov-apart` } : edge)));
   }
   $effect(() => {
     const graph = model.graph;
+    void model.reach;
     untrack(() => redraw(graph));
+  });
+
+  /** Moves nodes to where they will be, for the eye; then the document has them there. */
+  async function glide(to: Record<string, { x: number; y: number }>): Promise<void> {
+    const from = new Map(nodes.map((node) => [node.id, node.position]));
+    const began = performance.now();
+    await new Promise<void>((done) => {
+      const step = (now: number) => {
+        const t = still() ? 1 : Math.min(1, (now - began) / 220);
+        const s = 1 - (1 - t) ** 3;
+        nodes = nodes.map((node) => {
+          const [a, b] = [from.get(node.id), to[node.id]];
+          return a && b ? { ...node, position: { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s } } : node;
+        });
+        if (t < 1) requestAnimationFrame(step);
+        else done();
+      };
+      step(began);
+    });
+  }
+  async function tidy(): Promise<void> {
+    const sizes = Object.fromEntries(nodes.map((node) => [node.id, { w: node.measured?.width ?? 224, h: node.measured?.height ?? 100 }]));
+    let to: Record<string, { x: number; y: number }> = {};
+    if (!(await model.attempt(async () => void (to = await model.backend.arrangement(model.scope, sizes))))) return;
+    await glide(to);
+    await model.updateLayout({ op: 'move_nodes', positions: to });
+    redraw(model.graph);
+    void flow.fitView({ duration: still() ? 0 : 220, maxZoom: flow.getZoom(), padding: '6%' });
+  }
+
+  // What was seen before and is gone back to, in a graph that is shown already.
+  $effect(() => {
+    const seen = model.returned;
+    if (!seen) return;
+    untrack(() => {
+      model.returned = null;
+      if (seen.epoch !== model.documentEpoch || seen.scope !== model.scope) return;
+      const now = canvas.getBoundingClientRect();
+      void flow.setViewport({ ...seen.viewport, x: seen.viewport.x + seen.left - now.left, y: seen.viewport.y + seen.top - now.top }, { duration: still() ? 0 : 220 });
+    });
+  });
+
+  // A connection that was let go of where it cannot end.
+  let open = $state.raw<Open | null>(null);
+  let drawnFrom = { x: 0, y: 0 };
+  const point = (event: MouseEvent | TouchEvent) => {
+    const at = 'changedTouches' in event ? event.changedTouches[0]! : event;
+    return { x: at.clientX, y: at.clientY };
+  };
+  $effect(() => {
+    void model.scope;
+    void model.documentEpoch;
+    open = null;
   });
 
   // Nodes make room for one that is put between them: they move there while it
@@ -265,10 +329,12 @@
 <!-- The click handler only routes clicks on buttons inside nodes; those buttons are reachable by keyboard themselves. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
-  class="h-full w-full"
+  class="relative h-full w-full outline-none"
+  tabindex="-1"
   bind:this={canvas}
   data-pane={pane}
   data-opens={opens}
+  data-far={viewport.zoom < FAR}
   onkeyup={keyup}
   role="application"
   aria-label="Workflow graph"
@@ -285,10 +351,21 @@
     onlyRenderVisibleElements={nodes.length > DRAW_ALL_UP_TO}
     deleteKey={['Delete', 'Backspace']}
     onbeforeconnect={connect}
-    onconnectstart={(_event, { nodeId, handleId, handleType }) => {
+    connectionRadius={Math.min(60, 24 / Math.max(0.2, viewport.zoom))}
+    onconnectstart={(event, { nodeId, handleId, handleType }) => {
+      drawnFrom = point(event);
+      open = null;
       if (nodeId && handleId) void model.beginConnection(nodeId, handleId, handleType === 'source' ? 'output' : 'input');
     }}
-    onconnectend={() => model.endConnection()}
+    onconnectend={(event, { toHandle, isValid }) => {
+      const over = toHandle?.id ? { node: toHandle.nodeId, port: toHandle.id } : null;
+      const left = isValid || !surface ? null : letGo(model, surface, point(event), drawnFrom, over, toHandle?.type === 'source' ? 'output' : 'input');
+      model.endConnection();
+      const one = left && left.ports.length > 0 ? onlyOne(model, left) : null;
+      if (!left || !one) return void (open = left);
+      const [from, to] = inOrder(left, one);
+      void model.edit({ op: 'connect', from_node: from.node, from_port: from.port, to_node: to.node, to_port: to.port });
+    }}
     isValidConnection={(candidate) => {
       // Whichever end is not where the drag started must be a candidate.
       const pending = connection.pending;
@@ -328,5 +405,8 @@
     <!-- What is fitted leaves the tools below it free. -->
     <Controls showLock={false} fitViewOptions={{ padding: { x: '24px', top: '16px', bottom: '56px' } }} />
     <MiniMap pannable zoomable width={128} height={88} />
+    {#if open && surface}
+      {#key open}<WireMenu {model} {surface} {open} zoom={viewport.zoom} onclose={() => (open = null)} />{/key}
+    {/if}
   </SvelteFlow>
 </div>

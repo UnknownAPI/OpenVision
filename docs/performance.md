@@ -73,34 +73,39 @@ Runtime, 2026-12-14; every measurement is in
 [`results/previews.json`](../examples/performance/results/previews.json)
 (`node previews.mjs`).
 
-| Setting moved | Level | First (ms) | Next: median (ms) | Next: slowest (ms) |
-| --- | --- | ---: | ---: | ---: |
-| Filter, 1920×1200 | exact | 10.8 | 3.0 | 4.5 |
-| Filter, 1920×1200 | approximate | 4.3 | 2.2 | 2.4 |
-| Threshold, 1920×1200 | exact | 4.8 | 1.4 | 1.6 |
-| Threshold, 1920×1200 | approximate | 5.5 | 2.2 | 2.4 |
-| Morphology, 1920×1200 | exact | 7.3 | 3.7 | 4.1 |
-| Morphology, 1920×1200 | approximate | 5.6 | 1.7 | 1.9 |
-| Filter, 4096×3000 | exact | 16.7 | 9.7 | 12.5 |
-| Filter, 4096×3000 | approximate | 13.1 | 4.0 | 4.3 |
-| Threshold, 4096×3000 | exact | 19.0 | 5.2 | 6.0 |
-| Threshold, 4096×3000 | approximate | 19.9 | 4.1 | 4.9 |
-| Morphology, 4096×3000 | exact | 27.6 | 11.8 | 12.4 |
-| Morphology, 4096×3000 | approximate | 21.0 | 2.6 | 3.3 |
-| Pattern search, 1920×1200 | exact | 36.0 | 30.9 | 36.9 |
-| Pattern search, 4096×3000 | exact | 172.9 | 156.6 | 196.0 |
-| Caliper search | exact | 2.2 | 1.4 | 1.6 |
-| Detection confidence, small model | exact | 93.6 | 0.8 | 1.3 |
-| Segmentation class, small model | full | 10.5 | 2.0 | 2.3 |
-| Anomaly threshold after a network | full | 136.0 | 11.9 | 14.5 |
+| Setting moved | Level | First (ms) | Next: median (ms) | Next: slowest (ms) | Memory, one step (MB) | twelve steps (MB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Filter, 1920×1200 | exact | 21.2 | 3.5 | 4.3 | 25 | 50 |
+| Filter, 1920×1200 | approximate | 5.3 | 2.7 | 3.0 | 20 | 23 |
+| Threshold, 1920×1200 | exact | 5.0 | 1.7 | 2.1 | 25 | 50 |
+| Threshold, 1920×1200 | approximate | 6.4 | 3.0 | 3.5 | 25 | 25 |
+| Morphology, 1920×1200 | exact | 7.5 | 3.5 | 3.8 | 30 | 57 |
+| Morphology, 1920×1200 | approximate | 5.9 | 2.0 | 2.3 | 26 | 27 |
+| Filter, 4096×3000 | exact | 28.3 | 10.2 | 12.9 | 55 | 191 |
+| Filter, 4096×3000 | approximate | 15.1 | 4.7 | 5.2 | 41 | 41 |
+| Threshold, 4096×3000 | exact | 18.3 | 4.1 | 5.7 | 55 | 191 |
+| Threshold, 4096×3000 | approximate | 19.1 | 4.8 | 5.0 | 55 | 56 |
+| Morphology, 4096×3000 | exact | 26.4 | 11.9 | 12.5 | 80 | 216 |
+| Morphology, 4096×3000 | approximate | 19.0 | 2.6 | 2.9 | 56 | 62 |
+| Pattern search, 1920×1200 | exact | 62.4 | 39.3 | 47.2 | 25 | 26 |
+| Pattern search, 4096×3000 | exact | 279.4 | 180.8 | 225.1 | 58 | 60 |
+| Caliper search | exact | 1.3 | 0.7 | 0.8 | 18 | 18 |
+| Detection confidence, small model | exact | 272.6 | 0.5 | 0.8 | 47 | 47 |
+| Segmentation class, small model | full | 9.5 | 1.8 | 2.1 | 48 | 48 |
+| Anomaly threshold after a network | full | 183.9 | 11.5 | 12.0 | 152 | 153 |
 
 The first answer includes reading the image and loading the model. After that a
-threshold behind a model does not run the model: 12 ms against 136. Every answer
+threshold behind a model does not run the model: 12 ms against 184. Every answer
 includes reading the files behind it, to see that they are the same. A pattern
 search over 4096 × 3000 is the exception: it has no approximate preview, since a
 smaller picture would find other poses, and it is the search itself that takes
 the time. On images that fit a smaller size the approximate level gains little
 below two million pixels: reducing them costs as much as a threshold.
+
+Memory is the highest working set of a process of its own that does only this: the
+program, its libraries, the picture and the model. An exact step keeps its result so that
+going back costs nothing: one picture of 12 MB for each value tried at 4096 × 3000. What is
+kept is limited to 512 MB for a workflow. Approximate steps keep next to nothing.
 
 This is the backend's share. Sending the picture to the window and drawing it
 come on top ([image-viewer.md](image-viewer.md)). These are measurements of one

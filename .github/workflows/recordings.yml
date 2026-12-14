@@ -58,7 +58,7 @@ jobs:
           OV_E2E_RECORD: ${{ github.workspace }}/frames
         run: |
           mkdir -p frames; failed=""
-          for name in foreground-ratio graph-editing dimensional-inspection large-image roi-editing picture compare dataset-studio datasets training calibration optimization debugging engineering window placing interaction; do
+          for name in foreground-ratio graph-editing dimensional-inspection large-image roi-editing picture compare dataset-studio datasets training calibration optimization debugging engineering window placing wiring journeys interaction; do
             echo "::group::$name"
             timeout 900 node "apps/desktop/e2e/$name.mjs" || failed="$failed $name"
             echo "::endgroup::"
@@ -136,7 +136,7 @@ jobs:
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile && pnpm bench:build
         working-directory: apps/desktop
-      - run: for name in placing viewer annotate properties; do OV_FILM="$GITHUB_WORKSPACE/frames/$name" node "bench/$name.mjs"; done
+      - run: for name in placing viewer annotate properties wiring; do OV_FILM="$GITHUB_WORKSPACE/frames/$name" node "bench/$name.mjs"; done
         working-directory: apps/desktop
       - uses: actions/upload-artifact@v4
         if: always()

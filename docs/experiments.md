@@ -97,5 +97,8 @@ A number pulled in the properties asks the same preview as *Try values* (`TryMod
 `letGo`), without a mode to begin or end: a quick look while it moves, where the node has
 one; when it is let go of the value becomes one change of the document and the exact
 result is asked for the new revision. It is shown, named a preview, until a run or the
-next change. Nothing is asked before the first run, for nodes with effects or state, or
+next change. What the last run gave stays at hand: over the picture, beside it, and as *before: …* at an
+output. A measurement through a calibration is previewed as it is measured, never on a smaller
+picture: value, unit and uncertainty equal those of a run with the same change
+(`crates/ov-cli/tests/calibrated_images.rs`). Nothing is asked before the first run, for nodes with effects or state, or
 while something is typed.

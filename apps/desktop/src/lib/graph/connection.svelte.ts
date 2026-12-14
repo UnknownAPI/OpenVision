@@ -38,6 +38,17 @@ export const portKey = (node: NodeId, port: PortId) => `${node}:${port}`;
 
 export const connection = $state<{ pending: PendingConnection | null; held: HeldNode | null }>({ pending: null, held: null });
 
+/** Whether one of `nodes` does not belong to the node that is followed in `owner`, or not on the same side of it. */
+export function apart(owner: Followed | undefined, ...nodes: NodeId[]): boolean {
+  const reach = owner?.reach;
+  if (!reach) return false;
+  const on = (side: ReadonlySet<NodeId>) => nodes.every((node) => node === reach.node || side.has(node));
+  return !on(reach.reads) && !on(reach.readBy);
+}
+interface Followed {
+  reach?: { node: NodeId; reads: ReadonlySet<NodeId>; readBy: ReadonlySet<NodeId> } | null;
+}
+
 const OWNER = Symbol('graph');
 /** The nodes drawn below this component belong to `owner`. */
 export const setOwner = (owner: () => object): void => void setContext(OWNER, owner);

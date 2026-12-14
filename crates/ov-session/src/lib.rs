@@ -8,6 +8,7 @@
 //! `docs/editing-session.md`.
 
 pub mod analysis;
+pub mod arrange;
 pub mod batch;
 pub mod clipboard;
 pub mod compare;
@@ -34,6 +35,7 @@ pub use analysis::{
     AnalysisError, ChannelHistogram, Histogram, MAX_PROFILE_SAMPLES, PixelRect, Profile,
     ProfileSample, histogram, profile,
 };
+pub use arrange::Size;
 pub use batch::{
     Agreement, BATCH_SCHEMA, BATCH_SCHEMA_VERSION, BatchCounts, BatchJob, BatchProgress,
     BatchReport, BatchRequest, Outcome, SampleResult,
@@ -62,7 +64,7 @@ pub use images::{
     REGION_HEADER_LEN, REGION_MAGIC, REGION_VERSION, RegionError, RegionRequest, encode_preview,
     encode_region, float_range, parse_image_request, parse_preview_request, sample_values,
 };
-pub use insertion::{Between, InsertionOffer};
+pub use insertion::{Between, Conversion, InsertionOffer, Reach, WireEnd};
 pub use layout::{
     CanvasComment, LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, MAX_COMMENT_TEXT,
     MAX_GROUP_LABEL, NodeGroup, NodeLayout, Viewport, layout_path,

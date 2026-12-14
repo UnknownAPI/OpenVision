@@ -104,6 +104,33 @@ node (`followers`).
 What is said of a picture never moves it: the value under the pointer lies over the
 picture, and one line of the pane is kept for the rest.
 
+## Wires and finding one's way
+
+A connection (`graph/wire.ts`, `graph/WireMenu.svelte`) is caught by a port within 24 pixels
+of the hand at any zoom, and by the body of a node when one of its ports can be meant.
+
+- **Let go of in empty space**, it offers what can go on from there (`Session::wire_ends`):
+  chosen, the node stands where the connection ended and is connected, as one change.
+- **At a port it does not fit**, it says so and offers the nodes that make it fit
+  (`Session::conversions`), put between the two as one change. None is ever put there unasked:
+  which measure of a picture is meant is a person's decision. A connection that would go round
+  in a circle is named as that.
+- **What belongs to a node** (*Shift F*, or beside the chosen node): what it reads and what
+  reads it stays, the others step back (`Session::reach`).
+- **In order** (`Session::arrangement`): what reads stands after what it reads, and nothing
+  lies on anything. The nodes go there in one movement, and one undo takes it back. The
+  workflow is the same; only its layout changes. Nothing is ever tidied unasked.
+- **From far away** (below 45 %) a node is its name, in the size it had, and one with a
+  problem has it in red.
+- **Back and forth** (*Alt ←*, *Alt →*, the buttons at the side of a mouse) goes through
+  documents, subgraphs, studios and nodes one was led to. It is the way one went, not what one
+  did: it changes no document. *F4* goes from problem to problem.
+
+**Arrangements of the window** have names (`shell/arrangements.svelte.ts`): five that are
+always there, and up to twenty of one's own. Taking one changes which sheets are there and how
+large, never what is open or chosen; *The window as it was before* takes it back. They are
+found in the list of everything and belong to the person, not to a project.
+
 ## The picture
 
 What belongs to the picture lies on it or beside it, and nothing moves it. One row names
@@ -142,7 +169,10 @@ the definition; there is none for a kind of node.
   once, the document does not change, and letting go is one change. After a run, and only for
   nodes that can simply be computed again, a preview shows what the value does. Typing
   computes nothing before it is applied.
-- What a preview shows is called one until a run confirms it.
+- What a preview shows is called one until a run confirms it. *Before* and *With the change*
+  over the picture change between it and the last run, at the same place and zoom, or both stand
+  beside each other; an output says in small what it was. One who goes on changing sees the
+  change again. Without a run there is nothing to compare with, and no switch.
 - Several nodes: what they have in common, *mixed* where they differ, and what only some of
   them have. Changes are proposed with the number of nodes they reach, and applied together
   or not at all. A node that reads the value from elsewhere stays as it is, and it is said.

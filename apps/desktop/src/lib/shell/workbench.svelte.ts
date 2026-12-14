@@ -19,6 +19,7 @@ import { VersionsModel } from '$lib/versions/versions.svelte';
 import { LearnModel } from '$lib/learn/learn.svelte';
 import { LibraryModel } from './library.svelte';
 import { insideOf, ProjectModel } from './project.svelte';
+import { Way } from './way.svelte';
 import { ShellModel, type Theme } from './shell.svelte';
 
 const SYSTEM_DARK = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
@@ -60,6 +61,8 @@ export class Workbench {
   readonly tasks: TasksModel = new TasksModel(() => this.active);
   /** What of the folder is not committed, and what was before. */
   readonly versions: VersionsModel = new VersionsModel(this);
+  /** Where one was, to go back to. */
+  readonly way: Way = new Way(this);
   /** What explains something, and the tutorial one does. */
   readonly learn: LearnModel;
   /** The folder one works in, and its files. */
@@ -151,6 +154,7 @@ export class Workbench {
 
   /** Shows a document where one works, or goes to where it is shown. */
   show(model: AppModel): void {
+    if (model !== this.active) this.way.leaving();
     const there = this.panes.indexOf(model);
     if (there >= 0) this.focus = there as 0 | 1;
     else this.panes = this.panes.map((other, i) => (i === this.focus ? model : other)) as typeof this.panes;

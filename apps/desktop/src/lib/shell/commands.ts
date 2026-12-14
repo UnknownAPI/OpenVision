@@ -2,6 +2,8 @@
 // everything (`CommandPalette`) read it here. A contribution registers its own
 // in the same registry and is then in all three.
 import { commands, type Command } from '$lib/extensibility/registry';
+import { carry } from '$lib/graph/carry.svelte';
+import { GIVEN } from './arrangements.svelte';
 import type { Workbench } from './workbench.svelte';
 import { sideViews } from './views';
 
@@ -29,6 +31,9 @@ const builtin: Command[] = [
   { id: 'edit.copy', name: 'Copy the selected nodes', group: 'Edit', keys: ['Ctrl+C'], ready: (b) => b.active.selection.length > 0 && !textSelected(), run: (b) => b.active.copySelection() },
   { id: 'edit.paste', name: 'Paste nodes', group: 'Edit', keys: ['Ctrl+V'], ready: (b) => b.clipboard !== null, run: (b) => b.active.paste() },
 
+  { id: 'graph.follow', name: 'Only what belongs to the selected node', group: 'Graph', also: 'focus dependencies upstream downstream impact highlight', keys: ['Shift+F'], on: (b) => b.active.following, ready: (b) => b.active.following || b.active.selectedNode !== null, run: (b) => (b.active.following = !b.active.following) },
+  { id: 'graph.tidy', name: 'Put the graph in order', group: 'Graph', also: 'automatic layout arrange tidy', ready: (b) => b.active.graph.nodes.length > 1 && carry.surfaceOf(b.active)?.tidy !== undefined, run: (b) => carry.surfaceOf(b.active)?.tidy?.() },
+
   { id: 'run.run', name: 'Run', group: 'Run', keys: ['F5'], typing: true, run: (b) => b.active.runWorkflow() },
   { id: 'run.stop', name: 'Stop the run', group: 'Run', keys: ['Shift+F5'], typing: true, ready: (b) => b.active.running, run: (b) => b.active.cancelRun() },
   { id: 'run.validate', name: 'Validate', group: 'Run', also: 'check problems', keys: ['F7'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.validate() },
@@ -47,11 +52,17 @@ const builtin: Command[] = [
   { id: 'view.lower', name: 'Problems and results', group: 'View', also: 'timings dataset resources debug', keys: ['Ctrl+J'], typing: true, on: (b) => b.shell.lower, run: (b) => (b.shell.lower = !b.shell.lower) },
   { id: 'view.split', name: 'Two workflows beside each other', group: 'View', also: 'split', keys: ['Ctrl+\\'], typing: true, ready: (b) => b.documents.length > 1, on: (b) => b.panes.length === 2, run: (b) => b.split() },
   { id: 'view.sizes', name: 'Usual sizes of the panels', group: 'View', also: 'reset layout', run: (b) => b.shell.usualSizes() },
+  { id: 'view.arrangements', name: 'Arrangements of the window…', group: 'View', also: 'layout named save restore workspace panels', run: (b) => (b.shell.arranging = true) },
+  { id: 'view.arrangement-before', name: 'The window as it was before', group: 'View', also: 'layout restore arrangement', ready: (b) => b.shell.arrangements.before !== null, run: (b) => b.shell.arrangements.back() },
   { id: 'view.theme', name: 'Light or dark', group: 'View', also: 'theme appearance', anywhere: true, run: (b) => b.setTheme(b.theme === 'dark' ? 'light' : 'dark') },
   { id: 'view.theme-system', name: 'Light or dark as the system', group: 'View', also: 'theme appearance', anywhere: true, ready: (b) => b.shell.appearance !== 'system', run: (b) => b.setTheme('system') },
 
   { id: 'go.next', name: 'Next workflow', group: 'Go', keys: ['Ctrl+Tab', 'Ctrl+PageDown'], typing: true, ready: (b) => b.documents.length > 1, run: (b) => b.turn(1) },
   { id: 'go.previous', name: 'Workflow before', group: 'Go', keys: ['Ctrl+Shift+Tab', 'Ctrl+PageUp'], typing: true, ready: (b) => b.documents.length > 1, run: (b) => b.turn(-1) },
+  { id: 'go.back', name: 'Back to where one was', group: 'Go', also: 'history navigate previous place', keys: ['Alt+ArrowLeft'], typing: true, anywhere: true, ready: (b) => b.way.canBack, run: (b) => b.way.go(-1) },
+  { id: 'go.forth', name: 'Forward again', group: 'Go', also: 'history navigate next place', keys: ['Alt+ArrowRight'], typing: true, anywhere: true, ready: (b) => b.way.canForth, run: (b) => b.way.go(1) },
+  { id: 'go.problem', name: 'Next problem', group: 'Go', also: 'error warning diagnostic', keys: ['F4'], typing: true, ready: (b) => b.active.problems.length > 0, run: (b) => b.active.nextProblem(1) },
+  { id: 'go.problem-before', name: 'Problem before', group: 'Go', also: 'error warning diagnostic', keys: ['Shift+F4'], typing: true, ready: (b) => b.active.problems.length > 0, run: (b) => b.active.nextProblem(-1) },
   { id: 'go.tasks', name: 'Work in the background', group: 'Go', also: 'task center progress jobs running', anywhere: true, run: (b) => b.tasks.show() },
   { id: 'go.explain', name: 'Explain the selected node', group: 'Go', also: 'help documentation learn', keys: ['F1'], typing: true, anywhere: true, run: (b) => b.learn.here() },
   { id: 'go.learn', name: 'Learn', group: 'Go', also: 'help documentation guides examples tutorial', anywhere: true, run: (b) => (b.learn.list(), b.learn.show()) },
@@ -74,7 +85,11 @@ function views(): Command[] {
   }));
 }
 
-export const allCommands = (): Command[] => [...commands.entries().map(([, command]) => command), ...views()];
+/** Each arrangement by its name. */
+const arrangements = (own: readonly string[]): Command[] =>
+  [...GIVEN.map((g) => g.name), ...own].map((name) => ({ id: `view.arrangement.${name}`, name: `Arrangement: ${name}`, group: 'View', also: 'layout window panels', run: (b) => b.shell.arrangements.take(name) }));
+
+export const allCommands = (bench?: Workbench): Command[] => [...commands.entries().map(([, command]) => command), ...views(), ...arrangements(bench?.shell.arrangements.names ?? [])];
 
 /** Whether it can be done now. */
 export const can = (bench: Workbench, command: Command): boolean => (command.anywhere === true || atWork(bench)) && (command.ready?.(bench) ?? true);

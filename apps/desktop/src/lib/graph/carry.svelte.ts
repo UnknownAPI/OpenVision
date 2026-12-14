@@ -26,6 +26,8 @@ export interface Surface {
   element: HTMLElement;
   /** Work goes on there. */
   enter: () => void;
+  /** Puts its nodes in order, as one step. */
+  tidy?: () => Promise<void>;
 }
 /** How something is held over a place. */
 export interface At {
@@ -116,6 +118,10 @@ class Carry {
       this.#surfaces.delete(surface);
       if (this.over === surface) this.over = null;
     };
+  }
+
+  surfaceOf(model: AppModel): Surface | null {
+    return [...this.#surfaces].find((s) => s.model === model) ?? null;
   }
 
   /** For an element: something can be put on it. It is marked `data-takes` then, and `data-here` under the hand. */

@@ -319,6 +319,12 @@ export class AppModel {
         untrack(() => this.#remember());
       });
       $effect(() => {
+        void this.doc?.revision;
+        void this.scope;
+        const node = this.following ? this.selectedNode : null;
+        untrack(() => void this.#follow(node));
+      });
+      $effect(() => {
         const doc = this.doc;
         // Read so that the effect follows both counters and the switch.
         const due = this.autoRun && doc !== null && doc.valid && doc.recompute.automatic && (this.run === null || this.runIsStale);
@@ -466,6 +472,23 @@ export class AppModel {
   scopeDiagnostics = $derived<Diagnostic[]>(
     this.diagnostics.filter((d) => (d.location.subgraph ?? null) === this.scope),
   );
+  /** What is wrong at a node, of the workflow and of the last run: each node once, errors first. */
+  problems = $derived.by<{ subgraph: SubgraphId | null; node: NodeId }[]>(() => {
+    const found = new Map<string, { subgraph: SubgraphId | null; node: NodeId }>();
+    const note = (subgraph: SubgraphId | null, node: NodeId | null | undefined) => node && found.set(`${subgraph ?? ''}/${node}`, { subgraph, node });
+    for (const severity of ['error', 'warning']) for (const d of this.diagnostics) if (d.severity === severity) note(d.location.subgraph ?? null, d.location.node);
+    for (const report of this.run?.report.nodes ?? []) if (report.error) note(null, report.node);
+    return [...found.values()];
+  });
+  /** Goes to the problem after (or before) the one that is chosen. */
+  nextProblem(by: 1 | -1): void {
+    const all = this.problems;
+    if (all.length === 0) return;
+    const at = all.findIndex((p) => p.subgraph === this.scope && p.node === this.selectedNode);
+    const next = all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length]!;
+    if (next.subgraph === this.scope) this.focusNode(next.node);
+    else this.revealNode(next.subgraph, next.node);
+  }
   errorCount = $derived(this.diagnostics.filter((d) => d.severity === 'error').length);
   warningCount = $derived(this.diagnostics.filter((d) => d.severity === 'warning').length);
 
@@ -785,7 +808,7 @@ export class AppModel {
   /** Adds a node with what connects it and the places of those that make room: one change. It is selected then. */
   async place(commands: EditCommand[], node: NodeId | null, moves: Record<NodeId, Position> = {}): Promise<boolean> {
     const added = await this.edit(commands, { moves });
-    if (added && node !== null && this.current?.nodes[node] !== undefined) this.focusNode(node);
+    if (added && node !== null && this.current?.nodes[node] !== undefined) this.#choose(node);
     return added;
   }
 
@@ -878,6 +901,7 @@ export class AppModel {
    */
   enterSubgraph(subgraph: SubgraphId, node: NodeId | null = null): void {
     if (this.doc?.workflow.subgraphs?.[subgraph] === undefined) return;
+    this.bench.way.leaving();
     const here = this.scope === null ? [] : this.nestedRun ? this.shownRun : null;
     let steps: RunStep[] = [];
     if (node !== null && here !== null) {
@@ -896,6 +920,7 @@ export class AppModel {
   /** Goes back to an enclosing graph: 0 is the workflow's own. */
   leaveTo(depth: number): void {
     if (depth >= this.scopePath.length) return;
+    this.bench.way.leaving();
     this.shownRun = this.nestedRun ? this.shownRun.slice(0, depth) : [];
     this.scopePath = this.scopePath.slice(0, depth);
     this.selection = [];
@@ -904,6 +929,7 @@ export class AppModel {
 
   /** Shows the graph a diagnostic or a result is about and selects the node. */
   focusIn(subgraph: SubgraphId | null, node: NodeId | null): void {
+    this.bench.way.leaving();
     if (subgraph !== this.scope) {
       this.scopePath = subgraph === null ? [] : [subgraph];
       this.shownRun = [];
@@ -920,6 +946,7 @@ export class AppModel {
   showRun(steps: readonly RunStep[], node: NodeId | null = null): void {
     const along = subgraphsAlong(this.run?.report ?? null, steps);
     if (!along) return;
+    this.bench.way.leaving();
     this.scopePath = along;
     this.shownRun = [...steps];
     this.selection = node === null ? [] : [node];
@@ -1390,6 +1417,30 @@ export class AppModel {
 
   /** A node that was asked for elsewhere and is to be seen; the graph that shows it takes it. */
   sought = $state.raw<NodeId | null>(null);
+  /** Only what belongs to the chosen node stands out: what it reads, and what reads it. */
+  following = $state(false);
+  /** That of the chosen node, while it is followed. */
+  reach = $state.raw<{ node: NodeId; reads: ReadonlySet<NodeId>; readBy: ReadonlySet<NodeId> } | null>(null);
+
+  async #follow(node: NodeId | null): Promise<void> {
+    if (node === null) return void (this.reach = null);
+    const { scope } = this;
+    const found = await this.#backend.reach(scope, node).catch(() => null);
+    if (!this.following || this.selectedNode !== node || this.scope !== scope) return;
+    this.reach = found && { node, reads: new Set(found.reads), readBy: new Set(found.read_by) };
+  }
+
+  /** Shows what was seen before (`Way`), as it was seen. */
+  stand(scope: SubgraphId[], run: RunStep[], selection: NodeId[], seen: AppModel['seen']): void {
+    const known = scope.findIndex((id) => this.doc?.workflow.subgraphs?.[id] === undefined);
+    this.scopePath = known < 0 ? scope : scope.slice(0, known);
+    this.shownRun = known < 0 ? run : [];
+    this.selection = selection.filter((id) => this.current?.nodes[id] !== undefined);
+    this.selectionEpoch += 1;
+    if (seen && seen.scope === this.scope) this.returned = seen;
+  }
+  /** What the canvas is to show again; the graph that shows it takes it. */
+  returned = $state.raw<AppModel['seen']>(null);
 
   select(nodes: NodeId[]): void {
     const same =
@@ -1406,6 +1457,10 @@ export class AppModel {
 
   /** Selects one node from outside the canvas (e.g. from the problems list). */
   focusNode(node: NodeId): void {
+    this.bench.way.leaving();
+    this.#choose(node);
+  }
+  #choose(node: NodeId): void {
     this.sought = node;
     this.selection = [node];
     this.selectionEpoch += 1;

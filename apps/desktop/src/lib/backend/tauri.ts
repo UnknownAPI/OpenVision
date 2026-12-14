@@ -3,6 +3,11 @@
 
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { ask as askPerson, open, save } from '@tauri-apps/plugin-dialog';
+import type { Conversion } from '$lib/bindings/Conversion';
+import type { Reach } from '$lib/bindings/Reach';
+import type { WireEnd } from '$lib/bindings/WireEnd';
+import type { NodeId } from '$lib/bindings/NodeId';
+import type { Position } from '$lib/bindings/Position';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
@@ -169,6 +174,10 @@ function backendOf(document: number | null): Backend {
     insertionOffer: (command) => call<InsertionOffer>('insertion_offer', { command }),
     documentChanges: (other) => call<DocumentChanges>('document_changes', { with: other }),
     followers: (subgraph, node) => call<NodeTypeId[]>('followers', { subgraph, node }),
+    wireEnds: (subgraph, node, port, direction) => call<WireEnd[]>('wire_ends', { subgraph, node, port, direction }),
+    conversions: (subgraph, from, to) => call<Conversion[]>('conversions', { subgraph, from, to }),
+    reach: (subgraph, node) => call<Reach>('reach', { subgraph, node }),
+    arrangement: (subgraph, sizes) => call<Record<NodeId, Position>>('arrangement', { subgraph, sizes }),
     connectionCandidates: (subgraph, node, port, direction) =>
       call<PortRef[]>('connection_candidates', { subgraph, node, port, direction }),
     checkExpression: (subgraph, target, text) => call<ExpressionCheck>('check_expression', { subgraph, target, text }),

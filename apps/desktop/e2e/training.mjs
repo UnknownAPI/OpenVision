@@ -201,6 +201,8 @@ async function main() {
   await put('parameter-learning_rate', '0.02');
   await put('train-name', 'Sides, slower');
   await click('train-start');
+  // It is written down before it begins; until then there is nothing to ask `ov` about.
+  await there('train-mark-t0002');
   check((await ended('t0002')).status === 'completed', 'a duplicate trains as well');
   const second = ov('train', 'show', dataset, 't0002').experiment;
   check(second.origin.experiment === 't0001' && second.origin.changed.includes('parameters.learning_rate'), 'it says of which one it is a copy and what was changed');

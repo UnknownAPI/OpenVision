@@ -1145,3 +1145,157 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Performance target:** none
 - **Verification:** src/lib/panels/evidence.test.ts (components), the tests of ov-tasks
 - **Review:** none
+
+## Go on from an output without looking for a node first
+
+`wire.into-nothing`
+
+- **Workspace:** graph
+- **Preconditions:** The graph can be edited
+- **Trigger:** A connection let go of in empty space
+- **Feedback:** A list at the end of the connection: what can go on from there, what is used most first
+- **Transient state:** The connection stays drawn while the list is open
+- **Result:** The node where the connection ended, connected
+- **Validation:** The backend names what fits; the compiler judges the result
+- **Commit:** One change
+- **Completion:** The node is chosen
+- **Cancellation:** Escape or a press elsewhere: nothing happened
+- **Failure:** Nothing fits: the list says so
+- **Undo:** yes
+- **Keyboard:** Typing filters, arrows and Enter choose
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** crates/ov-session/tests/insertion.rs, src/lib/graph/wire.test.ts, bench/wiring.mjs (a page), e2e/wiring.mjs (the application, in CI)
+- **Review:** none
+
+## Connect two things that do not fit
+
+`wire.conversion`
+
+- **Workspace:** graph
+- **Preconditions:** A port of another type
+- **Trigger:** A connection let go of at a port it does not fit
+- **Feedback:** It says that it does not fit and names the nodes that would go between
+- **Transient state:** The connection stays drawn while the list is open
+- **Result:** The node between the two, connected on both sides
+- **Validation:** The backend names only what fits both ends and goes round in no circle
+- **Commit:** One change
+- **Completion:** The node is chosen
+- **Cancellation:** Escape: nothing happened
+- **Failure:** No single node does it: that is said, and nothing is added
+- **Undo:** yes
+- **Keyboard:** Typing filters, arrows and Enter choose
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** crates/ov-session/tests/insertion.rs, bench/wiring.mjs (a page), e2e/wiring.mjs (the application, in CI)
+- **Review:** none
+
+## See what a node depends on and what depends on it
+
+`graph.follow`
+
+- **Workspace:** graph
+- **Preconditions:** One node is chosen
+- **Trigger:** Shift F, or the button beside the chosen node
+- **Feedback:** The others step back; how many it reads and is read by is said
+- **Transient state:** Lasts until it is put off or nothing is chosen
+- **Result:** None: a way of looking
+- **Validation:** none
+- **Commit:** None
+- **Completion:** Everything is as before
+- **Cancellation:** Shift F again
+- **Failure:** none
+- **Undo:** no
+- **Keyboard:** Shift F
+- **Reduced motion:** The others step back at once
+- **Performance target:** none
+- **Verification:** crates/ov-session/tests/insertion.rs, bench/wiring.mjs (a page), e2e/wiring.mjs (the application, in CI)
+- **Review:** none
+
+## Put a graph in order
+
+`graph.tidy`
+
+- **Workspace:** graph
+- **Preconditions:** More than one node
+- **Trigger:** Put the graph in order, in the list of everything
+- **Feedback:** All nodes go to their places in one movement
+- **Transient state:** none
+- **Result:** Another layout; the workflow is the same
+- **Validation:** The backend places by what is read; sizes are those of the window
+- **Commit:** One change of the layout
+- **Completion:** The nodes rest
+- **Cancellation:** One undo
+- **Failure:** It stays as it was, with the reason
+- **Undo:** yes
+- **Keyboard:** The list of everything
+- **Reduced motion:** The nodes are at their places at once
+- **Performance target:** none
+- **Verification:** crates/ov-session/tests/insertion.rs, bench/wiring.mjs (a page), e2e/wiring.mjs (the application, in CI)
+- **Review:** none
+
+## Go back to where one was
+
+`window.back`
+
+- **Workspace:** everywhere
+- **Preconditions:** One was somewhere else before
+- **Trigger:** Alt Left and Alt Right, or the buttons at the side of a mouse
+- **Feedback:** The place, with what was chosen and how far one looked
+- **Transient state:** none
+- **Result:** The document, subgraph, node or studio one was at
+- **Validation:** What has been closed is passed over
+- **Commit:** None
+- **Completion:** It is shown
+- **Cancellation:** The other direction
+- **Failure:** Nothing to go back to: nothing happens
+- **Undo:** no
+- **Keyboard:** Alt Left, Alt Right
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/shell/way.test.ts, e2e/wiring.mjs (the application, in CI)
+- **Review:** none
+
+## Have the sheets as they suit the work
+
+`window.arrangement`
+
+- **Workspace:** everywhere
+- **Preconditions:** None
+- **Trigger:** Arrangements of the window, or one by its name in the list of everything
+- **Feedback:** The sheets go to their places; the list stays to try another
+- **Transient state:** none
+- **Result:** Which sheets are there and how large; never what is open
+- **Validation:** What was kept is checked part by part when it is read
+- **Commit:** None
+- **Completion:** They rest
+- **Cancellation:** The window as it was before
+- **Failure:** A name that is taken or too long is refused with the reason
+- **Undo:** no
+- **Keyboard:** The list of everything; arrows and Enter
+- **Reduced motion:** The sheets are at their places at once
+- **Performance target:** none
+- **Verification:** src/lib/shell/shell.test.ts, bench/properties.mjs (a page)
+- **Review:** none
+
+## See what a change does
+
+`preview.before-after`
+
+- **Workspace:** picture
+- **Preconditions:** A run, and values that are tried or were just changed
+- **Trigger:** Before, With the change, or both beside each other
+- **Feedback:** The picture of the run or of the preview at the same place; the outputs with it
+- **Transient state:** Until the next value, a run, or it is discarded
+- **Result:** None: a way of looking
+- **Validation:** An answer for an earlier value is never shown; a preview is named one
+- **Commit:** None
+- **Completion:** Either is shown
+- **Cancellation:** Discard, or the next run
+- **Failure:** No run before: there is no switch
+- **Undo:** no
+- **Keyboard:** The buttons by tab and Enter
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/panels/trying.test.ts, crates/ov-cli/tests/calibrated_images.rs, bench/properties.mjs (a page)
+- **Review:** none

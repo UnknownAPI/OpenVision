@@ -71,6 +71,63 @@ await inBrowser(join(here, 'dist'), 9383, async (page, site) => {
   await page.pause(250);
   await picture('properties-3-several');
 
+  console.log('what it was, and what it is');
+  await page.evaluate(`(() => {
+    const { backend: b, model: m } = window;
+    const usual = b.fetchRegion;
+    // The picture of a preview is the same one, darker.
+    b.fetchRegion = async (handle, region) => {
+      const tile = await usual(handle, region);
+      if (handle >= 90000) for (let i = 0; i < tile.data.length; i++) if (i % 4 !== 3) tile.data[i] *= 0.45;
+      return tile;
+    };
+    const whole = b.fetchPreview;
+    b.fetchPreview = async (handle, ...rest) => {
+      const all = await whole(handle, ...rest);
+      return handle < 90000 ? all : { ...all, pixels: all.pixels.map((v, i) => (i % 4 === 3 ? v : v * 0.45)) };
+    };
+    let sequence = 0;
+    b.onPreview = (request) => {
+      const outputs = m.run.node_outputs.load.map((o) => (o.image ? { ...o, image: { ...o.image, handle: 90000 + ++sequence } } : o));
+      const report = { ...m.run.report, nodes: m.run.report.nodes.filter((n) => n.node === 'load') };
+      return { sequence: ++sequence, revision: request.revision, level: request.level, content_hash: 'sha256:0', temporary: true, authoritative: false, report, node_outputs: { load: outputs }, drawn: {}, ran: 1, reused: 0, latency_ns: 1000 };
+    };
+    m.shell.side = null;
+    m.select(['load']);
+    m.trying.begin('load');
+    m.trying.look();
+  })()`);
+  await page.waitFor(`document.querySelector('${tid('preview-before-after')}') !== null`, 'the switch', 5000);
+  await page.pause(500);
+  const light = () => page.evaluate(`window.__openvisionTest.viewers()[0].handle ?? window.model.paneHandles.primary`);
+  const changed = await light();
+  await picture('before-after');
+  await hand.tap(await place(tid('preview-before')));
+  await page.pause(400);
+  check((await light()) !== changed && (await light()) < 90000, 'Before: the picture of the last run, at the same place');
+  await picture('before-before');
+  await hand.tap(await place(tid('preview-after')));
+  await page.pause(300);
+  check((await light()) === changed, 'and back');
+  await hand.tap(await place(tid('preview-beside')));
+  await page.pause(700);
+  check(await page.evaluate(`window.model.paneHandles.primary >= 90000 && window.model.paneHandles.compare < 90000`), 'both beside each other');
+  await picture('before-beside');
+  await page.evaluate(`(window.model.trying.discard(), window.model.comparing = false)`);
+  await page.pause(300);
+  check((await page.evaluate(`document.querySelector('${tid('preview-before-after')}')`)) === null, 'discarded, nothing of it stays');
+
+  console.log('arrangements of the window');
+  await page.evaluate(`(window.model.shell.side = 'workflow', window.model.shell.arranging = true)`);
+  await page.pause(300);
+  await picture('arrangements');
+  await hand.tap(await place(tid('arrangement-Looking')));
+  await page.pause(500);
+  check(await page.evaluate(`window.model.shell.side === null && window.model.shell.arranging`), 'taken with a click, and the list stays to try another');
+  await picture('arrangement-looking');
+  await page.key('Escape', { keyCode: 27 });
+  await page.pause(200);
+
   console.log('a file of the project, put on a property and on the graph');
   await page.evaluate(`(() => {
     const m = window.model, p = m.bench.project;

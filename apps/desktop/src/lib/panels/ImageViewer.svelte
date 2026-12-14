@@ -88,6 +88,15 @@
     model.pins.map((pin) => ({ key: `pin:${pin.info.handle}`, node: pin.label, port: '', info: pin.info, pinned: true })),
   );
 
+  /** While values are tried: the pictures of the run where the preview has others. */
+  const beforeEntries = $derived.by<Entry[]>(() => {
+    if (!model.trying.comparable || model.trying.before) return [];
+    const now = new Set(images.map((e) => e.info.handle));
+    return runImages(model.run)
+      .filter((value) => !now.has(value.info.handle))
+      .map((value) => ({ key: `before:${value.key}`, node: `${value.path} before`, port: value.port, info: value.info, pinned: false }));
+  });
+
   /** Images of the paused debug run, shown without pinning while it waits. */
   const pausedEntries = $derived.by<Entry[]>(() =>
     model.debug.pausedImages.map((image) => ({
@@ -104,8 +113,10 @@
     const shownPause = pane === 'primary' ? pausedEntries.find((e) => e.key === model.debug.shownImage) : undefined;
     if (shownPause) return shownPause;
     if (pane === 'compare') {
-      const all = [...images, ...pinnedEntries];
-      return all.find((e) => e.key === model.compareKey) ?? pinnedEntries.at(-1) ?? images[0] ?? null;
+      const all = [...images, ...beforeEntries, ...pinnedEntries];
+      const beside = model.imageSelection;
+      const before = beforeEntries.find((e) => beside !== null && e.node === `${beside.node} before` && e.port === beside.port) ?? beforeEntries[0];
+      return all.find((e) => e.key === model.compareKey) ?? before ?? pinnedEntries.at(-1) ?? images[0] ?? null;
     }
     const pin = model.pinSelection;
     const pinned = pin === null ? null : pinnedEntries.find((e) => e.info.handle === pin);
@@ -695,7 +706,7 @@
   // Tiles of images the last run no longer holds are released.
   $effect(() => {
     cache.retain(new Set(images.map((entry) => entry.info.handle)));
-    const alive = new Set([...images, ...pinnedEntries, ...pausedEntries].map((entry) => entry.info.handle));
+    const alive = new Set([...images, ...beforeEntries, ...pinnedEntries, ...pausedEntries].map((entry) => entry.info.handle));
     for (const old of [...recent.keys()]) if (!alive.has(old)) recent.delete(old);
   });
 
@@ -1821,6 +1832,13 @@
           {/each}
         </optgroup>
       {/if}
+      {#if beforeEntries.length > 0 && pane === 'compare'}
+        <optgroup label="Before the change">
+          {#each beforeEntries as entry (entry.key)}
+            <option value={entry.key}>{entry.node}.{entry.port}</option>
+          {/each}
+        </optgroup>
+      {/if}
       {#if pinnedEntries.length > 0}
         <optgroup label="Pinned">
           {#each pinnedEntries as entry (entry.key)}
@@ -2102,6 +2120,13 @@
       {:else if tool === 'profile' && !line}
         <div class="ov-float px-2.5 py-1 text-[11px] text-muted-foreground">Drag a line over the picture</div>
       {/if}
+      {#if pane === 'primary' && model.trying.comparable && !model.debug.active}
+        <div class="ov-float ov-switch" role="group" aria-label="Before the change, or with it" data-testid="preview-before-after">
+          <button aria-pressed={model.trying.before} title="What the last run gave" onclick={() => (model.trying.before = true)} data-testid="preview-before">Before</button>
+          <button aria-pressed={!model.trying.before} title="With the value it has now" onclick={() => (model.trying.before = false)} data-testid="preview-after">With the change</button>
+          {#if !model.comparing}<button aria-label="Both beside each other" title="Both beside each other" onclick={() => ((model.trying.before = false), (model.compareKey = null), (model.comparing = true))} data-testid="preview-beside"><Columns2 size={13} /></button>{/if}
+        </div>
+      {/if}
       <div class="row" class:middle={wide}>
         <ViewerTools
           {tool}
@@ -2161,7 +2186,7 @@
       {#if pane === 'primary' && model.trying.shown?.report}
         {@const tried = model.trying.shown}
         <span class="text-warning" data-testid="preview-note" data-level={tried.level} title="Not the workflow's result, for looking only. What {model.trying.of} gives with the values it has in the inspector. Only a run gives a result."
-          >preview{tried.reduction ? `, reduced ${Math.round(tried.reduction.factor * 10) / 10}×` : ', not a result'}</span
+          >{model.trying.before ? 'before the change; ' : ''}preview{tried.reduction ? `, reduced ${Math.round(tried.reduction.factor * 10) / 10}×` : ', not a result'}</span
         >
       {/if}
       {#if model.runIsStale}<span class="text-warning">out of date</span>{/if}
@@ -2189,6 +2214,28 @@
 </section>
 
 <style>
+  .ov-switch {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    font-size: 11px;
+    pointer-events: auto;
+  }
+  .ov-switch button {
+    display: flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--radius-md);
+    color: var(--muted-foreground);
+  }
+  .ov-switch button:hover {
+    color: var(--foreground);
+  }
+  .ov-switch button[aria-pressed='true'] {
+    background: var(--chosen);
+    color: var(--foreground);
+  }
   .foot {
     position: absolute;
     inset: auto 8px 8px;

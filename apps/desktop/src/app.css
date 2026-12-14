@@ -279,6 +279,43 @@
 .svelte-flow .svelte-flow__edge.ov-edge-opens .svelte-flow__edge-path {
   opacity: 0.15;
 }
+/* What does not belong to the node that is followed steps back; it stays where it is and can be used. */
+.ov-node,
+.svelte-flow .svelte-flow__edge-path {
+  transition: opacity var(--motion-menu) var(--ease);
+}
+.ov-node.ov-apart,
+.svelte-flow .svelte-flow__edge.ov-apart .svelte-flow__edge-path {
+  opacity: 0.22;
+}
+.ov-node.ov-apart:hover {
+  opacity: 0.8;
+}
+/* Far away a node says its name, over what nobody could read there. Its size stays. */
+[data-far='true'] .ov-node > * {
+  color: transparent;
+}
+[data-far='true'] .ov-node > * > :not(.svelte-flow__handle) {
+  opacity: 0;
+}
+[data-far='true'] .ov-node[data-invalid='true']::after,
+[data-far='true'] .ov-node[data-status='failed']::after {
+  color: var(--destructive);
+}
+[data-far='true'] .ov-node::after {
+  content: attr(data-title);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 6px 12px;
+  overflow: hidden;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  pointer-events: none;
+}
 .svelte-flow .svelte-flow__handle::after {
   content: "";
   position: absolute;

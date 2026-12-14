@@ -8,6 +8,7 @@
   import DistributeX from '@lucide/svelte/icons/align-horizontal-space-between';
   import DistributeY from '@lucide/svelte/icons/align-vertical-space-between';
   import Scan from '@lucide/svelte/icons/scan';
+  import Waypoints from '@lucide/svelte/icons/waypoints';
   import { useSvelteFlow } from '@xyflow/svelte';
   import type { AppModel } from '$lib/state/app.svelte';
   import type { Arrangement } from './arrange';
@@ -47,6 +48,12 @@
     {/each}
   {/if}
   <button type="button" class="{button} w-6 text-muted-foreground hover:text-foreground" title="Show the chosen nodes" aria-label="Show the chosen nodes" data-testid="fit-selection" onclick={fit}><Scan /></button>
+  {#if model.selection.length === 1}
+    <button type="button" class="{button} w-6 {model.following ? 'bg-[var(--chosen)] text-foreground' : 'text-muted-foreground hover:text-foreground'}" title="Only what this node reads and what reads it stands out (Shift+F)" aria-label="Only what belongs to it" aria-pressed={model.following} data-testid="follow" onclick={() => (model.following = !model.following)}><Waypoints /></button>
+    {#if model.reach}<span class="px-1 text-[11px] text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
+  {/if}
+  {#if !model.reach}
   <input class="h-6 w-24 rounded-md bg-field px-2" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
   <button type="submit" class="{button} px-2" title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)" data-testid="group-selection">Group</button>
+  {/if}
 </form>

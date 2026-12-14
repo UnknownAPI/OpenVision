@@ -93,4 +93,9 @@ fn main() {
             })
         );
     }
+    // With a second argument it stays until its input ends, so that what it
+    // held can be read from outside.
+    if std::env::args().nth(2).is_some() {
+        std::io::stdin().read_line(&mut String::new()).unwrap();
+    }
 }

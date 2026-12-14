@@ -185,6 +185,8 @@ await scenario(
     check(!(await changed()), 'undo works in the one that was touched');
 
     console.log('closed and opened again');
+    await page.click(tid('view-project'));
+    await there('project-explorer');
     await ctrl('\\', 'Backslash', 220);
     await gone('pane-1');
     const pull = await box(wide);

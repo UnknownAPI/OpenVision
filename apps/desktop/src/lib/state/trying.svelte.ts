@@ -11,6 +11,7 @@
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { Literal } from '$lib/bindings/Literal';
 import type { NodeId } from '$lib/bindings/NodeId';
+import type { OutputView } from '$lib/bindings/OutputView';
 import type { PortId } from '$lib/bindings/PortId';
 import type { PreviewLevel } from '$lib/bindings/PreviewLevel';
 import type { PreviewView } from '$lib/bindings/PreviewView';
@@ -50,6 +51,8 @@ export class TryModel {
   pending = $state(false);
   /** Why there is no result for the values. */
   problem = $state<string | null>(null);
+  /** While it is so, everything shows what the last run gave: what it was before. */
+  before = $state(false);
   /** Also compute what comes after the node. */
   further = $state(false);
 
@@ -75,6 +78,19 @@ export class TryModel {
   });
   /** The node what is shown is about. */
   readonly of = $derived(this.node ?? this.#held?.node ?? this.#after?.node ?? null);
+
+  /** There is something to compare with: the run gave this node's results too. */
+  readonly comparable = $derived.by(() => {
+    const { run } = this.#app;
+    return this.shown?.report !== undefined && run !== null && this.of !== null && (run.node_outputs[this.of]?.length ?? 0) > 0;
+  });
+
+  /** What the last run gave for an output that is previewed now; null: nothing is, or nothing did. */
+  was(node: NodeId, port: PortId): OutputView | null {
+    const shown = this.shown;
+    if (!this.comparable || !shown?.node_outputs[node]) return null;
+    return this.#app.run?.node_outputs[node]?.find((o) => o.port === port) ?? null;
+  }
 
   begin(node: NodeId): void {
     this.discard();
@@ -140,6 +156,7 @@ export class TryModel {
     this.#timer = null;
     this.#next = null;
     this.#answer = null;
+    this.before = false;
     this.#after = null;
     this.problem = null;
     if (this.pending) void this.#app.backend.cancelPreview().catch(() => undefined);
@@ -154,6 +171,8 @@ export class TryModel {
 
   /** Asks for a result of the values as they are now. */
   look(): void {
+    // One who changes a value wants to see what it does.
+    this.before = false;
     this.#turn += 1;
     this.problem = null;
     if (this.#timer !== null) clearTimeout(this.#timer);
@@ -228,7 +247,7 @@ export class TryModel {
   /** The last run with the outputs of the preview in the place of its own. */
   over(run: RunView | null): RunView | null {
     const shown = this.shown;
-    if (!shown?.report) return run;
+    if (!shown?.report || (this.before && this.comparable)) return run;
     const previewed = { revision: shown.revision, inputs_revision: run?.inputs_revision ?? 0, report: shown.report, node_outputs: shown.node_outputs, nested_outputs: {} };
     if (!run) return previewed;
     const known = new Set(run.report.nodes.map((n) => n.node));

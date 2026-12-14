@@ -6,11 +6,11 @@
 //! decide, and the edit that follows is checked like any other.
 
 use crate::edit::{self, EditCommand, EditError};
-use crate::session::{PortRef, Session};
+use crate::session::{PortDirection, PortRef, Session};
 use ov_core::{NodeDefinition, NodeId, NodeTypeId, PortId, SubgraphId, Type};
-use ov_engine::{Binding, NodeInstance, NodeTypes, compile, takes};
+use ov_engine::{Binding, CompileResult, Graph, NodeInstance, NodeTypes, Workflow, compile, takes};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What a node would find in the graph it is brought to.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -40,6 +40,34 @@ pub struct Between {
     pub output: PortId,
 }
 
+/// A kind of node that could stand at the open end of a connection.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct WireEnd {
+    pub node_type: NodeTypeId,
+    /// The port the connection would go to, or come from.
+    pub port: PortId,
+    /// It cannot do without it: that is what the node is for.
+    pub wanted: bool,
+}
+
+/// A kind of node that makes of one value another that fits.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Conversion {
+    pub node_type: NodeTypeId,
+    pub input: PortId,
+    pub output: PortId,
+}
+
+/// What a node reads, however many nodes lie between, and what reads it.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Reach {
+    pub reads: BTreeSet<NodeId>,
+    pub read_by: BTreeSet<NodeId>,
+}
+
 /// A node of the graph as far as its ports are concerned.
 struct Around<'a> {
     id: &'a NodeId,
@@ -62,14 +90,6 @@ impl Session {
         let registry = self.registry();
         let workflow = &trial.workflow;
         let analysis = compile(workflow, registry);
-        let nothing = BTreeMap::new();
-        let types = match subgraph {
-            None => &analysis.node_types,
-            Some(id) => analysis
-                .subgraphs
-                .get(id)
-                .map_or(&nothing, |graph| &graph.node_types),
-        };
         let Some(graph) = workflow.graph_of(subgraph) else {
             return Err(EditError::AddsNoNode);
         };
@@ -80,19 +100,8 @@ impl Session {
         let Some(definition) = graph.nodes.get(&node).and_then(described) else {
             return Err(EditError::AddsNoNode);
         };
-        let around: Vec<Around> = graph
-            .nodes
-            .iter()
-            .filter(|(id, _)| **id != node)
-            .filter_map(|(id, instance)| {
-                Some(Around {
-                    id,
-                    instance,
-                    definition: described(instance)?,
-                    types: types.get(id).cloned().unwrap_or_default(),
-                })
-            })
-            .collect();
+        let mut around = nodes_of(workflow, graph, subgraph, &analysis, registry);
+        around.retain(|other| *other.id != node);
         let none = BTreeMap::new();
 
         let inputs = definition
@@ -209,6 +218,202 @@ impl Session {
             .map(|node| node.definition.id.clone())
             .collect()
     }
+
+    /// What could stand at the other end of a connection that begins at
+    /// `port` of `node` and ends where nothing is: kinds of nodes that take
+    /// what an output gives, or that give what an input takes. Those that
+    /// are made for it come first.
+    pub fn wire_ends(
+        &self,
+        subgraph: Option<&SubgraphId>,
+        node: &NodeId,
+        port: &PortId,
+        direction: PortDirection,
+    ) -> Vec<WireEnd> {
+        let registry = self.registry();
+        let workflow = self.workflow();
+        let Some(graph) = workflow.graph_of(subgraph) else {
+            return Vec::new();
+        };
+        let analysis = compile(workflow, registry);
+        let around = nodes_of(workflow, graph, subgraph, &analysis, registry);
+        let kinds = registry.nodes().map(|node| &node.definition);
+        let mut found: Vec<WireEnd> = match direction {
+            PortDirection::Output => {
+                let Some(ty) = output_type(&around, node, port) else {
+                    return Vec::new();
+                };
+                let end = |definition: &NodeDefinition| {
+                    let input = entry(registry, definition, ty)?;
+                    Some(WireEnd {
+                        node_type: definition.id.clone(),
+                        port: input.id.clone(),
+                        wanted: input.default.is_none(),
+                    })
+                };
+                kinds.filter_map(end).collect()
+            }
+            PortDirection::Input => {
+                let Some(to) = around.iter().find(|other| other.id == node) else {
+                    return Vec::new();
+                };
+                let end = |definition: &NodeDefinition| {
+                    let output = definition.outputs.iter().find(|output| {
+                        output.ty.is_concrete() && accepts(registry, &around, to, port, &output.ty)
+                    })?;
+                    Some(WireEnd {
+                        node_type: definition.id.clone(),
+                        port: output.id.clone(),
+                        wanted: definition
+                            .outputs
+                            .first()
+                            .is_some_and(|o| o.id == output.id),
+                    })
+                };
+                kinds.filter_map(end).collect()
+            }
+        };
+        found.sort_by_key(|end| !end.wanted);
+        found
+    }
+
+    /// Kinds of nodes that make of what `from` gives something `to` takes.
+    /// Only those that need nothing else and change nothing outside; the
+    /// person chooses, because each means something.
+    pub fn conversions(
+        &self,
+        subgraph: Option<&SubgraphId>,
+        from: &PortRef,
+        to: &PortRef,
+    ) -> Vec<Conversion> {
+        let registry = self.registry();
+        let workflow = self.workflow();
+        let Some(graph) = workflow.graph_of(subgraph) else {
+            return Vec::new();
+        };
+        // What would be read by itself is no connection, whatever lies between.
+        if from.node == to.node || self.reach(subgraph, &to.node).read_by.contains(&from.node) {
+            return Vec::new();
+        }
+        let analysis = compile(workflow, registry);
+        let around = nodes_of(workflow, graph, subgraph, &analysis, registry);
+        let target = around.iter().find(|other| *other.id == to.node);
+        let (Some(ty), Some(target)) = (output_type(&around, &from.node, &from.port), target)
+        else {
+            return Vec::new();
+        };
+        let none = BTreeMap::new();
+        let mut found: Vec<(usize, Conversion)> = registry
+            .nodes()
+            .map(|node| &node.definition)
+            .filter(|definition| !definition.capabilities.side_effects)
+            .filter_map(|definition| {
+                let mut needed = definition.inputs.iter().filter(|i| i.default.is_none());
+                let (input, None) = (needed.next()?, needed.next()) else {
+                    return None;
+                };
+                let chosen = takes(registry, definition, &none, &[(&input.id, ty)])?;
+                let output = definition.outputs.iter().find(|output| {
+                    let given = output.ty.substitute(&chosen);
+                    given.is_concrete() && accepts(registry, &around, target, &to.port, &given)
+                })?;
+                let conversion = Conversion {
+                    node_type: definition.id.clone(),
+                    input: input.id.clone(),
+                    output: output.id.clone(),
+                };
+                Some((
+                    definition.inputs.len() + definition.outputs.len(),
+                    conversion,
+                ))
+            })
+            .collect();
+        // The plainest first.
+        found.sort_by_key(|(ports, _)| *ports);
+        found
+            .into_iter()
+            .map(|(_, conversion)| conversion)
+            .collect()
+    }
+
+    /// What `node` depends on and what depends on it, through connections,
+    /// expressions, variables and the order that was asked for. Known also
+    /// of a workflow that is not complete.
+    pub fn reach(&self, subgraph: Option<&SubgraphId>, node: &NodeId) -> Reach {
+        let Some(graph) = self.workflow().graph_of(subgraph) else {
+            return Reach::default();
+        };
+        let sources = crate::layout::sources(graph);
+        let mut readers: BTreeMap<&NodeId, BTreeSet<NodeId>> = BTreeMap::new();
+        for (reader, read) in &sources {
+            for source in read {
+                readers.entry(source).or_default().insert((*reader).clone());
+            }
+        }
+        let along = |next: &BTreeMap<&NodeId, BTreeSet<NodeId>>| {
+            let mut found = BTreeSet::new();
+            let mut open = vec![node.clone()];
+            while let Some(at) = open.pop() {
+                for other in next.get(&at).into_iter().flatten() {
+                    if other != node
+                        && graph.nodes.contains_key(other)
+                        && found.insert(other.clone())
+                    {
+                        open.push(other.clone());
+                    }
+                }
+            }
+            found
+        };
+        Reach {
+            reads: along(&sources),
+            read_by: along(&readers),
+        }
+    }
+}
+
+/// The input a value of type `ty` would enter `definition` at: one that has to
+/// be given before one that has a value.
+fn entry<'a>(
+    registry: &ov_core::Registry,
+    definition: &'a NodeDefinition,
+    ty: &Type,
+) -> Option<&'a ov_core::InputDefinition> {
+    let none = BTreeMap::new();
+    let ways = [true, false].into_iter().flat_map(|needed| {
+        let entries = definition.inputs.iter();
+        entries.filter(move |i| i.default.is_none() == needed)
+    });
+    let mut open = ways.filter(|input| !input.advanced);
+    open.find(|input| takes(registry, definition, &none, &[(&input.id, ty)]).is_some())
+}
+
+/// The nodes of a graph with what is known of their ports.
+fn nodes_of<'a>(
+    workflow: &'a Workflow,
+    graph: Graph<'a>,
+    subgraph: Option<&SubgraphId>,
+    analysis: &CompileResult,
+    registry: &ov_core::Registry,
+) -> Vec<Around<'a>> {
+    let types = match subgraph {
+        None => Some(&analysis.node_types),
+        Some(id) => (analysis.subgraphs.get(id)).map(|graph| &graph.node_types),
+    };
+    let described = |(id, instance): (&'a NodeId, &'a NodeInstance)| {
+        let definition =
+            edit::definition_of(instance, &workflow.subgraphs, graph.variables, registry)?;
+        Some(Around {
+            id,
+            instance,
+            definition: definition.into_owned(),
+            types: types
+                .and_then(|types| types.get(id))
+                .cloned()
+                .unwrap_or_default(),
+        })
+    };
+    graph.nodes.iter().filter_map(described).collect()
 }
 
 fn port_of(node: &NodeId, port: &PortId) -> PortRef {

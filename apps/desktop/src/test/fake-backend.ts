@@ -2,6 +2,10 @@
 // ./fixtures, which are generated from the real backend
 // (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
 
+import type { Conversion } from '$lib/bindings/Conversion';
+import type { Reach } from '$lib/bindings/Reach';
+import type { Size } from '$lib/bindings/Size';
+import type { WireEnd } from '$lib/bindings/WireEnd';
 import type { Copied } from '$lib/bindings/Copied';
 import type { LearningPage } from '$lib/bindings/LearningPage';
 import type { LearningView } from '$lib/bindings/LearningView';
@@ -311,6 +315,16 @@ export class FakeBackend implements Backend {
   /** What `followers` answers, by node. */
   after: Record<string, string[]> = {};
   followers = (subgraph: string | null, node: string) => this.#answer('followers', [subgraph, node], () => this.after[node] ?? []);
+  /** What `wireEnds`, `conversions` and `reach` answer. Tests may replace it. */
+  ends: WireEnd[] = [];
+  between: Conversion[] = [];
+  reaches: Record<string, Reach> = {};
+  wireEnds = (...asked: [string | null, string, string, string]) => this.#answer('wireEnds', asked, () => this.ends);
+  conversions = (...asked: [string | null, PortRef, PortRef]) => this.#answer('conversions', asked, () => this.between);
+  reach = (subgraph: string | null, node: string) => this.#answer('reach', [subgraph, node], () => this.reaches[node] ?? { reads: [], read_by: [] });
+  /** Puts them in one row. */
+  arrangement = (subgraph: string | null, sizes: Record<string, Size>) =>
+    this.#answer('arrangement', [subgraph, sizes], () => Object.fromEntries(Object.keys(sizes).map((id, i) => [id, { x: i * 320, y: 0 }])));
   applyEditsMoving = (commands: EditCommand[], expectedRevision: number | null, subgraph: string | null, moves: Record<string, Position>) => {
     this.calls.push(['applyEditsMoving', commands, expectedRevision, subgraph, moves]);
     return this.applyEdits(commands, expectedRevision).then((doc) => {
