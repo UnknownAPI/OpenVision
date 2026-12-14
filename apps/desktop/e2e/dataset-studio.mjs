@@ -266,10 +266,9 @@ async function main() {
   check(new Set(Object.keys(PICTURES).map(id)).size === 6, 'every picture has a sample');
   await page.click(tile(id('plate_1')));
   await has('data-selected', '1 selected');
-  await choose('data-bulk-field', 'camera');
   await changing('a value', async () => {
-    await put('data-bulk-value', 'left');
-    await click('data-bulk-field-do');
+    await put('data-bulk-camera', 'left');
+    await page.key('Enter', { keyCode: 13 });
   });
   check(sample(id('plate_1')).metadata.camera === 'left', 'metadata of a sample is stored');
   // The first three to train with, the others to test.
@@ -279,8 +278,7 @@ async function main() {
     await page.mouse('mousePressed', x, y, { modifiers: 8 });
     await page.mouse('mouseReleased', x, y, { modifiers: 8 });
     await has('data-selected', '3 selected');
-    await choose('data-bulk-partition', partition);
-    await changing(partition, () => click('data-bulk-partition-do'));
+    await changing(partition, () => choose('data-bulk-partition', partition));
   }
   const groups = ov('data', 'query', dataset, '--group-by', 'partition').groups;
   check(['train', 'test'].every((p) => groups.find((g) => g.value === p)?.samples === 3), 'a range of samples goes into a partition at once');

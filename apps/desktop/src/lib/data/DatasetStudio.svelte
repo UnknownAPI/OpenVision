@@ -2,6 +2,7 @@
   // The Dataset Studio: images with what is known of them, versions that
   // never change, and what workflows make of them. A view of the dataset
   // and evaluation service the command line and agents use too.
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import X from '@lucide/svelte/icons/x';
@@ -27,7 +28,7 @@
     { id: 'samples', title: 'Samples' },
     { id: 'annotate', title: 'Annotate' },
     { id: 'assist', title: 'Proposals' },
-    { id: 'setup', title: 'Classes, partitions, files' },
+    { id: 'setup', title: 'Set up' },
     { id: 'quality', title: 'Quality' },
     { id: 'evaluate', title: 'Evaluate' },
     { id: 'train', title: 'Train' },
@@ -37,6 +38,8 @@
   let message = $state('');
   let allowErrors = $state(false);
   let manage = $state(false);
+  let more = $state(false);
+  let menu = $state<HTMLElement>();
   async function freeze(): Promise<void> {
     const made = await data.freeze(message, allowErrors, manage);
     if (made === null) return;
@@ -56,35 +59,51 @@
   }
 </script>
 
-<svelte:window onkeydown={keydown} />
+<svelte:window onkeydown={keydown} onpointerdown={(e) => { if (more && e.target instanceof Node && !menu?.contains(e.target)) more = false; }} />
 
 <section class="flex min-h-0 flex-1 flex-col text-xs" aria-label="Dataset Studio" data-testid="dataset-studio">
-  <header class="flex h-9 shrink-0 items-center gap-1 px-3">
-    <span class="font-semibold">Dataset Studio</span>
+  <header class="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5">
     {#if overview}
-      <span class="max-w-56 truncate" title={overview.path} data-testid="data-name">{overview.header.name || fileName(overview.path)}</span>
-      <select class="ov-select" aria-label="Version shown" data-testid="data-version" value={data.version ?? ''} onchange={(e) => data.show(e.currentTarget.value || null)}>
+      <span class="max-w-48 truncate text-sm font-semibold" title={overview.path} data-testid="data-name">{overview.header.name || fileName(overview.path)}</span>
+      <select class="ov-select max-w-44" aria-label="Version shown" title="The draft is worked on; a version never changes" data-testid="data-version" value={data.version ?? ''} onchange={(e) => data.show(e.currentTarget.value || null)}>
         <option value="">draft{overview.changed ? ' (changed)' : ''}</option>
         {#each [...overview.versions].reverse() as v (v.id)}<option value={v.id}>{v.id} · {v.message || v.created.slice(0, 10)}</option>{/each}
       </select>
-      <Button variant="ghost" size="icon-xs" aria-label="Undo" title={overview.undo ? `Undo: ${overview.undo} (Ctrl+Z)` : 'Nothing to undo'} disabled={!data.draft || !overview.undo} onclick={() => data.undo()} data-testid="data-undo"><Undo2 /></Button>
-      <Button variant="ghost" size="icon-xs" aria-label="Redo" title={overview.redo ? `Redo: ${overview.redo} (Ctrl+Y)` : 'Nothing to redo'} disabled={!data.draft || !overview.redo} onclick={() => data.redo()} data-testid="data-redo"><Redo2 /></Button>
-      <Button variant="outline" size="xs" disabled={!data.draft || !overview.changed || data.busy !== null} title="Make the draft a version, which never changes again" onclick={() => (freezing = !freezing)} data-testid="data-freeze">Freeze a version…</Button>
-      <Button variant="ghost" size="xs" onclick={() => data.close()} data-testid="data-close">Close</Button>
+      <div class="ov-pick" role="tablist" aria-label="Dataset">
+        {#each tabs as t (t.id)}
+          <button role="tab" aria-selected={data.tab === t.id} onclick={() => (data.tab = t.id)} data-testid="data-tab-{t.id}">{t.title}</button>
+        {/each}
+      </div>
+      {#if !data.draft}<span class="text-muted-foreground" data-testid="data-frozen">{data.version} is frozen: looking only</span>{/if}
+    {:else}
+      <span class="text-sm font-semibold">Datasets</span>
     {/if}
-    {#if data.busy}
-      <span data-testid="data-busy">{data.busy.label}{data.busy.total > 0 ? ` ${data.busy.done} of ${data.busy.total}` : '…'}</span>
-      <Button variant="destructive" size="xs" disabled={data.stopping !== null} title={data.stopping !== null ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => data.cancel()} data-testid="data-cancel">{data.stopping !== null ? 'Stopping…' : 'Cancel'}</Button>
-    {/if}
-    <label class="ml-auto flex items-center gap-1 text-muted-foreground" title="Recorded with every change and annotation you make">
-      as <input class="ov-select w-28" value={data.author} onchange={(e) => data.setAuthor(e.currentTarget.value)} aria-label="Your name" data-testid="data-author" />
-    </label>
-    <Button variant="outline" size="xs" onclick={() => data.leave()} data-testid="data-leave">Back to the workflow</Button>
+    <div class="ml-auto flex items-center gap-1">
+      {#if data.busy}
+        <span data-testid="data-busy">{data.busy.label}{data.busy.total > 0 ? ` ${data.busy.done} of ${data.busy.total}` : '…'}</span>
+        <Button variant="destructive" size="xs" disabled={data.stopping !== null} title={data.stopping !== null ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => data.cancel()} data-testid="data-cancel">{data.stopping !== null ? 'Stopping…' : 'Cancel'}</Button>
+      {/if}
+      {#if overview}
+        <Button variant="ghost" size="icon-sm" aria-label="Undo" title={overview.undo ? `Undo: ${overview.undo} (Ctrl+Z)` : 'Nothing to undo'} disabled={!data.draft || !overview.undo} onclick={() => data.undo()} data-testid="data-undo"><Undo2 /></Button>
+        <Button variant="ghost" size="icon-sm" aria-label="Redo" title={overview.redo ? `Redo: ${overview.redo} (Ctrl+Y)` : 'Nothing to redo'} disabled={!data.draft || !overview.redo} onclick={() => data.redo()} data-testid="data-redo"><Redo2 /></Button>
+        <Button variant="outline" size="xs" disabled={!data.draft || !overview.changed || data.busy !== null} title={overview.changed ? 'Make the draft a version, which never changes again' : 'The draft is the same as the last version'} aria-expanded={freezing} onclick={() => (freezing = !freezing)} data-testid="data-freeze">Freeze…</Button>
+      {/if}
+      <div class="relative" bind:this={menu}>
+        <Button variant="ghost" size="icon-sm" title="More" aria-label="More" aria-expanded={more} onclick={() => (more = !more)} data-testid="data-more"><Ellipsis /></Button>
+        <div class="ov-float absolute top-full right-0 z-40 mt-1 flex w-60 flex-col gap-1 p-2" class:hidden={!more} data-opener="data-more">
+          <label class="flex flex-col gap-1 px-1 pb-1 text-muted-foreground">Your name, kept with every change
+            <input class="ov-select w-full text-foreground" value={data.author} onchange={(e) => data.setAuthor(e.currentTarget.value)} aria-label="Your name" data-testid="data-author" />
+          </label>
+          {#if overview}<button class="rounded-md px-2 py-1 text-left hover:bg-accent" onclick={() => { more = false; data.close(); }} data-testid="data-close">Close this dataset</button>{/if}
+          <button class="rounded-md px-2 py-1 text-left hover:bg-accent" onclick={() => { more = false; data.leave(); }} data-testid="data-leave">Back to the workflow</button>
+        </div>
+      </div>
+    </div>
   </header>
 
   {#if freezing && overview}
     <form
-      class="flex shrink-0 flex-wrap items-center gap-2 bg-panel px-3 py-1.5"
+      class="mx-3 mb-2 flex shrink-0 flex-wrap items-center gap-3 rounded-lg bg-field px-3 py-2"
       onsubmit={(e) => {
         e.preventDefault();
         void freeze();
@@ -113,17 +132,6 @@
   {#if !overview}
     <DataHome {data} />
   {:else}
-    <div class="ov-pick mx-3 mb-2 shrink-0 self-start" role="tablist" aria-label="Dataset">
-      {#each tabs as t (t.id)}
-        <button
-          role="tab"
-          aria-selected={data.tab === t.id}
-          onclick={() => (data.tab = t.id)}
-          data-testid="data-tab-{t.id}">{t.title}</button
-        >
-      {/each}
-      {#if !data.draft}<span class="ml-auto self-center px-3 text-muted-foreground" data-testid="data-frozen">{data.version} is frozen: looking only</span>{/if}
-    </div>
     <div class="min-h-0 flex-1" role="tabpanel">
       {#if data.tab === 'samples'}<DataSamples {data} />
       {:else if data.tab === 'annotate'}<DataAnnotate {data} types={model.types} />

@@ -269,13 +269,13 @@
 .ov-pick > button:hover {
   color: var(--foreground);
 }
-.ov-pick > button[aria-selected="true"] {
+.ov-pick > button:is([aria-selected="true"], [aria-pressed="true"]) {
   background: var(--panel);
   color: var(--foreground);
   font-weight: 600;
   box-shadow: var(--shadow-small);
 }
-.dark .ov-pick > button[aria-selected="true"] {
+.dark .ov-pick > button:is([aria-selected="true"], [aria-pressed="true"]) {
   background: var(--secondary);
   box-shadow: none;
 }

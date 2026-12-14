@@ -143,7 +143,7 @@
             </button>
           </div>
         {:else}
-          <p class="p-2 text-muted-foreground">Define classes under “Classes, partitions, files”.</p>
+          <p class="p-2 text-muted-foreground">Define classes under “Set up”.</p>
         {/each}
         {#if annotate.cls && annotate.selected.length > 0 && !annotate.locked}
           <Button class="m-2" size="xs" variant="outline" onclick={() => annotate.change({ set: 'class', class: annotate.cls! })} data-testid="annotate-reclass">Make the selected {data.className(annotate.cls)}</Button>

@@ -16,7 +16,7 @@
   });
 </script>
 
-<div class="flex size-full items-center justify-center overflow-hidden bg-neutral-900">
+<div class="flex size-full items-center justify-center overflow-hidden bg-field">
   <!-- A new element for a new picture: one that is used again shows the old one until the new is decoded. -->
   {#key url}{#if url}<img src={url} alt={row.name} class="max-h-full max-w-full object-contain" draggable="false" decoding="async" />{/if}{/key}
 </div>

@@ -79,7 +79,7 @@ if (what.get('page') === 'nothing') {
     Object.defineProperty(window, 'edits', { get: edits });
     Object.assign(window, { model, backend });
     await wait(50);
-    document.querySelector<HTMLElement>('[data-testid="data-tab-annotate"]')!.click();
+    document.querySelector<HTMLElement>(`[data-testid="data-tab-${what.get('tab') ?? 'annotate'}"]`)!.click();
   } else if (what.get('page') === 'samples') {
     const total = Number(what.get('samples') ?? 2000);
     const template = (await backend.data.ask('', null, { op: 'page', query: { all: [] }, sort: [], offset: 0, limit: 1 } as never, '')) as Answers['page'];

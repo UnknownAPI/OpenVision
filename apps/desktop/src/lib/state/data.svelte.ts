@@ -93,6 +93,10 @@ export class DataModel {
   stopping = $state<number | null>(null);
 
   conditions = $state.raw<Condition[]>([]);
+  /** Words looked for, beside the conditions. */
+  search = $state('');
+  /** How the samples are looked at, and how far down; kept while one works elsewhere. */
+  readonly look = $state({ table: false, size: 140, top: 0 });
   sort = $state.raw<Sort[]>([]);
   groupBy = $state<string | null>(null);
   /** The group looked at. */
@@ -109,7 +113,9 @@ export class DataModel {
   anchor = $state<number | null>(null);
 
   readonly draft = $derived(this.version === null);
-  readonly query = $derived<Query>(all(this.conditions));
+  /** Everything that must hold for a sample to be found. */
+  readonly asked = $derived<Condition[]>(this.search.trim() === '' ? this.conditions : [...this.conditions, { is: 'text', contains: this.search.trim() }]);
+  readonly query = $derived<Query>(all(this.asked));
   readonly classes = $derived<ReadonlyMap<string, ClassDefinition>>(new Map((this.overview?.header.schema.classes ?? []).map((c) => [c.id, c])));
 
   #turn: Promise<unknown> = Promise.resolve();
@@ -253,6 +259,8 @@ export class DataModel {
     this.notice = null;
     this.version = null;
     this.conditions = [];
+    this.search = '';
+    this.look.top = 0;
     this.sort = [];
     this.groupBy = null;
     this.inGroup = null;
@@ -376,17 +384,28 @@ export class DataModel {
     }
   }
 
+  async find(words: string): Promise<void> {
+    if (words.trim() === this.search.trim()) return;
+    this.search = words;
+    this.inGroup = null;
+    this.look.top = 0;
+    this.clearSelection();
+    await this.guard(() => this.reload());
+  }
   async filter(conditions: Condition[]): Promise<void> {
+    this.look.top = 0;
     this.conditions = conditions;
     this.inGroup = null;
     this.clearSelection();
     await this.guard(() => this.reload());
   }
   async order(sort: Sort[]): Promise<void> {
+    this.look.top = 0;
     this.sort = sort;
     await this.guard(() => this.reload());
   }
   async group(by: string | null, group: GroupCount | null = null): Promise<void> {
+    this.look.top = 0;
     this.groupBy = by;
     this.inGroup = group;
     this.clearSelection();
@@ -394,6 +413,8 @@ export class DataModel {
   }
   async applyView(view: SavedView): Promise<void> {
     const c = view.query.condition;
+    this.look.top = 0;
+    this.search = '';
     this.conditions = c === undefined ? [] : c.is === 'all' ? c.of : [c];
     this.sort = view.sort ?? [];
     this.groupBy = view.group_by ?? null;
@@ -413,28 +434,43 @@ export class DataModel {
     this.selected = new Set();
     this.allSelected = true;
   }
-  /** A click on a row: alone, added, or the range from the last one. */
   /** Asks for a calibration file and names it by its checksum. */
   async pickCalibration(): Promise<ResourceLink | null> {
     const path = await this.api.pickFile('Calibration', ['json']);
     return path === null ? null : await this.answer({ op: 'resource', path });
   }
 
+  /** A click on a row: alone, added, or the range from the last one. */
   pick(index: number, how: 'one' | 'toggle' | 'range'): void {
     const row = this.row(index);
     if (!row) return;
     this.allSelected = false;
     const next = new Set(how === 'one' ? [] : this.selected);
     if (how === 'range' && this.anchor !== null) {
-      for (let i = Math.min(this.anchor, index); i <= Math.max(this.anchor, index); i++) {
+      const [from, to] = [Math.min(this.anchor, index), Math.max(this.anchor, index)];
+      const away = new Set<number>();
+      for (let i = from; i <= to; i++) {
         const at = this.row(i);
         if (at) next.add(at.id);
+        else away.add(Math.floor(i / PAGE));
       }
+      if (away.size > 0) void this.#pickAway([...away], from, to);
     } else {
       if (!next.delete(row.id)) next.add(row.id);
       this.anchor = index;
     }
     this.selected = next;
+  }
+  /** The part of a range whose rows are not here: asked for, and added if nothing else was selected since. */
+  async #pickAway(pages: number[], from: number, to: number): Promise<void> {
+    const [turn, anchor] = [this.#asked, this.anchor];
+    await this.guard(async () => {
+      const answers = await Promise.all(pages.map((page) => this.ask(this.#request(page)).then((a) => [page, a.rows] as const)));
+      if (turn !== this.#asked || anchor !== this.anchor || this.allSelected) return;
+      const next = new Set(this.selected);
+      for (const [page, rows] of answers) rows.forEach((row, i) => page * PAGE + i >= from && page * PAGE + i <= to && next.add(row.id));
+      this.selected = next;
+    });
   }
   readonly selectedCount = $derived(this.allSelected ? this.total : this.selected.size);
 
@@ -443,7 +479,7 @@ export class DataModel {
     if (!this.allSelected) return [...this.selected];
     const group = this.inGroup;
     const grouped: Condition[] = group && this.groupBy ? [{ is: 'grouped', by: this.groupBy, ...(group.value === null ? {} : { value: group.value }) }] : [];
-    return { query: all([...this.conditions, ...grouped]) };
+    return { query: all([...this.asked, ...grouped]) };
   }
 
   // Changing ---------------------------------------------------------------

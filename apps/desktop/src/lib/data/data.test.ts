@@ -82,9 +82,9 @@ describe('samples', () => {
     expect(all).toHaveLength(6);
     await fireEvent.click(all[0]!);
     expect(text('data-selected')).toBe('1 selected');
-    expect(text('data-facts')).toContain('plate_0');
-    expect(text('data-facts')).toContain('Exposure missing');
-    expect(text('data-facts')).toContain('Camera left');
+    expect(text('data-selection')).toContain('plate_0');
+    expect(at('data-bulk-exposure')).toMatchObject({ value: '', placeholder: expect.stringContaining('missing') });
+    expect(at('data-bulk-camera')).toHaveProperty('value', 'left');
   });
 
   it('lets the service filter, and never filters by itself', async () => {
@@ -103,7 +103,7 @@ describe('samples', () => {
     await opened();
     await click('data-select-all');
     await type('data-bulk-tags', 'seen, line-2');
-    await click('data-bulk-tag-do');
+    await fireEvent.keyDown(at('data-bulk-tags'), { key: 'Enter' });
     await waitFor(() => expect(edits()).toEqual([{ edit: 'tag', samples: { query: {} }, add: ['seen', 'line-2'] }]));
   });
 
@@ -125,8 +125,49 @@ describe('samples', () => {
     await fireEvent.click(within(at('data-groups')).getByText('train'));
     await click('data-select-all');
     await choose('data-bulk-label', 'bad');
-    await click('data-bulk-label-do');
     await waitFor(() => expect(edits()[0]).toMatchObject({ edit: 'label', samples: { query: { condition: { is: 'grouped', by: 'partition', value: 'train' } } } }));
+  });
+
+  it('says what all of them have, and where they differ', async () => {
+    await opened();
+    await click('data-select-all');
+    const rows = model.data.pages.get(0)!;
+    const having = (p: string | undefined) => rows.filter((r) => r.partition === p).length;
+    expect(having('train')).toBeGreaterThan(0);
+    expect(having('train')).toBeLessThan(rows.length);
+    expect((at('data-bulk-partition') as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('various');
+    await choose('data-bulk-partition', 'train');
+    await waitFor(() => expect(edits()).toEqual([{ edit: 'set_partition', samples: { query: {} }, partition: 'train' }]));
+  });
+
+  it('looks for words when the hand rests, and changes only what it found', async () => {
+    await opened();
+    await type('data-search', 'plate');
+    await type('data-search', 'plate_1');
+    await waitFor(() => expect(last(backend.data.callsTo('page'))).toMatchObject({ query: { condition: { is: 'text', contains: 'plate_1' } } }));
+    expect(backend.data.callsTo('page').filter((r) => JSON.stringify(r).includes('"plate"'))).toEqual([]);
+    await click('data-select-all');
+    await choose('data-bulk-label', 'bad');
+    await waitFor(() => expect(edits()[0]).toMatchObject({ samples: { query: { condition: { is: 'text', contains: 'plate_1' } } } }));
+  });
+
+  it('orders by a column upwards, downwards and as added', async () => {
+    await opened();
+    await click('data-table');
+    for (const sort of [[{ by: 'field:exposure', descending: false }], [{ by: 'field:exposure', descending: true }], []]) {
+      await click('data-column-field:exposure');
+      await waitFor(() => expect(last(backend.data.callsTo('page'))).toMatchObject({ sort }));
+    }
+  });
+
+  it('is found again as it was left', async () => {
+    await opened();
+    model.data.look.size = 200;
+    await fireEvent.scroll(at('data-samples'), { target: { scrollTop: 120 } });
+    await click('data-tab-quality');
+    await click('data-tab-samples');
+    expect(at('data-samples').scrollTop).toBe(120);
+    expect(model.data.look.size).toBe(200);
   });
 
   it('selects a range and adds to it', async () => {
@@ -142,13 +183,17 @@ describe('samples', () => {
   it('keeps a value nobody knows apart from one that is missing', async () => {
     await opened();
     await fireEvent.click((await screen.findAllByTestId('data-sample'))[0]!);
-    await choose('data-bulk-field', 'exposure');
-    await type('data-bulk-value', 'twelve');
-    expect(at('data-bulk-field-do')).toHaveProperty('disabled', true);
-    await type('data-bulk-value', '12.5');
-    await click('data-bulk-field-do');
-    await type('data-bulk-value', 'log lost');
-    await fireEvent.click(screen.getByText('Unknown'));
+    const put = async (value: string) => {
+      await type('data-bulk-exposure', value);
+      await fireEvent.blur(at('data-bulk-exposure'));
+    };
+    await put('twelve');
+    expect(text('data-facts')).toContain('“twelve” is not a number');
+    expect(edits()).toEqual([]);
+    await put('12.5');
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    await type('data-bulk-exposure', 'log lost');
+    await click('data-unknown-exposure');
     await waitFor(() => expect(edits()).toHaveLength(2));
     expect(edits().map((e) => e.value)).toEqual([12.5, { unknown: 'log lost' }]);
   });
