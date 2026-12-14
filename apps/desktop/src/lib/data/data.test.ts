@@ -359,6 +359,23 @@ describe('annotating', () => {
   });
 });
 
+describe('stopping long work', () => {
+  it('says at once that it was asked to stop, and forgets it with the work', async () => {
+    await opened();
+    let end: () => void = () => undefined;
+    backend.data.cancel = (() => new Promise(() => undefined)) as typeof backend.data.cancel;
+    const work = model.data.work('Looking', () => new Promise<void>((done) => (end = done)));
+    const button = await screen.findByTestId('data-cancel');
+    await fireEvent.click(button);
+    expect(button.textContent).toContain('Stopping');
+    expect(model.data.busy).not.toBeNull();
+    end();
+    await work;
+    expect(model.data.stopping).toBeNull();
+    expect(screen.queryByTestId('data-cancel')).toBeNull();
+  });
+});
+
 describe('pictures of samples', () => {
   it('does not show one picture for all samples whose checksum is not known', async () => {
     await opened();

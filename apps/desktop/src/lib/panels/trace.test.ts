@@ -10,6 +10,7 @@ import GraphEditor from '$lib/graph/GraphEditor.svelte';
 import { projectGraph } from '$lib/graph/projection';
 import { allPaths, runAt, siblingRuns, subgraphsAlong, traceRows } from '$lib/graph/trace';
 import { AppModel } from '$lib/state/app.svelte';
+import Toolbar from './Toolbar.svelte';
 import StatusBar from './StatusBar.svelte';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
@@ -242,11 +243,34 @@ describe('progress of a run', () => {
 
     backend.progress = { ...backend.progress, cancelling: true };
     await vi.advanceTimersByTimeAsync(250);
-    expect(screen.getByTestId('run-progress').textContent).toContain('cancelling');
+    expect(screen.getByTestId('run-progress').textContent).toContain('stopping');
 
     finish();
     await running;
     expect(model.progress).toBeNull();
     expect(model.running).toBe(false);
+  });
+
+  it('says at once that it was asked to stop, before the run has ended', async () => {
+    const backend = new FakeBackend();
+    const model = new AppModel(backend);
+    await model.init();
+    let finish: () => void = () => undefined;
+    const original = backend.runWorkflow;
+    backend.runWorkflow = () => new Promise((resolve) => (finish = () => void original().then(resolve)));
+    // A library that does not listen: the request itself is not answered either.
+    backend.cancelRun = () => new Promise(() => undefined);
+    render(Toolbar, { model });
+    const running = model.runWorkflow();
+    const button = await screen.findByTestId('run-cancel');
+    await fireEvent.click(button);
+    expect(button.textContent).toContain('Stopping');
+    expect(button).toHaveProperty('disabled', true);
+    expect(model.running).toBe(true);
+
+    finish();
+    await running;
+    expect(model.stopping).toBe(false);
+    expect(screen.queryByTestId('run-cancel')).toBeNull();
   });
 });

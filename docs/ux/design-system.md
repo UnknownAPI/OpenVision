@@ -13,6 +13,32 @@ where they do not (CLAUDE.md, environment notes). Type sizes are written into
 the components. There are no tokens for spacing, type, elevation or motion, no
 density setting and no *as the system* theme.
 
+## Proposed
+
+`apps/desktop/prototypes/tokens.css`, used by the prototypes only, for the owner to
+judge in both themes.
+
+| | Proposal |
+| --- | --- |
+| Colour | Neutral grounds with a trace of blue; **one** accent, for what is chosen and the main action. Green, amber and red appear only where an outcome or a problem is said, and never without a word or a sign beside them |
+| Grounds | application, canvas, surface, second surface, raised; depth by ground first, by shadow only for what floats or is held |
+| Type | 11, 12, 13 and 16 px; nothing smaller. Segoe UI on Windows, the system's elsewhere; figures of equal width |
+| Corners | 3, 5 and 8 px |
+| Row | 26 px |
+| Motion | seven durations of 80 to 220 ms, two curves; nothing for what follows the pointer |
+
+Contrast, computed from the tokens (text on its ground, lowest of five grounds):
+
+| | Light | Dark |
+| --- | --- | --- |
+| Text / second / third | 14.0 / 6.9 / 4.7 | 12.5 / 7.4 / 4.9 |
+| Accent as text | 5.2 | 6.2 |
+| Good / warning / bad as text | 5.3 / 4.6 / 5.2 | 7.5 / 8.4 / 5.5 |
+| Text on the main button | 5.9 | 7.7 |
+
+4.5 is the least for text of this size (WCAG 2, AA). Disabled text and lines are
+not in the table.
+
 ## Planned
 
 **Colour** (section 12 of the specification): application, workspace and canvas

@@ -85,6 +85,8 @@ export class DataModel {
   error = $state.raw<BackendError | null>(null);
   notice = $state<string | null>(null);
   busy = $state.raw<{ label: string; done: number; total: number; task: number } | null>(null);
+  /** The task that was asked to stop; it may still have to end a step. */
+  stopping = $state<number | null>(null);
 
   conditions = $state.raw<Condition[]>([]);
   sort = $state.raw<Sort[]>([]);
@@ -197,11 +199,14 @@ export class DataModel {
     });
     clearInterval(poll);
     this.busy = null;
+    this.stopping = null;
     return found;
   }
 
   cancel(): void {
-    if (this.busy) void this.api.cancel(this.busy.task);
+    if (!this.busy) return;
+    this.stopping = this.busy.task;
+    void this.api.cancel(this.busy.task);
   }
 
   // Opening ----------------------------------------------------------------

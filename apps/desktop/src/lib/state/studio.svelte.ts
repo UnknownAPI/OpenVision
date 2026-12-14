@@ -72,6 +72,8 @@ export class StudioModel {
   problems = $state.raw<{ image: string; message: string }[]>([]);
   /** The task that runs, with the steps done and in all. */
   busy = $state.raw<{ label: string; done: number; total: number } | null>(null);
+  /** Somebody asked it to stop; it may still have to end a step. */
+  stopping = $state(false);
 
   selected = $state<string | null>(null);
   correction = $state<Correction | null>(null);
@@ -230,9 +232,11 @@ export class StudioModel {
     );
     clearInterval(poll);
     this.busy = null;
+    this.stopping = false;
     return ok;
   }
   cancel(): void {
+    this.stopping = this.busy !== null;
     void this.#api.cancel();
   }
 

@@ -2,13 +2,15 @@
 
 Permanent since 2026-12-13
 ([specification](../specifications/m9.25-ui-ux-product-experience.md)). The redesign is the work of M9.25 and
-has not begun. This page is what a change to `apps/desktop` follows until then
+is at its first review: audit, three arrangements and prototypes exist, the application is not redesigned. This page is what a change to `apps/desktop` follows until then
 and afterwards.
 
 | Document | Content |
 | --- | --- |
 | This page | Principles, rules, questions of a review |
 | [design-system.md](design-system.md) | Tokens there are and tokens planned, motion included |
+| [audit.md](audit.md) | How the interface is arranged today and what follows from it |
+| [concepts.md](concepts.md) | Three arrangements, compared, and a recommendation |
 | [known-problems.md](known-problems.md) | What is wrong today, with the place in the code |
 | [interactions.json](interactions.json) | The interaction catalogue: format and first entries |
 

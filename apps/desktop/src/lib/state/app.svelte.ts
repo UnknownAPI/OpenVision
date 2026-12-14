@@ -289,6 +289,8 @@ export class AppModel {
   });
   /** What the run in progress has done so far. */
   progress = $state.raw<RunProgressView | null>(null);
+  /** Somebody asked the run to stop. Said at once: a step inside a library may have to end first. */
+  stopping = $state(false);
 
   /** Inputs, outputs, variables and nodes of the graph that is shown. */
   current = $derived.by<GraphContent | null>(() => (this.doc ? graphOf(this.doc, this.scope) : null));
@@ -900,6 +902,7 @@ export class AppModel {
     const ticket = ++this.#runTicket;
     this.running = true;
     this.progress = null;
+    this.stopping = false;
     const debug = options.debug ?? null;
     // A run shows its own results.
     if (!options.automatic) this.trying.discard();
@@ -937,6 +940,7 @@ export class AppModel {
     this.running = false;
     this.runsEnded += 1;
     this.progress = null;
+    this.stopping = false;
     // A workflow that cannot run has problems to show; a finished run has results.
     if (!options.automatic) this.bottomTab = ok ? 'results' : 'problems';
     if (ok) this.#keepImageSelection();
@@ -1014,6 +1018,7 @@ export class AppModel {
   }
 
   async cancelRun(): Promise<void> {
+    this.stopping = this.running;
     await this.#backend.cancelRun();
   }
 

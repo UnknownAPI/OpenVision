@@ -119,7 +119,7 @@
         </select>
       </label>
       {#if data.batchRunning}
-        <Button variant="ghost" size="xs" onclick={() => data.cancelBatch()} data-testid="batch-cancel">Cancel batch</Button>
+        <Button variant="ghost" size="xs" disabled={data.stopping} title={data.stopping ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => data.cancelBatch()} data-testid="batch-cancel">{data.stopping ? 'Stopping…' : 'Cancel batch'}</Button>
         <span class="text-muted-foreground" data-testid="batch-progress">{data.progress?.results.length ?? 0} of {data.progress?.total ?? 0}</span>
       {:else}
         <Button

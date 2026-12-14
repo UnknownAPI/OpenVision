@@ -45,7 +45,7 @@
       <span data-testid="run-progress">
         Running…{#if model.progress}
           {model.progress.operations} node{model.progress.operations === 1 ? '' : 's'} executed{model.progress.iterations > 0 ? `, ${model.progress.iterations} iterations` : ''},
-          {(model.progress.elapsed_ms / 1000).toFixed(1)} s{model.progress.cancelling ? ' — cancelling' : ''}
+          {(model.progress.elapsed_ms / 1000).toFixed(1)} s{model.progress.cancelling || model.stopping ? ' — stopping' : ''}
         {/if}
       </span>
     {:else if report}

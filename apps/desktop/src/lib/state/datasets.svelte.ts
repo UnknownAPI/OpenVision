@@ -36,6 +36,8 @@ export class DatasetModel {
   tag = $state<string | null>(null);
   expected = $state<Expected | null>(null);
   batchRunning = $state(false);
+  /** Somebody asked the batch to stop; the sample in hand ends first. */
+  stopping = $state(false);
   progress = $state.raw<BatchProgress | null>(null);
   /** The last batch's report; replaced by the next batch, never stored in the dataset. */
   report = $state.raw<BatchReport | null>(null);
@@ -249,10 +251,12 @@ export class DatasetModel {
     });
     clearInterval(poll);
     this.batchRunning = false;
+    this.stopping = false;
     this.progress = null;
   }
 
   async cancelBatch(): Promise<void> {
+    this.stopping = this.batchRunning;
     await this.#app.backend.cancelBatch();
   }
 

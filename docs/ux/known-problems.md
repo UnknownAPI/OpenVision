@@ -1,8 +1,8 @@
 # Known problems of the interface
 
 Recorded 2026-12-13 for M9.25. The first part is the owner's judgement, the
-second was read in the code. This is **not** the audit of M9.25-A: the
-application was not operated for it, nobody was observed, nothing was timed.
+others were read in the code. How they hang together is in the
+[audit](audit.md). Nobody was observed for it.
 
 ## Said by the owner
 
@@ -35,6 +35,42 @@ application was not operated for it, nobody was observed, nothing was timed.
 | 17 | Two components hold much at once: the viewer (1 886 lines) and the inspector (721) | `ImageViewer.svelte`, `Inspector.svelte` | 84 |
 | 18 | Messages come as bars across the window, which move everything below them | `App.svelte`, the studios | 73 |
 | 19 | Progress of data, batch, calibration and training is shown in four places and only where one is at that moment | `docs/specifications/m9.25-integrated-engineering-experience.md`, *What exists* | 70, 71 |
+
+## Found by the audit
+
+The order is the harm done, as judged by whoever read the code.
+
+| # | Problem | State |
+| --- | --- | --- |
+| 20 | Closing the window lost unsaved work without a question | corrected in M9 (`176bf19`) |
+| 21 | `Delete` and `Ctrl+Z` in the viewer also changed the workflow | corrected in M9 |
+| 22 | Every run fits the picture again: zoom and place are lost | open |
+| 23 | Choosing a node in *Problems*, *Timings*, the list of nodes or *Resources* does not bring it into view | open |
+| 24 | The review queue showed one picture on many cards | corrected in M9 |
+| 25 | Opening a studio throws away all measurements and the state of the viewer | open |
+| 26 | Following a finding destroys the report and the person's filter | open |
+| 27 | Text typed for one experiment or model stayed for the next | corrected in M9 |
+| 28 | *Divide*, *Import* and *Proposals* could do something else than was previewed | corrected in M9 |
+| 29 | The list of samples loses its place after every annotated sample | open |
+| 30 | Messages of errors vanish with the next success, also of panning the graph | open |
+| 31 | Samples a batch got wrong cannot be listed | open |
+| 32 | A node moved with the arrows was not stored | corrected in M9 |
+| 33 | Removing a class with its annotations, a field, a partition, or withdrawing a calibration asks nothing; removing samples, which can be undone, asks | open |
+| 34 | A click on a sample does nothing, without a word, when the workflow has no text input | open |
+| 35 | A second long operation on a dataset is ignored in silence | open |
+| 36 | Choosing a range skips rows that are not loaded | open |
+| 37 | Many questions to a dataset show no waiting | open |
+| 38 | Breakpoints and watches go along into another document | open |
+| 39 | *Next* in annotation uses an old place after the filter changed | open |
+| 40 | A run by hand always takes the panel below, also from *Debug* | open |
+| 41 | Every nudge of an annotation is one change, one undo and a reload of all rows | open |
+| 42 | Sample names, paths of settings and ranges have to be typed from memory | open |
+| 43 | An incomplete filter does nothing and says nothing; saved views cannot be renamed or removed | open |
+| 44 | An invalid number stays in its field without a message | open |
+| 45 | The dataset panel of the editor draws every row | open |
+| 46 | Words nobody will look for: *Go on from it*, *What gives labels away*, *And another* | open |
+| 47 | The wheel zooms by four rules in four pictures | open |
+| 48 | Scrolling samples painted the whole list again at every turn; pictures came in the order asked, also for cards long gone | corrected in M9.25 ([causes](../interaction-performance.md#finding-causes-components-alone-in-a-page)) |
 
 What works and should survive: changes are commands with one undo step each;
 fit and compatibility come from the backend and not from the interface; results

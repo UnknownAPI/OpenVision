@@ -74,7 +74,7 @@
     {/if}
     {#if data.busy}
       <span data-testid="data-busy">{data.busy.label}{data.busy.total > 0 ? ` ${data.busy.done} of ${data.busy.total}` : '…'}</span>
-      <Button variant="destructive" size="xs" onclick={() => data.cancel()} data-testid="data-cancel">Cancel</Button>
+      <Button variant="destructive" size="xs" disabled={data.stopping !== null} title={data.stopping !== null ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => data.cancel()} data-testid="data-cancel">{data.stopping !== null ? 'Stopping…' : 'Cancel'}</Button>
     {/if}
     <label class="ml-auto flex items-center gap-1 text-muted-foreground" title="Recorded with every change and annotation you make">
       as <input class="ov-select w-28" value={data.author} onchange={(e) => data.setAuthor(e.currentTarget.value)} aria-label="Your name" data-testid="data-author" />

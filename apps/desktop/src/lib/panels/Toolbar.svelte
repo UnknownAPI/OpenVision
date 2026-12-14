@@ -117,8 +117,8 @@
     <ListChecks />Validate
   </Button>
   {#if model.running}
-    <Button variant="destructive" size="sm" title="Cancel the run" onclick={() => model.cancelRun()} data-testid="run-cancel">
-      <Square />Cancel
+    <Button variant="destructive" size="sm" title={model.stopping ? 'Asked to stop. What computes right now ends first; nothing more is begun' : 'Cancel the run'} disabled={model.stopping} onclick={() => model.cancelRun()} data-testid="run-cancel">
+      <Square />{model.stopping ? 'Stopping…' : 'Cancel'}
     </Button>
   {:else}
     <Button size="sm" title="Run the workflow (F5)" disabled={!doc} onclick={() => model.runWorkflow()}>

@@ -71,7 +71,7 @@
     <div class="mx-1 h-4 w-px bg-border"></div>
     {#if studio.busy}
       <span data-testid="studio-busy">{studio.busy.label}{studio.busy.total > 0 ? ` ${studio.busy.done} of ${studio.busy.total}` : '…'}</span>
-      <Button variant="destructive" size="xs" onclick={() => studio.cancel()} data-testid="studio-cancel">Cancel</Button>
+      <Button variant="destructive" size="xs" disabled={studio.stopping} title={studio.stopping ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => studio.cancel()} data-testid="studio-cancel">{studio.stopping ? 'Stopping…' : 'Cancel'}</Button>
     {:else}
       <Button size="xs" disabled={!view?.views.some((v) => v.detected && !v.validation)} onclick={estimate} data-testid="studio-estimate">Calibrate</Button>
     {/if}
