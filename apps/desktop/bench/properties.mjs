@@ -39,6 +39,19 @@ await inBrowser(join(here, 'dist'), 9383, async (page, site) => {
   const stop = film ? await record(page, film) : null;
   await picture('properties-0');
 
+  console.log('the buttons of an output');
+  await page.evaluate(`window.model.select(['load'])`);
+  await page.pause(300);
+  const asked = await edits();
+  await hand.go(await place(tid('publish-image')));
+  await hand.press();
+  await hand.release();
+  await page.pause(300);
+  check((await edits()) === asked + 1 && JSON.stringify(await page.evaluate(`window.backend.callsTo('applyEdit').at(-1)`)).includes('output'), 'a click on one does what it says, though its line can be dragged');
+  await page.evaluate(`window.model.select(['box'])`);
+  await page.evaluate(`window.model.editInImage('box', 'value', 'std.rectangle')`);
+  await page.pause(400);
+
   console.log('a number pulled');
   const before = { box: await box(), edits: await edits(), tops: await tops() };
   const grip = await place(`${field('width')} ${tid('scrub')}`);

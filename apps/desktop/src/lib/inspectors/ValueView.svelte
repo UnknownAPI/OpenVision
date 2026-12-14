@@ -9,7 +9,7 @@
   import type { ImageInfo } from '$lib/bindings/ImageInfo';
   import type { ValueSummary } from '$lib/bindings/ValueSummary';
   import { listInspectors, typeInspectors } from '$lib/extensibility/registry';
-  import { formatValue } from '$lib/format';
+  import { formatTensor, formatValue } from '$lib/format';
   import { formatType, typeArgs, typeHead, type TypeMap } from '$lib/types';
   import ValueView from './ValueView.svelte';
 
@@ -107,7 +107,10 @@
 {:else if typeof value === 'object' && 'width' in value}
   <span class="font-mono text-xs" data-testid="value-image">{formatValue(value, types)}</span>
 {:else if typeof value === 'object' && 'element' in value}
-  <span class="font-mono text-xs" data-testid="value-tensor">{formatValue(value, types)}</span>
+  <!-- The shape is what is asked for; the first elements take one line. -->
+  <span class="block font-mono text-xs" title={formatValue(value, types)} data-testid="value-tensor">
+    {formatTensor({ ...value, preview: [] })}{#if value.preview.length > 0}<span class="block truncate text-[11px] text-muted-foreground">{value.preview.map((v) => (v === null ? 'NaN' : formatValue(v, types))).join(', ')}, …</span>{/if}
+  </span>
 {:else if typeof value === 'object'}
   <div data-testid="value-opaque">
     <span class="font-mono text-xs">{value.display}</span>

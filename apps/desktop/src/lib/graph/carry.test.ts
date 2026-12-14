@@ -48,6 +48,21 @@ afterEach(async () => {
   leave();
 });
 
+it('leaves the press of a control inside it to that control', async () => {
+  const { model } = await ready();
+  const row = document.createElement('div');
+  row.innerHTML = '<span>value</span><button>Publish</button>';
+  document.body.append(row);
+  let captured = 0;
+  row.setPointerCapture = () => void (captured += 1);
+  row.addEventListener('pointerdown', (e) => carry.press(e, { kind: 'sample', id: 's', name: 's', definition: null, picture: null } as never, model));
+  await fireEvent.pointerDown(row.querySelector('button')!, { pointerId: 1, button: 0 });
+  expect([captured, carry.phase]).toEqual([0, 'idle']);
+  await fireEvent.pointerDown(row.querySelector('span')!, { pointerId: 1, button: 0 });
+  expect([captured, carry.phase]).toEqual([1, 'pressed']);
+  row.remove();
+});
+
 it('is pressed at once, and a click changes nothing', async () => {
   const { backend, tile } = await ready();
   await fireEvent.pointerDown(tile, { pointerId: 1, button: 0, clientX: 40, clientY: 200 });

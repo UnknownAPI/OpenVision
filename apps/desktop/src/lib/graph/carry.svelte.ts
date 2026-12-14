@@ -149,9 +149,13 @@ class Carry {
 
   press(event: PointerEvent, item: Item, model: AppModel): void {
     if (event.button !== 0 || this.phase === 'held') return;
+    const tile = event.currentTarget as HTMLElement;
+    // A control inside what can be dragged keeps its own press: capturing the
+    // pointer would send the click to the tile, and the control would be dead.
+    const control = (event.target as Element | null)?.closest('button:not([tabindex="-1"]), a, input, select, textarea, [role="combobox"]');
+    if (control && control !== tile && tile.contains(control)) return;
     this.#fly?.cancel();
     this.#finish();
-    const tile = event.currentTarget as HTMLElement;
     tile.setPointerCapture(event.pointerId);
     this.#tile = tile;
     this.#pointer = event.pointerId;

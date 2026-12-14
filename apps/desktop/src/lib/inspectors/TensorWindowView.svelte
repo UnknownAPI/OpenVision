@@ -9,6 +9,9 @@
   // selection as block means (ADR 0059) and draws them in grey levels from
   // the finite minimum to the maximum; it is a picture of numbers, labelled
   // as such, not an image of the scene.
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import { Button } from '$lib/components/ui/button';
   import { NumberField } from '$lib/components/ui/number';
   import type { FeatureMap } from '$lib/bindings/FeatureMap';
   import type { TensorSummary } from '$lib/bindings/TensorSummary';
@@ -199,7 +202,7 @@
     {#if fetchMap && window.shape.length === 2}
       <label class="mt-1 flex items-center gap-1">
         <input type="checkbox" bind:checked={showMap} data-testid="tensor-map-toggle" />
-        Map: the selection as grey levels (block means, numbers only)
+        <span title="The selection as grey levels: means of blocks, a picture of numbers and not an image of the scene">Feature map</span>
       </label>
       {#if showMap && map}
         <div class="mt-1" data-testid="tensor-map">
@@ -213,7 +216,7 @@
     {#if window.transferred_bytes > 0}
       <div class="text-warning" data-testid="tensor-transfer">{window.transferred_bytes} bytes copied from {summary.device} to read this</div>
     {/if}
-    <table class="mt-1 font-mono" data-testid="tensor-values">
+    <div class="overflow-x-auto"><table class="mt-1 font-mono" data-testid="tensor-values">
       <tbody>
         {#each rows as row (row.start)}
           <tr>
@@ -224,18 +227,15 @@
           </tr>
         {/each}
       </tbody>
-    </table>
+    </table></div>
     <div class="mt-1 flex items-center gap-2 text-muted-foreground">
-      <span data-testid="tensor-range">elements {window.offset}–{window.offset + window.values.length} of {window.total}</span>
-      <button class="underline disabled:no-underline disabled:opacity-50" disabled={offset === 0} onclick={() => (offset = Math.max(offset - LIMIT, 0))}>previous</button>
-      <button
-        class="underline disabled:no-underline disabled:opacity-50"
-        disabled={window.offset + window.values.length >= window.total}
-        data-testid="tensor-next"
-        onclick={() => (offset = offset + LIMIT)}>next</button
-      >
+      <span data-testid="tensor-range">Elements {window.offset}–{window.offset + window.values.length} of {window.total}</span>
+      <span class="ml-auto flex gap-1">
+        <Button variant="ghost" size="icon-sm" title="Previous elements" aria-label="Previous elements" disabled={offset === 0} onclick={() => (offset = Math.max(offset - LIMIT, 0))}><ChevronLeft /></Button>
+        <Button variant="ghost" size="icon-sm" title="Next elements" aria-label="Next elements" disabled={window.offset + window.values.length >= window.total} data-testid="tensor-next" onclick={() => (offset = offset + LIMIT)}><ChevronRight /></Button>
+      </span>
     </div>
   {:else}
-    <div class="text-muted-foreground">reading…</div>
+    <div class="text-muted-foreground">Reading…</div>
   {/if}
 </div>
