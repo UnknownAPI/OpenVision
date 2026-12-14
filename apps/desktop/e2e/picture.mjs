@@ -99,7 +99,7 @@ await scenario(
     await page.click(tid('viewer-maximise'));
     v = await viewer.settled('the picture in the whole window', 'v.area.width > 1000');
     const large = middle(v);
-    check(near(large.x, kept.middle.x, 2) && near(large.y, kept.middle.y, 2) && v.view.scale > kept.view.scale, 'in the whole window the same part is larger');
+    check(near(large.x, kept.middle.x, 2) && near(large.y, kept.middle.y, 2) && v.view.scale > kept.view.scale, `in the whole window the same part is larger (about ${large.x.toFixed(1)}, ${large.y.toFixed(1)}; before ${kept.middle.x.toFixed(1)}, ${kept.middle.y.toFixed(1)})`);
     await page.pause(600);
     await shot('picture-2-maximised');
     await page.click(tid('viewer-maximise'));

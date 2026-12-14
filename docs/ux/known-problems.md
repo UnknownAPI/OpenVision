@@ -51,7 +51,7 @@ The order is the harm done, as judged by whoever read the code.
 | 26 | Following a finding destroys the report and the person's filter | open |
 | 27 | Text typed for one experiment or model stayed for the next | corrected in M9 |
 | 28 | *Divide*, *Import* and *Proposals* could do something else than was previewed | corrected in M9 |
-| 29 | The list of samples loses its place after every annotated sample | open |
+| 29 | The list of samples loses its place after every annotated sample | corrected: place, size and order are kept, and the sample worked on is brought into sight |
 | 30 | Messages of errors vanish with the next success, also of panning the graph | open |
 | 31 | Samples a batch got wrong cannot be listed | open |
 | 32 | A node moved with the arrows was not stored | corrected in M9 |
@@ -75,7 +75,7 @@ The order is the harm done, as judged by whoever read the code.
 | 50 | A very small picture could not be enlarged: it filled the panel at the largest scale there was (found by `foreground-ratio.mjs`) | corrected in M9.25 |
 | 51 | The range of a number never reached its field: values outside it were refused by the backend only, without a word at the field | corrected in M9.25 |
 | 52 | Overlays of another frame that could not be placed were left out in silence | corrected in M9.25: the viewer says why |
-| 53 | `inspection.mjs` failed once in four runs of CI, on its overlays; the cause is **not** known. The scenario now tells a click that did nothing from an overlay that was not drawn, and the recordings workflow repeats it ten times | open |
+| 53 | `inspection.mjs` failed now and then, on an overlay that was not switched on (2 of 10 repetitions in CI, run 49311752289). The cause was the application: what an expression reads was written a moment after the node was selected, on a line of its own, and pushed the outputs down under the pointer. The line now has its place before the answer comes. That the repetitions pass is to be seen in CI | corrected, not yet seen in CI |
 
 What works and should survive: changes are commands with one undo step each;
 fit and compatibility come from the backend and not from the interface; results

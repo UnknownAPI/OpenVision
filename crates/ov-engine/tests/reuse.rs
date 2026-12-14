@@ -39,12 +39,28 @@ impl Bench {
         self.run_with(wf, inputs, Some(Arc::clone(&self.cache)))
     }
 
+    /// As a preview does.
+    fn attempt(&self, wf: &Workflow, inputs: &BTreeMap<InterfaceId, Value>) -> ExecutionReport {
+        let cache = Some(Arc::clone(&self.cache));
+        self.run_as(wf, inputs, cache, true)
+    }
+
     /// Every run with an executor of its own, as an editor does.
     fn run_with(
         &self,
         wf: &Workflow,
         inputs: &BTreeMap<InterfaceId, Value>,
         cache: Option<Arc<Cache>>,
+    ) -> ExecutionReport {
+        self.run_as(wf, inputs, cache, false)
+    }
+
+    fn run_as(
+        &self,
+        wf: &Workflow,
+        inputs: &BTreeMap<InterfaceId, Value>,
+        cache: Option<Arc<Cache>>,
+        tentative: bool,
     ) -> ExecutionReport {
         let result = compile(wf, &self.registry);
         let Some(plan) = result.plan else {
@@ -54,6 +70,7 @@ impl Bench {
             base_dir: PathBuf::from("note"),
             threads: self.threads,
             cache,
+            tentative,
             ..RunOptions::default()
         };
         Executor::new(Arc::new(plan)).unwrap().run(inputs, &options)
@@ -128,6 +145,27 @@ fn only_what_a_change_reaches_runs_again() {
     assert_eq!(bench.ran(), Vec::<String>::new());
     let statistics = bench.cache.statistics();
     assert!(statistics.reused >= 7 && statistics.saved_ns > 1_000_000);
+}
+
+/// What was only tried gives its results, and is no reason why a run computes.
+#[test]
+fn a_run_is_explained_by_the_run_before_and_not_by_what_was_tried() {
+    let bench = Bench::new();
+    let wf = diamond();
+    bench.run(&wf, &BTreeMap::from([int("first", 1), int("second", 2)]));
+    bench.attempt(&wf, &BTreeMap::from([int("first", 7), int("second", 8)]));
+    bench.ran();
+
+    let run = bench.run(&wf, &BTreeMap::from([int("first", 1), int("second", 5)]));
+    assert_eq!(
+        of(&run, "c"),
+        &CacheOutcome::InputChanged {
+            ports: vec![port("b")]
+        }
+    );
+    bench.ran();
+    bench.run(&wf, &BTreeMap::from([int("first", 7), int("second", 8)]));
+    assert_eq!(bench.ran(), Vec::<String>::new());
 }
 
 fn out(report: &ExecutionReport, name: &'static str) -> i64 {

@@ -308,6 +308,8 @@ async function main() {
   const resultCell = `(${q(`${tid('result-foreground_pixels')} td:nth-child(2)`)}?.innerText.trim() ?? '')`;
   await page.click(`${tid('node-threshold')} .truncate`);
   await page.waitFor(`${q(mode)} !== null`, 'the inspector to show the mode input');
+  await page.click(tid('about-mode'));
+  await page.waitFor(`${q(`${mode} ${tid('port-type')}`)}?.getClientRects().length > 0`, 'what is known of the input');
   check((await page.evaluate(text(mode))).includes('Threshold Mode'), 'the enum port is named from its type definition');
   check((await page.evaluate(text(`${tid('node-threshold')} ${tid('input-mode')}`))).includes('Binary'), 'the node shows the default variant by its label');
   await choose(`${mode} select`, 'const');

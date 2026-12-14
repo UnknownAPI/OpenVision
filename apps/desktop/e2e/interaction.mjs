@@ -352,11 +352,14 @@ await scenario(
     await measure('computing, 41 nodes: zoom', () => turns(free, 20));
     const during = await computing();
     if (during) {
-      const at = await place('t11');
+      const [busy] = await nodesInside();
+      const at = await place(busy);
       await measure('computing, 41 nodes: drag a node', () => stroke(at.screen, { x: 60, y: 30 }, 40));
-      const after = await place('t11');
+      await page.pause(200);
+      const after = await place(busy);
       const { zoom } = await view();
-      check(near(after.x - at.x, 60 / zoom, 3), 'a node can be moved while the workflow computes');
+      // As above: three pixels of the window, whatever the zoom.
+      check(near(after.x - at.x, 60 / zoom, 3 / zoom), `a node can be moved while the workflow computes (${((after.x - at.x) * zoom).toFixed(1)} of 60 pixels)`);
     }
     check(during, 'the workflow was still computing: that is what was measured');
     if (await computing()) await page.click(tid('run-cancel'));

@@ -1543,6 +1543,8 @@
       ready:
         preview !== null &&
         loaded?.handle === handle &&
+        // The view is the one of the place it has now, not of the one before.
+        (box === null || box.width === 0 || (Math.abs(box.width - size.width) < 1 && Math.abs(box.height - size.height) < 1)) &&
         !moving &&
         pendingMove === null &&
         dragged === null &&

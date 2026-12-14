@@ -99,9 +99,13 @@ describe('expressions in the inspector', () => {
 
     const row = screen.getByTestId('inspector-input-a');
     expect((within(row).getByLabelText('Source of A') as HTMLSelectElement).value).toBe('expression');
-    const { area, type, problems, apply } = editorIn(row);
+    const { editor, area, type, problems, apply } = editorIn(row);
     expect(area.value).toBe('abs(@measured - nominal)');
+    // What comes with the answer has its line before: nothing below moves then.
+    const lines = editor.childElementCount;
+    expect(within(editor).getByTestId('expression-about').textContent?.trim()).toBe('');
     await waitFor(() => expect(type()).toBe('Float'));
+    expect(editor.childElementCount).toBe(lines);
     expect(within(row).getByTestId('expression-reads').textContent).toContain('nominal, @measured');
     expect(problems()).toHaveLength(0);
     expect(apply().disabled).toBe(true);

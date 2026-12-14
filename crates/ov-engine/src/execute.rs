@@ -55,6 +55,10 @@ pub struct RunOptions {
     /// Results of earlier runs to use again, and where those of this one are
     /// kept (ADR 0075). `None`: everything is computed.
     pub cache: Option<Arc<Cache>>,
+    /// Something is only tried: what the cache holds is used and added to, but
+    /// the next run is not explained by it. Without this a run after a preview
+    /// on a smaller picture says that the picture changed.
+    pub tentative: bool,
     /// The nodes whose results are wanted; only they and what they depend on
     /// run. `None`: the whole workflow. A restricted run is not an inspection:
     /// its report says so ([`ExecutionReport::partial`]).
@@ -1076,10 +1080,12 @@ impl Executor {
             None => None,
         };
         let partial = wanted.is_some();
+        // No node is called so: the places of a try are its own.
+        let place = if options.tentative { "~/" } else { "" };
         let host = Host::new(
             Arc::new(Shared::new(options, &self.plan, started)),
             0,
-            String::new(),
+            place.to_owned(),
         );
         let mut report = self.run_steps(
             Prepared {

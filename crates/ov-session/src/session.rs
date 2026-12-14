@@ -2211,6 +2211,7 @@ impl Session {
                 diagnostics: request.diagnostics,
                 threads: request.threads,
                 cache: request.reuse.then(|| Arc::clone(&self.cache)),
+                tentative: false,
                 target: request.target.clone(),
                 effects: request.effects,
                 probe: None,

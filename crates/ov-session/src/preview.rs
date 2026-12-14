@@ -309,7 +309,8 @@ impl Session {
             effects: EffectPolicy::Refuse,
             ..RunRequest::default()
         };
-        let (executor, inputs, options) = self.prepare_run_of(changed, &run)?;
+        let (executor, inputs, mut options) = self.prepare_run_of(changed, &run)?;
+        options.tentative = true;
         Ok(Work::Run {
             executor: Box::new(executor),
             inputs,

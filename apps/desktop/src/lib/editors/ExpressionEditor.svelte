@@ -143,6 +143,19 @@
   }
 </script>
 
+{#snippet said(problem: ExpressionProblem)}
+  <button
+    type="button"
+    class="text-left text-[11px] text-destructive hover:underline"
+    title="{problem.message}{problem.start === null ? '' : '. Click: select the affected text'}"
+    data-testid="expression-problem"
+    onclick={() => show(problem)}
+  >
+    {#if problem.line !== null}<span class="font-mono">{problem.line}:{problem.column}</span>{/if}
+    {problem.message} <span class="font-mono opacity-70">[{problem.code}]</span>
+  </button>
+{/snippet}
+
 <div class="flex flex-col gap-1" data-testid="expression-editor">
   <div class="relative">
   <!-- The same text in colour, under the one that is typed into. -->
@@ -220,25 +233,18 @@
     </span>
   </div>
 
-  {#if check}
-    {#each check.problems as problem, index (index)}
-      <button
-        type="button"
-        class="text-left text-[11px] text-destructive hover:underline"
-        title={problem.start === null ? '' : 'Select the affected text'}
-        data-testid="expression-problem"
-        onclick={() => show(problem)}
-      >
-        {#if problem.line !== null}<span class="font-mono">{problem.line}:{problem.column}</span>{/if}
-        {problem.message} <span class="font-mono opacity-70">[{problem.code}]</span>
-      </button>
-    {/each}
-    {#if reads.length > 0}
-      <div class="text-[11px] text-muted-foreground" data-testid="expression-reads" title="What the expression reads. Nodes it reads run first.">
+  <!-- This line is there before the answer is: what stands below does not move
+       when it comes, also not under a hand that is about to press it. -->
+  <div class="h-4 overflow-x-auto overflow-y-hidden text-[11px] leading-4 whitespace-nowrap [scrollbar-width:none]" data-testid="expression-about">
+    {#if check && check.problems[0]}
+      {@render said(check.problems[0])}
+    {:else if reads.length > 0}
+      <div class="text-muted-foreground" data-testid="expression-reads" title="What the expression reads: {reads.join(', ')}. Nodes it reads run first.">
         reads {#each reads as name, i (name)}{@const node = nodeOf(name)}{i > 0 ? ', ' : ''}{#if node}<button type="button" class="font-mono hover:text-foreground hover:underline" title="Show {node}" onclick={() => model.focusNode(node)}>{name}</button>{:else}<span class="font-mono">{name}</span>{/if}{/each}
       </div>
     {/if}
-  {/if}
+  </div>
+  {#each check?.problems.slice(1) ?? [] as problem, index (index)}{@render said(problem)}{/each}
 </div>
 
 <style>
