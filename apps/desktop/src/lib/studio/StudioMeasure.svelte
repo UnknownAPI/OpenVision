@@ -27,10 +27,10 @@
         <Button variant={studio.tool === id ? 'secondary' : 'outline'} size="xs" aria-pressed={studio.tool === id} title={t.hint} onclick={() => studio.setTool(id as MeasureTool)} data-testid="studio-measure-{id}">{t.name}</Button>
       {/each}
     </div>
-    <Section title="Tolerance and uncertainty" folds testid="studio-limits" summary={[studio.lower || studio.upper ? `${studio.lower || '−∞'} to ${studio.upper || '∞'}` : 'No limits', studio.sigma ? `σ ${studio.sigma} px` : 'σ unknown'].join(' · ')}>
-      <label class="ov-row" title="Standard deviation of each selected position, in pixels. Leave empty if unknown."><span>Pointing uncertainty (1σ), px</span><input class="ov-field" inputmode="decimal" bind:value={studio.sigma} data-testid="studio-sigma" /></label>
-      <label class="ov-row" title="In {fit.unit}, or in degrees for an angle"><span>Lower limit, {fit.unit} or °</span><input class="ov-field" inputmode="decimal" bind:value={studio.lower} data-testid="studio-lower" /></label>
-      <label class="ov-row" title="In {fit.unit}, or in degrees for an angle"><span>Upper limit, {fit.unit} or °</span><input class="ov-field" inputmode="decimal" bind:value={studio.upper} data-testid="studio-upper" /></label>
+    <Section title="Limits" folds testid="studio-limits" summary={[studio.lower || studio.upper ? `${studio.lower || '−∞'} to ${studio.upper || '∞'}` : 'No limits', studio.sigma ? `σ ${studio.sigma} px` : 'σ unknown'].join(' · ')}>
+      <label class="ov-row" title="Standard deviation of each selected position, in pixels. Leave empty if unknown."><span>Pointing (1σ)</span><input placeholder="px, unknown if empty" aria-label="Pointing uncertainty, one standard deviation, in pixels" class="ov-field" inputmode="decimal" bind:value={studio.sigma} data-testid="studio-sigma" /></label>
+      <label class="ov-row" title="In {fit.unit}, or in degrees for an angle"><span>Lower limit</span><input placeholder="{fit.unit}, or ° for an angle" class="ov-field" inputmode="decimal" bind:value={studio.lower} data-testid="studio-lower" /></label>
+      <label class="ov-row" title="In {fit.unit}, or in degrees for an angle"><span>Upper limit</span><input placeholder="{fit.unit}, or ° for an angle" class="ov-field" inputmode="decimal" bind:value={studio.upper} data-testid="studio-upper" /></label>
       <label class="flex items-center gap-1.5" title="Results that use such points are marked as extrapolated"><input type="checkbox" bind:checked={studio.extrapolate} /> Allow points outside the calibrated region</label>
     </Section>
     {#if studio.points.length > 0}

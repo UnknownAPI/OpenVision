@@ -605,7 +605,7 @@ details[open] > summary:not(.ov-plain)::before {
 /* One setting: what it is called, what it is. */
 .ov-row {
   display: grid;
-  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr);
+  grid-template-columns: minmax(min(6.5rem, 38%), min(9rem, 38%)) minmax(0, 1fr);
   align-items: center;
   gap: 0.25rem 0.75rem;
   min-height: 1.75rem;

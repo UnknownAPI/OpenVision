@@ -24,10 +24,11 @@
       <div class="ov-section flex items-center">
         <span class="flex-1">{group.title}</span>
         <button
-          class="normal-case hover:text-foreground disabled:opacity-40"
+          class="shrink-0 hover:text-foreground disabled:opacity-40"
+          aria-label="Add {group.validation ? 'validation' : 'calibration'} images"
           disabled={!ready}
           onclick={() => studio.addViews(group.validation)}
-          data-testid={group.validation ? 'studio-add-validation' : 'studio-add-views'}>Add images…</button
+          data-testid={group.validation ? 'studio-add-validation' : 'studio-add-views'}>Add…</button
         >
       </div>
       <ul class="flex flex-col gap-0.5">
