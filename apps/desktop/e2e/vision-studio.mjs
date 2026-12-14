@@ -111,16 +111,17 @@ async function main() {
     }
     throw new Error(`the ${id} tab does not stay selected`);
   };
-  const lastRun = () => page.evaluate(`(${text(tid('status-bar'))}.match(/Last run: [^\\n]*/) ?? [''])[0]`);
+  // Counted: two samples may take the same time, and then the text is the same.
+  const runs = () => page.evaluate(`${q(tid('status-bar'))}.dataset.runs`);
   /** Shows a sample and waits until its run is over and the panel has settled. */
   const showSample = async (name, how = null) => {
     await tab('dataset');
-    const before = await lastRun();
+    const before = await runs();
     if (how) await how();
     else await page.click(`[aria-label="Show sample ${name}"]`);
     await page.waitFor(`${q(tid(`sample-${SAMPLE[name]}`))}?.classList.contains('bg-accent')`, `sample ${name} to be selected`, 30_000);
     await page.waitFor(
-      `!${text(tid('status-bar'))}.includes('Running') && (${text(tid('status-bar'))}.match(/Last run: [^\\n]*/) ?? [''])[0] !== ${JSON.stringify(before)}`,
+      `!${text(tid('status-bar'))}.includes('Running') && ${q(tid('status-bar'))}.dataset.runs !== ${JSON.stringify(before)}`,
       `the run of ${name}`,
       60_000,
     );

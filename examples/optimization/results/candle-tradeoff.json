@@ -1,0 +1,1776 @@
+{
+  "data": {
+    "pictures": "VisA candle (CC BY 4.0)",
+    "development": {
+      "good": 75,
+      "defective": 25
+    },
+    "locked": {
+      "good": 100,
+      "defective": 25
+    }
+  },
+  "optimization": "o0031",
+  "trials": 200,
+  "usable": 135,
+  "baseline": [
+    {
+      "interval": {
+        "confidence": 0.95,
+        "lower": 0.0071,
+        "method": "wilson",
+        "units": 25,
+        "upper": 0.1954
+      },
+      "loss": 0.04,
+      "metric": "acceptance.false_acceptance",
+      "value": 0.04
+    },
+    {
+      "interval": {
+        "confidence": 0.95,
+        "lower": 0.4345,
+        "method": "wilson",
+        "units": 75,
+        "upper": 0.6543
+      },
+      "loss": 0.5467,
+      "metric": "acceptance.false_rejection",
+      "value": 0.5467
+    },
+    {
+      "interval": {
+        "confidence": 0.95,
+        "lower": 0.15,
+        "method": "wilson",
+        "units": 100,
+        "upper": 0.3107
+      },
+      "loss": 0.22,
+      "metric": "acceptance.undecided",
+      "value": 0.22
+    },
+    {
+      "interval": {
+        "confidence": 0.95,
+        "lower": 12.8748,
+        "method": "cluster_bootstrap",
+        "units": 100,
+        "upper": 13.1674
+      },
+      "loss": 13.0989,
+      "metric": "time.median",
+      "unit": "ms",
+      "value": 13.0989
+    },
+    {
+      "interval": {
+        "confidence": 0.95,
+        "lower": 5.066,
+        "method": "cluster_bootstrap",
+        "units": 100,
+        "upper": 5.0765
+      },
+      "loss": 5.0765,
+      "metric": "memory.max",
+      "unit": "MiB",
+      "value": 5.0765
+    }
+  ],
+  "findings": [
+    {
+      "code": "chosen-by-the-same-samples",
+      "level": "info",
+      "message": "200 trials were judged by the same 100 independent samples. The best of many is partly the luckiest: its numbers here are better than what to expect, and it need not be the best one in production."
+    },
+    {
+      "code": "not-told-apart",
+      "level": "info",
+      "message": "By `acceptance.false_acceptance` trial 6 is the best, but the intervals of 40 other usable trials contain its value: these samples do not tell them apart."
+    },
+    {
+      "code": "not-told-apart",
+      "level": "info",
+      "message": "By `acceptance.false_rejection` trial 3 is the best, but the intervals of 32 other usable trials contain its value: these samples do not tell them apart."
+    },
+    {
+      "code": "not-told-apart",
+      "level": "info",
+      "message": "By `acceptance.undecided` trial 17 is the best, but the intervals of 5 other usable trials contain its value: these samples do not tell them apart."
+    },
+    {
+      "code": "not-shown-to-be-better",
+      "level": "warning",
+      "message": "By `acceptance.false_acceptance` trial 6 is not shown to be better than the settings there are: these samples do not tell the two apart."
+    }
+  ],
+  "associations": [
+    {
+      "correlation": -0.2237,
+      "metric": "acceptance.false_acceptance",
+      "parameter": "background",
+      "trials": 200
+    },
+    {
+      "correlation": -0.0785,
+      "metric": "acceptance.false_rejection",
+      "parameter": "background",
+      "trials": 200
+    },
+    {
+      "correlation": 0.258,
+      "metric": "acceptance.undecided",
+      "parameter": "background",
+      "trials": 200
+    },
+    {
+      "correlation": -0.1651,
+      "metric": "time.median",
+      "parameter": "background",
+      "trials": 200
+    },
+    {
+      "correlation": -0.1371,
+      "metric": "memory.max",
+      "parameter": "background",
+      "trials": 200
+    },
+    {
+      "correlation": 0.2199,
+      "metric": "acceptance.false_acceptance",
+      "parameter": "tolerance",
+      "trials": 200
+    },
+    {
+      "correlation": -0.2686,
+      "metric": "acceptance.false_rejection",
+      "parameter": "tolerance",
+      "trials": 200
+    },
+    {
+      "correlation": 0.0512,
+      "metric": "acceptance.undecided",
+      "parameter": "tolerance",
+      "trials": 200
+    },
+    {
+      "correlation": 0.0484,
+      "metric": "time.median",
+      "parameter": "tolerance",
+      "trials": 200
+    },
+    {
+      "correlation": 0.0092,
+      "metric": "memory.max",
+      "parameter": "tolerance",
+      "trials": 200
+    },
+    {
+      "correlation": 0.5323,
+      "metric": "acceptance.false_acceptance",
+      "parameter": "smallest",
+      "trials": 200
+    },
+    {
+      "correlation": 0.0086,
+      "metric": "acceptance.false_rejection",
+      "parameter": "smallest",
+      "trials": 200
+    },
+    {
+      "correlation": -0.4362,
+      "metric": "acceptance.undecided",
+      "parameter": "smallest",
+      "trials": 200
+    },
+    {
+      "correlation": 0.2144,
+      "metric": "time.median",
+      "parameter": "smallest",
+      "trials": 200
+    },
+    {
+      "correlation": 0.1893,
+      "metric": "memory.max",
+      "parameter": "smallest",
+      "trials": 200
+    },
+    {
+      "correlation": 0.1511,
+      "metric": "acceptance.false_acceptance",
+      "parameter": "margin",
+      "trials": 200
+    },
+    {
+      "correlation": -0.0434,
+      "metric": "acceptance.false_rejection",
+      "parameter": "margin",
+      "trials": 200
+    },
+    {
+      "correlation": -0.0904,
+      "metric": "acceptance.undecided",
+      "parameter": "margin",
+      "trials": 200
+    },
+    {
+      "correlation": -0.1366,
+      "metric": "time.median",
+      "parameter": "margin",
+      "trials": 200
+    },
+    {
+      "correlation": -0.1093,
+      "metric": "memory.max",
+      "parameter": "margin",
+      "trials": 200
+    },
+    {
+      "correlation": -0.0562,
+      "metric": "acceptance.false_acceptance",
+      "parameter": "review",
+      "trials": 200
+    },
+    {
+      "correlation": 0.143,
+      "metric": "acceptance.false_rejection",
+      "parameter": "review",
+      "trials": 200
+    },
+    {
+      "correlation": -0.0433,
+      "metric": "acceptance.undecided",
+      "parameter": "review",
+      "trials": 200
+    },
+    {
+      "correlation": 0.2514,
+      "metric": "time.median",
+      "parameter": "review",
+      "trials": 200
+    },
+    {
+      "correlation": 0.2417,
+      "metric": "memory.max",
+      "parameter": "review",
+      "trials": 200
+    },
+    {
+      "correlation": -0.2266,
+      "metric": "acceptance.false_acceptance",
+      "parameter": "reject",
+      "trials": 200
+    },
+    {
+      "correlation": -0.3603,
+      "metric": "acceptance.false_rejection",
+      "parameter": "reject",
+      "trials": 200
+    },
+    {
+      "correlation": 0.5456,
+      "metric": "acceptance.undecided",
+      "parameter": "reject",
+      "trials": 200
+    },
+    {
+      "correlation": 0.1124,
+      "metric": "time.median",
+      "parameter": "reject",
+      "trials": 200
+    },
+    {
+      "correlation": 0.1161,
+      "metric": "memory.max",
+      "parameter": "reject",
+      "trials": 200
+    },
+    {
+      "correlation": -0.4148,
+      "metric": "acceptance.false_acceptance",
+      "parameter": "width",
+      "trials": 200
+    },
+    {
+      "correlation": 0.6356,
+      "metric": "acceptance.false_rejection",
+      "parameter": "width",
+      "trials": 200
+    },
+    {
+      "correlation": -0.0473,
+      "metric": "acceptance.undecided",
+      "parameter": "width",
+      "trials": 200
+    },
+    {
+      "correlation": 0.9795,
+      "metric": "time.median",
+      "parameter": "width",
+      "trials": 200
+    },
+    {
+      "correlation": 0.9958,
+      "metric": "memory.max",
+      "parameter": "width",
+      "trials": 200
+    }
+  ],
+  "priorities": {
+    "the fewest errors, and nothing else asked": {
+      "trial": 6,
+      "settings": {
+        "background": 57,
+        "margin": 18,
+        "reject": 202,
+        "review": 15,
+        "smallest": 3,
+        "tolerance": 29,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.95,
+      "time.median": 14.794,
+      "memory.max": 1.8601
+    },
+    "no defective part may pass, at most one part in five is looked at by a person; then as few good ones rejected as possible": null,
+    "at most one good part in ten rejected, at most half looked at by a person; then as few defective ones passed as possible": {
+      "trial": 27,
+      "settings": {
+        "background": 55,
+        "margin": 3,
+        "reject": 157,
+        "review": 27,
+        "smallest": 24,
+        "tolerance": 21,
+        "width": 525
+      },
+      "acceptance.false_acceptance": 0.12,
+      "acceptance.false_rejection": 0.0133,
+      "acceptance.undecided": 0.5,
+      "time.median": 6.4327,
+      "memory.max": 2.5051
+    },
+    "nobody looks again (at most one part in twenty), both errors count the same": {
+      "trial": 61,
+      "settings": {
+        "background": 11,
+        "margin": 15,
+        "reject": 68,
+        "review": 45,
+        "smallest": 100,
+        "tolerance": 6,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.12,
+      "acceptance.false_rejection": 0.5333,
+      "acceptance.undecided": 0,
+      "time.median": 12.7013,
+      "memory.max": 5.0683
+    },
+    "the fastest with both errors at most 0.4 and at most three parts in ten looked at again": {
+      "trial": 94,
+      "settings": {
+        "background": 47,
+        "margin": 13,
+        "reject": 87,
+        "review": 14,
+        "smallest": 24,
+        "tolerance": 22,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0.4,
+      "acceptance.false_rejection": 0.0133,
+      "acceptance.undecided": 0.3,
+      "time.median": 4.4291,
+      "memory.max": 1.8401
+    }
+  },
+  "front": [
+    {
+      "trial": 1,
+      "settings": {
+        "background": 31,
+        "margin": 6,
+        "reject": 100,
+        "review": 60,
+        "smallest": 12,
+        "tolerance": 30,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.5467,
+      "acceptance.undecided": 0.22,
+      "time.median": 13.0989,
+      "memory.max": 5.0765
+    },
+    {
+      "trial": 6,
+      "settings": {
+        "background": 57,
+        "margin": 18,
+        "reject": 202,
+        "review": 15,
+        "smallest": 3,
+        "tolerance": 29,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.95,
+      "time.median": 14.794,
+      "memory.max": 1.8601
+    },
+    {
+      "trial": 10,
+      "settings": {
+        "background": 19,
+        "margin": 20,
+        "reject": 220,
+        "review": 93,
+        "smallest": 83,
+        "tolerance": 14,
+        "width": 1275
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.5333,
+      "acceptance.undecided": 0.29,
+      "time.median": 35.4622,
+      "memory.max": 14.5796
+    },
+    {
+      "trial": 14,
+      "settings": {
+        "background": 75,
+        "margin": 2,
+        "reject": 431,
+        "review": 29,
+        "smallest": 23,
+        "tolerance": 16,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.61,
+      "time.median": 5.596,
+      "memory.max": 1.8474
+    },
+    {
+      "trial": 20,
+      "settings": {
+        "background": 71,
+        "margin": 19,
+        "reject": 68,
+        "review": 7,
+        "smallest": 51,
+        "tolerance": 15,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.12,
+      "acceptance.false_rejection": 0.56,
+      "acceptance.undecided": 0.19,
+      "time.median": 13.1953,
+      "memory.max": 5.0629
+    },
+    {
+      "trial": 21,
+      "settings": {
+        "background": 49,
+        "margin": 13,
+        "reject": 32,
+        "review": 12,
+        "smallest": 69,
+        "tolerance": 23,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.52,
+      "acceptance.false_rejection": 0.2,
+      "acceptance.undecided": 0,
+      "time.median": 13.7382,
+      "memory.max": 5.0632
+    },
+    {
+      "trial": 27,
+      "settings": {
+        "background": 55,
+        "margin": 3,
+        "reject": 157,
+        "review": 27,
+        "smallest": 24,
+        "tolerance": 21,
+        "width": 525
+      },
+      "acceptance.false_acceptance": 0.12,
+      "acceptance.false_rejection": 0.0133,
+      "acceptance.undecided": 0.5,
+      "time.median": 6.4327,
+      "memory.max": 2.5051
+    },
+    {
+      "trial": 36,
+      "settings": {
+        "background": 25,
+        "margin": 19,
+        "reject": 74,
+        "review": 17,
+        "smallest": 54,
+        "tolerance": 14,
+        "width": 675
+      },
+      "acceptance.false_acceptance": 0.48,
+      "acceptance.false_rejection": 0.16,
+      "acceptance.undecided": 0.15,
+      "time.median": 11.262,
+      "memory.max": 4.112
+    },
+    {
+      "trial": 42,
+      "settings": {
+        "background": 33,
+        "margin": 19,
+        "reject": 714,
+        "review": 29,
+        "smallest": 39,
+        "tolerance": 17,
+        "width": 525
+      },
+      "acceptance.false_acceptance": 0.48,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.3,
+      "time.median": 6.6196,
+      "memory.max": 2.4948
+    },
+    {
+      "trial": 45,
+      "settings": {
+        "background": 73,
+        "margin": 2,
+        "reject": 469,
+        "review": 23,
+        "smallest": 24,
+        "tolerance": 15,
+        "width": 375
+      },
+      "acceptance.false_acceptance": 0.12,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.53,
+      "time.median": 4.3435,
+      "memory.max": 1.3017
+    },
+    {
+      "trial": 46,
+      "settings": {
+        "background": 63,
+        "margin": 14,
+        "reject": 469,
+        "review": 20,
+        "smallest": 45,
+        "tolerance": 21,
+        "width": 600
+      },
+      "acceptance.false_acceptance": 0.44,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.35,
+      "time.median": 7.2371,
+      "memory.max": 3.2535
+    },
+    {
+      "trial": 48,
+      "settings": {
+        "background": 61,
+        "margin": 10,
+        "reject": 239,
+        "review": 11,
+        "smallest": 12,
+        "tolerance": 30,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0.08,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.77,
+      "time.median": 4.7167,
+      "memory.max": 1.8467
+    },
+    {
+      "trial": 52,
+      "settings": {
+        "background": 77,
+        "margin": 20,
+        "reject": 145,
+        "review": 11,
+        "smallest": 88,
+        "tolerance": 14,
+        "width": 975
+      },
+      "acceptance.false_acceptance": 0.12,
+      "acceptance.false_rejection": 0.4933,
+      "acceptance.undecided": 0.28,
+      "time.median": 18.3289,
+      "memory.max": 8.5382
+    },
+    {
+      "trial": 54,
+      "settings": {
+        "background": 25,
+        "margin": 14,
+        "reject": 74,
+        "review": 19,
+        "smallest": 47,
+        "tolerance": 16,
+        "width": 675
+      },
+      "acceptance.false_acceptance": 0.32,
+      "acceptance.false_rejection": 0.1467,
+      "acceptance.undecided": 0.26,
+      "time.median": 9.4832,
+      "memory.max": 4.112
+    },
+    {
+      "trial": 56,
+      "settings": {
+        "background": 47,
+        "margin": 20,
+        "reject": 157,
+        "review": 15,
+        "smallest": 54,
+        "tolerance": 28,
+        "width": 975
+      },
+      "acceptance.false_acceptance": 0.08,
+      "acceptance.false_rejection": 0.24,
+      "acceptance.undecided": 0.46,
+      "time.median": 19.4062,
+      "memory.max": 8.5368
+    },
+    {
+      "trial": 58,
+      "settings": {
+        "background": 29,
+        "margin": 15,
+        "reject": 35,
+        "review": 14,
+        "smallest": 54,
+        "tolerance": 23,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.4,
+      "acceptance.false_rejection": 0.28,
+      "acceptance.undecided": 0,
+      "time.median": 12.027,
+      "memory.max": 5.0631
+    },
+    {
+      "trial": 59,
+      "settings": {
+        "background": 29,
+        "margin": 4,
+        "reject": 260,
+        "review": 36,
+        "smallest": 57,
+        "tolerance": 15,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.24,
+      "acceptance.false_rejection": 0.0133,
+      "acceptance.undecided": 0.49,
+      "time.median": 12.2743,
+      "memory.max": 5.0711
+    },
+    {
+      "trial": 60,
+      "settings": {
+        "background": 29,
+        "margin": 15,
+        "reject": 74,
+        "review": 23,
+        "smallest": 57,
+        "tolerance": 22,
+        "width": 900
+      },
+      "acceptance.false_acceptance": 0.16,
+      "acceptance.false_rejection": 0.3733,
+      "acceptance.undecided": 0.23,
+      "time.median": 16.057,
+      "memory.max": 7.2809
+    },
+    {
+      "trial": 61,
+      "settings": {
+        "background": 11,
+        "margin": 15,
+        "reject": 68,
+        "review": 45,
+        "smallest": 100,
+        "tolerance": 6,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.12,
+      "acceptance.false_rejection": 0.5333,
+      "acceptance.undecided": 0,
+      "time.median": 12.7013,
+      "memory.max": 5.0683
+    },
+    {
+      "trial": 63,
+      "settings": {
+        "background": 81,
+        "margin": 9,
+        "reject": 335,
+        "review": 22,
+        "smallest": 39,
+        "tolerance": 16,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0.56,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.19,
+      "time.median": 4.7117,
+      "memory.max": 1.8445
+    },
+    {
+      "trial": 65,
+      "settings": {
+        "background": 15,
+        "margin": 16,
+        "reject": 133,
+        "review": 60,
+        "smallest": 100,
+        "tolerance": 7,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0.2,
+      "acceptance.false_rejection": 0.44,
+      "acceptance.undecided": 0.09,
+      "time.median": 14.8452,
+      "memory.max": 6.1406
+    },
+    {
+      "trial": 68,
+      "settings": {
+        "background": 29,
+        "margin": 15,
+        "reject": 68,
+        "review": 15,
+        "smallest": 51,
+        "tolerance": 16,
+        "width": 675
+      },
+      "acceptance.false_acceptance": 0.32,
+      "acceptance.false_rejection": 0.1867,
+      "acceptance.undecided": 0.17,
+      "time.median": 9.8457,
+      "memory.max": 4.1115
+    },
+    {
+      "trial": 70,
+      "settings": {
+        "background": 39,
+        "margin": 12,
+        "reject": 239,
+        "review": 25,
+        "smallest": 23,
+        "tolerance": 15,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.3467,
+      "acceptance.undecided": 0.6,
+      "time.median": 14.5045,
+      "memory.max": 6.1548
+    },
+    {
+      "trial": 71,
+      "settings": {
+        "background": 43,
+        "margin": 16,
+        "reject": 283,
+        "review": 23,
+        "smallest": 94,
+        "tolerance": 18,
+        "width": 1050
+      },
+      "acceptance.false_acceptance": 0.2,
+      "acceptance.false_rejection": 0.08,
+      "acceptance.undecided": 0.47,
+      "time.median": 21.697,
+      "memory.max": 9.8883
+    },
+    {
+      "trial": 76,
+      "settings": {
+        "background": 51,
+        "margin": 13,
+        "reject": 431,
+        "review": 14,
+        "smallest": 29,
+        "tolerance": 16,
+        "width": 1125
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.4133,
+      "acceptance.undecided": 0.51,
+      "time.median": 24.5314,
+      "memory.max": 11.359
+    },
+    {
+      "trial": 82,
+      "settings": {
+        "background": 57,
+        "margin": 13,
+        "reject": 239,
+        "review": 23,
+        "smallest": 33,
+        "tolerance": 30,
+        "width": 1125
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.5067,
+      "acceptance.undecided": 0.43,
+      "time.median": 23.6346,
+      "memory.max": 11.3619
+    },
+    {
+      "trial": 83,
+      "settings": {
+        "background": 23,
+        "margin": 7,
+        "reject": 171,
+        "review": 80,
+        "smallest": 57,
+        "tolerance": 21,
+        "width": 1050
+      },
+      "acceptance.false_acceptance": 0.16,
+      "acceptance.false_rejection": 0.32,
+      "acceptance.undecided": 0.26,
+      "time.median": 21.4787,
+      "memory.max": 9.8887
+    },
+    {
+      "trial": 84,
+      "settings": {
+        "background": 53,
+        "margin": 13,
+        "reject": 308,
+        "review": 19,
+        "smallest": 29,
+        "tolerance": 24,
+        "width": 1125
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.4667,
+      "acceptance.undecided": 0.46,
+      "time.median": 23.4699,
+      "memory.max": 11.3584
+    },
+    {
+      "trial": 85,
+      "settings": {
+        "background": 33,
+        "margin": 9,
+        "reject": 1000,
+        "review": 134,
+        "smallest": 54,
+        "tolerance": 14,
+        "width": 1125
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.86,
+      "time.median": 23.7766,
+      "memory.max": 11.3576
+    },
+    {
+      "trial": 87,
+      "settings": {
+        "background": 49,
+        "margin": 13,
+        "reject": 133,
+        "review": 20,
+        "smallest": 35,
+        "tolerance": 39,
+        "width": 975
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.36,
+      "acceptance.undecided": 0.42,
+      "time.median": 18.3863,
+      "memory.max": 8.5358
+    },
+    {
+      "trial": 88,
+      "settings": {
+        "background": 75,
+        "margin": 12,
+        "reject": 171,
+        "review": 22,
+        "smallest": 8,
+        "tolerance": 25,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.78,
+      "time.median": 4.5951,
+      "memory.max": 1.8537
+    },
+    {
+      "trial": 89,
+      "settings": {
+        "background": 45,
+        "margin": 12,
+        "reject": 220,
+        "review": 125,
+        "smallest": 45,
+        "tolerance": 15,
+        "width": 900
+      },
+      "acceptance.false_acceptance": 0.12,
+      "acceptance.false_rejection": 0.3467,
+      "acceptance.undecided": 0.31,
+      "time.median": 16.3736,
+      "memory.max": 7.292
+    },
+    {
+      "trial": 94,
+      "settings": {
+        "background": 47,
+        "margin": 13,
+        "reject": 87,
+        "review": 14,
+        "smallest": 24,
+        "tolerance": 22,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0.4,
+      "acceptance.false_rejection": 0.0133,
+      "acceptance.undecided": 0.3,
+      "time.median": 4.4291,
+      "memory.max": 1.8401
+    },
+    {
+      "trial": 95,
+      "settings": {
+        "background": 57,
+        "margin": 13,
+        "reject": 220,
+        "review": 23,
+        "smallest": 94,
+        "tolerance": 30,
+        "width": 1125
+      },
+      "acceptance.false_acceptance": 0.36,
+      "acceptance.false_rejection": 0.1333,
+      "acceptance.undecided": 0.31,
+      "time.median": 23.4543,
+      "memory.max": 11.3409
+    },
+    {
+      "trial": 97,
+      "settings": {
+        "background": 21,
+        "margin": 16,
+        "reject": 74,
+        "review": 22,
+        "smallest": 57,
+        "tolerance": 19,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0.4,
+      "acceptance.false_rejection": 0.2533,
+      "acceptance.undecided": 0.15,
+      "time.median": 13.8642,
+      "memory.max": 6.1185
+    },
+    {
+      "trial": 98,
+      "settings": {
+        "background": 63,
+        "margin": 12,
+        "reject": 145,
+        "review": 14,
+        "smallest": 69,
+        "tolerance": 30,
+        "width": 1050
+      },
+      "acceptance.false_acceptance": 0.16,
+      "acceptance.false_rejection": 0.28,
+      "acceptance.undecided": 0.32,
+      "time.median": 20.9172,
+      "memory.max": 9.8889
+    },
+    {
+      "trial": 99,
+      "settings": {
+        "background": 45,
+        "margin": 13,
+        "reject": 202,
+        "review": 33,
+        "smallest": 26,
+        "tolerance": 14,
+        "width": 675
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.1067,
+      "acceptance.undecided": 0.75,
+      "time.median": 9.8101,
+      "memory.max": 4.1305
+    },
+    {
+      "trial": 101,
+      "settings": {
+        "background": 51,
+        "margin": 11,
+        "reject": 555,
+        "review": 27,
+        "smallest": 31,
+        "tolerance": 18,
+        "width": 1350
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.4933,
+      "acceptance.undecided": 0.43,
+      "time.median": 35.3818,
+      "memory.max": 16.341
+    },
+    {
+      "trial": 102,
+      "settings": {
+        "background": 67,
+        "margin": 13,
+        "reject": 95,
+        "review": 15,
+        "smallest": 35,
+        "tolerance": 15,
+        "width": 675
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.5067,
+      "acceptance.undecided": 0.32,
+      "time.median": 10.2133,
+      "memory.max": 4.1197
+    },
+    {
+      "trial": 103,
+      "settings": {
+        "background": 51,
+        "margin": 14,
+        "reject": 431,
+        "review": 19,
+        "smallest": 29,
+        "tolerance": 21,
+        "width": 1200
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.3733,
+      "acceptance.undecided": 0.55,
+      "time.median": 27.1202,
+      "memory.max": 12.9331
+    },
+    {
+      "trial": 105,
+      "settings": {
+        "background": 51,
+        "margin": 11,
+        "reject": 396,
+        "review": 16,
+        "smallest": 31,
+        "tolerance": 18,
+        "width": 1200
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.52,
+      "acceptance.undecided": 0.41,
+      "time.median": 26.4858,
+      "memory.max": 12.9191
+    },
+    {
+      "trial": 107,
+      "settings": {
+        "background": 65,
+        "margin": 18,
+        "reject": 80,
+        "review": 23,
+        "smallest": 47,
+        "tolerance": 21,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.16,
+      "acceptance.false_rejection": 0.3333,
+      "acceptance.undecided": 0.27,
+      "time.median": 11.3047,
+      "memory.max": 5.0632
+    },
+    {
+      "trial": 108,
+      "settings": {
+        "background": 55,
+        "margin": 20,
+        "reject": 239,
+        "review": 9,
+        "smallest": 14,
+        "tolerance": 14,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.95,
+      "time.median": 4.385,
+      "memory.max": 1.8608
+    },
+    {
+      "trial": 111,
+      "settings": {
+        "background": 17,
+        "margin": 17,
+        "reject": 103,
+        "review": 13,
+        "smallest": 94,
+        "tolerance": 12,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0.6,
+      "acceptance.false_rejection": 0.1333,
+      "acceptance.undecided": 0.04,
+      "time.median": 13.9137,
+      "memory.max": 6.1185
+    },
+    {
+      "trial": 113,
+      "settings": {
+        "background": 51,
+        "margin": 14,
+        "reject": 396,
+        "review": 23,
+        "smallest": 29,
+        "tolerance": 18,
+        "width": 1200
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.5333,
+      "acceptance.undecided": 0.4,
+      "time.median": 26.9573,
+      "memory.max": 12.9383
+    },
+    {
+      "trial": 114,
+      "settings": {
+        "background": 63,
+        "margin": 12,
+        "reject": 604,
+        "review": 5,
+        "smallest": 42,
+        "tolerance": 21,
+        "width": 900
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.9,
+      "time.median": 16.1495,
+      "memory.max": 7.2891
+    },
+    {
+      "trial": 115,
+      "settings": {
+        "background": 71,
+        "margin": 16,
+        "reject": 68,
+        "review": 6,
+        "smallest": 37,
+        "tolerance": 15,
+        "width": 525
+      },
+      "acceptance.false_acceptance": 0.28,
+      "acceptance.false_rejection": 0.1333,
+      "acceptance.undecided": 0.32,
+      "time.median": 5.5067,
+      "memory.max": 2.5063
+    },
+    {
+      "trial": 118,
+      "settings": {
+        "background": 63,
+        "margin": 13,
+        "reject": 145,
+        "review": 42,
+        "smallest": 27,
+        "tolerance": 15,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.5867,
+      "acceptance.undecided": 0.3,
+      "time.median": 12.3914,
+      "memory.max": 5.0771
+    },
+    {
+      "trial": 119,
+      "settings": {
+        "background": 55,
+        "margin": 13,
+        "reject": 220,
+        "review": 23,
+        "smallest": 21,
+        "tolerance": 31,
+        "width": 1125
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.5733,
+      "acceptance.undecided": 0.37,
+      "time.median": 23.731,
+      "memory.max": 11.3693
+    },
+    {
+      "trial": 123,
+      "settings": {
+        "background": 57,
+        "margin": 17,
+        "reject": 260,
+        "review": 14,
+        "smallest": 69,
+        "tolerance": 29,
+        "width": 900
+      },
+      "acceptance.false_acceptance": 0.36,
+      "acceptance.false_rejection": 0.0267,
+      "acceptance.undecided": 0.36,
+      "time.median": 16.044,
+      "memory.max": 7.2737
+    },
+    {
+      "trial": 124,
+      "settings": {
+        "background": 63,
+        "margin": 13,
+        "reject": 260,
+        "review": 42,
+        "smallest": 24,
+        "tolerance": 17,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.0667,
+      "acceptance.undecided": 0.83,
+      "time.median": 12.1782,
+      "memory.max": 5.0915
+    },
+    {
+      "trial": 127,
+      "settings": {
+        "background": 19,
+        "margin": 17,
+        "reject": 103,
+        "review": 9,
+        "smallest": 88,
+        "tolerance": 12,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0.6,
+      "acceptance.false_rejection": 0.12,
+      "acceptance.undecided": 0.09,
+      "time.median": 14.308,
+      "memory.max": 6.1229
+    },
+    {
+      "trial": 132,
+      "settings": {
+        "background": 43,
+        "margin": 13,
+        "reject": 145,
+        "review": 93,
+        "smallest": 27,
+        "tolerance": 14,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.5867,
+      "acceptance.undecided": 0.18,
+      "time.median": 12.0899,
+      "memory.max": 5.0888
+    },
+    {
+      "trial": 133,
+      "settings": {
+        "background": 47,
+        "margin": 15,
+        "reject": 157,
+        "review": 14,
+        "smallest": 39,
+        "tolerance": 14,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.3733,
+      "acceptance.undecided": 0.46,
+      "time.median": 11.7391,
+      "memory.max": 5.082
+    },
+    {
+      "trial": 137,
+      "settings": {
+        "background": 55,
+        "margin": 7,
+        "reject": 469,
+        "review": 10,
+        "smallest": 35,
+        "tolerance": 11,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0.24,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.51,
+      "time.median": 4.6363,
+      "memory.max": 1.8516
+    },
+    {
+      "trial": 143,
+      "settings": {
+        "background": 53,
+        "margin": 20,
+        "reject": 260,
+        "review": 7,
+        "smallest": 17,
+        "tolerance": 14,
+        "width": 375
+      },
+      "acceptance.false_acceptance": 0.2,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.67,
+      "time.median": 3.7191,
+      "memory.max": 1.2929
+    },
+    {
+      "trial": 146,
+      "settings": {
+        "background": 67,
+        "margin": 16,
+        "reject": 57,
+        "review": 9,
+        "smallest": 47,
+        "tolerance": 17,
+        "width": 675
+      },
+      "acceptance.false_acceptance": 0.2,
+      "acceptance.false_rejection": 0.4,
+      "acceptance.undecided": 0.16,
+      "time.median": 9.4236,
+      "memory.max": 4.1127
+    },
+    {
+      "trial": 149,
+      "settings": {
+        "background": 37,
+        "margin": 17,
+        "reject": 122,
+        "review": 108,
+        "smallest": 57,
+        "tolerance": 13,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.48,
+      "acceptance.false_rejection": 0.28,
+      "acceptance.undecided": 0.04,
+      "time.median": 11.4962,
+      "memory.max": 5.0717
+    },
+    {
+      "trial": 152,
+      "settings": {
+        "background": 11,
+        "margin": 13,
+        "reject": 335,
+        "review": 48,
+        "smallest": 26,
+        "tolerance": 17,
+        "width": 1125
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.3867,
+      "acceptance.undecided": 0.55,
+      "time.median": 23.6496,
+      "memory.max": 11.382
+    },
+    {
+      "trial": 157,
+      "settings": {
+        "background": 11,
+        "margin": 11,
+        "reject": 308,
+        "review": 45,
+        "smallest": 31,
+        "tolerance": 18,
+        "width": 1125
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.3067,
+      "acceptance.undecided": 0.59,
+      "time.median": 24.2028,
+      "memory.max": 11.3739
+    },
+    {
+      "trial": 158,
+      "settings": {
+        "background": 57,
+        "margin": 13,
+        "reject": 122,
+        "review": 17,
+        "smallest": 7,
+        "tolerance": 28,
+        "width": 300
+      },
+      "acceptance.false_acceptance": 0.52,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.3,
+      "time.median": 3.2958,
+      "memory.max": 0.8381
+    },
+    {
+      "trial": 163,
+      "settings": {
+        "background": 61,
+        "margin": 14,
+        "reject": 19,
+        "review": 5,
+        "smallest": 69,
+        "tolerance": 21,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.48,
+      "acceptance.false_rejection": 0.28,
+      "acceptance.undecided": 0,
+      "time.median": 11.548,
+      "memory.max": 5.0635
+    },
+    {
+      "trial": 164,
+      "settings": {
+        "background": 55,
+        "margin": 12,
+        "reject": 157,
+        "review": 17,
+        "smallest": 13,
+        "tolerance": 19,
+        "width": 525
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.0133,
+      "acceptance.undecided": 0.88,
+      "time.median": 5.5507,
+      "memory.max": 2.5119
+    },
+    {
+      "trial": 165,
+      "settings": {
+        "background": 57,
+        "margin": 15,
+        "reject": 260,
+        "review": 8,
+        "smallest": 7,
+        "tolerance": 29,
+        "width": 450
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0,
+      "acceptance.undecided": 0.92,
+      "time.median": 4.521,
+      "memory.max": 1.8672
+    },
+    {
+      "trial": 166,
+      "settings": {
+        "background": 59,
+        "margin": 20,
+        "reject": 157,
+        "review": 16,
+        "smallest": 16,
+        "tolerance": 28,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.44,
+      "acceptance.undecided": 0.5,
+      "time.median": 13.602,
+      "memory.max": 6.1358
+    },
+    {
+      "trial": 169,
+      "settings": {
+        "background": 49,
+        "margin": 13,
+        "reject": 186,
+        "review": 22,
+        "smallest": 16,
+        "tolerance": 25,
+        "width": 675
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.04,
+      "acceptance.undecided": 0.84,
+      "time.median": 9.5648,
+      "memory.max": 4.1361
+    },
+    {
+      "trial": 170,
+      "settings": {
+        "background": 49,
+        "margin": 11,
+        "reject": 145,
+        "review": 108,
+        "smallest": 51,
+        "tolerance": 18,
+        "width": 900
+      },
+      "acceptance.false_acceptance": 0.16,
+      "acceptance.false_rejection": 0.44,
+      "acceptance.undecided": 0.17,
+      "time.median": 16.2346,
+      "memory.max": 7.289
+    },
+    {
+      "trial": 172,
+      "settings": {
+        "background": 49,
+        "margin": 12,
+        "reject": 145,
+        "review": 22,
+        "smallest": 61,
+        "tolerance": 30,
+        "width": 975
+      },
+      "acceptance.false_acceptance": 0.2,
+      "acceptance.false_rejection": 0.2133,
+      "acceptance.undecided": 0.38,
+      "time.median": 18.3521,
+      "memory.max": 8.5364
+    },
+    {
+      "trial": 175,
+      "settings": {
+        "background": 41,
+        "margin": 12,
+        "reject": 220,
+        "review": 27,
+        "smallest": 29,
+        "tolerance": 14,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.1733,
+      "acceptance.undecided": 0.73,
+      "time.median": 11.5852,
+      "memory.max": 5.0888
+    },
+    {
+      "trial": 176,
+      "settings": {
+        "background": 57,
+        "margin": 15,
+        "reject": 112,
+        "review": 15,
+        "smallest": 61,
+        "tolerance": 28,
+        "width": 900
+      },
+      "acceptance.false_acceptance": 0.28,
+      "acceptance.false_rejection": 0.2,
+      "acceptance.undecided": 0.28,
+      "time.median": 15.6702,
+      "memory.max": 7.2781
+    },
+    {
+      "trial": 178,
+      "settings": {
+        "background": 51,
+        "margin": 13,
+        "reject": 604,
+        "review": 25,
+        "smallest": 35,
+        "tolerance": 21,
+        "width": 1350
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.2133,
+      "acceptance.undecided": 0.72,
+      "time.median": 34.3899,
+      "memory.max": 16.3457
+    },
+    {
+      "trial": 179,
+      "settings": {
+        "background": 17,
+        "margin": 16,
+        "reject": 103,
+        "review": 23,
+        "smallest": 94,
+        "tolerance": 12,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0.6,
+      "acceptance.false_rejection": 0.1333,
+      "acceptance.undecided": 0.04,
+      "time.median": 13.8817,
+      "memory.max": 6.119
+    },
+    {
+      "trial": 180,
+      "settings": {
+        "background": 43,
+        "margin": 13,
+        "reject": 145,
+        "review": 60,
+        "smallest": 20,
+        "tolerance": 21,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.4267,
+      "acceptance.undecided": 0.38,
+      "time.median": 11.4317,
+      "memory.max": 5.0954
+    },
+    {
+      "trial": 183,
+      "settings": {
+        "background": 19,
+        "margin": 20,
+        "reject": 220,
+        "review": 93,
+        "smallest": 83,
+        "tolerance": 17,
+        "width": 1350
+      },
+      "acceptance.false_acceptance": 0.08,
+      "acceptance.false_rejection": 0.5067,
+      "acceptance.undecided": 0.28,
+      "time.median": 33.7606,
+      "memory.max": 16.3287
+    },
+    {
+      "trial": 184,
+      "settings": {
+        "background": 69,
+        "margin": 19,
+        "reject": 157,
+        "review": 15,
+        "smallest": 73,
+        "tolerance": 13,
+        "width": 600
+      },
+      "acceptance.false_acceptance": 0.48,
+      "acceptance.false_rejection": 0.0133,
+      "acceptance.undecided": 0.16,
+      "time.median": 6.5906,
+      "memory.max": 3.2541
+    },
+    {
+      "trial": 185,
+      "settings": {
+        "background": 73,
+        "margin": 15,
+        "reject": 157,
+        "review": 17,
+        "smallest": 100,
+        "tolerance": 15,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0.56,
+      "acceptance.false_rejection": 0.0533,
+      "acceptance.undecided": 0.1,
+      "time.median": 11.51,
+      "memory.max": 5.0681
+    },
+    {
+      "trial": 191,
+      "settings": {
+        "background": 53,
+        "margin": 12,
+        "reject": 220,
+        "review": 12,
+        "smallest": 61,
+        "tolerance": 27,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0.36,
+      "acceptance.false_rejection": 0.0267,
+      "acceptance.undecided": 0.37,
+      "time.median": 14.062,
+      "memory.max": 6.1186
+    },
+    {
+      "trial": 193,
+      "settings": {
+        "background": 21,
+        "margin": 19,
+        "reject": 220,
+        "review": 31,
+        "smallest": 94,
+        "tolerance": 17,
+        "width": 1275
+      },
+      "acceptance.false_acceptance": 0.08,
+      "acceptance.false_rejection": 0.3333,
+      "acceptance.undecided": 0.41,
+      "time.median": 31.1338,
+      "memory.max": 14.5603
+    },
+    {
+      "trial": 198,
+      "settings": {
+        "background": 37,
+        "margin": 14,
+        "reject": 122,
+        "review": 10,
+        "smallest": 94,
+        "tolerance": 16,
+        "width": 825
+      },
+      "acceptance.false_acceptance": 0.52,
+      "acceptance.false_rejection": 0.08,
+      "acceptance.undecided": 0.12,
+      "time.median": 13.9389,
+      "memory.max": 6.1155
+    },
+    {
+      "trial": 199,
+      "settings": {
+        "background": 49,
+        "margin": 19,
+        "reject": 220,
+        "review": 31,
+        "smallest": 23,
+        "tolerance": 14,
+        "width": 750
+      },
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.28,
+      "acceptance.undecided": 0.63,
+      "time.median": 11.4634,
+      "memory.max": 5.0988
+    },
+    {
+      "trial": 200,
+      "settings": {
+        "background": 51,
+        "margin": 12,
+        "reject": 74,
+        "review": 12,
+        "smallest": 83,
+        "tolerance": 20,
+        "width": 900
+      },
+      "acceptance.false_acceptance": 0.32,
+      "acceptance.false_rejection": 0.3467,
+      "acceptance.undecided": 0,
+      "time.median": 15.7936,
+      "memory.max": 7.2772
+    }
+  ],
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

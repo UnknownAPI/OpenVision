@@ -119,6 +119,8 @@ export class AppModel {
     this.#doc = share(this.#doc, next);
   }
   run = $state.raw<RunView | null>(null);
+  /** How many runs have ended in this window: two runs may look the same. */
+  runsEnded = $state(0);
   running = $state(false);
   /** The most recent failed operation, shown until dismissed or superseded. */
   error = $state.raw<BackendError | null>(null);
@@ -933,6 +935,7 @@ export class AppModel {
     this.debug.paused = null;
     this.debug.shownImage = null;
     this.running = false;
+    this.runsEnded += 1;
     this.progress = null;
     // A workflow that cannot run has problems to show; a finished run has results.
     if (!options.automatic) this.bottomTab = ok ? 'results' : 'problems';

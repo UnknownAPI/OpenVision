@@ -135,6 +135,10 @@ describe('AppModel', () => {
     expect(model.run?.report.status).toBe('completed');
     expect(model.bottomTab).toBe('results');
     expect(model.runIsStale).toBe(false);
+    // Two runs may take the same time: they are counted.
+    expect(model.runsEnded).toBe(1);
+    await model.runWorkflow();
+    expect(model.runsEnded).toBe(2);
   });
 
   it('marks results as out of date once the workflow changes', async () => {

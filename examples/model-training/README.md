@@ -75,6 +75,9 @@ guessing):
 | less contrast | 0.50 | 0.59 | 0.84 |
 | 5 % covered | 0.85 | 0.76 | 0.84 |
 
+One gray level is enough to spoil the first network, as found later:
+[candles under other light](../optimization/README.md#candles-under-other-light).
+
 **INT8.** ONNX Runtime 1.32 static quantisation in QDQ form; ranges from 100
 training pictures (named in the results), none of another part. Convolutions and
 matrix products only. Weights are signed integers of **7 bits** (−64 to 64), one

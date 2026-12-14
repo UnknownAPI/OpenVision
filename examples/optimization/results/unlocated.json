@@ -1,0 +1,129 @@
+{
+  "data": {
+    "pictures": "VisA pcb1 (CC BY 4.0): 100 reference and 20 tuning boards of the showcase",
+    "sample": "pcb1/normal/0732",
+    "expected": "good"
+  },
+  "evidence": {
+    "events_recorded": 28,
+    "outcome": "unknown",
+    "nested_operation": "locate[locate_board]/find",
+    "inside": [
+      "locate",
+      "locate[locate_board]"
+    ],
+    "matches": 0,
+    "why": "none"
+  },
+  "tried": [
+    {
+      "what": "the workflow as it is",
+      "run": 1,
+      "status": "completed",
+      "outcome": "unknown",
+      "score": -1,
+      "found": false,
+      "milliseconds": 66.373
+    },
+    {
+      "what": "lower limits and 1024 instead of 256 edge points",
+      "run": 2,
+      "status": "completed",
+      "outcome": "bad",
+      "score": 2.0349,
+      "found": true,
+      "milliseconds": 339.2084
+    },
+    {
+      "what": "lower limits only",
+      "run": 3,
+      "status": "completed",
+      "outcome": "good",
+      "score": 1.3857,
+      "found": true,
+      "milliseconds": 245.3066
+    }
+  ],
+  "differences": 11,
+  "all_boards": {
+    "before": {
+      "found": 115,
+      "of": 120,
+      "good": {
+        "good": 100,
+        "bad": 2,
+        "unknown": 3,
+        "manual_review": 5
+      },
+      "defective": {
+        "bad": 8,
+        "unknown": 2
+      }
+    },
+    "with_1024_points_too": {
+      "found": 118,
+      "of": 120,
+      "good": {
+        "good": 99,
+        "bad": 4,
+        "manual_review": 7
+      },
+      "defective": {
+        "bad": 8,
+        "unknown": 2
+      }
+    },
+    "after": {
+      "found": 119,
+      "of": 120,
+      "good": {
+        "good": 101,
+        "bad": 3,
+        "manual_review": 6
+      },
+      "defective": {
+        "bad": 9,
+        "unknown": 1
+      }
+    },
+    "answers_that_changed": [
+      {
+        "board": "pcb1/normal/0732",
+        "expected": "good",
+        "before": "unknown",
+        "after": "good"
+      },
+      {
+        "board": "pcb1/normal/0689",
+        "expected": "good",
+        "before": "unknown",
+        "after": "manual_review"
+      },
+      {
+        "board": "pcb1/normal/0708",
+        "expected": "good",
+        "before": "unknown",
+        "after": "bad"
+      },
+      {
+        "board": "pcb1/anomaly/082",
+        "expected": "defective",
+        "before": "unknown",
+        "after": "bad"
+      }
+    ]
+  },
+  "promotion": {
+    "changes": 2,
+    "unchanged_before": true,
+    "refused_for_another_file": "stale-content",
+    "the_same_as_the_copy": true
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

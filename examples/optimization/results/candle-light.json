@@ -1,0 +1,1369 @@
+{
+  "question": "the share of both classes recognised under changed light",
+  "data": {
+    "pictures": "VisA candle (CC BY 4.0)",
+    "chosen_with": {
+      "good": 60,
+      "defective": 10
+    },
+    "judged_with": {
+      "good": 50,
+      "defective": 50,
+      "seen_before": true
+    }
+  },
+  "levels_of_the_training_pictures": {
+    "mean": 97.7,
+    "spread": 86.64,
+    "background": 33.7,
+    "part": 212.83
+  },
+  "searches": {
+    "as taken": {
+      "optimization": "o0001",
+      "trial": 10,
+      "settings": {
+        "by": "both",
+        "light": "as it is",
+        "threshold": 0.5
+      },
+      "with_validation_pictures": 0.9917,
+      "as_it_was": 0.9833,
+      "alike": 25
+    },
+    "mean of the conditions": {
+      "optimization": "o0002",
+      "trial": 13,
+      "settings": {
+        "by": "rules",
+        "light": "mean and spread",
+        "threshold": 0.05
+      },
+      "with_validation_pictures": 0.7483,
+      "as_it_was": 0.5967,
+      "alike": 24
+    },
+    "worst condition": {
+      "optimization": "o0003",
+      "trial": 2,
+      "settings": {
+        "by": "rules",
+        "light": "background and part",
+        "threshold": 0.3091
+      },
+      "with_validation_pictures": 0.7,
+      "as_it_was": 0.5,
+      "alike": 29
+    }
+  },
+  "methods": {
+    "the model as it is": {
+      "study": "e0030",
+      "worst": {
+        "condition": "darker by 0.1",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 1,
+        "acceptance.false_rejection": 0,
+        "score.auroc": 0.5,
+        "time.median": 21.5813
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.96,
+          "acceptance.false_acceptance": 0.04,
+          "acceptance.false_rejection": 0.04,
+          "score.auroc": 0.9932,
+          "time.median": 21.2133
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 21.5813
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 21.0738
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 21.7911
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9436,
+          "time.median": 20.8728
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9496,
+          "time.median": 21.2053
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.876,
+          "time.median": 20.368
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.4958,
+          "time.median": 20.4149
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 21.1632
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.936,
+          "time.median": 20.6354
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 26.0358
+        }
+      }
+    },
+    "mean and spread made the same": {
+      "study": "e0031",
+      "worst": {
+        "condition": "darker by 0.1",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 0,
+        "acceptance.false_rejection": 1,
+        "score.auroc": 0.8884,
+        "time.median": 21.4566
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.72,
+          "acceptance.false_acceptance": 0.46,
+          "acceptance.false_rejection": 0.1,
+          "score.auroc": 0.838,
+          "time.median": 21.4053
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8884,
+          "time.median": 21.4566
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9332,
+          "time.median": 21.4448
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9364,
+          "time.median": 22.0872
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.6,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.8,
+          "score.auroc": 0.8444,
+          "time.median": 20.8069
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8192,
+          "time.median": 20.6346
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.82,
+          "time.median": 20.8766
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.74,
+          "acceptance.false_acceptance": 0.42,
+          "acceptance.false_rejection": 0.1,
+          "score.auroc": 0.8252,
+          "time.median": 21.0544
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8704,
+          "time.median": 20.4686
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8936,
+          "time.median": 20.9772
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9464,
+          "time.median": 22.16
+        }
+      }
+    },
+    "background and part made the same": {
+      "study": "e0032",
+      "worst": {
+        "condition": "darker by 0.1",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 0,
+        "acceptance.false_rejection": 1,
+        "score.auroc": 0.8832,
+        "time.median": 21.3179
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.71,
+          "acceptance.false_acceptance": 0.46,
+          "acceptance.false_rejection": 0.12,
+          "score.auroc": 0.8348,
+          "time.median": 21.0241
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8832,
+          "time.median": 21.3179
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9268,
+          "time.median": 21.4235
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.94,
+          "time.median": 21.6037
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.58,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.84,
+          "score.auroc": 0.8304,
+          "time.median": 20.463
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8012,
+          "time.median": 20.8705
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.804,
+          "time.median": 20.9904
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.73,
+          "acceptance.false_acceptance": 0.42,
+          "acceptance.false_rejection": 0.12,
+          "score.auroc": 0.82,
+          "time.median": 21.4686
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8692,
+          "time.median": 20.8143
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8812,
+          "time.median": 20.8749
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9404,
+          "time.median": 21.7474
+        }
+      }
+    },
+    "classical rules": {
+      "study": "e0033",
+      "worst": {
+        "condition": "gamma 2",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 0,
+        "acceptance.false_rejection": 1,
+        "score.auroc": 0.5,
+        "time.median": 25.4964
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.12,
+          "acceptance.false_rejection": 0.52,
+          "score.auroc": 0.9932,
+          "time.median": 21.4293
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.12,
+          "acceptance.false_rejection": 0.52,
+          "score.auroc": 0.5,
+          "time.median": 21.8748
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.66,
+          "acceptance.false_acceptance": 0.16,
+          "acceptance.false_rejection": 0.52,
+          "score.auroc": 0.5,
+          "time.median": 21.0964
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.66,
+          "acceptance.false_acceptance": 0.18,
+          "acceptance.false_rejection": 0.5,
+          "score.auroc": 0.5,
+          "time.median": 21.4874
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.65,
+          "acceptance.false_acceptance": 0.7,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.9436,
+          "time.median": 20.7271
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.59,
+          "acceptance.false_acceptance": 0.82,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.9496,
+          "time.median": 20.7214
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.51,
+          "acceptance.false_acceptance": 0.98,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.876,
+          "time.median": 20.5151
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.57,
+          "acceptance.false_acceptance": 0.86,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.4958,
+          "time.median": 20.8803
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.65,
+          "acceptance.false_acceptance": 0.22,
+          "acceptance.false_rejection": 0.48,
+          "score.auroc": 0.5,
+          "time.median": 21.2651
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.61,
+          "acceptance.false_acceptance": 0.78,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.936,
+          "time.median": 20.4523
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.5,
+          "time.median": 25.4964
+        }
+      }
+    },
+    "classical rules, background and part made the same": {
+      "study": "e0034",
+      "worst": {
+        "condition": "gamma 2",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 0,
+        "acceptance.false_rejection": 1,
+        "score.auroc": 0.9404,
+        "time.median": 21.831
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.69,
+          "acceptance.false_acceptance": 0.14,
+          "acceptance.false_rejection": 0.48,
+          "score.auroc": 0.8348,
+          "time.median": 21.2116
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.7,
+          "acceptance.false_acceptance": 0.1,
+          "acceptance.false_rejection": 0.5,
+          "score.auroc": 0.8832,
+          "time.median": 21.1659
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.67,
+          "acceptance.false_acceptance": 0.08,
+          "acceptance.false_rejection": 0.58,
+          "score.auroc": 0.9268,
+          "time.median": 21.3862
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.58,
+          "acceptance.false_acceptance": 0.04,
+          "acceptance.false_rejection": 0.8,
+          "score.auroc": 0.94,
+          "time.median": 21.507
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.7,
+          "acceptance.false_acceptance": 0.58,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.8304,
+          "time.median": 20.9824
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.59,
+          "acceptance.false_acceptance": 0.82,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8012,
+          "time.median": 20.7012
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.52,
+          "acceptance.false_acceptance": 0.96,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.804,
+          "time.median": 20.3232
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.7,
+          "acceptance.false_acceptance": 0.14,
+          "acceptance.false_rejection": 0.46,
+          "score.auroc": 0.82,
+          "time.median": 21.3509
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.64,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8692,
+          "time.median": 20.4856
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.69,
+          "acceptance.false_acceptance": 0.62,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8812,
+          "time.median": 20.6934
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9404,
+          "time.median": 21.831
+        }
+      }
+    },
+    "either says defective, background and part made the same": {
+      "study": "e0035",
+      "worst": {
+        "condition": "darker by 0.1",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 0,
+        "acceptance.false_rejection": 1,
+        "score.auroc": 0.8832,
+        "time.median": 21.7148
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.14,
+          "acceptance.false_rejection": 0.5,
+          "score.auroc": 0.8348,
+          "time.median": 21.2486
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8832,
+          "time.median": 21.7148
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9268,
+          "time.median": 21.175
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.94,
+          "time.median": 21.7835
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.58,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.84,
+          "score.auroc": 0.8304,
+          "time.median": 20.9382
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8012,
+          "time.median": 20.7972
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.804,
+          "time.median": 21.0842
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.7,
+          "acceptance.false_acceptance": 0.12,
+          "acceptance.false_rejection": 0.48,
+          "score.auroc": 0.82,
+          "time.median": 22.288
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.8692,
+          "time.median": 21.4186
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.69,
+          "acceptance.false_acceptance": 0.62,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8812,
+          "time.median": 20.5617
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9404,
+          "time.median": 21.7236
+        }
+      }
+    },
+    "chosen for: as taken": {
+      "study": "e0036",
+      "worst": {
+        "condition": "darker by 0.1",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 1,
+        "acceptance.false_rejection": 0,
+        "score.auroc": 0.5,
+        "time.median": 22.4458
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.9,
+          "acceptance.false_acceptance": 0.16,
+          "acceptance.false_rejection": 0.04,
+          "score.auroc": 0.9932,
+          "time.median": 21.3887
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 22.4458
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 22.7291
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 22.7702
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.65,
+          "acceptance.false_acceptance": 0.7,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.9436,
+          "time.median": 21.3641
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.59,
+          "acceptance.false_acceptance": 0.82,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.9496,
+          "time.median": 21.4941
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.51,
+          "acceptance.false_acceptance": 0.98,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.876,
+          "time.median": 21.2516
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.57,
+          "acceptance.false_acceptance": 0.86,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.4958,
+          "time.median": 20.8043
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 21.7843
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.61,
+          "acceptance.false_acceptance": 0.78,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.936,
+          "time.median": 20.748
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.5,
+          "time.median": 25.9703
+        }
+      }
+    },
+    "chosen for: mean of the conditions": {
+      "study": "e0037",
+      "worst": {
+        "condition": "gamma 2",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 0,
+        "acceptance.false_rejection": 1,
+        "score.auroc": 0.9464,
+        "time.median": 21.5681
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.66,
+          "acceptance.false_acceptance": 0.14,
+          "acceptance.false_rejection": 0.54,
+          "score.auroc": 0.838,
+          "time.median": 22.0652
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.14,
+          "acceptance.false_rejection": 0.5,
+          "score.auroc": 0.8884,
+          "time.median": 22.8143
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.1,
+          "acceptance.false_rejection": 0.54,
+          "score.auroc": 0.9332,
+          "time.median": 22.4825
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.6,
+          "acceptance.false_acceptance": 0.08,
+          "acceptance.false_rejection": 0.72,
+          "score.auroc": 0.9364,
+          "time.median": 22.5686
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.69,
+          "acceptance.false_acceptance": 0.6,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.8444,
+          "time.median": 21.4379
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.59,
+          "acceptance.false_acceptance": 0.82,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8192,
+          "time.median": 20.7049
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.52,
+          "acceptance.false_acceptance": 0.96,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.82,
+          "time.median": 21.4923
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.16,
+          "acceptance.false_rejection": 0.48,
+          "score.auroc": 0.8252,
+          "time.median": 21.4297
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.64,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8704,
+          "time.median": 20.9236
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.69,
+          "acceptance.false_acceptance": 0.62,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8936,
+          "time.median": 20.6915
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9464,
+          "time.median": 21.5681
+        }
+      }
+    },
+    "chosen for: worst condition": {
+      "study": "e0038",
+      "worst": {
+        "condition": "gamma 2",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 0,
+        "acceptance.false_rejection": 1,
+        "score.auroc": 0.9404,
+        "time.median": 21.9258
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.69,
+          "acceptance.false_acceptance": 0.14,
+          "acceptance.false_rejection": 0.48,
+          "score.auroc": 0.8348,
+          "time.median": 21.3438
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.7,
+          "acceptance.false_acceptance": 0.1,
+          "acceptance.false_rejection": 0.5,
+          "score.auroc": 0.8832,
+          "time.median": 21.2526
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.67,
+          "acceptance.false_acceptance": 0.08,
+          "acceptance.false_rejection": 0.58,
+          "score.auroc": 0.9268,
+          "time.median": 21.5634
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.58,
+          "acceptance.false_acceptance": 0.04,
+          "acceptance.false_rejection": 0.8,
+          "score.auroc": 0.94,
+          "time.median": 21.6973
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.7,
+          "acceptance.false_acceptance": 0.58,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.8304,
+          "time.median": 21.1751
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.59,
+          "acceptance.false_acceptance": 0.82,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8012,
+          "time.median": 21.3071
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.52,
+          "acceptance.false_acceptance": 0.96,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.804,
+          "time.median": 20.7429
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.7,
+          "acceptance.false_acceptance": 0.14,
+          "acceptance.false_rejection": 0.46,
+          "score.auroc": 0.82,
+          "time.median": 21.4936
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.64,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8692,
+          "time.median": 20.5046
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.69,
+          "acceptance.false_acceptance": 0.62,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8812,
+          "time.median": 20.7214
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.9404,
+          "time.median": 21.9258
+        }
+      }
+    },
+    "trained with varied light": {
+      "training_seconds": 64.9604,
+      "study": "e0039",
+      "worst": {
+        "condition": "darker by 0.3",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 0,
+        "acceptance.false_rejection": 1,
+        "score.auroc": 0.5088,
+        "time.median": 22.7469
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.71,
+          "acceptance.false_acceptance": 0.12,
+          "acceptance.false_rejection": 0.46,
+          "score.auroc": 0.8272,
+          "time.median": 22.565
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.65,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.7,
+          "score.auroc": 0.8272,
+          "time.median": 23.2503
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.57,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.86,
+          "score.auroc": 0.8108,
+          "time.median": 22.9058
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.5088,
+          "time.median": 22.7469
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.54,
+          "acceptance.false_acceptance": 0.86,
+          "acceptance.false_rejection": 0.06,
+          "score.auroc": 0.8468,
+          "time.median": 21.3269
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.57,
+          "acceptance.false_acceptance": 0.76,
+          "acceptance.false_rejection": 0.1,
+          "score.auroc": 0.7868,
+          "time.median": 21.7298
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 1,
+          "score.auroc": 0.7336,
+          "time.median": 20.9747
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.57,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.86,
+          "score.auroc": 0.7568,
+          "time.median": 21.157
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0.94,
+          "acceptance.false_rejection": 0.06,
+          "score.auroc": 0.812,
+          "time.median": 22.0232
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.51,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.98,
+          "score.auroc": 0.8252,
+          "time.median": 20.724
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 0.98,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.8092,
+          "time.median": 26.4139
+        }
+      }
+    },
+    "trained with varied light, background and part made the same": {
+      "study": "e0040",
+      "worst": {
+        "condition": "darker by 0.3",
+        "labels.balanced_accuracy": 0.5,
+        "acceptance.false_acceptance": 1,
+        "acceptance.false_rejection": 0,
+        "score.auroc": 0.8228,
+        "time.median": 22.3278
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.74,
+          "acceptance.false_acceptance": 0.1,
+          "acceptance.false_rejection": 0.42,
+          "score.auroc": 0.8024,
+          "time.median": 21.1688
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.73,
+          "acceptance.false_acceptance": 0.2,
+          "acceptance.false_rejection": 0.34,
+          "score.auroc": 0.8056,
+          "time.median": 21.0082
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.56,
+          "acceptance.false_acceptance": 0.82,
+          "acceptance.false_rejection": 0.06,
+          "score.auroc": 0.8224,
+          "time.median": 21.5532
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.8228,
+          "time.median": 22.3278
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.62,
+          "acceptance.false_acceptance": 0.7,
+          "acceptance.false_rejection": 0.06,
+          "score.auroc": 0.8244,
+          "time.median": 20.9562
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.68,
+          "acceptance.false_acceptance": 0.32,
+          "acceptance.false_rejection": 0.32,
+          "score.auroc": 0.7696,
+          "time.median": 21.1003
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.55,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.9,
+          "score.auroc": 0.744,
+          "time.median": 21.2389
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.74,
+          "acceptance.false_acceptance": 0.08,
+          "acceptance.false_rejection": 0.44,
+          "score.auroc": 0.8136,
+          "time.median": 22.0905
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.54,
+          "acceptance.false_acceptance": 0.86,
+          "acceptance.false_rejection": 0.06,
+          "score.auroc": 0.7984,
+          "time.median": 21.26
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.59,
+          "acceptance.false_acceptance": 0,
+          "acceptance.false_rejection": 0.82,
+          "score.auroc": 0.8068,
+          "time.median": 20.6623
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.5,
+          "acceptance.false_acceptance": 1,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.838,
+          "time.median": 21.7095
+        }
+      }
+    },
+    "the network that began with SqueezeNet": {
+      "study": "e0043",
+      "worst": {
+        "condition": "brighter by 0.3",
+        "labels.balanced_accuracy": 0.78,
+        "acceptance.false_acceptance": 0.42,
+        "acceptance.false_rejection": 0.02,
+        "score.auroc": 0.9396,
+        "time.median": 20.1769
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.84,
+          "acceptance.false_acceptance": 0.3,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9404,
+          "time.median": 21.4134
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.83,
+          "acceptance.false_acceptance": 0.32,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9412,
+          "time.median": 21.7907
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.82,
+          "acceptance.false_acceptance": 0.34,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.942,
+          "time.median": 21.0868
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.82,
+          "acceptance.false_acceptance": 0.34,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9416,
+          "time.median": 22.1766
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.84,
+          "acceptance.false_acceptance": 0.3,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9408,
+          "time.median": 21.3789
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.8,
+          "acceptance.false_acceptance": 0.38,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9384,
+          "time.median": 20.2516
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.78,
+          "acceptance.false_acceptance": 0.42,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9396,
+          "time.median": 20.1769
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.83,
+          "acceptance.false_acceptance": 0.06,
+          "acceptance.false_rejection": 0.28,
+          "score.auroc": 0.9292,
+          "time.median": 20.5146
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.78,
+          "acceptance.false_acceptance": 0.42,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9404,
+          "time.median": 21.0414
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.83,
+          "acceptance.false_acceptance": 0.26,
+          "acceptance.false_rejection": 0.08,
+          "score.auroc": 0.9316,
+          "time.median": 20.4558
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.8,
+          "acceptance.false_acceptance": 0.38,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.944,
+          "time.median": 26.6555
+        }
+      }
+    },
+    "the same, background and part made the same": {
+      "study": "e0044",
+      "worst": {
+        "condition": "darker by 0.3",
+        "labels.balanced_accuracy": 0.77,
+        "acceptance.false_acceptance": 0.46,
+        "acceptance.false_rejection": 0,
+        "score.auroc": 0.9448,
+        "time.median": 22.3576
+      },
+      "levels": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.84,
+          "acceptance.false_acceptance": 0.3,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9396,
+          "time.median": 21.1446
+        },
+        "darker by 0.1": {
+          "labels.balanced_accuracy": 0.8,
+          "acceptance.false_acceptance": 0.38,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9408,
+          "time.median": 21.235
+        },
+        "darker by 0.2": {
+          "labels.balanced_accuracy": 0.78,
+          "acceptance.false_acceptance": 0.42,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9436,
+          "time.median": 21.5371
+        },
+        "darker by 0.3": {
+          "labels.balanced_accuracy": 0.77,
+          "acceptance.false_acceptance": 0.46,
+          "acceptance.false_rejection": 0,
+          "score.auroc": 0.9448,
+          "time.median": 22.3576
+        },
+        "brighter by 0.1": {
+          "labels.balanced_accuracy": 0.84,
+          "acceptance.false_acceptance": 0.3,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9388,
+          "time.median": 20.4929
+        },
+        "brighter by 0.2": {
+          "labels.balanced_accuracy": 0.84,
+          "acceptance.false_acceptance": 0.3,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9376,
+          "time.median": 20.483
+        },
+        "brighter by 0.3": {
+          "labels.balanced_accuracy": 0.83,
+          "acceptance.false_acceptance": 0.32,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.936,
+          "time.median": 20.3051
+        },
+        "contrast 0.5": {
+          "labels.balanced_accuracy": 0.84,
+          "acceptance.false_acceptance": 0.3,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.94,
+          "time.median": 21.8841
+        },
+        "contrast 1.4": {
+          "labels.balanced_accuracy": 0.79,
+          "acceptance.false_acceptance": 0.4,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9416,
+          "time.median": 20.7645
+        },
+        "gamma 0.6": {
+          "labels.balanced_accuracy": 0.84,
+          "acceptance.false_acceptance": 0.26,
+          "acceptance.false_rejection": 0.06,
+          "score.auroc": 0.932,
+          "time.median": 20.8293
+        },
+        "gamma 2": {
+          "labels.balanced_accuracy": 0.77,
+          "acceptance.false_acceptance": 0.44,
+          "acceptance.false_rejection": 0.02,
+          "score.auroc": 0.9456,
+          "time.median": 21.8985
+        }
+      }
+    }
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  },
+  "little_changes_and_the_model_as_it_is": {
+    "as taken": {
+      "labels.balanced_accuracy": 0.96,
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.04,
+      "score.auroc": 0.9932,
+      "time.median": 20.6787
+    },
+    "-10 gray levels": {
+      "labels.balanced_accuracy": 0.5,
+      "acceptance.false_acceptance": 1,
+      "acceptance.false_rejection": 0,
+      "score.auroc": 0.9464,
+      "time.median": 21.0861
+    },
+    "-5 gray levels": {
+      "labels.balanced_accuracy": 0.5,
+      "acceptance.false_acceptance": 1,
+      "acceptance.false_rejection": 0,
+      "score.auroc": 0.9712,
+      "time.median": 21.1923
+    },
+    "-3 gray levels": {
+      "labels.balanced_accuracy": 0.52,
+      "acceptance.false_acceptance": 0.96,
+      "acceptance.false_rejection": 0,
+      "score.auroc": 0.9876,
+      "time.median": 21.1923
+    },
+    "-1 gray levels": {
+      "labels.balanced_accuracy": 0.85,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0,
+      "score.auroc": 0.9944,
+      "time.median": 20.8904
+    },
+    "+1 gray levels": {
+      "labels.balanced_accuracy": 0.88,
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.24,
+      "score.auroc": 0.9904,
+      "time.median": 20.719
+    },
+    "+3 gray levels": {
+      "labels.balanced_accuracy": 0.61,
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.78,
+      "score.auroc": 0.9812,
+      "time.median": 20.7587
+    },
+    "+5 gray levels": {
+      "labels.balanced_accuracy": 0.53,
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.94,
+      "score.auroc": 0.9688,
+      "time.median": 20.653
+    },
+    "+10 gray levels": {
+      "labels.balanced_accuracy": 0.5,
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 1,
+      "score.auroc": 0.9476,
+      "time.median": 20.2909
+    }
+  },
+  "little_changes_and_the_one_from_squeezenet": {
+    "as taken": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9404,
+      "time.median": 21.5776
+    },
+    "-10 gray levels": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9412,
+      "time.median": 21.0355
+    },
+    "-5 gray levels": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9408,
+      "time.median": 21.0903
+    },
+    "-3 gray levels": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9408,
+      "time.median": 21.5696
+    },
+    "-1 gray levels": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9408,
+      "time.median": 21.058
+    },
+    "+1 gray levels": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9404,
+      "time.median": 21.0451
+    },
+    "+3 gray levels": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9412,
+      "time.median": 20.9155
+    },
+    "+5 gray levels": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9412,
+      "time.median": 20.9345
+    },
+    "+10 gray levels": {
+      "labels.balanced_accuracy": 0.84,
+      "acceptance.false_acceptance": 0.3,
+      "acceptance.false_rejection": 0.02,
+      "score.auroc": 0.9408,
+      "time.median": 20.9152
+    }
+  }
+}

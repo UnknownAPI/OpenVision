@@ -216,7 +216,7 @@ async function samplePhase(lines) {
     const times = await page.evaluate(`(async () => {
       const selected = () => document.querySelector('[data-testid^="sample-s"].bg-accent')?.dataset.testid;
       const status = () => document.querySelector('[data-testid="status-bar"]')?.innerText ?? '';
-      const lastRun = () => (status().match(/Last run: [^\\n]*/) ?? [''])[0];
+      const lastRun = () => document.querySelector('[data-testid="status-bar"]')?.dataset.runs;
       const times = [];
       for (let i = 0; i < 12; i++) {
         const rows = [...document.querySelectorAll('[data-testid^="sample-s"]')].map((r) => r.dataset.testid);

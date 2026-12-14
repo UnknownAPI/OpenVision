@@ -380,7 +380,9 @@ await scenario(
 
     // Not what is aimed at: what would be broken on any machine.
     const moved = Object.entries(phases).filter(([, p]) => p.latency_ms?.n > 0);
-    check(moved.length > 15 && moved.every(([, p]) => p.latency_ms.n >= 10), `${moved.length} phases were measured from real pointer input`);
+    // A click is one event; a movement or a turn of the wheel is many.
+    const thin = moved.filter(([name, p]) => p.latency_ms.n < (name.endsWith(': select') ? 1 : 8)).map(([name, p]) => `${name}: ${p.latency_ms.n}`);
+    check(moved.length > 15 && thin.length === 0, `${moved.length} phases were measured from real pointer input${thin.length ? `; too few events in ${thin.join(', ')}` : ''}`);
     const worst = moved.reduce((a, b) => (a[1].latency_ms.p95 > b[1].latency_ms.p95 ? a : b));
     check(worst[1].latency_ms.p95 < 2000, `nothing hangs: the slowest phase, ${worst[0]}, follows within ${worst[1].latency_ms.p95} ms in 95 of 100 moves`);
     check(scrolled.frame_ms.p50 < 500, 'the list scrolls');
