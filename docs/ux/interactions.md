@@ -1407,7 +1407,7 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Keyboard:** Tab, Enter, Escape
 - **Reduced motion:** At once
 - **Performance target:** none
-- **Verification:** src/lib/shell/drops.test.ts, crates/ov-session/tests/spatial.rs, crates/ov-eval/src/tests.rs
+- **Verification:** src/lib/shell/drops.test.ts, crates/ov-session/tests/spatial.rs, crates/ov-eval/src/tests.rs; e2e/picture.mjs (the application, in CI)
 - **Review:** none
 
 ## Go back to where one was led from

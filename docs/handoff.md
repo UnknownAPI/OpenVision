@@ -52,8 +52,9 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   ([dataset-studio.md](dataset-studio.md#three-ways-in-one-service)).
   *Files.* Closing asks *Save*; the Project Explorer makes workflows and datasets and lists
   what a folder needs from outside.
-  Tested in session, services and as components; looked at in pages. **Not yet read in CI**, and
-  no scenario of the application carries a shape. Next: that scenario, a film and a measurement
+  Tested in session, services and as components; looked at in pages. **Not yet read in CI**;
+  `e2e/picture.mjs` puts a shape on another sample, asked and answered, and has not run yet
+  anywhere. Next: a shape to a property of a workflow in a scenario, a film and a measurement
   of one way between two parts, the keyboard alone through the whole window, hover, pressed and
   cancelled states in one review.
   CI: run 49368191011 on `7c7e55d` failed in three Windows scenarios; three macOS jobs were

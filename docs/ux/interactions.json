@@ -1344,7 +1344,7 @@
       "keyboard": "Tab, Enter, Escape",
       "reduced_motion": "At once",
       "performance_target": null,
-      "verification": "src/lib/shell/drops.test.ts, crates/ov-session/tests/spatial.rs, crates/ov-eval/src/tests.rs",
+      "verification": "src/lib/shell/drops.test.ts, crates/ov-session/tests/spatial.rs, crates/ov-eval/src/tests.rs; e2e/picture.mjs (the application, in CI)",
       "review": null
     },
     {

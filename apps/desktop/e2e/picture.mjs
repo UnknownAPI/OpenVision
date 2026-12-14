@@ -2,7 +2,8 @@
 // pointer, moving, the whole window and back), shapes of a workflow (drawn,
 // resized, moved, corners put in and taken out, given up, undone), and the
 // annotation of a dataset (shapes, areas painted and erased, classes by their
-// number, the brush, going from sample to sample).
+// number, the brush, going from sample to sample, a shape used on another
+// picture after a person said how it belongs there).
 //
 // What was made is read from the files: the saved workflow, and the dataset as
 // `ov data … --json` tells it. One finished gesture is one change there.
@@ -317,5 +318,30 @@ await scenario(
     await until('the first one again', async () => (await name()).includes('nominal'));
     check(stored() === before2, 'going about changes nothing');
     await shot('picture-10-back');
+
+    console.log('a shape for another sample');
+    // Both pictures are 640 × 480, and nothing says that they show one place.
+    await click(`annotation-${drawn.id}`);
+    await click('annotation-use');
+    await key('n', 78, 0, { code: 'KeyN' });
+    await until('the next sample', async () => !(await name()).includes('nominal'));
+    await ready();
+    const there2 = rows.find((r) => r.name.includes('missing_screw')).id;
+    check((await name()).includes('missing_screw'), 'the next sample is another picture of the same size');
+    await click('propose-aside');
+    await there('shape-question');
+    check((await text('shape-problem')) !== '', `it is asked, not assumed: ${await text('shape-problem')}`);
+    await shot('picture-11-asked');
+    await click('assume-nothing');
+    await until('the question to be gone', () => page.evaluate(`${q('shape-question')} === null`));
+    check(stored() === before2, 'left, nothing is changed');
+    await click('propose-aside');
+    await there('shape-question');
+    await storing('a shape a person placed', () => click('assume-same_pixels'));
+    const [from] = ov('data', 'show', dataset, of('nominal')).annotations.filter((a) => a.id === drawn.id);
+    const proposed = ov('data', 'show', dataset, there2).annotations ?? [];
+    check(proposed.length === 1 && isDeepStrictEqual(proposed[0].geometry, from.geometry), 'it is there as it was drawn');
+    check(proposed[0].state === 'proposed' && JSON.stringify(proposed[0]).includes('same_pixels'), 'as a proposal that says what was assumed');
+    await shot('picture-12-proposed');
   },
 );
