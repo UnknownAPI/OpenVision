@@ -22,6 +22,22 @@
   "dirty": false,
   "functions": {},
   "inputs_revision": 0,
+  "interface": {
+    "inputs": [
+      {
+        "members": [
+          "measured"
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "members": [
+          "within"
+        ]
+      }
+    ]
+  },
   "layout": {
     "nodes": {
       "check": {
@@ -73,6 +89,7 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 1,
   "revision": 1,
   "subgraphs": {},
   "valid": false,
@@ -81,7 +98,7 @@
   },
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {
       "measured": {
         "default": 10.2,

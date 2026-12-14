@@ -21,6 +21,8 @@ import type { NodeGroup } from '$lib/bindings/NodeGroup';
 import type { NodeLayout } from '$lib/bindings/NodeLayout';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { NodeReport } from '$lib/bindings/NodeReport';
+import type { Interface } from '$lib/bindings/Interface';
+import type { InterfaceSection } from '$lib/bindings/InterfaceSection';
 import type { NodeTypes } from '$lib/bindings/NodeTypes';
 import type { BodyChoices } from '$lib/bindings/BodyChoices';
 import type { OperationBody } from '$lib/bindings/OperationBody';
@@ -45,11 +47,11 @@ import { formatType, shapeOf, type TypeMap } from '$lib/types';
 
 /**
  * Whether a run's results no longer describe the document: it was computed
- * from another revision of the workflow, or with other run inputs, run
+ * before the last change that can have changed them, or with other run inputs, run
  * variables or resources.
  */
 export function outOfDate(run: RunView, doc: DocumentState): boolean {
-  return run.revision !== doc.revision || run.inputs_revision !== doc.inputs_revision;
+  return run.revision < doc.results_revision || run.inputs_revision !== doc.inputs_revision;
 }
 
 export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input' | 'variable' | 'expression';
@@ -76,6 +78,8 @@ export interface InputRow {
   hasError: boolean;
   /** An advanced setting: the inspector folds it away with the others. */
   advanced: boolean;
+  /** The heading it stands under; empty: none of its own. */
+  group: string;
   /** For a number: the values the input accepts, as the definition declares. */
   range: NumberRange | null;
 }
@@ -217,6 +221,9 @@ export interface GraphContent {
   subgraph: SubgraphId | null;
   name: string;
   description: string;
+  /** Every input and output once, in the order and the groups they are shown in. */
+  interface: Interface;
+  /** In that order, whatever their group; so are the outputs. */
   inputs: { [id: string]: WorkflowInput | undefined };
   outputs: { [id: string]: WorkflowOutput | undefined };
   variables: { [id: string]: Variable | undefined };
@@ -235,6 +242,12 @@ export interface GraphContent {
   viewport: Viewport;
 }
 
+/** The declarations as they are arranged; every list of them follows this. */
+function inOrder<T>(declared: { [id: string]: T | undefined }, sections: InterfaceSection[] | undefined): { [id: string]: T | undefined } {
+  const ids = [...new Set([...(sections ?? []).flatMap((s) => s.members), ...Object.keys(declared)])];
+  return Object.fromEntries(ids.filter((id) => declared[id] !== undefined).map((id) => [id, declared[id]]));
+}
+
 /** The graph of `subgraph` (`null`: the workflow's own), or `null` if there is none. */
 export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphContent | null {
   if (subgraph === null) {
@@ -242,8 +255,9 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
       subgraph,
       name: doc.workflow.name,
       description: doc.workflow.description ?? '',
-      inputs: doc.workflow.inputs,
-      outputs: doc.workflow.outputs,
+      interface: doc.interface,
+      inputs: inOrder(doc.workflow.inputs, doc.interface.inputs),
+      outputs: inOrder(doc.workflow.outputs, doc.interface.outputs),
       variables: doc.workflow.variables ?? {},
       nodes: doc.workflow.nodes,
       nodeTypes: doc.node_types,
@@ -264,8 +278,9 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
     subgraph,
     name: graph.name ?? '',
     description: graph.description ?? '',
-    inputs: graph.inputs,
-    outputs: graph.outputs,
+    interface: analysis?.interface ?? {},
+    inputs: inOrder(graph.inputs, analysis?.interface.inputs),
+    outputs: inOrder(graph.outputs, analysis?.interface.outputs),
     variables: graph.variables ?? {},
     nodes: graph.nodes,
     nodeTypes: analysis?.node_types ?? {},
@@ -380,6 +395,7 @@ export function projectGraph(
         detail,
         variable: binding && 'variable' in binding ? binding.variable : null,
         hasError: portHasError(port.id),
+        group: 'group' in port ? (port.group ?? '') : '',
         advanced: 'advanced' in port ? port.advanced === true : false,
         range: 'range' in port ? (port.range ?? null) : null,
       };

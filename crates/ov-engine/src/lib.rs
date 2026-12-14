@@ -10,6 +10,7 @@ pub mod cache;
 pub mod compile;
 pub mod debug;
 pub mod execute;
+mod interface;
 mod ops;
 pub mod plan;
 pub mod profile;
@@ -42,6 +43,7 @@ pub use execute::{
     NodeReport, NodeStatus, PublishedValue, RunObserver, RunOptions, RunProgress, RunStatus,
     SkipReason, TraceLevel, TraceOptions, Validity,
 };
+pub use interface::{Interface, InterfaceSection};
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
 pub use ov_expr::Reference as ExpressionReference;

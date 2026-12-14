@@ -196,6 +196,7 @@ pub(crate) fn register(r: &mut Registrar) {
             InputDefinition::new(PortId::from_static("reach"), "Reach", core_types::INT)
                 .with_default(Literal::Int(1))
                 .with_range(Some(1.0), Some(8.0))
+                .in_group("Neighbourhood")
                 .advanced()
                 .with_description(
                     "How far away the compared neighbours are, in pixels: 1 for the \
@@ -285,7 +286,7 @@ mod tests {
         assert_eq!(field.float_at(0, 0), Some(0.0));
         // Reach 2 compares pixel 0 with pixel 2 directly.
         assert_eq!(contrast(&image, 2).unwrap().float_at(0, 0), Some(200.0));
-        // The reach is an advanced setting with a declared range.
+        // The reach is an advanced setting with a heading and a declared range.
         let registry = registry();
         let definition = &registry
             .node(&NodeTypeId::from_static("example.contrast_map"))
@@ -297,6 +298,7 @@ mod tests {
             .find(|i| i.id.as_str() == "reach")
             .unwrap();
         assert!(reach.advanced);
+        assert_eq!(reach.group, "Neighbourhood");
         assert_eq!(reach.range.unwrap().max, Some(8.0));
         let value = Value::Custom(Arc::new(ContrastMap { field }));
         let overlays = registry.overlays_of(&value).unwrap();

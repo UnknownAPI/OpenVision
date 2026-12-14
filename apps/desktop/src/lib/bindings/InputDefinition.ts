@@ -13,6 +13,11 @@ export type InputDefinition = { id: PortId, display_name: string, description: s
  */
 type: Type, default: Literal | null, 
 /**
+ * Inputs of the same group stand together under this heading in editors
+ * (`Acceptance limits`). Empty: without a heading.
+ */
+group?: string, 
+/**
  * A setting most uses leave at its default: editors fold it away with
  * the other advanced settings. It is an ordinary input in every other
  * respect.

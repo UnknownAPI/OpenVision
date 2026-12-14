@@ -12,7 +12,7 @@ changes of this table yet.
 | Classes of a dataset | every option of every class open at once | list with colour, shape and use; the chosen one opens | page, component | |
 | Metadata fields | the same | list and definition | page, component | |
 | Properties of a node | documentation and identifiers before the values; pairs as single rows | values first, pairs together, modified point with reset | page, component | |
-| Inputs, variables, outputs of a workflow | definition and value of a run mixed | value in the row, definition opens; search; files chosen by type | page, component | order of inputs cannot be changed |
+| Inputs, variables, outputs of a workflow | definition and value of a run mixed | value in the row, definition opens; search; files chosen by type; order and groups by hand or keyboard, advanced groups folded; renamed with every reference; run value made the default on request | page (`bench/arranging.mjs`), component | not looked at in the application |
 | Constants on node cards | raw JSON | read as text, exact numbers | page, component | |
 | New study, search, training | all settings at once | what is needed, then folded parts that say what is set; plan beside the button | page, component | |
 | Parameters of extensions | no default, no way back | default named, modified only, search, reset | page, component | |

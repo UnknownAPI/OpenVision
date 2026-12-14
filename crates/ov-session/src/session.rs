@@ -171,6 +171,10 @@ pub struct DocumentState {
     /// Counts semantic changes since the session started. Run results record
     /// the revision they were computed from.
     pub revision: u64,
+    /// The last revision that can have changed what a run gives. Names,
+    /// descriptions and the arrangement of inputs and outputs do not: a run
+    /// of this revision or a later one is up to date.
+    pub results_revision: u64,
     /// The workflow differs from what is on disk.
     pub dirty: bool,
     /// Counts changes of what a run takes besides the workflow (run inputs,
@@ -205,8 +209,11 @@ pub struct DocumentState {
     /// What an editor may change about those subgraphs: roles that can be
     /// added or left empty, and the type of case values (`set_body`).
     pub body_choices: BTreeMap<NodeId, BodyChoices>,
-    /// `node_types`, `variable_expressions`, `definitions` and `bodies` of
-    /// every subgraph.
+    /// Every input and output of the workflow in the order and the sections
+    /// they are shown in (`arrange_interface`).
+    pub interface: ov_engine::Interface,
+    /// `node_types`, `variable_expressions`, `definitions`, `bodies` and
+    /// `interface` of every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
     /// Every subgraph as a reusable function: where it is used and what it
     /// depends on ([`crate::function_index`]).
@@ -957,6 +964,8 @@ pub struct Session {
     /// silently overwritten.
     disk_hash: Option<String>,
     revision: u64,
+    /// See [`DocumentState::results_revision`].
+    results_revision: u64,
     /// Incremented whenever a different document becomes current.
     document: u64,
     /// One history for the person: document edits and deliberate layout
@@ -1031,6 +1040,7 @@ impl Session {
             origin: None,
             disk_hash: None,
             revision: 0,
+            results_revision: 0,
             document: 0,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -1087,6 +1097,7 @@ impl Session {
     pub(crate) fn put_workflow(&mut self, workflow: Workflow) {
         self.workflow = workflow;
         self.revision += 1;
+        self.results_revision = self.revision;
     }
 
     pub(crate) fn resources(&self) -> Resources {
@@ -1433,11 +1444,13 @@ impl Session {
             definitions: compiled.definitions,
             bodies: compiled.bodies,
             body_choices: compiled.body_choices,
+            interface: compiled.interface,
             subgraphs: compiled.subgraphs,
             functions: crate::function_index(&self.workflow),
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,
+            results_revision: self.results_revision,
             inputs_revision: self.inputs_revision,
             recompute: crate::recompute_policy(&self.workflow, &self.registry),
             dirty: self.is_dirty(),
@@ -1462,6 +1475,7 @@ impl Session {
         self.path = path;
         self.origin = None;
         self.revision += 1;
+        self.results_revision = self.revision;
         self.document += 1;
         self.undo.clear();
         self.redo.clear();
@@ -1739,12 +1753,12 @@ impl Session {
             return Ok(false);
         }
         let previous = std::mem::replace(&mut self.workflow, workflow);
+        self.changed_from(&previous);
         self.undo.push(Step::Document(Box::new(previous)));
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
         self.redo.clear();
-        self.revision += 1;
         Ok(true)
     }
 
@@ -1853,9 +1867,16 @@ impl Session {
             effects,
         } = prepared;
         for effect in effects {
+            // The old entries stay, so that an undo finds them; what names
+            // nothing is not written to the file.
             if let Some((None, from, to)) = effect.renamed {
-                if let Some(value) = self.layout.run_variables.remove(&from) {
+                if let Some(value) = self.layout.run_variables.get(&from).cloned() {
                     self.layout.run_variables.insert(to, value);
+                }
+            }
+            if let Some((from, to)) = effect.renamed_input {
+                if let Some(value) = self.layout.run_inputs.get(&from).cloned() {
+                    self.layout.run_inputs.insert(to, value);
                 }
             }
             let Some((subgraph, node, position)) = effect.added else {
@@ -1918,12 +1939,12 @@ impl Session {
             return false;
         }
         let previous = std::mem::replace(&mut self.workflow, edited);
+        self.changed_from(&previous);
         self.undo.push(Step::Document(Box::new(previous)));
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
         self.redo.clear();
-        self.revision += 1;
         true
     }
 
@@ -1968,17 +1989,26 @@ impl Session {
         Ok(())
     }
 
+    /// Counts the change from `previous` to the workflow as it is now.
+    fn changed_from(&mut self, previous: &Workflow) {
+        self.revision += 1;
+        if !computes_the_same(previous, &self.workflow) {
+            self.results_revision = self.revision;
+        }
+    }
+
     /// Puts `step` in place and returns what it replaced.
     fn swap(&mut self, step: Step) -> Step {
         match step {
             Step::Document(workflow) => {
-                self.revision += 1;
-                Step::Document(Box::new(std::mem::replace(&mut self.workflow, *workflow)))
+                let current = std::mem::replace(&mut self.workflow, *workflow);
+                self.changed_from(&current);
+                Step::Document(Box::new(current))
             }
             Step::Moved(workflow, places) => {
-                self.revision += 1;
                 let back = self.stand(places);
                 let current = std::mem::replace(&mut self.workflow, *workflow);
+                self.changed_from(&current);
                 Step::Moved(Box::new(current), back)
             }
             Step::Layout(layout) => {
@@ -3829,6 +3859,26 @@ impl PlacementCandidate {
             None => format!("{}.{}", self.node, self.port),
         }
     }
+}
+
+/// Whether two workflows differ at most in what only people read.
+fn computes_the_same(a: &Workflow, b: &Workflow) -> bool {
+    let bare = |w: &Workflow| {
+        let mut w = w.clone();
+        w.name.clear();
+        w.description.clear();
+        w.interface = ov_engine::Interface::default();
+        w.inputs.values_mut().for_each(|i| i.description.clear());
+        for s in w.subgraphs.values_mut() {
+            s.name.clear();
+            s.description.clear();
+            s.category.clear();
+            s.interface = ov_engine::Interface::default();
+            s.inputs.values_mut().for_each(|i| i.description.clear());
+        }
+        w
+    };
+    bare(a) == bare(b)
 }
 
 /// Two pixel maps that agree to well under a pixel.

@@ -56,6 +56,7 @@
     }
   },
   "inputs_revision": 0,
+  "interface": {},
   "layout": {
     "nodes": {
       "box": {
@@ -183,12 +184,14 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 1,
   "revision": 1,
   "subgraphs": {
     "inner": {
       "bodies": {},
       "body_choices": {},
       "definitions": {},
+      "interface": {},
       "node_types": {
         "load": {
           "expressions": {},
@@ -221,7 +224,7 @@
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {},
     "name": "Spatial",
     "nodes": {

@@ -638,6 +638,16 @@ details[open] > summary:not(.ov-plain)::before {
   align-items: start;
   column-gap: 0.25rem;
 }
+/* An input of the workflow comes from nowhere else: its name gets the room. */
+.ov-property > .line:not(.wide, :has(> .source)),
+.ov-property > .line.short {
+  grid-template-columns: minmax(4.5rem, 45%) 0.5rem minmax(0, 1fr);
+  grid-template-areas: 'name changed value';
+}
+.ov-property > .line.short {
+  grid-template-columns: minmax(4.5rem, 50%) 0.5rem minmax(0, 1fr) 1.5rem;
+  grid-template-areas: 'name changed value source';
+}
 /* A value of several fields takes the whole width, under its name. */
 .ov-property > .line.wide {
   grid-template-columns: minmax(0, auto) 0.5rem minmax(0, 1fr) 1.5rem;

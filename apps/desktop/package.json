@@ -15,7 +15,7 @@
     "prototypes:film": "node prototypes/film.mjs",
     "bench:build": "vite build --config bench/vite.config.ts",
     "bench": "node bench/bench.mjs",
-    "check:window": "vite build --config bench/vite.config.ts && node bench/shell.mjs && node bench/placing.mjs && node bench/viewer.mjs && node bench/annotate.mjs && node bench/properties.mjs && node bench/wiring.mjs && node bench/popups.mjs",
+    "check:window": "vite build --config bench/vite.config.ts && node bench/shell.mjs && node bench/placing.mjs && node bench/viewer.mjs && node bench/annotate.mjs && node bench/properties.mjs && node bench/wiring.mjs && node bench/popups.mjs && node bench/arranging.mjs",
     "tauri": "tauri",
     "e2e": "node e2e/foreground-ratio.mjs && node e2e/dimensional-inspection.mjs && node e2e/subgraphs.mjs && node e2e/branches.mjs && node e2e/loops.mjs && node e2e/effects.mjs && node e2e/components.mjs && node e2e/cancel-and-conflict.mjs && node e2e/spatial.mjs && node e2e/roi-editing.mjs && node e2e/picture.mjs && node e2e/large-image.mjs && node e2e/debugging.mjs && node e2e/vision-studio.mjs && node e2e/hidpi.mjs && node e2e/datasets.mjs && node e2e/graph-editing.mjs && node e2e/compare.mjs && node e2e/rasters.mjs && node e2e/segmentation.mjs && node e2e/measurement.mjs && node e2e/inspection.mjs && node e2e/inference.mjs && node e2e/calibration.mjs && node e2e/dataset-studio.mjs && node e2e/training.mjs && node e2e/engineering.mjs && node e2e/optimization.mjs && node e2e/window.mjs && node e2e/placing.mjs && node e2e/wiring.mjs && node e2e/journeys.mjs && node e2e/interaction.mjs",
     "e2e:spatial": "node e2e/spatial.mjs",

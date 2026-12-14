@@ -1723,6 +1723,7 @@
             "default": 1,
             "description": "How far away the compared neighbours are, in pixels: 1 for the adjacent ones, more for gradual edges.",
             "display_name": "Reach",
+            "group": "Neighbourhood",
             "id": "reach",
             "range": {
               "max": 8.0,

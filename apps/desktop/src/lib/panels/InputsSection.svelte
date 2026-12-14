@@ -1,8 +1,9 @@
 <script lang="ts">
-  // The inputs of the workflow, or of the subgraph that is open, as a table:
-  // the name and the value it runs with. What declares an input (its type,
-  // description and default) opens under its name, apart from the run value,
-  // which belongs to the editor and not to the workflow.
+  // The inputs of the workflow, or of the subgraph that is open, as a table in
+  // the order and the groups the workflow gives them: the name and the value it
+  // runs with. What declares an input (its name, type, description, default and
+  // group) opens under its name, apart from the run value, which belongs to the
+  // editor and not to the workflow.
   import Plus from '@lucide/svelte/icons/plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { InterfaceId } from '$lib/bindings/InterfaceId';
@@ -16,6 +17,10 @@
   import { formatLiteral, typeColor } from '$lib/format';
   import { carry } from '$lib/graph/carry.svelte';
   import FileChoice from '$lib/properties/FileChoice.svelte';
+  import Arranged, { type Arranging } from '$lib/interface/Arranged.svelte';
+  import GroupField from '$lib/interface/GroupField.svelte';
+  import NameField from '$lib/interface/NameField.svelte';
+  import { partsOf, withSide } from '$lib/interface/arrange';
   import { inputPlace } from '$lib/shell/drops';
   import type { AppModel } from '$lib/state/app.svelte';
   import { formatType, isSerializable, shapeOf } from '$lib/types';
@@ -34,10 +39,28 @@
   let only = $state(false);
   const changed = $derived(inside ? 0 : inputs.filter(({ id }) => given[id] !== undefined).length);
   const missing = $derived(inside ? [] : inputs.filter(({ id, input }) => given[id] === undefined && input.default == null && shapeOf(input.type, types) !== 'optional').map(({ id }) => id));
+  const parts = $derived(partsOf(model.current?.interface.inputs, inputs.map(({ id }) => id)));
+  /** `null`: all of them, nothing is looked for. */
   const seen = $derived.by(() => {
     const words = wanted.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return inputs.filter(({ id, input }) => words.every((w) => `${id} ${input.description ?? ''} ${formatType(input.type, types)}`.toLowerCase().includes(w)) && (!only || changed === 0 || given[id] !== undefined));
+    if (words.length === 0 && (!only || changed === 0)) return null;
+    const found = inputs.filter(({ id, input }) => words.every((w) => `${id} ${input.description ?? ''} ${formatType(input.type, types)}`.toLowerCase().includes(w)) && (!only || changed === 0 || given[id] !== undefined));
+    return new Set(found.map(({ id }) => id));
   });
+  const arrange = (next: typeof parts) => model.edit({ op: 'arrange_interface', interface: withSide(model.current?.interface, 'inputs', next) });
+  let arranged = $state<ReturnType<typeof Arranged>>();
+  /** What is in a folded group and has to be known: what is missing before what is set. */
+  function says(members: string[]) {
+    const [lack, set] = [missing, inside ? [] : Object.keys(given)].map((ids) => ids.filter((id) => members.includes(id)).length) as [number, number];
+    return lack > 0 ? { text: `${lack} required`, warning: true } : { text: set > 0 ? `${set} overridden` : '', warning: false };
+  }
+  async function require() {
+    (await arranged?.reveal(missing[0]!))?.querySelector<HTMLElement>('.value :is(input, button, select)')?.focus();
+  }
+  /** What it runs with becomes the default of the workflow. */
+  async function settle(id: InterfaceId, input: WorkflowInput) {
+    if (await declare(id, { ...input, default: given[id] ?? null })) run(id, null);
+  }
 
   /** The properties of nodes that take each input. */
   const uses = $derived.by(() => {
@@ -82,7 +105,7 @@
 <div class="flex items-center gap-1 pr-3">
   <h3 class="ov-section flex-1">Inputs</h3>
   {#if missing.length > 0}
-    <button class="ov-quiet text-warning" title="Set a value before running: {missing.join(', ')}" onclick={() => document.querySelector<HTMLElement>(`[data-testid="run-with-${missing[0]}"] :is(input, button, select)`)?.focus()} data-testid="inputs-missing">{missing.length} required</button>
+    <button class="ov-quiet text-warning" title="Set a value before running: {missing.join(', ')}" onclick={require} data-testid="inputs-missing">{missing.length} required</button>
   {/if}
   {#if changed > 0 && inputs.length >= MANY}
     <button class="ov-quiet" aria-pressed={only} class:text-primary={only} title="Show only inputs that run with another value than their default" onclick={() => (only = !only)} data-testid="inputs-changed">{changed} overridden</button>
@@ -106,7 +129,14 @@
   <Button type="submit" class="ml-auto" size="xs" aria-label="Add workflow input" disabled={!newId.trim()}>Add input</Button>
 </form>
 
-{#each seen as { id, input } (id)}
+<Arranged bind:this={arranged} {parts} shown={seen} side="input" onarrange={arrange} {says} {row} />
+{#if inputs.length === 0 || seen?.size === 0}
+  <p class="px-3 py-1 text-[11px] text-muted-foreground">{inputs.length > 0 ? 'No matching input.' : inside ? 'This subgraph has no inputs.' : 'No inputs. Declare one to run the workflow with different values.'}</p>
+{/if}
+
+{#snippet row(id: InterfaceId, arranging: Arranging)}
+  {@const input = model.current?.inputs[id]}
+  {#if input}
   {@const own = given[id] !== undefined}
   {@const file = reader(id)}
   {@const wide = ['struct', 'list'].includes(shapeOf(input.type, types) ?? '')}
@@ -135,6 +165,13 @@
     </div>
     {#if opened === id}
       <div class="about" data-testid="input-definition-{id}">
+        {#if own && !inside && isSerializable(input.type, types)}
+          <div class="mb-1 flex flex-wrap items-center gap-1 rounded-md bg-muted px-2 py-1">
+            <span class="min-w-0 flex-1 truncate" title="Only runs started here use it">Runs here with {formatLiteral(given[id] ?? null)}</span>
+            <button class="ov-quiet text-foreground" title="Writes it into the workflow, for every run that gives no value" onclick={() => settle(id, input)} data-testid="input-settle-{id}">Make default</button>
+          </div>
+        {/if}
+        <NameField {model} {id} side="input" onrenamed={(to) => (opened = to)} />
         <label class="ov-row"><span>Description</span><input class="ov-field" value={input.description ?? ''} placeholder="What this input expects" onchange={(event) => declare(id, { ...input, description: event.currentTarget.value })} /></label>
         <div class="ov-row"><span>Type</span><TypePicker value={input.type} {types} label="Type of input {id}" onchange={(type) => retype(id, input, type)} /></div>
         {#if isSerializable(input.type, types)}
@@ -146,6 +183,7 @@
             </div>
           </div>
         {/if}
+        <GroupField {id} {arranging} />
         <div class="ov-row">
           <span>Used by</span>
           <div class="flex flex-wrap gap-1">
@@ -156,6 +194,5 @@
       </div>
     {/if}
   </div>
-{:else}
-  <p class="px-3 py-1 text-[11px] text-muted-foreground">{inputs.length > 0 ? 'No matching input.' : inside ? 'This subgraph has no inputs.' : 'No inputs. Declare one to run the workflow with different values.'}</p>
-{/each}
+  {/if}
+{/snippet}

@@ -20,6 +20,7 @@ const PARTS: Record<ChangedPart, string> = {
   output: 'Output',
   function: 'Function',
   description: 'Name and description',
+  arrangement: 'Order and groups',
 };
 export const partName = (part: ChangedPart): string => PARTS[part];
 

@@ -31,6 +31,7 @@ fn place(c: &Change) -> Place {
         ChangedPart::Output => 6,
         ChangedPart::Function => 7,
         ChangedPart::Description => 8,
+        ChangedPart::Arrangement => 9,
     };
     let function = c.function.as_ref().map(ToString::to_string);
     let port = c.port.as_ref().map(ToString::to_string);

@@ -57,13 +57,17 @@
     const rows = view?.inputs ?? [];
     if (words.length > 0) return [{ title: 'Found', rows: rows.filter(found) }];
     const first = rows.filter((r) => pins.includes(r.id));
-    const plain = rows.filter((r) => !r.advanced && !pins.includes(r.id));
+    const open = rows.filter((r) => !r.advanced && !pins.includes(r.id));
+    const plain = open.filter((r) => r.group === '');
+    // What the node, or the subgraph it runs, puts together stays together.
+    const titles = [...new Set(open.map((r) => r.group).filter(Boolean))];
     const [set, given] = [plain.filter(setting), plain.filter((r) => !setting(r))];
     return [
       { title: 'Pinned', rows: first },
       // One heading says enough where there is only one kind.
       { title: given.length > 0 ? 'Settings' : 'Inputs', rows: set },
       { title: set.length > 0 ? 'From other nodes' : 'Inputs', rows: given },
+      ...titles.map((title) => ({ title, rows: open.filter((r) => r.group === title) })),
     ].filter((g) => g.rows.length > 0);
   });
   const advanced = $derived(words.length > 0 ? [] : (view?.inputs ?? []).filter((r) => r.advanced && !pins.includes(r.id)));
@@ -211,7 +215,10 @@
           <details data-testid="advanced-inputs" open={model.memory.get('advanced', false) || advanced.some((r) => r.hasError || (r.kind !== 'default' && r.kind !== 'unbound'))}>
             <!-- What a person opens or closes holds for the next node as well. -->
             <summary class="cursor-pointer px-3 pt-3 pb-1.5 font-semibold text-muted-foreground" onclick={(event) => model.memory.set('advanced', !(event.currentTarget.parentElement as HTMLDetailsElement).open)}>Advanced ({advanced.length})</summary>
-            {@render rows(advanced)}
+            {#each [...new Set(advanced.map((r) => r.group))] as title (title)}
+              {#if title}<div class="px-3 pt-1.5 pb-1 text-[11px] font-semibold text-muted-foreground">{title}</div>{/if}
+              {@render rows(advanced.filter((r) => r.group === title))}
+            {/each}
           </details>
         {/if}
 

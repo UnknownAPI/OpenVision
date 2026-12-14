@@ -281,7 +281,7 @@ export class FakeBackend implements Backend {
         };
       }
       const next = structuredClone(this.doc);
-      next.revision += 1;
+      next.results_revision = next.revision += 1;
       next.dirty = true;
       next.can_undo = true;
       this.onEdit?.(next, command);
@@ -297,7 +297,7 @@ export class FakeBackend implements Backend {
         };
       }
       const next = structuredClone(this.doc);
-      next.revision += 1;
+      next.results_revision = next.revision += 1;
       next.dirty = true;
       next.can_undo = true;
       for (const command of commands) this.onEdit?.(next, command);

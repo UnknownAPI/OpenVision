@@ -8,6 +8,26 @@
   "dirty": false,
   "functions": {},
   "inputs_revision": 1,
+  "interface": {
+    "inputs": [
+      {
+        "members": [
+          "image_path",
+          "max_ratio",
+          "threshold"
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "members": [
+          "foreground_pixels",
+          "pass",
+          "ratio"
+        ]
+      }
+    ]
+  },
   "layout": {
     "nodes": {
       "compare": {
@@ -135,6 +155,7 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 1,
   "revision": 1,
   "subgraphs": {},
   "valid": true,
@@ -142,7 +163,7 @@
   "workflow": {
     "description": "Measures the fraction of dark pixels in an image and compares it against a limit.",
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {
       "image_path": {
         "description": "Image to inspect.",

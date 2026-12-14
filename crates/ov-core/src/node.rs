@@ -31,6 +31,11 @@ pub struct InputDefinition {
     #[serde(rename = "type")]
     pub ty: Type,
     pub default: Option<Literal>,
+    /// Inputs of the same group stand together under this heading in editors
+    /// (`Acceptance limits`). Empty: without a heading.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional))]
+    pub group: String,
     /// A setting most uses leave at its default: editors fold it away with
     /// the other advanced settings. It is an ordinary input in every other
     /// respect.
@@ -87,10 +92,17 @@ impl InputDefinition {
             description: String::new(),
             ty: ty.into(),
             default: None,
+            group: String::new(),
             advanced: false,
             range: None,
             files: Vec::new(),
         }
+    }
+
+    /// Shows the input under a heading (see [`InputDefinition::group`]).
+    pub fn in_group(mut self, title: impl Into<String>) -> Self {
+        self.group = title.into();
+        self
     }
 
     /// Marks the input as an advanced setting (see [`InputDefinition::advanced`]).

@@ -92,6 +92,7 @@ impl Change {
             ChangedPart::Input => what("input"),
             ChangedPart::Output => what("output"),
             ChangedPart::Function => what("function"),
+            ChangedPart::Arrangement => "Arranged the inputs and outputs in another way".to_owned(),
             ChangedPart::Description => "Changed the name or description".to_owned(),
         };
         if let Some(function) = &self.function {

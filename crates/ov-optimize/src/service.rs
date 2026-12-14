@@ -325,7 +325,8 @@ fn adjustable(source: &WorkflowSource, registry: &ov_core::Registry) -> Vec<Adju
         }
     };
     let mut out = Vec::new();
-    for (id, input) in &workflow.inputs {
+    let order = workflow.interface.input_order(workflow.graph());
+    for (id, input) in (order.iter()).filter_map(|id| workflow.inputs.get_key_value(id)) {
         // What has no value gets something of every sample.
         if input.default.is_none() {
             continue;

@@ -363,6 +363,29 @@
     }
   },
   "inputs_revision": 0,
+  "interface": {
+    "inputs": [
+      {
+        "members": [
+          "expected_count",
+          "mode",
+          "widths"
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "members": [
+          "accepted",
+          "count_ok",
+          "defects",
+          "deviations",
+          "report",
+          "statistics_recovered"
+        ]
+      }
+    ]
+  },
   "layout": {
     "nodes": {
       "accepted": {
@@ -644,12 +667,31 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 1,
   "revision": 1,
   "subgraphs": {
     "every_within": {
       "bodies": {},
       "body_choices": {},
       "definitions": {},
+      "interface": {
+        "inputs": [
+          {
+            "members": [
+              "limits",
+              "mean",
+              "oks"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "members": [
+              "ok"
+            ]
+          }
+        ]
+      },
       "node_types": {
         "all": {
           "expressions": {},
@@ -751,6 +793,27 @@
           "version": 1
         }
       },
+      "interface": {
+        "inputs": [
+          {
+            "members": [
+              "guard_band",
+              "spec",
+              "width",
+              "worst"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "members": [
+              "deviation",
+              "ok",
+              "worst"
+            ]
+          }
+        ]
+      },
       "node_types": {
         "judge": {
           "expressions": {},
@@ -803,6 +866,25 @@
       "bodies": {},
       "body_choices": {},
       "definitions": {},
+      "interface": {
+        "inputs": [
+          {
+            "members": [
+              "limits",
+              "spec",
+              "width"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "members": [
+              "deviation",
+              "ok"
+            ]
+          }
+        ]
+      },
       "node_types": {
         "deviation": {
           "expressions": {
@@ -839,6 +921,24 @@
       "bodies": {},
       "body_choices": {},
       "definitions": {},
+      "interface": {
+        "inputs": [
+          {
+            "members": [
+              "limits",
+              "mean",
+              "oks"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "members": [
+              "ok"
+            ]
+          }
+        ]
+      },
       "node_types": {
         "ok": {
           "expressions": {
@@ -861,6 +961,17 @@
       "bodies": {},
       "body_choices": {},
       "definitions": {},
+      "interface": {
+        "outputs": [
+          {
+            "members": [
+              "largest",
+              "mean",
+              "smallest"
+            ]
+          }
+        ]
+      },
       "node_types": {
         "zero": {
           "expressions": {},
@@ -881,6 +992,24 @@
       "bodies": {},
       "body_choices": {},
       "definitions": {},
+      "interface": {
+        "inputs": [
+          {
+            "members": [
+              "accepted"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "members": [
+              "largest",
+              "mean",
+              "smallest"
+            ]
+          }
+        ]
+      },
       "node_types": {
         "high": {
           "expressions": {
@@ -953,7 +1082,7 @@
   "workflow": {
     "description": "Inspects every detected component of a part with one reusable subgraph and judges the part: the expected number of components, each width against its tolerance, statistics of the accepted ones. The detections are supplied as data; detecting them in an image is not part of this example.",
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {
       "expected_count": {
         "default": 4,

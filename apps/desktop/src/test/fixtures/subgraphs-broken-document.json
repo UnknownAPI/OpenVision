@@ -146,6 +146,22 @@
     }
   },
   "inputs_revision": 0,
+  "interface": {
+    "inputs": [
+      {
+        "members": [
+          "value"
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "members": [
+          "result"
+        ]
+      }
+    ]
+  },
   "layout": {
     "nodes": {
       "again": {
@@ -210,12 +226,30 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 2,
   "revision": 2,
   "subgraphs": {
     "scale": {
       "bodies": {},
       "body_choices": {},
       "definitions": {},
+      "interface": {
+        "inputs": [
+          {
+            "members": [
+              "factor",
+              "x"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "members": [
+              "y"
+            ]
+          }
+        ]
+      },
       "node_types": {
         "times": {
           "expressions": {},
@@ -236,7 +270,7 @@
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {
       "value": {
         "default": 1.5,

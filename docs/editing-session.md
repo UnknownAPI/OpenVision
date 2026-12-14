@@ -55,7 +55,8 @@ session.save(None)?;
 
 ### DocumentState
 
-`path`, `revision`, `dirty`, `layout_dirty`, `can_undo`, `can_redo`, the
+`path`, `revision`, `results_revision` (the last one that can have changed what
+a run gives: names, descriptions and arrangement do not), `dirty`, `layout_dirty`, `can_undo`, `can_redo`, the
 whole `workflow`, the whole `layout`, the `diagnostics` of validating the
 current workflow, `valid` (no error diagnostics), `layout_warning`,
 `node_types` (the concrete types the compiler resolved for every node's ports
@@ -63,7 +64,8 @@ and type parameters, and the type of every expression bound to a port),
 `variable_expressions` (the type of every variable's source expression),
 `definitions` and `bodies` of the structured operations, `body_choices`
 (for each of them the optional roles it could be given or left without,
-and the type of its case values: what `set_body` accepts) and
+and the type of its case values: what `set_body` accepts), `interface` (every
+input and output in the order and the sections it is shown in) and
 `migrated_from` (set while a file upgraded from an
 older format has not been saved).
 
@@ -85,6 +87,8 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_type_argument` | `node`, `param`, `type` (`null` leaves the parameter to inference) |
 | `set_workflow_input` / `remove_workflow_input` | `id`, `input` |
 | `set_workflow_output` / `remove_workflow_output` | `id`, `output` |
+| `rename_workflow_input` / `rename_workflow_output` | `id`, `to` — changes the identifier and everything in the workflow that names it, including the nodes that run a function ([transactions.md](transactions.md#renaming-an-input-or-output)) |
+| `arrange_interface` | `interface` — the order and the sections in which inputs and outputs are shown ([ADR 0084](adr/0084-interface-arrangement.md)). Refused with `unknown-input`, `unknown-output` or `arranged-twice`; what is left out follows alphabetically |
 | `set_variable` | `id`, `variable` — declares or replaces a variable ([variables.md](variables.md)) |
 | `remove_variable` | `id` — also removes every node input bound to it |
 | `set_metadata` | `name`, `description` |

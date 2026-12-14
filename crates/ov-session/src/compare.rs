@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ov_core::{InterfaceId, Literal, NodeId, PortId, Registry, SubgraphId, VariableId};
-use ov_engine::{Binding, Graph, NodeInstance, NodeKind, Workflow};
+use ov_engine::{Binding, Graph, Interface, InterfaceSection, NodeInstance, NodeKind, Workflow};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -41,6 +41,9 @@ pub enum ChangedPart {
     Input,
     Output,
     Function,
+    /// The order and sections of inputs and outputs. Nothing a run computes
+    /// depends on it.
+    Arrangement,
     /// Name and description.
     Description,
 }
@@ -153,6 +156,34 @@ impl Comparing<'_> {
         self.entries(Input, function, before.inputs, after.inputs);
         self.entries(Output, function, before.outputs, after.outputs);
         self.entries(Variable, function, before.variables, after.variables);
+        // Compared as far as both have the names, so that a new input is not
+        // told twice.
+        let common = |sections: Vec<InterfaceSection>, known: &dyn Fn(&InterfaceId) -> bool| {
+            sections
+                .into_iter()
+                .map(|s| InterfaceSection {
+                    members: s.members.into_iter().filter(|id| known(id)).collect(),
+                    ..s
+                })
+                .filter(|s| !s.members.is_empty())
+                .collect::<Vec<_>>()
+        };
+        let inputs =
+            |id: &InterfaceId| before.inputs.contains_key(id) && after.inputs.contains_key(id);
+        let outputs =
+            |id: &InterfaceId| before.outputs.contains_key(id) && after.outputs.contains_key(id);
+        let shown = |graph: Graph<'_>| {
+            let all = graph.interface.resolved(graph);
+            Interface {
+                inputs: common(all.inputs, &inputs),
+                outputs: common(all.outputs, &outputs),
+            }
+        };
+        let pair = (shown(before), shown(after));
+        if pair.0 != pair.1 {
+            let pair = (Some(&pair.0), Some(&pair.1));
+            self.push(ChangedPart::Arrangement, function, "interface", None, pair);
+        }
         let ids: BTreeSet<&NodeId> = before.nodes.keys().chain(after.nodes.keys()).collect();
         for id in ids {
             match (before.nodes.get(id), after.nodes.get(id)) {
@@ -264,7 +295,8 @@ pub fn compare_workflows(
     }
     let changes = comparing.changes;
     WorkflowComparison {
-        same_meaning: (changes.iter()).all(|c| c.part == ChangedPart::Description),
+        same_meaning: (changes.iter())
+            .all(|c| matches!(c.part, ChangedPart::Description | ChangedPart::Arrangement)),
         layout_differs: layouts.map(|(a, b)| !same_canvas(a, b)),
         changes,
     }
@@ -321,6 +353,11 @@ pub struct DocumentChanges {
     /// What may behave differently, by the structure alone. Whether it does,
     /// only running both shows.
     pub impact: Impact,
+}
+
+/// The arrangement of `there` for what `here` declares.
+pub(crate) fn arranged_as(there: Graph<'_>, here: Graph<'_>) -> Interface {
+    there.interface.resolved(there).normalized(here)
 }
 
 /// The command that gives what `change` is about the state it had in `before`.
@@ -413,6 +450,9 @@ fn restoring(
                 None => EditCommand::RemoveWorkflowOutput { id },
             }
         }
+        ChangedPart::Arrangement => EditCommand::ArrangeInterface {
+            interface: arranged_as(was, is),
+        },
         ChangedPart::Function => {
             let id = SubgraphId::new(id).ok()?;
             return match before.subgraphs.contains_key(&id) {

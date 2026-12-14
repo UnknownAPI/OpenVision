@@ -1,12 +1,11 @@
 <script lang="ts">
   // Workflow explorer: what it is called, its inputs, variables and outputs, and the nodes.
-  import Trash2 from '@lucide/svelte/icons/trash-2';
   import { Input } from '$lib/components/ui/input';
-  import { formatType } from '$lib/types';
   import { scrolled } from '$lib/shell/kept';
   import type { AppModel } from '$lib/state/app.svelte';
   import Changes from './Changes.svelte';
   import InputsSection from './InputsSection.svelte';
+  import OutputsSection from './OutputsSection.svelte';
   import VariablesSection from './VariablesSection.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -14,8 +13,6 @@
   // The graph that is shown: the workflow, or the subgraph that is open.
   const workflow = $derived(model.current);
   const inside = $derived(model.scope);
-  const outputs = $derived(Object.entries(workflow?.outputs ?? {}));
-  const types = $derived(model.types);
 
   let name = $state('');
   let description = $state('');
@@ -57,29 +54,7 @@
       <InputsSection {model} />
       <VariablesSection {model} />
 
-      <h3 class="ov-section">Outputs</h3>
-      {#each outputs as [id, output] (id)}
-        {#if output}
-          <div class="flex items-center gap-1.5 px-3 py-1.5" data-testid="workflow-output-{id}">
-            <button class="min-w-0 flex-1 text-left" title="Select the source node" onclick={() => model.focusNode(output.source.node)}>
-              <div class="truncate font-mono text-xs">{id}</div>
-              <div class="truncate text-[11px] text-muted-foreground">
-                {output.source.node}.{output.source.port} · {formatType(output.type, types)}{output.unit ? ` · ${output.unit}` : ''}
-              </div>
-            </button>
-            <button
-              class="p-0.5 text-muted-foreground hover:text-destructive"
-              title="Remove this output from the workflow"
-              aria-label="Remove output {id}"
-              onclick={() => model.edit({ op: 'remove_workflow_output', id })}
-            >
-              <Trash2 class="size-3" />
-            </button>
-          </div>
-        {/if}
-      {:else}
-        <div class="px-3 py-1 text-[11px] text-muted-foreground">No outputs. Publish one from the properties of a node.</div>
-      {/each}
+      <OutputsSection {model} />
 
       <h3 class="ov-section">Nodes</h3>
       {#each model.graph.nodes as node (node.id)}

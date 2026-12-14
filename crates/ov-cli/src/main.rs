@@ -28,7 +28,7 @@ use ov_core::{
 };
 use ov_engine::{
     Budget, ExecutionReport, Executor, NodeReport, NodeStatus, RunOptions, RunStatus, Validity,
-    VariableScope, WORKFLOW_FORMAT_VERSION, Workflow, compile, describe_diagnostic, run_suite,
+    VariableScope, Workflow, compile, describe_diagnostic, run_suite,
 };
 use ov_train::service::Installed;
 use serde::Serialize;
@@ -2053,8 +2053,9 @@ fn migrate(path: &Path, write: bool) -> Result<ExitCode, Failure> {
     let (mut workflow, migration) = Workflow::from_json_migrating(&text)?;
     let Some(migration) = migration else {
         println!(
-            "{} is in the current format (version {WORKFLOW_FORMAT_VERSION}); nothing to do",
-            path.display()
+            "{} is in the current format (version {}); nothing to do",
+            path.display(),
+            workflow.written_version()
         );
         return Ok(ExitCode::SUCCESS);
     };
@@ -2063,7 +2064,7 @@ fn migrate(path: &Path, write: bool) -> Result<ExitCode, Failure> {
             "{} is in format version {} and can be upgraded to version {}; run again with --write",
             path.display(),
             migration.from,
-            migration.to
+            workflow.written_version()
         );
         return Ok(ExitCode::SUCCESS);
     }
@@ -2083,7 +2084,7 @@ fn migrate(path: &Path, write: bool) -> Result<ExitCode, Failure> {
         "upgraded {} from format version {} to {}; original kept as {}",
         path.display(),
         migration.from,
-        migration.to,
+        workflow.written_version(),
         backup.display()
     );
     Ok(ExitCode::SUCCESS)

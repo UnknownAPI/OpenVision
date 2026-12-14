@@ -62,6 +62,13 @@ if (what.get('page') === 'nothing') {
   await model.bench.start();
   if (what.get('page') === 'window') {
     // The whole window as it is at work, to look at it (shell.mjs).
+    if (what.get('inputs')) {
+      const { editInterface, manyInputs } = await import('../src/test/interface');
+      manyInputs(backend.doc);
+      const other = backend.onEdit;
+      backend.onEdit = (doc, command) => (other?.(doc, command), editInterface(doc, command as EditCommand));
+      await model.validate();
+    }
     if (what.get('theme')) model.bench.setTheme(what.get('theme') as 'light');
     // Enough of what the backend does to put down an Invert (placing.mjs).
     backend.offer = (command) => {

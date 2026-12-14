@@ -3,6 +3,7 @@ import type { BodyChoices } from "./BodyChoices";
 import type { Diagnostic } from "./Diagnostic";
 import type { FunctionSummary } from "./FunctionSummary";
 import type { GraphAnalysis } from "./GraphAnalysis";
+import type { Interface } from "./Interface";
 import type { Layout } from "./Layout";
 import type { NodeDefinition } from "./NodeDefinition";
 import type { NodeId } from "./NodeId";
@@ -28,6 +29,12 @@ path: string | null,
  * the revision they were computed from.
  */
 revision: number, 
+/**
+ * The last revision that can have changed what a run gives. Names,
+ * descriptions and the arrangement of inputs and outputs do not: a run
+ * of this revision or a later one is up to date.
+ */
+results_revision: number, 
 /**
  * The workflow differs from what is on disk.
  */
@@ -79,8 +86,13 @@ bodies: { [key in NodeId]: Array<OperationBody> },
  */
 body_choices: { [key in NodeId]: BodyChoices }, 
 /**
- * `node_types`, `variable_expressions`, `definitions` and `bodies` of
- * every subgraph.
+ * Every input and output of the workflow in the order and the sections
+ * they are shown in (`arrange_interface`).
+ */
+interface: Interface, 
+/**
+ * `node_types`, `variable_expressions`, `definitions`, `bodies` and
+ * `interface` of every subgraph.
  */
 subgraphs: { [key in SubgraphId]: GraphAnalysis }, 
 /**

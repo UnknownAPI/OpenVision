@@ -18,9 +18,9 @@ use ov_core::{
     SubgraphId, Type, TypeVarId, VariableId, core_types,
 };
 use ov_engine::{
-    Binding, BodyRole, ForEachOperation, GraphMut, IfOperation, MatchCase, MatchOperation,
-    NodeInstance, NodeKind, RepeatOperation, Subgraph, TryOperation, Variable, Workflow,
-    WorkflowInput, WorkflowOutput, operation_definition,
+    Binding, BodyRole, ForEachOperation, Graph, GraphMut, IfOperation, Interface, MatchCase,
+    MatchOperation, NodeInstance, NodeKind, RepeatOperation, Subgraph, TryOperation, Variable,
+    Workflow, WorkflowInput, WorkflowOutput, operation_definition,
 };
 use serde::{Deserialize, Serialize};
 
@@ -142,6 +142,25 @@ pub enum EditCommand {
     RemoveWorkflowOutput {
         id: InterfaceId,
     },
+    /// Gives a workflow input another identifier and updates everything in
+    /// the workflow that names it: bindings, expressions, and for the input
+    /// of a subgraph every node that runs it. What names it outside (tests,
+    /// studies, programs) is not changed.
+    RenameWorkflowInput {
+        id: InterfaceId,
+        to: InterfaceId,
+    },
+    /// The same for a published output.
+    RenameWorkflowOutput {
+        id: InterfaceId,
+        to: InterfaceId,
+    },
+    /// Says in which order and under which headings the inputs and outputs
+    /// are shown. Names stay what they are, so nothing a run computes
+    /// changes. What is left out follows in alphabetical order.
+    ArrangeInterface {
+        interface: Interface,
+    },
     /// Declares a variable or replaces its declaration. Bindings refer to
     /// the identifier, so changing the display name breaks nothing.
     SetVariable {
@@ -239,6 +258,16 @@ pub enum EditError {
     UnknownWorkflowInput(InterfaceId),
     #[error("the workflow publishes no output `{0}`")]
     UnknownWorkflowOutput(InterfaceId),
+    #[error("an input or output named `{0}` already exists")]
+    DuplicateInterface(InterfaceId),
+    #[error("`{0}` is arranged more than once")]
+    ArrangedTwice(InterfaceId),
+    #[error("`{id}` cannot be renamed to `{to}`: {reason}")]
+    NotRenamable {
+        id: InterfaceId,
+        to: InterfaceId,
+        reason: String,
+    },
     #[error("the workflow declares no variable `{0}`")]
     UnknownVariable(VariableId),
     #[error("a variable named `{0}` already exists")]
@@ -277,6 +306,9 @@ impl EditError {
             EditError::UnknownTypeParameter { .. } => "unknown-type-parameter",
             EditError::UnknownWorkflowInput(_) => "unknown-input",
             EditError::UnknownWorkflowOutput(_) => "unknown-output",
+            EditError::DuplicateInterface(_) => "duplicate-interface",
+            EditError::ArrangedTwice(_) => "arranged-twice",
+            EditError::NotRenamable { .. } => "not-renamable",
             EditError::UnknownVariable(_) => "unknown-variable",
             EditError::DuplicateVariable(_) => "duplicate-variable",
             EditError::DuplicateSubgraph(_) => "duplicate-subgraph",
@@ -306,6 +338,8 @@ pub(crate) struct EditEffect {
     pub extracted: Option<(SubgraphId, BTreeSet<NodeId>)>,
     /// A variable of the workflow's own graph that got another identifier.
     pub renamed: Option<(Option<SubgraphId>, VariableId, VariableId)>,
+    /// An input of the workflow itself that got another identifier.
+    pub renamed_input: Option<(InterfaceId, InterfaceId)>,
 }
 
 /// Applies `command` to `workflow`. On error the workflow may be partly
@@ -316,6 +350,33 @@ pub(crate) fn apply(
     command: EditCommand,
 ) -> Result<EditEffect, EditError> {
     match command {
+        EditCommand::RenameWorkflowInput { id, to } => {
+            crate::refactor::rename_interface(workflow, registry, None, false, &id, &to)?;
+            Ok(EditEffect {
+                renamed_input: Some((id, to)),
+                ..EditEffect::default()
+            })
+        }
+        EditCommand::RenameWorkflowOutput { id, to } => {
+            crate::refactor::rename_interface(workflow, registry, None, true, &id, &to)?;
+            Ok(EditEffect::default())
+        }
+        EditCommand::Within { subgraph, command }
+            if matches!(
+                *command,
+                EditCommand::RenameWorkflowInput { .. } | EditCommand::RenameWorkflowOutput { .. }
+            ) =>
+        {
+            // The nodes that run the subgraph name it, too.
+            let (output, id, to) = match *command {
+                EditCommand::RenameWorkflowInput { id, to } => (false, id, to),
+                EditCommand::RenameWorkflowOutput { id, to } => (true, id, to),
+                _ => return Err(EditError::NotAGraphCommand),
+            };
+            let within = Some(&subgraph);
+            crate::refactor::rename_interface(workflow, registry, within, output, &id, &to)?;
+            Ok(EditEffect::default())
+        }
         EditCommand::Within { subgraph, command } => {
             // The subgraph is taken out while it is edited, so that the
             // interfaces of the others stay readable.
@@ -539,6 +600,7 @@ pub(crate) fn apply(
             let graph = GraphMut {
                 inputs: &mut workflow.inputs,
                 outputs: &mut workflow.outputs,
+                interface: &mut workflow.interface,
                 variables: &mut workflow.variables,
                 nodes: &mut workflow.nodes,
             };
@@ -766,6 +828,7 @@ fn apply_to_graph(
             if workflow.inputs.remove(&id).is_none() {
                 return Err(EditError::UnknownWorkflowInput(id));
             }
+            workflow.interface.replace(false, &id, None);
             for instance in workflow.nodes.values_mut() {
                 instance
                     .inputs
@@ -787,6 +850,34 @@ fn apply_to_graph(
             if workflow.outputs.remove(&id).is_none() {
                 return Err(EditError::UnknownWorkflowOutput(id));
             }
+            workflow.interface.replace(true, &id, None);
+        }
+        EditCommand::ArrangeInterface { interface } => {
+            let mut seen = BTreeSet::new();
+            for id in interface.inputs.iter().flat_map(|s| &s.members) {
+                if !workflow.inputs.contains_key(id) {
+                    return Err(EditError::UnknownWorkflowInput(id.clone()));
+                }
+                if !seen.insert(id) {
+                    return Err(EditError::ArrangedTwice(id.clone()));
+                }
+            }
+            seen.clear();
+            for id in interface.outputs.iter().flat_map(|s| &s.members) {
+                if !workflow.outputs.contains_key(id) {
+                    return Err(EditError::UnknownWorkflowOutput(id.clone()));
+                }
+                if !seen.insert(id) {
+                    return Err(EditError::ArrangedTwice(id.clone()));
+                }
+            }
+            *workflow.interface = interface.normalized(Graph {
+                inputs: workflow.inputs,
+                outputs: workflow.outputs,
+                interface: &interface,
+                variables: workflow.variables,
+                nodes: workflow.nodes,
+            });
         }
         EditCommand::SetVariable { id, variable } => {
             workflow.variables.insert(id, variable);
@@ -811,7 +902,9 @@ fn apply_to_graph(
         | EditCommand::SetSubgraph { .. }
         | EditCommand::DuplicateSubgraph { .. }
         | EditCommand::RemoveSubgraph { .. }
-        | EditCommand::SetMetadata { .. } => return Err(EditError::NotAGraphCommand),
+        | EditCommand::SetMetadata { .. }
+        | EditCommand::RenameWorkflowInput { .. }
+        | EditCommand::RenameWorkflowOutput { .. } => return Err(EditError::NotAGraphCommand),
     }
     Ok(effect)
 }

@@ -615,6 +615,16 @@ impl Building<'_> {
                 EditCommand::SetWorkflowOutput { id, output },
             );
         }
+        self.arrange(within);
+    }
+
+    /// After everything that is arranged exists.
+    fn arrange(&mut self, within: Option<&SubgraphId>) {
+        if let Some(graph) = self.experiment.graph_of(within) {
+            let interface = graph.interface.clone();
+            let set = EditCommand::ArrangeInterface { interface };
+            self.push(Stage::Describe, within, set);
+        }
     }
 
     fn change(&mut self, change: &Change) {
@@ -669,6 +679,7 @@ impl Building<'_> {
                 };
                 self.push(stage, within, command);
             }
+            ChangedPart::Arrangement => self.arrange(within),
             ChangedPart::Function => {
                 let Ok(id) = SubgraphId::new(&change.id) else {
                     return;

@@ -418,6 +418,7 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
     await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(1));
     expect(backend.callsTo('applyEdit')[0]?.[0]).toEqual({ op: 'set_workflow_input', id: 'limit', input: { type: 'core.float' } });
 
+    await fireEvent.click(screen.getByTestId('output-about-pass'));
     await fireEvent.click(screen.getByLabelText('Remove output pass'));
     await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(2));
     expect(backend.callsTo('applyEdit')[1]?.[0]).toEqual({ op: 'remove_workflow_output', id: 'pass' });
