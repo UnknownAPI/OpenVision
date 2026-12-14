@@ -480,7 +480,8 @@ struct RunArgs {
     /// results do not depend on it (ADR 0045).
     #[arg(long, value_enum, default_value_t = DiagnosticsArg::Full)]
     diagnostics: DiagnosticsArg,
-    /// The most threads the run may use [default: as many as the machine has].
+    /// The most threads that may compute at the same time: steps, parts of
+    /// steps and inference [default: as many as the machine has].
     #[arg(long, value_name = "N", default_value_t = 0, hide_default_value = true)]
     threads: usize,
 }
@@ -2152,6 +2153,9 @@ fn prepare(
         threads: args.threads,
         ..RunOptions::default()
     };
+    // The process does nothing but this: what nodes split up by themselves
+    // keeps to the number as well.
+    ov_core::threads::set_capacity(args.threads);
     Ok((Executor::new(plan)?, inputs, options))
 }
 

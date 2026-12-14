@@ -11,7 +11,7 @@
 //! result computed on a crop or a resized copy is placed and measured
 //! correctly in the original frame.
 
-use ov_core::threads::in_parts;
+use ov_core::threads::{fill_rows, in_parts};
 
 use ov_core::{
     EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, Literal,
@@ -62,10 +62,14 @@ impl Labels {
 
     /// As a gray32s image with the spatial metadata of `like`.
     pub fn to_image(&self, like: &Image) -> Result<Image, NodeError> {
-        let mut data = vec![0u8; self.values.len() * 4];
-        for (bytes, value) in data.chunks_exact_mut(4).zip(&self.values) {
-            bytes.copy_from_slice(&value.to_le_bytes());
-        }
+        let w = self.width as usize;
+        let data = fill_rows(self.height as usize, w * 4, 64, |y, row| {
+            for (bytes, value) in row.chunks_exact_mut(4).zip(&self.values[y * w..]) {
+                bytes.copy_from_slice(&value.to_le_bytes());
+            }
+            true
+        })
+        .unwrap_or_default();
         Image::from_vec(self.width, self.height, PixelFormat::Gray32S, data)
             .map(|image| image.derived_from(like))
             .map_err(|e| NodeError::internal(e.to_string()))
@@ -107,9 +111,8 @@ impl Labels {
     }
 }
 
-/// Pixels `from..to` of row `y` that belong together.
+/// Pixels `from..to` of a row that belong together.
 struct Run {
-    y: usize,
     from: usize,
     to: usize,
     label: u32,
@@ -170,6 +173,9 @@ pub fn label_components(mask: &Image, connectivity: Connectivity) -> Result<Labe
     // Runs that only touch at a corner are joined where eight count.
     let reach = usize::from(connectivity == Connectivity::Eight);
     let mut above = 0..0;
+    // Where the runs of each row begin, and end.
+    let mut begins = Vec::with_capacity(h + 1);
+    begins.push(0);
     for y in 0..h {
         let start = runs.len();
         let mut near = above.start;
@@ -194,9 +200,10 @@ pub fn label_components(mask: &Image, connectivity: Connectivity) -> Result<Labe
                 label = parent.len() as u32;
                 parent.push(label);
             }
-            runs.push(Run { y, from, to, label });
+            runs.push(Run { from, to, label });
         });
         above = start..runs.len();
+        begins.push(runs.len());
     }
     // Final labels: roots in increasing order, i.e. in scan order of first
     // pixels.
@@ -211,10 +218,13 @@ pub fn label_components(mask: &Image, connectivity: Connectivity) -> Result<Labe
             final_of[label as usize] = final_of[root as usize];
         }
     }
-    let mut values = vec![0i32; w * h];
-    for run in &runs {
-        values[run.y * w + run.from..run.y * w + run.to].fill(final_of[run.label as usize]);
-    }
+    let values = fill_rows(h, w, 64, |y, row| {
+        for run in &runs[begins[y]..begins[y + 1]] {
+            row[run.from..run.to].fill(final_of[run.label as usize]);
+        }
+        true
+    })
+    .unwrap_or_default();
     Ok(Labels {
         width: mask.width(),
         height: mask.height(),
@@ -702,6 +712,39 @@ struct Accumulator {
     imax: f64,
 }
 
+impl Accumulator {
+    /// Adds what was found of the region further down.
+    fn add(&mut self, below: &Accumulator) {
+        self.count += below.count;
+        self.sx += below.sx;
+        self.sy += below.sy;
+        self.sxx += below.sxx;
+        self.syy += below.syy;
+        self.sxy += below.sxy;
+        self.min = (self.min.0.min(below.min.0), self.min.1.min(below.min.1));
+        self.max = (self.max.0.max(below.max.0), self.max.1.max(below.max.1));
+        self.border |= below.border;
+        self.isum += below.isum;
+        self.isq += below.isq;
+        self.imin = self.imin.min(below.imin);
+        self.imax = self.imax.max(below.imax);
+    }
+}
+
+/// How many values at the start of a row are equal, at least one.
+fn alike(row: &[i32]) -> usize {
+    let first = row[0];
+    let mut at = 0;
+    // Sixteen at a time without a branch for each.
+    while let Some(next) = row.get(at..at + 16) {
+        if next.iter().fold(0, |d, &v| d | (v ^ first)) != 0 {
+            break;
+        }
+        at += 16;
+    }
+    at + row[at..].iter().take_while(|&&v| v == first).count()
+}
+
 /// Measures every region of `labels` (an image with the label image's
 /// spatial metadata in `like`), with intensity statistics from `intensity`
 /// (a single-channel image of the same size and placement) when given.
@@ -739,58 +782,83 @@ pub fn analyze(
         }
     }
     let n = labels.count.max(0) as usize;
-    let mut acc: Vec<Option<Accumulator>> = (0..=n).map(|_| None).collect();
-    for (y, row) in (0..).zip(labels.values.chunks_exact(labels.width.max(1) as usize)) {
-        let mut from = 0;
-        while from < row.len() {
-            let l = row[from];
-            let length = row[from..].iter().take_while(|&&other| other == l).count();
-            let to = from + length;
-            let (first, last) = (from as u32, to as u32 - 1);
-            from = to;
-            if l <= 0 {
-                continue;
+    let w = labels.width.max(1) as usize;
+    let sums = |rows: std::ops::Range<usize>| {
+        let mut acc: Vec<Option<Accumulator>> = (0..=n).map(|_| None).collect();
+        for (y, row) in
+            (rows.start as u32..).zip(labels.values[rows.start * w..rows.end * w].chunks_exact(w))
+        {
+            let mut from = 0;
+            while from < row.len() {
+                let l = row[from];
+                let to = from + alike(&row[from..]);
+                let length = to - from;
+                let (first, last) = (from as u32, to as u32 - 1);
+                from = to;
+                if l <= 0 {
+                    continue;
+                }
+                let a = acc[l as usize].get_or_insert(Accumulator {
+                    count: 0,
+                    sx: 0.0,
+                    sy: 0.0,
+                    sxx: 0.0,
+                    syy: 0.0,
+                    sxy: 0.0,
+                    min: (first, y),
+                    max: (first, y),
+                    first: (first, y),
+                    border: false,
+                    isum: 0.0,
+                    isq: 0.0,
+                    imin: f64::INFINITY,
+                    imax: f64::NEG_INFINITY,
+                });
+                // Sums over the pixel centres of the run. All are multiples of ¼
+                // and far below 2^53, so nothing is rounded.
+                let n = length as u64;
+                let squares = |n: u64| n * (n + 1) * (2 * n + 1) / 6;
+                let x = u64::from(first + last) * n / 2;
+                let xx =
+                    squares(u64::from(last)) - squares(u64::from(first)) + u64::from(first).pow(2);
+                let (n, x, xx, cy) = (n as f64, x as f64, xx as f64, f64::from(y) + 0.5);
+                let cx = x + 0.5 * n;
+                a.count += length as u64;
+                a.sx += cx;
+                a.sy += cy * n;
+                a.sxx += xx + x + 0.25 * n;
+                a.syy += cy * cy * n;
+                a.sxy += cx * cy;
+                a.min = (a.min.0.min(first), a.min.1.min(y));
+                a.max = (a.max.0.max(last), a.max.1.max(y));
+                a.border |=
+                    first == 0 || y == 0 || last + 1 == labels.width || y + 1 == labels.height;
+                for x in first..=last {
+                    let Some(image) = intensity else { break };
+                    let v = image.scalar_at(x, y).unwrap_or(0.0);
+                    a.isum += v;
+                    a.isq += v * v;
+                    a.imin = a.imin.min(v);
+                    a.imax = a.imax.max(v);
+                }
             }
-            let a = acc[l as usize].get_or_insert(Accumulator {
-                count: 0,
-                sx: 0.0,
-                sy: 0.0,
-                sxx: 0.0,
-                syy: 0.0,
-                sxy: 0.0,
-                min: (first, y),
-                max: (first, y),
-                first: (first, y),
-                border: false,
-                isum: 0.0,
-                isq: 0.0,
-                imin: f64::INFINITY,
-                imax: f64::NEG_INFINITY,
-            });
-            // Sums over the pixel centres of the run. All are multiples of ¼
-            // and far below 2^53, so nothing is rounded.
-            let n = length as u64;
-            let squares = |n: u64| n * (n + 1) * (2 * n + 1) / 6;
-            let x = u64::from(first + last) * n / 2;
-            let xx = squares(u64::from(last)) - squares(u64::from(first)) + u64::from(first).pow(2);
-            let (n, x, xx, cy) = (n as f64, x as f64, xx as f64, f64::from(y) + 0.5);
-            let cx = x + 0.5 * n;
-            a.count += length as u64;
-            a.sx += cx;
-            a.sy += cy * n;
-            a.sxx += xx + x + 0.25 * n;
-            a.syy += cy * cy * n;
-            a.sxy += cx * cy;
-            a.min = (a.min.0.min(first), a.min.1.min(y));
-            a.max = (a.max.0.max(last), a.max.1.max(y));
-            a.border |= first == 0 || y == 0 || last + 1 == labels.width || y + 1 == labels.height;
-            for x in first..=last {
-                let Some(image) = intensity else { break };
-                let v = image.scalar_at(x, y).unwrap_or(0.0);
-                a.isum += v;
-                a.isq += v * v;
-                a.imin = a.imin.min(v);
-                a.imax = a.imax.max(v);
+        }
+        acc
+    };
+    let height = labels.values.len() / w;
+    // Positions add up to the same in any order; intensities need not, so they
+    // are added row after row.
+    let most = if intensity.is_some() { 1 } else { 16 };
+    // Every band keeps sums of every region: many small regions ask for few bands.
+    let smallest = 128.max(n / 64);
+    let mut bands = in_parts(height, smallest, most, sums).into_iter();
+    let mut acc = bands.next().unwrap_or_default();
+    for band in bands {
+        for (whole, part) in acc.iter_mut().zip(band) {
+            match (whole.as_mut(), part) {
+                (Some(whole), Some(part)) => whole.add(&part),
+                (None, part) => *whole = part,
+                (_, None) => {}
             }
         }
     }
@@ -2585,5 +2653,48 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.code.as_deref(), Some("invalid-markers"));
+    }
+
+    #[test]
+    fn regions_across_bands_are_measured_as_one() {
+        // Columns, a frame around all and specks: 700 rows are several bands.
+        let (w, h) = (97usize, 700usize);
+        let pixels: Vec<u8> = (0..w * h)
+            .map(|i| {
+                let (x, y) = (i % w, i / w);
+                let frame = x == 1 || x == w - 2 || y == 1 || y == h - 2;
+                let column = (10..80).contains(&x) && x % 20 < 9 && (30..h - 40).contains(&y);
+                let speck = x == 85 && y % 13 == 5;
+                u8::from(frame || column || speck) * 255
+            })
+            .collect();
+        let mask = Image::from_vec(w as u32, h as u32, PixelFormat::Gray8, pixels).unwrap();
+        let labels = label_components(&mask, Connectivity::Eight).unwrap();
+        // With intensities rows are added one after the other, without in bands.
+        let in_turn = analyze(&labels, &mask, Some(&mask), Connectivity::Eight).unwrap();
+        let in_bands = analyze(&labels, &mask, None, Connectivity::Eight).unwrap();
+        assert!(in_bands.len() > 50, "{}", in_bands.len());
+        let without: Vec<Blob> = in_turn
+            .into_iter()
+            .map(|b| Blob {
+                intensity: None,
+                ..b
+            })
+            .collect();
+        assert_eq!(in_bands, without);
+        // By hand: one column of nine by h − 70 pixels.
+        let column = in_bands.iter().find(|b| b.bounds.1 == 9.0).unwrap();
+        assert_eq!(column.pixel_count, 9 * (h as u64 - 70));
+        assert_eq!(column.centroid.y, (30.0 + (h as f64 - 40.0)) / 2.0);
+    }
+
+    #[test]
+    fn values_alike_are_counted_to_the_first_other() {
+        for n in [1usize, 2, 15, 16, 17, 40] {
+            let mut row = vec![7; n];
+            assert_eq!(alike(&row), n);
+            row.extend([0; 20]);
+            assert_eq!(alike(&row), n);
+        }
     }
 }

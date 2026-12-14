@@ -201,18 +201,21 @@ pub fn fill_rows<T: Copy + Default + Send>(
     smallest: usize,
     fill: impl Fn(usize, &mut [T]) -> bool + Sync,
 ) -> Option<Vec<T>> {
-    let bands = in_parts(rows, smallest, 16, |band| {
-        let mut values = vec![T::default(); band.len() * length];
-        let whole = length == 0
-            || (band.zip(values.chunks_exact_mut(length))).all(|(row, values)| fill(row, values));
-        whole.then_some(values)
+    let mut values = vec![T::default(); rows * length];
+    if values.is_empty() {
+        return Some(values);
+    }
+    // Each row is written by one part only, so nobody waits for a lock.
+    let slots: Vec<_> = values.chunks_exact_mut(length).map(Mutex::new).collect();
+    let whole = in_parts(rows, smallest, 16, |band| {
+        band.into_iter().all(|row| {
+            slots[row]
+                .lock()
+                .is_ok_and(|mut values| fill(row, &mut values))
+        })
     });
-    let mut bands = bands.into_iter().collect::<Option<Vec<_>>>()?;
-    Some(if bands.len() == 1 {
-        bands.pop().unwrap_or_default()
-    } else {
-        bands.concat()
-    })
+    drop(slots);
+    whole.into_iter().all(|whole| whole).then_some(values)
 }
 
 type Job = Box<dyn FnOnce() + Send>;

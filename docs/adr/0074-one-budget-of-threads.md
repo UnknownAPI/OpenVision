@@ -53,7 +53,9 @@ runs in turn, so that a limit is reached where it always was.
 started and on which thread. What was skipped, failed or cancelled is the same
 whatever the number of threads.
 
-`RunOptions::threads` is the most a run may use; 0 is the process's capacity.
+`RunOptions::threads` is how many steps of a run may compute at the same time; 0 is
+the process's capacity. Parts of a step and inference take from the budget of the
+process (`set_capacity`), whatever the run says. `--threads` of `ov` sets both.
 
 ## Consequences
 

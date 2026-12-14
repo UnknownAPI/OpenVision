@@ -1,5 +1,6 @@
 // Where the time of the trained board inspection goes, stage by stage, in two
-// builds, one thread each so that stages do not overlap.
+// builds, each with the threads it takes by itself; the steps of this workflow
+// wait for each other, so that stages hardly overlap. M9 also with one thread.
 //
 //   node stages.mjs before=path/to/ov after=path/to/other/ov [--rounds 5]
 //
@@ -40,13 +41,13 @@ for (const [name] of builds) results[name] = { whole_ms: [], one_thread_ms: [], 
 for (let round = 0; round < rounds; round++) {
   for (const [name, ov] of round % 2 ? [...builds].reverse() : builds) {
     const r = results[name];
-    r.whole_ms.push(bench(ov, '--diagnostics', 'off').total.median_ns / 1e6);
+    const all = bench(ov, '--diagnostics', 'off');
+    r.whole_ms.push(all.total.median_ns / 1e6);
+    r.engine_ms.push(all.overhead.median_ns / 1e6);
     r.diagnostics_full_ms.push(bench(ov, '--diagnostics', 'full').total.median_ns / 1e6);
-    const single = bench(ov, '--diagnostics', 'off', ...(knows(ov, '--threads') ? ['--threads', '1'] : []));
-    r.one_thread_ms.push(single.total.median_ns / 1e6);
-    r.engine_ms.push(single.overhead.median_ns / 1e6);
+    if (knows(ov, '--threads')) r.one_thread_ms.push(bench(ov, '--diagnostics', 'off', '--threads', '1').total.median_ns / 1e6);
     const sums = Object.fromEntries(STAGES.map(([s]) => [s, 0]));
-    for (const n of single.nodes) {
+    for (const n of all.nodes) {
       const [stage] = STAGES.find(([, is]) => is(n));
       sums[stage] += n.stats.median_ns / 1e6;
       r.nodes[n.node] = { type: n.node_type, stage };
@@ -54,7 +55,7 @@ for (let round = 0; round < rounds; round++) {
     for (const [s, ms] of Object.entries(sums)) r.stages[s].push(ms);
   }
 }
-const summary = Object.fromEntries(Object.entries(results).map(([name, r]) => [name, { whole_ms: median(r.whole_ms), one_thread_ms: median(r.one_thread_ms), engine_ms: median(r.engine_ms), diagnostics_full_ms: median(r.diagnostics_full_ms), stages_ms: Object.fromEntries(Object.entries(r.stages).map(([s, v]) => [s, median(v)])), nodes: r.nodes }]));
+const summary = Object.fromEntries(Object.entries(results).map(([name, r]) => [name, { whole_ms: median(r.whole_ms), one_thread_ms: r.one_thread_ms.length ? median(r.one_thread_ms) : null, engine_ms: median(r.engine_ms), diagnostics_full_ms: median(r.diagnostics_full_ms), stages_ms: Object.fromEntries(Object.entries(r.stages).map(([s, v]) => [s, median(v)])), nodes: r.nodes }]));
 const short = (_, v) => (typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(5)) : v);
-writeFileSync(join(here, 'results/stages.json'), `${JSON.stringify({ schema: 'openvision.performance.stages', schema_version: 1, taken: new Date().toISOString(), workload: work.name, processor: cpus()[0].model.trim(), method: { rounds, iterations: 25, warmup: 3, stages: 'medians of the nodes of a run with one thread; they need not add up to the median of the whole' }, summary, raw: results }, short, 1)}\n`);
+writeFileSync(join(here, 'results/stages.json'), `${JSON.stringify({ schema: 'openvision.performance.stages', schema_version: 1, taken: new Date().toISOString(), workload: work.name, processor: cpus()[0].model.trim(), method: { rounds, iterations: 25, warmup: 3, stages: 'medians of the nodes; they need not add up to the median of the whole' }, summary, raw: results }, short, 1)}\n`);
 console.log(JSON.stringify(summary, short, 1));

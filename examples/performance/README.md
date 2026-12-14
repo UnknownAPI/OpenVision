@@ -40,7 +40,7 @@ running that needs the processor.
 | `results/baseline.json` | M8.5 with itself, before any change of M9 |
 | `results/m9.json` | M8.5 with M9, every workload |
 | `results/memory.json` | `memory.mjs`: the most memory the process held, M8.5 with M9 |
-| `results/stages.json` | `stages.mjs`: the trained board inspection, stage by stage, with one thread; with and without diagnostics |
+| `results/stages.json` | `stages.mjs`: the trained board inspection, stage by stage; with one thread; with and without diagnostics |
 | `results/parallel.json` | `parallel.mjs`: 1 to 16 threads: the same report?, time, memory, how soon a run stops at its limit |
 | `results/incremental.json` | `incremental.mjs`: what runs again after a threshold, a statistic, a model or a calibration changed, compared with a fresh run each time |
 | `results/previews.json` | `previews.mjs`: how long a preview takes after a setting was moved ([performance.md](../../docs/performance.md#previews)) |

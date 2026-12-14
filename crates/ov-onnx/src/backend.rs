@@ -480,10 +480,14 @@ fn commit_with(
     builder = builder
         .with_config_entry("session.force_spinning_stop", "1")
         .map_err(prepare)?;
+    // ONNX Runtime would take one per processor, also where the process may not.
+    let capacity = ov_core::threads::capacity();
+    let threads = match threads as usize {
+        0 if std::thread::available_parallelism().is_ok_and(|all| capacity < all.get()) => capacity,
+        n => n,
+    };
     if threads > 0 {
-        builder = builder
-            .with_intra_threads(threads as usize)
-            .map_err(prepare)?;
+        builder = builder.with_intra_threads(threads).map_err(prepare)?;
     }
     for (name, bytes) in external {
         builder = builder

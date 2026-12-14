@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
-import { highest } from './memory.mjs';
+import { highest, often } from './memory.mjs';
 import { here, workloads } from './workloads.mjs';
 
 const args = process.argv.slice(2);
@@ -34,7 +34,7 @@ const passing = new Set(['thread', 'copies', 'cache', 'skipped', 'partial', 'nes
 const lasting = (v) => (Array.isArray(v) ? v.map(lasting) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !k.endsWith('_ns') && !passing.has(k)).map(([k, x]) => [k, lasting(x)])) : v);
 const median = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
 
-const memory = (w, threads) => highest(ov, ['bench', w.workflow, ...inputs(w), '--iterations', '40', '--warmup', '0', '--diagnostics', 'off', '--threads', String(threads), '--json']);
+const memory = (w, threads) => highest(ov, ['bench', w.workflow, ...inputs(w), '--iterations', String((w.often ??= often(ov, ['bench', w.workflow, ...inputs(w)]))), '--warmup', '0', '--diagnostics', 'off', '--threads', String(threads), '--json']);
 
 const found = [];
 for (const w of workloads().filter((x) => x.name in PIECES && !x.missing.length)) {
