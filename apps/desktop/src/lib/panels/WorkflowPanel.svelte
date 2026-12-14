@@ -12,6 +12,7 @@
   import ValueField from '$lib/editors/ValueField.svelte';
   import { formatLiteral } from '$lib/format';
   import { formatType } from '$lib/types';
+  import { scrolled } from '$lib/shell/kept';
   import type { AppModel } from '$lib/state/app.svelte';
   import VariablesSection from './VariablesSection.svelte';
 
@@ -64,7 +65,7 @@
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="workflow-panel">
   {#if inside !== null}<div class="ov-section">Subgraph {inside}</div>{/if}
   {#if workflow}
-    <div class="min-h-0 flex-1 overflow-y-auto" data-testid="workflow-scroll">
+    <div class="min-h-0 flex-1 overflow-y-auto" use:scrolled={[model.memory, 'workflow']} data-testid="workflow-scroll">
       <div class="flex items-center gap-1.5 px-3 py-1">
         <span class="text-[11px] text-muted-foreground">Name</span>
         <Input

@@ -70,6 +70,36 @@ describe('pinned images', () => {
   });
 });
 
+describe('the part of the image one looks at', () => {
+  it('stays after the next run and for the next viewer, until all of it is wanted again', async () => {
+    const { model, main, primary } = await setUp();
+    const whole = main().view;
+    expect(model.imageView).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    const zoomed = main().view;
+    expect(zoomed.scale).toBeLessThan(whole.scale);
+    await model.runWorkflow();
+    await waitFor(() => expect(main()?.ready).toBe(true));
+    expect(main().view.scale).toBeCloseTo(zoomed.scale);
+    primary.unmount();
+    const again = render(ImageViewer, { model });
+    await waitFor(() => expect(main()?.ready).toBe(true));
+    expect(main().view.scale).toBeCloseTo(zoomed.scale);
+    // Offsets are whole device pixels, so less than one apart.
+    expect(Math.abs(main().view.x - zoomed.x)).toBeLessThan(1);
+    // For an image of another size it says nothing.
+    const kept = model.imageView!;
+    model.imageView = { ...kept, width: kept.width + 1 };
+    again.unmount();
+    const other = render(ImageViewer, { model });
+    await waitFor(() => expect(main()?.ready).toBe(true));
+    expect(main().view.scale).toBeCloseTo(whole.scale);
+    await fireEvent.click(screen.getByRole('button', { name: 'Fit' }));
+    expect(model.imageView).toBeNull();
+    other.unmount();
+  });
+});
+
 describe('comparing images', () => {
   it('shows a second pane whose view follows the first for images of the same geometry', async () => {
     const { model, main, primary } = await setUp();

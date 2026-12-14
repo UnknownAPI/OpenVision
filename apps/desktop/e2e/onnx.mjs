@@ -141,7 +141,8 @@ async function run(page) {
 
 /** The outputs of the application's last run, read from its backend. */
 async function appOutputs(page) {
-  const json = await page.evaluate(`window.__TAURI_INTERNALS__.invoke('get_last_run').then((r) => JSON.stringify(r?.report?.outputs ?? null))`);
+  // The workflow that is shown: each open one has runs of its own.
+  const json = await page.evaluate(`window.__TAURI_INTERNALS__.invoke('document_of', { path: ${q(tid('document-path'))}.innerText.trim() }).then((document) => window.__TAURI_INTERNALS__.invoke('get_last_run', document === null ? {} : { document })).then((r) => JSON.stringify(r?.report?.outputs ?? null))`);
   return JSON.parse(json);
 }
 

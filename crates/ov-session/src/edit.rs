@@ -255,6 +255,8 @@ pub enum EditError {
     UnknownOperation(String),
     #[error("this command does not edit a graph and cannot be applied within a subgraph")]
     NotAGraphCommand,
+    #[error("this command adds no node")]
+    AddsNoNode,
     #[error("node `{node}`: {reason}")]
     InvalidBody { node: NodeId, reason: String },
     #[error("node `{node}`: the case value does not fit: {reason}")]
@@ -283,6 +285,7 @@ impl EditError {
             EditError::SubgraphInUse { .. } => "subgraph-in-use",
             EditError::UnknownOperation(_) => "unknown-operation",
             EditError::NotAGraphCommand => "not-a-graph-command",
+            EditError::AddsNoNode => "adds-no-node",
             EditError::InvalidBody { .. } => "invalid-body",
             EditError::InvalidCase { .. } => "invalid-case",
             EditError::InvalidId(_) => "invalid-id",

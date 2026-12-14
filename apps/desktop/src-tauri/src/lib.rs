@@ -11,6 +11,7 @@ mod studio;
 mod workbench;
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -22,9 +23,9 @@ use ov_session::{
     BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
     DatasetView, DebugCommand, DebugControl, DebugSettings, DiskStatus, DocumentState, EditCommand,
     ErrorView, ExpressionCheck, ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation,
-    ImageRequest, LayoutUpdate, MeasureShape, Measurement, OpenDataset, OutputRef, PauseView,
-    PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position, Profile,
-    RunProgressView, RunView, SampleId, Session, SessionError, WatchView, encode_preview,
+    ImageRequest, InsertionOffer, LayoutUpdate, MeasureShape, Measurement, OpenDataset, OutputRef,
+    PauseView, PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position,
+    Profile, RunProgressView, RunView, SampleId, Session, SessionError, WatchView, encode_preview,
     encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
@@ -140,6 +141,31 @@ fn apply_edits(
     // one undo step, or nothing.
     session
         .transact(expected_revision, commands)
+        .map_err(view)?;
+    Ok(session.state())
+}
+
+/// Where the node `command` adds could be connected (`Session::insertion_offer`).
+#[tauri::command(async)]
+fn insertion_offer(state: Doc, command: EditCommand) -> CommandResult<InsertionOffer> {
+    state
+        .session()
+        .insertion_offer(command)
+        .map_err(|e| view(e.into()))
+}
+
+/// One change for which other nodes make room (`Session::transact_moving`).
+#[tauri::command(async)]
+fn apply_edits_moving(
+    state: Doc,
+    commands: Vec<EditCommand>,
+    expected_revision: Option<u64>,
+    subgraph: Option<SubgraphId>,
+    moves: BTreeMap<NodeId, Position>,
+) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session
+        .transact_moving(expected_revision, commands, subgraph.as_ref(), moves)
         .map_err(view)?;
     Ok(session.state())
 }
@@ -1070,6 +1096,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             disk_status,
             reload_document,
             connection_candidates,
+            insertion_offer,
+            apply_edits_moving,
             check_expression,
             literal_overlays,
             placements_for,

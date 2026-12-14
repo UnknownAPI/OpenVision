@@ -15,6 +15,7 @@
   import type { NodeId } from '$lib/bindings/NodeId';
   import type { NodeReport } from '$lib/bindings/NodeReport';
   import { allPaths, runTitle, traceRows, type RunStep, type TraceRow } from '$lib/graph/trace';
+  import { scrolled } from '$lib/shell/kept';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -149,7 +150,7 @@
   </div>
 
   {#if model.bottomTab === 'problems'}
-  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="problems">
+  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" use:scrolled={[model.memory, 'problems']} data-testid="problems">
     {#each problems as problem, index (index)}
       {@const d = problem.diagnostic}
       <button
@@ -178,7 +179,7 @@
   </div>
 
   {:else if model.bottomTab === 'results'}
-  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="results">
+  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" use:scrolled={[model.memory, 'results']} data-testid="results">
     {#if report}
       <div class="flex items-center gap-2 border-b px-3 py-1 text-xs">
         <span>Run</span>
@@ -187,6 +188,14 @@
         </span>
         <span class="text-muted-foreground">in {formatDuration(report.total_duration_ns)}</span>
       </div>
+      {#if report.status !== 'completed'}
+        {@const why = problems.find((problem) => problem.source === 'run')}
+        {#if why}
+          <button class="block w-full px-3 py-1.5 text-left text-xs text-destructive hover:bg-accent" title="Show it under Problems" onclick={() => (model.bottomTab = 'problems')} data-testid="run-why">
+            {why.diagnostic.message} <span class="font-mono text-[11px] opacity-70">[{why.diagnostic.code}]</span>
+          </button>
+        {/if}
+      {/if}
       <table class="w-full text-xs">
         <thead class="text-left text-[11px] text-muted-foreground">
           <tr class="border-b">
@@ -227,7 +236,7 @@
   </div>
 
   {:else if model.bottomTab === 'timings'}
-  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="timings">
+  <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" use:scrolled={[model.memory, 'timings']} data-testid="timings">
     <ProfileSummary {model} />
     {#if report}
       <div class="flex items-center gap-2 border-b px-2 py-0.5 text-[11px] text-muted-foreground">

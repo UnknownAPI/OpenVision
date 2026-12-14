@@ -211,7 +211,7 @@ async function main() {
   // amount that depends on frame timing.
   const header = await page.centre(`${tid('node-threshold')} .truncate`);
   await page.drag(header, { x: header.x - 30, y: header.y + 90 });
-  await page.click('[title="Validate the workflow (F7)"]');
+  await page.key('F7', { keyCode: 118 });
   await page.waitFor(`${text(tid('problems'))}.includes('No problems')`, 'the validation result');
   check(true, 'Validate reports no problems');
 

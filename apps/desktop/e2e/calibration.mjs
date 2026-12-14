@@ -256,7 +256,7 @@ async function main() {
   await has('studio-file-bench.ovcalib.json-status', 'invalidated');
   await click('studio-leave');
   await page.click('[title="Run the workflow (F5)"]');
-  await page.waitFor(`document.body.innerText.includes('calibration-invalidated') || document.body.innerText.includes('invalidated')`, 'the run refused');
+  await page.waitFor(`(${q('run-why')}?.innerText ?? '').includes('calibration-invalidated')`, 'the run refused');
   check(true, 'a workflow refuses the withdrawn calibration');
   await shot('146-calibration-withdrawn');
 

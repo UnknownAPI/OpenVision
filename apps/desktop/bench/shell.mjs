@@ -165,7 +165,7 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
     const shell = window.model.shell;
     shell.inspector = false;
     let leaving = 1;
-    for (let i = 0; i < 4; i++) { await new Promise(requestAnimationFrame); leaving = Math.min(leaving, getComputedStyle(document.querySelector('aside[aria-label="Properties"]')).opacity); }
+    for (let i = 0; i < 4; i++) { await new Promise(requestAnimationFrame); const going = document.querySelector('aside[aria-label="Properties"]'); if (!going) break; leaving = Math.min(leaving, getComputedStyle(going).opacity); }
     const graph = document.querySelector('[data-testid="pane-0"]').offsetWidth;
     shell.inspector = true; await wait(40); shell.inspector = false; await wait(30); shell.inspector = true; await wait(400);
     return { leaving: Number(leaving), graph, n: document.querySelectorAll('aside[aria-label="Properties"]').length, after: getComputedStyle(document.querySelector('aside[aria-label="Properties"]')).opacity };

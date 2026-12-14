@@ -31,6 +31,7 @@ pub use cache::{Cache, CacheOutcome, CacheStatistics, NotKept};
 pub use compile::{
     BindingDependencies, CompileResult, GraphAnalysis, NodeTypes, OperationBody, Plan,
     binding_dependencies, compile, describe_diagnostic, operation_definition, rewrite_expression,
+    takes,
 };
 pub use debug::{
     BreakEvent, BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, DebugSettings,

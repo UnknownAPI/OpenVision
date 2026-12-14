@@ -1858,6 +1858,67 @@ fn match_cases(
     ok.then_some(values)
 }
 
+/// Whether a node of `definition` takes `sources` at the named inputs, by
+/// the rules [`compile`] uses: the arguments its type parameters get from
+/// them, or `None`. `explicit` holds arguments that were chosen by hand.
+///
+/// An editor asks this for a node that is not in a graph yet. It says
+/// nothing of the other inputs, and a connection may still close a circle.
+pub fn takes(
+    registry: &Registry,
+    definition: &NodeDefinition,
+    explicit: &BTreeMap<TypeVarId, Type>,
+    sources: &[(&PortId, &Type)],
+) -> Option<BTreeMap<TypeVarId, Type>> {
+    let mut inference = infer::Inference::default();
+    for (var, ty) in explicit {
+        let bound = infer::Bound {
+            ty: ty.clone(),
+            origin: String::new(),
+            widenable: false,
+        };
+        inference.bindings.insert(var.clone(), bound);
+    }
+    // In the order of the ports, as the compiler goes through them.
+    let given = |input: &InputDefinition| {
+        let source = sources.iter().find(|(port, _)| **port == input.id)?;
+        Some(source.1)
+    };
+    if sources
+        .iter()
+        .any(|(port, _)| definition.input(port.as_str()).is_none())
+    {
+        return None;
+    }
+    for input in &definition.inputs {
+        if let Some(ty) = given(input) {
+            inference.unify(registry, &input.id, &input.ty, ty, true);
+        }
+    }
+    if !inference.conflicts.is_empty() || !inference.mismatches.is_empty() {
+        return None;
+    }
+    let chosen = inference.substitution();
+    let satisfied = definition.type_params.iter().all(|param| {
+        chosen.get(&param.id).is_none_or(|ty| {
+            param
+                .constraints
+                .iter()
+                .all(|capability| registry.capabilities(ty).has(*capability))
+        })
+    });
+    let fits = definition.inputs.iter().all(|input| {
+        given(input).is_none_or(|ty| {
+            let wanted = input.ty.substitute(&chosen);
+            !matches!(
+                registry.compatibility(ty, &wanted),
+                Compatibility::Incompatible
+            )
+        })
+    });
+    (satisfied && fits).then_some(chosen)
+}
+
 /// The ports of a structured operation, derived from the interfaces of the
 /// subgraphs it names. `None` for a node of a registered type and for an
 /// operation that names a subgraph which does not exist.

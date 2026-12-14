@@ -27,6 +27,7 @@
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
   import type { InputRow, OutputRow } from '$lib/graph/projection';
+  import { scrolled } from '$lib/shell/kept';
   import type { AppModel } from '$lib/state/app.svelte';
   import { focusOverlay } from '$lib/viewer/plot';
   import BodiesSection from './BodiesSection.svelte';
@@ -285,7 +286,7 @@
 </script>
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="inspector">
-  <div class="ov-text min-h-0 flex-1 overflow-y-auto">
+  <div class="ov-text min-h-0 flex-1 overflow-y-auto" use:scrolled={[model.memory, 'inspector']}>
     {#if view}
       <div class="px-3 py-2">
         <div class="text-sm font-semibold">{view.title}</div>
@@ -594,9 +595,13 @@
         <details
           class=""
           data-testid="advanced-inputs"
-          open={advanced.some((r) => r.hasError || (r.kind !== 'default' && r.kind !== 'unbound'))}
+          open={model.memory.get('advanced', false) || advanced.some((r) => r.hasError || (r.kind !== 'default' && r.kind !== 'unbound'))}
         >
-          <summary class="cursor-pointer px-2 py-1 text-[11px] font-semibold text-muted-foreground">
+          <!-- What a person opens or closes holds for the next node as well. -->
+          <summary
+            class="cursor-pointer px-2 py-1 text-[11px] font-semibold text-muted-foreground"
+            onclick={(event) => model.memory.set('advanced', !(event.currentTarget.parentElement as HTMLDetailsElement).open)}
+          >
             Advanced ({advanced.length})
           </summary>
           {#each advanced as row (row.id)}

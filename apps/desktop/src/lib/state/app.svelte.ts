@@ -119,13 +119,14 @@ interface Place {
   bottomTab: BottomTab;
   imageSelection: ImageSelection | null;
   imageView: ImageView | null;
+  /** Of the graph, from the corner of the window: the panels around it may have other widths. */
   viewport: { x: number; y: number; zoom: number } | null;
   memory: Record<string, Small>;
 }
 const anywhere = between(-1e9, 1e9);
 const PLACES = new Shelf<Place>(
   'openvision.places',
-  1,
+  2,
   {
     scopePath: list(text(200), 50),
     selection: list(text(200), 500),
@@ -272,8 +273,8 @@ export class AppModel {
   readonly memory = new Memory({}, () => this.#remember());
   /** Where the person looks in the picture, when it is not all of it: its size, the point in the middle, the zoom. */
   imageView = $state.raw<ImageView | null>(null);
-  /** What the canvas showed when it went away, and where in the window. */
-  seen: { epoch: number; scope: SubgraphId | null; pane: number; viewport: { x: number; y: number; zoom: number }; left: number; top: number } | null = null;
+  /** What the canvas shows, or showed when it went away, and where in the window. */
+  seen: { epoch: number; scope: SubgraphId | null; pane: number | null; viewport: { x: number; y: number; zoom: number }; left: number; top: number } | null = null;
   readonly #end: () => void;
   /** The dataset open beside the document, and batches over it. */
   readonly datasets: DatasetModel = new DatasetModel(this);
@@ -362,15 +363,21 @@ export class AppModel {
 
   #standing(): Omit<Place, 'memory'> {
     const { scopePath, selection, bottomTab, imageSelection, imageView } = this;
-    const viewport = this.current?.viewport ?? null;
+    const { seen } = this;
+    const here = seen !== null && seen.epoch === this.documentEpoch && seen.scope === this.scope;
+    const viewport = here ? { x: seen.viewport.x + seen.left, y: seen.viewport.y + seen.top, zoom: seen.viewport.zoom } : null;
     return { scopePath, selection, bottomTab, imageSelection, imageView, viewport };
+  }
+  look(seen: NonNullable<AppModel['seen']>): void {
+    this.seen = seen;
+    this.#remember();
   }
   #remember(): void {
     const path = this.doc?.path ?? null;
     if (path !== null) soon(`place ${path}`, () => PLACES.put(path, { ...this.#standing(), memory: this.memory.all() }));
   }
   /** Goes back to where one was. What is no longer there is passed over. */
-  async #recall(): Promise<void> {
+  #recall(): void {
     const doc = this.doc;
     const was = doc?.path ? PLACES.get(doc.path) : null;
     this.memory.replace(was?.memory ?? {});
@@ -381,10 +388,8 @@ export class AppModel {
     this.#bottomTab = was.bottomTab;
     this.imageSelection = was.imageSelection;
     this.selection = was.selection.filter((id) => this.current?.nodes[id] !== undefined);
-    if (was.viewport && known < 0) {
-      const update: LayoutUpdate = { op: 'set_viewport', viewport: was.viewport };
-      this.doc = await this.#backend.updateLayout(this.scope === null ? update : { op: 'within', subgraph: this.scope, update });
-    }
+    // For the epoch that begins with this document.
+    if (was.viewport && known < 0) this.seen = { epoch: this.documentEpoch + 1, scope: this.scope, pane: null, viewport: was.viewport, left: 0, top: 0 };
   }
 
   /** Node definitions by type id, as registered in the backend. */
@@ -472,7 +477,7 @@ export class AppModel {
       this.doc = await this.#backend.getDocument();
       this.run = await this.#backend.getLastRun();
       clearEmphasis();
-      await this.#recall();
+      this.#recall();
       this.documentEpoch += 1;
     });
     await this.datasets.load().catch(() => undefined);
@@ -518,7 +523,7 @@ export class AppModel {
     this.editTarget = null;
     this.diskConflict = false;
     this.notice = null;
-    await this.#recall().catch(() => undefined);
+    this.#recall();
     this.documentEpoch += 1;
   }
 

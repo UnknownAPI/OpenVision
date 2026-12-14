@@ -199,8 +199,18 @@ await scenario(
     const place = (id) => page.evaluate(`(() => { const n = document.querySelector('.svelte-flow__node[data-id="${id}"]'); if (!n) return null; const m = new DOMMatrix(getComputedStyle(n).transform); const r = n.getBoundingClientRect(); return { x: m.e, y: m.f, screen: { x: r.left + r.width / 2, y: r.top + 8 } }; })()`);
     const near = (a, b, by) => Math.abs(a - b) <= by;
 
+    /** The nodes in view, the one with most room around it first. */
+    const nodesInside = () => page.evaluate(`(() => {
+      const r = document.querySelector('.svelte-flow__pane').getBoundingClientRect();
+      const [x, y] = [r.left + r.width / 2 - 45, r.top + r.height / 2 - 22];
+      const head = (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 8 }; };
+      const far = (n) => Math.hypot(head(n).x - x, head(n).y - y);
+      const free = (n) => document.elementFromPoint(head(n).x, head(n).y)?.closest('.svelte-flow__node') === n;
+      return [...document.querySelectorAll('.svelte-flow__node')].filter(free).sort((a, b) => far(a) - far(b)).map((n) => n.dataset.id);
+    })()`);
+
     /** Moving about in the graph that is shown: the canvas, the zoom, a node. */
-    async function graphPhases(name, node) {
+    async function graphPhases(name) {
       const area = await canvas();
       // Between two rows of nodes, where the pointer meets only the canvas.
       const free = await page.evaluate(`(() => {
@@ -220,6 +230,8 @@ await scenario(
       await measure(`${name}: zoom`, () => turns({ x: area.left + area.width / 2, y: area.top + area.height / 2 }, 40));
       const zoomed = await view();
       check(near(zoomed.zoom, from.zoom, 0.02), `${name}: as many turns in as out is the same zoom`);
+      // At the edge the canvas comes along: the hand needs room on every side.
+      const [node] = await nodesInside();
       const before = await place(node);
       await measure(`${name}: drag a node`, () => stroke(before.screen, { x: 90, y: 45 }));
       await page.pause(200);
@@ -242,9 +254,11 @@ await scenario(
       console.log(`      ${n} nodes: open ${ms} ms, ${phases[`${n} nodes: open`].shown} in the page`);
       await page.waitFor(`getComputedStyle(document.querySelector('.svelte-flow__node[data-id="n27"]')).visibility === 'visible'`, 'the nodes to be laid out', 60_000);
       await page.pause(500);
-      await graphPhases(`${n} nodes`, 'n27');
+      await graphPhases(`${n} nodes`);
+      const three = (await nodesInside()).slice(0, 3);
+      check(three.length === 3, `${n} nodes: three of them are in view`);
       await measure(`${n} nodes: select`, async () => {
-        for (const id of ['n26', 'n27', 'n28']) {
+        for (const id of three) {
           const at = await place(id);
           await page.mouse('mouseMoved', at.screen.x, at.screen.y, { buttons: 0 });
           await page.mouse('mousePressed', at.screen.x, at.screen.y);
@@ -325,7 +339,7 @@ await scenario(
     console.log('while something computes');
     await open('busy.ovflow.json', `document.querySelectorAll('.ov-node').length === 41`);
     await page.pause(500);
-    await graphPhases('idle, 41 nodes', 't11');
+    await graphPhases('idle, 41 nodes');
     await page.click('[title="Run the workflow (F5)"]');
     await there('run-cancel');
     const computing = () => page.evaluate(`${q('run-cancel')} !== null`);

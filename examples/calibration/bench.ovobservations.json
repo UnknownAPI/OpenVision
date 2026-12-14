@@ -889,7 +889,7 @@
           "xy": []
         },
         "reason": "",
-        "image": "C:/Users/birli/Documents/rust/OpenVision/examples/calibration/plane.png",
+        "image": "plane.png",
         "image_checksum": "sha256:2d8515fe44444746568375240cbe1664e8173f7f4a3629fc3015a9fca91ba1e8",
         "notes": ""
       }
@@ -1499,7 +1499,7 @@
           "xy": []
         },
         "reason": "",
-        "image": "C:/Users/birli/Documents/rust/OpenVision/examples/calibration/plane_check.png",
+        "image": "plane_check.png",
         "image_checksum": "sha256:0f0cc647c051e322e7b7e5650f9d5a95c5ba62d87b32dae1f26678b8237c185f",
         "notes": ""
       }

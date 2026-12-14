@@ -27,6 +27,7 @@
   import { arrange, type Arrangement } from './arrange';
   import { DRAW_ALL_UP_TO, selectNodes, showEdges, showNodes } from './flow';
   import { groupFrames } from './groups';
+  import SelectionTools from './SelectionTools.svelte';
 
   let { model, pane = 0 }: { model: AppModel; pane?: number } = $props();
 
@@ -40,47 +41,14 @@
   // Group frames follow the nodes as Svelte Flow moves them, also while a
   // node is dragged; the groups themselves come from the layout.
   const frames = $derived(groupFrames(model.current?.groups ?? {}, nodes));
-  let groupLabel = $state('');
-
-  async function group() {
-    if (await model.groupSelection(groupLabel)) groupLabel = '';
-  }
-
   const comments = $derived(Object.entries(model.current?.comments ?? {}).flatMap(([id, c]) => (c ? [{ id, comment: c }] : [])));
   const GROUP_COLOURS = ['#0ea5e9', '#f59e0b', '#22c55e', '#ef4444', '#a855f7'];
-
-  /** A note in the middle of the visible part of the canvas. */
-  function addComment() {
-    const bounds = document.querySelector('[aria-label="Workflow graph"]')?.getBoundingClientRect();
-    const centre = bounds ? { x: bounds.left + bounds.width / 2 - 110, y: bounds.top + bounds.height / 2 - 40 } : { x: 0, y: 0 };
-    void model.addComment(flow.screenToFlowPosition(centre));
-  }
 
   /** Aligns or distributes the selected nodes (one layout step). */
   function arrangeSelection(how: Arrangement) {
     const selected = new Set(model.selection);
     const positions = arrange(nodes.filter((n) => selected.has(n.id)), how);
     if (Object.keys(positions).length > 0) void model.updateLayout({ op: 'move_nodes', positions });
-  }
-
-  function fitSelection() {
-    void flow.fitView({ nodes: model.selection.map((id) => ({ id })), duration: 200, maxZoom: 1.5, padding: 0.3 });
-  }
-
-  // Finding a node by id or title: it is selected and shown.
-  let query = $state('');
-  const found = $derived.by(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return [];
-    return nodes.filter((n) => `${n.id} ${(n.data as { title?: string } | undefined)?.title ?? ''}`.toLowerCase().includes(needle)).map((n) => n.id);
-  });
-  let foundIndex = $state(0);
-  function findNext() {
-    if (found.length === 0) return;
-    const id = found[foundIndex % found.length]!;
-    foundIndex += 1;
-    model.focusNode(id);
-    void flow.fitView({ nodes: [{ id }], duration: 200, maxZoom: 1.2, padding: 0.5 });
   }
 
   // Redraw from backend state, keeping what Svelte Flow measured and the
@@ -100,13 +68,18 @@
     void model.scope;
     const seen = untrack(() => model.seen);
     const stored = untrack(() => model.current?.viewport);
-    if (seen && seen.epoch === model.documentEpoch && seen.scope === model.scope && seen.pane === pane) {
+    if (seen && seen.epoch === model.documentEpoch && seen.scope === model.scope && (seen.pane === pane || seen.pane === null)) {
       // Shown again in the same place: what was seen stands where it stood in
       // the window, whatever lies around it now.
       const now = canvas.getBoundingClientRect();
       viewport = { ...seen.viewport, x: seen.viewport.x + seen.left - now.left, y: seen.viewport.y + seen.top - now.top };
     } else if (stored) viewport = { ...stored };
+    untrack(saw);
   });
+  /** Where the graph stands in the window: found again when it is shown again, and in the next window. */
+  function saw(at = canvas.getBoundingClientRect()) {
+    model.look({ epoch: model.documentEpoch, scope: model.scope, pane, viewport: { ...viewport }, left: at.left, top: at.top });
+  }
 
   // A panel beside the graph (or the tabs above it) that opens, closes or grows
   // moves the place the graph is drawn from. What is seen stays where it is in the window.
@@ -118,12 +91,13 @@
       const [x, y] = was === null ? [0, 0] : [now.left - was.left, now.top - was.top];
       was = now;
       if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) viewport = { ...viewport, x: viewport.x - x, y: viewport.y - y };
+      saw(now);
     });
     watch.observe(canvas);
     return () => {
       watch.disconnect();
       const at = was ?? canvas.getBoundingClientRect();
-      untrack(() => (model.seen = { epoch: model.documentEpoch, scope: model.scope, pane, viewport: { ...viewport }, left: at.left, top: at.top }));
+      untrack(() => saw(at));
     };
   });
 
@@ -203,6 +177,9 @@
   }
 
   function viewportMoved(next: Viewport) {
+    // The end of a movement is told a moment later: the graph may have gone.
+    if (!canvas) return;
+    saw();
     const stored = model.current?.viewport;
     const same =
       stored &&
@@ -238,6 +215,7 @@
 <div
   class="h-full w-full"
   bind:this={canvas}
+  data-pane={pane}
   onkeyup={keyup}
   role="application"
   aria-label="Workflow graph"
@@ -297,58 +275,12 @@
         <CommentNote {id} {comment} zoom={viewport.zoom} onchange={(next) => void model.setComment(id, next)} onremove={() => void model.setComment(id, null)} />
       {/each}
     </ViewportPortal>
-    <Panel position="top-right">
-      <form
-        class="flex items-center gap-1 ov-float p-1 text-xs"
-        onsubmit={(event) => {
-          event.preventDefault();
-          findNext();
-        }}
-      >
-        <input
-          class="h-6 w-36 rounded-md bg-field px-2"
-          placeholder="Find node (Enter: next)"
-          aria-label="Find node"
-          data-testid="find-node"
-          bind:value={query}
-          oninput={() => (foundIndex = 0)}
-        />
-        {#if query.trim()}<span class="text-muted-foreground" data-testid="find-count">{found.length}</span>{/if}
-        <button type="button" class="h-6 rounded-md px-2 hover:bg-accent" title="Add a note to the canvas (layout only)" data-testid="add-comment" onclick={addComment}>Note</button>
-      </form>
-    </Panel>
     {#if model.selection.length > 0}
-      <Panel position="top-left">
-        <form
-          class="flex items-center gap-1 ov-float p-1 text-xs"
-          onsubmit={(event) => {
-            event.preventDefault();
-            void group();
-          }}
-        >
-          <input
-            class="h-6 w-36 rounded-md bg-field px-2"
-            placeholder="Group label"
-            aria-label="Group label"
-            bind:value={groupLabel}
-          />
-          <button
-            type="submit"
-            class="h-6 rounded-md px-2 hover:bg-accent"
-            title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)"
-            data-testid="group-selection">Group</button
-          >
-          <button type="button" class="h-6 rounded-md px-1.5 hover:bg-accent" title="Show the selected nodes" data-testid="fit-selection" onclick={fitSelection}>Fit</button>
-          {#if model.selection.length > 1}
-            {#each [['left', 'Align left edges', '⇤'], ['top', 'Align top edges', '⤒'], ['center-x', 'Align centres vertically', '↔'], ['center-y', 'Align centres horizontally', '↕'], ['distribute-x', 'Distribute horizontally (equal gaps)', '⋯'], ['distribute-y', 'Distribute vertically (equal gaps)', '⋮']] as const as [how, title, label] (how)}
-              <button type="button" class="h-6 w-6 rounded-md hover:bg-accent" {title} aria-label={title} data-testid="arrange-{how}" onclick={() => arrangeSelection(how)}>{label}</button>
-            {/each}
-          {/if}
-        </form>
-      </Panel>
+      <Panel position="bottom-center" class="!max-w-[calc(100%-190px)]"><SelectionTools {model} onarrange={arrangeSelection} /></Panel>
     {/if}
     <Background />
-    <Controls showLock={false} />
+    <!-- What is fitted leaves the tools below it free. -->
+    <Controls showLock={false} fitViewOptions={{ padding: { x: 0.06, top: '16px', bottom: '56px' } }} />
     <MiniMap pannable zoomable width={128} height={88} />
   </SvelteFlow>
 </div>

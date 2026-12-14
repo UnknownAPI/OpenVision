@@ -43,7 +43,7 @@
   import type { Placement } from '$lib/bindings/Placement';
   import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
   import { Button } from '$lib/components/ui/button';
-  import { editLabel, type AppModel } from '$lib/state/app.svelte';
+  import { editLabel, type AppModel, type ImageView } from '$lib/state/app.svelte';
   import { drawOverlay, labelAnchor } from '$lib/viewer/draw';
   import { constrainDrawing, constrainHandle, nudge, type Point } from '$lib/viewer/constrain';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
@@ -389,6 +389,21 @@
     viewLog.push({ cause, scale: next.scale, x: next.x, y: next.y, at: Math.round(performance.now()) });
     if (viewLog.length > 30) viewLog.shift();
     view = next;
+    const { width, height } = size;
+    if (['loaded', 'sized', 'resized'].includes(cause) || !source || width === 0) return;
+    const part = cause === 'fit' ? null : { ...source, scale: next.scale, cx: (width / 2 - next.x) / next.scale, cy: (height / 2 - next.y) / next.scale };
+    if (pane === 'primary') model.imageView = part;
+    else beside = part;
+  }
+  /** The part the person chose to see in the second pane; that of the first is kept with the document. */
+  let beside: ImageView | null = null;
+  /** The part the person chose, when it was chosen in an image of this size, otherwise all of it. */
+  function atKept(image: { width: number; height: number }): ViewTransform {
+    const kept = untrack(() => (pane === 'primary' ? model.imageView : beside));
+    if (!kept || kept.width !== image.width || kept.height !== image.height) return fit(size, image);
+    const { scale } = kept;
+    const snap = (v: number) => Math.round(v * ratio) / ratio;
+    return { scale, x: snap(size.width / 2 - kept.cx * scale), y: snap(size.height / 2 - kept.cy * scale) };
   }
   let loadError = $state<string | null>(null);
   /** The pixel under the pointer, with its exact values once they have arrived. */
@@ -437,7 +452,7 @@
         if (cancelled) return;
         loaded = { preview: result, bitmap: rasterise(result) };
         loadError = null;
-        setView(fit(size, { width: result.sourceWidth, height: result.sourceHeight }), 'loaded');
+        setView(atKept({ width: result.sourceWidth, height: result.sourceHeight }), 'loaded');
       },
       (error: unknown) => {
         if (cancelled) return;
@@ -467,6 +482,7 @@
     const element = container;
     if (!element || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver((entries?: ResizeObserverEntry[]) => {
+      const was = size;
       const first = size.width === 0 && size.height === 0;
       // The exact CSS size (a panel can be 299.38 px tall; clientHeight
       // rounds it) and, where reported, the device pixels the canvas
@@ -481,7 +497,9 @@
       // also where neither the media query nor a resize event does.
       ratio = window.devicePixelRatio || 1;
       // An image that arrived before the panel had a size is fitted now.
-      if (first && source && preview) setView(fit(size, source), 'sized');
+      // In a panel of another size the same part stays in the middle.
+      if (!first && source && preview && (size.width !== was.width || size.height !== was.height)) setView(atKept(source), 'resized');
+      if (first && source && preview) setView(atKept(source), 'sized');
     });
     try {
       observer.observe(element, { box: 'device-pixel-content-box' });
@@ -1445,7 +1463,7 @@
     if (move) setView({ ...view, x: view.x + move[0], y: view.y + move[1] }, 'key');
     else if (event.key === '+' || event.key === '=') zoomCentre(1.2);
     else if (event.key === '-' || event.key === '_') zoomCentre(1 / 1.2);
-    else if (event.key === '0') setView(fit(size, source), 'key');
+    else if (event.key === '0') setView(fit(size, source), 'fit');
     else if (event.key === '1') setView(centered(size, source, 1 / ratio, ratio), 'key');
     else if (event.key === 'Escape' && creating) cancelCreation();
     else if (event.key === 'Escape' && tool === 'draw') tool = 'navigate';

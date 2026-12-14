@@ -300,8 +300,13 @@ impl LayoutUpdate {
 #[derive(Clone, Debug)]
 enum Step {
     Document(Box<Workflow>),
+    /// A document edit for which nodes made room: where they were before.
+    Moved(Box<Workflow>, Vec<Standing>),
     Layout(Box<Layout>),
 }
+
+/// A node of a graph and its place there.
+type Standing = (Option<SubgraphId>, NodeId, NodeLayout);
 
 /// One output value of an executed node.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -1723,6 +1728,55 @@ impl Session {
         Ok(())
     }
 
+    /// Like [`Session::transact`], for a change other nodes make room for:
+    /// `moves` gives those of the graph of `subgraph` another place, in the
+    /// same undo step. Where a node that the batch adds stands is in its
+    /// command.
+    pub fn transact_moving(
+        &mut self,
+        expected_revision: Option<u64>,
+        commands: Vec<EditCommand>,
+        subgraph: Option<&SubgraphId>,
+        moves: BTreeMap<NodeId, Position>,
+    ) -> Result<(), SessionError> {
+        let steps = self.revision;
+        self.transact(expected_revision, commands)?;
+        if moves.is_empty() || self.revision == steps {
+            return Ok(());
+        }
+        let placed = self.layout.nodes_of(subgraph);
+        let places = moves
+            .into_iter()
+            .filter_map(|(node, position)| {
+                let before = placed.and_then(|nodes| nodes.get(&node))?;
+                let place = NodeLayout {
+                    collapsed: before.collapsed,
+                    ..to_node_layout(position)
+                };
+                Some((subgraph.cloned(), node, place))
+            })
+            .collect();
+        let before = self.stand(places);
+        // The edit is the last step, whatever it was made of.
+        if let Some(Step::Document(workflow)) = self.undo.pop() {
+            self.undo.push(Step::Moved(workflow, before));
+        }
+        Ok(())
+    }
+
+    /// Gives nodes their places and returns those they had.
+    fn stand(&mut self, places: Vec<Standing>) -> Vec<Standing> {
+        let layout = &mut self.layout;
+        places
+            .into_iter()
+            .filter_map(|(subgraph, node, place)| {
+                let nodes = layout.nodes_mut(subgraph.as_ref());
+                let before = nodes.insert(node.clone(), place)?;
+                Some((subgraph, node, before))
+            })
+            .collect()
+    }
+
     /// Applies commands to a copy of the workflow. Nothing of the session
     /// changes; the result takes effect through [`Session::commit`].
     pub(crate) fn prepare(&self, commands: Vec<EditCommand>) -> Result<Prepared, EditError> {
@@ -1865,6 +1919,12 @@ impl Session {
             Step::Document(workflow) => {
                 self.revision += 1;
                 Step::Document(Box::new(std::mem::replace(&mut self.workflow, *workflow)))
+            }
+            Step::Moved(workflow, places) => {
+                self.revision += 1;
+                let back = self.stand(places);
+                let current = std::mem::replace(&mut self.workflow, *workflow);
+                Step::Moved(Box::new(current), back)
             }
             Step::Layout(layout) => {
                 Step::Layout(Box::new(std::mem::replace(&mut self.layout, *layout)))

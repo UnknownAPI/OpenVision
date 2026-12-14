@@ -362,12 +362,12 @@
           {
             "from": "image",
             "missing": false,
-            "path": "C:/Users/birli/Documents/rust/OpenVision/examples/calibration/plane.png"
+            "path": "plane.png"
           },
           {
             "from": "image",
             "missing": false,
-            "path": "C:/Users/birli/Documents/rust/OpenVision/examples/calibration/plane_check.png"
+            "path": "plane_check.png"
           }
         ]
       },
