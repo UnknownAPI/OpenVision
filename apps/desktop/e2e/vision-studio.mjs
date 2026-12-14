@@ -184,7 +184,7 @@ async function main() {
     await page.click(`${tid(`node-${node}`)} .truncate`);
     // The toggle of the node before is still there until the inspector shows this one.
     await page.waitFor(
-      `${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)}) && ${q(tid('overlay-toggle-drawing'))} !== null`,
+      `${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)} && ${q(tid('overlay-toggle-drawing'))} !== null`,
       `the drawing of ${node} in the inspector`,
     );
     await page.click(tid('overlay-toggle-drawing'));

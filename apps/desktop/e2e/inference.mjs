@@ -71,7 +71,7 @@ async function main() {
   const shot = async (name) => writeFileSync(join(output, `${name}.png`), await page.screenshot());
   const select = async (node) => {
     await page.click(`${tid(`node-${node}`)} .truncate`);
-    await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)}`, `${node} in the inspector`);
   };
   const outputText = (port) => page.evaluate(text(tid(`inspector-output-${port}`)));
 

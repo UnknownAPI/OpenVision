@@ -77,7 +77,7 @@
   {/each}
 {/snippet}
 
-<section class="flex h-full min-h-0 flex-col bg-panel" data-testid="inspector">
+<section class="flex h-full min-h-0 flex-col bg-panel" data-testid="inspector" data-node={view?.nodeId} data-type={view?.typeId}>
   <div class="ov-text min-h-0 flex-1 overflow-y-auto pb-4 text-xs" use:scrolled={[model.memory, 'inspector']}>
     {#if view}
       {#key view.nodeId}

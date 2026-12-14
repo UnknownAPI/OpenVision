@@ -96,7 +96,7 @@ async function main() {
     })()`);
   const select = async (node) => {
     await page.click(`${tid(`node-${node}`)} .truncate`);
-    await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)}`, `${node} in the inspector`);
   };
   const layerOf = async (node, port) => {
     await select(node);

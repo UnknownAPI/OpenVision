@@ -159,7 +159,7 @@ async function main() {
   check(true, 'undo restores the subgraph of the default');
 
   await page.click(`${tid('node-safe')} .truncate`);
-  await page.waitFor(`${q(tid('order-add'))} !== null && ${text(tid('inspector-order'))}.includes('Only after')`, 'the order of the if in the inspector');
+  await page.waitFor(`${q(tid('order-add'))} !== null && ${text(tid('inspector-order'))}.includes('No additional order')`, 'the order of the if in the inspector');
   await choose(tid('order-add'), 'by_mode');
   await page.waitFor(`${q(tid('order-by_mode'))} !== null`, 'the if to run after the match');
   check((await status()).includes('0 errors'), 'an order without a cycle is valid');

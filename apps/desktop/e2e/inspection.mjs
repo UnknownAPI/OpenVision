@@ -114,7 +114,7 @@ async function main() {
     const chosen = `document.querySelector('.svelte-flow__node[data-id="${node}"]')?.classList.contains('selected') ?? false`;
     await page.fill(tid('find-node'), node);
     for (let i = 0; i < 10 && !(await page.evaluate(chosen)); i++) await page.key('Enter', { keyCode: 13, text: '\r' });
-    await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)}`, `${node} in the inspector`);
   };
   const layerOf = async (node, port) => {
     await select(node);

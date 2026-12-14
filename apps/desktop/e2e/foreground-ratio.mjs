@@ -118,6 +118,7 @@ async function main() {
   console.log('edit the threshold');
   await page.click(`${tid('node-threshold')} .truncate`);
   await page.waitFor(`${q(tid('inspector-input-threshold'))} !== null`, 'the inspector to show the threshold node');
+  await page.click(tid('node-more'));
   check((await page.evaluate(text(tid('inspector')))).includes('std.image.threshold'), 'the inspector shows the node type and documentation');
   await choose(`${tid('inspector-input-threshold')} select`, 'const');
   await page.waitFor(`${q(`${tid('inspector-input-threshold')} input`)} !== null`, 'a constant editor');
@@ -159,7 +160,7 @@ async function main() {
   check(true, 'an invalid workflow is not executed');
   await shot('1-invalid');
   await page.click(tid('problem'));
-  await page.waitFor(`${text(tid('inspector'))}.includes('example.image.invert')`, 'the node of the problem in the inspector');
+  await page.waitFor(`${q(tid('inspector'))}?.dataset.type === 'example.image.invert'`, 'the node of the problem in the inspector');
   const added = `${q('.svelte-flow__node.selected')}?.dataset.id.startsWith('invert_')`;
   await page.waitFor(`${count('.svelte-flow__node.selected')} === 1 && ${added}`, 'the node to be selected on the canvas');
   check(true, 'clicking a problem selects its node');

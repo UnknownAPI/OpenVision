@@ -163,7 +163,7 @@ const field = (page, key, value) =>
 
 async function selectNode(page, node) {
   await page.click(`${tid(`node-${node}`)} .truncate`);
-  await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+  await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)}`, `${node} in the inspector`);
 }
 
 async function openResources(page) {

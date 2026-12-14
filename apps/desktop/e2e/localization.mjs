@@ -208,7 +208,7 @@ async function localisation() {
     })()`);
     await page.click(`${tid('node-find')} .truncate`);
     await page.waitFor(
-      `${text(tid('inspector'))}.includes('find ·') && document.querySelector('[data-testid^="overlay-toggle-"]') !== null`,
+      `${q(tid('inspector'))}?.dataset.node === 'find' && document.querySelector('[data-testid^="overlay-toggle-"]') !== null`,
       'the overlay toggles of the find node in the inspector',
     );
     const toggles = await page.evaluate(`[...document.querySelectorAll('[data-testid^="overlay-toggle-"]')].map((e) => e.dataset.testid).join(',')`);
@@ -249,7 +249,7 @@ async function reuse() {
     }
     check(near(expected.x.value, 241.6, 0.5) && near(expected.angle.value, 33, 1), 'the saved model still finds the true pose within 0.5 px and 1°');
     await page.click(`${tid(`node-${loader}`)} .truncate`);
-    await page.waitFor(`${text(tid('inspector'))}.includes('std.pattern.load')`, 'the loader in the inspector');
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.type === 'std.pattern.load'`, 'the loader in the inspector');
     const shownModel = await page.evaluate(text(tid('inspector')));
     check(/92×92 gray8/.test(shownModel), 'the added loader node loads the saved 92×92 model');
     writeFileSync(join(output, '95-pattern-reused.png'), await page.screenshot());

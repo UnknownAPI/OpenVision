@@ -138,7 +138,8 @@ async function withOpenCv() {
 
   console.log('edit a parameter of the OpenCV node');
   await page.click(`${tid('node-canny')} .truncate`);
-  await page.waitFor(`${text(tid('inspector'))}.includes('opencv.imgproc.canny')`, 'the inspector to show the Canny node');
+  await page.waitFor(`${q(tid('inspector'))}?.dataset.type === 'opencv.imgproc.canny'`, 'the inspector to show the Canny node');
+  await page.click(tid('node-more'));
   check((await page.evaluate(text(tid('inspector')))).includes('openvision.opencv'), 'the inspector names the extension of the node');
   await setConstant('high_threshold', '1500');
   await run('completed');

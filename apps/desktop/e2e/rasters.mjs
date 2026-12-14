@@ -118,7 +118,7 @@ async function main() {
     })()`);
   const layerOf = async (node) => {
     await page.click(`${tid(`node-${node}`)} .truncate`);
-    await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)}) && ${q(tid('overlay-toggle-drawing'))} !== null`, `the drawing of ${node} in the inspector`);
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)} && ${q(tid('overlay-toggle-drawing'))} !== null`, `the drawing of ${node} in the inspector`);
     await page.click(tid('overlay-toggle-drawing'));
   };
   const at = (v, x, y) => viewer.toScreen(v, x + 0.5, y + 0.5);

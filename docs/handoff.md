@@ -48,7 +48,10 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   judged it**. CI run 49381878328 on `cb868bd` failed in two Windows scenarios: `picture` found a
   fault of the window (keys without effect after a button, corrected), `wiring` read the state
   from a menu that *Only the graph* puts away (it reads it above the graph now).
-  Next: what surfaces.md has open, then the before and after pictures.
+  Run 49401191007 on `1c05fee` was replaced by the next push; before that its ONNX scenarios failed:
+  eight scenarios knew the chosen node by a line the inspector no longer has. It says its node and
+  type as data now (`data-node`, `data-type`), and the scenarios read that. **Not yet read in CI.**
+  Next: what surfaces.md has open.
   **Before it**, three things that belong together:
   *A shape and its place.* Equal size is no relation any more. `ov_session::carry_shape`,
   `Session::place_shape` and the operation `carry` of the dataset service relate two pictures by
