@@ -147,6 +147,7 @@ await scenario(
     await click('debug-run');
     await finished();
     check(await page.evaluate(`${q('debug-controls')} === null`), 'where the condition is false the run does not stop');
+    await click('tab-debug'); // a run that ended shows its results
     await put('breakpoint-condition-count', '$count.count > 5');
     await click('debug-run');
     await has('debug-paused', 'count', 60_000);

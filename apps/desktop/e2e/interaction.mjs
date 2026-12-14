@@ -46,6 +46,9 @@ function graph(file, n) {
 function picture(path, w, h, seed) {
   const pixels = Buffer.alloc(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) pixels[y * w + x] = 60 + (((x >> 5) + (y >> 5) + seed) % 2) * 90 + ((x * 7 + y * 13 + seed) % 23);
+  // No two are the same: a dataset takes a picture once.
+  pixels[0] = seed >> 8;
+  pixels[1] = seed & 255;
   writeFileSync(path, Buffer.concat([Buffer.from(`P5\n${w} ${h}\n255\n`), pixels]));
 }
 
