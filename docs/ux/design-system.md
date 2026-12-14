@@ -146,6 +146,9 @@ the definition; there is none for a kind of node.
 - Several nodes: what they have in common, *mixed* where they differ, and what only some of
   them have. Changes are proposed with the number of nodes they reach, and applied together
   or not at all. A node that reads the value from elsewhere stays as it is, and it is said.
+- A property that names a file offers the files of the project, and takes one that is
+  dropped on it. A file in the hand is a file until it is over a graph; there it is the node
+  that reads it. What comes from elsewhere (an input, a variable) is not replaced by a drop.
 - The list of completions lies over what follows: nothing moves while one writes.
 
 ## Motion

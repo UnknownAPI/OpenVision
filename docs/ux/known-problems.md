@@ -64,7 +64,7 @@ The order is the harm done, as judged by whoever read the code.
 | 39 | *Next* in annotation uses an old place after the filter changed | corrected in M9.25: the sample is found again in the changed list |
 | 40 | A run by hand always takes the panel below, also from *Debug* | open |
 | 41 | Every nudge of an annotation is one change, one undo and a reload of all rows | corrected in M9.25: presses in a row are one change when they rest |
-| 42 | Sample names, paths of settings and ranges have to be typed from memory | open |
+| 42 | Sample names, paths of settings and ranges have to be typed from memory | in part: files are chosen or dropped on the property (M9.25) |
 | 43 | An incomplete filter does nothing and says nothing; saved views cannot be renamed or removed | open |
 | 44 | An invalid number stays in its field without a message | corrected in M9.25: it says what it needs, and Escape brings the old one back |
 | 45 | The dataset panel of the editor draws every row | open |

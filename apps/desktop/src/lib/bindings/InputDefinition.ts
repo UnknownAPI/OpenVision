@@ -23,4 +23,11 @@ advanced?: boolean,
  * outside it is an error of the workflow (`value-out-of-range`); a
  * connected value is checked by the node when it runs.
  */
-range?: NumberRange, };
+range?: NumberRange, 
+/**
+ * For a text input that names a file: what the name may end with
+ * (`.png`), in lower case. Editors then offer the files there are and
+ * take one that is dropped. It restricts nothing: the node says what it
+ * can read when it runs. Empty: the text names no file.
+ */
+files?: Array<string>, };

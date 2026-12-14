@@ -317,7 +317,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 15,
+        "minor": 16,
         "patch": 0
       },
       "version": {
@@ -333,7 +333,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 15,
+        "minor": 16,
         "patch": 0
       },
       "version": {
@@ -349,12 +349,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 15,
+        "minor": 16,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 15,
+        "minor": 16,
         "patch": 0
       }
     },
@@ -365,7 +365,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 15,
+        "minor": 16,
         "patch": 0
       },
       "version": {
@@ -2888,6 +2888,9 @@
             "default": null,
             "description": "",
             "display_name": "Path",
+            "files": [
+              ".ovtolerance.json"
+            ],
             "id": "path",
             "type": "core.string"
           }
@@ -10316,6 +10319,16 @@
             "default": null,
             "description": "File to load.",
             "display_name": "Path",
+            "files": [
+              ".png",
+              ".jpg",
+              ".jpeg",
+              ".bmp",
+              ".pnm",
+              ".pgm",
+              ".ppm",
+              ".pbm"
+            ],
             "id": "path",
             "type": "core.string"
           },

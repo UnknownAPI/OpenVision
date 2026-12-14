@@ -929,7 +929,7 @@ export class FakeBackend implements Backend {
       path: 'bracket.ovpattern.json',
       commands: [
         { op: 'add_node', node_type: 'std.pattern.load', id: 'bracket_model', position: null },
-        { op: 'set_binding', node: 'bracket_model', port: 'path', binding: { const: { string: 'bracket.ovpattern.json' } } },
+        { op: 'set_binding', node: 'bracket_model', port: 'path', binding: { const: 'bracket.ovpattern.json' } },
       ] as unknown as EditCommand[],
     }));
   /** What `previewResource` answers: a summary built from the options. */
@@ -982,7 +982,7 @@ export class FakeBackend implements Backend {
       info: this.resourceInfo(path),
       node,
       path,
-      commands: [{ op: 'set_binding', node, port: 'path', binding: { const: { string: path } } }] as unknown as EditCommand[],
+      commands: [{ op: 'set_binding', node, port: 'path', binding: { const: path } }] as unknown as EditCommand[],
     }));
   sourcePath: string | null = 'C:/work/part.onnx';
   pickSourcePath = (suffixes: string[]) => this.#answer('pickSourcePath', [suffixes], () => this.sourcePath);

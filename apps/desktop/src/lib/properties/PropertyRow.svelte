@@ -26,6 +26,8 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import { extent } from '$lib/state/trying.svelte';
   import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
+  import { carry } from '$lib/graph/carry.svelte';
+  import FileChoice from './FileChoice.svelte';
   import { freshInterfaceId } from './names';
 
   let {
@@ -118,10 +120,16 @@
     const target = model.editTarget;
     return target !== null && target.kind === 'input' && target.scope === model.scope && target.node === view.nodeId && target.port === row.id;
   });
+  /** It names a file: there is a list of them, and one can be put here. */
+  const names = $derived(model.filePorts.find((port) => port.port === row.id && port.definition.id === view.typeId) ?? null);
+  /** What comes from elsewhere is not replaced by a file that is dropped. */
+  const open = $derived(names !== null && (mode === 'const' || mode === 'default'));
+  const welcome = $derived(open && names !== null && carry.fits(names));
+  const here = $derived(welcome && carry.slot?.node === view.nodeId && carry.slot.port.port === row.id);
   const toImage = () => (inImage ? model.editInImage(null) : model.editInImage(view.nodeId, row.id, row.type));
 </script>
 
-<div class="property" data-testid="inspector-input-{row.id}" data-source={mode}>
+<div class="property" class:welcome class:here use:carry.takes={names && open ? { model, node: view.nodeId, port: names } : null} data-testid="inspector-input-{row.id}" data-source={mode}>
   <div class="line" class:wide>
     <button class="name" aria-expanded={said} title={row.description || 'More about this property'} onclick={() => (said = !said)} data-testid="about-{row.id}">
       <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
@@ -145,7 +153,9 @@
       {/if}
       <div class="value">
         {#if asField}
+          <div class="flex items-center"><div class="min-w-0 flex-1">
           <ValueField value={now} range={row.range} type={row.type} types={model.types} label={row.name} onchange={change} onlive={live} />
+          </div>{#if names}<FileChoice {model} node={view.nodeId} {names} label={row.name} />{/if}</div>
           {#if trying && typeof now === 'number'}
             {@const [least, most] = extent(stored ?? fallback, row.range)}
             <input
@@ -187,7 +197,7 @@
         {:else if row.kind === 'default'}
           <button class="block w-full truncate rounded-md px-1.5 text-left font-mono text-xs leading-6 text-muted-foreground italic hover:bg-accent" disabled={!editable} title={editable ? 'The default. Click to set another value.' : 'The default'} onclick={() => from('const')} data-testid="default-{row.id}">{row.detail}</button>
         {:else}
-          <span class="block truncate leading-6 text-destructive" title="Required: connect it, or choose another source">required</span>
+          <div class="flex items-center"><span class="min-w-0 flex-1 truncate leading-6 text-destructive" title="Required: connect it, or choose another source">required</span>{#if names}<FileChoice {model} node={view.nodeId} {names} label={row.name} />{/if}</div>
         {/if}
         {#if mode !== 'const' && mode !== 'expression' && creatable}
           <Button class="mb-1" variant={inImage ? 'secondary' : 'outline'} size="xs" aria-pressed={inImage} data-testid="draw-in-image-{row.id}" title="Draw a value in the image viewer; it replaces the binding as a constant" onclick={toImage}>
@@ -233,7 +243,21 @@
 
 <style>
   .property {
+    position: relative;
     padding: 0.125rem 0.75rem;
+  }
+  /* What is in the hand can be put here. */
+  .welcome::before {
+    content: '';
+    position: absolute;
+    inset: 0 0.375rem;
+    border-radius: var(--radius-md);
+    box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--primary) 45%, transparent);
+    pointer-events: none;
+  }
+  .here::before {
+    background: color-mix(in oklab, var(--primary) 12%, transparent);
+    box-shadow: inset 0 0 0 2px var(--primary);
   }
   .line {
     display: grid;

@@ -10,6 +10,7 @@ import type { useSvelteFlow } from '@xyflow/svelte';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import { toBackendError } from '$lib/backend/api';
+import { takes, type FilePort } from '$lib/properties/files';
 import { still } from '$lib/shell/motion';
 import type { AppModel } from '$lib/state/app.svelte';
 import { connection, hold } from './connection.svelte';
@@ -25,6 +26,12 @@ export interface Surface {
   /** Work goes on there. */
   enter: () => void;
 }
+/** A property that reads a file: one can be put there too. */
+export interface Slot {
+  model: AppModel;
+  node: string;
+  port: FilePort;
+}
 export type Phase = 'idle' | 'pressed' | 'held' | 'settling' | 'returning';
 
 const START = 4; // pixels before a press is a drag
@@ -38,6 +45,14 @@ class Carry {
   item = $state.raw<Item | null>(null);
   /** The graph the hand is over. */
   over = $state.raw<Surface | null>(null);
+  /** The property the hand is over. */
+  slot = $state.raw<Slot | null>(null);
+  /** A file is looked at by the service before it is used. */
+  checking = $state(false);
+  /** Where in the node the hand holds it, in the node's own pixels. */
+  grip = $state(0);
+  /** The last press became a drag: the click that follows it means nothing. */
+  moved = false;
   /** It was over one since it was taken. */
   been = $state(false);
   /** What that graph has for the node; `null` until the backend said it. */
@@ -54,6 +69,9 @@ class Carry {
   inner: HTMLElement | null = null;
 
   #surfaces = new Set<Surface>();
+  #slots = new Map<Element, Slot>();
+  /** What makes the node read the file in the hand, for a node `''`. */
+  #bindings: Promise<EditCommand[]> | null = null;
   #tile: HTMLElement | null = null;
   #down: P = { x: 0, y: 0 };
   #hand: P = { x: 0, y: 0 };
@@ -83,6 +101,19 @@ class Carry {
     };
   }
 
+  /** For an element: a property that reads files. */
+  readonly takes = (element: HTMLElement, slot: Slot | null) => {
+    const set = (next: Slot | null) => void (next ? this.#slots.set(element, next) : this.#slots.delete(element));
+    set(slot);
+    return { update: set, destroy: () => void this.#slots.delete(element) };
+  };
+
+  /** Whether what is in the hand can be put on a property that reads `port`. */
+  fits(port: FilePort): boolean {
+    const { item } = this;
+    return item?.reader !== undefined && this.phase === 'held' && this.refused === null && takes(port, item.id) && (!port.resource || port.definition.id === item.reader.definition.id);
+  }
+
   press(event: PointerEvent, item: Item, model: AppModel): void {
     if (event.button !== 0 || this.phase === 'held') return;
     this.#fly?.cancel();
@@ -95,6 +126,7 @@ class Carry {
     this.#free = event.altKey;
     this.item = item;
     this.phase = 'pressed';
+    this.moved = false;
     // Asked now, the answer is there when the hand moves.
     void this.#ask(model);
     this.#stop = new AbortController();
@@ -129,6 +161,7 @@ class Carry {
     this.#asked = model;
     this.offer = null;
     this.refused = null;
+    if (item.reader) void this.#check(item, model);
     try {
       const offer = await model.backend.insertionOffer(model.scoped(addCommand(item, null, null, model.scope)));
       if (this.#asked !== model || this.item !== item) return;
@@ -136,6 +169,20 @@ class Carry {
       if (this.over?.model === model) hold(model, offer);
     } catch (error) {
       if (this.#asked === model && this.item === item) this.refused = toBackendError(error).message;
+    }
+  }
+
+  /** Whether the file is what its name says: before it is put anywhere. */
+  async #check(item: Item, model: AppModel): Promise<void> {
+    const asked = model.fileBindings('', item.reader!, item.id);
+    this.#bindings = asked;
+    this.checking = true;
+    try {
+      await asked;
+    } catch (error) {
+      if (this.#bindings === asked) this.refused = toBackendError(error).message;
+    } finally {
+      if (this.#bindings === asked) this.checking = false;
     }
   }
 
@@ -153,6 +200,8 @@ class Carry {
     this.zoom = first?.flow.getZoom() ?? 1;
     // The hand keeps the place it took the row by.
     this.#hold = { x: Math.min(WIDTH - 12, Math.max(12, ((this.#down.x - row.left) / Math.max(1, row.width)) * WIDTH)), y: HEAD / 2 };
+    this.grip = this.#hold.x;
+    this.moved = true;
     this.#offset = { x: 0, y: 0 };
     this.#armed = false;
     this.#face = null;
@@ -196,6 +245,9 @@ class Carry {
       return inside;
     });
     if ((over ?? null) !== this.over) this.#enter(over ?? null);
+    const slot = over || !this.item?.reader ? null : this.#slotAt(x, y);
+    if (slot !== this.slot) this.slot = slot;
+    if (slot) this.been = true;
     let want = { x: 0, y: 0 };
     if (over) {
       this.#pan(over, box, passed);
@@ -217,6 +269,15 @@ class Carry {
     }
     this.#frame = requestAnimationFrame(this.#tick);
   };
+
+  /** The property that is seen there. */
+  #slotAt(x: number, y: number): Slot | null {
+    for (let at = document.elementFromPoint?.(x, y) ?? null; at; at = at.parentElement) {
+      const slot = this.#slots.get(at);
+      if (slot) return this.fits(slot.port) ? slot : null;
+    }
+    return null;
+  }
 
   #enter(surface: Surface | null): void {
     this.over = surface;
@@ -297,8 +358,10 @@ class Carry {
   #up(): void {
     if (this.phase === 'pressed') return this.#finish();
     if (this.phase !== 'held') return;
-    const { over, item, proposal, offer } = this;
+    const { over, item, proposal, offer, slot } = this;
+    if (slot && item?.reader && !this.refused) return void this.#fill(slot, item);
     if (!over || !item || this.refused) return this.cancel();
+    const bindings = this.#bindings;
     const raw = over.flow.screenToFlowPosition({ x: this.#hand.x - this.#hold.x * this.zoom, y: this.#hand.y - this.#hold.y * this.zoom });
     // A line holds exactly, whatever was still to go.
     const wish = proposal?.place ?? raw;
@@ -315,7 +378,8 @@ class Carry {
     if (offer) this.arriving = { model: over.model, node: offer.node };
     const end = over.flow.flowToScreenPosition(at);
     const flown = this.#flyTo(`translate3d(${end.x}px, ${end.y}px, 0) scale(${this.zoom})`, 130, 1);
-    void over.model.place(commands, offer?.node ?? null, moves).then(async (added) => {
+    const putting = item.reader ? this.#reading(over.model, bindings, commands, offer?.node ?? null, moves) : over.model.place(commands, offer?.node ?? null, moves);
+    void putting.then(async (added) => {
       await flown;
       if (this.phase !== 'settling' || this.item !== item) return;
       // It was refused, and the message says why: it goes back where it came from.
@@ -327,12 +391,40 @@ class Carry {
     });
   }
 
+  /** Puts down a node with the file it reads, once the service has looked at that. */
+  async #reading(model: AppModel, bindings: Promise<EditCommand[]> | null, commands: EditCommand[], node: string | null, moves: Record<string, P>): Promise<boolean> {
+    const set = await bindings?.catch(() => null);
+    if (!set || node === null) return false;
+    return model.place([...commands, ...set.map((command) => (command.op === 'set_binding' ? { ...command, node } : command))], node, moves);
+  }
+
+  /** Puts the file on a property: it reads that one from now on. */
+  async #fill(slot: Slot, item: Item): Promise<void> {
+    this.#let();
+    this.phase = 'settling';
+    const flown = this.#flyTo(this.element?.style.transform ?? 'none', 100, 0);
+    const read = await slot.model.readFile(slot.node, slot.port, item.id);
+    await flown;
+    if (this.phase !== 'settling' || this.item !== item) return;
+    if (read) this.#finish();
+    else await this.#back();
+  }
+
   /**
    * Adds `item` without a hand: after the node that is chosen and connected to
    * it where the backend says it fits, or in the middle of what is seen.
    */
   async add(item: Item, model: AppModel): Promise<boolean> {
     const surface = [...this.#surfaces].find((s) => s.model === model);
+    if (item.reader) {
+      const node = (await model.backend.insertionOffer(model.scoped(addCommand(item, null, null, model.scope))).catch(() => null))?.node;
+      if (node === undefined) return false;
+      let set: EditCommand[] = [];
+      const checked = await model.attempt(async () => {
+        set = await model.fileBindings(node, item.reader!, item.id);
+      });
+      return checked && model.place([addCommand(item, node, null, model.scope), ...set], node);
+    }
     const asked = addCommand(item, null, null, model.scope);
     const offer = surface ? await model.backend.insertionOffer(model.scoped(asked)).catch(() => null) : null;
     // Without a graph to see, or refused: the backend places it, or says why not.
@@ -375,6 +467,7 @@ class Carry {
     this.arriving = null;
     this.proposal = null;
     this.over = null;
+    this.slot = null;
     hold(null);
     this.phase = 'returning';
     const { item } = this;
@@ -407,6 +500,9 @@ class Carry {
     if (connection.held) hold(null);
     this.proposal = null;
     this.over = null;
+    this.slot = null;
+    this.checking = false;
+    this.#bindings = null;
     this.arriving = null;
     this.phase = 'idle';
     this.item = null;

@@ -2,6 +2,7 @@
   // What is in the hand, above everything. It is drawn by the node renderer, so
   // that it is the node that will stand there; its transform is written by the
   // gesture (`carry.svelte.ts`) and never from here.
+  import File from '@lucide/svelte/icons/file';
   import type { AppModel } from '$lib/state/app.svelte';
   import { carry } from './carry.svelte';
   import GenericNode from './GenericNode.svelte';
@@ -15,17 +16,24 @@
   const says = $derived.by(() => {
     if (carry.phase !== 'held') return '';
     if (carry.refused) return carry.refused;
+    if (carry.slot) return `${carry.slot.model.graph.nodes.find((n) => n.id === carry.slot!.node)?.data.title ?? carry.slot.node} reads this file`;
+    if (carry.over && carry.checking) return 'Looking at the file…';
     if (!carry.over) return carry.been ? 'Let go here and nothing changes' : '';
     if (carry.proposal?.kind === 'wire') return 'Into this connection';
     if (carry.proposal?.kind === 'near') return carry.proposal.links.length === 2 ? 'Connect both sides' : 'Connect';
     return '';
   });
+  /** A file is a file until it is over a graph; there it is the node that reads it. */
+  const plain = $derived(carry.item?.reader !== undefined && !carry.over && carry.phase === 'held');
 </script>
 
 {#if view}
-  <div class="held" class:away={carry.phase === 'held' && ((carry.been && !carry.over) || carry.refused !== null)} bind:this={carry.element} data-testid="carried" data-phase={carry.phase} data-proposal={carry.proposal?.kind ?? ''}>
-    <div class="face" class:lifted={carry.phase === 'held'} bind:this={carry.inner}><GenericNode data={view} selected={false} held /></div>
-    {#if says}<div class="says" class:refused={carry.refused !== null} style:scale={1 / carry.zoom}>{says}</div>{/if}
+  <div class="held" class:away={carry.phase === 'held' && ((carry.been && !carry.over && !carry.slot) || carry.refused !== null)} bind:this={carry.element} data-testid="carried" data-phase={carry.phase} data-proposal={carry.proposal?.kind ?? ''}>
+    {#if carry.item?.reader}
+      <div class="file" class:gone={!plain} style:left="{carry.grip}px" style:scale={1 / carry.zoom} data-testid="carried-file"><File size={13} class="shrink-0" /><span class="truncate">{carry.item.name}</span></div>
+    {/if}
+    <div class="face" class:lifted={carry.phase === 'held'} class:gone={plain} bind:this={carry.inner}><GenericNode data={view} selected={false} held /></div>
+    {#if says}<div class="says" class:refused={carry.refused !== null} class:plain style:left={plain ? `${carry.grip}px` : null} style:scale={1 / carry.zoom}>{says}</div>{/if}
   </div>
 {/if}
 
@@ -46,6 +54,28 @@
       opacity var(--motion-press) var(--ease),
       box-shadow var(--motion-press) var(--ease);
   }
+  .file {
+    position: absolute;
+    top: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 16rem;
+    width: max-content;
+    margin-left: -10px;
+    padding: 4px 10px;
+    transform-origin: 10px 0;
+    border-radius: 10px;
+    background: var(--popover);
+    box-shadow: var(--shadow-sheet);
+    font-size: 12px;
+    transition: opacity var(--motion-press) var(--ease);
+  }
+  .gone,
+  .face.gone,
+  .away .face.gone {
+    opacity: 0;
+  }
   .lifted {
     box-shadow: var(--shadow-sheet);
   }
@@ -65,6 +95,13 @@
     color: var(--background);
     font-size: 11px;
     width: max-content;
+  }
+  /* Under the file, not under the node that is not seen yet. */
+  .plain {
+    top: 34px;
+    margin: 0;
+    translate: -50% 0;
+    transform-origin: 50% 0;
   }
   .refused {
     background: var(--destructive);

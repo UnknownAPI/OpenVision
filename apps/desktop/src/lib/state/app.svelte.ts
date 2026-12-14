@@ -8,6 +8,8 @@ import type { Breakpoint } from '$lib/bindings/Breakpoint';
 import type { Patch } from '$lib/bindings/data/Patch';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
+import { filePorts, type FilePort } from '$lib/properties/files';
+import { insideOf } from '$lib/shell/project.svelte';
 import { ResourceModel } from './resource-manager.svelte';
 import type { DataModel } from './data.svelte';
 import type { StudioModel } from './studio.svelte';
@@ -732,6 +734,38 @@ export class AppModel {
     const added = await this.edit(commands, { moves });
     if (added && node !== null && this.current?.nodes[node] !== undefined) this.focusNode(node);
     return added;
+  }
+
+  /** What names files, and what reads them. */
+  readonly filePorts: FilePort[] = $derived(filePorts(this.catalog));
+
+  /**
+   * The commands that make input `port` of `node` read `file`. A resource is
+   * checked by the service first, which fixes its version too; throws what is
+   * wrong with it.
+   */
+  async fileBindings(node: NodeId, port: FilePort, file: string): Promise<EditCommand[]> {
+    if (port.resource) {
+      const { commands } = await this.#backend.referenceResource(file);
+      return commands.flatMap((command) => (command.op === 'set_binding' ? [{ ...command, node }] : []));
+    }
+    // As the service writes it: from the folder of the workflow where it is inside it.
+    const folder = this.doc?.path?.replace(/[\\/][^\\/]*$/, '') ?? null;
+    const written = (folder === null ? null : insideOf(folder, file)) ?? file;
+    return [{ op: 'set_binding', node, port: port.port, binding: { const: written } }];
+  }
+
+  /** Makes an input read a file: one change. A resource of another kind is refused, with the reason. */
+  async readFile(node: NodeId, port: FilePort, file: string): Promise<boolean> {
+    let commands: EditCommand[] | null = null;
+    const scope = this.scope;
+    const epoch = this.documentEpoch;
+    const checked = await this.#guard(async () => {
+      commands = await this.fileBindings(node, port, file);
+    });
+    // Another document or graph is shown by now.
+    if (!checked || commands === null || epoch !== this.documentEpoch || scope !== this.scope) return false;
+    return this.edit(commands);
   }
 
   /**

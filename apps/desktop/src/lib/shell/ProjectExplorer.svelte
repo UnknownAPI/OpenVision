@@ -8,6 +8,7 @@
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Image from '@lucide/svelte/icons/image';
+  import Plus from '@lucide/svelte/icons/plus';
   import Link2 from '@lucide/svelte/icons/link-2';
   import ListChecks from '@lucide/svelte/icons/list-checks';
   import Package from '@lucide/svelte/icons/package';
@@ -20,7 +21,11 @@
   import type { Category } from '$lib/bindings/Category';
   import type { ProjectEntry } from '$lib/bindings/ProjectEntry';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { carry } from '$lib/graph/carry.svelte';
+  import type { Item } from '$lib/graph/item';
+  import { readerOf } from '$lib/properties/files';
   import { scrolled } from './kept';
+  import { join } from './project.svelte';
   import { treeOf, type Branch } from './tree';
 
   let { model }: { model: AppModel } = $props();
@@ -88,6 +93,12 @@
   const here = $derived(project.inside(model.doc?.path ?? null));
   const open = $derived(new Set(bench.documents.map((d) => project.inside(d.doc?.path ?? null))));
 
+  /** A file that a node can read is that node to a graph, and itself to a property. */
+  function itemOf(entry: ProjectEntry): Item | null {
+    const reader = project.folder === null || entry.category === 'workflow' ? null : readerOf(model.filePorts, entry.path);
+    return reader && { kind: 'file', id: join(project.folder!, entry.path), name: entry.path.split('/').pop()!, definition: reader.definition, reader };
+  }
+
   /** What can be seen, in order: as far as the arrow keys go. */
   function key(event: KeyboardEvent) {
     const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
@@ -151,6 +162,7 @@
 {#snippet file(entry: ProjectEntry, depth: number)}
   {@const Sign = SIGNS[entry.category]}
   {@const name = entry.path.split('/').pop()}
+  {@const item = itemOf(entry)}
   <div class="group relative">
     <button
       class="row"
@@ -159,13 +171,19 @@
       role="treeitem"
       aria-selected={entry.path === here}
       title={[entry.name, entry.path, ...(entry.problems ?? []).map((p) => p.message)].filter(Boolean).join('\n')}
-      onclick={() => project.open(entry)}
+      onpointerdown={(event) => item && carry.press(event, item, model)}
+      onclick={(event) => {
+        // The end of a drag is no click.
+        if (event.detail > 0 && item && carry.moved) return;
+        void project.open(entry);
+      }}
       data-testid="file-{entry.path}"
     >
       <Sign size={14} class="shrink-0 text-muted-foreground" />
       <span class="truncate" class:font-semibold={open.has(entry.path)}>{name}</span>
       {#if entry.problems?.length}<CircleAlert size={13} class="shrink-0 text-destructive" aria-label="{entry.problems.length} problems" />{/if}
     </button>
+    {#if item}<button class="users add" title="Read it in the graph shown" aria-label="Read {name} in the graph" onclick={() => carry.add(item, model)} data-testid="use-{entry.path}"><Plus size={13} /></button>{/if}
     <button class="users" class:shown={project.usage?.path === entry.path} title="What uses this file" aria-label="What uses {name}" aria-expanded={project.usage?.path === entry.path} onclick={() => project.showUsers(entry.path)}><Link2 size={13} /></button>
   </div>
   {#if project.usage?.path === entry.path}
@@ -204,6 +222,12 @@
     border-radius: 6px;
     color: var(--muted-foreground);
     opacity: 0;
+  }
+  .add {
+    right: 24px;
+  }
+  .group:hover .row {
+    padding-right: 46px;
   }
   .group:hover .users,
   .users:focus-visible,

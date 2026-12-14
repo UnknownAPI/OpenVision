@@ -920,7 +920,9 @@ impl Extension for AiExtension {
                      `model-not-found`.",
                 )
                 .with_category(CATEGORY)
-                .with_input(input("path", "Path", text(), "The model file."))
+                .with_input(
+                    input("path", "Path", text(), "The model file.").naming_file(&[".onnx"]),
+                )
                 .with_input(
                     input(
                         "format",

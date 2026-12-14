@@ -17,6 +17,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ov, scenario } from './app.mjs';
+import { handOf } from './hand.mjs';
 
 const example = resolve(dirname(fileURLToPath(import.meta.url)), '../../../examples/foreground-ratio');
 
@@ -176,6 +177,45 @@ await scenario(
     await there('file-first.ovflow.json');
     check((await text('project-name')) === 'project', 'in the same folder');
     await shot('214-window-again');
+
+    console.log('a file of the project on the graph, and on a property');
+    const hand = handOf(page);
+    const middle = async (selector, across = 0.5) => {
+      const r = await box(selector);
+      return { x: r.x + r.w * across, y: r.y + r.h / 2 };
+    };
+    const nodes = () => page.evaluate(`[...document.querySelectorAll('[data-testid^="node-"].svelte-flow__node, .svelte-flow__node')].map((e) => e.dataset.id)`);
+    const path = () => page.evaluate(`document.querySelector('${tid('inspector-input-path')} input')?.value ?? null`);
+    if (!(await page.evaluate(`${q('file-more/sample.ppm')} !== null`))) await click('folder-more');
+    await there('file-more/sample.ppm');
+    const known = await nodes();
+    const pane = await box('.svelte-flow__pane');
+    await hand.go(await middle(tid('file-more/sample.ppm'), 0.3));
+    await hand.press();
+    await hand.go({ x: pane.x + pane.w * 0.5, y: pane.y + pane.h * 0.8 }, 700);
+    check((await page.evaluate(`${q('carried')}?.innerText ?? ''`)).includes('Load Image'), 'over the graph the file is the node that reads it');
+    await shot('215-file-carried');
+    await hand.release();
+    await until('the node', async () => (await nodes()).length === known.length + 1);
+    await until('what it reads', async () => (await path()) === 'sample.ppm');
+    check(true, 'it reads that file, named as from the folder of the workflow');
+    await hand.go(await middle(tid('file-sample.ppm'), 0.3));
+    await hand.press();
+    await hand.go(await middle(tid('inspector-input-path'), 0.6), 700);
+    check(await page.evaluate(`${q('inspector-input-path')}.classList.contains('here')`), 'the property says that it takes the file');
+    await hand.release();
+    await until('the other file', async () => ((await path()) ?? '').endsWith('project/sample.ppm') || ((await path()) ?? '').endsWith('project\\\\sample.ppm'));
+    check(true, 'it reads the other file, which is outside the folder of the workflow');
+    await click('choose-file-path');
+    await there('file-choice');
+    await shot('216-file-choice');
+    await page.key('Escape', { keyCode: 27 });
+    await gone('file-choice');
+    for (let i = 0; i < 2; i++) {
+      await page.click('[aria-label="Undo"]');
+      await page.pause(200);
+    }
+    check((await nodes()).length === known.length && !(await changed()), 'two changes, undone by two steps');
 
     rmSync(file('project/first.ovflow.json'));
     await again([]);

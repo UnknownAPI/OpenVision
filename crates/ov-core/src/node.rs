@@ -43,6 +43,13 @@ pub struct InputDefinition {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub range: Option<NumberRange>,
+    /// For a text input that names a file: what the name may end with
+    /// (`.png`), in lower case. Editors then offer the files there are and
+    /// take one that is dropped. It restricts nothing: the node says what it
+    /// can read when it runs. Empty: the text names no file.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub files: Vec<String>,
 }
 
 /// The values a numeric input accepts, bounds included. Either bound may be
@@ -82,6 +89,7 @@ impl InputDefinition {
             default: None,
             advanced: false,
             range: None,
+            files: Vec::new(),
         }
     }
 
@@ -94,6 +102,13 @@ impl InputDefinition {
     /// Restricts a numeric input to `min..=max` (either may be `None`).
     pub fn with_range(mut self, min: Option<f64>, max: Option<f64>) -> Self {
         self.range = Some(NumberRange { min, max });
+        self
+    }
+
+    /// Says that the text names a file ending with one of `suffixes` (see
+    /// [`InputDefinition::files`]).
+    pub fn naming_file(mut self, suffixes: &[&str]) -> Self {
+        self.files = suffixes.iter().map(|s| s.to_lowercase()).collect();
         self
     }
 

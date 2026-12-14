@@ -2133,11 +2133,11 @@
     </div>
   {/if}
   </div>
-  <!-- One line of the pane is its own. What needs more lies over the picture:
-       the picture never moves for what is said about it. -->
+  <!-- One line of the pane, what matters most first; the rest shows under the
+       pointer. Neither the picture nor its tools move for what is said. -->
   <div class="relative h-5 shrink-0">
   <div
-    class="absolute inset-x-0 bottom-0 z-10 flex min-h-5 flex-wrap items-center gap-x-3 border-t bg-panel px-2 font-mono text-[11px] leading-5 text-muted-foreground [&>*]:max-w-full [&>*]:truncate"
+    class="absolute inset-x-0 bottom-0 z-10 flex h-5 items-center gap-x-3 overflow-hidden border-t bg-panel px-2 font-mono text-[11px] leading-5 text-muted-foreground hover:h-auto hover:flex-wrap [&>*]:max-w-full [&>*]:shrink-0 [&>*]:truncate [&>:first-child]:-order-2 [&>.text-destructive]:-order-1 [&>.text-warning]:-order-1"
     data-testid="image-info"
   >
     {#if current}

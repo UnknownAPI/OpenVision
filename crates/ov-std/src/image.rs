@@ -395,6 +395,9 @@ pub fn register(registrar: &mut Registrar) {
             .with_category(CATEGORY)
             .with_input(
                 InputDefinition::new(PortId::from_static("path"), "Path", core_types::STRING)
+                    .naming_file(&[
+                        ".png", ".jpg", ".jpeg", ".bmp", ".pnm", ".pgm", ".ppm", ".pbm",
+                    ])
                     .with_description("File to load."),
             )
             .with_input(

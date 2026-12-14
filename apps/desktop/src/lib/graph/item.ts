@@ -1,20 +1,26 @@
 // Something of the library that can become a node: a registered type, a
-// subgraph to call, a structured operation. Each is added by one command.
+// subgraph to call, a structured operation; or a file, as the node that reads
+// it. Each is added by one command, a file with what makes the node read it.
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { Position } from '$lib/bindings/Position';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
+import type { FilePort } from '$lib/properties/files';
 
 export interface Item {
-  kind: 'node' | 'subgraph' | 'operation';
+  kind: 'node' | 'subgraph' | 'operation' | 'file';
+  /** Of a file: its path. */
   id: string;
   name: string;
   /** Known before the backend was asked: that of a registered type. */
   definition: NodeDefinition | null;
+  /** Of a file: what reads it. */
+  reader?: FilePort;
 }
 
 export function addCommand(item: Item, id: string | null = null, position: Position | null = null, within: SubgraphId | null = null): EditCommand {
   if (item.kind === 'node') return { op: 'add_node', node_type: item.id, id, position };
   if (item.kind === 'subgraph') return { op: 'insert_node', id, node: { call: item.id }, position };
+  if (item.reader) return { op: 'add_node', node_type: item.reader.definition.id, id, position };
   return { op: 'add_operation', operation: item.id, within, id, position };
 }

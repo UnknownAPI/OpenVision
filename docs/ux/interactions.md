@@ -617,3 +617,69 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Performance target:** none
 - **Verification:** src/lib/properties/properties.test.ts
 - **Review:** none
+
+## Say which file a node reads
+
+`file.choose`
+
+- **Workspace:** workflow
+- **Preconditions:** A property that names a file
+- **Trigger:** The folder beside the field
+- **Feedback:** The files of the project that fit, the present one first; what has problems is marked
+- **Transient state:** The list lies over what follows
+- **Result:** The path, and for a resource its version
+- **Validation:** The service reads a resource and checks it when it is taken, before it can be put anywhere
+- **Commit:** One edit command or batch, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape, a press elsewhere
+- **Failure:** The reason under the hand; it goes back where it came from and nothing is changed
+- **Undo:** yes
+- **Keyboard:** Write to find, arrows, Enter
+- **Reduced motion:** No flight, no cross-fade: it is there at once
+- **Performance target:** none
+- **Verification:** src/lib/properties/files.test.ts; bench/properties.mjs (a page with stand-in answers); e2e/window.mjs (the application, in CI)
+- **Review:** none
+
+## Put a file on the property that reads it
+
+`file.carry.property`
+
+- **Workspace:** workflow
+- **Preconditions:** A file of the project explorer that a node can read; its value is a constant or the default
+- **Trigger:** Drag it onto the property
+- **Feedback:** The file follows the hand; properties that take it have an outline, the one under the hand is filled and says what reads it
+- **Transient state:** What is in the hand; the document is untouched
+- **Result:** The path, and for a resource its version
+- **Validation:** The service reads a resource and checks it when it is taken, before it can be put anywhere
+- **Commit:** One edit command or batch, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape, or let go elsewhere
+- **Failure:** The reason under the hand; it goes back where it came from and nothing is changed
+- **Undo:** yes
+- **Keyboard:** file.choose
+- **Reduced motion:** No flight, no cross-fade: it is there at once
+- **Performance target:** none
+- **Verification:** src/lib/properties/files.test.ts; bench/properties.mjs (a page with stand-in answers); e2e/window.mjs (the application, in CI)
+- **Review:** none
+
+## Use a file in the workflow
+
+`file.carry.graph`
+
+- **Workspace:** workflow
+- **Preconditions:** A file that a node can read
+- **Trigger:** Drag it onto the graph
+- **Feedback:** It turns into the node that reads it, with the same lines and offers as from the library (graph.add-node.drag)
+- **Transient state:** What is in the hand
+- **Result:** The node, connected where that was offered, reading the file
+- **Validation:** The service reads a resource and checks it when it is taken, before it can be put anywhere
+- **Commit:** One edit command or batch, one undo step
+- **Completion:** The value of the returned document
+- **Cancellation:** Escape, or let go outside the graph
+- **Failure:** The reason under the hand; it goes back where it came from and nothing is changed
+- **Undo:** yes
+- **Keyboard:** The plus beside the file, reached with Tab
+- **Reduced motion:** No flight, no cross-fade: it is there at once
+- **Performance target:** none
+- **Verification:** src/lib/properties/files.test.ts; bench/properties.mjs (a page with stand-in answers); e2e/window.mjs (the application, in CI)
+- **Review:** none
