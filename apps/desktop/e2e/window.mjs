@@ -260,7 +260,7 @@ await scenario(
     answer(file('project/more/brighter.ovexp.json'));
     await ctrl('k', 'KeyK', 75);
     await there('palette-query');
-    await page.send('Input.insertText', { text: 'set the changes aside' });
+    await page.send('Input.insertText', { text: 'move changes to an experiment' });
     await page.pause(300);
     await page.key('Enter', { keyCode: 13, text: '\r' });
     await there('experiment');

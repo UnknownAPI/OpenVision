@@ -129,8 +129,8 @@ await scenario(
     const level = found.trial.settings.level;
     check(level >= 78 && level <= 99, `the best level tells dust from scratches: ${level}`);
     check(metric(found, 'acceptance.false_rejection') === 0 && metric(found, 'acceptance.false_acceptance') === 0, 'no good plate is rejected and no bad one accepted');
-    await has(`trial-${best}`, 'nothing better');
-    await has('trial-1', 'as it is');
+    await has(`trial-${best}`, 'Pareto-optimal');
+    await has('trial-1', 'baseline');
     await shot('191-search-ended');
 
     console.log('a person compares and chooses');

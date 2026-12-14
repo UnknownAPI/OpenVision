@@ -350,6 +350,7 @@
     minZoom={0.1}
     maxZoom={3}
     onlyRenderVisibleElements={nodes.length > DRAW_ALL_UP_TO}
+    edgesFocusable={false}
     deleteKey={['Delete', 'Backspace']}
     onbeforeconnect={connect}
     connectionRadius={Math.min(60, 24 / Math.max(0.2, viewport.zoom))}

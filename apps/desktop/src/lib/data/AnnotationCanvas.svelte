@@ -736,7 +736,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <canvas
     bind:this={top}
-    class="absolute inset-0 size-full touch-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+    class="absolute inset-0 size-full touch-none -outline-offset-2!"
     style:cursor={cursor}
     tabindex="0"
     aria-label="{label}. Wheel zooms, dragging beside annotations moves, 0 fits."

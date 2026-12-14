@@ -1033,6 +1033,25 @@ fn a_shape_of_another_picture_needs_a_relation_or_a_named_assumption() {
     shape["value"]["width"] = json!(1.0);
     let changed = carry(5, json!({"shape": shape}));
     assert_eq!(changed.unwrap_err().code, "source-changed");
+    // A window gives `70.0` back as `70`: it is the same shape.
+    fn as_a_window_writes(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Number(n) => {
+                let x = n.as_f64().unwrap();
+                if x.fract() == 0.0 {
+                    *value = json!(x as i64);
+                }
+            }
+            serde_json::Value::Object(all) => all.values_mut().for_each(as_a_window_writes),
+            serde_json::Value::Array(all) => all.iter_mut().for_each(as_a_window_writes),
+            _ => {}
+        }
+    }
+    let mut rewritten = scratch["geometry"].clone();
+    as_a_window_writes(&mut rewritten);
+    assert_ne!(rewritten, scratch["geometry"]);
+    let again = carry(5, json!({"shape": rewritten})).unwrap();
+    assert_eq!(again["carry"]["choices"], json!(["same_pixels"]));
     // Off the picture it is nothing.
     shape["value"]["center"]["x"] = json!(900.0);
     let outside = carry(

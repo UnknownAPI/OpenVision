@@ -23,8 +23,22 @@ changes of this table yet.
 | Calibration and measurement studios | method options without default | rows with default and reset | page, component | |
 | Keys | *none*, *No keys* | *Assign*, *Remove shortcut* | page | |
 | Learning Center | conversational titles | names of the subject | page, component | concepts and node texts not revised |
-| Panel below the graph, resources | | wording | page, without data | with a run, a debug session and recordings |
-| Versions, Task Center, node library, palette | | | page | no finding yet; not reviewed with much content |
+| Dataset and batch panel | samples, runs and results in one row of controls | samples at the left, *Batch run* beside them: what is missing, counts, expected and found | page, component | |
+| Debugger, recordings, timings | lists without headings; identifiers of types | call stack, computed values and breakpoints apart; a recording as events and values; types by name; *Expand all* | page, component | |
+| Outputs of a node | their buttons did not answer the mouse after they moved into the line that can be dragged (found by CI) | a press on a control is not the beginning of a drag | page with a real pointer, component | to be read in CI |
+| Version control, comparison, conflicts | words of our own for what Git has names for | *Staged changes*, *Stage all*, *Incoming*, *Current*; the button says why it cannot commit | page, component | |
+| Task Center | raw states and times | titles, local dates, *Failures only* | page, component | |
+| Node library, palette | | no finding | page | |
+| A shape kept for another sample | never offered when a coordinate was a whole number: the service took `140` for another number than `140.0` (found by CI) | the same shape however its numbers are written (`Geometry::same_as`) | service test | to be read in CI |
 
-Not done: the whole window at narrow widths with every popup open, the keyboard alone through
-each way, and a comparison on macOS and Linux.
+**Popups and the keyboard.** `bench/popups.mjs` (part of `pnpm check:window`) opens every popup of
+the pages with the keyboard at 960 × 600, the smallest window the application allows: it must lie
+inside the window, uncovered and uncut, close with Escape and give the focus back. Then it goes
+through each page with Tab: what has the focus must be in sight, show it and have a name. It found,
+now corrected: popups that Escape did not close unless one had clicked into them, focus lost with a
+popup, buttons without a visible focus, handles between panels without a name, and a stop of Tab on
+every connection of the graph. In menus the arrow keys go from entry to entry.
+It covers the openers of these pages, not every state of the application.
+
+Not done: whole ways by keyboard alone with real data, a comparison on macOS and Linux, and any
+judgement by a person.

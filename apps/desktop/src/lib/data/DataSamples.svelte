@@ -162,7 +162,7 @@
           bind:this={scroller}
           bind:clientWidth={width}
           bind:clientHeight={height}
-          class="min-h-0 flex-1 overflow-y-auto bg-background outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          class="min-h-0 flex-1 overflow-y-auto bg-background -outline-offset-2!"
           onscroll={(e) => (data.look.top = e.currentTarget.scrollTop)}
           onkeydown={key}
           role="listbox"

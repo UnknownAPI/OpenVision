@@ -175,6 +175,7 @@ async function main() {
   check(tasks.includes('classification') && !tasks.includes('detection'), 'only the tasks this version has labels for can be chosen');
   await click('train-task-classification');
   await choose('train-architecture', 'example.linear');
+  await click('train-about');
   await has('train-form', 'One weight per pixel and class');
   check((await text('train-kept')).includes('never used for training'), 'the locked part is said to stay out');
   await put('train-name', 'Sides');
@@ -219,7 +220,7 @@ async function main() {
   await there('model', 60_000);
   const model = () => ov('train', 'models', dataset).answer.find((m) => m.id === 'm0001');
   check(model().stage === 'compatible' && model().verification.passed, 'OpenVision says what the trained network said');
-  await has('model-proof', 'Yes');
+  await has('model-proof', 'Passed');
   await choose('model-partition', 'test');
   await click('model-evaluate');
   await there('evidence-e0001', 60_000);

@@ -137,7 +137,7 @@
 
   {#if d && a}
     <details class="text-muted-foreground">
-      <summary>About {a.title}</summary>
+      <summary data-testid="train-about">About {a.title}</summary>
       <p class="ov-text pt-1">{a.description} Requires {a.needs.join('; ')}. License: {a.licence}.</p>
       {#each a.limitations as l (l)}<p class="ov-text pt-1">{l}</p>{/each}
     </details>

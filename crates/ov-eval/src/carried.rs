@@ -86,7 +86,8 @@ pub(crate) fn carried(
         }
         if let Some(annotation) = &from.annotation {
             let known = sample.annotations.iter().find(|a| &a.id == annotation);
-            if known.and_then(|a| a.geometry.as_ref()) != Some(&request.shape) {
+            let shape = known.and_then(|a| a.geometry.as_ref());
+            if !shape.is_some_and(|shape| shape.same_as(&request.shape)) {
                 return error(
                     "source-changed",
                     format!("annotation `{annotation}` of `{id}` is not this shape any more"),

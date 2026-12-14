@@ -1687,7 +1687,10 @@ fn state_verb(state: ReviewState) -> &'static str {
 /// Keeps what was proposed once a person changes it, and takes the
 /// annotation back to work.
 fn note_correction(before: &Annotation, after: &mut Annotation) {
-    let reshaped = before.geometry != after.geometry;
+    let reshaped = match (&before.geometry, &after.geometry) {
+        (Some(before), Some(after)) => !before.same_as(after),
+        (before, after) => before != after,
+    };
     let renamed = before.class != after.class;
     if !reshaped && !renamed {
         return;

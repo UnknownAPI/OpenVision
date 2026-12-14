@@ -368,6 +368,32 @@ pub struct Geometry {
     pub value: Literal,
 }
 
+impl Geometry {
+    /// The same shape, however its numbers are written: a program without
+    /// integers gives `140.0` back as `140`.
+    pub fn same_as(&self, other: &Self) -> bool {
+        self.ty == other.ty && same_value(&self.value, &other.value)
+    }
+}
+
+fn same_value(a: &Literal, b: &Literal) -> bool {
+    match (a, b) {
+        // Only the way the number is written may differ.
+        (Literal::Int(int), Literal::Float(float)) | (Literal::Float(float), Literal::Int(int)) => {
+            *int as f64 == *float
+        }
+        (Literal::List(a), Literal::List(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_value(a, b))
+        }
+        (Literal::Map(a), Literal::Map(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(key, a)| b.get(key).is_some_and(|b| same_value(a, b)))
+        }
+        _ => a == b,
+    }
+}
+
 /// What a text region says.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

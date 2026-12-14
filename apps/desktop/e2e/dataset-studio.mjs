@@ -349,7 +349,7 @@ async function main() {
       await page.waitFor(`(${select} ?? null) !== null`, label);
       await page.evaluate(`(() => { const s = ${select}; s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     };
-    await set(`What ${port} becomes`, value);
+    await set(`Target of ${port}`, value);
     await set(`Class of ${port}`, cls);
   };
   // It runs on what is selected: the editor left one sample selected.

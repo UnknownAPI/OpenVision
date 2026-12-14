@@ -102,7 +102,8 @@ await scenario(
     await page.key('F', { code: 'KeyF', keyCode: 70, modifiers: 8 });
     await page.waitFor(`document.querySelectorAll('.ov-node.ov-apart').length > 0`, 'the others to step back');
     const apart = await page.evaluate(`[...document.querySelectorAll('.ov-node.ov-apart')].map((n) => n.dataset.testid)`);
-    check(apart.includes(`node-${between}`) && !['load', 'gray', 'invert', 'count', 'ratio', 'compare'].some((id) => apart.includes(`node-${id}`)), `only ${apart.join(', ')} has nothing to do with it`);
+    // What is compared comes from the node between now: no way leads from the threshold to it any more.
+    check(same([...apart].sort(), [`node-${between}`, 'node-compare'].sort()), `only ${apart.join(', ')} have nothing to do with it`);
     await shot('w3-what-belongs');
     await page.key('F', { code: 'KeyF', keyCode: 70, modifiers: 8 });
     await page.waitFor(`document.querySelectorAll('.ov-apart').length === 0`, 'all of it again');

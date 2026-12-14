@@ -237,7 +237,7 @@
   <div class="relative min-h-0 flex-1 bg-neutral-900" bind:clientWidth={size.width} bind:clientHeight={size.height}>
     <canvas
       bind:this={canvas}
-      class="absolute inset-0 size-full touch-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      class="absolute inset-0 size-full touch-none -outline-offset-2!"
       class:cursor-crosshair={studio.tool !== 'select'}
       tabindex="0"
       aria-label={info ? `Picture ${studio.selected}. ${hint} Wheel zooms, drag moves, 0 fits.` : 'No image'}

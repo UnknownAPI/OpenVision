@@ -33,7 +33,7 @@
   <Resizable.Pane defaultSize={40} minSize={20}>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
-      class="h-full overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      class="h-full overflow-auto -outline-offset-2!"
       role="group"
       aria-label="Results (use the arrow keys to navigate)"
       tabindex="0"

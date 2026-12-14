@@ -51,6 +51,12 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   Run 49401191007 on `1c05fee` was replaced by the next push; before that its ONNX scenarios failed:
   eight scenarios knew the chosen node by a line the inspector no longer has. It says its node and
   type as data now (`data-node`, `data-type`), and the scenarios read that. **Not yet read in CI.**
+  Run 49406638301 on `a3820bd` (the first that ran to its end since the review began): 14 of 17 jobs
+  passed. `picture` found a fault of the dataset service (a shape was compared by how its numbers
+  are written), corrected with a test; `dataset-studio`, `training`, `optimization` and `window`
+  read words that had changed; `wiring` expected a node that its own step had cut off; on macOS a
+  test of the thread budget counted threads other tests of the process had taken and has a process
+  of its own now (`crates/ov-core/tests/threads.rs`). The steps after those have **not run yet**.
   Next: what surfaces.md has open.
   **Before it**, three things that belong together:
   *A shape and its place.* Equal size is no relation any more. `ov_session::carry_shape`,
