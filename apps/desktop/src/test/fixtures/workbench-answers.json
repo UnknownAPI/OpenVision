@@ -1,0 +1,468 @@
+{
+  "events": {
+    "events": [
+      {
+        "depth": 0,
+        "error": {
+          "kind": "processing",
+          "message": "division by zero",
+          "path": [
+            {
+              "node": "op",
+              "subgraph": "divide"
+            }
+          ]
+        },
+        "exclusive_ns": 0,
+        "id": 3,
+        "inclusive_ns": 0,
+        "kind": "node",
+        "node": "safe",
+        "node_type": "core.if",
+        "parent": null,
+        "path": "safe",
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "failed",
+        "thread": 0
+      },
+      {
+        "depth": 1,
+        "exclusive_ns": 0,
+        "id": 4,
+        "inclusive_ns": 0,
+        "kind": "run",
+        "label": "then",
+        "parent": 3,
+        "path": "safe[then]",
+        "started_ns": 0,
+        "status": "failed",
+        "subgraph": "divide"
+      },
+      {
+        "depth": 1,
+        "error": {
+          "kind": "processing",
+          "message": "division by zero"
+        },
+        "exclusive_ns": 0,
+        "id": 5,
+        "inclusive_ns": 0,
+        "kind": "node",
+        "node": "op",
+        "node_type": "std.math.divide",
+        "parent": 4,
+        "path": "safe[then]/op",
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "failed",
+        "thread": 0
+      }
+    ],
+    "total": 3
+  },
+  "moment": {
+    "around": [
+      {
+        "depth": 0,
+        "error": {
+          "kind": "processing",
+          "message": "division by zero",
+          "path": [
+            {
+              "node": "op",
+              "subgraph": "divide"
+            }
+          ]
+        },
+        "exclusive_ns": 0,
+        "id": 3,
+        "inclusive_ns": 0,
+        "kind": "node",
+        "node": "safe",
+        "node_type": "core.if",
+        "parent": null,
+        "path": "safe",
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "failed",
+        "thread": 0
+      },
+      {
+        "depth": 1,
+        "exclusive_ns": 0,
+        "id": 4,
+        "inclusive_ns": 0,
+        "kind": "run",
+        "label": "then",
+        "parent": 3,
+        "path": "safe[then]",
+        "started_ns": 0,
+        "status": "failed",
+        "subgraph": "divide"
+      }
+    ],
+    "event": {
+      "depth": 1,
+      "error": {
+        "kind": "processing",
+        "message": "division by zero"
+      },
+      "exclusive_ns": 0,
+      "id": 5,
+      "inclusive_ns": 0,
+      "kind": "node",
+      "node": "op",
+      "node_type": "std.math.divide",
+      "parent": 4,
+      "path": "safe[then]/op",
+      "ready_ns": 0,
+      "started_ns": 0,
+      "status": "failed",
+      "thread": 0
+    },
+    "not_recorded": [],
+    "values": {}
+  },
+  "profile": {
+    "most_work": [
+      {
+        "on_critical_path": true,
+        "path": "threshold",
+        "share": 0.6
+      },
+      {
+        "on_critical_path": false,
+        "path": "count",
+        "share": 0.3
+      }
+    ],
+    "nodes_omitted": 0,
+    "optimized_build": false,
+    "profile": {
+      "busy_ns": 0,
+      "copies": {},
+      "critical_path": [
+        {
+          "duration_ns": 0,
+          "node": "load"
+        },
+        {
+          "duration_ns": 0,
+          "node": "gray"
+        },
+        {
+          "duration_ns": 0,
+          "node": "threshold"
+        },
+        {
+          "duration_ns": 0,
+          "node": "count"
+        }
+      ],
+      "engine_ns": 0,
+      "longest_path_ns": 0,
+      "memory": {
+        "extensions": {
+          "backing_bytes": 64,
+          "logical_bytes": 0
+        },
+        "images": {
+          "backing_bytes": 64,
+          "logical_bytes": 96
+        },
+        "structures": {
+          "backing_bytes": 64,
+          "logical_bytes": 0
+        },
+        "tensors": {
+          "backing_bytes": 64,
+          "logical_bytes": 0
+        },
+        "total": {
+          "backing_bytes": 64,
+          "logical_bytes": 96
+        },
+        "unmeasured": 0
+      },
+      "nodes": [
+        {
+          "copies": {},
+          "executions": 1,
+          "failed": 0,
+          "max_ns": 0,
+          "median_ns": 0,
+          "min_ns": 0,
+          "node": "compare",
+          "node_type": "std.math.less_or_equal",
+          "output_memory": {
+            "backing_bytes": 64,
+            "logical_bytes": 0
+          },
+          "own_work_ns": 0,
+          "path": "compare",
+          "reused": 0,
+          "skipped": 0,
+          "slowest": "compare",
+          "work_ns": 0
+        },
+        {
+          "copies": {},
+          "executions": 1,
+          "failed": 0,
+          "max_ns": 0,
+          "median_ns": 0,
+          "min_ns": 0,
+          "node": "count",
+          "node_type": "std.image.count_nonzero",
+          "output_memory": {
+            "backing_bytes": 64,
+            "logical_bytes": 0
+          },
+          "own_work_ns": 0,
+          "path": "count",
+          "reused": 0,
+          "skipped": 0,
+          "slowest": "count",
+          "work_ns": 0
+        },
+        {
+          "copies": {},
+          "executions": 1,
+          "failed": 0,
+          "max_ns": 0,
+          "median_ns": 0,
+          "min_ns": 0,
+          "node": "gray",
+          "node_type": "std.image.to_grayscale",
+          "output_memory": {
+            "backing_bytes": 64,
+            "logical_bytes": 16
+          },
+          "own_work_ns": 0,
+          "path": "gray",
+          "reused": 0,
+          "skipped": 0,
+          "slowest": "gray",
+          "work_ns": 0
+        },
+        {
+          "copies": {},
+          "executions": 1,
+          "failed": 0,
+          "max_ns": 0,
+          "median_ns": 0,
+          "min_ns": 0,
+          "node": "invert",
+          "node_type": "example.image.invert",
+          "output_memory": {
+            "backing_bytes": 64,
+            "logical_bytes": 16
+          },
+          "own_work_ns": 0,
+          "path": "invert",
+          "reused": 0,
+          "skipped": 0,
+          "slowest": "invert",
+          "work_ns": 0
+        },
+        {
+          "copies": {},
+          "executions": 1,
+          "failed": 0,
+          "max_ns": 0,
+          "median_ns": 0,
+          "min_ns": 0,
+          "node": "load",
+          "node_type": "std.image.load",
+          "output_memory": {
+            "backing_bytes": 64,
+            "logical_bytes": 48
+          },
+          "own_work_ns": 0,
+          "path": "load",
+          "reused": 0,
+          "skipped": 0,
+          "slowest": "load",
+          "work_ns": 0
+        },
+        {
+          "copies": {},
+          "executions": 1,
+          "failed": 0,
+          "max_ns": 0,
+          "median_ns": 0,
+          "min_ns": 0,
+          "node": "ratio",
+          "node_type": "std.math.divide",
+          "output_memory": {
+            "backing_bytes": 64,
+            "logical_bytes": 0
+          },
+          "own_work_ns": 0,
+          "path": "ratio",
+          "reused": 0,
+          "skipped": 0,
+          "slowest": "ratio",
+          "work_ns": 0
+        },
+        {
+          "copies": {},
+          "executions": 1,
+          "failed": 0,
+          "max_ns": 0,
+          "median_ns": 0,
+          "min_ns": 0,
+          "node": "threshold",
+          "node_type": "std.image.threshold",
+          "output_memory": {
+            "backing_bytes": 64,
+            "logical_bytes": 16
+          },
+          "own_work_ns": 0,
+          "path": "threshold",
+          "reused": 0,
+          "skipped": 0,
+          "slowest": "threshold",
+          "work_ns": 0
+        }
+      ],
+      "not_measured": [
+        {
+          "reason": "the system counts it in steps of about 15 ms, longer than most nodes take",
+          "what": "processor time per node"
+        }
+      ],
+      "omitted_runs": 0,
+      "parallelism": 1.5,
+      "speedup_limit": 1.5,
+      "status": "completed",
+      "threads": 16,
+      "total_ns": 0,
+      "work_ns": 0
+    }
+  },
+  "record": {
+    "configuration": {
+      "debugged": false,
+      "diagnostics": "full",
+      "effects": "allow",
+      "inputs": {
+        "b": {
+          "key": "76c6b6a40ac4e14737969eb4f1dc92b9",
+          "literal": 0.0,
+          "summary": 0.0,
+          "type": "core.float"
+        }
+      },
+      "reuse": false,
+      "variables": {}
+    },
+    "content_hash": "fnv1a64:64dc2eb7729a48d0",
+    "created": 2,
+    "diagnostics": [],
+    "duration_ns": 0,
+    "events": 6,
+    "files": [],
+    "first_failure": "safe[then]/op",
+    "left_out": {
+      "events": 0,
+      "iterations": 0,
+      "values": 0
+    },
+    "outputs": {
+      "m": {
+        "validity": "valid",
+        "value": {
+          "key": "d863efc89a1c31729b4fb57d631efc86",
+          "literal": 12.0,
+          "summary": 12.0,
+          "type": "core.float"
+        }
+      },
+      "q": {
+        "reason": "source node `safe` failed",
+        "validity": "invalid"
+      }
+    },
+    "policy": {
+      "images": true,
+      "max_bytes": 268435456,
+      "max_events": 50000,
+      "nodes": [],
+      "values": "all"
+    },
+    "status": "failed",
+    "versions": {
+      "engine": "0.1.0",
+      "example.imaging": "0.1.0",
+      "openvision.core": "0.15.0",
+      "openvision.std": "0.3.0"
+    },
+    "workflow": "Guarded division"
+  },
+  "recording": {
+    "configuration": {
+      "debugged": false,
+      "diagnostics": "full",
+      "effects": "allow",
+      "inputs": {
+        "b": {
+          "key": "76c6b6a40ac4e14737969eb4f1dc92b9",
+          "literal": 0.0,
+          "summary": 0.0,
+          "type": "core.float"
+        }
+      },
+      "reuse": false,
+      "variables": {}
+    },
+    "content_hash": "fnv1a64:64dc2eb7729a48d0",
+    "created": 2,
+    "diagnostics": [],
+    "duration_ns": 0,
+    "events": 6,
+    "files": [],
+    "first_failure": "safe[then]/op",
+    "left_out": {
+      "events": 0,
+      "iterations": 0,
+      "values": 0
+    },
+    "outputs": {
+      "m": {
+        "validity": "valid",
+        "value": {
+          "key": "d863efc89a1c31729b4fb57d631efc86",
+          "literal": 12.0,
+          "summary": 12.0,
+          "type": "core.float"
+        }
+      },
+      "q": {
+        "reason": "source node `safe` failed",
+        "validity": "invalid"
+      }
+    },
+    "policy": {
+      "images": true,
+      "max_bytes": 268435456,
+      "max_events": 50000,
+      "nodes": [],
+      "values": "all"
+    },
+    "status": "failed",
+    "versions": {
+      "engine": "0.1.0",
+      "example.imaging": "0.1.0",
+      "openvision.core": "0.15.0",
+      "openvision.std": "0.3.0"
+    },
+    "workflow": "Guarded division"
+  },
+  "tasks": {
+    "active": 0,
+    "tasks": [],
+    "waiting": 0
+  }
+}

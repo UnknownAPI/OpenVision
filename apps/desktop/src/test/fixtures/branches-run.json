@@ -51,9 +51,13 @@
                 "outputs": {
                   "result": "12"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "multiply"
           }
@@ -63,7 +67,10 @@
         "outputs": {
           "q": "12"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -81,9 +88,13 @@
                 "outputs": {
                   "result": "2"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "divide"
           }
@@ -93,7 +104,10 @@
         "outputs": {
           "q": "2"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       }
     ],
     "outputs": {

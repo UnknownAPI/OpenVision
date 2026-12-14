@@ -149,3 +149,27 @@ Still open for Milestone 9: packed `List<Float>` (profiles, signals) and
 keypoint lists; OpenCV adapters producing packed contours directly; and
 whether lazily built items should be dropped again under memory
 pressure.
+
+## Amendment: Milestone 9 (2026-12-13)
+
+What was left open is decided:
+
+- **Lists of numbers** (profiles, residuals, matrices as lists) are stored as
+  their numbers: `Value::floats` makes one, `ListValue::floats` reads any list
+  of `core.float`. As for structures, the items exist once somebody asks.
+- **Rows of more than plain numbers**: `PackedField` also has whole numbers,
+  flags, quantities and structures within structures, so a keypoint is seven
+  numbers. Fields inside a structure are named `position.x`. The enumeration
+  is open (`non_exhaustive`).
+- **OpenCV** contours, centroids and keypoints are packed where they are made.
+- **A large list is checked once.** The values a node returns are checked
+  against their type and its invariants. Every step did so again for every
+  point of every outline: 90 ms of a 4096 × 3000 run with 1000 parts. A packed
+  list now remembers whose rules it was found to follow.
+- **Items that were built are not dropped again.** The readers that needed
+  them by the thousand now read the numbers, so few lists have both; dropping
+  would mean building them again at the next look.
+
+`geometry_gate` on the same computer before and after (release, 2026-12-13):
+the precision measurement with its 64 profiles holds 2 896 values in 344 KiB
+instead of 13 780 in 510 KiB, and building them takes 0.30 instead of 0.45 ms.

@@ -220,6 +220,58 @@ pub struct EvaluationOptions {
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ContributedMetric>>", optional))]
     pub contributed: Vec<ContributedMetric>,
     pub confidence: ConfidenceOptions,
+    /// What each outcome costs, for the mean cost of a part.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub costs: Option<OutcomeCosts>,
+    /// Measure what the values of every run hold.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub memory: bool,
+}
+
+/// What the outcomes of an inspection cost, as somebody who knows the
+/// business says: no number here is ever supposed.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutcomeCosts {
+    /// A defective part that was accepted.
+    pub false_acceptance: f64,
+    /// A good part that was rejected or sent to rework.
+    pub false_rejection: f64,
+    /// A part nothing was decided about: a person looks at it.
+    pub review: f64,
+    /// A part without a valid result.
+    pub invalid: f64,
+    /// The share of defective parts in production. Without it the share
+    /// among the samples counts, which is usually far higher.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub defective_share: Option<f64>,
+    /// What the numbers are in: `EUR`.
+    pub unit: String,
+}
+
+impl OutcomeCosts {
+    pub(crate) fn check(&self) -> ov_data::Result<()> {
+        let all = [
+            self.false_acceptance,
+            self.false_rejection,
+            self.review,
+            self.invalid,
+        ];
+        if all.iter().any(|c| !c.is_finite() || *c < 0.0) {
+            return ov_data::error("invalid-option", "a cost is a finite number from 0 on");
+        }
+        if self
+            .defective_share
+            .is_some_and(|s| !(0.0..=1.0).contains(&s))
+        {
+            return ov_data::error("invalid-option", "a share is between 0 and 1");
+        }
+        Ok(())
+    }
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]

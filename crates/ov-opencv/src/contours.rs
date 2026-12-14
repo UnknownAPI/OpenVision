@@ -84,14 +84,9 @@ fn list(ty: TypeId, items: Vec<Value>) -> Result<Value, NodeError> {
 }
 
 fn polygon_value(points: &[(f64, f64)], frame: &str) -> Result<Value, NodeError> {
-    let vertices = points
-        .iter()
-        .map(|&(x, y)| point_value(x, y, frame))
-        .collect();
-    Ok(Value::structure(
-        POLYGON,
-        vec![f("vertices", list(POINT, vertices)?)],
-    ))
+    let points: Vec<[f64; 2]> = points.iter().map(|&(x, y)| [x, y]).collect();
+    let vertices = crate::calibration::points_value(&points, frame)?;
+    Ok(Value::structure(POLYGON, vec![f("vertices", vertices)]))
 }
 
 /// A rotated rectangle, normalised: width the longer side, angle of the
@@ -309,12 +304,15 @@ fn connected_components(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         ));
         // OpenCV's centroid is the mean of pixel indices: centres are +½.
         let (x, y) = spatial.pixel_to_frame(cx + 0.5, cy + 0.5);
-        centres.push(point_value(x, y, &frame));
+        centres.push([x, y]);
     }
     ctx.set_output("count", Value::Int(i64::from(n - 1)))?;
     ctx.set_output("areas", list(core_types::INT, areas)?)?;
     ctx.set_output("bounds", list(RECTANGLE, bounds)?)?;
-    ctx.set_output("centroids", list(POINT, centres)?)?;
+    ctx.set_output(
+        "centroids",
+        crate::calibration::points_value(&centres, &frame)?,
+    )?;
     ctx.set_output("labels", labels)
 }
 

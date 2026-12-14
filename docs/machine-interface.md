@@ -69,7 +69,10 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov run <workflow> --save <output>=<file.png> --json` | the same; a published image (`not-an-image`, `unknown-output` otherwise) is written as a new file (`resource-exists`) |
 | `ov run <workflow> --events --json` | `openvision.trace` ([tracing.md](tracing.md#identity-events)) |
 | `ov test <suite> --json` | `openvision.test-report` |
-| `ov bench <workflow> --json` | `openvision.benchmark` |
+| `ov bench <workflow> [--record <dir>] --json` | `openvision.benchmark`; with `--record` every measured time is kept as `b0001.json`, `b0002.json`, … ([ADR 0076](adr/0076-profiles.md)) |
+| `ov bench-compare <before> <after> --json` | `openvision.benchmark-comparison`: what makes two records not comparable, and whether a difference is shown; exit 1 when slower |
+| `ov plan <workflow> --json` | `openvision.plan` ([ADR 0073](adr/0073-the-plan-as-data.md)) |
+| `ov profile <workflow> [--trace-file <file>] --json` | `openvision.profile` ([ADR 0076](adr/0076-profiles.md)) |
 | `ov dataset <file> --json` | `openvision.dataset-summary` |
 | `ov batch <workflow> <dataset> [-i ID=VALUE] [-s ID=VALUE] --json` | `openvision.batch` version 3 ([datasets.md](datasets.md#batch-execution)) |
 | `ov pattern save <workflow> --output <id> --to <file> [--overwrite] --json` | `openvision.pattern-save` ([pattern-matching.md](pattern-matching.md#model-files)) |
@@ -97,6 +100,16 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov eval <command> … --json` | the same service, for studies ([evaluation.md](evaluation.md)); exit 1 for `run` and `show` unless every criterion is met |
 | `ov train <command> … --json` | `openvision.training.<operation>`: the service of training, models and review queues ([training.md](training.md)); exit 1 when a training does not end, a model is not proven, an environment cannot work, or `setup` was not told `--yes`. `train run` sends progress to stderr |
 | `ov train operations --json` | every operation with an example for `ov train do` |
+| `ov optimize <command> … --json` | `openvision.optimization.<operation>`: the service of optimizations ([optimization.md](optimization.md)); exit 1 when no trial meets the requirements (`run`, `analyze`) or the final test does not (`evaluate`). `optimize run` sends progress to stderr |
+| `ov optimize operations --json` | every operation with an example for `ov optimize do` |
+| `ov record run\|show\|events\|at\|again\|compare … --json` | `openvision.workbench.<operation>`: recorded runs ([recordings.md](recordings.md)). Exit 1: `run` when the inspection is invalid, `again` and `compare` when values differ |
+| `ov experiment <command> … --json` | the same service: experiments ([experiments.md](experiments.md)). Exit 1: `run` when the inspection is invalid, `promotion` when nothing can be taken over |
+| `ov preview <workflow> … --json` | `openvision.workbench.preview`; exit 1 when the run failed |
+| `ov compare <before> <after> --json` | `openvision.workbench.compare-workflows`, or `.compare-resources` for two resource files of one format ([projects.md](projects.md)); exit 1 when they differ in meaning |
+| `ov project find\|usage … --json` | files of a project and who uses them; exit 1 for `--problems` when there are some |
+| `ov reuse <workflow> --json`, `ov dependencies <workflow> <node> --json` | `openvision.workbench.reuse`, `.dependencies` ([performance.md](performance.md)) |
+| `ov tasks list\|show\|cancel <folder> … --json` | work that takes long, of every program ([tasks.md](tasks.md)) |
+| `ov workbench operations --json` | every operation of the eight rows above with an example for `ov workbench do` |
 | `ov data operations --json` | `openvision.data.operations`: every operation with an example for `ov data do` |
 | `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 

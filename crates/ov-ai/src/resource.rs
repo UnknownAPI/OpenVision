@@ -646,22 +646,15 @@ fn check_postprocessing(spec: &Json, schema: &ModelSchema) -> Result<(), Inferen
     Ok(())
 }
 
-/// The identity of one file of a model resource: its path, size and
-/// modification and creation times. Not its content.
-type FileIdentity = (
-    std::path::PathBuf,
-    u64,
-    Option<std::time::SystemTime>,
-    Option<std::time::SystemTime>,
-);
+/// One file of a model resource: where it is and what it holds.
+type FileIdentity = (std::path::PathBuf, ov_core::ContentKey);
 
 /// Models opened in this process, by the identity of every file of their
 /// resource (the `.ovmodel.json`, the model, its external data): opening
 /// the same unchanged resource again gives the model read and verified the
-/// first time instead of reading and hashing every byte again (1.1 s for a
-/// 141 MB model). A file whose size or times change is read and verified
-/// again. A file replaced with the same size and times is not noticed
-/// until the process restarts (docs/security-review.md). At most
+/// first time instead of verifying it again (1.1 s for a 141 MB model). What
+/// the files hold is compared each time: a file that is replaced is noticed,
+/// whatever its size and times (docs/security-review.md). At most
 /// `OPENED_MODELS` entries, the oldest dropped first; the bytes are those
 /// the model value holds anyway.
 static OPENED: std::sync::Mutex<Vec<(Vec<FileIdentity>, Value)>> =
@@ -673,12 +666,7 @@ fn identity(path: &std::path::Path) -> Option<FileIdentity> {
     if !meta.is_file() {
         return None;
     }
-    Some((
-        path.to_path_buf(),
-        meta.len(),
-        meta.modified().ok(),
-        meta.created().ok(),
-    ))
+    Some((path.to_path_buf(), ov_core::file_key(path)?))
 }
 
 /// The identities of the files a resource names, or `None` when any is
@@ -709,6 +697,10 @@ fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let sha = input_text(ctx, "sha256")?;
     let full = ctx.resolve_path(&path);
     let key = resource_identity(&full);
+    // The model and what lies beside it are read too.
+    for (file, ..) in key.iter().flatten() {
+        ctx.depends_on(file.clone());
+    }
     let cached = key.as_ref().and_then(|k| {
         OPENED
             .lock()
@@ -721,6 +713,8 @@ fn open(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         Some(value) => value,
         None => {
             let value = read_and_verify(&full)?;
+            // Replaced while it was read: what was read is not what is there.
+            let key = key.filter(|before| resource_identity(&full).as_ref() == Some(before));
             if let (Some(k), Ok(mut opened)) = (key, OPENED.lock()) {
                 opened.retain(|(id, _)| id[0].0 != k[0].0);
                 if opened.len() >= OPENED_MODELS {
@@ -1455,11 +1449,7 @@ pub(crate) fn register(r: &mut Registrar) {
                 "The model file's checksum required (`sha256:…`); empty: any.",
             ))
             .with_output(output("model", "Model", MODEL.into(), "The model."))
-            .with_capabilities(ov_core::Capabilities {
-                stateful: false,
-                deterministic: false,
-                side_effects: false,
-            }),
+            .with_capabilities(ov_core::Capabilities::READS_FILES),
         stateless(open),
     );
     r.register_node(

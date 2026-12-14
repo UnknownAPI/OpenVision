@@ -65,7 +65,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 14, 0);
+pub const SDK_VERSION: Version = Version::new(0, 15, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -253,6 +253,8 @@ pub struct Registrar {
     backends: Vec<Arc<dyn crate::inference::InferenceBackend>>,
     training: Vec<Arc<dyn crate::training::TrainingBackend>>,
     selectors: Vec<Arc<dyn crate::selection::SampleSelector>>,
+    strategies: Vec<Arc<dyn crate::search::SearchStrategy>>,
+    previews: Vec<(NodeTypeId, Arc<dyn crate::preview::ReducedPreview>)>,
 }
 
 impl Registrar {
@@ -277,6 +279,25 @@ impl Registrar {
         selector: Arc<dyn crate::selection::SampleSelector>,
     ) {
         self.selectors.push(selector);
+    }
+
+    /// Contributes a way to choose the next trials of an optimization
+    /// (ADR 0077). Its id, from
+    /// [`SearchStrategy::describe`](crate::search::SearchStrategy::describe),
+    /// is in the extension's namespace and unique in the registry.
+    pub fn register_search_strategy(&mut self, strategy: Arc<dyn crate::search::SearchStrategy>) {
+        self.strategies.push(strategy);
+    }
+
+    /// Says how a node of this extension can be shown on a smaller picture
+    /// while somebody tries its parameters (ADR 0079). Without it, it is
+    /// never approximated.
+    pub fn register_reduced_preview(
+        &mut self,
+        node: NodeTypeId,
+        preview: Arc<dyn crate::preview::ReducedPreview>,
+    ) {
+        self.previews.push((node, preview));
     }
 
     /// Contributes an inference runtime (ADR 0047). Its id, from
@@ -443,6 +464,8 @@ pub enum RegistryError {
     InvalidTrainingBackend { backend: String, reason: String },
     #[error("invalid sample selector `{selector}`: {reason}")]
     InvalidSelector { selector: String, reason: String },
+    #[error("invalid search strategy `{strategy}`: {reason}")]
+    InvalidStrategy { strategy: String, reason: String },
     #[error("invalid inference backend `{backend}`: {reason}")]
     InvalidBackend { backend: String, reason: String },
     #[error("invalid definition of function `{function}`: {reason}")]
@@ -536,7 +559,8 @@ pub enum ValueCheck {
     TypeOnly,
     Enum(Arc<[VariantId]>),
     Struct(Arc<[(FieldId, Type, ValueCheck)]>),
-    List(Box<ValueCheck>),
+    /// The check of every element, and which registry's rules it follows.
+    List(Box<ValueCheck>, u64),
     Optional(Box<ValueCheck>),
     /// The unit must be one of the type's, with the registered factor.
     Quantity(Arc<[UnitDefinition]>),
@@ -583,8 +607,31 @@ impl ValueCheck {
                 }
                 Ok(())
             }
-            (ValueCheck::List(element), Value::List(list)) => {
+            (ValueCheck::List(element, rules), Value::List(list)) => {
                 let ty = list.element_type();
+                if let Some(packed) = list.packed() {
+                    // Items of one layout differ in numbers only, so one of
+                    // them stands for the shape of all. Invariants are about
+                    // the numbers: every item is checked, but only by the
+                    // first step that sees the list.
+                    if packed.is_proven(*rules) {
+                        return Ok(());
+                    }
+                    let plain = matches!(&**element, ValueCheck::Struct(_)) && packed.is_flat();
+                    packed.visit(if plain { 1 } else { usize::MAX }, |index, item| {
+                        match &**element {
+                            ValueCheck::Invariants(_, invariants)
+                                if index > 0 && packed.is_flat() =>
+                            {
+                                check_all(invariants, item)
+                            }
+                            check => check.check(item, ty),
+                        }
+                        .map_err(|e| format!("element {index}: {e}"))
+                    })?;
+                    packed.set_proven(*rules);
+                    return Ok(());
+                }
                 for (index, item) in list.items().iter().enumerate() {
                     element
                         .check(item, ty)
@@ -652,6 +699,9 @@ pub struct Registry {
     functions: BTreeMap<FunctionId, Vec<RegisteredFunction>>,
     /// The invariants of structure types, in registration order.
     invariants: BTreeMap<TypeId, Arc<[Invariant]>>,
+    /// Which rules these are: never given twice in a process, never 0, new
+    /// with every extension. A large value remembers it was checked by them.
+    rules: u64,
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     plots: BTreeMap<TypeId, crate::plot::PlotDefinition>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
@@ -662,6 +712,8 @@ pub struct Registry {
     backends: BTreeMap<String, crate::inference::RegisteredBackend>,
     training: crate::training::TrainingBackends,
     selectors: crate::selection::SampleSelectors,
+    strategies: crate::search::SearchStrategies,
+    previews: BTreeMap<NodeTypeId, Arc<dyn crate::preview::ReducedPreview>>,
     /// Computed when first asked for, and again after another extension.
     structures: std::sync::OnceLock<StructureDefaults>,
 }
@@ -689,6 +741,19 @@ impl Registry {
     /// What can say which samples are worth a look (ADR 0072).
     pub fn sample_selectors(&self) -> &crate::selection::SampleSelectors {
         &self.selectors
+    }
+
+    /// How a node can be shown on a smaller picture, if it can (ADR 0079).
+    pub fn reduced_preview(
+        &self,
+        node: &NodeTypeId,
+    ) -> Option<&Arc<dyn crate::preview::ReducedPreview>> {
+        self.previews.get(node)
+    }
+
+    /// What can choose the next trials of an optimization (ADR 0077).
+    pub fn search_strategies(&self) -> &crate::search::SearchStrategies {
+        &self.strategies
     }
 
     /// A registry with nothing loaded — not even the core types.
@@ -732,6 +797,8 @@ impl Registry {
 
         // Stage into a copy so a late failure cannot leave partial state.
         let mut staged = self.clone();
+        static RULES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        staged.rules = RULES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let own_types: BTreeSet<TypeId> = registrar.types.iter().map(|t| t.id.clone()).collect();
         let mut invariants: BTreeMap<TypeId, Vec<Invariant>> = BTreeMap::new();
         for invariant in registrar.invariants {
@@ -948,6 +1015,25 @@ impl Registry {
             }
             staged.selectors.0.insert(id, selector);
         }
+        for strategy in registrar.strategies {
+            let invalid = |strategy: String, reason: String| RegistryError::InvalidStrategy {
+                strategy,
+                reason,
+            };
+            let id = crate::search::contained("?", || Ok(strategy.describe()))
+                .map_err(|e| invalid("?".into(), e.message))?
+                .id;
+            if let Some(reason) = misnamed(&id, &manifest.id) {
+                return Err(invalid(id, reason));
+            }
+            if staged.strategies.0.contains_key(&id) {
+                return Err(invalid(
+                    id,
+                    "a strategy of this id is already registered".into(),
+                ));
+            }
+            staged.strategies.0.insert(id, strategy);
+        }
         for contribution in registrar.data {
             let invalid = |reason: String| RegistryError::InvalidData {
                 contribution: contribution.id.clone(),
@@ -1100,6 +1186,18 @@ impl Registry {
             staged
                 .capabilities
                 .insert(manifest.id.clone(), registrar.capabilities);
+        }
+        for (node, preview) in registrar.previews {
+            let own = (staged.nodes.get(&node)).is_some_and(|n| n.extension == manifest.id);
+            if !own {
+                return Err(RegistryError::InvalidNode {
+                    node,
+                    reason: "a preview can only be registered by the extension that registers \
+                             the node"
+                        .into(),
+                });
+            }
+            staged.previews.insert(node, preview);
         }
         staged.extensions.insert(manifest.id.clone(), manifest);
         *self = staged;
@@ -2097,7 +2195,7 @@ impl Registry {
                     // Lists and optionals verify their element type on
                     // construction, so nothing deeper needs checking.
                     (ValueCheck::TypeOnly, _) => ValueCheck::TypeOnly,
-                    (inner, TypeKind::List) => ValueCheck::List(Box::new(inner)),
+                    (inner, TypeKind::List) => ValueCheck::List(Box::new(inner), self.rules),
                     (inner, _) => ValueCheck::Optional(Box::new(inner)),
                 }
             }

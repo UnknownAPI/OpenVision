@@ -87,10 +87,11 @@ async function showResults() {
 }
 
 async function run(expected) {
-  const before = await page.evaluate(text(tid('status-bar')));
+  // Counted: two runs may take the same time and read the same.
+  const before = await page.evaluate(`${q(tid('status-bar'))}.dataset.runs`);
   await page.click('[title="Run the workflow (F5)"]');
   await page.waitFor(
-    `(() => { const s = ${text(tid('status-bar'))}; return s !== ${JSON.stringify(before)} && s.includes('Last run: ${expected}'); })()`,
+    `(() => { const s = ${text(tid('status-bar'))}; return ${q(tid('status-bar'))}.dataset.runs !== ${JSON.stringify(before)} && s.includes('Last run: ${expected}'); })()`,
     `a ${expected} run`,
     60_000,
   );

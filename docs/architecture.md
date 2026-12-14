@@ -42,6 +42,10 @@ for, not built), **open** (undecided).
 | `ov-metrics` | Metrics and statistics as pure functions over numbers. No images, files or datasets. | external crates only |
 | `ov-data` | The dataset service: storage, versions, annotations, queries, import and export, quality, proposals, training data (ADR 0066, 0067). | `ov-core`, `ov-engine`, `ov-metrics` |
 | `ov-eval` | The evaluation service: studies, comparisons, gates, measurement systems, reports, and the table of operations the CLI, MCP and the desktop use (ADR 0068). | `ov-data`, `ov-metrics`, `ov-engine`, `ov-session` |
+| `ov-tasks` | One lifecycle for work that takes long: identity, status, places, records (ADR 0080). Knows no kind of work. | `ov-core`, `ov-data` |
+| `ov-train` | Training through workers, experiments, models, choice of samples (ADR 0070 to 0072). | `ov-ai`, `ov-data`, `ov-eval`, `ov-engine`, `ov-tasks` |
+| `ov-optimize` | Searches for better settings of a workflow; every trial is a study of `ov-eval` (ADR 0077). | `ov-data`, `ov-eval`, `ov-engine`, `ov-session`, `ov-tasks` |
+| `ov-workbench` | Recordings, experiments, previews, projects and tasks as one table of operations for the window, the CLI and MCP (ADR 0078, 0079). | `ov-data`, `ov-eval`, `ov-engine`, `ov-session`, `ov-tasks` |
 | `ov-cli` | Headless CLI. `ov patch` edits a workflow file through an editing session. | everything above |
 | `ov-desktop` (`apps/desktop/src-tauri`) | Tauri shell: one thin command per session operation, binary image channel. | `ov-core`, `ov-session`, extensions, Tauri |
 

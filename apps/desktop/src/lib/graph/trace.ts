@@ -3,11 +3,13 @@
  * subgraph runs of each structured operation, the nodes of each run.
  * Nothing here knows a kind of operation; it follows `nested`.
  */
+import type { CacheOutcome } from '$lib/bindings/CacheOutcome';
 import type { ExecutionReport } from '$lib/bindings/ExecutionReport';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { NodeError } from '$lib/bindings/NodeError';
 import type { NodeId } from '$lib/bindings/NodeId';
 import type { NodeReport } from '$lib/bindings/NodeReport';
+import type { NotKept } from '$lib/bindings/NotKept';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 
 /** One step into a report: the `index`-th subgraph run of `node`. */
@@ -38,6 +40,8 @@ export interface TraceRow {
   expanded: boolean;
   /** Runs of a node that completed and are not in the report. */
   omitted: number;
+  /** Whether the result was used again, when the run could do that. */
+  reuse: { again: boolean; why: string } | null;
   /** Short texts of the output values, where the report has them. */
   outputs: [string, string][];
 }
@@ -55,6 +59,40 @@ function qualifier(run: NestedRun, runs: readonly NestedRun[], index: number): s
     (other, at) => at !== index && (other.label ?? null) === (run.label ?? null) && (other.iteration ?? null) === (run.iteration ?? null),
   );
   return twin ? `${base}@${index}` : base;
+}
+
+const NOT_KEPT: Record<NotKept, string> = {
+  effects: 'it has effects',
+  state: 'it reads or changes a variable',
+  not_deterministic: 'it may come out differently each time',
+  unknown_input: 'an input cannot be recognised again',
+  cheap: 'faster than looking it up',
+  too_large: 'its result is too large to keep',
+  file_in_motion: 'it read a file that has just been written',
+};
+
+/** Whether a node's result was used again, and if not, why. */
+export function reuseText(cache: CacheOutcome | undefined): { again: boolean; why: string } | null {
+  switch (cache?.outcome) {
+    case undefined:
+      return null;
+    case 'reused':
+      return { again: true, why: 'nothing it depends on changed' };
+    case 'invariant':
+      return { again: true, why: 'the same in every iteration' };
+    case 'first':
+      return { again: false, why: 'it ran for the first time' };
+    case 'input_changed':
+      return { again: false, why: `changed: ${cache.ports.join(', ')}` };
+    case 'step_changed':
+      return { again: false, why: 'the node itself changed' };
+    case 'file_changed':
+      return { again: false, why: `${cache.file} changed` };
+    case 'forgotten':
+      return { again: false, why: 'its result was no longer kept' };
+    case 'not_kept':
+      return { again: false, why: NOT_KEPT[cache.reason] };
+  }
 }
 
 /** What a run is to the node that ran it, for people. */
@@ -122,6 +160,7 @@ export function traceRows(report: ExecutionReport | null, expanded: ReadonlySet<
         expandable: runs.length > 0,
         expanded: open,
         omitted: node.nested_omitted ?? 0,
+        reuse: reuseText(node.cache),
         outputs: Object.entries(node.outputs ?? {}).map(([port, text]) => [port, text ?? '']),
       });
       if (!open) continue;
@@ -146,6 +185,7 @@ export function traceRows(report: ExecutionReport | null, expanded: ReadonlySet<
           expandable: run.nodes.length > 0,
           expanded: runOpen,
           omitted: 0,
+          reuse: null,
           outputs: [],
         });
         if (runOpen) walk(run.nodes, `${runPath}/`, depth + 2, runSteps, run.subgraph);

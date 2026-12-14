@@ -20,6 +20,7 @@
     "call": {
       "capabilities": {
         "deterministic": false,
+        "reads_files": true,
         "side_effects": false,
         "stateful": false
       },

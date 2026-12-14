@@ -3,10 +3,10 @@
 //! normalised map, a mask, scores, a decision and a peak — kept apart.
 
 use ov_core::{
-    EnumVariant, ExecContext, FieldDefinition, FieldId, HostData, Image, InputDefinition, Literal,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar,
-    RegistryError, Tensor, Type, TypeDefinition, TypeId, Value, VariantId, broadcast_shapes,
-    core_types, stateless,
+    EnumVariant, ExecContext, FieldDefinition, FieldId, HostData, HostSlice, Image,
+    InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat,
+    PortId, Registrar, RegistryError, Tensor, Type, TypeDefinition, TypeId, Value, VariantId,
+    broadcast_shapes, core_types, stateless,
 };
 
 use crate::post::{POINT, POLYGON, invalid, list, placed, placement, point};
@@ -80,18 +80,36 @@ pub fn cell_regions(mask: &[u8], values: &[f64], w: usize, h: usize) -> Vec<Cell
 pub const NORMALIZATION: TypeId = TypeId::from_static("ai.anomaly_normalization");
 pub const IMAGE_SCORE: TypeId = TypeId::from_static("ai.anomaly_image_score");
 
-fn floats(t: &Tensor, what: &str) -> Result<Vec<f64>, NodeError> {
-    if !t.element().is_float() {
-        return Err(invalid(
-            "unsupported-element-type",
-            format!("{what} must be a float tensor, not {}", t.element()),
-        ));
+fn float(t: &Tensor, what: &str) -> Result<(), NodeError> {
+    if t.element().is_float() {
+        return Ok(());
     }
-    Ok(t.head(t.len())
-        .map_err(|e| invalid(e.code(), e.to_string()))?
-        .into_iter()
-        .map(ov_core::Element::as_f64)
-        .collect())
+    Err(invalid(
+        "unsupported-element-type",
+        format!("{what} must be a float tensor, not {}", t.element()),
+    ))
+}
+
+/// |x − mean| / (std + epsilon), computed in 64 bits.
+fn scores_of<T: Copy + Into<f64> + Sync>(x: &[T], mean: &[T], std: &[T], epsilon: f64) -> Vec<f32> {
+    let parts = ov_core::threads::in_parts(x.len(), 1 << 16, 8, |part| {
+        let std = &std[part.clone()];
+        (x[part.clone()].iter().zip(&mean[part]).zip(std))
+            .map(|((x, mean), std)| {
+                let (x, mean, std): (f64, f64, f64) = ((*x).into(), (*mean).into(), (*std).into());
+                ((x - mean).abs() / (std + epsilon)) as f32
+            })
+            .collect::<Vec<f32>>()
+    });
+    match <[Vec<f32>; 1]>::try_from(parts) {
+        Ok([only]) => only,
+        Err(parts) => parts.concat(),
+    }
+}
+
+fn floats(t: &Tensor, what: &str) -> Result<Vec<f64>, NodeError> {
+    float(t, what)?;
+    t.to_f64().map_err(|e| invalid(e.code(), e.to_string()))
 }
 
 fn standard_score(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -108,19 +126,30 @@ fn standard_score(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let shape = broadcast_shapes(f.shape(), m.shape())
         .and_then(|sh| broadcast_shapes(&sh, s.shape()))
         .map_err(|e| invalid(e.code(), e.to_string()))?;
-    let b = |t: &Tensor, what: &str| -> Result<Vec<f64>, NodeError> {
-        let v = t
-            .broadcast_to(&shape)
-            .map_err(|e| invalid(e.code(), e.to_string()))?;
-        floats(&v, what)
+    let whole = |t: &Tensor, what: &str| -> Result<Tensor, NodeError> {
+        float(t, what)?;
+        t.broadcast_to(&shape)
+            .and_then(|view| view.contiguous())
+            .map_err(|e| invalid(e.code(), e.to_string()))
     };
-    let (fv, mv, sv) = (b(&f, "features")?, b(&m, "mean")?, b(&s, "std")?);
-    let out: Vec<f32> = fv
-        .iter()
-        .zip(&mv)
-        .zip(&sv)
-        .map(|((x, mu), sd)| ((x - mu).abs() / (sd + epsilon)) as f32)
-        .collect();
+    let (f, m, s) = (
+        whole(&f, "features")?,
+        whole(&m, "mean")?,
+        whole(&s, "std")?,
+    );
+    // Three tensors that hold 32-bit numbers (what models and statistics are)
+    // are read where they are; others as 64-bit numbers first.
+    let out: Vec<f32> = match (f.as_host_slice(), m.as_host_slice(), s.as_host_slice()) {
+        (Some(HostSlice::F32(f)), Some(HostSlice::F32(m)), Some(HostSlice::F32(s))) => {
+            scores_of(f, m, s, epsilon)
+        }
+        _ => scores_of(
+            &floats(&f, "features")?,
+            &floats(&m, "mean")?,
+            &floats(&s, "std")?,
+            epsilon,
+        ),
+    };
     let t = Tensor::from_host(&shape, HostData::from(out))
         .map_err(|e| invalid(e.code(), e.to_string()))?;
     ctx.set_output("scores", t)

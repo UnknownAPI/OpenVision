@@ -4,6 +4,7 @@
 // one at a time and with the revision they were made for.
 
 import type { Answers } from '$lib/bindings/data/Answers';
+import type { Answers as OptimizeAnswers } from '$lib/bindings/optimization/Answers';
 import type { Answers as TrainAnswers } from '$lib/bindings/training/Answers';
 import type { Applied } from '$lib/bindings/data/Applied';
 import type { ClassDefinition } from '$lib/bindings/data/ClassDefinition';
@@ -20,10 +21,11 @@ import type { SavedView } from '$lib/bindings/data/SavedView';
 import type { Selection } from '$lib/bindings/data/Selection';
 import type { Sort } from '$lib/bindings/data/Sort';
 import { toBackendError, type BackendError } from '$lib/backend/api';
-import type { Ask, DataApi, Loose, Op, TrainAsk, TrainOp } from '$lib/backend/data';
+import type { Ask, DataApi, Loose, Op, TrainAsk, TrainOp, OptimizeAsk, OptimizeOp } from '$lib/backend/data';
 import { AnnotateModel } from './annotate.svelte';
 import type { AppModel } from './app.svelte';
 import { EvaluateModel } from './evaluate.svelte';
+import { OptimizeModel } from './optimize.svelte';
 import { TrainModel } from './train.svelte';
 import { WorkflowChoice } from './workflow-choice.svelte';
 
@@ -64,6 +66,7 @@ export class DataModel {
   readonly app: AppModel;
   readonly annotate: AnnotateModel;
   readonly evaluate: EvaluateModel;
+  readonly optimize: OptimizeModel;
   readonly train: TrainModel;
   /** The workflow that proposes annotations. */
   readonly proposing: WorkflowChoice;
@@ -115,6 +118,7 @@ export class DataModel {
     this.app = app;
     this.annotate = new AnnotateModel(this);
     this.evaluate = new EvaluateModel(this);
+    this.optimize = new OptimizeModel(this);
     this.train = new TrainModel(this);
     this.proposing = new WorkflowChoice(this);
   }
@@ -139,6 +143,12 @@ export class DataModel {
   askTraining<O extends TrainOp>(request: TrainAsk<O>, task: number | null = null): Promise<TrainAnswers[O]> {
     if (this.path === null) return Promise.reject(new Error('no dataset is open'));
     return this.api.train(this.path, request, this.author, task);
+  }
+
+  /** The same of the optimization service. */
+  askOptimizer<O extends OptimizeOp>(request: OptimizeAsk<O>, task: number | null = null): Promise<OptimizeAnswers[O]> {
+    if (this.path === null) return Promise.reject(new Error('no dataset is open'));
+    return this.api.optimize(this.path, request, this.author, task);
   }
 
   /** Runs `action` and shows what went wrong. True when it worked. */
@@ -240,6 +250,7 @@ export class DataModel {
     this.#forgetThumbnails();
     this.annotate.reset();
     this.evaluate.reset();
+    this.optimize.reset();
     this.recent = [overview.path, ...this.recent.filter((p) => p !== overview.path)].slice(0, 8);
     store(RECENT, JSON.stringify(this.recent));
   }
@@ -275,6 +286,7 @@ export class DataModel {
     this.#forgetThumbnails();
     this.annotate.reset();
     this.evaluate.reset();
+    this.optimize.reset();
   }
 
   async show(version: string | null): Promise<void> {
@@ -478,10 +490,13 @@ export class DataModel {
 
   /** An object URL of a sample's small picture; a few are made at a time. */
   async thumbnail(sample: string, sha256: string): Promise<string | null> {
-    const known = this.#thumbnails.get(sha256);
+    // Who knows only the sample (the queue of a selection) gives no checksum:
+    // such pictures must not stand for each other.
+    const key = sha256 || `sample:${sample}`;
+    const known = this.#thumbnails.get(key);
     if (known !== undefined) {
-      this.#thumbnails.delete(sha256);
-      this.#thumbnails.set(sha256, known);
+      this.#thumbnails.delete(key);
+      this.#thumbnails.set(key, known);
       return known;
     }
     const [path, version] = [this.path, this.version];
@@ -491,8 +506,10 @@ export class DataModel {
     try {
       const png = await this.api.thumbnail(path, version, sample, THUMBNAIL);
       if (path !== this.path) return null;
+      const made = this.#thumbnails.get(key);
+      if (made !== undefined) return made;
       const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
-      this.#thumbnails.set(sha256, url);
+      this.#thumbnails.set(key, url);
       const first = this.#thumbnails.keys().next().value;
       if (this.#thumbnails.size > MAX_THUMBNAILS && first !== undefined) {
         URL.revokeObjectURL(this.#thumbnails.get(first)!);

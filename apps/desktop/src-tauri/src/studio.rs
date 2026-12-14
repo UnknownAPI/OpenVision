@@ -28,6 +28,16 @@ pub struct StudioState {
     images: Mutex<ImageStore>,
 }
 
+impl StudioState {
+    /// Whether the project open in the studio has changes that are not saved.
+    pub fn unsaved(&self) -> bool {
+        lock(&self.studio).as_ref().is_some_and(|studio| {
+            let view = studio.view();
+            view.modified && !view.views.is_empty()
+        })
+    }
+}
+
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }

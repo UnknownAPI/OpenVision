@@ -15,6 +15,14 @@ export function formatDuration(ns: number): string {
 }
 
 /** A constant as compact JSON, which is how it is stored. */
+/** A size in memory: 12.6 MB. */
+export function formatBytes(bytes: number): string {
+  const units = ['B', 'kB', 'MB', 'GB'];
+  let [value, at] = [bytes, 0];
+  while (value >= 1000 && at < units.length - 1) [value, at] = [value / 1000, at + 1];
+  return `${at === 0 || value >= 100 ? Math.round(value) : Number(value.toPrecision(3))} ${units[at]}`;
+}
+
 export function formatLiteral(literal: Literal): string {
   return typeof literal === 'number' || typeof literal === 'boolean' ? String(literal) : JSON.stringify(literal);
 }

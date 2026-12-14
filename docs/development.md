@@ -47,6 +47,8 @@ cargo test -p ov-session --features ts export_bindings
 cargo test -p ov-calib-studio --features ts export_bindings
 cargo test -p ov-eval --features ts export_bindings
 cargo test -p ov-train --features ts export_bindings
+cargo test -p ov-optimize --features ts export_bindings
+cargo test -p ov-workbench --features ts export_bindings
 # what the PyTorch worker says it can train
 (cd training/torch && OV_UPDATE_GENERATED=1 .venv/Scripts/python -m unittest discover -s tests)
 # frontend test fixtures in apps/desktop/src/test/fixtures
@@ -72,6 +74,9 @@ crates/ov-metrics           metrics and statistics as pure functions
 crates/ov-data              datasets, annotations, versions (headless service)
 crates/ov-eval              evaluation studies, reports, the table of operations
 crates/ov-train             training: workers, experiments, models, choice of samples
+crates/ov-optimize          optimizations: search spaces, strategies, trials, candidates
+crates/ov-tasks             the lifecycle of work that takes long
+crates/ov-workbench         recordings, experiments, previews, projects: the table of operations
 crates/ov-cli               `ov` binary
 apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelte)
 examples/extensions         example extensions (SDK only)
@@ -81,6 +86,8 @@ examples/dataset-validation real pictures annotated, evaluated and stressed; tem
 examples/calibration        seven calibration demonstrations, simulated pictures and OpenCV's sample photographs
 examples/fixtured-inspection     demo of fixtures, part-frame ROIs, calibration and tolerances (images from make_images.py)
 examples/model-training     models trained on real pictures, with their results
+examples/optimization       searches for better settings on real pictures, with their results
+examples/performance        how time and memory are measured, with the results
 training/torch              the optional training worker (Python, PyTorch)
 docs/                       documentation and ADRs
 ```

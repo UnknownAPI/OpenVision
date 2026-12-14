@@ -1,0 +1,435 @@
+{
+ "schema": "openvision.performance.stages",
+ "schema_version": 1,
+ "taken": "2026-12-14T05:32:25.974Z",
+ "workload": "PCB, trained hybrid",
+ "processor": "Intel(R) Core(TM) Ultra 7 356H",
+ "method": {
+  "rounds": 5,
+  "iterations": 25,
+  "warmup": 3,
+  "stages": "medians of the nodes; they need not add up to the median of the whole"
+ },
+ "summary": {
+  "before": {
+   "whole_ms": 406.2,
+   "one_thread_ms": null,
+   "engine_ms": 0.0645,
+   "diagnostics_full_ms": 406.09,
+   "stages_ms": {
+    "reading the picture": 6.8918,
+    "localization": 368.7,
+    "alignment": 1.6039,
+    "opening the model": 0.4716,
+    "preprocessing": 9.5672,
+    "inference": 12.961,
+    "postprocessing and region analysis": 3.5277,
+    "everything else": 0
+   },
+   "nodes": {
+    "load": {
+     "type": "std.image.load",
+     "stage": "reading the picture"
+    },
+    "gray": {
+     "type": "std.image.to_grayscale",
+     "stage": "localization"
+    },
+    "model": {
+     "type": "ai.model.open",
+     "stage": "opening the model"
+    },
+    "info": {
+     "type": "ai.model.info",
+     "stage": "opening the model"
+    },
+    "pattern": {
+     "type": "std.pattern.load",
+     "stage": "localization"
+    },
+    "locate": {
+     "type": "core.call",
+     "stage": "localization"
+    },
+    "pose": {
+     "type": "std.optional.require",
+     "stage": "alignment"
+    },
+    "board": {
+     "type": "core.call",
+     "stage": "alignment"
+    },
+    "preprocess": {
+     "type": "ai.preprocess",
+     "stage": "preprocessing"
+    },
+    "infer": {
+     "type": "ai.infer",
+     "stage": "inference"
+    },
+    "output_map": {
+     "type": "ai.tensor_map.get",
+     "stage": "postprocessing and region analysis"
+    },
+    "output_model_score": {
+     "type": "ai.tensor_map.get",
+     "stage": "postprocessing and region analysis"
+    },
+    "decode": {
+     "type": "ai.anomaly.decode",
+     "stage": "postprocessing and region analysis"
+    }
+   }
+  },
+  "after": {
+   "whole_ms": 55.325,
+   "one_thread_ms": 279.1,
+   "engine_ms": 0.3349,
+   "diagnostics_full_ms": 56.69,
+   "stages_ms": {
+    "reading the picture": 4.9733,
+    "localization": 27.383,
+    "alignment": 1.4106,
+    "opening the model": 38.365,
+    "preprocessing": 2.4287,
+    "inference": 12.234,
+    "postprocessing and region analysis": 1.573,
+    "everything else": 0
+   },
+   "nodes": {
+    "load": {
+     "type": "std.image.load",
+     "stage": "reading the picture"
+    },
+    "gray": {
+     "type": "std.image.to_grayscale",
+     "stage": "localization"
+    },
+    "model": {
+     "type": "ai.model.open",
+     "stage": "opening the model"
+    },
+    "info": {
+     "type": "ai.model.info",
+     "stage": "opening the model"
+    },
+    "pattern": {
+     "type": "std.pattern.load",
+     "stage": "localization"
+    },
+    "locate": {
+     "type": "core.call",
+     "stage": "localization"
+    },
+    "pose": {
+     "type": "std.optional.require",
+     "stage": "alignment"
+    },
+    "board": {
+     "type": "core.call",
+     "stage": "alignment"
+    },
+    "preprocess": {
+     "type": "ai.preprocess",
+     "stage": "preprocessing"
+    },
+    "infer": {
+     "type": "ai.infer",
+     "stage": "inference"
+    },
+    "output_map": {
+     "type": "ai.tensor_map.get",
+     "stage": "postprocessing and region analysis"
+    },
+    "output_model_score": {
+     "type": "ai.tensor_map.get",
+     "stage": "postprocessing and region analysis"
+    },
+    "decode": {
+     "type": "ai.anomaly.decode",
+     "stage": "postprocessing and region analysis"
+    }
+   }
+  }
+ },
+ "raw": {
+  "before": {
+   "whole_ms": [
+    406.24,
+    406.2,
+    402.32,
+    334.66,
+    412.96
+   ],
+   "one_thread_ms": [],
+   "engine_ms": [
+    0.0645,
+    0.0667,
+    0.0643,
+    0.0579,
+    0.065
+   ],
+   "diagnostics_full_ms": [
+    406.09,
+    411.65,
+    407.05,
+    339.8,
+    336.04
+   ],
+   "stages": {
+    "reading the picture": [
+     6.9385,
+     6.8844,
+     6.8918,
+     4.7921,
+     6.9261
+    ],
+    "localization": [
+     368.7,
+     368.84,
+     368.25,
+     296.9,
+     373.28
+    ],
+    "alignment": [
+     1.6351,
+     1.6513,
+     1.5894,
+     1.5831,
+     1.6039
+    ],
+    "opening the model": [
+     0.4716,
+     0.5139,
+     0.4421,
+     0.3558,
+     0.5015
+    ],
+    "preprocessing": [
+     9.4058,
+     9.5672,
+     10.214,
+     9.5301,
+     10.095
+    ],
+    "inference": [
+     13.123,
+     12.961,
+     12.645,
+     12.834,
+     14.605
+    ],
+    "postprocessing and region analysis": [
+     3.4848,
+     3.5817,
+     3.5277,
+     4.3555,
+     3.506
+    ],
+    "everything else": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "nodes": {
+    "load": {
+     "type": "std.image.load",
+     "stage": "reading the picture"
+    },
+    "gray": {
+     "type": "std.image.to_grayscale",
+     "stage": "localization"
+    },
+    "model": {
+     "type": "ai.model.open",
+     "stage": "opening the model"
+    },
+    "info": {
+     "type": "ai.model.info",
+     "stage": "opening the model"
+    },
+    "pattern": {
+     "type": "std.pattern.load",
+     "stage": "localization"
+    },
+    "locate": {
+     "type": "core.call",
+     "stage": "localization"
+    },
+    "pose": {
+     "type": "std.optional.require",
+     "stage": "alignment"
+    },
+    "board": {
+     "type": "core.call",
+     "stage": "alignment"
+    },
+    "preprocess": {
+     "type": "ai.preprocess",
+     "stage": "preprocessing"
+    },
+    "infer": {
+     "type": "ai.infer",
+     "stage": "inference"
+    },
+    "output_map": {
+     "type": "ai.tensor_map.get",
+     "stage": "postprocessing and region analysis"
+    },
+    "output_model_score": {
+     "type": "ai.tensor_map.get",
+     "stage": "postprocessing and region analysis"
+    },
+    "decode": {
+     "type": "ai.anomaly.decode",
+     "stage": "postprocessing and region analysis"
+    }
+   }
+  },
+  "after": {
+   "whole_ms": [
+    54.308,
+    55.325,
+    58.196,
+    53.162,
+    56.68
+   ],
+   "one_thread_ms": [
+    276.01,
+    280.35,
+    279.1,
+    281.3,
+    275.07
+   ],
+   "engine_ms": [
+    0.3165,
+    0.3349,
+    0.3642,
+    0.3192,
+    0.3744
+   ],
+   "diagnostics_full_ms": [
+    56.117,
+    56.69,
+    69.277,
+    54.262,
+    61.067
+   ],
+   "stages": {
+    "reading the picture": [
+     5.2015,
+     4.8878,
+     5.0974,
+     4.9265,
+     4.9733
+    ],
+    "localization": [
+     27.005,
+     27.383,
+     29.343,
+     27.119,
+     27.588
+    ],
+    "alignment": [
+     1.4106,
+     1.2769,
+     1.3446,
+     1.4183,
+     1.4108
+    ],
+    "opening the model": [
+     38.365,
+     38.257,
+     40.699,
+     36.999,
+     39.618
+    ],
+    "preprocessing": [
+     2.4287,
+     2.2696,
+     2.4605,
+     2.3671,
+     2.5286
+    ],
+    "inference": [
+     12.234,
+     12.228,
+     13.193,
+     11.939,
+     12.396
+    ],
+    "postprocessing and region analysis": [
+     1.5856,
+     1.5526,
+     1.573,
+     1.5517,
+     1.7057
+    ],
+    "everything else": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "nodes": {
+    "load": {
+     "type": "std.image.load",
+     "stage": "reading the picture"
+    },
+    "gray": {
+     "type": "std.image.to_grayscale",
+     "stage": "localization"
+    },
+    "model": {
+     "type": "ai.model.open",
+     "stage": "opening the model"
+    },
+    "info": {
+     "type": "ai.model.info",
+     "stage": "opening the model"
+    },
+    "pattern": {
+     "type": "std.pattern.load",
+     "stage": "localization"
+    },
+    "locate": {
+     "type": "core.call",
+     "stage": "localization"
+    },
+    "pose": {
+     "type": "std.optional.require",
+     "stage": "alignment"
+    },
+    "board": {
+     "type": "core.call",
+     "stage": "alignment"
+    },
+    "preprocess": {
+     "type": "ai.preprocess",
+     "stage": "preprocessing"
+    },
+    "infer": {
+     "type": "ai.infer",
+     "stage": "inference"
+    },
+    "output_map": {
+     "type": "ai.tensor_map.get",
+     "stage": "postprocessing and region analysis"
+    },
+    "output_model_score": {
+     "type": "ai.tensor_map.get",
+     "stage": "postprocessing and region analysis"
+    },
+    "decode": {
+     "type": "ai.anomaly.decode",
+     "stage": "postprocessing and region analysis"
+    }
+   }
+  }
+ }
+}

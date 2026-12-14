@@ -35,8 +35,11 @@
   function keydown(event: KeyboardEvent) {
     // The studio has its own shortcuts; none may change the graph behind it.
     if (model.studio.open || model.data.open) return;
+    // Taken already where the focus is: the measurements of the viewer have an
+    // undo of their own, which must not undo the workflow as well.
+    if (event.defaultPrevented) return;
     // Wherever the focus is; the viewer takes its own Escapes first.
-    if (event.key === 'Escape' && model.viewerMaximised && !event.defaultPrevented) {
+    if (event.key === 'Escape' && model.viewerMaximised) {
       event.preventDefault();
       model.viewerMaximised = false;
       return;

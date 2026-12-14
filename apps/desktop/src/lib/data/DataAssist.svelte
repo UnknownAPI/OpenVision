@@ -32,12 +32,17 @@
 
   let existing = $state<Existing>('replace_same');
   let found = $state.raw<{ proposal: Proposal; stored: boolean; again: () => Promise<void> } | null>(null);
-  async function propose(apply: boolean): Promise<void> {
+  // What is stored is what was shown, also when the form or the filter changed since.
+  function propose(): void {
     if (!choice.use) return;
     const request: Loose<ProposeRequest> = { query: where as Loose<Query>, rules: choice.rules as Loose<ProposeRequest['rules']>, existing };
-    const made = await data.long(apply ? 'Storing proposals' : 'Looking', { op: 'propose', workflow: choice.use as Loose<WorkflowUse>, request, apply });
-    if (made) found = { proposal: made.proposal, stored: apply, again: () => propose(true) };
-    if (made && apply) await data.refresh();
+    const workflow = choice.use as Loose<WorkflowUse>;
+    const go = async (apply: boolean): Promise<void> => {
+      const made = await data.long(apply ? 'Storing proposals' : 'Looking', { op: 'propose', workflow, request, apply });
+      if (made) found = { proposal: made.proposal, stored: apply, again: () => go(true) };
+      if (made && apply) await data.refresh();
+    };
+    void go(false);
   }
 
   let from = $state('');
@@ -46,17 +51,16 @@
   let dy = $state(0);
   let output = $state('');
   let inverse = $state(false);
-  async function propagate(apply: boolean): Promise<void> {
+  function propagate(): void {
     const carrier: Loose<Carrier> = by === 'matrix' ? { by, matrix: [1, 0, dx, 0, 1, dy, 0, 0, 1] } : { by, output, inverse };
     const request: Loose<PropagateRequest> = { from: from.trim(), annotations: [], to: where as Loose<Query>, carrier };
-    const made = await data.long(apply ? 'Storing proposals' : 'Carrying over', {
-      op: 'propagate',
-      request,
-      apply,
-      ...(by === 'workflow' && choice.use ? { workflow: choice.use as Loose<WorkflowUse> } : {}),
-    });
-    if (made) found = { proposal: made.proposal, stored: apply, again: () => propagate(true) };
-    if (made && apply) await data.refresh();
+    const workflow = by === 'workflow' && choice.use ? { workflow: choice.use as Loose<WorkflowUse> } : {};
+    const go = async (apply: boolean): Promise<void> => {
+      const made = await data.long(apply ? 'Storing proposals' : 'Carrying over', { op: 'propagate', request, apply, ...workflow });
+      if (made) found = { proposal: made.proposal, stored: apply, again: () => go(true) };
+      if (made && apply) await data.refresh();
+    };
+    void go(false);
   }
 
   let cls = $state('');
@@ -100,7 +104,7 @@
       class="self-start"
       size="xs"
       disabled={!choice.ready || choice.rules.length === 0 || !data.draft || data.busy !== null}
-      onclick={() => propose(false)}
+      onclick={propose}
       data-testid="propose-try">Try it</Button
     >
   </section>
@@ -135,7 +139,7 @@
       class="self-start"
       size="xs"
       disabled={from.trim() === '' || (by === 'workflow' && (!choice.ready || output === '')) || !data.draft || data.busy !== null}
-      onclick={() => propagate(false)}
+      onclick={propagate}
       data-testid="propagate-try">Try it</Button
     >
   </section>

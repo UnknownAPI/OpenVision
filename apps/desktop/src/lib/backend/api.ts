@@ -19,6 +19,15 @@ import type { Catalog } from '$lib/bindings/Catalog';
 import type { DatasetEdit } from '$lib/bindings/DatasetEdit';
 import type { DatasetView } from '$lib/bindings/DatasetView';
 import type { DebugCommand } from '$lib/bindings/DebugCommand';
+import type { DebugSettings } from '$lib/bindings/DebugSettings';
+import type { Patch } from '$lib/bindings/data/Patch';
+import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
+import type { PreviewView } from '$lib/bindings/PreviewView';
+import type { WatchView } from '$lib/bindings/WatchView';
+import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
+import type { ProfileView } from '$lib/bindings/workbench/ProfileView';
+import type { RecordingView } from '$lib/bindings/workbench/RecordingView';
+import type { Request as WorkbenchRequest } from '$lib/bindings/workbench/Request';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -53,9 +62,12 @@ import type { RunView } from '$lib/bindings/RunView';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { Type } from '$lib/bindings/Type';
 import type { OutputRef } from '$lib/bindings/OutputRef';
-import type { DataApi } from './data';
+import type { DataApi, Loose } from './data';
 import type { StudioApi } from './studio';
 import type { Preview, Region, RegionRequest } from './preview';
+
+export type WorkbenchOp = WorkbenchRequest['op'] & keyof WorkbenchAnswers;
+export type WorkbenchAsk<O extends WorkbenchOp = WorkbenchOp> = { op: O } & Loose<Omit<Extract<WorkbenchRequest, { op: O }>, 'op'>>;
 
 export interface Backend {
   /** The Calibration Studio (`backend/studio.ts`). */
@@ -132,7 +144,7 @@ export interface Backend {
   undo(): Promise<DocumentState>;
   redo(): Promise<DocumentState>;
   updateLayout(update: LayoutUpdate): Promise<DocumentState>;
-  runWorkflow(): Promise<RunView>;
+  runWorkflow(reuse?: boolean): Promise<RunView>;
   cancelRun(): Promise<void>;
   /** What the run in progress has done so far; `null` when none is running. */
   runProgress(): Promise<RunProgressView | null>;
@@ -142,13 +154,30 @@ export interface Backend {
    * the run ends, like `runWorkflow`. Meanwhile `debugState` tells where it
    * waits and `debugCommand` moves it on; `cancelRun` stops it.
    */
-  debugWorkflow(breakpoints: Breakpoint[], pauseAtStart: boolean, runTo?: Breakpoint | null): Promise<RunView>;
+  debugWorkflow(settings: DebugSettings, runTo?: Breakpoint | null): Promise<RunView>;
   /** Where the debug run waits; `null` while it runs or when there is none. */
   debugState(): Promise<PauseView | null>;
   /** False when the command does not apply (a step while running). */
   debugCommand(command: DebugCommand): Promise<boolean>;
-  /** Replaces the breakpoints of the debug run in progress. */
-  setBreakpoints(breakpoints: Breakpoint[]): Promise<void>;
+  /** Replaces what the debug run in progress stops at and shows; refused when an expression is none. */
+  setDebugSettings(settings: DebugSettings): Promise<void>;
+  /** The value of an expression where the debug run waits; `null` while it does not. */
+  debugEvaluate(text: string): Promise<WatchView | null>;
+  /**
+   * Computes a node with changes that are not in the document
+   * (docs/experiments.md). A newer preview stops and replaces an older one,
+   * whose answer is then refused (`superseded`).
+   */
+  preview(request: PreviewRequest): Promise<PreviewView>;
+  cancelPreview(): Promise<void>;
+  /** Applies a patch made for the workflow as it is in its file: one change, not saved. */
+  applyPatch(patch: Patch): Promise<DocumentState>;
+  /** Runs the document a few times and says where the time and the memory went. */
+  profileWorkflow(): Promise<ProfileView>;
+  /** Runs the document once and keeps what happened in a new folder. */
+  recordWorkflow(to: string): Promise<RecordingView>;
+  /** The operations on files the command line and agents have too (`ov_workbench`). */
+  workbench<O extends WorkbenchOp>(request: WorkbenchAsk<O>): Promise<WorkbenchAnswers[O]>;
   /** Runs the debug run on to `target` and pauses there once; false without a debug run. */
   debugRunTo(target: Breakpoint): Promise<boolean>;
   /** Fetches pixels for an image handle over the binary preview channel. */

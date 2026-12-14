@@ -171,7 +171,8 @@ fn lend_as<T: DataType, R>(
         let mat = Mat::new_rows_cols_with_bytes::<T>(rows, cols, data).map_err(opencv_error)?;
         return work(&mat, Lending::Contiguous);
     }
-    if strided && aligned && stride.is_multiple_of(pixel) {
+    let whole_rows = data.len() == stride * image.height() as usize;
+    if strided && aligned && whole_rows && stride.is_multiple_of(pixel) {
         // The whole buffer, padding included, then the image's columns.
         let full_cols = i32::try_from(stride / pixel)
             .map_err(|_| NodeError::invalid_input("the image rows are too long for OpenCV"))?;
@@ -180,6 +181,18 @@ fn lend_as<T: DataType, R>(
         let view = Mat::roi(&full, Rect::new(0, 0, cols, rows)).map_err(opencv_error)?;
         return work(&view, Lending::Strided);
     }
+    // A view of a larger image: its rows brought together, once for all who
+    // ask. OpenCV would look at the neighbours outside the view otherwise.
+    let packed = image.contiguous();
+    let data = packed.data();
+    if (data.as_ptr() as usize).is_multiple_of(std::mem::align_of::<T>()) {
+        let mat = Mat::new_rows_cols_with_bytes::<T>(rows, cols, data).map_err(opencv_error)?;
+        return work(&mat, Lending::Copied);
+    }
+    ov_core::memory::copied(
+        ov_core::memory::CopyKind::ToBackend,
+        image.row_bytes() * image.height() as usize,
+    );
     // A private, packed copy in a matrix OpenCV allocates (aligned for its
     // element type), filled from the image's rows.
     let mut owned = Mat::new_rows_cols_with_default(rows, cols, mat_type(image.format()), 0.into())
@@ -221,6 +234,7 @@ pub fn image_from_mat(mat: &impl MatTraitConst, format: PixelFormat) -> Result<I
         }
         bytes
     };
+    ov_core::memory::copied(ov_core::memory::CopyKind::FromBackend, bytes.len());
     Image::from_vec(width, height, format, bytes).map_err(|e| NodeError::internal(e.to_string()))
 }
 

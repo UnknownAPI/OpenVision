@@ -27,6 +27,16 @@ editor, not to the workflow file.
 Steps only pause *before* nodes. *After* points are reached only by
 breakpoints and by running to a node.
 
+**Conditions.** A breakpoint may have a `condition`, an expression of the
+language workflows use ([expressions.md](expressions.md)) over the outputs,
+variables and inputs of its graph that have a value then, and an `iteration`
+(from 0) of the innermost loop around it. A condition that cannot be evaluated
+pauses and says why: it is never taken for false.
+
+**Events.** `DebugSettings::events` pauses wherever a node fails (`failure`,
+also where a `try` around it would go on), or where the workflow's own graph
+publishes `false` (`rejection`): the part is rejected, the inspection is valid.
+
 **Run to node.** `DebugControl::run_to(target)` goes on to a node of a
 graph (before or after it) and pauses there once, as at a breakpoint that
 is removed when reached (reason *run to*). Any pause before it, at a
@@ -55,6 +65,11 @@ end.
   snapshot (images shared, not copied) is taken when a structured
   operation starts.
 
+**Watches** are expressions computed at every pause, at most 64: in the paused
+graph, or the nearest around it that has the names. Each shows a value or why
+there is none. They are typed, bounded and without effects, so looking changes
+nothing. `DebugControl::evaluate` computes one at once.
+
 Values of subgraph runs that have finished are not part of the pause. They are in the run's report when
 the run ends, bounded by the trace limits like every report
 (`docs/execution-model.md`). A value that has not been computed yet is not
@@ -66,6 +81,12 @@ shown; there is no value to show.
   debugger. Stepping does not re-run anything, so side effects and state
   changes happen exactly as in an ordinary run
   (`crates/ov-engine/tests/debugging.rs`).
+- **One thing at a time.** Under the debugger a run does not work on several
+  steps at once, also where it otherwise would: what a pause shows is all
+  there is. Results are the same either way (ADR 0074); times are not.
+- **A pause waits for the node.** Pausing and cancelling take effect between
+  nodes. A native call that is under way is not interrupted; a node that looks
+  at its cancellation token ends sooner.
 - **Budgets.** Time spent waiting does not count against the run's
   duration budget and is excluded from node and total durations. Operation,
   iteration and depth budgets count as usual.
@@ -102,10 +123,11 @@ shown; there is no value to show.
 
 ## Not implemented
 
-- Breakpoints with conditions or hit counts; running to a node of a
-  particular iteration.
 - Values of a graph around a paused one computed *after* it started the
   subgraph (none can be: it waits for the subgraph).
-- Debugging from `ov` or the MCP server (both run without a debugger).
+- Debugging from `ov` or the MCP server (both run without a debugger). Both can
+  record a run and look at any moment of it ([recordings.md](recordings.md)).
+- Setting conditions, events and watches in the desktop editor: its breakpoints
+  are plain ones.
 - Reverse execution or stepping back. Selecting an earlier trace event
   shows recorded values (the trace view); it never executes anything.

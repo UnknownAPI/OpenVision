@@ -13,7 +13,7 @@ OpenCV 4.14.0; modules not bound in this build are listed in `crates/ov-opencv/c
 | imgproc | 125 | 146 | 8 | 21 | 24 | 1 | 3 | 17 | 59 |
 | objdetect | 9 | 13 | 25 | 0 | 0 | 0 | 0 | 9 | 0 |
 | photo | 25 | 27 | 13 | 2 | 1 | 0 | 13 | 9 | 0 |
-| video | 14 | 15 | 21 | 0 | 1 | 0 | 0 | 0 | 13 |
+| video | 14 | 15 | 21 | 0 | 2 | 0 | 0 | 0 | 12 |
 
 ## Modules awaiting binding
 
@@ -343,4 +343,5 @@ Modules in the OpenCV build that the `opencv` crate does not bind yet (their ope
 | `photo::TonemapDrago` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
 | `photo::TonemapMantiuk` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
 | `photo::TonemapReinhard` (class) | planned |  | several exposures or frames of one scene: with image acquisition, after M7 |
+| `video::createBackgroundSubtractorMOG2` | supported | `opencv.video.background` | history, variance threshold, shadows, learning rate; keeps its model from run to run (src/stateful.rs), starts again when size, format or parameters change or on Reset; frames seen are an output |
 | `video::findTransformECC` | supported | `opencv.video.find_transform_ecc` | translation, euclidean (rigid), affine, homography from the identity; iterations and epsilon bounded; non-convergence (StsNoConv) and low correlation are invalid results |

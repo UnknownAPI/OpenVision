@@ -15,6 +15,7 @@ pub mod fixtures;
 pub mod frames;
 mod functions;
 pub mod geometry;
+pub mod grow;
 mod image;
 pub mod inspect;
 pub mod pattern;
@@ -78,6 +79,7 @@ impl Extension for StdExtension {
         drawing::register(registrar);
         raster_overlays::register(registrar);
         segmentation::register(registrar)?;
+        grow::register(registrar)?;
         features::register(registrar)?;
         pattern::register(registrar)?;
         shape_match::register(registrar)?;

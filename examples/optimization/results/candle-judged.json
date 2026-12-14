@@ -1,0 +1,265 @@
+{
+  "data": {
+    "pictures": "VisA candle (CC BY 4.0)",
+    "development": {
+      "good": 75,
+      "defective": 25
+    },
+    "locked": {
+      "good": 100,
+      "defective": 25
+    }
+  },
+  "chosen": {
+    "seed": 5,
+    "optimization": "o0029",
+    "usable": 41,
+    "best_after": {
+      "10": 0.5267,
+      "20": 0.7333,
+      "40": 0.7933,
+      "60": 0.7933
+    },
+    "strategy": "bayesian",
+    "trial": 31,
+    "reason": "the most of both classes recognised on the development pictures with at most 50 % of the good ones rejected",
+    "settings": {
+      "background": 81,
+      "margin": 6,
+      "reject": 510,
+      "review": 500,
+      "smallest": 5,
+      "tolerance": 11
+    },
+    "settings_before": {
+      "background": 31,
+      "margin": 6,
+      "reject": 100,
+      "review": 60,
+      "smallest": 12,
+      "tolerance": 30
+    }
+  },
+  "patch": {
+    "description": "Trial 31 of optimization o0029 on dataset `ds-c08344d5e1f89abaa922`",
+    "expected_content_hash": "fnv1a64:2662b13e661f0a98",
+    "format": "openvision.patch",
+    "format_version": 1,
+    "operations": [
+      {
+        "id": "background_size",
+        "input": {
+          "default": 81,
+          "description": "Local background window (px).",
+          "type": "core.int"
+        },
+        "op": "set_workflow_input"
+      },
+      {
+        "id": "tolerance",
+        "input": {
+          "default": 11,
+          "description": "Contrast against the local background (gray levels).",
+          "type": "core.float"
+        },
+        "op": "set_workflow_input"
+      },
+      {
+        "id": "min_defect_area",
+        "input": {
+          "default": 5,
+          "description": "px²",
+          "type": "core.int"
+        },
+        "op": "set_workflow_input"
+      },
+      {
+        "id": "edge_margin",
+        "input": {
+          "default": 6,
+          "description": "Erosion (px) that keeps part edges out of the surface check.",
+          "type": "core.int"
+        },
+        "op": "set_workflow_input"
+      },
+      {
+        "id": "review_area",
+        "input": {
+          "default": 500,
+          "description": "Defect pixels from which the image is manual_review.",
+          "type": "core.float"
+        },
+        "op": "set_workflow_input"
+      },
+      {
+        "id": "reject_area",
+        "input": {
+          "default": 510,
+          "description": "Defect pixels from which the image is bad.",
+          "type": "core.float"
+        },
+        "op": "set_workflow_input"
+      }
+    ],
+    "policy": "executable"
+  },
+  "development": {
+    "settings_there_were": {
+      "labels.balanced_accuracy": 0.4933,
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.5467,
+      "acceptance.review": 0.22,
+      "acceptance.undecided": 0.22,
+      "score.auroc": 0.6901,
+      "labels.balanced_accuracy 95 %": [
+        0.3954,
+        0.5863
+      ],
+      "acceptance.false_acceptance 95 %": [
+        0.0071,
+        0.1954
+      ],
+      "acceptance.false_rejection 95 %": [
+        0.4345,
+        0.6543
+      ],
+      "acceptance.review 95 %": [
+        0.15,
+        0.3107
+      ],
+      "acceptance.undecided 95 %": [
+        0.15,
+        0.3107
+      ],
+      "score.auroc 95 %": [
+        0.582,
+        0.794
+      ]
+    },
+    "chosen": {
+      "labels.balanced_accuracy": 0.7933,
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.4133,
+      "acceptance.review": 0,
+      "acceptance.undecided": 0,
+      "score.auroc": 0.8957,
+      "labels.balanced_accuracy 95 %": [
+        0.7401,
+        0.8446
+      ],
+      "acceptance.false_acceptance 95 %": [
+        0,
+        0.1332
+      ],
+      "acceptance.false_rejection 95 %": [
+        0.3088,
+        0.5263
+      ],
+      "acceptance.review 95 %": [
+        0,
+        0.037
+      ],
+      "acceptance.undecided 95 %": [
+        0,
+        0.037
+      ],
+      "score.auroc 95 %": [
+        0.8313,
+        0.9571
+      ]
+    }
+  },
+  "locked": {
+    "settings_there_were": {
+      "labels.balanced_accuracy": 0.48,
+      "acceptance.false_acceptance": 0,
+      "acceptance.false_rejection": 0.56,
+      "acceptance.review": 0.24,
+      "acceptance.undecided": 0.24,
+      "score.auroc": 0.6668,
+      "time.median": 16.4237,
+      "time.p95": 40.8065,
+      "labels.balanced_accuracy 95 %": [
+        0.385,
+        0.5719
+      ],
+      "acceptance.false_acceptance 95 %": [
+        0,
+        0.1332
+      ],
+      "acceptance.false_rejection 95 %": [
+        0.4623,
+        0.6533
+      ],
+      "acceptance.review 95 %": [
+        0.1736,
+        0.3219
+      ],
+      "acceptance.undecided 95 %": [
+        0.1736,
+        0.3219
+      ],
+      "score.auroc 95 %": [
+        0.5492,
+        0.769
+      ],
+      "time.median 95 %": [
+        15.732,
+        17.2772
+      ],
+      "time.p95 95 %": [
+        24.5931,
+        45.4792
+      ]
+    },
+    "chosen": {
+      "labels.balanced_accuracy": 0.74,
+      "acceptance.false_acceptance": 0.04,
+      "acceptance.false_rejection": 0.46,
+      "acceptance.review": 0.016,
+      "acceptance.undecided": 0.016,
+      "score.auroc": 0.847,
+      "time.median": 22.6755,
+      "time.p95": 57.021,
+      "labels.balanced_accuracy 95 %": [
+        0.6747,
+        0.7951
+      ],
+      "acceptance.false_acceptance 95 %": [
+        0.0071,
+        0.1954
+      ],
+      "acceptance.false_rejection 95 %": [
+        0.3656,
+        0.5574
+      ],
+      "acceptance.review 95 %": [
+        0.0044,
+        0.0565
+      ],
+      "acceptance.undecided 95 %": [
+        0.0044,
+        0.0565
+      ],
+      "score.auroc 95 %": [
+        0.7655,
+        0.9124
+      ],
+      "time.median 95 %": [
+        22.3926,
+        23.1976
+      ],
+      "time.p95 95 %": [
+        34.8075,
+        61.9848
+      ]
+    }
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

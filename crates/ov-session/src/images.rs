@@ -187,8 +187,12 @@ impl ImageStore {
         if self.pinned.len() >= MAX_PINNED_IMAGES {
             return Some(Err(PinError::TooMany));
         }
-        let held: usize = self.pinned.values().map(|(i, _)| i.data().len()).sum();
-        if held + image.data().len() > MAX_PINNED_BYTES {
+        // What is held is the whole buffer of each, once.
+        let buffers: BTreeMap<usize, u64> = (self.pinned.values().map(|(image, _)| image))
+            .chain([&image])
+            .map(Image::backing)
+            .collect();
+        if buffers.values().sum::<u64>() > MAX_PINNED_BYTES as u64 {
             return Some(Err(PinError::TooLarge));
         }
         // A pin is a handle of its own, never reused, so a pin and the run

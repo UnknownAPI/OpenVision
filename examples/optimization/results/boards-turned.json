@@ -1,0 +1,576 @@
+{
+  "question": "what changes when only the orientation changes",
+  "data": {
+    "pictures": "VisA pcb1 (CC BY 4.0)",
+    "good": 50,
+    "defective": 50,
+    "seen_before": true,
+    "found": 89
+  },
+  "methods": {
+    "classifier, board as it lies": {
+      "study": "e0008",
+      "conditions": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.83,
+          "acceptance.false_acceptance": 0.14,
+          "acceptance.false_rejection": 0.2,
+          "execution.invalid": 0
+        },
+        "turned 180°": {
+          "labels.balanced_accuracy": 0.37,
+          "acceptance.false_acceptance": 0.58,
+          "acceptance.false_rejection": 0.68,
+          "execution.invalid": 0
+        }
+      },
+      "cells": {
+        "good, lay upright": {
+          "rejected_as_taken": {
+            "of": 36,
+            "count": 0,
+            "share": 0
+          },
+          "rejected_when_turned": {
+            "of": 36,
+            "count": 34,
+            "share": 0.9444
+          },
+          "another_answer_when_turned": {
+            "of": 36,
+            "count": 34,
+            "share": 0.9444
+          },
+          "score_higher_when_turned": null
+        },
+        "good, lay upside down": {
+          "rejected_as_taken": {
+            "of": 11,
+            "count": 7,
+            "share": 0.6364
+          },
+          "rejected_when_turned": {
+            "of": 11,
+            "count": 0,
+            "share": 0
+          },
+          "another_answer_when_turned": {
+            "of": 11,
+            "count": 7,
+            "share": 0.6364
+          },
+          "score_higher_when_turned": null
+        },
+        "defective, lay upright": {
+          "rejected_as_taken": {
+            "of": 1,
+            "count": 0,
+            "share": 0
+          },
+          "rejected_when_turned": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          },
+          "another_answer_when_turned": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          },
+          "score_higher_when_turned": null
+        },
+        "defective, lay upside down": {
+          "rejected_as_taken": {
+            "of": 41,
+            "count": 38,
+            "share": 0.9268
+          },
+          "rejected_when_turned": {
+            "of": 41,
+            "count": 14,
+            "share": 0.3415
+          },
+          "another_answer_when_turned": {
+            "of": 41,
+            "count": 24,
+            "share": 0.5854
+          },
+          "score_higher_when_turned": null
+        }
+      }
+    },
+    "what is normal (PaDiM), board as it lies": {
+      "study": "e0013",
+      "conditions": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.79,
+          "acceptance.false_acceptance": 0.24,
+          "acceptance.false_rejection": 0.18,
+          "execution.invalid": 0,
+          "score.auroc": 0.8572
+        },
+        "turned 180°": {
+          "labels.balanced_accuracy": 0.48,
+          "acceptance.false_acceptance": 0.1,
+          "acceptance.false_rejection": 0.94,
+          "execution.invalid": 0,
+          "score.auroc": 0.4204
+        }
+      },
+      "cells": {
+        "good, lay upright": {
+          "rejected_as_taken": {
+            "of": 36,
+            "count": 4,
+            "share": 0.1111
+          },
+          "rejected_when_turned": {
+            "of": 36,
+            "count": 35,
+            "share": 0.9722
+          },
+          "another_answer_when_turned": {
+            "of": 36,
+            "count": 31,
+            "share": 0.8611
+          },
+          "score_higher_when_turned": {
+            "of": 36,
+            "count": 35,
+            "share": 0.9722
+          }
+        },
+        "good, lay upside down": {
+          "rejected_as_taken": {
+            "of": 11,
+            "count": 3,
+            "share": 0.2727
+          },
+          "rejected_when_turned": {
+            "of": 11,
+            "count": 10,
+            "share": 0.9091
+          },
+          "another_answer_when_turned": {
+            "of": 11,
+            "count": 9,
+            "share": 0.8182
+          },
+          "score_higher_when_turned": {
+            "of": 11,
+            "count": 9,
+            "share": 0.8182
+          }
+        },
+        "defective, lay upright": {
+          "rejected_as_taken": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          },
+          "rejected_when_turned": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          },
+          "another_answer_when_turned": {
+            "of": 1,
+            "count": 0,
+            "share": 0
+          },
+          "score_higher_when_turned": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          }
+        },
+        "defective, lay upside down": {
+          "rejected_as_taken": {
+            "of": 41,
+            "count": 32,
+            "share": 0.7805
+          },
+          "rejected_when_turned": {
+            "of": 41,
+            "count": 37,
+            "share": 0.9024
+          },
+          "another_answer_when_turned": {
+            "of": 41,
+            "count": 13,
+            "share": 0.3171
+          },
+          "score_higher_when_turned": {
+            "of": 41,
+            "count": 29,
+            "share": 0.7073
+          }
+        }
+      }
+    },
+    "what is normal (PatchCore), board as it lies": {
+      "study": "e0014",
+      "conditions": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.85,
+          "acceptance.false_acceptance": 0.26,
+          "acceptance.false_rejection": 0.04,
+          "execution.invalid": 0,
+          "score.auroc": 0.9156
+        },
+        "turned 180°": {
+          "labels.balanced_accuracy": 0.61,
+          "acceptance.false_acceptance": 0.24,
+          "acceptance.false_rejection": 0.54,
+          "execution.invalid": 0,
+          "score.auroc": 0.7416
+        }
+      },
+      "cells": {
+        "good, lay upright": {
+          "rejected_as_taken": {
+            "of": 36,
+            "count": 1,
+            "share": 0.0278
+          },
+          "rejected_when_turned": {
+            "of": 36,
+            "count": 20,
+            "share": 0.5556
+          },
+          "another_answer_when_turned": {
+            "of": 36,
+            "count": 21,
+            "share": 0.5833
+          },
+          "score_higher_when_turned": {
+            "of": 36,
+            "count": 35,
+            "share": 0.9722
+          }
+        },
+        "good, lay upside down": {
+          "rejected_as_taken": {
+            "of": 11,
+            "count": 1,
+            "share": 0.0909
+          },
+          "rejected_when_turned": {
+            "of": 11,
+            "count": 6,
+            "share": 0.5455
+          },
+          "another_answer_when_turned": {
+            "of": 11,
+            "count": 5,
+            "share": 0.4545
+          },
+          "score_higher_when_turned": {
+            "of": 11,
+            "count": 10,
+            "share": 0.9091
+          }
+        },
+        "defective, lay upright": {
+          "rejected_as_taken": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          },
+          "rejected_when_turned": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          },
+          "another_answer_when_turned": {
+            "of": 1,
+            "count": 0,
+            "share": 0
+          },
+          "score_higher_when_turned": {
+            "of": 1,
+            "count": 0,
+            "share": 0
+          }
+        },
+        "defective, lay upside down": {
+          "rejected_as_taken": {
+            "of": 41,
+            "count": 29,
+            "share": 0.7073
+          },
+          "rejected_when_turned": {
+            "of": 41,
+            "count": 29,
+            "share": 0.7073
+          },
+          "another_answer_when_turned": {
+            "of": 41,
+            "count": 6,
+            "share": 0.1463
+          },
+          "score_higher_when_turned": {
+            "of": 41,
+            "count": 26,
+            "share": 0.6341
+          }
+        }
+      }
+    },
+    "board found and turned upright, then PaDiM": {
+      "study": "e0015",
+      "conditions": {
+        "as taken": {
+          "labels.balanced_accuracy": 0.84,
+          "acceptance.false_acceptance": 0.02,
+          "acceptance.false_rejection": 0.08,
+          "execution.invalid": 0.11,
+          "score.auroc": 0.9889
+        },
+        "turned 180°": {
+          "labels.balanced_accuracy": 0.92,
+          "acceptance.false_acceptance": 0.02,
+          "acceptance.false_rejection": 0.08,
+          "execution.invalid": 0.03,
+          "score.auroc": 0.9898
+        }
+      },
+      "cells": {
+        "good, lay upright": {
+          "rejected_as_taken": {
+            "of": 36,
+            "count": 1,
+            "share": 0.0278
+          },
+          "rejected_when_turned": {
+            "of": 36,
+            "count": 1,
+            "share": 0.0278
+          },
+          "another_answer_when_turned": {
+            "of": 36,
+            "count": 0,
+            "share": 0
+          },
+          "score_higher_when_turned": {
+            "of": 36,
+            "count": 16,
+            "share": 0.4444
+          }
+        },
+        "good, lay upside down": {
+          "rejected_as_taken": {
+            "of": 11,
+            "count": 3,
+            "share": 0.2727
+          },
+          "rejected_when_turned": {
+            "of": 11,
+            "count": 3,
+            "share": 0.2727
+          },
+          "another_answer_when_turned": {
+            "of": 11,
+            "count": 0,
+            "share": 0
+          },
+          "score_higher_when_turned": {
+            "of": 11,
+            "count": 5,
+            "share": 0.4545
+          }
+        },
+        "defective, lay upright": {
+          "rejected_as_taken": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          },
+          "rejected_when_turned": {
+            "of": 1,
+            "count": 1,
+            "share": 1
+          },
+          "another_answer_when_turned": {
+            "of": 1,
+            "count": 0,
+            "share": 0
+          },
+          "score_higher_when_turned": {
+            "of": 1,
+            "count": 0,
+            "share": 0
+          }
+        },
+        "defective, lay upside down": {
+          "rejected_as_taken": {
+            "of": 41,
+            "count": 40,
+            "share": 0.9756
+          },
+          "rejected_when_turned": {
+            "of": 41,
+            "count": 40,
+            "share": 0.9756
+          },
+          "another_answer_when_turned": {
+            "of": 41,
+            "count": 0,
+            "share": 0
+          },
+          "score_higher_when_turned": {
+            "of": 41,
+            "count": 23,
+            "share": 0.561
+          }
+        }
+      }
+    }
+  },
+  "among_boards_lying_upside_down": {
+    "patchcore": {
+      "all": 0.9681,
+      "good_boards": {
+        "upright": 36,
+        "upside_down": 11
+      },
+      "good_upside_down_higher_than_good_upright": 0.6086,
+      "defective_boards_upside_down": 41,
+      "defective_higher_than_good_among_upside_down": 0.9623
+    },
+    "padim": {
+      "all": 0.9889,
+      "good_boards": {
+        "upright": 36,
+        "upside_down": 11
+      },
+      "good_upside_down_higher_than_good_upright": 0.7045,
+      "defective_boards_upside_down": 41,
+      "defective_higher_than_good_among_upside_down": 0.9667
+    },
+    "stfpm": {
+      "all": 0.8278,
+      "good_boards": {
+        "upright": 36,
+        "upside_down": 11
+      },
+      "good_upside_down_higher_than_good_upright": 0.7601,
+      "defective_boards_upside_down": 41,
+      "defective_higher_than_good_among_upside_down": 0.6984
+    }
+  },
+  "defect_regions": {
+    "patchcore": {
+      "pixels.auroc": 0.9884,
+      "pixels.average_precision": 0.7749
+    },
+    "padim": {
+      "pixels.auroc": 0.9878,
+      "pixels.average_precision": 0.7575
+    },
+    "stfpm": {
+      "pixels.auroc": 0.9514,
+      "pixels.average_precision": 0.5411
+    }
+  },
+  "orientation_only": {
+    "study": "e0001",
+    "metrics": {
+      "execution.invalid": {
+        "value": 0,
+        "of": [
+          0,
+          100
+        ],
+        "interval": [
+          0,
+          0.037
+        ],
+        "confidence": 0.95
+      },
+      "labels.accuracy": {
+        "value": 0.85,
+        "of": [
+          85,
+          100
+        ],
+        "interval": [
+          0.7672,
+          0.9069
+        ],
+        "confidence": 0.95
+      },
+      "labels.balanced_accuracy": {
+        "value": 0.85,
+        "interval": [
+          0.7814,
+          0.9152
+        ],
+        "confidence": 0.95
+      },
+      "acceptance.false_acceptance": {
+        "value": 0.02,
+        "of": [
+          1,
+          50
+        ],
+        "interval": [
+          0.0035,
+          0.105
+        ],
+        "confidence": 0.95
+      },
+      "acceptance.false_rejection": {
+        "value": 0.28,
+        "of": [
+          14,
+          50
+        ],
+        "interval": [
+          0.1747,
+          0.4167
+        ],
+        "confidence": 0.95
+      },
+      "acceptance.undecided": {
+        "value": 0,
+        "of": [
+          0,
+          100
+        ],
+        "interval": [
+          0,
+          0.037
+        ],
+        "confidence": 0.95
+      },
+      "time.median": {
+        "value": 400.694,
+        "interval": [
+          395.861,
+          408.426
+        ],
+        "confidence": 0.95
+      }
+    },
+    "outcomes": {
+      "defective → defective": 49,
+      "defective → good": 1,
+      "good → defective": 14,
+      "good → good": 36
+    },
+    "gates": [
+      [
+        "insufficient_evidence",
+        "0.003539259271646236 to 0.10495443589637815 (95 % confidence) should be at most 0.05: a limit lies within it"
+      ]
+    ]
+  },
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

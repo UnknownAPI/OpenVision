@@ -1,0 +1,29 @@
+[package]
+name = "ov-workbench"
+description = "Engineering work on workflows as one table of operations: performance, recorded runs, previews, experiments, comparisons, the files of a project and tasks."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs", "ov-core/ts", "ov-data/ts", "ov-engine/ts", "ov-eval/ts", "ov-session/ts", "ov-tasks/ts"]
+
+[dependencies]
+ov-core.workspace = true
+ov-data.workspace = true
+ov-engine.workspace = true
+ov-eval.workspace = true
+ov-session.workspace = true
+ov-tasks.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+ov-ext-example.workspace = true
+ov-std.workspace = true
+
+[lints]
+workspace = true

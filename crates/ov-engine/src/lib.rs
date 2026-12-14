@@ -6,13 +6,19 @@
 //! CLI, the desktop editor and the production runtime all drive it.
 
 pub mod bench;
+pub mod cache;
 pub mod compile;
 pub mod debug;
 pub mod execute;
 mod ops;
+pub mod plan;
+pub mod profile;
 pub mod projection;
+pub mod record;
+pub mod recording;
 pub mod requirements;
 pub mod resource_files;
+mod schedule;
 pub mod testing;
 pub mod trace;
 pub mod workflow;
@@ -21,18 +27,19 @@ pub use bench::{
     BenchError, BenchOptions, BenchReport, NodeBench, PreparationBench, Stats,
     benchmark_preparation, run_benchmark,
 };
+pub use cache::{Cache, CacheOutcome, CacheStatistics, NotKept};
 pub use compile::{
     BindingDependencies, CompileResult, GraphAnalysis, NodeTypes, OperationBody, Plan,
     binding_dependencies, compile, describe_diagnostic, operation_definition, rewrite_expression,
 };
 pub use debug::{
-    BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, FrameValues, PausePoint,
-    PauseReason,
+    BreakEvent, BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, DebugSettings,
+    FrameValues, MAX_WATCHES, PausePoint, PauseReason, Watched,
 };
 pub use execute::{
-    Budget, ExecutionReport, Executor, InstantiateError, NestedRun, NodeReport, NodeStatus,
-    PublishedValue, RunObserver, RunOptions, RunProgress, RunStatus, TraceLevel, TraceOptions,
-    Validity,
+    Budget, EffectPolicy, ExecutionReport, Executor, InputProbe, InstantiateError, NestedRun,
+    NodeReport, NodeStatus, PublishedValue, RunObserver, RunOptions, RunProgress, RunStatus,
+    SkipReason, TraceLevel, TraceOptions, Validity,
 };
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
@@ -43,18 +50,30 @@ pub use ov_expr::{
     LanguageLimits as ExpressionLimits, OperatorInfo as ExpressionOperator,
     language as expression_language,
 };
+pub use plan::{PlanBody, PlanDescription, PlanStep, PlanWait, Waits};
+pub use profile::{MemoryProfile, NodeProfile, Profile, ProfileObserver, chrome_trace};
 pub use projection::{
     Counts, GraphInspection, INSPECTION_SCHEMA, INSPECTION_SCHEMA_VERSION, InputInspection,
     Inspection, NodeInspection, Sizes, SubgraphInspection, compact, content_hash, inspect,
 };
+pub use record::{
+    BenchmarkRecord, Incomparable, Machine, RecordComparison, Verdict, compare_records,
+};
+pub use recording::{
+    AgainError, Collected, Moment, Recorded, RecordedOutput, RecordedValue, RecordedValues,
+    Recording, RecordingPolicy, ValueDifference,
+};
 pub use resource_files::{
-    Overwrite, ResourceInfo, create_resource, create_starter, export_resource, format_by_id,
-    format_for_path, import_resource, inspect_resource, preview_resource, starter_workflow,
+    Overwrite, ResourceComparison, ResourceInfo, compare_resources, create_resource,
+    create_starter, export_resource, format_by_id, format_for_path, import_resource,
+    inspect_resource, preview_resource, starter_workflow,
 };
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,
 };
-pub use trace::{TraceEvent, TraceEventKind, events as trace_events};
+pub use trace::{
+    TraceEvent, TraceEventKind, TracePage, TraceQuery, events as trace_events, find as find_events,
+};
 pub use workflow::{
     Binding, BodyChoices, BodyEditError, BodyRole, ExtensionRequirement, ForEachOperation, Graph,
     GraphMut, IfOperation, MatchCase, MatchOperation, Migration, NodeDocument, NodeInstance,

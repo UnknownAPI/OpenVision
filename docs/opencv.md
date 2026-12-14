@@ -40,6 +40,12 @@ Results of both implementations on the same inputs:
 kernel), `opencv.imgproc.gabor_kernel`, `opencv.photo.denoise`, `opencv.photo.edge_preserving`,
 `opencv.photo.inpaint`. What inpainting fills in is made up: never measure it.
 
+### A model of the background (M9)
+
+`opencv.video.background` learns what a fixed camera sees when nothing
+happens and marks what is different. It keeps what it learned from run to run
+(`docs/opencv-node-generation.md`, "Operations that keep state").
+
 ## Builds with and without OpenCV
 
 | Build | OpenCV nodes | Needs |

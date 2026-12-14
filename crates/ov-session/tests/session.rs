@@ -2241,11 +2241,7 @@ fn a_debug_run_pauses_and_presents_the_values_computed_so_far() {
     let mut s = session();
     s.open(&project.workflow()).unwrap();
     let control = DebugControl::new(
-        [Breakpoint {
-            subgraph: None,
-            node: node("threshold"),
-            when: BreakWhen::Before,
-        }],
+        [Breakpoint::new(node("threshold"), BreakWhen::Before)],
         false,
     );
     let request = ov_session::RunRequest {
@@ -2395,4 +2391,30 @@ fn comments_and_layout_steps_share_one_history_with_document_edits() {
     let mut again = session();
     again.open(&project.workflow()).unwrap();
     assert_eq!(again.layout().comments["c1"].text, "Changed");
+}
+
+/// Looking at another part of the canvas is nothing to lose; a node that was
+/// moved is, and a workflow that was never saved as soon as it holds anything.
+#[test]
+fn what_closing_would_lose() {
+    let project = TempProject::new("unsaved");
+    let mut s = session();
+    assert!(!s.has_unsaved_work());
+    s.open(&project.workflow()).unwrap();
+    s.update_layout(LayoutUpdate::SetViewport {
+        viewport: Viewport {
+            x: 12.0,
+            y: 7.0,
+            zoom: 0.5,
+        },
+    });
+    assert!(s.is_layout_dirty() && !s.has_unsaved_work());
+
+    let node = s.workflow().nodes.keys().next().unwrap().clone();
+    s.update_layout(LayoutUpdate::MoveNodes {
+        positions: BTreeMap::from([(node, Position { x: 901.0, y: -33.0 })]),
+    });
+    assert!(s.has_unsaved_work());
+    s.save(None).unwrap();
+    assert!(!s.has_unsaved_work());
 }

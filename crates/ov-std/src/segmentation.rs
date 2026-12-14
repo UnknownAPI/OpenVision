@@ -11,7 +11,7 @@
 //! result computed on a crop or a resized copy is placed and measured
 //! correctly in the original frame.
 
-use std::collections::VecDeque;
+use ov_core::threads::{fill_rows, in_parts};
 
 use ov_core::{
     EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, Literal,
@@ -62,7 +62,14 @@ impl Labels {
 
     /// As a gray32s image with the spatial metadata of `like`.
     pub fn to_image(&self, like: &Image) -> Result<Image, NodeError> {
-        let data: Vec<u8> = self.values.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let w = self.width as usize;
+        let data = fill_rows(self.height as usize, w * 4, 64, |y, row| {
+            for (bytes, value) in row.chunks_exact_mut(4).zip(&self.values[y * w..]) {
+                bytes.copy_from_slice(&value.to_le_bytes());
+            }
+            true
+        })
+        .unwrap_or_default();
         Image::from_vec(self.width, self.height, PixelFormat::Gray32S, data)
             .map(|image| image.derived_from(like))
             .map_err(|e| NodeError::internal(e.to_string()))
@@ -81,9 +88,17 @@ impl Labels {
             .with_code("unsupported-format"));
         }
         let mut values = Vec::with_capacity(image.pixel_count());
-        for y in 0..image.height() {
-            for x in 0..image.width() {
-                values.push(image.scalar_at(x, y).unwrap_or(0.0) as i32);
+        for row in image.rows() {
+            match image.format() {
+                PixelFormat::Gray8 => values.extend(row.iter().map(|&v| i32::from(v))),
+                PixelFormat::Gray16 => values.extend(
+                    row.chunks_exact(2)
+                        .map(|v| i32::from(u16::from_le_bytes([v[0], v[1]]))),
+                ),
+                _ => values.extend(
+                    row.chunks_exact(4)
+                        .map(|v| i32::from_le_bytes([v[0], v[1], v[2], v[3]])),
+                ),
             }
         }
         let count = values.iter().copied().max().unwrap_or(0).max(0);
@@ -93,6 +108,40 @@ impl Labels {
             values,
             count,
         })
+    }
+}
+
+/// Pixels `from..to` of a row that belong together.
+struct Run {
+    from: usize,
+    to: usize,
+    label: u32,
+}
+
+/// Calls `found(from, to)` for every run of non-zero pixels of a row.
+fn runs_of(row: &[u8], mut found: impl FnMut(usize, usize)) {
+    // Eight pixels at a time where all are alike, as most are.
+    let skip = |mut at: usize, like: u64, alike: fn(u8) -> bool| {
+        while let Some(eight) = row.get(at..at + 8) {
+            let word = eight.iter().fold(0, |w, &p| w << 8 | u64::from(p));
+            if word != like {
+                break;
+            }
+            at += 8;
+        }
+        while at < row.len() && alike(row[at]) {
+            at += 1;
+        }
+        at
+    };
+    let mut at = 0;
+    loop {
+        let from = skip(at, 0, |p| p == 0);
+        if from == row.len() {
+            return;
+        }
+        at = skip(from, u64::MAX, |p| p != 0);
+        found(from, at);
     }
 }
 
@@ -109,9 +158,10 @@ pub fn label_components(mask: &Image, connectivity: Connectivity) -> Result<Labe
         .with_code("unsupported-format"));
     }
     let (w, h) = (mask.width() as usize, mask.height() as usize);
-    let mut provisional = vec![0u32; w * h];
-    // Union-find over provisional labels; the root of a set is its smallest
-    // label, which is the label of the region's first pixel in scan order.
+    // Runs of pixels within a row, not pixels, are joined: an image has few of
+    // them. The first run of a region in scan order touches nothing above it,
+    // so it starts a label, and the root of a set is its smallest label.
+    let mut runs: Vec<Run> = Vec::new();
     let mut parent: Vec<u32> = vec![0];
     fn find(parent: &mut [u32], mut a: u32) -> u32 {
         while parent[a as usize] != a {
@@ -120,50 +170,40 @@ pub fn label_components(mask: &Image, connectivity: Connectivity) -> Result<Labe
         }
         a
     }
-    let union = |parent: &mut Vec<u32>, a: u32, b: u32| {
-        let (ra, rb) = (find(parent, a), find(parent, b));
-        if ra != rb {
-            let (lo, hi) = if ra < rb { (ra, rb) } else { (rb, ra) };
-            parent[hi as usize] = lo;
-        }
-    };
+    // Runs that only touch at a corner are joined where eight count.
+    let reach = usize::from(connectivity == Connectivity::Eight);
+    let mut above = 0..0;
+    // Where the runs of each row begin, and end.
+    let mut begins = Vec::with_capacity(h + 1);
+    begins.push(0);
     for y in 0..h {
-        let row = &mask.row(y)[..w];
-        for x in 0..w {
-            if row[x] == 0 {
-                continue;
+        let start = runs.len();
+        let mut near = above.start;
+        runs_of(&mask.row(y)[..w], |from, to| {
+            while near < above.end && runs[near].to + reach <= from {
+                near += 1;
             }
-            let mut neighbours = [0u32; 4];
-            let mut n = 0;
-            let mut take = |nx: isize, ny: isize| {
-                if nx >= 0 && ny >= 0 && (nx as usize) < w {
-                    let l = provisional[ny as usize * w + nx as usize];
-                    if l != 0 {
-                        neighbours[n] = l;
-                        n += 1;
-                    }
+            let mut label = 0;
+            let mut other = near;
+            while other < above.end && runs[other].from < to + reach {
+                let root = find(&mut parent, runs[other].label);
+                if label == 0 {
+                    label = root;
+                } else if root != label {
+                    let (low, high) = (label.min(root), label.max(root));
+                    parent[high as usize] = low;
+                    label = low;
                 }
-            };
-            let (xi, yi) = (x as isize, y as isize);
-            take(xi - 1, yi);
-            take(xi, yi - 1);
-            if connectivity == Connectivity::Eight {
-                take(xi - 1, yi - 1);
-                take(xi + 1, yi - 1);
+                other += 1;
             }
-            let label = if n == 0 {
-                let label = parent.len() as u32;
+            if label == 0 {
+                label = parent.len() as u32;
                 parent.push(label);
-                label
-            } else {
-                let first = neighbours[0];
-                for &other in &neighbours[1..n] {
-                    union(&mut parent, first, other);
-                }
-                neighbours[..n].iter().copied().min().unwrap_or(first)
-            };
-            provisional[y * w + x] = label;
-        }
+            }
+            runs.push(Run { from, to, label });
+        });
+        above = start..runs.len();
+        begins.push(runs.len());
     }
     // Final labels: roots in increasing order, i.e. in scan order of first
     // pixels.
@@ -174,15 +214,17 @@ pub fn label_components(mask: &Image, connectivity: Connectivity) -> Result<Labe
         if root == label {
             count += 1;
             final_of[label as usize] = count;
+        } else {
+            final_of[label as usize] = final_of[root as usize];
         }
     }
-    let mut values = vec![0i32; w * h];
-    for (i, &p) in provisional.iter().enumerate() {
-        if p != 0 {
-            let root = find(&mut parent, p);
-            values[i] = final_of[root as usize];
+    let values = fill_rows(h, w, 64, |y, row| {
+        for run in &runs[begins[y]..begins[y + 1]] {
+            row[run.from..run.to].fill(final_of[run.label as usize]);
         }
-    }
+        true
+    })
+    .unwrap_or_default();
     Ok(Labels {
         width: mask.width(),
         height: mask.height(),
@@ -508,45 +550,52 @@ fn count_holes(
     region: Connectivity,
 ) -> u32 {
     let (x0, y0, x1, y1) = bounds;
-    let (w, h) = ((x1 - x0 + 3) as usize, (y1 - y0 + 3) as usize);
-    // 0: other, 1: region, 2: reached from outside or counted.
-    let mut grid = vec![0u8; w * h];
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            if labels.at(x, y) == label {
-                grid[(y - y0 + 1) as usize * w + (x - x0 + 1) as usize] = 1;
+    // Around the region's box a ring of background, and around that one no
+    // search enters.
+    let (w, h) = ((x1 - x0 + 5) as usize, (y1 - y0 + 5) as usize);
+    const FREE: u8 = 0;
+    const CLOSED: u8 = 1;
+    let mut grid = vec![FREE; w * h];
+    grid[..w].fill(CLOSED);
+    grid[(h - 1) * w..].fill(CLOSED);
+    for row in grid.chunks_exact_mut(w) {
+        row[0] = CLOSED;
+        row[w - 1] = CLOSED;
+    }
+    let width = labels.width as usize;
+    for (y, row) in (y0 as usize..=y1 as usize).zip(grid[2 * w..].chunks_exact_mut(w)) {
+        let source = &labels.values[y * width..][x0 as usize..=x1 as usize];
+        for (cell, &l) in row[2..].iter_mut().zip(source) {
+            if l == label {
+                *cell = CLOSED;
             }
         }
     }
-    let background_eight = region == Connectivity::Four;
-    let fill = |grid: &mut Vec<u8>, sx: usize, sy: usize| {
-        let mut queue = VecDeque::from([(sx, sy)]);
-        grid[sy * w + sx] = 2;
-        while let Some((x, y)) = queue.pop_front() {
-            for (i, (dx, dy)) in DIRS.iter().enumerate() {
-                if !background_eight && i % 2 == 1 {
-                    continue;
-                }
-                let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                if nx < 0 || ny < 0 || nx as usize >= w || ny as usize >= h {
-                    continue;
-                }
-                let at = ny as usize * w + nx as usize;
-                if grid[at] == 0 {
-                    grid[at] = 2;
-                    queue.push_back((nx as usize, ny as usize));
+    // The background is joined the other way than the region.
+    let around: &[usize] = match region {
+        Connectivity::Four => &[0, 1, 2, w, w + 2, 2 * w, 2 * w + 1, 2 * w + 2],
+        Connectivity::Eight => &[1, w, w + 2, 2 * w + 1],
+    };
+    let mut open = Vec::new();
+    let mut fill = |grid: &mut [u8], start: usize| {
+        grid[start] = CLOSED;
+        open.push(start);
+        while let Some(at) = open.pop() {
+            for step in around {
+                let next = at + step - w - 1;
+                if grid[next] == FREE {
+                    grid[next] = CLOSED;
+                    open.push(next);
                 }
             }
         }
     };
-    fill(&mut grid, 0, 0);
+    fill(&mut grid, w + 1);
     let mut holes = 0;
-    for y in 0..h {
-        for x in 0..w {
-            if grid[y * w + x] == 0 {
-                holes += 1;
-                fill(&mut grid, x, y);
-            }
+    for at in 0..grid.len() {
+        if grid[at] == FREE {
+            holes += 1;
+            fill(&mut grid, at);
         }
     }
     holes
@@ -663,6 +712,39 @@ struct Accumulator {
     imax: f64,
 }
 
+impl Accumulator {
+    /// Adds what was found of the region further down.
+    fn add(&mut self, below: &Accumulator) {
+        self.count += below.count;
+        self.sx += below.sx;
+        self.sy += below.sy;
+        self.sxx += below.sxx;
+        self.syy += below.syy;
+        self.sxy += below.sxy;
+        self.min = (self.min.0.min(below.min.0), self.min.1.min(below.min.1));
+        self.max = (self.max.0.max(below.max.0), self.max.1.max(below.max.1));
+        self.border |= below.border;
+        self.isum += below.isum;
+        self.isq += below.isq;
+        self.imin = self.imin.min(below.imin);
+        self.imax = self.imax.max(below.imax);
+    }
+}
+
+/// How many values at the start of a row are equal, at least one.
+fn alike(row: &[i32]) -> usize {
+    let first = row[0];
+    let mut at = 0;
+    // Sixteen at a time without a branch for each.
+    while let Some(next) = row.get(at..at + 16) {
+        if next.iter().fold(0, |d, &v| d | (v ^ first)) != 0 {
+            break;
+        }
+        at += 16;
+    }
+    at + row[at..].iter().take_while(|&&v| v == first).count()
+}
+
 /// Measures every region of `labels` (an image with the label image's
 /// spatial metadata in `like`), with intensity statistics from `intensity`
 /// (a single-channel image of the same size and placement) when given.
@@ -700,45 +782,84 @@ pub fn analyze(
         }
     }
     let n = labels.count.max(0) as usize;
-    let mut acc: Vec<Option<Accumulator>> = (0..=n).map(|_| None).collect();
-    for y in 0..labels.height {
-        for x in 0..labels.width {
-            let l = labels.at(x, y);
-            if l <= 0 {
-                continue;
+    let w = labels.width.max(1) as usize;
+    let sums = |rows: std::ops::Range<usize>| {
+        let mut acc: Vec<Option<Accumulator>> = (0..=n).map(|_| None).collect();
+        for (y, row) in
+            (rows.start as u32..).zip(labels.values[rows.start * w..rows.end * w].chunks_exact(w))
+        {
+            let mut from = 0;
+            while from < row.len() {
+                let l = row[from];
+                let to = from + alike(&row[from..]);
+                let length = to - from;
+                let (first, last) = (from as u32, to as u32 - 1);
+                from = to;
+                if l <= 0 {
+                    continue;
+                }
+                let a = acc[l as usize].get_or_insert(Accumulator {
+                    count: 0,
+                    sx: 0.0,
+                    sy: 0.0,
+                    sxx: 0.0,
+                    syy: 0.0,
+                    sxy: 0.0,
+                    min: (first, y),
+                    max: (first, y),
+                    first: (first, y),
+                    border: false,
+                    isum: 0.0,
+                    isq: 0.0,
+                    imin: f64::INFINITY,
+                    imax: f64::NEG_INFINITY,
+                });
+                // Sums over the pixel centres of the run. All are multiples of ¼
+                // and far below 2^53, so nothing is rounded.
+                let n = length as u64;
+                let squares = |n: u64| n * (n + 1) * (2 * n + 1) / 6;
+                let x = u64::from(first + last) * n / 2;
+                let xx =
+                    squares(u64::from(last)) - squares(u64::from(first)) + u64::from(first).pow(2);
+                let (n, x, xx, cy) = (n as f64, x as f64, xx as f64, f64::from(y) + 0.5);
+                let cx = x + 0.5 * n;
+                a.count += length as u64;
+                a.sx += cx;
+                a.sy += cy * n;
+                a.sxx += xx + x + 0.25 * n;
+                a.syy += cy * cy * n;
+                a.sxy += cx * cy;
+                a.min = (a.min.0.min(first), a.min.1.min(y));
+                a.max = (a.max.0.max(last), a.max.1.max(y));
+                a.border |=
+                    first == 0 || y == 0 || last + 1 == labels.width || y + 1 == labels.height;
+                for x in first..=last {
+                    let Some(image) = intensity else { break };
+                    let v = image.scalar_at(x, y).unwrap_or(0.0);
+                    a.isum += v;
+                    a.isq += v * v;
+                    a.imin = a.imin.min(v);
+                    a.imax = a.imax.max(v);
+                }
             }
-            let (cx, cy) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
-            let v = intensity.and_then(|i| i.scalar_at(x, y)).unwrap_or(0.0);
-            let border = x == 0 || y == 0 || x + 1 == labels.width || y + 1 == labels.height;
-            let a = acc[l as usize].get_or_insert(Accumulator {
-                count: 0,
-                sx: 0.0,
-                sy: 0.0,
-                sxx: 0.0,
-                syy: 0.0,
-                sxy: 0.0,
-                min: (x, y),
-                max: (x, y),
-                first: (x, y),
-                border: false,
-                isum: 0.0,
-                isq: 0.0,
-                imin: f64::INFINITY,
-                imax: f64::NEG_INFINITY,
-            });
-            a.count += 1;
-            a.sx += cx;
-            a.sy += cy;
-            a.sxx += cx * cx;
-            a.syy += cy * cy;
-            a.sxy += cx * cy;
-            a.min = (a.min.0.min(x), a.min.1.min(y));
-            a.max = (a.max.0.max(x), a.max.1.max(y));
-            a.border |= border;
-            a.isum += v;
-            a.isq += v * v;
-            a.imin = a.imin.min(v);
-            a.imax = a.imax.max(v);
+        }
+        acc
+    };
+    let height = labels.values.len() / w;
+    // Positions add up to the same in any order; intensities need not, so they
+    // are added row after row.
+    let most = if intensity.is_some() { 1 } else { 16 };
+    // Every band keeps sums of every region: many small regions ask for few bands.
+    let smallest = 128.max(n / 64);
+    let mut bands = in_parts(height, smallest, most, sums).into_iter();
+    let mut acc = bands.next().unwrap_or_default();
+    for band in bands {
+        for (whole, part) in acc.iter_mut().zip(band) {
+            match (whole.as_mut(), part) {
+                (Some(whole), Some(part)) => whole.add(&part),
+                (None, part) => *whole = part,
+                (_, None) => {}
+            }
         }
     }
     let spatial = like.spatial();
@@ -751,10 +872,12 @@ pub fn analyze(
     let ex = to_frame(1.0, 0.0);
     let ey = to_frame(0.0, 1.0);
     let pixel_area = ((ex.x - o.x) * (ey.y - o.y) - (ex.y - o.y) * (ey.x - o.x)).abs();
-    let mut blobs = Vec::new();
-    for (label, a) in acc.into_iter().enumerate() {
-        let Some(a) = a else { continue };
-        let label = label as i32;
+    let found: Vec<(i32, Accumulator)> = (0..)
+        .zip(acc)
+        .filter_map(|(label, a)| Some((label, a?)))
+        .collect();
+    let measure = |(label, a): &(i32, Accumulator)| {
+        let label = *label;
         let count = a.count as f64;
         let centroid = to_frame(a.sx / count, a.sy / count);
         // Second central moments of the pixel centres, in the frame.
@@ -832,7 +955,7 @@ pub fn analyze(
                 stddev: (a.isq / count - mean * mean).max(0.0).sqrt(),
             }
         });
-        blobs.push(Blob {
+        Blob {
             label,
             pixel_count: a.count,
             area: count * pixel_area,
@@ -852,9 +975,13 @@ pub fn analyze(
             touches_border: a.border,
             outline,
             intensity,
-        });
-    }
-    Ok(blobs)
+        }
+    };
+    // A region of some hundred pixels takes about 10 µs.
+    let measured = in_parts(found.len(), 16, 16, |part| {
+        found[part].iter().map(measure).collect::<Vec<_>>()
+    });
+    Ok(measured.concat())
 }
 
 // ---------------------------------------------------------------------
@@ -1044,6 +1171,16 @@ fn polyline_of(polygon: &Value) -> Option<(Vec<[f64; 2]>, String)> {
     let vertices = field(polygon, "vertices")?.as_list()?;
     let mut frame = String::from(crate::geometry::DEFAULT_FRAME);
     let mut points = Vec::new();
+    if let Some(packed) = vertices.packed()
+        && let (Some(x), Some(y)) = (packed.number_index("x"), packed.number_index("y"))
+        && let Some(Value::String(name)) = packed.constant("frame")
+    {
+        points.extend((0..packed.len()).map(|i| [packed.row(i)[x], packed.row(i)[y]]));
+        if !points.is_empty() {
+            frame = name.to_string();
+        }
+        return Some((points, frame));
+    }
     for v in vertices.items() {
         let (x, y, f) = point_of(v)?;
         frame = f;
@@ -1882,7 +2019,7 @@ fn range_input(id: &'static str, name: &str, default: f64, description: &str) ->
         .with_default(Literal::Float(default))
 }
 
-fn connectivity_input(ctx: &ExecContext<'_>) -> Result<Connectivity, NodeError> {
+pub(crate) fn connectivity_input(ctx: &ExecContext<'_>) -> Result<Connectivity, NodeError> {
     Ok(match ctx.input_variant("connectivity")? {
         "four" => Connectivity::Four,
         _ => Connectivity::Eight,
@@ -2516,5 +2653,48 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.code.as_deref(), Some("invalid-markers"));
+    }
+
+    #[test]
+    fn regions_across_bands_are_measured_as_one() {
+        // Columns, a frame around all and specks: 700 rows are several bands.
+        let (w, h) = (97usize, 700usize);
+        let pixels: Vec<u8> = (0..w * h)
+            .map(|i| {
+                let (x, y) = (i % w, i / w);
+                let frame = x == 1 || x == w - 2 || y == 1 || y == h - 2;
+                let column = (10..80).contains(&x) && x % 20 < 9 && (30..h - 40).contains(&y);
+                let speck = x == 85 && y % 13 == 5;
+                u8::from(frame || column || speck) * 255
+            })
+            .collect();
+        let mask = Image::from_vec(w as u32, h as u32, PixelFormat::Gray8, pixels).unwrap();
+        let labels = label_components(&mask, Connectivity::Eight).unwrap();
+        // With intensities rows are added one after the other, without in bands.
+        let in_turn = analyze(&labels, &mask, Some(&mask), Connectivity::Eight).unwrap();
+        let in_bands = analyze(&labels, &mask, None, Connectivity::Eight).unwrap();
+        assert!(in_bands.len() > 50, "{}", in_bands.len());
+        let without: Vec<Blob> = in_turn
+            .into_iter()
+            .map(|b| Blob {
+                intensity: None,
+                ..b
+            })
+            .collect();
+        assert_eq!(in_bands, without);
+        // By hand: one column of nine by h − 70 pixels.
+        let column = in_bands.iter().find(|b| b.bounds.1 == 9.0).unwrap();
+        assert_eq!(column.pixel_count, 9 * (h as u64 - 70));
+        assert_eq!(column.centroid.y, (30.0 + (h as f64 - 40.0)) / 2.0);
+    }
+
+    #[test]
+    fn values_alike_are_counted_to_the_first_other() {
+        for n in [1usize, 2, 15, 16, 17, 40] {
+            let mut row = vec![7; n];
+            assert_eq!(alike(&row), n);
+            row.extend([0; 20]);
+            assert_eq!(alike(&row), n);
+        }
     }
 }

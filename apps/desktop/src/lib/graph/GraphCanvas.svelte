@@ -18,13 +18,14 @@
   } from '@xyflow/svelte';
   import { untrack } from 'svelte';
   import { connection, mayConnect } from '$lib/graph/connection.svelte';
-  import { NODE_MIME, SUBGRAPH_MIME } from '$lib/graph/dnd';
+  import { accepts, carry, dropped, letGo, tray } from '$lib/graph/dnd.svelte';
   import { parseEdgeId } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
   import NodeHost from './NodeHost.svelte';
   import GroupFrameView from './GroupFrame.svelte';
   import CommentNote from './CommentNote.svelte';
   import { arrange, type Arrangement } from './arrange';
+  import { DRAW_ALL_UP_TO, selectNodes, showEdges, showNodes } from './flow';
   import { groupFrames } from './groups';
 
   let { model }: { model: AppModel } = $props();
@@ -84,14 +85,13 @@
 
   // Redraw from backend state, keeping what Svelte Flow measured and the
   // current selection.
+  function redraw(graph: typeof model.graph) {
+    nodes = showNodes(nodes, graph.nodes);
+    edges = showEdges(edges, graph.edges);
+  }
   $effect(() => {
     const graph = model.graph;
-    const previous = new Map(untrack(() => nodes).map((node) => [node.id, node]));
-    nodes = graph.nodes.map((node) => {
-      const old = previous.get(node.id);
-      return { ...old, ...node, selected: old?.selected ?? false };
-    });
-    edges = graph.edges.map((edge) => ({ ...edge }));
+    untrack(() => redraw(graph));
   });
 
   // A different document or a different graph of it: take its stored viewport.
@@ -106,7 +106,7 @@
   $effect(() => {
     void model.selectionEpoch;
     const selected = new Set(untrack(() => model.selection));
-    nodes = untrack(() => nodes).map((node) => ({ ...node, selected: selected.has(node.id) }));
+    nodes = selectNodes(untrack(() => nodes), selected);
   });
 
   // Svelte Flow calls this from inside one of its effects. Without `untrack`
@@ -130,7 +130,19 @@
     return false;
   }
 
+  /**
+   * The library hears Delete wherever the focus is. Pressed on a button or in
+   * the picture it is not meant for the graph. After a selection elsewhere
+   * (the problems, the list of nodes) nothing or that list has the focus.
+   */
+  let canvas: HTMLElement;
+  function meant(): boolean {
+    const at = document.activeElement;
+    return at === null || at === document.body || canvas.contains(at) || at.closest('[data-testid="image-viewer"], [data-testid="inspector"], [data-testid="toolbar"], [role="dialog"]') === null;
+  }
+
   async function remove(selection: { nodes: Node[]; edges: Edge[] }): Promise<boolean> {
+    if (!meant()) return false;
     const removed = new Set(selection.nodes.map((node) => node.id));
     // Removing a node removes its connections; only disconnect the rest.
     for (const edge of selection.edges) {
@@ -146,9 +158,23 @@
     return false;
   }
 
-  function moved(dragged: Node[]) {
+  async function moved(dragged: Node[]) {
     const positions = Object.fromEntries(dragged.map((node) => [node.id, { ...node.position }]));
-    void model.updateLayout({ op: 'move_nodes', positions });
+    await model.updateLayout({ op: 'move_nodes', positions });
+    // Where the document has them, also when it did not change: a movement
+    // that was refused, or one that rounds to the place it came from.
+    redraw(model.graph);
+  }
+
+  /** The arrow keys move the selected nodes on the canvas: stored when they are let go. */
+  function keyup(event: KeyboardEvent) {
+    if (!event.key.startsWith('Arrow')) return;
+    const stored = new Map(model.graph.nodes.map((node) => [node.id, node.position]));
+    const away = nodes.filter((node) => {
+      const at = stored.get(node.id);
+      return node.selected && at && (Math.round(node.position.x) !== Math.round(at.x) || Math.round(node.position.y) !== Math.round(at.y));
+    });
+    if (away.length > 0) void moved(away);
   }
 
   function viewportMoved(next: Viewport) {
@@ -162,13 +188,13 @@
   }
 
   function drop(event: DragEvent) {
-    const nodeType = event.dataTransfer?.getData(NODE_MIME);
-    const subgraph = event.dataTransfer?.getData(SUBGRAPH_MIME);
-    if (!nodeType && !subgraph) return;
+    const brought = dropped(event);
+    letGo();
+    if (!brought) return;
     event.preventDefault();
     const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    if (nodeType) void model.addNode(nodeType, position);
-    else if (subgraph) void model.addCall(subgraph, position);
+    if (brought.kind === 'node') void model.addNode(brought.id, position);
+    else void model.addCall(brought.id, position);
   }
 
   // A node that runs a subgraph offers to open it. The node renderer only
@@ -186,12 +212,17 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class="h-full w-full"
+  bind:this={canvas}
+  onkeyup={keyup}
   role="application"
   aria-label="Workflow graph"
   ondragover={(event) => {
-    const types = event.dataTransfer?.types;
-    if (types?.includes(NODE_MIME) || types?.includes(SUBGRAPH_MIME)) event.preventDefault();
+    if (!accepts(event)) return;
+    event.preventDefault();
+    carry({ x: event.clientX, y: event.clientY });
   }}
+  ondragleave={() => carry(null)}
+  data-holding={tray.held?.over ? tray.held.id : undefined}
   ondrop={drop}
   onclick={opened}
 >
@@ -203,6 +234,7 @@
     forceColorMode={model.theme}
     minZoom={0.1}
     maxZoom={3}
+    onlyRenderVisibleElements={nodes.length > DRAW_ALL_UP_TO}
     deleteKey={['Delete', 'Backspace']}
     onbeforeconnect={connect}
     onconnectstart={(_event, { nodeId, handleId, handleType }) => {
@@ -218,7 +250,7 @@
         : mayConnect(candidate.source, candidate.sourceHandle);
     }}
     onbeforedelete={remove}
-    onnodedragstop={({ nodes: dragged }) => moved(dragged)}
+    onnodedragstop={({ nodes: dragged }) => void moved(dragged)}
     onselectionchange={({ nodes: selected }) => selectionChanged(selected)}
     onmoveend={(_event, next) => viewportMoved(next)}
   >

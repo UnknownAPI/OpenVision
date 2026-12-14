@@ -11,7 +11,10 @@
 
 mod calibration;
 mod data;
+mod optimize;
+mod performance;
 mod train;
+mod workbench;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -24,9 +27,8 @@ use ov_core::{
     Diagnostic, InterfaceId, Literal, Registry, SubgraphId, Type, Value, VariableId, core_types,
 };
 use ov_engine::{
-    BenchOptions, Budget, ExecutionReport, Executor, NodeReport, NodeStatus, PreparationBench,
-    RunOptions, RunStatus, Stats, Validity, VariableScope, WORKFLOW_FORMAT_VERSION, Workflow,
-    benchmark_preparation, compile, describe_diagnostic, run_benchmark, run_suite,
+    Budget, ExecutionReport, Executor, NodeReport, NodeStatus, RunOptions, RunStatus, Validity,
+    VariableScope, WORKFLOW_FORMAT_VERSION, Workflow, compile, describe_diagnostic, run_suite,
 };
 use ov_train::service::Installed;
 use serde::Serialize;
@@ -106,11 +108,77 @@ enum Command {
         #[command(subcommand)]
         action: data::EvalAction,
     },
+    /// Look for better settings of a workflow: typed parameters, limits,
+    /// several objectives; the workflow itself is never changed
+    /// (docs/optimization.md).
+    Optimize {
+        #[command(subcommand)]
+        action: optimize::OptimizeAction,
+    },
     /// Train models on a dataset, prove, evaluate and release them, and
     /// choose samples worth a review (docs/training.md).
     Train {
         #[command(subcommand)]
         action: train::TrainAction,
+    },
+    /// Keep what happened in a run and look at it later without running
+    /// anything (docs/recordings.md).
+    Record {
+        #[command(subcommand)]
+        action: workbench::RecordAction,
+    },
+    /// Try changes in a copy of a workflow and take over what proved good
+    /// (docs/experiments.md).
+    Experiment {
+        #[command(subcommand)]
+        action: workbench::ExperimentAction,
+    },
+    /// Show what changes would do without making them. Exit 1 if the run
+    /// failed (docs/experiments.md).
+    Preview(workbench::PreviewArgs),
+    /// What is different between two workflows by what they mean, and what
+    /// that may reach; or between two resource files of one format. Exit 1
+    /// if they differ in more than the canvas.
+    Compare {
+        before: PathBuf,
+        after: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a workflow twice with the same values and say which results were
+    /// used again, and why the others were not (docs/performance.md).
+    Reuse {
+        workflow: PathBuf,
+        #[command(flatten)]
+        values: workbench::Values,
+        #[arg(long)]
+        json: bool,
+    },
+    /// What a node waits for and what waits for it.
+    Dependencies {
+        workflow: PathBuf,
+        node: String,
+        /// In this function of the workflow.
+        #[arg(long)]
+        function: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// The files of a project and what uses what (docs/projects.md).
+    Project {
+        #[command(subcommand)]
+        action: workbench::ProjectAction,
+    },
+    /// Work that takes long, of every program that uses a dataset or
+    /// project (docs/tasks.md).
+    Tasks {
+        #[command(subcommand)]
+        action: workbench::TasksAction,
+    },
+    /// Every operation of the commands above, as requests.
+    Workbench {
+        #[command(subcommand)]
+        action: workbench::WorkbenchAction,
     },
     /// Describe a workflow: interface, nodes with resolved types, order,
     /// diagnostics, content hash.
@@ -227,20 +295,15 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// What the compiled plan of a workflow is: what each step waits for and
+    /// why, what can run at the same time, whose results can be used again.
+    Plan(performance::PlanArgs),
+    /// Execute a workflow and say where its time and its memory went.
+    Profile(performance::ProfileArgs),
     /// Execute a workflow repeatedly and report timing statistics.
-    Bench {
-        workflow: PathBuf,
-        #[command(flatten)]
-        run: RunArgs,
-        /// Measured runs.
-        #[arg(long, default_value_t = 100)]
-        iterations: u32,
-        /// Unmeasured runs executed first.
-        #[arg(long, default_value_t = 10)]
-        warmup: u32,
-        #[arg(long)]
-        json: bool,
-    },
+    Bench(performance::BenchArgs),
+    /// Compare two records of `ov bench --record`. Exit code 1: slower.
+    BenchCompare(performance::CompareArgs),
     /// Pattern model files (`*.ovpattern.json`, docs/pattern-matching.md).
     Pattern {
         #[command(subcommand)]
@@ -417,6 +480,10 @@ struct RunArgs {
     /// results do not depend on it (ADR 0045).
     #[arg(long, value_enum, default_value_t = DiagnosticsArg::Full)]
     diagnostics: DiagnosticsArg,
+    /// The most threads that may compute at the same time: steps, parts of
+    /// steps and inference [default: as many as the machine has].
+    #[arg(long, value_name = "N", default_value_t = 0, hide_default_value = true)]
+    threads: usize,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -465,7 +532,10 @@ impl Command {
             | Command::Test { json, .. }
             | Command::Dataset { json, .. }
             | Command::Batch { json, .. }
-            | Command::Bench { json, .. }
+            | Command::Plan(performance::PlanArgs { json, .. })
+            | Command::Profile(performance::ProfileArgs { json, .. })
+            | Command::Bench(performance::BenchArgs { json, .. })
+            | Command::BenchCompare(performance::CompareArgs { json, .. })
             | Command::Pattern {
                 action: PatternAction::Save { json, .. },
             }
@@ -480,7 +550,17 @@ impl Command {
             Command::Calibration { action } => action.json(),
             Command::Data { action } => action.json(),
             Command::Eval { action } => action.json(),
+            Command::Optimize { action } => action.json(),
             Command::Train { action } => action.json(),
+            Command::Record { action } => action.json(),
+            Command::Experiment { action } => action.json(),
+            Command::Preview(args) => args.json,
+            Command::Compare { json, .. }
+            | Command::Reuse { json, .. }
+            | Command::Dependencies { json, .. } => *json,
+            Command::Project { action } => action.json(),
+            Command::Tasks { action } => action.json(),
+            Command::Workbench { action } => action.json(),
             Command::Migrate { .. } => false,
             // Always one JSON document.
             Command::Tool { .. } => true,
@@ -666,6 +746,7 @@ fn build_registry(installed: &Installed) -> Result<Registry, Failure> {
     registry.load(&ov_onnx::OnnxExtension)?;
     registry.load(&ov_data::DataExtension)?;
     registry.load(&ov_eval::EvalExtension)?;
+    registry.load(&ov_optimize::OptimizeExtension)?;
     registry.load(&ov_train::TrainExtension)?;
     registry.load(&ov_ext_example::ExampleDataExtension)?;
     installed.load(&mut registry)?;
@@ -701,7 +782,38 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
         Command::Calibration { action } => calibration::calibration(registry, action),
         Command::Data { action } => data::data(registry, action),
         Command::Eval { action } => data::eval(registry, action),
+        Command::Optimize { action } => optimize::optimize(registry, action),
         Command::Train { action } => train::train(registry, installed, action),
+        Command::Record { action } => {
+            workbench::carry_out(registry, action.request()?, action.json())
+        }
+        Command::Experiment { action } => {
+            workbench::carry_out(registry, action.request()?, action.json())
+        }
+        Command::Preview(args) => workbench::carry_out(registry, args.request()?, args.json),
+        Command::Compare {
+            before,
+            after,
+            json,
+        } => workbench::compare(registry, &before, &after, json),
+        Command::Reuse {
+            workflow,
+            values,
+            json,
+        } => workbench::reuse(registry, &workflow, &values, json),
+        Command::Dependencies {
+            workflow,
+            node,
+            function,
+            json,
+        } => workbench::dependencies(registry, &workflow, &node, function.as_deref(), json),
+        Command::Project { action } => {
+            workbench::carry_out(registry, action.request(), action.json())
+        }
+        Command::Tasks { action } => {
+            workbench::carry_out(registry, action.request(), action.json())
+        }
+        Command::Workbench { action } => workbench::workbench(registry, &action),
         Command::Inspect {
             workflow,
             json,
@@ -766,13 +878,10 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             },
             json,
         ),
-        Command::Bench {
-            workflow,
-            run,
-            iterations,
-            warmup,
-            json,
-        } => bench(&registry, &workflow, &run, iterations, warmup, json),
+        Command::Plan(args) => performance::plan(&registry, &args),
+        Command::Profile(args) => performance::profile(&registry, &args),
+        Command::Bench(args) => performance::bench(&registry, &args),
+        Command::BenchCompare(args) => performance::compare(&args),
         Command::Pattern {
             action:
                 PatternAction::Save {
@@ -2041,8 +2150,12 @@ fn prepare(
             }
         },
         diagnostics: args.diagnostics.level(),
+        threads: args.threads,
         ..RunOptions::default()
     };
+    // The process does nothing but this: what nodes split up by themselves
+    // keeps to the number as well.
+    ov_core::threads::set_capacity(args.threads);
     Ok((Executor::new(plan)?, inputs, options))
 }
 
@@ -2299,85 +2412,6 @@ fn test(registry: &Registry, suite: &Path, json: bool) -> Result<ExitCode, Failu
     } else {
         ExitCode::from(1)
     })
-}
-
-fn bench(
-    registry: &Registry,
-    path: &Path,
-    args: &RunArgs,
-    iterations: u32,
-    warmup: u32,
-    json: bool,
-) -> Result<ExitCode, Failure> {
-    let (mut executor, inputs, options) = prepare(registry, path, args)?;
-    let preparation = std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| benchmark_preparation(&text, registry, iterations));
-    let report = match run_benchmark(
-        &mut executor,
-        &inputs,
-        &options,
-        BenchOptions { warmup, iterations },
-    ) {
-        Ok(report) => report,
-        Err(ov_engine::BenchError::RunFailed { run, report }) => {
-            print_report(&report);
-            eprintln!("error: run {run} did not complete; nothing was measured");
-            return Ok(ExitCode::from(1));
-        }
-        Err(error) => return Err(error.into()),
-    };
-    if json {
-        #[derive(Serialize)]
-        struct Output<'a> {
-            #[serde(flatten)]
-            report: &'a ov_engine::BenchReport,
-            preparation: &'a Option<PreparationBench>,
-        }
-        print_json(
-            "openvision.benchmark",
-            &Output {
-                report: &report,
-                preparation: &preparation,
-            },
-        )?;
-        return Ok(ExitCode::SUCCESS);
-    }
-    println!(
-        "{} measured runs after {} warm-up runs",
-        report.iterations, report.warmup
-    );
-    println!(
-        "{:<28} {:>12} {:>12} {:>12} {:>12} {:>12} {:>12}",
-        "", "min", "mean", "median", "p95", "p99", "max"
-    );
-    let row = |label: &str, stats: &Stats| {
-        println!(
-            "{:<28} {:>12} {:>12} {:>12} {:>12} {:>12} {:>12}",
-            label,
-            millis(stats.min_ns as f64),
-            millis(stats.mean_ns),
-            millis(stats.median_ns as f64),
-            millis(stats.p95_ns as f64),
-            millis(stats.p99_ns as f64),
-            millis(stats.max_ns as f64),
-        );
-    };
-    for node in &report.nodes {
-        row(node.node.as_str(), &node.stats);
-    }
-    row("(engine overhead)", &report.overhead);
-    row("total", &report.total);
-    if let Some(preparation) = &preparation {
-        println!(
-            "one-time preparation ({} repetitions)",
-            preparation.iterations
-        );
-        row("parse document", &preparation.parse);
-        row("validate and plan", &preparation.compile);
-        row("create node objects", &preparation.instantiate);
-    }
-    Ok(ExitCode::SUCCESS)
 }
 
 #[cfg(test)]

@@ -1,0 +1,434 @@
+{
+  "question": "the share of both classes recognised, with at most half of the good parts rejected or looked at again",
+  "data": {
+    "pictures": "VisA candle (CC BY 4.0)",
+    "development": {
+      "good": 75,
+      "defective": 25
+    },
+    "locked": {
+      "good": 100,
+      "defective": 25
+    }
+  },
+  "parameters": [
+    {
+      "id": "background",
+      "at": {
+        "is": "input",
+        "input": "background_size"
+      },
+      "values": {
+        "are": "integer",
+        "minimum": 11,
+        "maximum": 81,
+        "step": 2
+      }
+    },
+    {
+      "id": "tolerance",
+      "at": {
+        "is": "input",
+        "input": "tolerance"
+      },
+      "values": {
+        "are": "integer",
+        "minimum": 6,
+        "maximum": 50
+      }
+    },
+    {
+      "id": "smallest",
+      "at": {
+        "is": "input",
+        "input": "min_defect_area"
+      },
+      "values": {
+        "are": "integer",
+        "minimum": 2,
+        "maximum": 100,
+        "logarithmic": true
+      }
+    },
+    {
+      "id": "margin",
+      "at": {
+        "is": "input",
+        "input": "edge_margin"
+      },
+      "values": {
+        "are": "integer",
+        "minimum": 2,
+        "maximum": 20
+      }
+    },
+    {
+      "id": "review",
+      "at": {
+        "is": "input",
+        "input": "review_area"
+      },
+      "values": {
+        "are": "integer",
+        "minimum": 5,
+        "maximum": 500,
+        "logarithmic": true
+      }
+    },
+    {
+      "id": "reject",
+      "at": {
+        "is": "input",
+        "input": "reject_area"
+      },
+      "values": {
+        "are": "integer",
+        "minimum": 5,
+        "maximum": 1000,
+        "logarithmic": true
+      }
+    }
+  ],
+  "grid": [
+    [
+      "background",
+      [
+        31,
+        61
+      ]
+    ],
+    [
+      "tolerance",
+      [
+        15,
+        30
+      ]
+    ],
+    [
+      "smallest",
+      [
+        4,
+        12
+      ]
+    ],
+    [
+      "margin",
+      [
+        6,
+        12
+      ]
+    ],
+    [
+      "review",
+      [
+        20,
+        60
+      ]
+    ],
+    [
+      "reject",
+      [
+        100,
+        300
+      ]
+    ]
+  ],
+  "trials": 60,
+  "baseline": {
+    "labels.balanced_accuracy": 0.4933,
+    "acceptance.false_acceptance": 0.04,
+    "acceptance.false_rejection": 0.5467,
+    "acceptance.review": 0.22,
+    "acceptance.undecided": 0.22,
+    "score.auroc": 0.6901,
+    "labels.balanced_accuracy 95 %": [
+      0.3954,
+      0.5863
+    ],
+    "acceptance.false_acceptance 95 %": [
+      0.0071,
+      0.1954
+    ],
+    "acceptance.false_rejection 95 %": [
+      0.4345,
+      0.6543
+    ],
+    "acceptance.review 95 %": [
+      0.15,
+      0.3107
+    ],
+    "acceptance.undecided 95 %": [
+      0.15,
+      0.3107
+    ],
+    "score.auroc 95 %": [
+      0.582,
+      0.794
+    ]
+  },
+  "methods": [
+    {
+      "strategy": "random",
+      "runs": [
+        {
+          "seed": 1,
+          "optimization": "o0009",
+          "usable": 45,
+          "best_after": {
+            "10": 0.5,
+            "20": 0.5,
+            "40": 0.64,
+            "60": 0.64
+          }
+        },
+        {
+          "seed": 2,
+          "optimization": "o0010",
+          "usable": 48,
+          "best_after": {
+            "10": 0.58,
+            "20": 0.58,
+            "40": 0.6467,
+            "60": 0.6467
+          }
+        },
+        {
+          "seed": 3,
+          "optimization": "o0011",
+          "usable": 47,
+          "best_after": {
+            "10": 0.64,
+            "20": 0.64,
+            "40": 0.64,
+            "60": 0.64
+          }
+        },
+        {
+          "seed": 4,
+          "optimization": "o0012",
+          "usable": 48,
+          "best_after": {
+            "10": 0.5267,
+            "20": 0.6,
+            "40": 0.6667,
+            "60": 0.6667
+          }
+        },
+        {
+          "seed": 5,
+          "optimization": "o0013",
+          "usable": 40,
+          "best_after": {
+            "10": 0.5267,
+            "20": 0.5267,
+            "40": 0.5933,
+            "60": 0.5933
+          }
+        }
+      ]
+    },
+    {
+      "strategy": "grid",
+      "runs": [
+        {
+          "seed": 1,
+          "optimization": "o0014",
+          "usable": 30,
+          "best_after": {
+            "10": 0.3067,
+            "20": 0.3067,
+            "40": 0.3067,
+            "60": 0.34
+          }
+        }
+      ]
+    },
+    {
+      "strategy": "local",
+      "runs": [
+        {
+          "seed": 1,
+          "optimization": "o0015",
+          "usable": 39,
+          "best_after": {
+            "10": 0.4467,
+            "20": 0.4467,
+            "40": 0.48,
+            "60": 0.6
+          }
+        },
+        {
+          "seed": 2,
+          "optimization": "o0016",
+          "usable": 39,
+          "best_after": {
+            "10": 0.4467,
+            "20": 0.4467,
+            "40": 0.48,
+            "60": 0.6
+          }
+        },
+        {
+          "seed": 3,
+          "optimization": "o0017",
+          "usable": 39,
+          "best_after": {
+            "10": 0.4467,
+            "20": 0.4467,
+            "40": 0.48,
+            "60": 0.6
+          }
+        },
+        {
+          "seed": 4,
+          "optimization": "o0018",
+          "usable": 39,
+          "best_after": {
+            "10": 0.4467,
+            "20": 0.4467,
+            "40": 0.48,
+            "60": 0.6
+          }
+        },
+        {
+          "seed": 5,
+          "optimization": "o0019",
+          "usable": 39,
+          "best_after": {
+            "10": 0.4467,
+            "20": 0.4467,
+            "40": 0.48,
+            "60": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "strategy": "evolution",
+      "runs": [
+        {
+          "seed": 1,
+          "optimization": "o0020",
+          "usable": 52,
+          "best_after": {
+            "10": 0.5,
+            "20": 0.68,
+            "40": 0.68,
+            "60": 0.68
+          }
+        },
+        {
+          "seed": 2,
+          "optimization": "o0021",
+          "usable": 56,
+          "best_after": {
+            "10": 0.58,
+            "20": 0.58,
+            "40": 0.64,
+            "60": 0.6733
+          }
+        },
+        {
+          "seed": 3,
+          "optimization": "o0022",
+          "usable": 55,
+          "best_after": {
+            "10": 0.64,
+            "20": 0.66,
+            "40": 0.66,
+            "60": 0.66
+          }
+        },
+        {
+          "seed": 4,
+          "optimization": "o0023",
+          "usable": 54,
+          "best_after": {
+            "10": 0.5267,
+            "20": 0.5267,
+            "40": 0.58,
+            "60": 0.6
+          }
+        },
+        {
+          "seed": 5,
+          "optimization": "o0024",
+          "usable": 56,
+          "best_after": {
+            "10": 0.5267,
+            "20": 0.5267,
+            "40": 0.58,
+            "60": 0.62
+          }
+        }
+      ]
+    },
+    {
+      "strategy": "bayesian",
+      "runs": [
+        {
+          "seed": 1,
+          "optimization": "o0025",
+          "usable": 42,
+          "best_after": {
+            "10": 0.5,
+            "20": 0.5333,
+            "40": 0.66,
+            "60": 0.76
+          }
+        },
+        {
+          "seed": 2,
+          "optimization": "o0026",
+          "usable": 45,
+          "best_after": {
+            "10": 0.58,
+            "20": 0.62,
+            "40": 0.6733,
+            "60": 0.7
+          }
+        },
+        {
+          "seed": 3,
+          "optimization": "o0027",
+          "usable": 40,
+          "best_after": {
+            "10": 0.64,
+            "20": 0.7,
+            "40": 0.7,
+            "60": 0.7
+          }
+        },
+        {
+          "seed": 4,
+          "optimization": "o0028",
+          "usable": 43,
+          "best_after": {
+            "10": 0.5267,
+            "20": 0.6,
+            "40": 0.68,
+            "60": 0.68
+          }
+        },
+        {
+          "seed": 5,
+          "optimization": "o0029",
+          "usable": 41,
+          "best_after": {
+            "10": 0.5267,
+            "20": 0.7333,
+            "40": 0.7933,
+            "60": 0.7933
+          }
+        }
+      ]
+    }
+  ],
+  "computer": {
+    "processor": "Intel(R) Core(TM) Ultra 7 356H",
+    "threads": 16,
+    "memory_gb": 31,
+    "system": "win32 10.0.26300",
+    "device": "cpu"
+  }
+}

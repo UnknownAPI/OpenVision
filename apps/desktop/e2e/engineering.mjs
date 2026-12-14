@@ -1,0 +1,204 @@
+// End-to-end scenario of the tools an engineer improves a workflow with
+// (docs/performance.md, docs/debugging.md, docs/recordings.md,
+// docs/experiments.md). What is shown is held against `ov … --json` and
+// against pixels counted by hand:
+//
+// - a profile in the Timings tab, and runs that use unchanged results again,
+//   with the reason for every node that was computed;
+// - values that are tried: previews while the document and its file stay as
+//   they are, then one change that can be undone;
+// - a breakpoint with a condition, a watch, an expression, a pause at a
+//   failure;
+// - a recorded run, looked at afterwards.
+//
+// Windows only. Build first: pnpm tauri build --debug --no-bundle,
+// cargo build -p ov-cli. Then: node e2e/engineering.mjs
+import { readFileSync, writeFileSync } from 'node:fs';
+import { ov, scenario } from './app.mjs';
+
+const [W, H] = [1600, 1200];
+/** Rectangles on a ground of 30, so that every count is known. */
+const PARTS = [
+  { x: 100, y: 100, w: 200, h: 100, gray: 90 },
+  { x: 500, y: 300, w: 300, h: 100, gray: 150 },
+  { x: 1000, y: 800, w: 100, h: 100, gray: 220 },
+];
+const above = (level) => PARTS.filter((p) => p.gray > level).reduce((n, p) => n + p.w * p.h, 0);
+
+const connection = (node, port) => ({ connection: { node, port } });
+const node = (type, inputs) => ({ type, type_version: 1, inputs });
+const WORKFLOW = {
+  format: 'openvision.workflow',
+  format_version: 5,
+  name: 'Bright parts',
+  inputs: { divisor: { type: 'core.float', default: 2.0 } },
+  outputs: {
+    count: { type: 'core.int', source: { node: 'count', port: 'count' } },
+    half: { type: 'core.float', source: { node: 'half', port: 'result' } },
+  },
+  nodes: {
+    load: node('std.image.load', { path: { const: 'parts.pgm' } }),
+    tone: node('example.image.tone', { image: connection('load', 'image') }),
+    mask: node('std.image.threshold', { image: connection('tone', 'image'), threshold: { const: 120 } }),
+    count: node('std.image.count_nonzero', { image: connection('mask', 'image') }),
+    half: node('std.math.divide', { a: connection('count', 'count'), b: { input: 'divisor' } }),
+  },
+};
+
+await scenario(
+  'engineering',
+  Number(process.env.OV_E2E_PORT ?? 9391),
+  (file) => {
+    const pixels = Buffer.alloc(W * H, 30);
+    for (const p of PARTS) for (let y = p.y; y < p.y + p.h; y++) pixels.fill(p.gray, y * W + p.x, y * W + p.x + p.w);
+    writeFileSync(file('parts.pgm'), Buffer.concat([Buffer.from(`P5\n${W} ${H}\n255\n`), pixels]));
+    writeFileSync(file('bright.ovflow.json'), JSON.stringify(WORKFLOW));
+    return [file('bright.ovflow.json')];
+  },
+  async ({ page, file, answer, tid, q, text, click, check, shot, there, gone, has, put, until }) => {
+    const workflow = file('bright.ovflow.json');
+    const saved = () => readFileSync(workflow, 'utf8');
+    const select = async (id) => {
+      await page.click(`${tid(`node-${id}`)} .truncate`);
+      await page.waitFor(`${q('inspector')}.innerText.includes(${JSON.stringify(id)})`, `the inspector of ${id}`);
+    };
+    const finished = () => page.waitFor(`${q('status-bar')}.innerText.includes('Last run: completed')`, 'the run', 60_000);
+    const result = (id) => page.evaluate(`document.querySelector('[data-testid="result-${id}"] td:nth-child(2)')?.innerText.trim() ?? ''`);
+    const runIt = async () => {
+      const before = await page.evaluate(`${q('status-bar')}.innerText`);
+      await page.click('[title="Run the workflow (F5)"]');
+      await until('a new run', async () => (await page.evaluate(`${q('status-bar')}.innerText`)) !== before && !(await page.evaluate(`${q('run-cancel')} !== null`)));
+      await finished();
+    };
+    const original = saved();
+    await page.waitFor(`document.querySelectorAll('.ov-node').length === 5`, 'the nodes');
+
+    console.log('a profile');
+    await click('tab-timings');
+    await click('profile-measure');
+    await there('profile', 120_000);
+    const named = await page.evaluate(`[...document.querySelectorAll('[data-testid^="profile-work-"]')].map((e) => e.dataset.testid.slice(13))`);
+    const same = ov('profile', workflow).nodes.map((n) => n.path);
+    check(named.length === 5 && named.every((n) => same.includes(n)), `it names the nodes \`ov profile\` names: ${named}`);
+    check((await page.evaluate(`${q('timings')}.innerText`)).includes('not an optimized build'), 'it says that times of this build say nothing about production');
+    check(/images [\d.]+ MB/.test(await text('profile-memory')), `it says what the values hold: ${await text('profile-memory')}`);
+    await shot('180-profile');
+
+    console.log('unchanged results are used again');
+    await click('reuse');
+    await page.pause(2200); // a file written just now is not trusted yet
+    await runIt();
+    await runIt();
+    await click('tab-timings');
+    const reuse = () => page.evaluate(`Object.fromEntries([...document.querySelectorAll('[data-testid^="reuse-"]')].map((e) => [e.dataset.testid.slice(6), e.innerText.trim()]))`);
+    const again = await reuse();
+    check(['load', 'tone', 'mask'].every((n) => again[n] === 'used again'), `nothing is computed twice: ${JSON.stringify(again)}`);
+    await shot('181-reuse');
+
+    console.log('values are tried without changing the workflow');
+    await select('mask');
+    await click('try-values');
+    await there('try-threshold');
+    const slide = (value) => page.evaluate(`(() => { const s = ${q('try-threshold')}; s.value = '${value}'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await page.evaluate(`${q('try-further')}.click()`);
+    for (const v of [130, 150, 170, 190, 200]) await slide(v);
+    const note = () => page.evaluate(`${q('preview-note')}?.dataset.level ?? null`);
+    await until('the exact preview', async () => ['exact', 'downstream'].includes(await note()));
+    check((await page.evaluate(`${q('save-state')}.innerText`)).includes('Saved'), 'the document has no change to save');
+    check(saved() === original, 'its file is the same to the byte');
+    const previewed = () => page.evaluate(`${q('node-count')}.innerText`);
+    await until('the count after the mask', async () => (await previewed()).replace(/\D/g, '').includes(String(above(200))));
+    check(true, `what comes after it is shown too: ${above(200)} pixels above 200, as counted by hand`);
+    await shot('182-try-values');
+    await click('try-keep');
+    await gone('trying');
+    await runIt();
+    await click('tab-results');
+    check((await result('count')) === String(above(200)), 'kept, it is the workflow’s result');
+    const changed = await reuseOf();
+    check(['tone', 'mask', 'count'].every((n) => changed[n] === 'used again'), `what was computed while trying is not computed a second time: ${JSON.stringify(changed)}`);
+    await page.click('[aria-label="Undo"]');
+    await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'one step to undo all of it');
+    check(true, 'many values tried are one change');
+    async function reuseOf() {
+      await click('tab-timings');
+      const seen = await reuse();
+      await click('tab-results');
+      return seen;
+    }
+
+    // A value nobody tried yet.
+    await select('mask');
+    await page.fill(`${tid('inspector-input-threshold')} input`, '199');
+    await until('the new value', async () => (await text('node-mask')).includes('199'));
+    await runIt();
+    const other = await reuseOf();
+    check(other.tone === 'used again' && other.mask === 'computed: changed: threshold', `only what changed was computed: ${JSON.stringify(other)}`);
+    await page.click('[aria-label="Undo"]');
+    await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'the value as it was');
+
+    console.log('a breakpoint with a condition, watches');
+    await select('count');
+    await click('breakpoint-after');
+    await click('tab-debug');
+    // A condition that is false: the run goes through.
+    await page.evaluate(`document.querySelector('${tid('breakpoint-condition-count')}').closest('details').open = true`);
+    await put('breakpoint-condition-count', '$count.count < 5');
+    await click('debug-run');
+    await finished();
+    check(await page.evaluate(`${q('debug-controls')} === null`), 'where the condition is false the run does not stop');
+    await click('tab-debug'); // a run that ended shows its results
+    await put('breakpoint-condition-count', '$count.count > 5');
+    await click('debug-run');
+    await has('debug-paused', 'count', 60_000);
+    check(true, 'where it is true it does');
+    await put('debug-expression', '$count.count * 2');
+    await click('debug-evaluate');
+    await has('debug-answer', String(2 * above(120)));
+    check(true, 'an expression is computed where the run waits');
+    await put('debug-expression', '$count.count + 1');
+    await click('debug-watch');
+    await has('debug-watch-value', String(above(120) + 1));
+    await shot('183-debug-condition');
+    await click('debug-step-over');
+    await has('debug-paused', 'half', 30_000);
+    await has('debug-watch-value', String(above(120) + 1));
+    check(true, 'a watch is computed again at the next pause');
+    await click('debug-continue');
+    await gone('debug-controls');
+
+    console.log('a pause at a failure');
+    await select('count');
+    await click('breakpoint-after');
+    await click('tab-debug');
+    await click('pause-on-failure');
+    const failing = JSON.parse(original);
+    failing.nodes.half.inputs.b = { const: 0.0 };
+    writeFileSync(file('failing.ovflow.json'), JSON.stringify(failing));
+    answer(file('failing.ovflow.json'));
+    await page.key('o', { code: 'KeyO', keyCode: 79, modifiers: 2 });
+    await page.waitFor(`${q('document-path')}.innerText.includes('failing')`, 'the failing workflow');
+    await click('tab-debug');
+    await page.evaluate(`(() => { const c = ${q('pause-on-failure')}; if (!c.checked) c.click(); })()`);
+    await click('debug-run');
+    await has('debug-paused', 'half', 60_000);
+    check((await text('debug-error')).length > 0, `the run waits where it fails: ${await text('debug-error')}`);
+    await shot('184-debug-failure');
+    await click('debug-continue');
+    await gone('debug-controls');
+
+    console.log('a recorded run');
+    const recording = file('failed.ovrecording');
+    answer(recording);
+    await click('tab-debug');
+    await click('record-run');
+    await there('recording', 60_000);
+    await there('event-half');
+    const kept = ov('record', 'show', recording);
+    check(kept.status === 'failed', `\`ov\` reads the same recording: ${kept.events} events`);
+    await click('event-half');
+    await has('moment', 'count.count');
+    check((await text('moment')).includes(String(above(120))), `the values it failed with are there: ${above(120)} pixels`);
+    await shot('185-recording');
+  },
+);

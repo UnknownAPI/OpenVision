@@ -3,20 +3,23 @@
 // `crates/ov-cli/tests/frontend_fixtures.rs`). It changes nothing: a test
 // that needs another answer sets it.
 import type { Answers } from '$lib/bindings/data/Answers';
+import type { Answers as OptimizeAnswers } from '$lib/bindings/optimization/Answers';
 import type { Answers as TrainAnswers } from '$lib/bindings/training/Answers';
 import type { DatasetEntry } from '$lib/bindings/data/DatasetEntry';
 import type { Drawing } from '$lib/bindings/data/Drawing';
 import type { DrawRequest } from '$lib/bindings/data/DrawRequest';
 import type { ImageInfo } from '$lib/bindings/ImageInfo';
-import type { Ask, DataApi, Op, ShownSample, TrainAsk, TrainOp } from '$lib/backend/data';
+import type { Ask, DataApi, Op, OptimizeAsk, OptimizeOp, ShownSample, TrainAsk, TrainOp } from '$lib/backend/data';
 import type { Preview, Region, RegionRequest } from '$lib/backend/preview';
 import answersJson from './fixtures/data-answers.json';
+import optimizationJson from './fixtures/optimization-answers.json';
 import trainingJson from './fixtures/training-answers.json';
 
 type Known = Partial<Answers> & { result_drawing?: Drawing };
 /** The same of the training service, for a dataset of its own. */
 type KnownTraining = Partial<TrainAnswers> & Pick<Answers, 'overview'>;
 export const trainAnswers = (): KnownTraining => structuredClone(trainingJson) as unknown as KnownTraining;
+export const optimizeAnswers = (): Partial<OptimizeAnswers> => structuredClone(optimizationJson) as unknown as Partial<OptimizeAnswers>;
 export const dataAnswers = (): Known => structuredClone(answersJson) as unknown as Known;
 
 export class FakeData implements DataApi {
@@ -73,6 +76,23 @@ export class FakeData implements DataApi {
     const answer = this.training[op] ?? this.training[likes[op] ?? op];
     if (answer === undefined && !silent.includes(op)) throw { kind: 'not-in-the-fixtures', message: op };
     return structuredClone(answer ?? {}) as TrainAnswers[O];
+  }
+  /** What the optimization service answers. */
+  searches: Partial<OptimizeAnswers> = { optimizations: { optimizations: [], broken: [] } };
+  /** The first answers of an operation, before the one above. */
+  first = new Map<string, unknown[]>();
+  async optimize<O extends OptimizeOp>(_path: string, request: OptimizeAsk<O>): Promise<OptimizeAnswers[O]> {
+    await Promise.resolve();
+    this.calls.push([request.op, request, null]);
+    await this.held.get(request.op);
+    const refused = this.failures.get(request.op);
+    if (refused !== undefined) {
+      this.failures.delete(request.op);
+      throw refused;
+    }
+    const answer = (this.first.get(request.op)?.shift() as OptimizeAnswers[O] | undefined) ?? this.searches[request.op as O];
+    if (answer === undefined) throw { kind: 'not-in-the-fixtures', message: request.op };
+    return structuredClone(answer) as OptimizeAnswers[O];
   }
   progress = () => Promise.resolve<[number, number] | null>([1, 2]);
   cancel = (task: number) => {

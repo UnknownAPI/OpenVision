@@ -32,6 +32,9 @@
   /** Where classes of the files go, once they are known. */
   let classes = $state.raw<Record<string, string>>({});
   let report = $state.raw<ImportReport | null>(null);
+  /** What the report is about. Only that may be imported. */
+  let reported = $state('');
+  const current = $derived(report !== null && !report.done && source !== null && reported === JSON.stringify(request()));
   const contribution = $derived(formats.find((f) => f.id === format));
 
   function group(): GroupRule | null {
@@ -65,7 +68,9 @@
     classes = {};
   }
   async function preview(): Promise<void> {
-    report = await data.long('Reading the files', { op: 'preview_import', ...request() });
+    const asked = request();
+    report = await data.long('Reading the files', { op: 'preview_import', ...asked });
+    reported = JSON.stringify(asked);
   }
   async function take(): Promise<void> {
     const made = await data.long('Importing', { op: 'import', ...request() });
@@ -138,11 +143,12 @@
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={confirmed} data-testid="import-confirmed" />the annotations are known to be right (otherwise they await review)</label>
     <div class="flex gap-2">
       <Button size="xs" variant="outline" disabled={data.busy !== null} onclick={preview} data-testid="import-preview">See what it would add</Button>
-      <Button size="xs" disabled={data.busy !== null || !report || report.done} onclick={take} data-testid="import-do">Import</Button>
+      <Button size="xs" disabled={data.busy !== null || !current} onclick={take} data-testid="import-do">Import</Button>
     </div>
   {/if}
   {#if report}
     <div class="flex flex-col gap-1 border p-3" data-testid="import-report" data-done={report.done}>
+      {#if !report.done && !current}<p class="text-warning">The settings were changed since: see again what it would add.</p>{/if}
       <p class="font-medium">
         {report.done ? 'Imported' : 'It would import'}: {report.added} samples with {report.annotations} annotations{report.merged ? `, ${report.merged} completed` : ''}{report.skipped
           ? `, ${report.skipped} left out because the image is here`

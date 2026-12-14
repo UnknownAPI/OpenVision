@@ -136,6 +136,18 @@ parts of the template: `prelude` for setup (structuring elements),
 fixed `output_format`. The generated `NODE_TYPES` lists both kinds, so the
 capability declares every node a build without OpenCV lacks.
 
+### Operations that keep state
+
+`src/stateful.rs` is the template for an OpenCV object that lives from one
+run to the next (a background model, a tracker): `keeps(step)` makes the
+factory, `KEEPS_STATE` the capabilities, and the step gets its own
+`Option<S>`. Its rules are at the top of the file: check the inputs before
+touching the state, take the state out while OpenCV works on it, start again
+when what it was made for changes, and say in an output how much it has seen.
+`opencv.video.background` (MOG2) is the first. The engine does the rest for
+every stateful node: no result from a cache, loops around it in turn, no
+recomputation behind a person's back, and a new instance after a panic.
+
 ## Statuses
 
 `generated` (from `nodes.json`), `supported` / `custom adapter` / `partial`

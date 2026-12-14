@@ -191,17 +191,18 @@ pub fn resource_format() -> ResourceFormatDefinition {
 fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let path: Arc<str> = ctx.input("path")?;
     let full = ctx.resolve_path(&path);
-    let value = crate::persistence::read_resource(&resource_format(), &full)
-        .map(|r| r.value)
-        .map_err(|e| {
-            let code = match e.code {
-                "resource-not-found" => "tensor-not-found",
-                other => other,
-            };
-            NodeError::invalid_input(format!("tensor `{}`: {}", full.display(), e.message))
-                .with_code(code)
-        })?;
-    ctx.set_output("tensor", value)
+    let read = crate::persistence::read_resource(&resource_format(), &full).map_err(|e| {
+        let code = match e.code {
+            "resource-not-found" => "tensor-not-found",
+            other => other,
+        };
+        NodeError::invalid_input(format!("tensor `{}`: {}", full.display(), e.message))
+            .with_code(code)
+    })?;
+    for file in read.files {
+        ctx.depends_on(file);
+    }
+    ctx.set_output("tensor", read.value)
 }
 
 /// Registers the format and its loader (called by the core extension).

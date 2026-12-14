@@ -93,9 +93,9 @@
   </nav>
   <div class="min-w-0 flex-1 overflow-y-auto p-4">
     {#if train.view === 'new'}<TrainNew {data} />
-    {:else if train.view === 'experiment' && train.detail}<TrainExperiment {data} detail={train.detail} />
+    {:else if train.view === 'experiment' && train.detail}{#key train.detail.experiment.id}<TrainExperiment {data} detail={train.detail} />{/key}
     {:else if train.view === 'compare' && train.comparison}<TrainCompare {data} comparison={train.comparison} />
-    {:else if train.view === 'model' && train.model}<TrainModelView {data} model={train.model} />
+    {:else if train.view === 'model' && train.model}{#key train.model.id}<TrainModelView {data} model={train.model} />{/key}
     {:else if train.view === 'select'}<TrainSelect {data} />
     {:else if train.view === 'queue' && train.queue}<TrainQueue {data} queue={train.queue} />
     {:else if train.view === 'computer'}<TrainComputer {data} />{/if}

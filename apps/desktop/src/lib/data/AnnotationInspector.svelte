@@ -26,6 +26,11 @@
   ];
   const KINDS: MeasurementKind[] = ['specification', 'nominal_design', 'human_estimate', 'independent_reference', 'workflow_measurement', 'synthetic'];
   let note = $state('');
+  // A remark is about the annotation it was written for.
+  $effect(() => {
+    void only?.id;
+    note = '';
+  });
   async function review(state: ReviewState): Promise<void> {
     await annotate.review(state, note);
     note = '';

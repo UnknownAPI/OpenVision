@@ -5,12 +5,15 @@
 import { untrack } from 'svelte';
 import type { CanvasComment } from '$lib/bindings/CanvasComment';
 import type { Breakpoint } from '$lib/bindings/Breakpoint';
+import type { Patch } from '$lib/bindings/data/Patch';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import { DatasetModel } from './datasets.svelte';
 import { ResourceModel } from './resource-manager.svelte';
 import { DataModel } from './data.svelte';
 import { StudioModel } from './studio.svelte';
 import { DebugModel } from './debug.svelte';
+import { TasksModel } from './tasks.svelte';
+import { TryModel } from './trying.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
@@ -48,6 +51,7 @@ import type { TypeMap } from '$lib/types';
 import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
 import type { Overlay } from '$lib/bindings/Overlay';
 import { freshGroupId } from '$lib/graph/groups';
+import { share } from '$lib/share';
 import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
 
 export type Theme = 'dark' | 'light';
@@ -102,8 +106,21 @@ export function editLabel(target: EditTarget): string {
 
 export class AppModel {
   catalog = $state.raw<Catalog | null>(null);
-  doc = $state.raw<DocumentState | null>(null);
+  #doc = $state.raw<DocumentState | null>(null);
+  /**
+   * The document as the backend last answered. Parts of it that are what
+   * they were are the same objects as before (`$lib/share`), so that a change
+   * of one node draws one node.
+   */
+  get doc(): DocumentState | null {
+    return this.#doc;
+  }
+  set doc(next: DocumentState | null) {
+    this.#doc = share(this.#doc, next);
+  }
   run = $state.raw<RunView | null>(null);
+  /** How many runs have ended in this window: two runs may look the same. */
+  runsEnded = $state(0);
   running = $state(false);
   /** The most recent failed operation, shown until dismissed or superseded. */
   error = $state.raw<BackendError | null>(null);
@@ -197,6 +214,14 @@ export class AppModel {
   readonly data: DataModel = new DataModel(this);
   /** Breakpoints and the debug run in progress. */
   readonly debug: DebugModel = new DebugModel(this);
+  /** Runs use what did not change since an earlier run again (docs/performance.md); automatic ones always do. */
+  reuse = $state(false);
+  /** Work in the background, of every program. */
+  readonly tasks: TasksModel = new TasksModel(this);
+  /** Values tried without changing the workflow. */
+  readonly trying: TryModel = new TryModel(this);
+  /** What results are shown of: the last run, or it with a preview in it. */
+  readonly shownResults = $derived<RunView | null>(this.trying.over(this.run));
 
   constructor(backend: Backend) {
     this.#backend = backend;
@@ -268,17 +293,20 @@ export class AppModel {
   /** Inputs, outputs, variables and nodes of the graph that is shown. */
   current = $derived.by<GraphContent | null>(() => (this.doc ? graphOf(this.doc, this.scope) : null));
 
+  #drawn: Graph = { nodes: [], edges: [] };
   /** What the canvas and the inspector draw, derived from backend state. */
   graph = $derived.by<Graph>(() => {
     if (!this.doc) return { nodes: [], edges: [] };
-    const graph = projectGraph(this.doc, this.definitions, this.run, this.types, this.scope, this.nestedRun);
+    const graph = projectGraph(this.doc, this.definitions, this.scope === null ? this.shownResults : this.run, this.types, this.scope, this.nestedRun);
     // Breakpoints and the paused node are the editor's, not the document's.
     const paused = this.debug.pausedHere ? this.debug.paused : null;
     for (const node of graph.nodes) {
       node.data.breakpoints = this.debug.at(node.id);
       node.data.paused = paused?.node === node.id ? paused.when : null;
     }
-    return graph;
+    // A node that shows what it showed is the same object as before.
+    this.#drawn = share(this.#drawn, graph);
+    return this.#drawn;
   });
 
   diagnostics = $derived<Diagnostic[]>(this.doc?.diagnostics ?? []);
@@ -338,6 +366,7 @@ export class AppModel {
   }
 
   #replaceDocument(doc: DocumentState): void {
+    this.trying.discard();
     this.doc = doc;
     this.scopePath = [];
     this.run = null;
@@ -390,7 +419,7 @@ export class AppModel {
 
   async newDocument(): Promise<void> {
     if (!(await this.#confirmDiscard())) return;
-    await this.#guard(async () => this.#replaceDocument(await this.#backend.newDocument()));
+    await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.newDocument())));
   }
 
   /** Opens `path`, or asks the user for a file when none is given. */
@@ -398,7 +427,22 @@ export class AppModel {
     if (!(await this.#confirmDiscard())) return;
     const target = path ?? (await this.#backend.pickOpenPath());
     if (!target) return;
-    await this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target)));
+    await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.openDocument(target))));
+  }
+
+  /**
+   * Opens `path` with `patch` as one change that is not saved: the person
+   * looks at it and decides. Refused when the file is no longer the one the
+   * patch was written for.
+   */
+  async openWith(path: string, patch: Patch): Promise<boolean> {
+    if (!(await this.#confirmDiscard())) return false;
+    return this.#inOrder(() =>
+      this.#guard(async () => {
+        this.#replaceDocument(await this.#backend.openDocument(path));
+        this.#accept(await this.#backend.applyPatch(patch));
+      }),
+    );
   }
 
   /**
@@ -413,15 +457,17 @@ export class AppModel {
     const name = (template.split(/[\\/]/).pop() ?? 'workflow.ovflow.json').replace(/\.ovflow\.json$/, '');
     const target = await this.#backend.pickSavePath(`${name}-copy.ovflow.json`);
     if (!target) return;
-    await this.#guard(async () => this.#replaceDocument(await this.#backend.newFromTemplate(template, target)));
+    await this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.newFromTemplate(template, target))));
   }
 
   async save(): Promise<void> {
     if (!this.doc) return;
     if (this.doc.path === null) return this.saveAs();
-    await this.#guard(async () => {
-      this.doc = await this.#backend.saveDocument(null);
-    });
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.saveDocument(null);
+      }),
+    );
     // Another program changed the file: nothing was written. The person
     // decides between their version and the file's.
     if (this.error?.kind === 'externally_modified') this.diskConflict = true;
@@ -468,10 +514,12 @@ export class AppModel {
 
   /** Replaces the changed file with this window's version: the person's decision. */
   async overwriteDisk(): Promise<void> {
-    await this.#guard(async () => {
-      this.doc = await this.#backend.saveDocument(null, true);
-      this.diskConflict = false;
-    });
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.saveDocument(null, true);
+        this.diskConflict = false;
+      }),
+    );
   }
 
   /** Keeps working on this version; the next save asks again. */
@@ -483,14 +531,20 @@ export class AppModel {
   async saveAs(): Promise<void> {
     const target = await this.#backend.pickSavePath(this.doc?.path ?? null);
     if (!target) return;
-    await this.#guard(async () => {
-      this.doc = await this.#backend.saveDocument(target);
-    });
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.saveDocument(target);
+      }),
+    );
   }
 
   /** A snapshot arrived: a subgraph that was open may be gone (undo, removal). */
   #accept(doc: DocumentState): void {
     this.doc = doc;
+    const tried = this.trying.node;
+    if (tried !== null && doc.workflow.nodes[tried] === undefined) this.trying.discard();
+    // What is tried stands on a document that is another now.
+    else if (tried !== null) this.trying.look();
     const known = this.scopePath.findIndex((id) => doc.workflow.subgraphs?.[id] === undefined);
     if (known >= 0) {
       this.scopePath = this.scopePath.slice(0, known);
@@ -517,7 +571,10 @@ export class AppModel {
         command.op === 'within';
       return scope === null || whole ? command : { op: 'within', subgraph: scope, command };
     };
+    const document = this.documentEpoch;
     return this.#inOrder(async () => {
+      // Meant for a document that is no longer open.
+      if (document !== this.documentEpoch) return false;
       const edited = await this.#guard(async () => {
         const revision = this.doc?.revision ?? null;
         // Several commands are one change: one revision, one undo step.
@@ -541,9 +598,10 @@ export class AppModel {
   #changes: Promise<unknown> = Promise.resolve();
 
   /**
-   * Runs changes of the document one after the other. Each is sent with
-   * the revision the one before it produced, so that two edits made in
-   * quick succession are not taken for a conflict.
+   * Runs changes of the document one after the other: edits, layout, saving,
+   * opening another. Each is sent with the revision the one before it
+   * produced, so that two edits made in quick succession are not taken for a
+   * conflict, and no late answer brings back a document that was replaced.
    */
   #inOrder<T>(change: () => Promise<T>): Promise<T> {
     const result = this.#changes.then(change, change);
@@ -809,16 +867,23 @@ export class AppModel {
     const canvas =
       update.op === 'move_nodes' || update.op === 'set_viewport' || update.op === 'set_collapsed' || update.op === 'set_group' || update.op === 'set_comment';
     const sent: LayoutUpdate = scope !== null && canvas ? { op: 'within', subgraph: scope, update } : update;
-    await this.#guard(async () => {
-      this.doc = await this.#backend.updateLayout(sent);
+    const document = this.documentEpoch;
+    await this.#inOrder(async () => {
+      // Meant for a document that is no longer open.
+      if (document !== this.documentEpoch) return;
+      await this.#guard(async () => {
+        this.doc = await this.#backend.updateLayout(sent);
+      });
     });
   }
 
   /** Re-reads the document, which re-validates it, and shows the problems. */
   async validate(): Promise<void> {
-    await this.#guard(async () => {
-      this.doc = await this.#backend.getDocument();
-    });
+    await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.getDocument();
+      }),
+    );
     this.bottomTab = 'problems';
   }
 
@@ -836,6 +901,8 @@ export class AppModel {
     this.running = true;
     this.progress = null;
     const debug = options.debug ?? null;
+    // A run shows its own results.
+    if (!options.automatic) this.trying.discard();
     this.debug.active = debug !== null;
     this.debug.paused = null;
     if (debug) this.bottomTab = 'debug';
@@ -854,8 +921,8 @@ export class AppModel {
     const ok = await this.#guard(async () => {
       try {
         this.run = debug
-          ? await this.#backend.debugWorkflow(this.debug.live, debug.pauseAtStart, debug.runTo ?? null)
-          : await this.#backend.runWorkflow();
+          ? await this.#backend.debugWorkflow(this.debug.settings(debug.pauseAtStart), debug.runTo ?? null)
+          : await this.#backend.runWorkflow(this.reuse || options.automatic === true);
       } catch (error) {
         if (toBackendError(error).kind !== 'superseded') throw error;
         superseded = true;
@@ -868,6 +935,7 @@ export class AppModel {
     this.debug.paused = null;
     this.debug.shownImage = null;
     this.running = false;
+    this.runsEnded += 1;
     this.progress = null;
     // A workflow that cannot run has problems to show; a finished run has results.
     if (!options.automatic) this.bottomTab = ok ? 'results' : 'problems';
@@ -972,7 +1040,7 @@ export class AppModel {
     // While a debug run waits in this graph: what it has computed so far.
     const paused = this.debug.outputsOf(node);
     if (paused !== null) return paused;
-    return outputsAt(this.run, this.pathOf(node));
+    return outputsAt(this.shownResults, this.pathOf(node));
   }
 
   /** Draws, or stops drawing, the overlays of one output over the image. */
@@ -1031,6 +1099,8 @@ export class AppModel {
       const variable = this.current?.variables?.[target.id];
       return variable && variable.scope !== 'execution' && variable.value !== undefined ? variable.value : null;
     }
+    const tried = target.scope === null ? this.trying.valueOf(target.node, target.port) : undefined;
+    if (tried !== undefined) return tried;
     const binding = this.current?.nodes[target.node]?.inputs?.[target.port];
     return binding && 'const' in binding ? binding.const : null;
   });
@@ -1043,6 +1113,10 @@ export class AppModel {
       const variable = this.current?.variables?.[target.id];
       if (!variable) return Promise.resolve(false);
       return this.edit({ op: 'set_variable', id: target.id, variable: { ...variable, value } });
+    }
+    if (target.scope === null && this.trying.node === target.node) {
+      this.trying.set(target.port, value);
+      return Promise.resolve(true);
     }
     return this.setConstant(target.node, target.port, value);
   }

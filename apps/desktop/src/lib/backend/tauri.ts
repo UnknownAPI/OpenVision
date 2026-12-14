@@ -23,6 +23,8 @@ import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
 import type { PortRef } from '$lib/bindings/PortRef';
 import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
+import type { PreviewView } from '$lib/bindings/PreviewView';
+import type { WatchView } from '$lib/bindings/WatchView';
 import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
@@ -115,6 +117,7 @@ const data: DataApi = {
   author: () => call<string>('data_author'),
   ask: (path, version, request, by, task = null) => call('data_ask', { path, version, request, by, task }),
   train: (path, request, by, task = null) => call('train_ask', { path, request, by, task }),
+  optimize: (path, request, by, task = null) => call('optimize_ask', { path, request, by, task }),
   progress: (task) => call<[number, number] | null>('data_progress', { task }),
   cancel: (task) => call<void>('data_cancel', { task }),
   find: (folder) => call('data_find', { folder }),
@@ -173,13 +176,20 @@ export const tauriBackend: Backend = {
   undo: () => call<DocumentState>('undo'),
   redo: () => call<DocumentState>('redo'),
   updateLayout: (update) => call<DocumentState>('update_layout', { update }),
-  runWorkflow: () => call<RunView>('run_workflow'),
+  runWorkflow: (reuse = false) => call<RunView>('run_workflow', { reuse }),
   cancelRun: () => call<void>('cancel_run'),
   runProgress: () => call<RunProgressView | null>('run_progress'),
-  debugWorkflow: (breakpoints, pauseAtStart, runTo = null) => call<RunView>('debug_workflow', { breakpoints, pauseAtStart, runTo }),
+  debugWorkflow: (settings, runTo = null) => call<RunView>('debug_workflow', { settings, runTo }),
+  setDebugSettings: (settings) => call<void>('debug_settings', { settings }),
+  debugEvaluate: (text) => call<WatchView | null>('debug_evaluate', { text }),
+  preview: (request) => call<PreviewView>('preview', { request }),
+  cancelPreview: () => call<void>('cancel_preview'),
+  applyPatch: (patch) => call<DocumentState>('apply_patch', { patch }),
+  profileWorkflow: () => call('profile_workflow'),
+  recordWorkflow: (to) => call('record_workflow', { to }),
+  workbench: (request) => call('workbench_ask', { request }),
   debugState: () => call<PauseView | null>('debug_state'),
   debugCommand: (command) => call<boolean>('debug_command', { command }),
-  setBreakpoints: (breakpoints) => call<void>('set_breakpoints', { breakpoints }),
   debugRunTo: (target) => call<boolean>('debug_run_to', { target }),
   getLastRun: () => call<RunView | null>('get_last_run'),
   testInterface: () => call<boolean>('test_interface'),

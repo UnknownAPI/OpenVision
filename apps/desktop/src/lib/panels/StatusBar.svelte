@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatDuration } from '$lib/format';
+  import Tasks from './Tasks.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -7,7 +8,7 @@
   const report = $derived(model.run?.report ?? null);
 </script>
 
-<footer class="flex h-6 shrink-0 items-center gap-3 border-t bg-panel px-2 text-[11px] text-muted-foreground" data-testid="status-bar">
+<footer class="flex h-6 shrink-0 items-center gap-3 border-t bg-panel px-2 text-[11px] text-muted-foreground" data-testid="status-bar" data-runs={model.runsEnded}>
   <span class="max-w-[40%] truncate" title={doc?.path ?? ''} data-testid="document-path" data-loaded={doc !== null}>{doc?.path ?? 'Untitled (not saved)'}</span>
   {#if doc}
     <!-- Showcase: "Saved (layout changed)" read as "the layout was saved". The
@@ -53,6 +54,7 @@
       Not run yet
     {/if}
   </span>
+  <Tasks {model} />
   {#if model.catalog}
     <span title={model.catalog.extensions.map((e) => `${e.name} ${e.version.major}.${e.version.minor}.${e.version.patch} (${e.license})`).join('\n')}>
       {model.catalog.nodes.length} node types · {model.catalog.extensions.length} extensions

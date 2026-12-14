@@ -359,6 +359,24 @@ describe('annotating', () => {
   });
 });
 
+describe('pictures of samples', () => {
+  it('does not show one picture for all samples whose checksum is not known', async () => {
+    await opened();
+    const asked: string[] = [];
+    let made = 0;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:${++made}`);
+    backend.data.thumbnail = ((_path: string, _version: string | null, sample: string) => {
+      asked.push(sample);
+      return Promise.resolve(new ArrayBuffer(8));
+    }) as typeof backend.data.thumbnail;
+    const first = await model.data.thumbnail('s1', '');
+    const second = await model.data.thumbnail('s2', '');
+    expect(first).not.toBe(second);
+    expect(await model.data.thumbnail('s1', '')).toBe(first);
+    expect(asked.slice(-2)).toEqual(['s1', 's2']);
+  });
+});
+
 describe('classes, partitions and files', () => {
   it('shows what an import would do before it does it', async () => {
     await opened('setup');
@@ -370,6 +388,18 @@ describe('classes, partitions and files', () => {
     await click('import-do');
     await waitFor(() => expect(at('import-report').dataset.done).toBe('true'));
     expect(last(backend.data.callsTo('import'))).toMatchObject({ source: backend.folderPath, duplicates: 'skip' });
+  });
+
+  it('imports only what was shown: a changed setting asks to look again', async () => {
+    await opened('setup');
+    await click('import-folder');
+    await click('import-preview');
+    await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', false));
+    await fireEvent.click(at('import-confirmed'));
+    await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', true));
+    expect(text('import-report')).toContain('changed since');
+    await click('import-preview');
+    await waitFor(() => expect(at('import-do')).toHaveProperty('disabled', false));
   });
 
   it('keeps the identifier of a class that is renamed', async () => {

@@ -118,7 +118,13 @@ the executor, so stateful nodes keep state across runs until
 
 1. Resolves workflow inputs (exact type required; defaults applied). Any
    problem → nothing executes, status `failed`.
-2. Runs steps in plan order on the calling thread.
+2. Runs each step when everything it waits for is over: on the calling thread
+   in plan order, or, where independent steps are worth it, on several threads
+   ([ADR 0074](adr/0074-one-budget-of-threads.md)). The report, the values and
+   the errors are those of the plan's order whatever the number of threads.
+   `RunOptions::target` runs only the named nodes and what they need (an
+   unknown name is the error `unknown-target`, and nothing runs);
+   `RunOptions::effects` set to `refuse` leaves out every step with effects.
 3. A node that returns an error is `failed`; every node depending on it is
    `skipped`; unrelated nodes still run.
 4. After `execute`, the engine checks that the node set exactly its declared
@@ -396,18 +402,40 @@ are invalid. It is never a wrong value and never a rejected part. See
 
 ### Determinism and observability
 
-Given the same workflow, registry and inputs, execution order is identical.
-Every run returns per-node status, error and duration (monotonic clock), plus
-total wall time; total minus node time is engine overhead. What is reported
+Given the same workflow, registry and inputs, results and reports are
+identical, whatever the number of threads; only times and thread numbers
+differ. Every run returns per-node status, error, duration (monotonic clock),
+when the node was ready and when it started, plus total wall time; total minus
+the time in which any node ran is engine overhead
+([ADR 0076](adr/0076-profiles.md)). What is reported
 about subgraph runs, at which level and within which bounds, is in
 [tracing.md](tracing.md).
 
 ### Capabilities
 
-Definitions declare `stateful`, `deterministic`, `side_effects`. The current
-engine performs **no** optimisation (it executes every node, in order), which
-trivially respects them. They exist now so that extensions carry the
-information before optimisations arrive.
+Definitions declare `stateful`, `deterministic`, `side_effects` and
+`reads_files`. The engine acts on them:
+
+| Capability | What follows |
+| --- | --- |
+| `side_effects` | Keeps its place among all steps with effects or a view of the world outside; never left out of a run, taken from a cache or run at the same time as another iteration |
+| `stateful` | Never taken from a cache; loops around it run in turn |
+| not `deterministic` | Never taken from a cache, keeps its order relative to effects |
+| `reads_files` (not `deterministic`) | As `deterministic`, as long as the files it named with `ExecContext::depends_on` are what they were |
+
+### Results used again
+
+A host that runs a workflow often gives the run a `Cache`
+([ADR 0075](adr/0075-results-used-again.md)). A step whose type, settings,
+versions and inputs are what they were is not run; its report says `reused`,
+or why it ran. Steps inside a loop that receive nothing that changes in it run
+once per loop, with or without a cache (`invariant`).
+
+### The plan as data
+
+`Plan::describe()` ([ADR 0073](adr/0073-the-plan-as-data.md)) says what each
+step waits for and why, what can run at the same time, whose results can be
+used again, and the plan's identity.
 
 Implemented since this list was first written, and documented elsewhere:
 subgraph calls ([subgraphs.md](subgraphs.md)); `if`, `match`, `for_each`,
@@ -418,10 +446,9 @@ one real run ([debugging.md](debugging.md)).
 
 ## Planned
 
-- Dead-node elimination, constant folding, caching — gated by capabilities;
-  side-effecting nodes are roots that are never removed.
-- Parallel scheduling of independent steps (the plan already has explicit
-  dependencies; side-effecting nodes keep their relative order).
+- Leaving out steps whose values nobody reads, and computing constant parts
+  when the plan is made (`RunOptions::target` already runs only what is asked
+  for).
 - Event-driven and streaming execution on top of the same plan/executor.
 - Async and hardware nodes (Tokio introduced when the first one is built).
 - Run to node and conditional breakpoints ([debugging.md](debugging.md)).
@@ -459,5 +486,10 @@ kind.
 | `export-failed`, `export-differs`, `unsupported-variant`, `unknown-model`, `model-exists`, `model-changed`, `model-approved`, `not-compatible`, `not-evaluated`, `wrong-stage`, `wrong-model`, `wrong-study`, `no-direct-evaluation` | a model, its proof and its release |
 | `transfer-not-allowed`, `remote-not-local`, `remote-unreachable`, `remote-silent`, `remote-failed`, `invalid-address`, `invalid-token`, `wrong-token` | training on another computer |
 | `unknown-selector`, `unknown-selection`, `invalid-selection`, `nothing-annotated`, `selector-panicked` | choosing samples |
+| `probed` | a run that was stopped on purpose before a node, to see what the node is given (previews); no result of an inspection |
+| `preview-not-approximable`, `preview-without-node`, `unknown-node` | a preview that cannot be shown as asked for ([experiments.md](experiments.md#previews)) |
+| `promotion-conflict`, `nothing-chosen`, `unknown-change`, `stale-content`, `no-workflow` | taking an experiment over |
+| `file-exists`, `no-failure`, `unknown-event`, `unknown-run`, `files-missing`, `cannot-repeat`, `not-an-image`, `unknown-function`, `different-formats`, `resource-comparison-panicked` | recordings and other operations on workflow files |
+| `unknown-task`, `queue-full`, `over-budget`, `shutting-down`, `task-panicked` | tasks ([tasks.md](tasks.md)) |
 | `training-not-allowed` (MCP) | the server was not started with `--allow-training` |
 | `answer-too-large` (MCP) | more than 200 000 bytes for an agent |

@@ -1,0 +1,613 @@
+{
+  "processor": "Intel(R) Core(TM) Ultra 7 356H",
+  "answers": {
+    "board inspection with a network": [
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 75.8531,
+        "ms": 76.1236,
+        "name": "first run",
+        "outputs": {
+          "aligned_board": {
+            "format": "rgb8",
+            "frame": "board",
+            "height": 640,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 1000
+          },
+          "anomalous": false,
+          "anomaly_map": {
+            "format": "gray32f",
+            "frame": "board",
+            "height": 55,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 55
+          },
+          "heatmap": {
+            "display": "drawing of 1 value(s)",
+            "fields": [
+              {
+                "name": "values",
+                "value": 1
+              }
+            ],
+            "type": "std.drawing"
+          },
+          "largest_region": 635,
+          "localized": true,
+          "outcome": "good",
+          "score": 1.33418
+        },
+        "reused_at_any_depth": 0,
+        "reused": [],
+        "computed": {
+          "gray": "first",
+          "heatmap": "not_kept: cheap",
+          "inspect": "first",
+          "load": "first",
+          "locate": "first",
+          "mean": "first",
+          "model": "first",
+          "outlines": "not_kept: cheap",
+          "pattern": "first",
+          "pose": "not_kept: cheap",
+          "std": "first"
+        }
+      },
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 73.7822,
+        "ms": 4.4313,
+        "name": "nothing changed",
+        "outputs": {
+          "aligned_board": {
+            "format": "rgb8",
+            "frame": "board",
+            "height": 640,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 1000
+          },
+          "anomalous": false,
+          "anomaly_map": {
+            "format": "gray32f",
+            "frame": "board",
+            "height": 55,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 55
+          },
+          "heatmap": {
+            "display": "drawing of 1 value(s)",
+            "fields": [
+              {
+                "name": "values",
+                "value": 1
+              }
+            ],
+            "type": "std.drawing"
+          },
+          "largest_region": 635,
+          "localized": true,
+          "outcome": "good",
+          "score": 1.33418
+        },
+        "reused_at_any_depth": 8,
+        "reused": [
+          "gray",
+          "inspect",
+          "load",
+          "locate",
+          "mean",
+          "model",
+          "pattern",
+          "std"
+        ],
+        "computed": {
+          "heatmap": "not_kept: cheap",
+          "outlines": "not_kept: cheap",
+          "pose": "not_kept: cheap"
+        }
+      },
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 114.553,
+        "ms": 9.3671,
+        "name": "threshold of the anomaly map 0.84 → 0.9",
+        "outputs": {
+          "aligned_board": {
+            "format": "rgb8",
+            "frame": "board",
+            "height": 640,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 1000
+          },
+          "anomalous": false,
+          "anomaly_map": {
+            "format": "gray32f",
+            "frame": "board",
+            "height": 55,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 55
+          },
+          "heatmap": {
+            "display": "drawing of 1 value(s)",
+            "fields": [
+              {
+                "name": "values",
+                "value": 1
+              }
+            ],
+            "type": "std.drawing"
+          },
+          "largest_region": 635,
+          "localized": true,
+          "outcome": "good",
+          "score": 1.33418
+        },
+        "reused_at_any_depth": 11,
+        "reused": [
+          "gray",
+          "load",
+          "locate",
+          "mean",
+          "model",
+          "pattern",
+          "std"
+        ],
+        "computed": {
+          "heatmap": "input_changed: field",
+          "inspect": "input_changed: pixel_threshold",
+          "outlines": "input_changed: value",
+          "pose": "not_kept: cheap"
+        }
+      },
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 78.4145,
+        "ms": 5.8795,
+        "name": "smallest region 400 → 600 px²",
+        "outputs": {
+          "aligned_board": {
+            "format": "rgb8",
+            "frame": "board",
+            "height": 640,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 1000
+          },
+          "anomalous": false,
+          "anomaly_map": {
+            "format": "gray32f",
+            "frame": "board",
+            "height": 55,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 55
+          },
+          "heatmap": {
+            "display": "drawing of 1 value(s)",
+            "fields": [
+              {
+                "name": "values",
+                "value": 1
+              }
+            ],
+            "type": "std.drawing"
+          },
+          "largest_region": 635,
+          "localized": true,
+          "outcome": "good",
+          "score": 1.33418
+        },
+        "reused_at_any_depth": 13,
+        "reused": [
+          "gray",
+          "load",
+          "locate",
+          "mean",
+          "model",
+          "pattern",
+          "std"
+        ],
+        "computed": {
+          "heatmap": "input_changed: field",
+          "inspect": "input_changed: min_region_area",
+          "outlines": "input_changed: value",
+          "pose": "not_kept: cheap"
+        }
+      },
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 85.5471,
+        "ms": 42.9504,
+        "name": "the learned statistics replaced",
+        "outputs": {
+          "aligned_board": {
+            "format": "rgb8",
+            "frame": "board",
+            "height": 640,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 1000
+          },
+          "anomalous": true,
+          "anomaly_map": {
+            "format": "gray32f",
+            "frame": "board",
+            "height": 55,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 55
+          },
+          "heatmap": {
+            "display": "drawing of 1 value(s)",
+            "fields": [
+              {
+                "name": "values",
+                "value": 1
+              }
+            ],
+            "type": "std.drawing"
+          },
+          "largest_region": 405998,
+          "localized": true,
+          "outcome": "bad",
+          "score": 23.2855
+        },
+        "reused_at_any_depth": 8,
+        "reused": [
+          "gray",
+          "load",
+          "locate",
+          "model",
+          "pattern"
+        ],
+        "computed": {
+          "heatmap": "input_changed: field",
+          "inspect": "input_changed: mean, std",
+          "mean": "file_changed",
+          "outlines": "input_changed: value",
+          "pose": "not_kept: cheap",
+          "std": "file_changed"
+        }
+      },
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 83.6049,
+        "ms": 75.2698,
+        "name": "the model file replaced",
+        "outputs": {
+          "aligned_board": {
+            "format": "rgb8",
+            "frame": "board",
+            "height": 640,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 1000
+          },
+          "anomalous": true,
+          "anomaly_map": {
+            "format": "gray32f",
+            "frame": "board",
+            "height": 55,
+            "origin_x": -500,
+            "origin_y": -380,
+            "type": "core.image",
+            "width": 55
+          },
+          "heatmap": {
+            "display": "drawing of 1 value(s)",
+            "fields": [
+              {
+                "name": "values",
+                "value": 1
+              }
+            ],
+            "type": "std.drawing"
+          },
+          "largest_region": 405998,
+          "localized": true,
+          "outcome": "bad",
+          "score": 23.2855
+        },
+        "reused_at_any_depth": 8,
+        "reused": [
+          "gray",
+          "load",
+          "locate",
+          "mean",
+          "pattern",
+          "std"
+        ],
+        "computed": {
+          "heatmap": "input_changed: field",
+          "inspect": "input_changed: model",
+          "model": "file_changed",
+          "outlines": "input_changed: value",
+          "pose": "not_kept: cheap"
+        }
+      }
+    ],
+    "calibrated measurement": [
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 10.7541,
+        "ms": 11.7531,
+        "name": "first run",
+        "outputs": {
+          "a": 9.99816,
+          "b": 5.99602,
+          "found": true,
+          "hole_uncertainty": 0.0050139,
+          "outcome": "good",
+          "pitch": 34.9284,
+          "slot": 3.99999,
+          "turn": 0.00275435,
+          "width": 55.9999
+        },
+        "reused_at_any_depth": 0,
+        "reused": [],
+        "computed": {
+          "a_mm": "not_kept: cheap",
+          "above": "first",
+          "b_mm": "not_kept: cheap",
+          "back": "not_kept: cheap",
+          "below": "first",
+          "bench": "first",
+          "decisions": "not_kept: cheap",
+          "edge_source": "not_kept: cheap",
+          "find": "first",
+          "here": "not_kept: cheap",
+          "hole_a": "first",
+          "hole_b": "first",
+          "hole_uncertainty": "not_kept: cheap",
+          "image": "first",
+          "image_of_plane": "not_kept: cheap",
+          "judge_a": "first",
+          "judge_b": "not_kept: cheap",
+          "judge_pitch": "not_kept: cheap",
+          "judge_slot": "not_kept: cheap",
+          "judge_width": "not_kept: cheap",
+          "left": "first",
+          "measurements": "not_kept: cheap",
+          "model": "first",
+          "moved": "not_kept: cheap",
+          "on_plane": "not_kept: cheap",
+          "outcome": "not_kept: cheap",
+          "pitch": "first",
+          "pitch_mm": "not_kept: cheap",
+          "right": "first",
+          "slot": "not_kept: cheap",
+          "slot_mm": "not_kept: cheap",
+          "sources": "not_kept: cheap",
+          "taught": "first",
+          "taught_on_plane": "not_kept: cheap",
+          "taught_plane": "not_kept: cheap",
+          "taught_pose": "not_kept: cheap",
+          "to_image": "not_kept: cheap",
+          "turn": "not_kept: cheap",
+          "was": "not_kept: cheap",
+          "width": "not_kept: cheap",
+          "width_mm": "not_kept: cheap"
+        }
+      },
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 11.8167,
+        "ms": 1.1789,
+        "name": "nothing changed",
+        "outputs": {
+          "a": 9.99816,
+          "b": 5.99602,
+          "found": true,
+          "hole_uncertainty": 0.0050139,
+          "outcome": "good",
+          "pitch": 34.9284,
+          "slot": 3.99999,
+          "turn": 0.00275435,
+          "width": 55.9999
+        },
+        "reused_at_any_depth": 13,
+        "reused": [
+          "above",
+          "below",
+          "bench",
+          "find",
+          "hole_a",
+          "hole_b",
+          "image",
+          "judge_a",
+          "left",
+          "model",
+          "pitch",
+          "right",
+          "taught"
+        ],
+        "computed": {
+          "a_mm": "not_kept: cheap",
+          "b_mm": "not_kept: cheap",
+          "back": "not_kept: cheap",
+          "decisions": "not_kept: cheap",
+          "edge_source": "not_kept: cheap",
+          "here": "not_kept: cheap",
+          "hole_uncertainty": "not_kept: cheap",
+          "image_of_plane": "not_kept: cheap",
+          "judge_b": "not_kept: cheap",
+          "judge_pitch": "not_kept: cheap",
+          "judge_slot": "not_kept: cheap",
+          "judge_width": "not_kept: cheap",
+          "measurements": "not_kept: cheap",
+          "moved": "not_kept: cheap",
+          "on_plane": "not_kept: cheap",
+          "outcome": "not_kept: cheap",
+          "pitch_mm": "not_kept: cheap",
+          "slot": "not_kept: cheap",
+          "slot_mm": "not_kept: cheap",
+          "sources": "not_kept: cheap",
+          "taught_on_plane": "not_kept: cheap",
+          "taught_plane": "not_kept: cheap",
+          "taught_pose": "not_kept: cheap",
+          "to_image": "not_kept: cheap",
+          "turn": "not_kept: cheap",
+          "was": "not_kept: cheap",
+          "width": "not_kept: cheap",
+          "width_mm": "not_kept: cheap"
+        }
+      },
+      {
+        "differing": [],
+        "failed": "a required value is absent",
+        "fresh_ms": 7.9558,
+        "ms": 11.4125,
+        "name": "the calibration replaced by one of another bench",
+        "outputs": {
+          "a": null,
+          "b": null,
+          "decisions": null,
+          "found": true,
+          "hole_uncertainty": null,
+          "measurements": null,
+          "outcome": null,
+          "pitch": null,
+          "slot": -1,
+          "turn": 0.00286187,
+          "width": -1
+        },
+        "reused_at_any_depth": 4,
+        "reused": [
+          "find",
+          "image",
+          "model",
+          "taught"
+        ],
+        "computed": {
+          "a_mm": "not asked",
+          "above": "input_changed: mapping",
+          "b_mm": "not asked",
+          "back": "input_changed: transform",
+          "below": "input_changed: mapping",
+          "bench": "file_changed",
+          "decisions": "not asked",
+          "edge_source": "not_kept: cheap",
+          "here": "input_changed: value",
+          "hole_a": "not asked",
+          "hole_b": "not asked",
+          "hole_uncertainty": "not asked",
+          "image_of_plane": "input_changed: mapping",
+          "judge_a": "not asked",
+          "judge_b": "not asked",
+          "judge_pitch": "not asked",
+          "judge_slot": "input_changed: measurement",
+          "judge_width": "input_changed: measurement",
+          "left": "input_changed: mapping",
+          "measurements": "not asked",
+          "moved": "input_changed: first, second",
+          "on_plane": "input_changed: mapping",
+          "outcome": "not asked",
+          "pitch": "not asked",
+          "pitch_mm": "not asked",
+          "right": "input_changed: mapping",
+          "slot": "input_changed: first, second, span, mapping, sigma",
+          "slot_mm": "input_changed: value",
+          "sources": "not_kept: cheap",
+          "taught_on_plane": "input_changed: mapping",
+          "taught_plane": "input_changed: x, y, angle, scale",
+          "taught_pose": "not_kept: cheap",
+          "to_image": "input_changed: first, second",
+          "turn": "input_changed: value",
+          "was": "input_changed: optional",
+          "width": "input_changed: first, second, span, mapping, sigma",
+          "width_mm": "input_changed: value"
+        }
+      },
+      {
+        "differing": [],
+        "failed": null,
+        "fresh_ms": 10.7875,
+        "ms": 2.3471,
+        "name": "the first calibration again",
+        "outputs": {
+          "a": 9.99816,
+          "b": 5.99602,
+          "found": true,
+          "hole_uncertainty": 0.0050139,
+          "outcome": "good",
+          "pitch": 34.9284,
+          "slot": 3.99999,
+          "turn": 0.00275435,
+          "width": 55.9999
+        },
+        "reused_at_any_depth": 12,
+        "reused": [
+          "above",
+          "below",
+          "find",
+          "hole_a",
+          "hole_b",
+          "image",
+          "judge_a",
+          "left",
+          "model",
+          "pitch",
+          "right",
+          "taught"
+        ],
+        "computed": {
+          "a_mm": "not_kept: cheap",
+          "b_mm": "not_kept: cheap",
+          "back": "input_changed: transform",
+          "bench": "file_changed",
+          "decisions": "not_kept: cheap",
+          "edge_source": "not_kept: cheap",
+          "here": "input_changed: value",
+          "hole_uncertainty": "not_kept: cheap",
+          "image_of_plane": "input_changed: mapping",
+          "judge_b": "not_kept: cheap",
+          "judge_pitch": "not_kept: cheap",
+          "judge_slot": "input_changed: measurement",
+          "judge_width": "input_changed: measurement",
+          "measurements": "not_kept: cheap",
+          "moved": "input_changed: first, second",
+          "on_plane": "input_changed: mapping",
+          "outcome": "not_kept: cheap",
+          "pitch_mm": "not_kept: cheap",
+          "slot": "input_changed: first, second, span, mapping, sigma",
+          "slot_mm": "input_changed: value",
+          "sources": "not_kept: cheap",
+          "taught_on_plane": "input_changed: mapping",
+          "taught_plane": "input_changed: x, y, angle, scale",
+          "taught_pose": "not_kept: cheap",
+          "to_image": "input_changed: first, second",
+          "turn": "input_changed: value",
+          "was": "input_changed: optional",
+          "width": "input_changed: first, second, span, mapping, sigma",
+          "width_mm": "input_changed: value"
+        }
+      }
+    ]
+  }
+}

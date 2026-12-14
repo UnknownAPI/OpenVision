@@ -403,6 +403,9 @@ fn open<T: Stored>(
     let pinned: String = get(ctx, "checksum")?;
     let io = |e: ResourceError| NodeError::io(format!("{path}: {}", e.message)).with_code(e.code);
     let read = read_resource(definition, &ctx.resolve_path(&path)).map_err(io)?;
+    for file in &read.files {
+        ctx.depends_on(file);
+    }
     let v = T::from_value(&read.value).map_err(NodeError::internal)?;
     let found = v.summary().checksum.unwrap_or_default();
     if !pinned.is_empty() && pinned != found {

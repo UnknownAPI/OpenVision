@@ -31,6 +31,7 @@ function pause(backend: FakeBackend, sequence: number, node: string, computed: s
     node_outputs: Object.fromEntries(computed.map((id) => [id, outputs[id] ?? []])),
     variables: [],
     around: [],
+    watches: [],
   };
 }
 
@@ -57,7 +58,7 @@ describe('the debugger', () => {
     render(Toolbar, { model });
     render(BottomPanel, { model });
     await fireEvent.click(screen.getByTestId('debug-run'));
-    expect(backend.callsTo('debugWorkflow')).toEqual([[[{ node: 'threshold', when: 'before' }], false, null]]);
+    expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [{ node: 'threshold', when: 'before' }], events: [], watches: [], pause_at_start: false }, null]]);
     await waitFor(() => expect(screen.getByTestId('debug-paused').textContent).toContain('threshold'));
     expect(model.bottomTab).toBe('debug');
     expect(screen.getByTestId('debug-status').textContent).toContain('Paused before');
@@ -94,7 +95,7 @@ describe('the debugger', () => {
     render(Toolbar, { model });
     // No debug run yet: "run to here" starts one that goes to the node.
     await fireEvent.click(screen.getByTestId('run-to-node'));
-    await waitFor(() => expect(backend.callsTo('debugWorkflow')).toEqual([[[], false, { node: 'threshold', when: 'before' }]]));
+    await waitFor(() => expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [], events: [], watches: [], pause_at_start: false }, { node: 'threshold', when: 'before' }]]));
     await waitFor(() => expect(screen.getByTestId('debug-paused').textContent).toContain('threshold'));
     // While paused: on to another node.
     model.focusNode('count');
@@ -117,13 +118,55 @@ describe('the debugger', () => {
     backend.pauses = [pause(backend, 1, 'load', [])];
     render(Toolbar, { model });
     const run = model.debug.start(true);
-    expect(backend.callsTo('debugWorkflow')).toEqual([[[], true, null]]);
+    expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [], events: [], watches: [], pause_at_start: true }, null]]);
     await waitFor(() => expect(model.debug.paused?.node).toBe('load'));
     await model.debug.toggle('count', 'after');
-    expect(backend.callsTo('setBreakpoints')).toEqual([[[{ node: 'count', when: 'after' }]]]);
+    expect(backend.callsTo('setDebugSettings')).toEqual([[{ breakpoints: [{ node: 'count', when: 'after' }], events: [], watches: [], pause_at_start: false }]]);
     await fireEvent.click(screen.getByTestId('run-cancel'));
     await run;
     expect(model.debug.active).toBe(false);
     expect(model.running).toBe(false);
+  });
+
+  it('pauses on conditions and events, and takes them to a run in progress', async () => {
+    const { backend, model } = await ready();
+    await model.debug.toggle('threshold', 'before');
+    render(BottomPanel, { model });
+    model.bottomTab = 'debug';
+    await waitFor(() => expect(screen.getByTestId('breakpoint-condition-threshold')).toBeTruthy());
+    await fireEvent.change(screen.getByTestId('breakpoint-condition-threshold'), { target: { value: '$threshold.value > 3' } });
+    await fireEvent.change(screen.getByTestId('breakpoint-iteration-threshold'), { target: { value: '2' } });
+    await fireEvent.click(screen.getByTestId('pause-on-failure'));
+    expect(model.debug.settings()).toEqual({ breakpoints: [{ node: 'threshold', when: 'before', condition: '$threshold.value > 3', iteration: 2 }], events: ['failure'], watches: [], pause_at_start: false });
+    expect(backend.callsTo('setDebugSettings')).toEqual([]);
+    backend.pauses = [pause(backend, 1, 'threshold', [])];
+    const run = model.debug.start();
+    await waitFor(() => expect(model.debug.paused).not.toBeNull());
+    await fireEvent.click(screen.getByTestId('pause-on-rejection'));
+    expect((backend.callsTo('setDebugSettings')[0] as [{ events: string[] }])[0].events).toEqual(['failure', 'rejection']);
+    await model.debug.command('continue');
+    await run;
+  });
+
+  it('computes an expression where the run waits, and watches one', async () => {
+    const { backend, model } = await ready();
+    backend.pauses = [pause(backend, 1, 'threshold', [])];
+    backend.expressions.set('1 + 1', { expression: '1 + 1', depth: 0, value: 2 });
+    render(BottomPanel, { model });
+    model.bottomTab = 'debug';
+    const run = model.debug.start();
+    await waitFor(() => expect(screen.getByTestId('debug-expression')).toBeTruthy());
+    await fireEvent.input(screen.getByTestId('debug-expression'), { target: { value: '1 + 1' } });
+    await fireEvent.click(screen.getByTestId('debug-evaluate'));
+    await waitFor(() => expect(screen.getByTestId('debug-answer').textContent).toContain('2'));
+    await fireEvent.click(screen.getByTestId('debug-watch'));
+    await waitFor(() => expect(model.debug.watches).toEqual(['1 + 1']));
+
+    // One that cannot be read is refused and not kept.
+    backend.failures.set('setDebugSettings', { kind: 'debug', message: 'expected a value', diagnostics: [] });
+    expect(await model.debug.watch('1 +')).toBe(false);
+    expect(model.debug.watches).toEqual(['1 + 1']);
+    await model.debug.command('continue');
+    await run;
   });
 });

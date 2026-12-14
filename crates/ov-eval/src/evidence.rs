@@ -104,6 +104,10 @@ pub struct SampleResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub duration_ms: Option<f64>,
+    /// What the values of the run held together, every buffer once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "number", optional))]
+    pub memory_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub variation: Option<Variation>,
@@ -256,6 +260,9 @@ pub struct Evidence {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub duration_ms: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "number", optional))]
+    pub memory_bytes: Option<u64>,
 }
 
 /// Annotations that a change of the image removed: which, and why.
@@ -422,6 +429,7 @@ impl Judge<'_> {
             areas: self.areas(&truth, found, size)?,
             texts: self.texts(&truth, found, size)?,
             duration_ms: result.duration_ms,
+            memory_bytes: result.memory_bytes,
             ..Evidence::default()
         };
         self.landmarks(&truth, found, &mut e);

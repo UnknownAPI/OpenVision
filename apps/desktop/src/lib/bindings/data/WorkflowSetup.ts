@@ -2,6 +2,7 @@
 import type { InterfaceId } from "../InterfaceId";
 import type { Literal } from "../Literal";
 import type { VariableId } from "../VariableId";
+import type { ConstantSetting } from "./ConstantSetting";
 import type { InputSource } from "./InputSource";
 
 /**
@@ -12,7 +13,16 @@ export type WorkflowSetup = {
  * Empty: the only image (or only text) input without a default gets
  * the image. An input not named here keeps its default.
  */
-inputs: { [key in InterfaceId]: InputSource }, variables: { [key in VariableId]: Literal }, 
+inputs: { [key in InterfaceId]: InputSource }, 
+/**
+ * Constants and configuration variables with another value.
+ */
+variables: { [key in VariableId]: Literal }, 
+/**
+ * Constants of nodes that are tried with another value. The workflow
+ * file stays as it is.
+ */
+constants?: Array<ConstantSetting>, 
 /**
  * How many samples are processed at once. `None`: four, or one when
  * the workflow runs a model, which uses several threads itself.

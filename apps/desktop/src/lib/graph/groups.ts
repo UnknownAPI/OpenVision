@@ -27,6 +27,7 @@ export interface GroupFrame {
 
 /** The frame of every group with at least one member on the canvas. */
 export function groupFrames(groups: { [id: string]: NodeGroup | undefined }, nodes: PlacedNode[]): GroupFrame[] {
+  if (Object.keys(groups).length === 0) return [];
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const frames: GroupFrame[] = [];
   for (const [id, group] of Object.entries(groups)) {

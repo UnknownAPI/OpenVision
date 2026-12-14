@@ -38,6 +38,7 @@ pub enum ValidationPolicy {
 }
 
 /// A transaction as a document.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Patch {
@@ -47,19 +48,23 @@ pub struct Patch {
     /// The revision of the document the patch was written against. If the
     /// document is at another one, the patch is refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "number", optional))]
     pub expected_revision: Option<u64>,
     /// The content hash (`ov_engine::content_hash`) of the workflow the
     /// patch was written against. The check for a workflow in a file,
     /// where there is no revision to compare.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub expected_content_hash: Option<String>,
     /// Required: whether a draft is acceptable is never assumed.
     pub policy: ValidationPolicy,
     /// For people; not interpreted.
     #[serde(default, skip_serializing_if = "String::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional))]
     pub description: String,
     /// Edit commands in the order they are applied, each optionally with
     /// `"ref": "<name>"`. Kept as JSON until references are resolved.
+    #[cfg_attr(feature = "ts", ts(type = "Array<unknown>"))]
     pub operations: Vec<Value>,
 }
 

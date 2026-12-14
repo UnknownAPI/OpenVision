@@ -13,7 +13,7 @@
   import ResultView from './ResultView.svelte';
   import { interval, levelPlot, metric, number, scorePlots, thresholdPlot, words } from './show';
 
-  let { data }: { data: DataModel } = $props();
+  let { data, improve }: { data: DataModel; improve: () => void } = $props();
   const evaluate = $derived(data.evaluate);
   const record = $derived(evaluate.study!.record);
   const all = $derived(evaluate.study!.summary);
@@ -80,7 +80,10 @@
 
 <div class="flex flex-col gap-3 p-4" data-testid="study" data-study={record.id} data-status={record.status}>
   <header>
-    <h2 class="text-sm font-semibold">{record.definition.name}</h2>
+    <div class="flex items-center gap-2">
+      <h2 class="text-sm font-semibold">{record.definition.name}</h2>
+      {#if record.status === 'completed' && record.definition.predictions.from === 'workflow'}<Button class="ml-auto" size="xs" variant="outline" onclick={improve} data-testid="study-improve">Look for better settings…</Button>{/if}
+    </div>
     {#if record.definition.objective}<p>{record.definition.objective}</p>{/if}
     <p class="text-muted-foreground">
       {record.id} · {record.samples} samples of {record.definition.version} ({names(record.partitions)}) · {record.by.name}, {record.created.slice(0, 16).replace('T', ' ')} · {number(record.seconds, 3)} s on {record.environment.processor}

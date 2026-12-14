@@ -1,0 +1,145 @@
+// What a scenario needs around its steps: a folder of its own, the built
+// application with its own web view profile, checks that count, and what is
+// left to look at when something fails.
+
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { connect } from './cdp.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '../../..');
+const exe = (name) => join(root, 'target', 'debug', process.platform === 'win32' ? `${name}.exe` : name);
+const APP = process.env.OV_STUDIO ?? exe('openvision-studio');
+const OV = process.env.OV_CLI ?? exe('ov');
+export const output = join(here, 'output');
+
+export function ready() {
+  if (process.platform !== 'win32') {
+    console.log('skipped: this end-to-end test needs WebView2 (Windows)');
+    process.exit(0);
+  }
+  for (const file of [APP, OV]) {
+    if (!existsSync(file)) {
+      console.error(`missing ${file} — build it first: pnpm tauri build --debug --no-bundle, cargo build -p ov-cli`);
+      process.exit(2);
+    }
+  }
+  mkdirSync(output, { recursive: true });
+}
+
+/** What `ov` says, which is never what the page shows. */
+export function run(...args) {
+  const done = spawnSync(OV, [...args, '--json'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  return { status: done.status, answer: JSON.parse(done.stdout || 'null'), said: done.stderr };
+}
+export function ov(...args) {
+  const { status, answer, said } = run(...args);
+  if (status !== 0 && status !== 1) throw new Error(`ov ${args.join(' ')}: ${said}\n${JSON.stringify(answer)}`);
+  return answer;
+}
+
+/**
+ * Runs `steps` in the application. `prepare(file)` makes the files and
+ * returns the arguments it is started with.
+ */
+export async function scenario(name, port, prepare, steps) {
+  ready();
+  const work = mkdtempSync(join(tmpdir(), `ov-e2e-${name}-`));
+  const file = (part) => join(work, part);
+  const answers = file('answers.json');
+  const answer = (...values) => writeFileSync(answers, JSON.stringify(values));
+  answer();
+  let passed = 0;
+  let page = null;
+  let app = null;
+  let said = '';
+  let failed = false;
+  try {
+    const args = await prepare(file);
+    app = spawn(APP, args, {
+      env: {
+        ...process.env,
+        WEBVIEW2_USER_DATA_FOLDER: file('webview'),
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+        OV_E2E_DEVTOOLS_PORT: String(port),
+        OV_E2E_DIALOG_ANSWERS: answers,
+        OV_AUTHOR: 'Ada',
+      },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    app.stderr.on('data', (chunk) => (said = (said + chunk).slice(-4000)));
+    page = await connect(port);
+
+    const tid = (id) => `[data-testid="${id}"]`;
+    const q = (id) => `document.querySelector(${JSON.stringify(tid(id))})`;
+    const text = (id) => page.evaluate(`(${q(id)}?.innerText ?? '').replace(/\\s+/g, ' ').trim()`);
+    const usable = (id) => page.waitFor(`${q(id)} !== null && !${q(id)}.disabled`, `${id} to be usable`, 30_000);
+    const click = async (id) => {
+      await usable(id);
+      await page.click(tid(id));
+    };
+    await steps({
+      page,
+      app,
+      file,
+      answer,
+      tid,
+      q,
+      text,
+      click,
+      check(condition, description) {
+        if (!condition) throw new Error(`FAILED: ${description}`);
+        passed += 1;
+        console.log(`  ok  ${description}`);
+      },
+      shot: async (as) => writeFileSync(join(output, `${as}.png`), await page.screenshot()),
+      there: (id, waitMs = 20_000) => page.waitFor(`${q(id)} !== null`, id, waitMs),
+      gone: (id, waitMs = 20_000) => page.waitFor(`${q(id)} === null`, `${id} to go`, waitMs),
+      has: (id, wanted, waitMs = 30_000) => page.waitFor(`(${q(id)}?.innerText ?? '').replace(/\\s+/g, ' ').includes(${JSON.stringify(wanted)})`, `${id}: ${wanted}`, waitMs),
+      choose: async (id, value) => {
+        await page.waitFor(`[...(${q(id)}?.options ?? [])].some((o) => o.value === ${JSON.stringify(value)})`, `${id} to offer ${value}`, 20_000);
+        await page.evaluate(`(() => { const s = ${q(id)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      },
+      /** Types into a field as a person does, and leaves it. */
+      put: async (id, value) => {
+        await click(id);
+        await page.evaluate(`${q(id)}.select()`);
+        await page.send('Input.insertText', { text: String(value) });
+        await page.evaluate(`${q(id)}.dispatchEvent(new Event('change', { bubbles: true }))`);
+      },
+      until: async (what, test, waitMs = 60_000) => {
+        const end = Date.now() + waitMs;
+        for (;;) {
+          const value = await test();
+          if (value) return value;
+          if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+          await page.pause(100);
+        }
+      },
+    });
+    console.log(`\n${passed} checks passed`);
+  } catch (error) {
+    failed = true;
+    console.error(`\n${error.stack ?? error}\n(${passed} checks passed before the failure)`);
+    try {
+      writeFileSync(join(output, `${name}-failed.png`), await page.screenshot());
+      console.error(await page.evaluate(`document.body.innerText.slice(0, 3000)`));
+    } catch {
+      // The application is gone; what it printed follows.
+    }
+    if (said) console.error(`the application said:\n${said}`);
+  } finally {
+    page?.close();
+    app?.kill();
+    await new Promise((done) => setTimeout(done, 300));
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch {
+      // The web view may still hold its folder.
+    }
+  }
+  process.exit(failed ? 1 : 0);
+}

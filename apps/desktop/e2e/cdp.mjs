@@ -26,8 +26,14 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
 
   let nextId = 1;
   const pending = new Map();
+  const listeners = new Map();
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
+    if (message.method) {
+      const heard = listeners.get(message.method);
+      listeners.delete(message.method);
+      heard?.(message.params);
+    }
     const waiter = pending.get(message.id);
     if (!waiter) return;
     pending.delete(message.id);
@@ -249,10 +255,50 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, buttons: 0 });
   }
 
+  /** The next event of this name; ask before doing what causes it. */
+  function next(method, waitMs = 10_000) {
+    return new Promise((resolve, reject) => {
+      const late = setTimeout(() => {
+        listeners.delete(method);
+        reject(new Error(`no ${method} within ${waitMs} ms`));
+      }, waitMs);
+      listeners.set(method, (params) => {
+        clearTimeout(late);
+        resolve(params);
+      });
+    });
+  }
+
+  /**
+   * Drags what the browser itself drags (`draggable`), from one place to
+   * another in `steps`. The system's own drag loop cannot be driven from
+   * here; the browser hands the data over instead, and gets the same events.
+   */
+  async function carry(from, to, steps = 60) {
+    await send('Input.setInterceptDrags', { enabled: true });
+    try {
+      const began = next('Input.dragIntercepted');
+      await mouse('mouseMoved', from.x, from.y, { buttons: 0 });
+      await mouse('mousePressed', from.x, from.y);
+      await mouse('mouseMoved', from.x + 8, from.y + 8);
+      await mouse('mouseMoved', from.x + 16, from.y + 12);
+      const { data } = await began;
+      await send('Input.dispatchDragEvent', { type: 'dragEnter', x: from.x + 16, y: from.y + 12, data });
+      for (let i = 1; i <= steps; i++) {
+        await send('Input.dispatchDragEvent', { type: 'dragOver', x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps, data });
+        await pause(4);
+      }
+      await send('Input.dispatchDragEvent', { type: 'drop', x: to.x, y: to.y, data });
+      await mouse('mouseReleased', to.x, to.y);
+    } finally {
+      await send('Input.setInterceptDrags', { enabled: false });
+    }
+  }
+
   async function screenshot() {
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     return Buffer.from(data, 'base64');
   }
 
-  return { send, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
+  return { send, next, carry, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
 }

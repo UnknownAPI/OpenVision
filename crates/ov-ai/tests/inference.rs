@@ -116,6 +116,26 @@ impl Harness {
         self.run_with(&mut node, id, inputs, &CancellationToken::new())
     }
 
+    /// The files a node says its result depends on, by name.
+    fn files(&self, id: &'static str, path: &str) -> Vec<String> {
+        let values = [
+            ("path", path),
+            ("format", ""),
+            ("version", ""),
+            ("sha256", ""),
+        ]
+        .map(|(port, text)| (PortId::from_static(port), Value::from(text)));
+        let (mut out, cancel) = (Vec::new(), CancellationToken::new());
+        let mut ctx = ExecContext::new(&values, &mut out, &cancel, &self.base)
+            .with_inference_backends(&self.backends);
+        self.node(id).execute(&mut ctx).unwrap();
+        let mut names: Vec<String> = (ctx.named_files().iter())
+            .map(|file| file.file_name().unwrap().to_str().unwrap().to_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
     fn model(&self, file: &str) -> Value {
         self.run("ai.model.load", &[("path", Value::from(file))])
             .unwrap()["model"]
@@ -542,10 +562,8 @@ fn a_described_model_is_saved_reopened_pinned_and_verified() {
     assert_eq!(code(open(&[])), "checksum-mismatch");
     std::fs::write(&bias, &data).unwrap();
     // Opened once, an unchanged resource gives the verified model again
-    // without reading its files. A change that keeps every file's size and
-    // times is not noticed: the documented limit of the cache of opened
-    // models (docs/security-review.md); any other change is verified again,
-    // as above.
+    // without verifying it again. A change that keeps every file's size and
+    // times is noticed like any other.
     assert!(open(&[]).is_ok());
     let before = std::fs::metadata(&bias).unwrap().modified().unwrap();
     std::fs::write(&bias, &changed).unwrap();
@@ -555,8 +573,13 @@ fn a_described_model_is_saved_reopened_pinned_and_verified() {
         .unwrap()
         .set_modified(before)
         .unwrap();
-    assert!(open(&[]).is_ok(), "same size and times: the opened model");
+    assert_eq!(
+        code(open(&[])),
+        "checksum-mismatch",
+        "same size and times, other bytes"
+    );
     std::fs::write(&bias, &data).unwrap();
+    assert!(open(&[]).is_ok());
     // A reopened model reads only its recorded files, from memory.
     std::fs::remove_file(&bias).unwrap();
     let out = h
@@ -953,4 +976,20 @@ fn constant_inputs_travel_with_the_model_and_reach_it() {
     assert_eq!(err.code, "invalid-constant-input");
     let err = describe("scale", floats(&[2], vec![1.0; 2])).err().unwrap();
     assert_eq!(err.code, "input-mismatch");
+}
+
+#[test]
+fn every_file_of_a_model_is_named_so_that_a_replaced_one_is_noticed() {
+    let h = Harness::new(folder("named-files"));
+    std::fs::write(h.base.join("unrelated.txt"), "not part of it").unwrap();
+    assert_eq!(
+        h.files("ai.model.load", "affine.exmodel.json"),
+        ["affine.exmodel.json", "bias.npy"]
+    );
+    let models = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/inference/models");
+    let h = Harness::new(models);
+    assert_eq!(
+        h.files("ai.model.open", "affine.ovmodel.json"),
+        ["affine.exmodel.json", "affine.ovmodel.json", "bias.npy"]
+    );
 }

@@ -10,7 +10,7 @@
       "preconditions": "A workflow is open",
       "trigger": "Drag an entry of the library onto the canvas",
       "feedback": "The thumbnail of the browser follows the pointer",
-      "transient_state": "Data of the drag only",
+      "transient_state": "What is held and where it is over the canvas, once per frame (graph/dnd.svelte.ts)",
       "result": "One node at the place of the drop",
       "validation": "The backend refuses an unknown type",
       "commit": "One edit command, one undo step",
@@ -21,7 +21,7 @@
       "keyboard": "The plus button of the entry",
       "reduced_motion": "No motion of its own",
       "performance_target": null,
-      "verification": null,
+      "verification": "e2e/interaction.mjs, \"the library\": one node, one change, at the place of the drop; latency measured",
       "review": null
     },
     {

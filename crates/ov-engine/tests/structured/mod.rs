@@ -115,6 +115,7 @@ impl Extension for TestExtension {
                     stateful: true,
                     deterministic: true,
                     side_effects: false,
+                    reads_files: false,
                 }),
             Arc::new(|| Ok(Box::new(Counter(0)) as Box<dyn Node>)),
         );
@@ -136,6 +137,7 @@ impl Extension for TestExtension {
                     stateful: true,
                     deterministic: true,
                     side_effects: false,
+                    reads_files: false,
                 }),
             Arc::new(|| Ok(Box::new(Flaky(0)) as Box<dyn Node>)),
         );
@@ -157,6 +159,7 @@ impl Extension for TestExtension {
                     stateful: false,
                     deterministic: true,
                     side_effects: true,
+                    reads_files: false,
                 }),
             Arc::new(|| Ok(Box::new(Lease::default()) as Box<dyn Node>)),
         );
@@ -203,6 +206,7 @@ impl Extension for TestExtension {
                     stateful: false,
                     deterministic: true,
                     side_effects: true,
+                    reads_files: false,
                 }),
             stateless(move |ctx| {
                 let tag: Arc<str> = ctx.input("tag")?;
@@ -225,12 +229,124 @@ impl Extension for TestExtension {
                     stateful: false,
                     deterministic: true,
                     side_effects: true,
+                    reads_files: false,
                 }),
             stateless(move |ctx| {
                 let n: i64 = ctx.input("n")?;
                 log.lock().unwrap().push(n.to_string());
                 let x: i64 = ctx.input("x")?;
                 ctx.set_output("x", x)
+            }),
+        );
+        // Works for `us` microseconds, notes that it ran, passes `x` on. It is
+        // pure as far as the engine is concerned: the note is for the test.
+        let log = Arc::clone(&self.log);
+        r.register_node(
+            def("test.work")
+                .with_input(InputDefinition::new(port("us"), "Time", core_types::INT))
+                .with_input(
+                    InputDefinition::new(port("x"), "X", core_types::INT)
+                        .with_default(Literal::Int(0)),
+                )
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT)),
+            stateless(move |ctx| {
+                let time = std::time::Duration::from_micros(ctx.input::<i64>("us")? as u64);
+                let x: i64 = ctx.input("x")?;
+                if ctx.base_dir().as_os_str() == "note" {
+                    log.lock().unwrap().push(format!("work {x}"));
+                }
+                let start = std::time::Instant::now();
+                while start.elapsed() < time {
+                    std::hint::spin_loop();
+                }
+                ctx.set_output("x", x)
+            }),
+        );
+        // Waits until `parties` of its kind are executing at the same time.
+        let inside = Arc::new((Mutex::new(0i64), std::sync::Condvar::new()));
+        r.register_node(
+            def("test.meet")
+                .with_input(InputDefinition::new(
+                    port("parties"),
+                    "Parties",
+                    core_types::INT,
+                ))
+                .with_input(
+                    InputDefinition::new(port("x"), "X", core_types::INT)
+                        .with_default(Literal::Int(0)),
+                )
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT)),
+            stateless(move |ctx| {
+                let parties: i64 = ctx.input("parties")?;
+                let x: i64 = ctx.input("x")?;
+                let (count, arrived) = &*inside;
+                let mut count = count.lock().unwrap();
+                *count += 1;
+                arrived.notify_all();
+                let patience = std::time::Duration::from_millis(500);
+                let (mut count, waited) = arrived
+                    .wait_timeout_while(count, patience, |count| *count < parties)
+                    .unwrap();
+                if waited.timed_out() {
+                    *count -= 1;
+                    return Err(NodeError::processing("nobody came"));
+                }
+                ctx.set_output("x", x)
+            }),
+        );
+        // The length of a file.
+        r.register_node(
+            def("test.length")
+                .with_input(InputDefinition::new(
+                    port("path"),
+                    "Path",
+                    core_types::STRING,
+                ))
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT))
+                .with_capabilities(Capabilities::READS_FILES),
+            stateless(|ctx| {
+                let path: Arc<str> = ctx.input("path")?;
+                let file = ctx.resolve_path(&path);
+                let text = std::fs::read(&file).map_err(|e| NodeError::io(e.to_string()))?;
+                std::thread::sleep(std::time::Duration::from_micros(200));
+                ctx.set_output("x", text.len() as i64)
+            }),
+        );
+        // The number in a file.
+        r.register_node(
+            def("test.number")
+                .with_input(InputDefinition::new(
+                    port("path"),
+                    "Path",
+                    core_types::STRING,
+                ))
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT))
+                .with_capabilities(Capabilities::READS_FILES),
+            stateless(|ctx| {
+                let path: Arc<str> = ctx.input("path")?;
+                let file = ctx.resolve_path(&path);
+                let text =
+                    std::fs::read_to_string(&file).map_err(|e| NodeError::io(e.to_string()))?;
+                std::thread::sleep(std::time::Duration::from_micros(200));
+                let number: i64 = text.parse().map_err(|_| NodeError::io("no number"))?;
+                ctx.set_output("x", number)
+            }),
+        );
+        // A number nobody can foresee.
+        let next = std::sync::atomic::AtomicI64::new(0);
+        r.register_node(
+            def("test.tick")
+                .with_output(OutputDefinition::new(port("x"), "X", core_types::INT))
+                .with_capabilities(Capabilities {
+                    stateful: false,
+                    deterministic: false,
+                    side_effects: false,
+                    reads_files: false,
+                }),
+            stateless(move |ctx| {
+                let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                std::thread::sleep(std::time::Duration::from_micros(200));
+                ctx.set_output("x", n)
             }),
         );
         r.register_node(

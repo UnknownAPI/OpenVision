@@ -156,7 +156,10 @@
                 "outputs": {
                   "result": "0"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -166,7 +169,10 @@
                 "outputs": {
                   "result": "0"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -176,9 +182,13 @@
                 "outputs": {
                   "result": "true"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "check_width"
           },
@@ -194,7 +204,10 @@
                 "outputs": {
                   "result": "0.25"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -204,7 +217,10 @@
                 "outputs": {
                   "result": "0.25"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -214,9 +230,13 @@
                 "outputs": {
                   "result": "true"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "check_width"
           },
@@ -232,7 +252,10 @@
                 "outputs": {
                   "result": "1"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -242,7 +265,10 @@
                 "outputs": {
                   "result": "1"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               },
               {
                 "duration_ns": 0,
@@ -252,9 +278,13 @@
                 "outputs": {
                   "result": "false"
                 },
-                "status": "ok"
+                "ready_ns": 0,
+                "started_ns": 0,
+                "status": "ok",
+                "thread": 0
               }
             ],
+            "started_ns": 0,
             "status": "completed",
             "subgraph": "check_width"
           }
@@ -267,7 +297,10 @@
           "ok": "[true, true, false]",
           "worst": "1"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       },
       {
         "duration_ns": 0,
@@ -277,7 +310,10 @@
         "outputs": {
           "result": "false"
         },
-        "status": "ok"
+        "ready_ns": 0,
+        "started_ns": 0,
+        "status": "ok",
+        "thread": 0
       }
     ],
     "outputs": {

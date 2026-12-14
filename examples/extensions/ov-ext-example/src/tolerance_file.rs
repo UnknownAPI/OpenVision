@@ -16,9 +16,9 @@ use std::sync::Arc;
 use ov_core::serde_json::{self, json};
 use ov_core::{
     ExecContext, FieldId, InputDefinition, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
-    PortId, Registrar, ResourceCodec, ResourceError, ResourceFile, ResourceFormatDefinition,
-    ResourceSource, ResourceSourceDescription, ResourceSummary, SourceRequest, SummaryTable, Value,
-    core_types, read_resource,
+    PortId, Registrar, ResourceCodec, ResourceDifference, ResourceError, ResourceFile,
+    ResourceFormatDefinition, ResourceSource, ResourceSourceDescription, ResourceSummary,
+    SourceRequest, SummaryTable, Value, core_types, read_resource,
 };
 
 use crate::dimensions::TOLERANCE;
@@ -123,6 +123,38 @@ impl ResourceCodec for ToleranceCodec {
             checksum: None,
             details,
         }
+    }
+
+    /// Says what a difference means for parts: another limit accepts more of
+    /// them, or fewer (SDK 0.15).
+    fn compare(&self, before: &Value, after: &Value) -> Option<Vec<ResourceDifference>> {
+        let limits = |v: &Value| {
+            let (nominal, minus, plus) = (part(v, "nominal")?, part(v, "minus")?, part(v, "plus")?);
+            Some((nominal, minus, plus))
+        };
+        let ((n0, m0, p0), (n1, m1, p1)) = (limits(before)?, limits(after)?);
+        let mut all = Vec::new();
+        let mut note = |what: &str, a: f64, b: f64, meaning: Option<&str>| {
+            if a.to_bits() != b.to_bits() {
+                all.push(ResourceDifference {
+                    what: what.to_owned(),
+                    before: Some(a.to_string()),
+                    after: Some(b.to_string()),
+                    meaning: meaning.map(str::to_owned),
+                });
+            }
+        };
+        note("nominal", n0, n1, Some("other parts are right"));
+        let wider = |wider: bool| {
+            Some(if wider {
+                "accepts more"
+            } else {
+                "accepts fewer"
+            })
+        };
+        note("minus", m0, m1, wider(m1 > m0));
+        note("plus", p0, p1, wider(p1 > p0));
+        Some(all)
     }
 }
 
@@ -293,12 +325,9 @@ pub(crate) fn register(r: &mut Registrar) {
             "Tolerance",
             TOLERANCE,
         ))
-        // Reads the file system: results depend on external state.
-        .with_capabilities(ov_core::Capabilities {
-            stateful: false,
-            deterministic: false,
-            side_effects: false,
-        }),
+        // The result depends on the file, which `resolve_path` names: it may
+        // be kept for as long as the file stays what it was.
+        .with_capabilities(ov_core::Capabilities::READS_FILES),
         ov_core::stateless(load),
     );
 }

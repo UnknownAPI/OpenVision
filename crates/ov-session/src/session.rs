@@ -12,10 +12,10 @@ use ov_core::{
     SubgraphId, Type, TypeDefinition, Value, ValueSummary, VariableId,
 };
 use ov_engine::{
-    Binding, BodyChoices, Budget, ExecutionReport, Executor, GraphAnalysis, NodeReport, NodeTypes,
-    OperationBody, PausePoint, RunObserver, RunOptions, TraceOptions, VariableScope, Workflow,
-    WorkflowFileError, backup_path, binding_dependencies, compile, expression_language,
-    expression_position,
+    Binding, BodyChoices, Budget, Collected, ExecutionReport, Executor, GraphAnalysis, NodeReport,
+    NodeTypes, OperationBody, PausePoint, Recorded, Recording, RecordingPolicy, RunOptions,
+    TraceOptions, VariableScope, Workflow, WorkflowFileError, backup_path, binding_dependencies,
+    compile, expression_language, expression_position,
 };
 use serde::{Deserialize, Serialize};
 
@@ -451,6 +451,48 @@ pub struct PauseView {
     /// The graphs around the paused one, outermost first (one per frame):
     /// their outputs and variables as they were when they ran the subgraph.
     pub around: Vec<PausedGraph>,
+    /// What is watched, in the order asked for.
+    pub watches: Vec<WatchView>,
+    /// Why the node failed, when the run pauses because of that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub error: Option<ov_core::NodeError>,
+    /// The breakpoint's condition could not be evaluated, and why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub problem: Option<String>,
+}
+
+/// The value of a watched expression while the run is paused.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+pub struct WatchView {
+    pub expression: String,
+    /// Number of subgraph runs around the graph it was computed in.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub depth: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub value: Option<ValueSummary>,
+    /// Why there is no value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub problem: Option<String>,
+}
+
+impl From<ov_engine::Watched> for WatchView {
+    fn from(watched: ov_engine::Watched) -> Self {
+        let (value, problem) = match watched.value {
+            Ok(value) => (Some(value.summary()), None),
+            Err(why) => (None, Some(why)),
+        };
+        Self {
+            expression: watched.expression,
+            depth: watched.depth,
+            value,
+            problem,
+        }
+    }
 }
 
 /// The values of a graph around the paused one ([`PauseView::around`]).
@@ -607,6 +649,10 @@ pub enum SessionError {
     /// plot in the last run) or `plot-failed` (its function failed).
     #[error("{message}")]
     Plot { code: &'static str, message: String },
+    /// A preview cannot be shown (ADR 0079): `preview-not-approximable`,
+    /// `preview-without-node` or `unknown-node`.
+    #[error("{message}")]
+    Preview { code: &'static str, message: String },
     /// `tensor-unavailable` (no tensor output of that name in the last
     /// run) or a tensor error's code (a bad index).
     #[error("{message}")]
@@ -652,11 +698,13 @@ impl From<&SessionError> for ErrorView {
             SessionError::Resource(_) => "resource",
             SessionError::Plot { .. } => "plot",
             SessionError::Tensor { .. } => "tensor",
+            SessionError::Preview { .. } => "preview",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
             SessionError::Placement { code, message }
             | SessionError::Plot { code, message }
+            | SessionError::Preview { code, message }
             | SessionError::Tensor { code, message } => {
                 vec![Diagnostic::error(code, message.clone())]
             }
@@ -778,6 +826,7 @@ pub struct RunJob {
     executor: Executor,
     inputs: BTreeMap<InterfaceId, Value>,
     options: RunOptions,
+    record: Option<(Workflow, Arc<Registry>, RecordingPolicy)>,
 }
 
 /// The raw result of [`RunJob::execute`], to be handed back to
@@ -789,26 +838,40 @@ pub struct RunOutcome {
     sequence: u64,
     report: ExecutionReport,
     outputs: Vec<(NodeId, PortId, Value)>,
+    recording: Option<Recording>,
 }
 
-struct Collector(Vec<(NodeId, PortId, Value)>);
+impl RunOutcome {
+    /// What happened, if [`RunRequest::record`] asked for it: a person may
+    /// keep it whatever becomes of the outcome.
+    pub fn recording(&mut self) -> Option<Recording> {
+        self.recording.take()
+    }
 
-impl RunObserver for Collector {
-    fn node_finished(&mut self, report: &NodeReport, outputs: &[(&PortId, &Value)]) {
-        for (port, value) in outputs {
-            self.0
-                .push((report.node.clone(), (*port).clone(), (*value).clone()));
-        }
+    pub fn report(&self) -> &ExecutionReport {
+        &self.report
     }
 }
 
 impl RunJob {
     /// Executes the workflow with the engine. Blocks until it finishes.
     pub fn execute(mut self) -> RunOutcome {
-        let mut collector = Collector(Vec::new());
+        let mut collector = Collected::default();
         let report = self
             .executor
             .run_observed(&self.inputs, &self.options, &mut collector);
+        let recording = self.record.map(|(workflow, registry, policy)| {
+            let run = Recorded {
+                workflow: &workflow,
+                revision: Some(self.revision),
+                registry: &registry,
+                inputs: &self.inputs,
+                options: &self.options,
+                report: &report,
+                values: &collector.0,
+            };
+            Recording::of(&run, policy)
+        });
         RunOutcome {
             document: self.document,
             revision: self.revision,
@@ -816,6 +879,7 @@ impl RunJob {
             sequence: self.sequence,
             report,
             outputs: collector.0,
+            recording,
         }
     }
 }
@@ -838,7 +902,23 @@ pub struct RunRequest {
     /// How much diagnostic output nodes produce (ADR 0045): `Full` by
     /// default, as an editor shows everything.
     pub diagnostics: ov_core::DiagnosticLevel,
+    /// Uses what earlier runs of this session computed where nothing it
+    /// depends on has changed (ADR 0075). The results are the same; nodes
+    /// with effects or state always run.
+    pub reuse: bool,
+    /// Only these nodes and what they depend on run; `None`: all.
+    pub target: Option<std::collections::BTreeSet<NodeId>>,
+    /// Whether nodes with effects run.
+    pub effects: ov_engine::EffectPolicy,
+    /// How many steps may run at the same time; 0: as many as the process
+    /// has threads for.
+    pub threads: usize,
+    /// Keeps what happens ([`RunOutcome::recording`], ADR 0078).
+    pub record: Option<RecordingPolicy>,
 }
+
+/// How much the results a session keeps for [`RunRequest::reuse`] may hold.
+const REUSE_LIMIT: u64 = 512 << 20;
 
 /// One open workflow document with its layout, history and last run.
 ///
@@ -856,6 +936,9 @@ pub struct Session {
     /// the current one and not saved since.
     migrated_from: Option<u32>,
     path: Option<PathBuf>,
+    /// The folder relative files are found in, for a copy that has no file
+    /// of its own ([`Session::fork`]).
+    origin: Option<PathBuf>,
     /// Hash of the bytes of the workflow file as this session last read or
     /// wrote them (`ov_engine::file_hash`). A save compares it with the
     /// file first, so that a change made by another program is not
@@ -892,10 +975,26 @@ pub struct Session {
     inputs_revision: u64,
     /// The number of runs begun; a run that is not the latest is obsolete.
     runs_begun: u64,
+    /// What runs computed, for those that may use it again.
+    cache: Arc<ov_engine::Cache>,
+    /// The number of previews begun, what stops the latest, and the images
+    /// shown for it.
+    previews_begun: u64,
+    preview_cancel: Option<CancellationToken>,
+    preview_images: Vec<ImageHandle>,
 }
 
 impl Session {
-    /// Starts with a new, empty, unsaved workflow.
+    /// What the results kept for [`RunRequest::reuse`] hold and did so far.
+    pub fn reuse_statistics(&self) -> ov_engine::CacheStatistics {
+        self.cache.statistics()
+    }
+
+    /// Forgets the results of earlier runs.
+    pub fn forget_results(&self) {
+        self.cache.clear();
+    }
+
     /// The document as a save writes it: with `requires` brought up to date
     /// from the registry (see [`ov_engine::requirements`]). For writers
     /// that do not go through [`Session::save`].
@@ -905,6 +1004,7 @@ impl Session {
         workflow
     }
 
+    /// Starts with a new, empty, unsaved workflow.
     pub fn new(registry: Arc<Registry>) -> Self {
         let workflow = Workflow::new("Untitled");
         Self {
@@ -916,6 +1016,7 @@ impl Session {
             layout_warning: None,
             migrated_from: None,
             path: None,
+            origin: None,
             disk_hash: None,
             revision: 0,
             document: 0,
@@ -933,7 +1034,58 @@ impl Session {
             resources: Resources::new(),
             inputs_revision: 0,
             runs_begun: 0,
+            cache: Arc::new(ov_engine::Cache::new(REUSE_LIMIT)),
+            previews_begun: 0,
+            preview_cancel: None,
+            preview_images: Vec::new(),
         }
+    }
+
+    /// A copy of the document to work on without touching this one: the same
+    /// workflow, run values and extensions, files found in the same folder,
+    /// and results computed here are used again there. It has no file, so
+    /// saving it cannot replace this one's, and none of the resources nodes
+    /// with effects act on.
+    pub fn fork(&self) -> Self {
+        let mut fork = Self::new(Arc::clone(&self.registry));
+        fork.workflow = self.workflow.clone();
+        fork.baseline = self.workflow.clone();
+        fork.layout = self.layout.clone();
+        fork.layout_baseline = self.layout.clone();
+        fork.origin = self.folder().map(Path::to_path_buf);
+        fork.cache = Arc::clone(&self.cache);
+        fork
+    }
+
+    /// A document that is not in a file: what it refers to is found in
+    /// `folder`.
+    pub(crate) fn of_workflow(
+        registry: Arc<Registry>,
+        workflow: Workflow,
+        folder: Option<PathBuf>,
+    ) -> Self {
+        let mut session = Self::new(registry);
+        session.baseline = workflow.clone();
+        session.workflow = workflow;
+        session.origin = folder;
+        session
+    }
+
+    /// Puts another workflow in place of the document's, in a copy.
+    pub(crate) fn put_workflow(&mut self, workflow: Workflow) {
+        self.workflow = workflow;
+        self.revision += 1;
+    }
+
+    pub(crate) fn resources(&self) -> Resources {
+        self.resources.clone()
+    }
+
+    /// Where relative files of the document are found.
+    pub(crate) fn folder(&self) -> Option<&Path> {
+        (self.path.as_deref())
+            .and_then(Path::parent)
+            .or(self.origin.as_deref())
     }
 
     /// What the nodes of every run started from this session can act on
@@ -1123,6 +1275,23 @@ impl Session {
         self.layout.pruned_for(&self.workflow) != self.layout_baseline
     }
 
+    /// Whether closing now would lose work: a change of the workflow, or of a
+    /// saved one's layout. What part of the canvas is in view is not work.
+    pub fn has_unsaved_work(&self) -> bool {
+        let without_view = |layout: &Layout| {
+            let mut layout = layout.clone();
+            layout.viewport = Default::default();
+            for graph in layout.subgraphs.values_mut() {
+                graph.viewport = Default::default();
+            }
+            layout
+        };
+        self.is_dirty()
+            || (self.path.is_some()
+                && without_view(&self.layout.pruned_for(&self.workflow))
+                    != without_view(&self.layout_baseline))
+    }
+
     /// Validates the current workflow.
     pub fn diagnostics(&self) -> Vec<Diagnostic> {
         compile(&self.workflow, &self.registry).diagnostics
@@ -1265,6 +1434,7 @@ impl Session {
         self.layout_baseline = layout.pruned_for(&self.workflow);
         self.layout = layout;
         self.path = path;
+        self.origin = None;
         self.revision += 1;
         self.document += 1;
         self.undo.clear();
@@ -1278,6 +1448,8 @@ impl Session {
         if let Some(cancel) = self.cancel.take() {
             cancel.cancel();
         }
+        self.preview_images.clear();
+        self.end_previews();
     }
 
     /// Discards the current document and starts an empty one.
@@ -1844,23 +2016,42 @@ impl Session {
             executor,
             inputs,
             options,
+            record: (request.record.clone())
+                .map(|policy| (self.workflow.clone(), Arc::clone(&self.registry), policy)),
         })
     }
 
     /// Everything a run needs, without marking a run as in progress: the
     /// executor of the compiled plan, the decoded inputs and the options.
+    /// The same for who runs it without the session: a benchmark, a profile.
+    pub fn prepared(
+        &self,
+        request: &RunRequest,
+    ) -> Result<(Executor, BTreeMap<InterfaceId, Value>, RunOptions), SessionError> {
+        self.prepare_run(request)
+    }
+
     pub(crate) fn prepare_run(
         &self,
         request: &RunRequest,
     ) -> Result<(Executor, BTreeMap<InterfaceId, Value>, RunOptions), SessionError> {
-        let compiled = compile(&self.workflow, &self.registry);
+        self.prepare_run_of(&self.workflow, request)
+    }
+
+    /// The same for `workflow`, a changed copy of the document.
+    pub(crate) fn prepare_run_of(
+        &self,
+        workflow: &Workflow,
+        request: &RunRequest,
+    ) -> Result<(Executor, BTreeMap<InterfaceId, Value>, RunOptions), SessionError> {
+        let compiled = compile(workflow, &self.registry);
         let Some(plan) = compiled.plan else {
             return Err(SessionError::Invalid {
                 diagnostics: compiled.diagnostics,
             });
         };
         for id in request.inputs.keys() {
-            if !self.workflow.inputs.contains_key(id) {
+            if !workflow.inputs.contains_key(id) {
                 return Err(SessionError::RunInput {
                     id: id.clone(),
                     message: "the workflow declares no such input".into(),
@@ -1868,8 +2059,7 @@ impl Session {
             }
         }
         for id in request.variables.keys() {
-            let configurable = self
-                .workflow
+            let configurable = workflow
                 .variables
                 .get(id)
                 .is_some_and(|variable| variable.scope == VariableScope::Configuration);
@@ -1886,7 +2076,7 @@ impl Session {
         run_variables.extend(request.variables.clone());
         let mut inputs = BTreeMap::new();
         for (id, literal) in &run_inputs {
-            let Some(declaration) = self.workflow.inputs.get(id) else {
+            let Some(declaration) = workflow.inputs.get(id) else {
                 continue;
             };
             let value = self
@@ -1902,8 +2092,7 @@ impl Session {
         for (id, literal) in &run_variables {
             // A value left over for a variable that no longer exists or is
             // no longer configurable is not the user's current intent.
-            let Some(declaration) = self
-                .workflow
+            let Some(declaration) = workflow
                 .variables
                 .get(id)
                 .filter(|variable| variable.scope == VariableScope::Configuration)
@@ -1921,12 +2110,7 @@ impl Session {
         }
         let cancel = request.cancel.clone().unwrap_or_default();
         let progress = Arc::new(ov_engine::RunProgress::default());
-        let base_dir = self
-            .path
-            .as_deref()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf)
-            .unwrap_or_default();
+        let base_dir = self.folder().map(Path::to_path_buf).unwrap_or_default();
         Ok((
             Executor::new(plan)?,
             inputs,
@@ -1945,6 +2129,11 @@ impl Session {
                 progress: Some(progress),
                 debug: request.debug.clone(),
                 diagnostics: request.diagnostics,
+                threads: request.threads,
+                cache: request.reuse.then(|| Arc::clone(&self.cache)),
+                target: request.target.clone(),
+                effects: request.effects,
+                probe: None,
             },
         ))
     }
@@ -2002,12 +2191,12 @@ impl Session {
             self.images.remove(handle);
         }
         self.raster_budget = (0, 0);
-        let (node_outputs, variables) = self.paused_graph(point.values, point.variables);
+        let (node_outputs, variables) = self.paused_graph(point.values);
         let around = point
             .around
             .into_iter()
-            .map(|(values, variables)| {
-                let (node_outputs, variables) = self.paused_graph(values, variables);
+            .map(|values| {
+                let (node_outputs, variables) = self.paused_graph(values);
                 PausedGraph {
                     node_outputs,
                     variables,
@@ -2023,14 +2212,69 @@ impl Session {
             node_outputs,
             variables,
             around,
+            watches: point.watches.into_iter().map(WatchView::from).collect(),
+            error: point.error,
+            problem: point.problem,
         }
+    }
+
+    /// A new preview replaces the one before: that is asked to stop.
+    pub(crate) fn next_preview(&mut self, cancel: CancellationToken) -> (u64, u64) {
+        if let Some(previous) = self.preview_cancel.replace(cancel) {
+            previous.cancel();
+        }
+        self.previews_begun += 1;
+        (self.document, self.previews_begun)
+    }
+
+    pub(crate) fn is_latest_preview(&self, document: u64, sequence: u64) -> bool {
+        document == self.document && sequence == self.previews_begun
+    }
+
+    /// Stops the preview in progress, if there is one, and releases what
+    /// was shown for the last.
+    pub fn end_previews(&mut self) {
+        if let Some(cancel) = self.preview_cancel.take() {
+            cancel.cancel();
+        }
+        self.previews_begun += 1;
+        for handle in std::mem::take(&mut self.preview_images) {
+            self.images.remove(handle);
+        }
+    }
+
+    /// Views of what a preview made; images are kept until the next one.
+    pub(crate) fn preview_outputs(
+        &mut self,
+        values: Vec<(NodeId, PortId, Value)>,
+    ) -> BTreeMap<NodeId, Vec<OutputView>> {
+        for handle in std::mem::take(&mut self.preview_images) {
+            self.images.remove(handle);
+        }
+        let before = std::mem::take(&mut self.pause_images);
+        // The rasters of the last run are counted apart from these.
+        let budget = std::mem::take(&mut self.raster_budget);
+        let (views, _) = self.paused_graph(ov_engine::FrameValues {
+            outputs: values,
+            ..ov_engine::FrameValues::default()
+        });
+        self.raster_budget = budget;
+        self.preview_images = std::mem::replace(&mut self.pause_images, before);
+        views
+    }
+
+    pub(crate) fn shared_registry(&self) -> Arc<Registry> {
+        Arc::clone(&self.registry)
     }
 
     /// Views of a paused graph's values; images are kept until the next pause.
     fn paused_graph(
         &mut self,
-        values: Vec<(NodeId, PortId, Value)>,
-        variables: Vec<(VariableId, Value)>,
+        ov_engine::FrameValues {
+            outputs: values,
+            variables,
+            ..
+        }: ov_engine::FrameValues,
     ) -> (BTreeMap<NodeId, Vec<OutputView>>, Vec<PausedVariable>) {
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in values {
@@ -2473,7 +2717,7 @@ impl Session {
     /// A path as the document's files are found: relative to the workflow's
     /// folder (or the working folder for a document never saved).
     fn document_path(&self, path: &Path) -> PathBuf {
-        match self.path.as_deref().and_then(Path::parent) {
+        match self.folder() {
             Some(folder) if path.is_relative() => folder.join(path),
             _ => path.to_path_buf(),
         }
@@ -2685,7 +2929,7 @@ impl Session {
                 ),
             )));
         };
-        let folder = self.path.as_deref().and_then(Path::parent);
+        let folder = self.folder();
         let shown = match folder.and_then(|f| full.strip_prefix(f).ok()) {
             Some(relative) => relative.to_string_lossy().replace('\\', "/"),
             None => full.to_string_lossy().into_owned(),
@@ -2880,7 +3124,7 @@ impl Session {
                     ),
                 )
             })?;
-        let folder = self.path.as_deref().and_then(Path::parent);
+        let folder = self.folder();
         let shown = match folder.and_then(|f| full.strip_prefix(f).ok()) {
             Some(relative) => relative.to_string_lossy().replace('\\', "/"),
             None => full.to_string_lossy().into_owned(),

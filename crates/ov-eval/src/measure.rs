@@ -20,7 +20,7 @@ use ov_metrics::text::levenshtein;
 use ov_metrics::{Metric, Ratio, reason};
 use serde::{Deserialize, Serialize};
 
-use crate::definition::{ConfidenceOptions, EvaluationOptions};
+use crate::definition::{ConfidenceOptions, EvaluationOptions, OutcomeCosts};
 use crate::evidence::{Evidence, RunState};
 
 /// Most elementary steps all resamples of one bootstrap may take together.
@@ -418,6 +418,9 @@ pub(crate) fn measures<'a>(
         }
     }
     if has_acceptance(evidence) {
+        if let Some(costs) = &options.costs {
+            cost(&mut b, costs);
+        }
         b.rate(
             "acceptance.agreement",
             "Parts treated as they should be",
@@ -581,7 +584,83 @@ pub(crate) fn measures<'a>(
             mean,
         );
     }
+    if evidence.iter().any(|e| e.memory_bytes.is_some()) {
+        let held = |e: &Evidence| {
+            let bytes = e.memory_bytes.into_iter();
+            bytes.map(|b| b as f64 / f64::from(1u32 << 20)).collect()
+        };
+        b.values(
+            "memory.median",
+            "Median memory of the values of a run",
+            Some("MiB"),
+            Lower,
+            held,
+            at(0.5),
+        );
+        b.values(
+            "memory.max",
+            "Most memory the values of a run held",
+            Some("MiB"),
+            Lower,
+            held,
+            at(1.0),
+        );
+    }
     b.all
+}
+
+/// The mean cost of a part. Where the share of defective parts is given, the
+/// good and the defective ones are weighted by it.
+fn cost<'a>(b: &mut Builder<'a>, costs: &'a OutcomeCosts) {
+    // Whether it is defective, and what it cost.
+    let per: Vec<Option<(bool, f64)>> = (b.evidence.iter())
+        .map(|e| {
+            let defective = defective(e)?;
+            let cost = if e.state != RunState::Valid {
+                costs.invalid
+            } else {
+                match e.predicted_acceptance {
+                    Some(Acceptance::Accept) if defective => costs.false_acceptance,
+                    Some(Acceptance::Accept) => 0.0,
+                    other if held_back(other) && defective => 0.0,
+                    other if held_back(other) => costs.false_rejection,
+                    _ => costs.review,
+                }
+            };
+            Some((defective, cost))
+        })
+        .collect();
+    let work = per.len() as f64;
+    b.of(
+        "cost.mean",
+        "Mean cost of a part",
+        Some(&costs.unit),
+        Better::Lower,
+        work,
+        move |s| {
+            let of = |wanted: Option<bool>| {
+                let chosen = s.iter().filter_map(|i| per[*i]);
+                let chosen = chosen.filter(|(d, _)| wanted.is_none_or(|w| w == *d));
+                let (n, sum) = chosen.fold((0u64, 0.0), |(n, sum), (_, c)| (n + 1, sum + c));
+                (n > 0).then(|| sum / n as f64)
+            };
+            let Some(share) = costs.defective_share else {
+                return of(None).map_or(Metric::undefined(reason::NO_ITEMS), Metric::Value);
+            };
+            // A kind of part that does not occur needs no sample.
+            let part = |weight: f64, wanted, why| match (weight == 0.0, of(Some(wanted))) {
+                (true, _) => Ok(0.0),
+                (false, Some(mean)) => Ok(weight * mean),
+                (false, None) => Err(why),
+            };
+            let bad = part(share, true, reason::NO_POSITIVES);
+            let good = part(1.0 - share, false, reason::NO_NEGATIVES);
+            match (bad, good) {
+                (Ok(a), Ok(b)) => Metric::Value(a + b),
+                (Err(why), _) | (_, Err(why)) => Metric::undefined(why),
+            }
+        },
+    );
 }
 
 /// One label per sample. What was not answered is wrong, not left out.

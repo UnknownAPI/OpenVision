@@ -190,12 +190,47 @@ impl Study {
         by: &Author,
         watch: &Watch<'_>,
     ) -> Result<Self> {
+        let take = || NUMBERS.take(&dataset.root().join(STUDIES));
+        Self::make(dataset, definition, base, host, by, watch, &take)
+    }
+
+    /// The same in a folder of somebody else who keeps studies: the trials
+    /// of an optimization. It is not among those of the dataset.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_in(
+        folder: &Path,
+        id: &str,
+        dataset: &Dataset,
+        definition: StudyDefinition,
+        base: &Path,
+        host: &RunHost,
+        by: &Author,
+        watch: &Watch<'_>,
+    ) -> Result<Self> {
+        let take = || {
+            std::fs::create_dir_all(folder)
+                .map_err(|e| DataError::new("io", format!("cannot make a folder: {e}")))?;
+            Ok((id.to_owned(), folder.to_path_buf()))
+        };
+        Self::make(dataset, definition, base, host, by, watch, &take)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn make(
+        dataset: &Dataset,
+        definition: StudyDefinition,
+        base: &Path,
+        host: &RunHost,
+        by: &Author,
+        watch: &Watch<'_>,
+        take: &dyn Fn() -> Result<(String, PathBuf)>,
+    ) -> Result<Self> {
         let mut definition = definition;
         // Kept relative to the dataset, so that both can move together.
         let path = match &mut definition.predictions {
             Predictions::Workflow { path, .. } | Predictions::File { path } => path,
         };
-        *path = relative(&base.join(&*path), dataset.root());
+        *path = relative_path(&base.join(&*path), dataset.root());
         definition.check(dataset)?;
         let version = dataset.record(&definition.version)?;
         let snapshot = dataset.version(&definition.version)?;
@@ -214,7 +249,7 @@ impl Study {
         }
         let mut warnings = used.warnings;
         warnings.extend(prepared.warnings);
-        let (id, folder) = NUMBERS.take(&dataset.root().join(STUDIES))?;
+        let (id, folder) = take()?;
         let study = Self {
             record: StudyRecord {
                 format: FORMAT.into(),
@@ -256,13 +291,18 @@ impl Study {
         if !known || !folder.join("study.json").is_file() {
             return error("unknown-study", format!("there is no study `{id}`"));
         }
+        Self::open_in(folder)
+    }
+
+    /// One that is kept elsewhere ([`Study::create_in`]).
+    pub fn open_in(folder: PathBuf) -> Result<Self> {
         let record: StudyRecord = read_json(&folder.join("study.json"))?;
         if record.format != FORMAT || record.format_version > FORMAT_VERSION {
             return error(
                 "unsupported-format-version",
                 format!(
-                    "study `{id}` was written by a later OpenVision (version {} of the format)",
-                    record.format_version
+                    "study `{}` was written by a later OpenVision (version {} of the format)",
+                    record.id, record.format_version
                 ),
             );
         }
@@ -653,7 +693,7 @@ const NUMBERS: Numbered = Numbered {
 };
 
 /// A path as seen from a folder, with `/`; absolute when there is no way.
-fn relative(path: &Path, folder: &Path) -> String {
+pub fn relative_path(path: &Path, folder: &Path) -> String {
     let clean = |p: &Path| {
         let p = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
         let mut parts: Vec<String> = Vec::new();
@@ -773,6 +813,7 @@ impl StudyDefinition {
             true => Ok(()),
             false => wrong(format!("{name} is between 0 and 1")),
         };
+        o.costs.iter().try_for_each(|c| c.check())?;
         share("the overlap", o.objects.minimum_overlap)?;
         share("the coverage of a region", o.areas.minimum_coverage)?;
         for v in &o.objects.overlaps {
@@ -900,6 +941,7 @@ fn prepare(
             let mut source = WorkflowSource::load(&dataset.root().join(path))?;
             source.link.path = Some(path.clone());
             let mut host = host.clone();
+            host.memory = definition.options.memory;
             if let Some(seconds) = time_limit {
                 let limit = Duration::try_from_secs_f64(*seconds)
                     .map_err(|_| DataError::new("invalid-option", "the time limit is above 0"))?;
@@ -1115,7 +1157,11 @@ impl Runner<'_> {
             .image(self.judge.role.as_deref())
             .map(|i| (i.width, i.height));
         out.variation = size.and_then(|s| locked(&task.made).remove(&s));
-        out.duration_ms = Some(run.report.total_duration.as_secs_f64() * 1000.0);
+        // A run that took results from an earlier one says nothing about how
+        // long it takes.
+        out.duration_ms =
+            (!workflow.reuses()).then_some(run.report.total_duration.as_secs_f64() * 1000.0);
+        out.memory_bytes = run.memory_bytes;
         if run.report.status != RunStatus::Completed {
             (out.state, out.problems) = failure(&run);
             return out;

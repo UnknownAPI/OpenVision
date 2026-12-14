@@ -26,7 +26,7 @@ application was not operated for it, nobody was observed, nothing was timed.
 | 8 | Keys are told in tooltips only | `Toolbar.svelte` and others | 62, 77 |
 | 9 | The toolbar holds file, studios, undo, validation, run, debugging and status in one row; most of its file buttons are icons without a word | `Toolbar.svelte` | 16, 18 |
 | 10 | The library shows every entry with two lines of description, subgraph management and a form for new ones above the nodes; no favourites, no recent ones, no choice by what fits | `NodeLibrary.svelte` | 26 |
-| 11 | A node is dragged with the drag and drop of the browser: its own thumbnail, no preview of the node, no guides, no snapping, no scrolling at the edge. No test drags one either | `graph/dnd.ts`, `GraphCanvas.svelte` | 27, 29 |
+| 11 | A node is dragged with the drag and drop of the browser: its own thumbnail, no preview of the node, no guides, no snapping, no scrolling at the edge. Since M9 `e2e/interaction.mjs` drags one and measures it | `graph/dnd.svelte.ts`, `GraphCanvas.svelte` | 27, 29 |
 | 12 | Structured operations (branches, loops) look like nodes in the library and cannot be dragged | `NodeLibrary.svelte` | 26, 27 |
 | 13 | A wire dropped on empty canvas offers nothing; a node cannot be put into a wire | `GraphCanvas.svelte` | 30, 31 |
 | 14 | No way to a node by keyboard from the library to the graph other than tabbing through every entry | `NodeLibrary.svelte` | 27, 91 |

@@ -15,6 +15,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../ov-optimize/tests/common/mod.rs"]
+mod searching;
 #[path = "../../ov-train/tests/common/mod.rs"]
 mod training;
 
@@ -76,12 +78,20 @@ fn session() -> Session {
     Session::new(Arc::new(registry))
 }
 
+fn standard_registry() -> ov_core::Registry {
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_ext_example::ExampleExtension).unwrap();
+    registry
+}
+
 /// Timings differ on every run; fixtures store zero instead.
 fn zero_durations(value: &mut Value) {
     match value {
         Value::Object(map) => {
             for (key, child) in map.iter_mut() {
-                if key.ends_with("duration_ns") {
+                // Nor on which thread a step ran, nor when.
+                if key.ends_with("_ns") || key == "thread" {
                     *child = Value::from(0);
                 } else {
                     zero_durations(child);
@@ -1169,4 +1179,146 @@ fn preview_encoding_matches_the_documented_bytes() {
         hex,
         "4f56494d0100000002000000010000000200000001000000070707ffc8c8c8ff"
     );
+}
+
+/// What differs between two searches for the same thing.
+fn steady_search(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, v) in map.iter_mut() {
+                match key.as_str() {
+                    "seconds" | "beat" | "started" | "ended" | "created" if v.is_number() => {
+                        *v = 2.into();
+                    }
+                    "latency_ms" | "elapsed_seconds" | "process" if v.is_number() => {
+                        *v = 2.into();
+                    }
+                    "started" | "ended" if v.is_string() => *v = "2026-12-12T08:00:00Z".into(),
+                    // Lists grow by what the allocator gives.
+                    "backing_bytes" if v.as_u64().is_some_and(|b| b < 1000) => *v = 64.into(),
+                    "software" | "processor" | "system" | "os" | "host" if v.is_string() => {
+                        *v = "a computer".into();
+                    }
+                    _ => steady_search(v),
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(steady_search),
+        Value::String(s)
+            if s.starts_with("sha256:")
+                || (s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())) =>
+        {
+            *s = format!("sha256:{}", "0f".repeat(32));
+        }
+        Value::String(s) => {
+            if let Some(at) = s.find("`ds-") {
+                s.replace_range(at + 4..at + 24, "00");
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What a search for better settings answers: a finished one, whose best
+/// settings were chosen.
+#[test]
+fn optimization_fixtures_match_the_service() {
+    use ov_data::{RunHost, unwatched};
+    use ov_eval::service::Desk;
+    use serde_json::json;
+    let root = searching::folder();
+    drop(searching::plates(&root.0));
+    let (path, by) = (root.0.join("plates"), searching::me());
+    let workflow = searching::workflow(&root.0);
+    let desk = Desk::new(searching::registry(), RunHost::default());
+    let ask = |request: Value| {
+        let name = request.to_string();
+        let request = serde_json::from_value(request).unwrap();
+        unwatched(|watch| ov_optimize::service::ask(&desk, &path, request, &by, watch))
+            .unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let mut answers = serde_json::Map::new();
+    let mut keep = |request: Value| {
+        let answer = ask(request.clone());
+        answers.insert(request["op"].as_str().unwrap().to_owned(), answer.clone());
+        answer
+    };
+    keep(json!({"op": "strategies"}));
+    keep(json!({"op": "adjustable", "path": workflow}));
+    keep(json!({"op": "create", "definition": searching::asked(&workflow)}));
+    keep(json!({"op": "run", "optimization": "o0001"}));
+    keep(json!({"op": "optimizations"}));
+    for op in ["optimization", "trials"] {
+        keep(json!({"op": op, "optimization": "o0001"}));
+    }
+    let found = keep(json!({"op": "analyze", "optimization": "o0001"}));
+    let best = found["best"][0]["trial"].clone();
+    keep(json!({"op": "trial", "optimization": "o0001", "trial": best}));
+    keep(json!({"op": "compare_trials", "optimization": "o0001", "first": 1, "second": best}));
+    keep(json!({"op": "select", "optimization": "o0001", "trial": best, "reason": "no dust"}));
+
+    let mut answers = Value::Object(answers);
+    steady(&mut answers, &root.0.to_string_lossy().replace('\\', "/"));
+    steady_search(&mut answers);
+    rounded(&mut answers);
+    let mut stale = Vec::new();
+    check("optimization-answers.json", &json_of(&answers), &mut stale);
+    assert!(stale.is_empty(), "out of date: {stale:?}; see above");
+}
+
+/// What a profile and a recording of the example say, and a run that failed.
+#[test]
+fn workbench_fixtures_match_the_operations() {
+    use ov_data::unwatched;
+    use serde_json::json;
+    let root = searching::folder();
+    let example = repo("examples/foreground-ratio/foreground_ratio.ovflow.json");
+    let failing = root.0.join("divided.ovflow.json");
+    std::fs::write(&failing, GUARDED.replace("@b != 0.0", "true")).unwrap();
+    let registry = Arc::new(standard_registry());
+    let files = ov_workbench::Workbench::new(registry);
+    let ask = |request: Value| {
+        let name = request.to_string();
+        let request = serde_json::from_value(request).unwrap();
+        unwatched(|watch| files.ask(request, watch)).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let kept = root.0.join("run.ovrecording");
+    let mut answers = json!({
+        "profile": ask(json!({"op": "profile", "workflow": example})),
+        "record": ask(json!({"op": "record", "workflow": failing, "to": kept, "values": {"inputs": {"b": 0.0}}})),
+        "recording": ask(json!({"op": "recording", "recording": kept})),
+        "events": ask(json!({"op": "events", "recording": kept, "query": {"status": "failed"}})),
+        "moment": ask(json!({"op": "moment", "recording": kept})),
+        "tasks": ask(json!({"op": "tasks", "folder": root.0})),
+    });
+    steady(&mut answers, &root.0.to_string_lossy().replace('\\', "/"));
+    steady_search(&mut answers);
+    // Shares of a time differ from run to run.
+    answers["profile"]["most_work"] = json!([
+        {"path": "threshold", "share": 0.6, "on_critical_path": true},
+        {"path": "count", "share": 0.3, "on_critical_path": false},
+    ]);
+    for what in ["parallelism", "speedup_limit"] {
+        answers["profile"]["profile"][what] = json!(1.5);
+    }
+    answers["profile"]["profile"]["threads"] = json!(16);
+    answers["profile"]["optimized_build"] = json!(false);
+    // So does the order by work, and what the longest way is.
+    let nodes = answers["profile"]["profile"]["nodes"]
+        .as_array_mut()
+        .unwrap();
+    nodes.sort_by_key(|n| n["path"].as_str().unwrap().to_owned());
+    for node in nodes {
+        if node.get("on_critical_path").is_some() {
+            node["on_critical_path"] = json!(false);
+        }
+    }
+    let path = ["load", "gray", "threshold", "count"];
+    answers["profile"]["profile"]["critical_path"] = path
+        .map(|node| json!({"node": node, "duration_ns": 0}))
+        .to_vec()
+        .into();
+    let mut stale = Vec::new();
+    check("workbench-answers.json", &json_of(&answers), &mut stale);
+    assert!(stale.is_empty(), "out of date: {stale:?}; see above");
 }

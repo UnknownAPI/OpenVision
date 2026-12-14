@@ -10,12 +10,16 @@
 pub mod analysis;
 pub mod batch;
 pub mod clipboard;
+pub mod compare;
 pub mod dataset;
 pub mod edit;
+pub mod experiment;
 pub mod functions;
 pub mod images;
 pub mod layout;
 pub mod patch;
+mod preview;
+mod project;
 pub mod recompute;
 mod refactor;
 pub mod session;
@@ -30,6 +34,9 @@ pub use batch::{
     BatchReport, BatchRequest, Outcome, SampleResult,
 };
 pub use clipboard::Fragment;
+pub use compare::{
+    Change, ChangeKind, ChangedPart, Impact, WorkflowComparison, compare_workflows, impact,
+};
 pub use dataset::{
     Acceptance, DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetEdit,
     DatasetError, DatasetView, Expected, FileCheck, MAX_OUTCOMES, MAX_SAMPLES, MAX_THUMBNAIL,
@@ -37,6 +44,10 @@ pub use dataset::{
     valid_outcome_id,
 };
 pub use edit::{EditCommand, EditError, Position};
+pub use experiment::{
+    EXPERIMENT_FORMAT, EXPERIMENT_FORMAT_VERSION, Experiment, ExperimentRun, OutputDifference,
+    PromotableChange, Promotion, PromotionError, Readiness, RunComparison, Side,
+};
 pub use functions::{FunctionSummary, FunctionUse, function_index};
 pub use images::{
     DEFAULT_MAX_PREVIEW_DIMENSION, ImageHandle, ImageInfo, ImageRequest, ImageStore,
@@ -51,13 +62,20 @@ pub use layout::{
 };
 /// The debugger of `ov-engine`, as a frontend drives it through a session.
 pub use ov_engine::{
-    BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, Overwrite, PauseReason,
-    ResourceInfo,
+    BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, DebugSettings, Overwrite,
+    PauseReason, ResourceInfo,
 };
 pub use patch::{
     ChangeSummary, PATCH_FORMAT, PATCH_FORMAT_VERSION, PATCH_RESULT_SCHEMA,
     PATCH_RESULT_SCHEMA_VERSION, Patch, PatchError, PatchErrorView, PatchOutcome, ValidationPolicy,
     summarize,
+};
+pub use preview::{
+    PreviewJob, PreviewLevel, PreviewOutcome, PreviewRequest, PreviewView, Reduction,
+};
+pub use project::{
+    Category, ProjectEntry, ProjectIndex, ProjectPage, ProjectProblem, ProjectQuery, Reference,
+    Refreshed,
 };
 pub use recompute::{RecomputeBlocker, RecomputePolicy, recompute_policy};
 pub use session::{
@@ -66,7 +84,7 @@ pub use session::{
     ExpressionProblem, ExpressionTarget, ItemImage, ItemPlacement, LayoutUpdate, OutputView,
     PauseView, PausedGraph, PausedVariable, PlacementCandidate, PlacementRef, PortDirection,
     PortRef, ResourcePinState, ResourceReference, ResourceUse, RunJob, RunOutcome, RunProgressView,
-    RunRequest, RunView, Session, SessionError, UNDO_LIMIT, place_overlays,
+    RunRequest, RunView, Session, SessionError, UNDO_LIMIT, WatchView, place_overlays,
 };
 pub use spatial::{
     CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MappingUse,
@@ -86,6 +104,10 @@ mod bindings {
         let config = ts_rs::Config::from_env();
         ov_engine::Breakpoint::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         ov_engine::DebugCommand::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        ov_engine::DebugSettings::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        // Recorded runs (ADR 0078).
+        ov_engine::Recording::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        ov_engine::Moment::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         // Plots are fetched on their own (`Session::output_plot`, ADR 0043).
         ov_core::Plot::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         // Tensor windows too (`Session::tensor_window`, ADR 0056).

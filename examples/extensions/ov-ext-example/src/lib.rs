@@ -5,6 +5,7 @@
 //! here; the host application merely loads the extension into its registry.
 
 pub mod annulus;
+pub mod bisect;
 pub mod calibration;
 pub mod check;
 pub mod component_result;
@@ -19,6 +20,7 @@ pub mod reference_backend;
 pub mod remote_loopback;
 pub mod shift;
 pub mod tolerance_file;
+pub mod tone;
 pub mod training_backend;
 pub mod wanted_class;
 
@@ -68,6 +70,12 @@ impl Extension for ExampleExtension {
                 .with_output(OutputDefinition::new(image, "Image", core_types::IMAGE)),
             stateless(invert),
         );
+        // No setting depends on the size of the picture.
+        registrar.register_reduced_preview(
+            NodeTypeId::from_static("example.image.invert"),
+            std::sync::Arc::new(ov_core::preview::ScaledInputs::default()),
+        );
+        tone::register(registrar);
 
         let variant = |id: &'static str, name: &str, description: &str| {
             EnumVariant::new(VariantId::from_static(id), name).with_description(description)
@@ -125,6 +133,7 @@ impl Extension for ExampleExtension {
         margin_decoder::register(registrar)?;
         training_backend::register(registrar);
         wanted_class::register(registrar);
+        bisect::register(registrar);
         reference_backend::register(registrar);
         dimensions::register(registrar)
     }

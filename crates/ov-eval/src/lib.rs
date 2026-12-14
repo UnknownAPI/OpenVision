@@ -24,11 +24,12 @@ mod threshold;
 
 pub use browse::{MAX_RESULTS, ResultDetail, ResultFilter, ResultOrder, ResultPage, ResultRequest};
 pub use compare::{
-    CompareRequest, Difference, MetricComparison, PairedOutcomes, StudyComparison, compare, curve,
+    CompareRequest, Difference, MetricComparison, PairedOutcomes, StudyComparison, compare,
+    compare_studies, curve,
 };
 pub use definition::{
     AreaOptions, ConfidenceOptions, ContributedMetric, EvaluationOptions, LandmarkOptions, Level,
-    ObjectOptions, PixelScore, Predictions, Readings, StudyDefinition, Sweep,
+    ObjectOptions, OutcomeCosts, PixelScore, Predictions, Readings, StudyDefinition, Sweep,
 };
 pub use drawing::{DrawRequest, Drawing, DrawnAnnotation};
 pub use evidence::{
@@ -43,7 +44,7 @@ pub use measurement::{
     MeasurementSource, MeasurementTable, UncertaintyComparison, analyse_measurements,
 };
 pub use report::{ReportRequest, write_report};
-pub use study::{Environment, STUDIES, Study, StudyRecord, StudyStatus};
+pub use study::{Environment, STUDIES, Study, StudyRecord, StudyStatus, relative_path};
 pub use summary::{Details, LevelSummary, PixelDetails, ScoreDetails, StudySummary, summarise};
 
 pub use threshold::{

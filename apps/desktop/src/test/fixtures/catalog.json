@@ -317,7 +317,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 14,
+        "minor": 15,
         "patch": 0
       },
       "version": {
@@ -333,7 +333,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 14,
+        "minor": 15,
         "patch": 0
       },
       "version": {
@@ -349,12 +349,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 14,
+        "minor": 15,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 14,
+        "minor": 15,
         "patch": 0
       }
     },
@@ -365,7 +365,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 14,
+        "minor": 15,
         "patch": 0
       },
       "version": {
@@ -1409,6 +1409,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1442,6 +1443,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1482,6 +1484,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1527,6 +1530,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1574,6 +1578,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1631,6 +1636,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1692,6 +1698,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1749,6 +1756,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1797,6 +1805,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1873,6 +1882,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1930,6 +1940,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -1991,6 +2002,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2031,6 +2043,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2071,6 +2084,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2111,6 +2125,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2151,6 +2166,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2191,6 +2207,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2223,7 +2240,53 @@
     {
       "definition": {
         "capabilities": {
+          "deterministic": true,
+          "reads_files": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Image/Example",
+        "description": "Brightens or darkens the middle tones of an 8-bit gray image: 255 · (value / 255)^gamma.",
+        "display_name": "Tone Curve",
+        "id": "example.image.tone",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": 1.0,
+            "description": "Below 1 brighter, above 1 darker.",
+            "display_name": "Gamma",
+            "id": "gamma",
+            "range": {
+              "max": 10.0,
+              "min": 0.1
+            },
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "example.imaging"
+    },
+    {
+      "definition": {
+        "capabilities": {
           "deterministic": false,
+          "reads_files": false,
           "side_effects": true,
           "stateful": false
         },
@@ -2257,6 +2320,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2296,6 +2360,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2352,6 +2417,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2420,6 +2486,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2493,6 +2560,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2532,6 +2600,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2572,6 +2641,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2623,6 +2693,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2677,6 +2748,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2710,6 +2782,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2743,6 +2816,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2788,6 +2862,7 @@
       "definition": {
         "capabilities": {
           "deterministic": false,
+          "reads_files": true,
           "side_effects": false,
           "stateful": false
         },
@@ -2821,6 +2896,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2868,6 +2944,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2943,6 +3020,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -2983,6 +3061,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3016,6 +3095,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3049,6 +3129,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3131,6 +3212,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3171,6 +3253,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3211,6 +3294,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3251,6 +3335,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3291,6 +3376,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3331,6 +3417,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3371,6 +3458,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3411,6 +3499,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3602,6 +3691,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3816,6 +3906,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3867,6 +3958,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -3921,6 +4013,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4099,6 +4192,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4313,6 +4407,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4352,6 +4447,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4392,6 +4488,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4453,6 +4550,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4527,6 +4625,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4607,6 +4706,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4647,6 +4747,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4698,6 +4799,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4756,6 +4858,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4825,6 +4928,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4900,6 +5004,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -4968,6 +5073,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5015,6 +5121,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5088,6 +5195,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5158,6 +5266,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5226,6 +5335,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5275,6 +5385,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5350,6 +5461,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5390,6 +5502,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5437,6 +5550,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5503,6 +5617,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5552,6 +5667,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5634,6 +5750,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5708,6 +5825,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5776,6 +5894,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5860,6 +5979,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5917,6 +6037,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -5978,6 +6099,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -6100,6 +6222,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -6196,6 +6319,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -6281,6 +6405,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -6367,6 +6492,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -6725,6 +6851,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -7083,6 +7210,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -7406,6 +7534,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -7745,6 +7874,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -7916,6 +8046,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8087,6 +8218,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8258,6 +8390,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8302,6 +8435,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8342,6 +8476,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8402,6 +8537,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8447,6 +8583,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8487,6 +8624,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8527,6 +8665,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8565,6 +8704,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8603,6 +8743,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8650,6 +8791,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8690,6 +8832,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8735,6 +8878,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8782,6 +8926,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8822,6 +8967,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8866,6 +9012,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8910,6 +9057,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8955,6 +9103,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -8995,6 +9144,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9035,6 +9185,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9075,6 +9226,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9120,6 +9272,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9160,6 +9313,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9193,6 +9347,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9240,6 +9395,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9273,6 +9429,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9318,6 +9475,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9358,6 +9516,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9398,6 +9557,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9438,6 +9598,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9531,6 +9692,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9571,6 +9733,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9604,6 +9767,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9707,6 +9871,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9747,6 +9912,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9787,6 +9953,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9827,6 +9994,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9874,6 +10042,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9913,6 +10082,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -9953,6 +10123,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10016,6 +10187,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10095,6 +10267,7 @@
       "definition": {
         "capabilities": {
           "deterministic": false,
+          "reads_files": true,
           "side_effects": false,
           "stateful": false
         },
@@ -10142,6 +10315,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10182,6 +10356,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10250,6 +10425,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10295,6 +10471,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10356,6 +10533,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10445,6 +10623,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10499,6 +10678,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10546,6 +10726,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10586,6 +10767,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10633,6 +10815,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10708,6 +10891,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10741,6 +10925,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -10845,6 +11030,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11096,6 +11282,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11310,6 +11497,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11481,6 +11669,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11611,6 +11800,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11736,6 +11926,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11799,6 +11990,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11867,6 +12059,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11907,6 +12100,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11947,6 +12141,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -11987,6 +12182,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12026,6 +12222,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12066,6 +12263,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12104,6 +12302,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12142,6 +12341,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12205,6 +12405,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12273,6 +12474,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12331,6 +12533,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12370,6 +12573,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12424,6 +12628,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12485,6 +12690,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12539,6 +12745,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12586,6 +12793,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12642,6 +12850,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12698,6 +12907,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12743,6 +12953,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12797,6 +13008,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12846,6 +13058,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12909,6 +13122,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -12960,6 +13174,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13000,6 +13215,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13053,6 +13269,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13086,6 +13303,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13139,6 +13357,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13179,6 +13398,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13239,6 +13459,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13279,6 +13500,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13319,6 +13541,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13393,6 +13616,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13426,6 +13650,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13492,6 +13717,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13559,6 +13785,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13626,6 +13853,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13666,6 +13894,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13720,6 +13949,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13792,6 +14022,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13848,6 +14079,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13909,6 +14141,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -13965,6 +14198,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14038,6 +14272,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14078,6 +14313,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14183,6 +14419,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14222,6 +14459,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14262,6 +14500,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14295,6 +14534,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14335,6 +14575,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14368,6 +14609,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14415,6 +14657,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14455,6 +14698,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14488,6 +14732,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14528,6 +14773,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14568,6 +14814,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14608,6 +14855,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14648,6 +14896,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14688,6 +14937,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14728,6 +14978,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14768,6 +15019,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14801,6 +15053,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14841,6 +15094,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14881,6 +15135,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14914,6 +15169,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -14989,6 +15245,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15022,6 +15279,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15060,6 +15318,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15104,6 +15363,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15153,6 +15413,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15200,6 +15461,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15245,6 +15507,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15278,6 +15541,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15338,6 +15602,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15375,6 +15640,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15420,6 +15686,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15521,6 +15788,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15561,6 +15829,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15611,6 +15880,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15651,6 +15921,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15720,6 +15991,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15771,6 +16043,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15810,6 +16083,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15872,6 +16146,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15912,6 +16187,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -15970,6 +16246,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16010,6 +16287,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16060,6 +16338,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16107,6 +16386,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16157,6 +16437,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16197,6 +16478,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16230,6 +16512,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16263,6 +16546,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16303,6 +16587,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16350,6 +16635,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16422,6 +16708,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16455,6 +16742,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16495,6 +16783,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16574,6 +16863,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16621,6 +16911,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16660,6 +16951,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16709,6 +17001,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16758,6 +17051,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16816,6 +17110,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -16879,6 +17174,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17116,6 +17412,7 @@
       "definition": {
         "capabilities": {
           "deterministic": false,
+          "reads_files": true,
           "side_effects": false,
           "stateful": false
         },
@@ -17149,6 +17446,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17234,6 +17532,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17309,6 +17608,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17391,6 +17691,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17483,6 +17784,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17584,6 +17886,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17624,6 +17927,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17664,6 +17968,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17704,6 +18009,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17744,6 +18050,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17784,6 +18091,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17824,6 +18132,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17869,6 +18178,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17916,6 +18226,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17954,6 +18265,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -17992,6 +18304,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18038,6 +18351,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18093,6 +18407,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18146,6 +18461,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18199,6 +18515,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18252,6 +18569,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18307,6 +18625,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18352,6 +18671,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18399,6 +18719,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18443,6 +18764,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18488,6 +18810,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18592,6 +18915,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18707,6 +19031,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18775,6 +19100,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18848,6 +19174,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18919,6 +19246,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -18966,6 +19294,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19011,6 +19340,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19088,6 +19418,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19139,6 +19470,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19196,6 +19528,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19387,6 +19720,290 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "The fields of a Colour Class.",
+        "display_name": "Colour Class Fields",
+        "id": "std.segment.colour_class.fields",
+        "inputs": [
+          {
+            "default": null,
+            "description": "",
+            "display_name": "Colour Class",
+            "id": "value",
+            "type": "std.segment.colour_class"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "What the colour stands for.",
+            "display_name": "Name",
+            "id": "name",
+            "type": "core.string"
+          },
+          {
+            "description": "0 to 255.",
+            "display_name": "Red",
+            "id": "red",
+            "type": "core.int"
+          },
+          {
+            "description": "0 to 255.",
+            "display_name": "Green",
+            "id": "green",
+            "type": "core.int"
+          },
+          {
+            "description": "0 to 255.",
+            "display_name": "Blue",
+            "id": "blue",
+            "type": "core.int"
+          },
+          {
+            "description": "The largest colour difference.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "reads_files": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "Builds a Colour Class from its fields.",
+        "display_name": "Make Colour Class",
+        "id": "std.segment.colour_class.make",
+        "inputs": [
+          {
+            "default": "",
+            "description": "What the colour stands for.",
+            "display_name": "Name",
+            "id": "name",
+            "type": "core.string"
+          },
+          {
+            "default": null,
+            "description": "0 to 255.",
+            "display_name": "Red",
+            "id": "red",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "0 to 255.",
+            "display_name": "Green",
+            "id": "green",
+            "type": "core.int"
+          },
+          {
+            "default": null,
+            "description": "0 to 255.",
+            "display_name": "Blue",
+            "id": "blue",
+            "type": "core.int"
+          },
+          {
+            "default": 15.0,
+            "description": "The largest colour difference.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "",
+            "display_name": "Colour Class",
+            "id": "value",
+            "type": "std.segment.colour_class"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "reads_files": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "Gives every pixel the number (1, 2, …) of the colour class it is nearest to, as a gray32s label image; 0 where it is farther from each class than that class's tolerance. Distances are CIE 1976 differences (L*a*b*, D65), which follow what people see better than differences of red, green and blue; lightness counts, so even lighting matters. Separate regions of one colour have one number: label the mask of a class to tell them apart. Codes: `unsupported-format`, `value-out-of-range`.",
+        "display_name": "Segment Colours",
+        "id": "std.segment.colours",
+        "inputs": [
+          {
+            "default": null,
+            "description": "rgb8, sRGB.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The colours looked for.",
+            "display_name": "Classes",
+            "id": "classes",
+            "type": {
+              "args": [
+                "std.segment.colour_class"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "description": "The class of every pixel.",
+            "display_name": "Labels",
+            "id": "labels",
+            "type": "core.image"
+          },
+          {
+            "description": "Pixels of each class.",
+            "display_name": "Areas",
+            "id": "areas",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "reads_files": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "Grows a region from each seed point over touching pixels whose value is within Tolerance of what Compare With names (every channel of an rgb8 image). Gives a gray32s label image in which the region of the first seed is 1, of the second 2, …, and the pixels of each; a pixel belongs to the first region that reaches it. A seed outside the image or the mask, or inside an earlier region, grows nothing (area 0). With `mean` the order pixels join in matters: it is breadth first and always the same. Codes: `unsupported-format`, `size-mismatch`, `frame-mismatch`, `value-out-of-range`.",
+        "display_name": "Grow Regions",
+        "id": "std.segment.grow",
+        "inputs": [
+          {
+            "default": null,
+            "description": "gray8, gray16, gray32f or rgb8.",
+            "display_name": "Image",
+            "id": "image",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "Points in the image's frame.",
+            "display_name": "Seeds",
+            "id": "seeds",
+            "type": {
+              "args": [
+                "std.point2d"
+              ],
+              "type": "core.list"
+            }
+          },
+          {
+            "default": 10.0,
+            "description": "The largest difference, in the image's values.",
+            "display_name": "Tolerance",
+            "id": "tolerance",
+            "range": {
+              "max": null,
+              "min": 0.0
+            },
+            "type": "core.float"
+          },
+          {
+            "default": "seed",
+            "description": "What a pixel has to be like.",
+            "display_name": "Compare With",
+            "id": "criterion",
+            "type": "std.segment.grow_criterion"
+          },
+          {
+            "default": "four",
+            "description": "Which pixels touch.",
+            "display_name": "Connectivity",
+            "id": "connectivity",
+            "type": "std.segment.connectivity"
+          },
+          {
+            "default": null,
+            "description": "A gray8 mask (non-zero inside) regions do not leave.",
+            "display_name": "Within",
+            "id": "within",
+            "type": {
+              "args": [
+                "core.image"
+              ],
+              "type": "core.optional"
+            }
+          },
+          {
+            "advanced": true,
+            "default": 0,
+            "description": "Pixels at which a region stops growing; 0 for no limit.",
+            "display_name": "Maximum Area",
+            "id": "maximum_area",
+            "range": {
+              "max": null,
+              "min": 0.0
+            },
+            "type": "core.int"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "0 background, then one number per seed.",
+            "display_name": "Labels",
+            "id": "labels",
+            "type": "core.image"
+          },
+          {
+            "description": "Pixels of each seed's region, in the order of the seeds.",
+            "display_name": "Areas",
+            "id": "areas",
+            "type": {
+              "args": [
+                "core.int"
+              ],
+              "type": "core.list"
+            }
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19433,6 +20050,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19477,6 +20095,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19534,6 +20153,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19579,6 +20199,65 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
+          "side_effects": false,
+          "stateful": false
+        },
+        "category": "Segmentation",
+        "description": "Thins a gradient to lines one pixel wide: keeps its magnitude where it is largest along the gradient's own direction and sets it to 0 elsewhere. Takes the two signed derivatives (as Sobel and Scharr give them), so no convention for angles is involved. The magnitudes compared with are interpolated between pixels. Codes: `unsupported-format`, `size-mismatch`, `frame-mismatch`, `value-out-of-range`.",
+        "display_name": "Non-Maximum Suppression",
+        "id": "std.segment.thin_edges",
+        "inputs": [
+          {
+            "default": null,
+            "description": "The derivative along x, gray32f.",
+            "display_name": "Horizontal",
+            "id": "horizontal",
+            "type": "core.image"
+          },
+          {
+            "default": null,
+            "description": "The derivative along y, gray32f, of the same size and placement.",
+            "display_name": "Vertical",
+            "id": "vertical",
+            "type": "core.image"
+          },
+          {
+            "default": 0.0,
+            "description": "The smallest magnitude that counts as an edge.",
+            "display_name": "Minimum",
+            "id": "minimum",
+            "range": {
+              "max": null,
+              "min": 0.0
+            },
+            "type": "core.float"
+          }
+        ],
+        "outputs": [
+          {
+            "description": "gray32f: the magnitude on an edge, 0 elsewhere.",
+            "display_name": "Magnitude",
+            "id": "magnitude",
+            "type": "core.image"
+          },
+          {
+            "description": "gray8: 255 on an edge.",
+            "display_name": "Edges",
+            "id": "edges",
+            "type": "core.image"
+          }
+        ],
+        "type_params": [],
+        "version": 1
+      },
+      "extension": "openvision.std"
+    },
+    {
+      "definition": {
+        "capabilities": {
+          "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19618,6 +20297,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19658,6 +20338,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19726,6 +20407,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19847,6 +20529,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -19981,6 +20664,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20040,6 +20724,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20101,6 +20786,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20183,6 +20869,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20216,6 +20903,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20263,6 +20951,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20310,6 +20999,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20355,6 +21045,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20402,6 +21093,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20449,6 +21141,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20496,6 +21189,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20541,6 +21235,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20588,6 +21283,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20633,6 +21329,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20680,6 +21377,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20727,6 +21425,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20784,6 +21483,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20841,6 +21541,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20893,6 +21594,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -20945,6 +21647,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21009,6 +21712,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21054,6 +21758,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21108,6 +21813,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21162,6 +21868,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21221,6 +21928,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21266,6 +21974,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21313,6 +22022,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21360,6 +22070,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21416,6 +22127,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21449,6 +22161,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21510,6 +22223,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21550,6 +22264,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21607,6 +22322,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21652,6 +22368,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21697,6 +22414,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21760,6 +22478,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21807,6 +22526,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21847,6 +22567,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21892,6 +22613,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21952,6 +22674,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -21992,6 +22715,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22032,6 +22756,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22072,6 +22797,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22112,6 +22838,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22152,6 +22879,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22192,6 +22920,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22232,6 +22961,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22272,6 +23002,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22312,6 +23043,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22352,6 +23084,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22392,6 +23125,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22432,6 +23166,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22472,6 +23207,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22519,6 +23255,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22552,6 +23289,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22615,6 +23353,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22686,6 +23425,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22730,6 +23470,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -22775,6 +23516,7 @@
       "definition": {
         "capabilities": {
           "deterministic": true,
+          "reads_files": false,
           "side_effects": false,
           "stateful": false
         },
@@ -27313,6 +28055,57 @@
     {
       "capabilities": {
         "comparable": false,
+        "enumeration": false,
+        "equatable": true,
+        "hashable": false,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "description": "A colour to look for (sRGB, 0 to 255 per channel) and how far from it a pixel still belongs to the class, as a CIE 1976 colour difference: about 2 is just noticeable, 10 to 30 covers a surface under even light.",
+      "display_name": "Colour Class",
+      "fields": [
+        {
+          "default": "",
+          "description": "What the colour stands for.",
+          "display_name": "Name",
+          "id": "name",
+          "type": "core.string"
+        },
+        {
+          "description": "0 to 255.",
+          "display_name": "Red",
+          "id": "red",
+          "type": "core.int"
+        },
+        {
+          "description": "0 to 255.",
+          "display_name": "Green",
+          "id": "green",
+          "type": "core.int"
+        },
+        {
+          "description": "0 to 255.",
+          "display_name": "Blue",
+          "id": "blue",
+          "type": "core.int"
+        },
+        {
+          "default": 15.0,
+          "description": "The largest colour difference.",
+          "display_name": "Tolerance",
+          "id": "tolerance",
+          "type": "core.float"
+        }
+      ],
+      "id": "std.segment.colour_class",
+      "invariants": [],
+      "kind": "struct",
+      "params": []
+    },
+    {
+      "capabilities": {
+        "comparable": false,
         "enumeration": true,
         "equatable": true,
         "hashable": true,
@@ -27337,6 +28130,41 @@
           "description": "Pixels that share an edge.",
           "display_name": "4-connected",
           "id": "four"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "comparable": false,
+        "enumeration": true,
+        "equatable": true,
+        "hashable": true,
+        "numeric": false,
+        "quantity": false,
+        "serializable": true
+      },
+      "default": "seed",
+      "description": "What a pixel beside a region is compared with to decide whether it joins.",
+      "display_name": "Growing Criterion",
+      "id": "std.segment.grow_criterion",
+      "invariants": [],
+      "kind": "enum",
+      "params": [],
+      "variants": [
+        {
+          "description": "The value of the seed pixel: the region never drifts.",
+          "display_name": "The seed",
+          "id": "seed"
+        },
+        {
+          "description": "The mean of the pixels that joined before: the region follows its content.",
+          "display_name": "The region so far",
+          "id": "mean"
+        },
+        {
+          "description": "The pixel it is reached from: slow changes are followed, only steps stop it.",
+          "display_name": "The pixel beside it",
+          "id": "neighbour"
         }
       ]
     },

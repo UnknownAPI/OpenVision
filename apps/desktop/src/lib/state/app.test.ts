@@ -46,7 +46,7 @@ describe('AppModel', () => {
 
     // With the revision of the document the edit was made on.
     expect(backend.callsTo('applyEdit')).toEqual([[command, shown]]);
-    expect(model.doc).toBe(backend.doc);
+    expect(model.doc).toEqual(backend.doc);
     expect(model.doc?.dirty).toBe(true);
     const row = model.graph.nodes.find((n) => n.id === 'threshold')?.data.inputs.find((p) => p.id === 'threshold');
     expect(row).toMatchObject({ kind: 'const', detail: '200' });
@@ -135,6 +135,10 @@ describe('AppModel', () => {
     expect(model.run?.report.status).toBe('completed');
     expect(model.bottomTab).toBe('results');
     expect(model.runIsStale).toBe(false);
+    // Two runs may take the same time: they are counted.
+    expect(model.runsEnded).toBe(1);
+    await model.runWorkflow();
+    expect(model.runsEnded).toBe(2);
   });
 
   it('marks results as out of date once the workflow changes', async () => {
@@ -252,6 +256,34 @@ describe('AppModel', () => {
     expect(backend.callsTo('updateLayout')).toHaveLength(1);
     expect(model.doc?.layout_dirty).toBe(true);
     expect(model.doc?.dirty).toBe(false);
+  });
+
+  it('a late answer about the layout never brings back the document that was open before', async () => {
+    const { model, backend } = await ready();
+    const before = backend.doc;
+    let answer = (): void => undefined;
+    const real = backend.updateLayout;
+    let first = true;
+    backend.updateLayout = (update) => {
+      if (!first) return real(update);
+      first = false;
+      return new Promise((done) => (answer = () => done(before)));
+    };
+    const moved = model.updateLayout({ op: 'set_viewport', viewport: { x: 1, y: 2, zoom: 1 } });
+    await Promise.resolve();
+    const opened = model.open('other.ovflow.json');
+    await new Promise((done) => setTimeout(done));
+    // Asked for while the other one is being opened: it is about the one shown.
+    const late = model.updateLayout({ op: 'move_nodes', positions: { gray: { x: 1, y: 1 } } });
+    const edited = model.edit({ op: 'set_metadata', name: 'changed', description: '' });
+    await Promise.resolve();
+    backend.doc = { ...fixtures.emptyDocument(), path: 'other.ovflow.json' };
+    answer();
+    await Promise.all([moved, opened, late]);
+    expect(await edited).toBe(false);
+    expect(model.doc?.path).toBe('other.ovflow.json');
+    expect(backend.callsTo('updateLayout')).toHaveLength(0);
+    expect(backend.callsTo('applyEdit')).toHaveLength(0);
   });
 
   it('leaves the placement of a node added without a position to the backend', async () => {

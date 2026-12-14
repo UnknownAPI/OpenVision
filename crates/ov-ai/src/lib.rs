@@ -310,6 +310,36 @@ struct Load {
     last: Option<ModelArtifact>,
 }
 
+/// The files beside a model whose names stand in it; beside a large one all
+/// files, for looking would take longer than running it again. A backend reads such a
+/// file when the model is first run, which is too late for the result of
+/// this node to depend on it.
+const LOOKED_THROUGH: usize = 4 << 20;
+fn mentioned(path: &Path, bytes: &[u8]) -> Vec<PathBuf> {
+    let Some(entries) = path.parent().and_then(|dir| std::fs::read_dir(dir).ok()) else {
+        return Vec::new();
+    };
+    let is_in = |name: &str| {
+        let (first, whole) = (name.as_bytes()[0], name.as_bytes());
+        let mut rest = bytes;
+        while let Some(at) = rest.iter().position(|b| *b == first) {
+            rest = &rest[at..];
+            if rest.starts_with(whole) {
+                return true;
+            }
+            rest = &rest[1..];
+        }
+        false
+    };
+    (entries.flatten().map(|entry| entry.path()))
+        .filter(|file| file != path && file.is_file())
+        .filter(|file| {
+            let name = file.file_name().and_then(|name| name.to_str());
+            bytes.len() > LOOKED_THROUGH || name.is_some_and(is_in)
+        })
+        .collect()
+}
+
 impl Node for Load {
     fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         let path: Arc<str> = ctx.input("path")?;
@@ -318,6 +348,9 @@ impl Node for Load {
         let last = self.last.take();
         let artifact = read_model_again(&full, &format, ctx.inference_backends(), last.as_ref())
             .map_err(ierr)?;
+        for file in mentioned(&full, &artifact.bytes) {
+            ctx.depends_on(file);
+        }
         self.last = Some(artifact.clone());
         ctx.set_output(
             "model",
@@ -898,11 +931,7 @@ impl Extension for AiExtension {
                     .with_default(Literal::String(String::new())),
                 )
                 .with_output(output("model", "Model", MODEL.into(), "The model."))
-                .with_capabilities(Capabilities {
-                    stateful: false,
-                    deterministic: false,
-                    side_effects: false,
-                }),
+                .with_capabilities(Capabilities::READS_FILES),
             Arc::new(|| Ok(Box::new(Load::default()) as Box<dyn Node>)),
         );
         r.register_node(

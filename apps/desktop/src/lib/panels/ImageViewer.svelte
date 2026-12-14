@@ -83,7 +83,7 @@
 
   /** Every image produced by the last run, in execution order, nested ones included. */
   const images = $derived.by<Entry[]>(() =>
-    runImages(model.run).map((value) => ({ key: value.key, node: value.path, port: value.port, info: value.info, pinned: false })),
+    runImages(model.shownResults).map((value) => ({ key: value.key, node: value.path, port: value.port, info: value.info, pinned: false })),
   );
   /** The images pinned across runs. */
   const pinnedEntries = $derived.by<Entry[]>(() =>
@@ -132,7 +132,7 @@
     // finished: the last run's overlays are not their own.
     if (current?.pinned || current?.paused) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
-    return sceneOf(runValues(model.run), model.layers, selectedPath, { hidden: model.overlaysHidden, hideLabels: model.overlayLabelsHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups, emphasis: emphasis.current });
+    return sceneOf(runValues(model.shownResults), model.layers, selectedPath, { hidden: model.overlaysHidden, hideLabels: model.overlayLabelsHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups, emphasis: emphasis.current });
   });
   const runOverlays = $derived(scene.flatMap((layer) => layer.overlays));
   /** The layer whose overlay was clicked, highlighted until another click. */
@@ -1423,6 +1423,8 @@
     if (!source) return;
     if (tool === 'measure' && measureKey(event)) {
       event.preventDefault();
+      // The graph listens to the whole window: Delete would remove its nodes, too.
+      event.stopPropagation();
       return;
     }
     const chosen = selected;
@@ -1782,6 +1784,12 @@
       <span title="Image pixels per device pixel: 100 % shows every image pixel on one screen pixel" data-testid="image-zoom"
         >{Math.round(view.scale * ratio * 100)}%</span
       >
+      {#if pane === 'primary' && model.trying.shown?.report}
+        {@const tried = model.trying.shown}
+        <span class="text-warning" data-testid="preview-note" data-level={tried.level} title="Values of {model.trying.node} that are tried and not in the workflow. Only a run gives a result."
+          >preview{tried.reduction ? `, reduced ${Math.round(tried.reduction.factor * 10) / 10}×: for looking only` : ': not the workflow’s result'}</span
+        >
+      {/if}
       {#if model.runIsStale}<span class="text-warning">out of date</span>{/if}
       {#if shownRunOverlays.drawn.length + shownEdited.drawn.length > 0}
         <span data-testid="overlay-count">{shownRunOverlays.drawn.length + shownEdited.drawn.length} overlays</span>

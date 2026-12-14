@@ -9,12 +9,13 @@
 //! sources (see [`infer`]) and the plan records concrete types only.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ov_core::{
-    Capabilities, Compatibility, Conversion, Diagnostic, InputDefinition, InterfaceId, Literal,
-    NodeDefinition, NodeFactory, NodeId, NodeTypeId, OutputDefinition, PortId, RegisteredNode,
-    Registry, SubgraphId, Type, TypeKind, TypeVarId, Value, ValueCheck, VariableId, core_types,
+    Capabilities, Compatibility, ContentKey, Conversion, Diagnostic, InputDefinition, InterfaceId,
+    KeyBuilder, Literal, NodeDefinition, NodeFactory, NodeId, NodeTypeId, OutputDefinition, PortId,
+    RegisteredNode, Registry, SubgraphId, Type, TypeKind, TypeVarId, Value, ValueCheck, VariableId,
+    content_key, core_types,
 };
 use ov_expr::{Checked, Compiled, ErrorKind, Expr, ExprError, Missing, Scope};
 use serde::Serialize;
@@ -43,12 +44,245 @@ pub struct Plan {
     /// How nodes build structures of registered types.
     pub(crate) structures: ov_core::StructureDefaults,
     pub(crate) backends: ov_core::InferenceBackends,
+    /// How many need what each step makes: later steps and the observer; more
+    /// than there can be for one whose output the graph publishes.
+    pub(crate) uses: Vec<usize>,
+    /// Whether two steps can ever be ready at the same time.
+    pub(crate) branches: bool,
+    /// What each step took the last time, in nanoseconds; 0: it never ran.
+    /// Shared by every executor of the plan; used to decide what is worth a
+    /// thread, never for a result.
+    pub(crate) costs: Vec<std::sync::atomic::AtomicU64>,
+    /// The extensions and the engine the plan was made with: a result of
+    /// another version is another result.
+    pub(crate) made_with: Arc<str>,
+    identity: OnceLock<ContentKey>,
+    most: OnceLock<Most>,
+}
+
+/// The most a run of a plan can do: nodes executed and iterations of loops,
+/// with those in subgraphs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Most {
+    pub operations: u64,
+    pub iterations: u64,
 }
 
 impl Plan {
     /// Node instances in execution order.
     pub fn order(&self) -> impl Iterator<Item = &NodeId> {
         self.steps.iter().map(|step| &step.node)
+    }
+
+    /// The most a run can do, by the bounds the workflow states.
+    pub(crate) fn most(&self) -> Most {
+        *self.most.get_or_init(|| {
+            let mut most = Most::default();
+            for step in &self.steps {
+                most.operations = most.operations.saturating_add(1);
+                most.iterations = most.iterations.saturating_add(step.times);
+                for body in &step.bodies {
+                    let one = body.plan.most();
+                    let times = step.times.max(1);
+                    most.operations =
+                        (most.operations).saturating_add(one.operations.saturating_mul(times));
+                    most.iterations =
+                        (most.iterations).saturating_add(one.iterations.saturating_mul(times));
+                }
+            }
+            most
+        })
+    }
+
+    /// The steps that give the same in every run of the graph whose inputs
+    /// differ only in `varying`: pure steps that are given nothing else, in
+    /// any way.
+    pub(crate) fn invariant(&self, varying: &BTreeSet<&str>) -> Vec<bool> {
+        fn fixed(
+            source: &Source,
+            plan: &Plan,
+            varying: &BTreeSet<&str>,
+            slots: &BTreeSet<usize>,
+            variables: &[bool],
+        ) -> bool {
+            match source {
+                Source::Const(_) => true,
+                Source::Slot(slot) => slots.contains(slot),
+                Source::WorkflowInput(index) => (plan.inputs.get(*index))
+                    .is_some_and(|input| !varying.contains(input.id.as_str())),
+                Source::Variable(index) => variables.get(*index).copied().unwrap_or(false),
+                Source::Expression(expression) => (expression.compiled.references().iter())
+                    .all(|reference| fixed(reference, plan, varying, slots, variables)),
+            }
+        }
+        let mut slots = BTreeSet::new();
+        let mut result = vec![false; self.steps.len()];
+        for (index, step) in self.steps.iter().enumerate() {
+            // Which variables are fixed as far as the steps so far tell. One
+            // that reads a later step is not read by this one.
+            let mut variables = vec![false; self.variables.len()];
+            loop {
+                let mut changed = false;
+                for (at, variable) in self.variables.iter().enumerate() {
+                    if variables[at] {
+                        continue;
+                    }
+                    let now = match &variable.kind {
+                        VariableKind::Constant | VariableKind::Configuration { .. } => true,
+                        VariableKind::State { .. } => false,
+                        VariableKind::Computed { source, .. } => {
+                            fixed(source, self, varying, &slots, &variables)
+                        }
+                    };
+                    variables[at] = now;
+                    changed |= now;
+                }
+                if !changed {
+                    break;
+                }
+            }
+            let pure = step.capabilities.deterministic
+                && !step.capabilities.stateful
+                && !step.capabilities.side_effects
+                && step.writes.is_none();
+            let given = (step.inputs.iter())
+                .all(|input| fixed(&input.source, self, varying, &slots, &variables));
+            if pure && given && step.deps.iter().all(|dep| result[*dep]) {
+                result[index] = true;
+                slots.extend(step.outputs.iter().map(|output| output.slot));
+            }
+        }
+        result
+    }
+
+    /// The steps that have to run for the nodes in `target`: they and
+    /// everything they depend on.
+    pub(crate) fn needed_for(&self, target: &BTreeSet<NodeId>) -> Vec<bool> {
+        let mut needed: Vec<bool> = self
+            .steps
+            .iter()
+            .map(|step| target.contains(&step.node))
+            .collect();
+        for index in (0..self.steps.len()).rev() {
+            if needed[index] {
+                for dep in &self.steps[index].deps {
+                    needed[*dep] = true;
+                }
+            }
+        }
+        needed
+    }
+
+    /// What a step is, without what it is given: node type and settings,
+    /// resolved types, the version of everything it is made with, and for a
+    /// structured operation the subgraphs it runs.
+    pub(crate) fn step_identity(&self, index: usize) -> ContentKey {
+        let step = &self.steps[index];
+        *step.identity.get_or_init(|| {
+            let mut builder = KeyBuilder::new("what");
+            builder
+                .text(&self.made_with)
+                .text(step.node_type.as_str())
+                .text(&step.settings);
+            for (port, ty) in &step.output_types {
+                builder.text(port.as_str()).text(&ty.to_string());
+            }
+            for body in &step.bodies {
+                builder.key(&body.plan.identity());
+            }
+            builder.finish()
+        })
+    }
+
+    /// What the graph computes: its steps and how they are connected. Names
+    /// and descriptions do not matter.
+    pub(crate) fn identity(&self) -> ContentKey {
+        *self.identity.get_or_init(|| {
+            let mut builder = KeyBuilder::new("graph");
+            for (index, step) in self.steps.iter().enumerate() {
+                builder
+                    .key(&self.step_identity(index))
+                    .text(step.node.as_str());
+                for input in &step.inputs {
+                    builder.text(input.port.as_str());
+                    describe_source(&mut builder, &input.source);
+                    builder.text(&format!("{:?}", input.conversion));
+                }
+                for dep in &step.deps {
+                    builder.number(*dep as u64);
+                }
+                builder.number(step.writes.map_or(u64::MAX, |w| w as u64));
+            }
+            let value = |builder: &mut KeyBuilder, value: &Option<Value>| match value {
+                Some(value) => describe_constant(builder, value),
+                None => {
+                    builder.text("none");
+                }
+            };
+            for input in &self.inputs {
+                builder.text(input.id.as_str()).text(&input.ty.to_string());
+                value(&mut builder, &input.default);
+            }
+            for variable in &self.variables {
+                builder
+                    .text(variable.id.as_str())
+                    .text(&variable.ty.to_string());
+                match &variable.kind {
+                    VariableKind::Constant => {
+                        builder.text("constant");
+                    }
+                    VariableKind::Configuration { default: initial }
+                    | VariableKind::State { initial } => value(&mut builder, initial),
+                    VariableKind::Computed { source, conversion } => {
+                        describe_source(&mut builder, source);
+                        builder.text(&format!("{conversion:?}"));
+                    }
+                }
+            }
+            for output in &self.outputs {
+                builder
+                    .text(output.id.as_str())
+                    .number(output.slot as u64)
+                    .text(&format!("{:?}", output.conversion));
+            }
+            builder.finish()
+        })
+    }
+}
+
+/// A constant that cannot be told by its content makes a graph that is never
+/// taken for another.
+fn describe_constant(builder: &mut KeyBuilder, value: &Value) {
+    static UNKNOWN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    match content_key(value) {
+        Some(key) => builder.key(&key),
+        None => builder
+            .text("unknown")
+            .number(UNKNOWN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)),
+    };
+}
+
+fn describe_source(builder: &mut KeyBuilder, source: &Source) {
+    match source {
+        Source::Const(value) => {
+            builder.text("constant");
+            describe_constant(builder, value);
+        }
+        Source::Slot(slot) => {
+            builder.text("slot").number(*slot as u64);
+        }
+        Source::WorkflowInput(index) => {
+            builder.text("input").number(*index as u64);
+        }
+        Source::Variable(index) => {
+            builder.text("variable").number(*index as u64);
+        }
+        Source::Expression(expression) => {
+            builder.text("expression").text(&expression.text);
+            for reference in expression.compiled.references() {
+                describe_source(builder, reference);
+            }
+        }
     }
 }
 
@@ -60,16 +294,32 @@ pub(crate) struct Step {
     pub outputs: Vec<StepOutput>,
     /// The resolved type of every output port, handed to the node.
     pub output_types: Vec<(PortId, Type)>,
-    /// Indices of the steps this step reads from.
+    /// Indices of the steps this step reads from or is ordered after: it runs
+    /// only when they succeeded.
     pub deps: Vec<usize>,
+    /// The steps that have to be done before this one starts: `deps`, and for
+    /// a step with effects the ones before it that have effects or look at
+    /// files, and the other way round, whether they succeeded or not.
+    pub waits: Vec<usize>,
+    /// The steps that wait for this one.
+    pub dependents: Vec<usize>,
     /// The state variable this step writes its first output to.
     pub writes: Option<usize>,
-    /// A structured operation: it runs subgraphs (the debugger keeps the
+    /// The subgraphs a structured operation runs (the debugger keeps the
     /// values of this graph for pauses inside them).
-    pub runs_bodies: bool,
-    /// The node declares side effects: only such a node reaches the
-    /// resources the host gave the run.
-    pub side_effects: bool,
+    pub bodies: Vec<StepBody>,
+    /// How often the bodies can run at most, for a loop or a `try`; else 0.
+    pub times: u64,
+    /// What is known of a loop beforehand.
+    pub loops: Option<LoopFacts>,
+    /// What the node declares, for an operation with everything inside it.
+    /// Only a node with side effects reaches the resources the host gave the
+    /// run.
+    pub capabilities: Capabilities,
+    /// What makes the node what it is beside its type: the settings of a
+    /// structured operation.
+    pub settings: String,
+    pub identity: OnceLock<ContentKey>,
     /// The highest diagnostic level among this node's diagnostic outputs
     /// that something reads (another node, an expression, a variable, a
     /// published output): the node runs at least at this level, whatever
@@ -78,10 +328,47 @@ pub(crate) struct Step {
     pub required_diagnostics: Option<ov_core::DiagnosticLevel>,
 }
 
+/// What is known of a loop before it runs.
+pub(crate) struct LoopFacts {
+    /// Its iterations cannot see each other.
+    pub apart: bool,
+    /// The steps of the body that give the same in every iteration.
+    pub once: Vec<bool>,
+}
+
+impl LoopFacts {
+    fn of(kind: &NodeKind, capabilities: Capabilities, body: Option<&Arc<Plan>>) -> Option<Self> {
+        let (item, index, carry, stop) = match kind {
+            NodeKind::ForEach(o) => (Some(&o.item), o.index.as_ref(), &o.carry, None),
+            NodeKind::Repeat(o) => (None, o.index.as_ref(), &o.carry, o.stop.as_ref()),
+            _ => return None,
+        };
+        let varying = (item.into_iter().chain(index).chain(carry))
+            .map(InterfaceId::as_str)
+            .collect();
+        Some(Self {
+            apart: carry.is_empty()
+                && stop.is_none()
+                && !capabilities.side_effects
+                && !capabilities.stateful,
+            once: body?.invariant(&varying),
+        })
+    }
+}
+
+/// A subgraph a step can run, and what it is to the step (`then`, `body`).
+pub(crate) struct StepBody {
+    pub role: String,
+    pub subgraph: SubgraphId,
+    pub plan: Arc<Plan>,
+}
+
 pub(crate) struct StepInput {
     pub port: PortId,
     pub source: Source,
     pub conversion: Option<Conversion>,
+    /// How a constant is recognised, once asked for.
+    pub constant: OnceLock<Option<ContentKey>>,
 }
 
 pub(crate) enum Source {
@@ -1047,6 +1334,10 @@ fn loop_ports(
         stop: shape.stop.cloned(),
         collected,
         max_iterations: shape.max_iterations,
+        apart: shape.carry.is_empty()
+            && shape.stop.is_none()
+            && !compiled.capabilities.side_effects
+            && !compiled.capabilities.stateful,
     })
 }
 
@@ -1055,6 +1346,11 @@ fn union(all: Capabilities, one: Capabilities) -> Capabilities {
         stateful: all.stateful || one.stateful,
         deterministic: all.deterministic && one.deterministic,
         side_effects: all.side_effects || one.side_effects,
+        // What is deterministic needs no files to be so; anything else has to
+        // say that files are all it depends on.
+        reads_files: (all.reads_files || one.reads_files)
+            && (all.deterministic || all.reads_files)
+            && (one.deterministic || one.reads_files),
     }
 }
 
@@ -1824,14 +2120,10 @@ fn compile_graph(
             ),
         }
     }
-    let capabilities = defs.values().map(|def| def.definition().capabilities).fold(
-        Capabilities::PURE,
-        |all, one| Capabilities {
-            stateful: all.stateful || one.stateful,
-            deterministic: all.deterministic && one.deterministic,
-            side_effects: all.side_effects || one.side_effects,
-        },
-    );
+    let capabilities = defs
+        .values()
+        .map(|def| def.definition().capabilities)
+        .fold(Capabilities::PURE, union);
 
     // Dependency edges and a deterministic topological order (Kahn's
     // algorithm, ties broken by id). A node that reads a variable depends
@@ -2104,6 +2396,7 @@ fn compile_graph(
                 port: input.port,
                 source,
                 conversion: input.conversion,
+                constant: OnceLock::new(),
             });
         }
         let this = steps.len();
@@ -2147,13 +2440,42 @@ fn compile_graph(
             inputs,
             outputs,
             output_types,
+            waits: step_deps.iter().copied().collect(),
+            dependents: Vec::new(),
             deps: step_deps.into_iter().collect(),
             writes,
-            runs_bodies: workflow
+            bodies: workflow
                 .nodes
                 .get(*id)
-                .is_some_and(|instance| !instance.kind.bodies().is_empty()),
-            side_effects: definition.capabilities.side_effects,
+                .into_iter()
+                .flat_map(|instance| instance.kind.bodies())
+                .filter_map(|(role, subgraph)| {
+                    Some(StepBody {
+                        role,
+                        subgraph: subgraph.clone(),
+                        plan: Arc::clone(subgraphs.get(subgraph)?.plan.as_ref()?),
+                    })
+                })
+                .collect(),
+            times: match workflow.nodes.get(*id).map(|instance| &instance.kind) {
+                Some(NodeKind::ForEach(operation)) => operation.max_iterations,
+                Some(NodeKind::Repeat(operation)) => operation.max_iterations,
+                Some(NodeKind::Try(operation)) => u64::from(operation.attempts),
+                _ => 0,
+            },
+            loops: workflow.nodes.get(*id).and_then(|instance| {
+                let (_, subgraph) = instance.kind.bodies().into_iter().next()?;
+                let body = subgraphs.get(subgraph)?.plan.as_ref();
+                LoopFacts::of(&instance.kind, definition.capabilities, body)
+            }),
+            capabilities: definition.capabilities,
+            settings: match workflow.nodes.get(*id) {
+                Some(instance) if !matches!(instance.kind, NodeKind::Node { .. }) => {
+                    ov_core::serde_json::to_string(instance).unwrap_or_default()
+                }
+                _ => String::new(),
+            },
+            identity: OnceLock::new(),
             required_diagnostics: None,
         });
     }
@@ -2218,6 +2540,7 @@ fn compile_graph(
     }
 
     require_consumed_diagnostics(&mut steps, &outputs, &plan_variables);
+    let branches = order_steps(&mut steps);
 
     diags.extend(state_problems);
     if diags.iter().any(Diagnostic::is_error) {
@@ -2234,6 +2557,16 @@ fn compile_graph(
             capabilities,
         };
     }
+    let costs = steps.iter().map(|_| Default::default()).collect();
+    let mut uses = vec![1usize; steps.len()];
+    for step in &steps {
+        for dep in &step.deps {
+            uses[*dep] += 1;
+        }
+    }
+    for output in &outputs {
+        uses[output.step] = usize::MAX;
+    }
     GraphResult {
         plan: (!incomplete).then_some(Plan {
             steps,
@@ -2244,6 +2577,12 @@ fn compile_graph(
             overlays: registry.overlay_resolver(),
             structures: registry.structure_defaults(),
             backends: registry.inference_backends(),
+            uses,
+            branches,
+            costs,
+            made_with: made_with(registry),
+            identity: OnceLock::new(),
+            most: OnceLock::new(),
         }),
         diagnostics: diags,
         analysis: GraphAnalysis {
@@ -2255,6 +2594,60 @@ fn compile_graph(
         },
         capabilities,
     }
+}
+
+/// The engine and every extension with its version, and the backends: what a
+/// result depends on beside the workflow and its inputs.
+fn made_with(registry: &Registry) -> Arc<str> {
+    let mut text = format!("engine {}", env!("CARGO_PKG_VERSION"));
+    for extension in registry.extensions() {
+        text.push_str(&format!("; {} {}", extension.id, extension.version));
+    }
+    for backend in registry.inference_backends().iter() {
+        let description = &backend.description;
+        text.push_str(&format!("; {} {}", description.id, description.version));
+    }
+    text.into()
+}
+
+/// Completes [`Step::waits`] by the order effects need, and fills
+/// [`Step::dependents`]. Returns whether steps can be ready at the same time.
+///
+/// A node with effects may change what a node that depends on the world
+/// outside sees, though nothing in the workflow says so. Such steps keep the
+/// order of the plan among each other; steps that only look do not wait for
+/// each other.
+fn order_steps(steps: &mut [Step]) -> bool {
+    let mut last_effect: Option<usize> = None;
+    let mut looked_since: Vec<usize> = Vec::new();
+    for (index, step) in steps.iter_mut().enumerate() {
+        let capabilities = step.capabilities;
+        let looks = !capabilities.deterministic;
+        let mut more: Vec<usize> = Vec::new();
+        if capabilities.side_effects || looks {
+            more.extend(last_effect);
+        }
+        if capabilities.side_effects {
+            more.append(&mut looked_since);
+            last_effect = Some(index);
+        } else if looks {
+            looked_since.push(index);
+        }
+        let waits = &mut step.waits;
+        waits.extend(more);
+        waits.sort_unstable();
+        waits.dedup();
+    }
+    let mut depth = vec![0usize; steps.len()];
+    let mut width: BTreeMap<usize, usize> = BTreeMap::new();
+    for index in 0..steps.len() {
+        for earlier in steps[index].waits.clone() {
+            depth[index] = depth[index].max(depth[earlier] + 1);
+            steps[earlier].dependents.push(index);
+        }
+        *width.entry(depth[index]).or_default() += 1;
+    }
+    width.values().any(|steps| *steps > 1)
 }
 
 /// Raises each step's [`Step::required_diagnostics`] to the level of the

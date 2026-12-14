@@ -474,6 +474,65 @@ mod tests {
     }
 
     #[test]
+    fn a_packed_list_is_checked_item_by_item_and_only_once() {
+        use crate::value::{PackedField, PackedStructs};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static CHECKS: AtomicUsize = AtomicUsize::new(0);
+        struct Counting;
+        impl Extension for Counting {
+            fn manifest(&self) -> ExtensionManifest {
+                Limits.manifest()
+            }
+            fn register(&self, registrar: &mut Registrar) -> Result<(), RegistryError> {
+                registrar.register_type(limit());
+                registrar.register_invariant(LIMIT, "Not 7.", |value| {
+                    CHECKS.fetch_add(1, Ordering::Relaxed);
+                    let nominal = value.as_struct().and_then(|s| s.field("nominal"));
+                    match nominal {
+                        Some(Value::Float(7.0)) => Err("it is 7".into()),
+                        Some(Value::Float(_)) => Ok(()),
+                        _ => Err("it has no number".into()),
+                    }
+                });
+                Ok(())
+            }
+        }
+        let list = |nominal: &[f64]| {
+            let field = |id| PackedField::Number(FieldId::from_static(id));
+            let numbers = nominal.iter().flat_map(|n| [*n, 1.0]).collect();
+            let note = PackedField::Constant(
+                FieldId::from_static("note"),
+                Value::none(core_types::STRING.into()),
+            );
+            let layout = vec![field("nominal"), field("tolerance"), note];
+            Value::packed_list(PackedStructs::new(LIMIT, layout, numbers).unwrap())
+        };
+        let load = || {
+            let mut registry = Registry::with_core().unwrap();
+            registry.load(&Counting).unwrap();
+            registry
+        };
+        let registry = load();
+        let ty = Type::list(LIMIT.into());
+        let check = registry.value_check(&ty);
+        let problem = check.check(&list(&[1.0, 2.0, 7.0, 3.0]), &ty).unwrap_err();
+        assert!(
+            problem.starts_with("element 2: ") && problem.contains("it is 7"),
+            "{problem}"
+        );
+        let good = list(&[1.0, 2.0, 3.0]);
+        CHECKS.store(0, Ordering::Relaxed);
+        for _ in 0..3 {
+            check.check(&good.clone(), &ty).unwrap();
+        }
+        assert_eq!(CHECKS.load(Ordering::Relaxed), 3);
+        // What one registry found says nothing about the rules of another.
+        load().value_check(&ty).check(&good, &ty).unwrap();
+        assert_eq!(CHECKS.load(Ordering::Relaxed), 6);
+        assert_eq!(good.as_list().unwrap().items().len(), 3);
+    }
+
+    #[test]
     fn a_panicking_invariant_is_a_violation_not_a_crash() {
         let registry = checked(true);
         let error = try_run(&registry, "test.limit.make", &limit_inputs(0.5)).unwrap_err();

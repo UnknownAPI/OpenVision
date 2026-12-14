@@ -1,0 +1,430 @@
+{
+ "schema": "openvision.performance.memory",
+ "schema_version": 1,
+ "taken": "2026-12-14T02:52:21.599Z",
+ "processor": "Intel(R) Core(TM) Ultra 7 356H",
+ "method": {
+  "runs": "as many as take the faster build some seconds, at least 40",
+  "rounds": 3
+ },
+ "workloads": [
+  {
+   "name": "industrial inspection 640x480",
+   "highest_working_set_mb": {
+    "before": 26.116,
+    "after": 26.587
+   },
+   "raw": {
+    "before": [
+     26.116,
+     25.862,
+     26.19
+    ],
+    "after": [
+     26.587,
+     26.882,
+     25.715
+    ]
+   }
+  },
+  {
+   "name": "multiple components 640x480",
+   "highest_working_set_mb": {
+    "before": 24.732,
+    "after": 30.171
+   },
+   "raw": {
+    "before": [
+     24.867,
+     24.695,
+     24.732
+    ],
+    "after": [
+     30.171,
+     29.884,
+     30.413
+    ]
+   }
+  },
+  {
+   "name": "industrial inspection 1920x1200",
+   "highest_working_set_mb": {
+    "before": 32.842,
+    "after": 31.027
+   },
+   "raw": {
+    "before": [
+     32.854,
+     32.842,
+     32.518
+    ],
+    "after": [
+     31.138,
+     29.966,
+     31.027
+    ]
+   }
+  },
+  {
+   "name": "multiple components 1920x1200",
+   "highest_working_set_mb": {
+    "before": 46.318,
+    "after": 49.832
+   },
+   "raw": {
+    "before": [
+     46.428,
+     46.318,
+     46.121
+    ],
+    "after": [
+     49.791,
+     49.91,
+     49.832
+    ]
+   }
+  },
+  {
+   "name": "industrial inspection 4096x3000",
+   "highest_working_set_mb": {
+    "before": 60.92,
+    "after": 53.412
+   },
+   "raw": {
+    "before": [
+     60.92,
+     61.121,
+     60.776
+    ],
+    "after": [
+     53.412,
+     53.125,
+     53.678
+    ]
+   }
+  },
+  {
+   "name": "multiple components 4096x3000",
+   "highest_working_set_mb": {
+    "before": 143.02,
+    "after": 137.76
+   },
+   "raw": {
+    "before": [
+     143.07,
+     142.82,
+     143.02
+    ],
+    "after": [
+     137.56,
+     137.76,
+     137.89
+    ]
+   }
+  },
+  {
+   "name": "1000 components 4096x3000",
+   "highest_working_set_mb": {
+    "before": 192.17,
+    "after": 154.78
+   },
+   "raw": {
+    "before": [
+     193.93,
+     189.85,
+     192.17
+    ],
+    "after": [
+     155.46,
+     154.15,
+     154.78
+    ]
+   }
+  },
+  {
+   "name": "precision measurement",
+   "highest_working_set_mb": {
+    "before": 20.922,
+    "after": 22.79
+   },
+   "raw": {
+    "before": [
+     20.816,
+     21.127,
+     20.922
+    ],
+    "after": [
+     21.418,
+     22.79,
+     23.032
+    ]
+   }
+  },
+  {
+   "name": "edge localization",
+   "highest_working_set_mb": {
+    "before": 20.795,
+    "after": 23.4
+   },
+   "raw": {
+    "before": [
+     20.754,
+     20.795,
+     20.873
+    ],
+    "after": [
+     23.4,
+     23.601,
+     23.101
+    ]
+   }
+  },
+  {
+   "name": "calibrated measurement",
+   "highest_working_set_mb": {
+    "before": 25.928,
+    "after": 27.464
+   },
+   "raw": {
+    "before": [
+     25.866,
+     25.928,
+     26.014
+    ],
+    "after": [
+     27.464,
+     27.128,
+     27.476
+    ]
+   }
+  },
+  {
+   "name": "raster overlays",
+   "highest_working_set_mb": {
+    "before": 26.579,
+    "after": 27.546
+   },
+   "raw": {
+    "before": [
+     27.14,
+     26.419,
+     26.579
+    ],
+    "after": [
+     27.386,
+     27.546,
+     27.677
+    ]
+   }
+  },
+  {
+   "name": "nested functions",
+   "highest_working_set_mb": {
+    "before": 37.016,
+    "after": 38.908
+   },
+   "raw": {
+    "before": [
+     37.016,
+     37.04,
+     35.844
+    ],
+    "after": [
+     39.047,
+     38.908,
+     37.02
+    ]
+   }
+  },
+  {
+   "name": "PCB, classical",
+   "highest_working_set_mb": {
+    "before": 57.52,
+    "after": 63.984
+   },
+   "raw": {
+    "before": [
+     57.405,
+     58.155,
+     57.52
+    ],
+    "after": [
+     63.672,
+     64.012,
+     63.984
+    ]
+   }
+  },
+  {
+   "name": "PCB, fixed statistics",
+   "highest_working_set_mb": {
+    "before": 185.09,
+    "after": 143.68
+   },
+   "raw": {
+    "before": [
+     185.09,
+     184.86,
+     187.93
+    ],
+    "after": [
+     143.68,
+     143.49,
+     143.77
+    ]
+   }
+  },
+  {
+   "name": "PCB, hybrid with fixed statistics",
+   "highest_working_set_mb": {
+    "before": 197.73,
+    "after": 156.72
+   },
+   "raw": {
+    "before": [
+     198.1,
+     197.73,
+     195.8
+    ],
+    "after": [
+     156.72,
+     158.86,
+     156.21
+    ]
+   }
+  },
+  {
+   "name": "PCB, trained hybrid",
+   "highest_working_set_mb": {
+    "before": 782.89,
+    "after": 785.82
+   },
+   "raw": {
+    "before": [
+     782.89,
+     782.95,
+     782.88
+    ],
+    "after": [
+     785.82,
+     786.04,
+     785.73
+    ]
+   }
+  },
+  {
+   "name": "candle, trained anomaly model",
+   "highest_working_set_mb": {
+    "before": 178.22,
+    "after": 176.68
+   },
+   "raw": {
+    "before": [
+     178.22,
+     180.4,
+     178.11
+    ],
+    "after": [
+     176.75,
+     176.68,
+     176.32
+    ]
+   }
+  },
+  {
+   "name": "capsules",
+   "highest_working_set_mb": {
+    "before": 58.54,
+    "after": 68.682
+   },
+   "raw": {
+    "before": [
+     58.761,
+     58.54,
+     58.249
+    ],
+    "after": [
+     68.682,
+     68.977,
+     66.687
+    ]
+   }
+  },
+  {
+   "name": "surface of macaroni",
+   "highest_working_set_mb": {
+    "before": 35.381,
+    "after": 34.677
+   },
+   "raw": {
+    "before": [
+     34.619,
+     35.381,
+     35.43
+    ],
+    "after": [
+     34.636,
+     35.23,
+     34.677
+    ]
+   }
+  },
+  {
+   "name": "marking of a board",
+   "highest_working_set_mb": {
+    "before": 94.548,
+    "after": 99.914
+   },
+   "raw": {
+    "before": [
+     94.548,
+     94.22,
+     94.843
+    ],
+    "after": [
+     100.42,
+     99.914,
+     99.549
+    ]
+   }
+  },
+  {
+   "name": "1000 additions in 10 chains",
+   "highest_working_set_mb": {
+    "before": 245.31,
+    "after": 246.05
+   },
+   "raw": {
+    "before": [
+     244.15,
+     245.31,
+     245.43
+    ],
+    "after": [
+     245.65,
+     246.05,
+     246.52
+    ]
+   }
+  },
+  {
+   "name": "8 independent branches 4096x3000",
+   "highest_working_set_mb": {
+    "before": 42.078,
+    "after": 43.381
+   },
+   "raw": {
+    "before": [
+     42.127,
+     42.078,
+     42.05
+    ],
+    "after": [
+     43.34,
+     43.381,
+     43.409
+    ]
+   }
+  }
+ ]
+}

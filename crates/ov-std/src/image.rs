@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use image::DynamicImage;
 use ov_core::{
-    Affine2, Capabilities, DEFAULT_IMAGE_FRAME, EnumVariant, ExecContext, Image, InputDefinition,
-    Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId,
-    Registrar, TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
+    Capabilities, DEFAULT_IMAGE_FRAME, EnumVariant, ExecContext, Image, InputDefinition, Literal,
+    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar,
+    TypeDefinition, TypeId, Value, VariantId, core_types, stateless,
 };
 
 use crate::geometry::{P, POINT, RECTANGLE, as_p, check_frame_name, frame_of, number, part, point};
@@ -176,16 +176,11 @@ fn crop(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         ))
         .with_code("roi-outside-image"));
     }
-    let bpp = input.format().bytes_per_pixel();
-    let (x0b, x1b) = (x0 as usize * bpp, x1 as usize * bpp);
-    let mut data = Vec::with_capacity((x1b - x0b) * (y1 - y0) as usize);
-    for row in input.rows().skip(y0 as usize).take((y1 - y0) as usize) {
-        data.extend_from_slice(&row[x0b..x1b]);
-    }
-    let cropped = Image::from_vec(x1 - x0, y1 - y0, input.format(), data)
-        .map_err(image_error)?
-        .derived_from(&input)
-        .with_spatial(spatial.resampled(&Affine2::translation(f64::from(x0), f64::from(y0))));
+    // The pixels of the part, not a copy of them, unless it is so small that it
+    // would keep a large image in memory.
+    let cropped = input
+        .part(x0, y0, x1 - x0, y1 - y0)
+        .ok_or_else(|| NodeError::internal("the part is inside the image"))?;
     ctx.set_output("image", cropped)
 }
 
@@ -225,21 +220,25 @@ fn threshold(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let level = u8::try_from(level).map_err(|_| {
         NodeError::invalid_input(format!("threshold must be within 0..=255 but is {level}"))
     })?;
-    let map: fn(u8, u8) -> u8 = match ctx.input_variant("mode")? {
-        "binary" => |p, level| if p > level { 255 } else { 0 },
-        "binary_inverse" => |p, level| if p > level { 0 } else { 255 },
-        "truncate" => |p, level| p.min(level),
-        "to_zero" => |p, level| if p > level { p } else { 0 },
+    // One loop per mode, so that each can work on many pixels at once.
+    fn mapped(input: &Image, map: impl Fn(u8) -> u8) -> Vec<u8> {
+        let mut data = Vec::with_capacity(input.pixel_count());
+        for row in input.rows() {
+            data.extend(row.iter().map(|&p| map(p)));
+        }
+        data
+    }
+    let data = match ctx.input_variant("mode")? {
+        "binary" => mapped(&input, |p| if p > level { 255 } else { 0 }),
+        "binary_inverse" => mapped(&input, |p| if p > level { 0 } else { 255 }),
+        "truncate" => mapped(&input, |p| p.min(level)),
+        "to_zero" => mapped(&input, |p| if p > level { p } else { 0 }),
         other => {
             return Err(NodeError::internal(format!(
                 "unknown threshold mode `{other}`"
             )));
         }
     };
-    let mut data = Vec::with_capacity(input.pixel_count());
-    for row in input.rows() {
-        data.extend(row.iter().map(|&p| map(p, level)));
-    }
     let output = Image::from_vec(input.width(), input.height(), PixelFormat::Gray8, data)
         .map_err(image_error)?
         .derived_from(&input);
@@ -419,12 +418,8 @@ pub fn register(registrar: &mut Registrar) {
                 ),
             )
             .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE))
-            // Reads the file system: results depend on external state.
-            .with_capabilities(Capabilities {
-                stateful: false,
-                deterministic: false,
-                side_effects: false,
-            }),
+            // Reads the file system: results depend on the file.
+            .with_capabilities(Capabilities::READS_FILES),
         stateless(load),
     );
     registrar.register_node(
@@ -441,6 +436,13 @@ pub fn register(registrar: &mut Registrar) {
         .with_output(OutputDefinition::new(IMAGE, "Image", core_types::IMAGE)),
         stateless(to_grayscale),
     );
+    // What they do to a pixel needs no other: a smaller picture shows it.
+    for node in ["std.image.to_grayscale", "std.image.threshold"] {
+        registrar.register_reduced_preview(
+            NodeTypeId::from_static(node),
+            std::sync::Arc::new(ov_core::preview::ScaledInputs::default()),
+        );
+    }
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.threshold"), "Threshold")
             .with_description(
@@ -677,6 +679,40 @@ mod tests {
         )
         .unwrap();
         assert!(as_image(output(&outputs, "image")).shares_buffer_with(&source));
+    }
+
+    #[test]
+    fn a_crop_shares_the_pixels_of_a_part_worth_it() {
+        let source = Image::from_vec(
+            40,
+            40,
+            PixelFormat::Gray8,
+            (0..1600).map(|i| i as u8).collect(),
+        )
+        .unwrap();
+        let crop = |size: f64| {
+            let center = point(P { x: 20.0, y: 20.0 }, source.frame()).unwrap();
+            let rectangle = Value::structure(
+                crate::geometry::RECTANGLE,
+                vec![
+                    (ov_core::FieldId::from_static("center"), center),
+                    (ov_core::FieldId::from_static("width"), Value::Float(size)),
+                    (ov_core::FieldId::from_static("height"), Value::Float(size)),
+                ],
+            );
+            let inputs = [("image", source.clone().into()), ("rectangle", rectangle)];
+            as_image(output(
+                &run_node("std.image.crop", &inputs).unwrap(),
+                "image",
+            ))
+        };
+        let large = crop(20.0);
+        assert!(large.shares_buffer_with(&source));
+        assert!(!large.is_contiguous());
+        assert_eq!((large.width(), large.row(0)[0]), (20, source.row(10)[10]));
+        assert_eq!(large.contiguous().data().len(), 400);
+        // Two bytes must not keep 1600.
+        assert!(!crop(2.0).shares_buffer_with(&source));
     }
 
     #[test]

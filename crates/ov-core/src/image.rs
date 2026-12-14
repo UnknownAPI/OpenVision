@@ -110,9 +110,39 @@ struct Buffer {
     height: u32,
     format: PixelFormat,
     stride: usize,
-    data: Vec<u8>,
+    /// Where pixel (0, 0) starts in `data`: not zero for a view of a part.
+    offset: usize,
+    /// Shared with the images this one is a part of.
+    data: Arc<Vec<u8>>,
     /// Hash of the pixels, computed on first use.
     content: OnceLock<u64>,
+    /// The same pixels with packed rows, made when first asked for
+    /// ([`Image::contiguous`]).
+    packed: OnceLock<Arc<Buffer>>,
+}
+
+impl Buffer {
+    fn row_bytes(&self) -> usize {
+        self.width as usize * self.format.bytes_per_pixel()
+    }
+
+    /// The bytes from the first pixel to the last, with what is between rows.
+    fn bytes(&self) -> &[u8] {
+        // A buffer of its own keeps the padding of its last row.
+        let length = if self.offset == 0 && self.data.len() == self.stride * self.height as usize {
+            self.data.len()
+        } else {
+            self.stride * (self.height as usize - 1) + self.row_bytes()
+        };
+        &self.data[self.offset..self.offset + length]
+    }
+
+    fn rows(&self) -> impl Iterator<Item = &[u8]> {
+        let row_bytes = self.row_bytes();
+        self.bytes()
+            .chunks(self.stride)
+            .map(move |row| &row[..row_bytes])
+    }
 }
 
 /// The frame of an image that was given none: the pixel frame of the
@@ -293,7 +323,7 @@ impl Default for Affine2 {
 /// to show lengths and areas in physical units. Isotropic and without lens
 /// distortion; formal calibration with uncertainty is Milestone 7.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
 pub struct ImageCalibration {
     /// Identifies the calibration (a name, a serial, a file). Not empty.
     pub id: String,
@@ -408,9 +438,7 @@ fn content_hash(buffer: &Buffer) -> u64 {
         mix(0x517C_C1B7_2722_0A95, u64::from(buffer.width)),
         (u64::from(buffer.height) << 8) | buffer.format.bytes_per_pixel() as u64,
     );
-    let row_bytes = buffer.width as usize * buffer.format.bytes_per_pixel();
-    for row in buffer.data.chunks_exact(buffer.stride) {
-        let row = &row[..row_bytes];
+    for row in buffer.rows() {
         let mut chunks = row.chunks_exact(8);
         for chunk in &mut chunks {
             let mut word = [0u8; 8];
@@ -475,11 +503,94 @@ impl Image {
                 height,
                 format,
                 stride,
-                data,
+                offset: 0,
+                data: Arc::new(data),
                 content: OnceLock::new(),
+                packed: OnceLock::new(),
             }),
             Arc::new(Meta::default()),
         ))
+    }
+
+    /// The part of `width` × `height` pixels whose top-left pixel is `(x, y)`,
+    /// as an image of its own that shares this one's buffer: no pixel is
+    /// copied. It keeps the frame, so its pixels are where they were, and the
+    /// source. `None` when the part is empty or not inside the image.
+    ///
+    /// The whole buffer stays in memory as long as the part does; for a small
+    /// part of a large picture that outlives it use [`Image::part`].
+    pub fn view(&self, x: u32, y: u32, width: u32, height: u32) -> Option<Image> {
+        let inside = |start: u32, size: u32, of: u32| {
+            size > 0 && start.checked_add(size).is_some_and(|end| end <= of)
+        };
+        if !inside(x, width, self.width()) || !inside(y, height, self.height()) {
+            return None;
+        }
+        let spatial = self
+            .spatial()
+            .resampled(&Affine2::translation(f64::from(x), f64::from(y)));
+        let pixel = self.0.format.bytes_per_pixel();
+        let buffer = Buffer {
+            width,
+            height,
+            format: self.0.format,
+            stride: self.0.stride,
+            offset: self.0.offset + y as usize * self.0.stride + x as usize * pixel,
+            data: Arc::clone(&self.0.data),
+            content: OnceLock::new(),
+            packed: OnceLock::new(),
+        };
+        let source = Some(self.source());
+        Some(Image(Arc::new(buffer), Arc::new(Meta { spatial, source })))
+    }
+
+    /// Like [`Image::view`], but a part smaller than an eighth of the buffer
+    /// is copied, so that it does not keep the buffer alive.
+    pub fn part(&self, x: u32, y: u32, width: u32, height: u32) -> Option<Image> {
+        let view = self.view(x, y, width, height)?;
+        let bytes = view.row_bytes() * height as usize;
+        Some(if bytes < self.0.data.len() / 8 {
+            view.contiguous()
+        } else {
+            view
+        })
+    }
+
+    /// The same pixels with nothing between the rows: this image when it is
+    /// so already, else a copy, made once however often it is asked for.
+    pub fn contiguous(&self) -> Image {
+        if self.is_contiguous() {
+            return self.clone();
+        }
+        let packed = self.0.packed.get_or_init(|| {
+            let mut data = Vec::with_capacity(self.row_bytes() * self.height() as usize);
+            for row in self.rows() {
+                data.extend_from_slice(row);
+            }
+            crate::memory::copied(crate::memory::CopyKind::Materialized, data.len());
+            Arc::new(Buffer {
+                width: self.0.width,
+                height: self.0.height,
+                format: self.0.format,
+                stride: self.row_bytes(),
+                offset: 0,
+                data: Arc::new(data),
+                content: self.0.content.clone(),
+                packed: OnceLock::new(),
+            })
+        });
+        Image(Arc::clone(packed), Arc::clone(&self.1))
+    }
+
+    /// Whether the rows follow each other without anything between them.
+    pub fn is_contiguous(&self) -> bool {
+        self.0.stride == self.row_bytes()
+    }
+
+    /// An address that identifies the buffer, and how many bytes it has:
+    /// equal for images that share it ([`crate::memory::MemoryReport`]).
+    pub fn backing(&self) -> (usize, u64) {
+        (Arc::as_ptr(&self.0.data) as usize, self.0.data.len() as u64)
     }
 
     pub fn width(&self) -> u32 {
@@ -505,18 +616,22 @@ impl Image {
 
     /// Number of bytes of pixel data in one row (excluding padding).
     pub fn row_bytes(&self) -> usize {
-        self.0.width as usize * self.0.format.bytes_per_pixel()
+        self.0.row_bytes()
     }
 
-    /// The raw buffer including any row padding.
+    /// The bytes from the first pixel to the last, including what lies
+    /// between rows: padding, or for a view the neighbours' pixels. Exactly
+    /// the pixels only when [`Image::is_contiguous`]; use [`Image::rows`]
+    /// otherwise.
     pub fn data(&self) -> &[u8] {
-        &self.0.data
+        self.0.bytes()
     }
 
     /// Iterates over rows, each exactly [`Image::row_bytes`] long (padding removed).
     /// The bytes of row `y` (without padding). Panics if `y` is not a row.
     pub fn row(&self, y: usize) -> &[u8] {
-        let start = y * self.0.stride;
+        assert!(y < self.0.height as usize, "row {y} is outside the image");
+        let start = self.0.offset + y * self.0.stride;
         &self.0.data[start..start + self.row_bytes()]
     }
 
@@ -572,16 +687,13 @@ impl Image {
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &[u8]> {
-        let row_bytes = self.row_bytes();
-        self.0
-            .data
-            .chunks_exact(self.0.stride)
-            .map(move |row| &row[..row_bytes])
+        self.0.rows()
     }
 
-    /// True if both images refer to the same underlying buffer.
+    /// True if both images refer to the same underlying buffer, also when
+    /// one shows only a part of it.
     pub fn shares_buffer_with(&self, other: &Image) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.0.data, &other.0.data)
     }
 
     /// Where the pixels are in space.
@@ -816,6 +928,52 @@ mod tests {
         // One that is not derived is its own source.
         let fresh = Image::from_vec(3, 2, PixelFormat::Gray8, vec![0; 6]).unwrap();
         assert_ne!(fresh.source(), a.source());
+    }
+
+    #[test]
+    fn a_view_shows_a_part_without_copying_it() {
+        let data: Vec<u8> = (0..60).collect();
+        let whole = Image::from_vec_with_stride(9, 6, PixelFormat::Gray8, 10, data)
+            .unwrap()
+            .with_spatial(ImageSpatial::at("camera", 100.0, 200.0));
+        let view = whole.view(2, 1, 3, 4).unwrap();
+        assert!(view.shares_buffer_with(&whole));
+        assert_eq!((view.width(), view.height(), view.stride()), (3, 4, 10));
+        let rows: Vec<&[u8]> = view.rows().collect();
+        assert_eq!(rows[0], &[12, 13, 14]);
+        assert_eq!(rows[3], &[42, 43, 44]);
+        assert_eq!(view.row(3), rows[3]);
+        assert_eq!(view.scalar_at(1, 2), Some(33.0));
+        assert_eq!(view.data().len(), 33);
+        assert_eq!(view.spatial().origin(), (102.0, 201.0));
+        assert_eq!(view.source(), whole.source());
+        // A view of a view is a view of the same buffer, to its last pixel.
+        let inner = view.view(1, 3, 2, 1).unwrap();
+        assert_eq!(inner.rows().collect::<Vec<_>>(), vec![&[43u8, 44][..]]);
+        assert!(inner.shares_buffer_with(&whole));
+        // Nothing outside the image, nothing empty.
+        for (x, y, w, h) in [
+            (7, 0, 3, 1),
+            (0, 5, 1, 2),
+            (0, 0, 0, 1),
+            (u32::MAX, 0, 2, 1),
+        ] {
+            assert!(whole.view(x, y, w, h).is_none());
+        }
+        // Packed once, with the same pixels, place and content.
+        let before = crate::memory::copies_of_thread();
+        let packed = view.contiguous();
+        assert!(packed.is_contiguous() && !packed.shares_buffer_with(&whole));
+        assert!(packed.rows().eq(view.rows()));
+        assert_eq!(packed.spatial(), view.spatial());
+        assert!(packed.shares_buffer_with(&view.contiguous()));
+        assert_eq!(crate::memory::copies_of_thread().since(&before).total(), 12);
+        assert!(packed.contiguous().shares_buffer_with(&packed));
+        let key = |i: &Image| crate::identity::content_key(&crate::Value::Image(i.clone()));
+        assert_eq!(key(&packed), key(&view));
+        // A small part does not keep a large buffer alive, a large one does.
+        assert!(!whole.part(0, 0, 2, 2).unwrap().shares_buffer_with(&whole));
+        assert!(whole.part(0, 0, 8, 2).unwrap().shares_buffer_with(&whole));
     }
 
     #[test]

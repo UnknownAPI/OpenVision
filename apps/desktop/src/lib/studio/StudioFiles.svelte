@@ -39,7 +39,10 @@
         </div>
       {/if}
       <div class="flex flex-wrap gap-1 pt-1">
-        <Button variant="ghost" size="xs" disabled={!f.info} onclick={() => (open = open === f.path ? null : f.path)} data-testid="studio-file-{name}-details">Details</Button>
+        <Button variant="ghost" size="xs" disabled={!f.info} onclick={() => {
+            open = open === f.path ? null : f.path;
+            note = '';
+          }} data-testid="studio-file-{name}-details">Details</Button>
         <Button variant="ghost" size="xs" disabled={!f.info} onclick={() => studio.useInWorkflow(f.path)} data-testid="studio-file-{name}-use">Use in the workflow</Button>
         <Button variant="ghost" size="xs" disabled={!f.info} onclick={() => studio.checkImage(f.path)} data-testid="studio-file-{name}-check-image">Check a picture…</Button>
         <Button variant="ghost" size="xs" onclick={() => studio.forget(f.path)}>Close</Button>

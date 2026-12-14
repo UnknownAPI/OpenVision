@@ -193,6 +193,22 @@ instance or class predictions a gray32s label image or gray8 class image,
 and its regions `std.blob` values (`std.blob.make`) or contours. Nothing
 here depends on how a mask or label image was produced.
 
+## Growing regions, colours and thin edges
+
+In every build, plain Rust (`crates/ov-std/src/grow.rs`):
+
+| Node | What it does |
+|---|---|
+| `std.segment.grow` | Grows one region per seed point over touching pixels that are within a tolerance of the seed, of the mean of the region so far, or of the pixel beside them. Label images number regions by seed. A mask and a largest area can hold a region back. A seed that finds nothing has area 0. |
+| `std.segment.colours` | Gives every pixel the number of the nearest of several reference colours (`std.segment.colour_class`: a colour and a tolerance), 0 where none is near enough. Distances are CIE 1976 differences in L\*a\*b\* (D65). |
+| `std.segment.thin_edges` | Non-maximum suppression: keeps a gradient's magnitude where it is largest across the edge, so that the edge is one pixel wide. Takes the two signed derivatives (Sobel, Scharr), so nobody has to agree on an angle. |
+
+Growing with the mean depends on the order pixels join in; it is breadth
+first with a fixed order of neighbours, so a run repeats exactly. Lightness
+is part of the colour difference: uneven light moves a surface out of its
+class, and the remedy is even light or a wider tolerance, at the price of
+telling less apart.
+
 ## Performance
 
 `crates/ov-opencv/examples/segmentation_bench.rs` (release build, OpenCV

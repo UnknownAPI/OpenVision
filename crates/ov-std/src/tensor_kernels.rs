@@ -8,6 +8,7 @@
 use ov_core::tensor::{
     Element, ElementType, HostData, Tensor, TensorError, bf16_to_f32, broadcast_shapes,
     contiguous_strides, f16_to_f32, f32_to_bf16, f32_to_f16, resolve_axis, strided_indices,
+    strided_lines,
 };
 use ov_core::{CancellationToken, NodeError};
 
@@ -48,6 +49,16 @@ impl Ticker<'_> {
     fn tick(&mut self) -> Result<(), NodeError> {
         self.n += 1;
         if self.n & 0xffff == 0 && self.cancel.is_cancelled() {
+            return Err(NodeError::cancelled());
+        }
+        Ok(())
+    }
+
+    /// Before `n` elements worked on in one go.
+    fn skip(&mut self, n: usize) -> Result<(), NodeError> {
+        let before = self.n >> 16;
+        self.n += n;
+        if self.n >> 16 != before && self.cancel.is_cancelled() {
             return Err(NodeError::cancelled());
         }
         Ok(())
@@ -187,25 +198,29 @@ fn zip_map<T: Num, U>(
     if a.is_contiguous() && b.is_contiguous() && a.shape() == b.shape() {
         let xs = &x[a.offset()..a.offset() + a.len()];
         let ys = &y[b.offset()..b.offset() + b.len()];
-        for (&p, &q) in xs.iter().zip(ys) {
-            ticker.tick()?;
-            out.push(f(p, q)?);
+        for (xs, ys) in xs.chunks(1 << 16).zip(ys.chunks(1 << 16)) {
+            ticker.skip(xs.len())?;
+            for (&p, &q) in xs.iter().zip(ys) {
+                out.push(f(p, q)?);
+            }
         }
         return Ok(out);
     }
-    // A contiguous left operand with a broadcast right one (a tensor
-    // minus a per-channel mean): read the left side as a slice.
-    if a.is_contiguous() {
-        let xs = &x[a.offset()..a.offset() + a.len()];
-        for (&p, j) in xs.iter().zip(b.buffer_indices()) {
-            ticker.tick()?;
-            out.push(f(p, y[j])?);
+    let left = strided_lines(a.shape(), a.strides(), a.offset());
+    let right = strided_lines(b.shape(), b.strides(), b.offset());
+    for (i, j) in left.starts.zip(right.starts) {
+        ticker.skip(left.length)?;
+        if left.stride == 1 && right.stride == 0 && left.length > 0 {
+            // A line of one side against one number of the other.
+            let q = y[j];
+            for &p in &x[i..i + left.length] {
+                out.push(f(p, q)?);
+            }
+        } else {
+            for k in 0..left.length {
+                out.push(f(x[i + k * left.stride], y[j + k * right.stride])?);
+            }
         }
-        return Ok(out);
-    }
-    for (i, j) in a.buffer_indices().zip(b.buffer_indices()) {
-        ticker.tick()?;
-        out.push(f(x[i], y[j])?);
     }
     Ok(out)
 }
@@ -724,12 +739,18 @@ fn for_each_float(
         .zip(reduce)
         .map(|(&s, &r)| if r { 0 } else { s })
         .collect();
-    let outs = strided_indices(t.shape(), &out_strides, 0);
+    let from = strided_lines(t.shape(), t.strides(), t.offset());
+    let to = strided_lines(t.shape(), &out_strides, 0);
     macro_rules! run {
         ($v:expr) => {
-            for (i, o) in t.buffer_indices().zip(outs) {
-                ticker.tick()?;
-                f($v[i] as f64, o);
+            run!($v, |x| x as f64)
+        };
+        ($v:expr, $read:expr) => {
+            for (i, o) in from.starts.zip(to.starts) {
+                ticker.skip(from.length)?;
+                for k in 0..from.length {
+                    f($read($v[i + k * from.stride]), o + k * to.stride);
+                }
             }
         };
     }
@@ -744,18 +765,8 @@ fn for_each_float(
         HostData::I32(v) => run!(v),
         HostData::U64(v) => run!(v),
         HostData::I64(v) => run!(v),
-        HostData::F16(v) => {
-            for (i, o) in t.buffer_indices().zip(outs) {
-                ticker.tick()?;
-                f(f64::from(f16_to_f32(v[i])), o);
-            }
-        }
-        HostData::Bf16(v) => {
-            for (i, o) in t.buffer_indices().zip(outs) {
-                ticker.tick()?;
-                f(f64::from(bf16_to_f32(v[i])), o);
-            }
-        }
+        HostData::F16(v) => run!(v, |x| f64::from(f16_to_f32(x))),
+        HostData::Bf16(v) => run!(v, |x| f64::from(bf16_to_f32(x))),
         HostData::Bool(_) => return Err(unsupported("reduce", ElementType::Bool)),
     }
     Ok(())
@@ -775,12 +786,15 @@ fn for_each_int(
         .zip(reduce)
         .map(|(&s, &r)| if r { 0 } else { s })
         .collect();
-    let outs = strided_indices(t.shape(), &out_strides, 0);
+    let from = strided_lines(t.shape(), t.strides(), t.offset());
+    let to = strided_lines(t.shape(), &out_strides, 0);
     macro_rules! run {
         ($v:expr) => {
-            for (i, o) in t.buffer_indices().zip(outs) {
-                ticker.tick()?;
-                f(i128::from($v[i]), o);
+            for (i, o) in from.starts.zip(to.starts) {
+                ticker.skip(from.length)?;
+                for k in 0..from.length {
+                    f(i128::from($v[i + k * from.stride]), o + k * to.stride);
+                }
             }
         };
     }
@@ -1109,17 +1123,8 @@ pub fn concatenate(tensors: &[Tensor], axis: i64) -> Result<Tensor, NodeError> {
         .map(|t| t.host_data().map_err(terr))
         .collect::<Result<_, _>>()?;
     let inner: usize = shape[axis + 1..].iter().product();
-    let mut order = Vec::new();
-    // (tensor, element index) in output order.
-    for o in 0..outer {
-        for (n, t) in tensors.iter().enumerate() {
-            let block = t.shape()[axis] * inner;
-            for k in 0..block {
-                order.push((n, o * block + k));
-            }
-        }
-    }
-    let data = gather_many(&hosts, &order, first.element())?;
+    let blocks: Vec<usize> = (tensors.iter()).map(|t| t.shape()[axis] * inner).collect();
+    let data = join_blocks(&hosts, &blocks, outer, first.element())?;
     Tensor::from_host(&shape, data).map_err(terr)
 }
 
@@ -1130,20 +1135,24 @@ fn shape_mismatch(a: &[usize], b: &[usize]) -> NodeError {
     .with_code("shape-mismatch")
 }
 
-/// Elements picked from several buffers of one element type.
-fn gather_many(
+/// `count` times the next block of each buffer, one buffer after the other.
+fn join_blocks(
     hosts: &[HostData],
-    order: &[(usize, usize)],
+    blocks: &[usize],
+    count: usize,
     element: ElementType,
 ) -> Result<HostData, NodeError> {
+    let total = blocks.iter().sum::<usize>() * count;
     macro_rules! pick {
         ($variant:ident) => {{
-            let mut out = Vec::with_capacity(order.len());
-            for &(n, i) in order {
-                let HostData::$variant(v) = &hosts[n] else {
-                    return Err(unsupported("join", element));
-                };
-                out.push(v[i]);
+            let mut out = Vec::with_capacity(total);
+            for n in 0..count {
+                for (host, block) in hosts.iter().zip(blocks) {
+                    let HostData::$variant(v) = host else {
+                        return Err(unsupported("join", element));
+                    };
+                    out.extend_from_slice(&v[n * block..(n + 1) * block]);
+                }
             }
             HostData::$variant(out.into())
         }};

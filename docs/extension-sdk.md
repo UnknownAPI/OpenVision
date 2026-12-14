@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.14.0; 0.14 added training backends (`Registrar::register_training_backend`, `ov_core::training`), ADR 0070, and ways to choose samples (`Registrar::register_sample_selector`, `ov_core::selection`), ADR 0072, see [training-worker.md](training-worker.md); 0.13 added contributions to datasets and evaluation (`Registrar::register_data`, `ov_core::data`), see [Datasets and evaluation](#datasets-and-evaluation), and, for overlays of types that are annotated, `OverlayDefinition::{with_mapping, with_removal, with_area, with_painting}` with `Mask` and `ShapeMap`; 0.12 added mappings between plane frames (`ov_core::PlaneMapping`, `MappingValue`, `MatrixMapping`, `Conic`) and resampling through them (`RemapTable`, `RemapGrid`, `RemapCache`), ADR 0063, docs/mappings.md, and `ExecContext::structure`, which builds a structure of another extension from some of its fields and the declared defaults of the others; 0.11 added source presets (`SourcePreset`, `ResourceSourceDescription::presets` — a description built literally needs `presets: Vec::new()`), starter workflows (`ResourceSource::starter`, `StarterRequest`) and shared resampling (`ov_core::imaging`), ADR 0058; 0.10 added resource sources (`ResourceFormatDefinition::with_source`, `ResourceSource`, `SourceRequest`), summary tables (`ResourceSummary::tables`, `SummaryTable`) and pinned loader inputs (`with_pinned_input`), ADR 0057 — a `ResourceSummary` built literally needs `tables: Vec::new()`; 0.9 added device policies (`ov_core::inference::{DevicePolicy, choose_device}`) and the remote inference contract (`ov_core::inference::remote`), ADR 0055; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.15.0; 0.15 added reduced previews (`Registrar::register_reduced_preview`, `ov_core::preview`), ADR 0079, what a difference between two resources means (`ResourceCodec::compare`), search strategies (`Registrar::register_search_strategy`, `ov_core::search`), ADR 0077, one budget of threads (`ov_core::threads`), ADR 0074, what a value contains and holds (`ov_core::identity`, `CustomValue::{content_key, memory}`, `ov_core::memory`), ADR 0075 and 0076, files a result depends on (`ExecContext::depends_on`) so that it can be used again, work kept between runs (`ov_core::memo::Memo`), and image views (`Image::{view, part, contiguous}`: a row may be followed by bytes of another image, so use `stride`); 0.14 added training backends (`Registrar::register_training_backend`, `ov_core::training`), ADR 0070, and ways to choose samples (`Registrar::register_sample_selector`, `ov_core::selection`), ADR 0072, see [training-worker.md](training-worker.md); 0.13 added contributions to datasets and evaluation (`Registrar::register_data`, `ov_core::data`), see [Datasets and evaluation](#datasets-and-evaluation), and, for overlays of types that are annotated, `OverlayDefinition::{with_mapping, with_removal, with_area, with_painting}` with `Mask` and `ShapeMap`; 0.12 added mappings between plane frames (`ov_core::PlaneMapping`, `MappingValue`, `MatrixMapping`, `Conic`) and resampling through them (`RemapTable`, `RemapGrid`, `RemapCache`), ADR 0063, docs/mappings.md, and `ExecContext::structure`, which builds a structure of another extension from some of its fields and the declared defaults of the others; 0.11 added source presets (`SourcePreset`, `ResourceSourceDescription::presets` — a description built literally needs `presets: Vec::new()`), starter workflows (`ResourceSource::starter`, `StarterRequest`) and shared resampling (`ov_core::imaging`), ADR 0058; 0.10 added resource sources (`ResourceFormatDefinition::with_source`, `ResourceSource`, `SourceRequest`), summary tables (`ResourceSummary::tables`, `SummaryTable`) and pinned loader inputs (`with_pinned_input`), ADR 0057 — a `ResourceSummary` built literally needs `tables: Vec::new()`; 0.9 added device policies (`ov_core::inference::{DevicePolicy, choose_device}`) and the remote inference contract (`ov_core::inference::remote`), ADR 0055; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -162,6 +162,25 @@ frame `from` to frame `to`, and the acquisition `source` when it was found
 in an image. Editors then draw and edit values of `from` over images of
 `to` through it; the value itself never changes frame. `example.shift` in
 the example crate is a translation with a placement.
+
+### Reduced previews
+
+While a person drags a setting, a node can be shown on a smaller picture if its
+author says how its settings change with the size. Lengths shrink with the
+picture, areas with its square:
+
+```rust
+r.register_reduced_preview(
+    NodeTypeId::from_static("example.image.invert"),
+    Arc::new(ScaledInputs::default()), // no setting depends on the size
+);
+// A smoothing: ScaledInputs { lengths: vec![kernel_size], ..Default::default() }
+```
+
+A node that is not a plain function of lengths and areas implements
+`ov_core::preview::ReducedPreview` itself, or has none: then an approximate
+preview is refused rather than guessed. Only the extension that registered a
+node can do this for it. Never register one for a measurement.
 
 ## Optional capabilities
 
@@ -546,6 +565,11 @@ engine, the session or the frontend names them.
 | Datasets and evaluation (SDK 0.13) | — | `example.data` (`src/datasets.rs`): the field `example.tool_hours`, the check `example.rule.on_ring`, the analysis `example.analysis.tool_wear`, the metric `example.metric.cost`, the transformation `example.transform.side_light`, the study analysis `example.study.tool_wear`, the report `example.report.verdict`; `example.annulus` is an annotation type by its overlay and mapping. `crates/ov-eval/tests/extension.rs` uses all of them in a dataset and a study |
 | Training backends (ADR 0070, SDK 0.14) | — | `example.training` (`src/training_backend.rs`): `example.linear`, one weight per pixel and class, really learned by gradient descent in this process, with checkpoints, resuming, and a model only the example inference backend reads. The whole way from pictures to a released model runs with it from the command line (`crates/ov-cli/tests/train.rs`), MCP (`crates/ov-mcp/tests/training.rs`) and the Studio (`e2e/training.mjs`) |
 | Choosing samples (ADR 0072, SDK 0.14) | — | `example.selector.wanted_class` rates how likely a sample is one of a class one wants more of |
+| Searching settings (ADR 0077, SDK 0.15) | — | `example.search.bisect` looks beside the best trial; `example.metric.cost` is an objective |
+| Work prepared once (`ov_core::memo::Memo`, SDK 0.15) | — | `example.image.tone` keeps the table of a gamma: five runs, one table |
+| Previews on a smaller picture (ADR 0079, SDK 0.15) | — | `example.contrast_map`: its `reach` shrinks with the picture; `example.image.invert`, `example.image.tone` |
+| What a value is and holds (`CustomValue::{content_key, memory}`, SDK 0.15) | — | `example.contrast_map`: a profile reports its field |
+| Comparing resources (`ResourceCodec::compare`, SDK 0.15) | — | two tolerance files: which limit accepts more parts now |
 | Expression functions, agent tools | `codes.gs1_check` | five functions, one agent tool |
 | CLI, MCP, desktop | suite, batch, MCP test, `e2e/inspection.mjs` | CLI and MCP tests, `e2e/dimensional-inspection.mjs` |
 

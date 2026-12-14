@@ -6,6 +6,7 @@ import type { ConfidenceOptions } from "./ConfidenceOptions";
 import type { ContributedMetric } from "./ContributedMetric";
 import type { LandmarkOptions } from "./LandmarkOptions";
 import type { ObjectOptions } from "./ObjectOptions";
+import type { OutcomeCosts } from "./OutcomeCosts";
 
 /**
  * What counts as right. All of it is part of the result.
@@ -33,4 +34,12 @@ symmetry?: { [key in string]: number },
 /**
  * Metrics extensions contribute.
  */
-contributed?: Array<ContributedMetric>, confidence: ConfidenceOptions, };
+contributed?: Array<ContributedMetric>, confidence: ConfidenceOptions, 
+/**
+ * What each outcome costs, for the mean cost of a part.
+ */
+costs?: OutcomeCosts, 
+/**
+ * Measure what the values of every run hold.
+ */
+memory?: boolean, };

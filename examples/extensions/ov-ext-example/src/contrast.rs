@@ -49,6 +49,16 @@ impl CustomValue for ContrastMap {
     fn value_type(&self) -> Type {
         CONTRAST_MAP.into()
     }
+    /// The field is all there is to it, so results computed from a map can be
+    /// used again, also when one enters a run from outside (SDK 0.15).
+    fn content_key(&self) -> Option<ov_core::identity::ContentKey> {
+        ov_core::identity::content_key(&Value::Image(self.field.clone()))
+    }
+    /// A profile says what a map holds, and counts shared pixels once.
+    fn memory(&self, report: &mut ov_core::memory::MemoryReport) -> bool {
+        report.add(&Value::Image(self.field.clone()));
+        true
+    }
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -207,6 +217,15 @@ pub(crate) fn register(r: &mut Registrar) {
             .diagnostic(DiagnosticLevel::Full),
         ),
         stateless(contrast_map),
+    );
+    // Dragging `reach` on a large picture shows a smaller one: how far it
+    // looks is a length and shrinks with it.
+    r.register_reduced_preview(
+        NodeTypeId::from_static("example.contrast_map"),
+        Arc::new(ov_core::preview::ScaledInputs {
+            lengths: vec![PortId::from_static("reach")],
+            ..Default::default()
+        }),
     );
     let t = TypeVarId::from_static("t");
     r.register_node(

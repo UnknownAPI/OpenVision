@@ -843,13 +843,7 @@ pub(crate) fn set_fit_outputs(
             .collect();
         crate::geometry::packed_xy(POINT, items, frame)
     };
-    let floats = |v: Vec<f64>| {
-        Value::list(
-            core_types::FLOAT.into(),
-            v.into_iter().map(Value::Float).collect(),
-        )
-        .map_err(|e| NodeError::internal(e.to_string()))
-    };
+    let floats = |v: Vec<f64>| -> Result<Value, NodeError> { Ok(Value::floats(v)) };
     match result {
         Ok(fit) => {
             let inliers: Vec<f64> = fit

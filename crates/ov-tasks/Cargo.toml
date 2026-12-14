@@ -1,0 +1,21 @@
+[package]
+name = "ov-tasks"
+description = "Work that takes long, coordinated: one lifecycle, priorities, budgets, cancellation and records for trainings, searches, studies, imports and previews."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs", "ov-core/ts", "ov-data/ts"]
+
+[dependencies]
+ov-core.workspace = true
+ov-data.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[lints]
+workspace = true

@@ -158,6 +158,32 @@ it. What agents cannot do whatever the flags:
 `crates/ov-mcp/tests/training.rs`, with the example backend and no language
 model.
 
+### Optimization
+
+| Tool | Permission | |
+| --- | --- | --- |
+| `optimize_operations` | read | Every operation on optimizations ([optimization.md](optimization.md)), with an example and the tool that carries it out. |
+| `optimize_ask` | read | Searches there are, settings of a workflow that could be varied, optimizations, trials with their reasons, the trade-off, two trials sample by sample. |
+| `optimize_configure` | write | Writes a search down, gives it more budget, stops it, records a choice as an agent's (the answer is a patch that is not applied), evaluates a chosen trial on other samples. |
+| `optimize_execute` | `--profile write --allow-training` | Searches. Waits until the budget is used; cancelled, it goes on with the next `run`. |
+
+Tested over the protocol in `crates/ov-mcp/tests/optimize.rs`.
+
+### Work on workflow files
+
+| Tool | Permission | |
+| --- | --- | --- |
+| `workbench_operations` | read | Every operation of this service, with an example and the tool that carries it out, or `person`. |
+| `workbench_ask` | read | Runs and changes nothing: the plan, dependencies of a node, recorded runs and their events in pages, comparisons, experiments and what could be taken over as a patch, files of a project and who uses them, tasks. |
+| `workbench_run` | run | Runs a workflow and writes nothing: profile, what is used again, previews, a recorded run again. |
+| `workbench_write` | write | Writes files of its own: recordings, experiments and their runs, a preview as PNG; stops a task. |
+
+With `optimize_…` and `benchmark_workflow` these are what an agent needs to find
+a bottleneck, try something in an experiment, and propose it with evidence.
+Taking an experiment over into the workflow (`experiment_promote`) is a
+person's: an agent gets the patch and proposes it. Every run has the limits of
+the server. Tested over the protocol in `crates/ov-mcp/tests/workbench.rs`.
+
 ### Inspection views
 
 `inspect_workflow` takes `view`. All views are derived from the document and

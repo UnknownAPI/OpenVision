@@ -16,8 +16,8 @@ use opencv::prelude::*;
 use opencv::video;
 use ov_core::{
     Affine2, ExecContext, FieldId, Image, InputDefinition, Literal, NodeDefinition, NodeError,
-    NodeTypeId, OutputDefinition, PixelFormat, PortId, Registrar, Type, TypeId, UnitDefinition,
-    UnitId, Value, VariantId, core_types, stateless,
+    NodeTypeId, OutputDefinition, PackedField, PackedStructs, PixelFormat, PortId, Registrar, Type,
+    TypeId, UnitDefinition, UnitId, Value, VariantId, core_types, stateless,
 };
 
 use crate::adapter::{float_param, int_param};
@@ -112,6 +112,32 @@ enum Kind {
     Float,
 }
 
+/// Keypoints from seven numbers each: position, size in pixels, angle in
+/// degrees, whether it has one, response and octave.
+fn keypoints_value(numbers: Vec<f64>, frame: &str) -> Result<Value, NodeError> {
+    let id = FieldId::from_static;
+    let quantity = |value: Value| match value {
+        Value::Quantity(like) => Ok(like),
+        _ => Err(NodeError::internal("not a quantity")),
+    };
+    let position = vec![
+        PackedField::Number(id("x")),
+        PackedField::Number(id("y")),
+        PackedField::Constant(id("frame"), Value::String(frame.into())),
+    ];
+    let layout = vec![
+        PackedField::Struct(id("position"), POINT, position.into()),
+        PackedField::Quantity(id("size"), quantity(length(0.0))?),
+        PackedField::Quantity(id("angle"), quantity(degrees(0.0))?),
+        PackedField::Flag(id("oriented")),
+        PackedField::Number(id("response")),
+        PackedField::Integer(id("octave")),
+    ];
+    PackedStructs::new(KEYPOINT, layout, numbers)
+        .map(Value::packed_list)
+        .ok_or_else(|| NodeError::internal("a keypoint has seven numbers"))
+}
+
 /// Keypoints of `image` as `std.keypoint` values in its frame, and their
 /// descriptors, both ordered strongest first.
 fn keypoints_and_descriptors(
@@ -133,7 +159,8 @@ fn keypoints_and_descriptors(
             .then(a.pt().x.total_cmp(&b.pt().x))
             .then(i.cmp(&j))
     });
-    let mut values = Vec::with_capacity(all.len());
+    let mut numbers = Vec::with_capacity(7 * all.len());
+    let mut count = 0;
     for &i in &order {
         let k = &all[i];
         // OpenCV puts pixel centres on integers; ours are at i + ½.
@@ -154,30 +181,13 @@ fn keypoints_and_descriptors(
         } else {
             i64::from(k.octave())
         };
-        values.push(Value::structure(
-            KEYPOINT,
-            vec![
-                f(
-                    "position",
-                    Value::structure(
-                        POINT,
-                        vec![
-                            f("x", Value::Float(x)),
-                            f("y", Value::Float(y)),
-                            f("frame", Value::String(frame.as_str().into())),
-                        ],
-                    ),
-                ),
-                f("size", length(f64::from(k.size()) * scale)),
-                f("angle", degrees(angle)),
-                f("oriented", Value::Bool(oriented)),
-                f("response", Value::Float(f64::from(k.response()))),
-                f("octave", Value::Int(octave)),
-            ],
-        ));
+        let size = f64::from(k.size()) * scale;
+        let response = f64::from(k.response());
+        numbers.extend([x, y, size, angle]);
+        numbers.extend([f64::from(u8::from(oriented)), response, octave as f64]);
+        count += 1;
     }
-    let count = values.len();
-    let keypoints = Value::list(KEYPOINT.into(), values).map_err(internal)?;
+    let keypoints = keypoints_value(numbers, &frame)?;
     let descriptors = match descriptors {
         None => None,
         Some((mat, algorithm, kind)) => {

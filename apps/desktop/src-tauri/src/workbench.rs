@@ -1,0 +1,113 @@
+//! The document looked at more closely: previews of values not taken over,
+//! a profile, a recording, changes that come as a patch. And the operations
+//! on files that `ov` and agents have too.
+
+use std::path::Path;
+
+use ov_core::{CancellationToken, threads};
+use ov_data::Watch;
+use ov_engine::EffectPolicy;
+use ov_session::{
+    DocumentState, ErrorView, Patch, PreviewRequest, PreviewView, RunRequest, SessionError,
+};
+use ov_workbench::{ProfileView, RecordingView, Request, Workbench};
+use serde_json::Value;
+use tauri::State;
+
+use crate::data::DataState;
+use crate::{AppState, CommandResult, view};
+
+/// Runs of a profile before the one that is measured.
+const WARMUP: u32 = 2;
+/// Nodes a profile names.
+const NODES: usize = 200;
+
+fn failed(kind: &str, message: impl Into<String>) -> ErrorView {
+    ErrorView {
+        kind: kind.to_owned(),
+        message: message.into(),
+        diagnostics: Vec::new(),
+    }
+}
+
+/// Shows what the document would do with other values; it stays as it is.
+/// The session is locked to prepare and to present, not while it computes,
+/// and one that a later one overtook is refused.
+#[tauri::command(async)]
+pub fn preview(state: State<'_, AppState>, request: PreviewRequest) -> CommandResult<PreviewView> {
+    let job = state.session().begin_preview(&request).map_err(view)?;
+    let outcome = threads::urgent(|| job.execute()).map_err(view)?;
+    state.session().finish_preview(outcome).map_err(view)
+}
+
+#[tauri::command(async)]
+pub fn cancel_preview(state: State<'_, AppState>) {
+    state.session().end_previews();
+}
+
+/// Applies a patch as one change that can be undone. One made for another
+/// content is refused.
+#[tauri::command(async)]
+pub fn apply_patch(state: State<'_, AppState>, patch: Patch) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    let applied = session.apply_patch(&patch);
+    applied.map_err(|e| failed("patch", e.to_string()))?;
+    Ok(session.state())
+}
+
+/// Runs the document a few times to see where its time goes. Nodes with
+/// effects do not run: nothing may happen several times for a measurement.
+#[tauri::command(async)]
+pub fn profile_workflow(state: State<'_, AppState>) -> CommandResult<ProfileView> {
+    let cancel = CancellationToken::new();
+    let request = RunRequest {
+        effects: EffectPolicy::Refuse,
+        cancel: Some(cancel.clone()),
+        ..RunRequest::default()
+    };
+    let prepared = state.session().prepared(&request).map_err(view)?;
+    let watch = Watch {
+        cancel: &cancel,
+        progress: &|_, _| {},
+    };
+    Ok(threads::urgent(|| {
+        ProfileView::of(prepared, WARMUP, NODES, &watch)
+    }))
+}
+
+/// Runs the document once and keeps what happened in a new folder.
+#[tauri::command(async)]
+pub fn record_workflow(state: State<'_, AppState>, to: String) -> CommandResult<RecordingView> {
+    let request = RunRequest {
+        record: Some(Default::default()),
+        ..RunRequest::default()
+    };
+    let job = state.session().begin_run_with(&request).map_err(view)?;
+    let mut outcome = threads::urgent(|| job.execute());
+    let recording = outcome.recording();
+    // The run is shown like any other; one that a later run overtook is kept
+    // all the same.
+    match state.session().finish_run(outcome) {
+        Ok(_) | Err(SessionError::Superseded) => {}
+        Err(error) => return Err(view(error)),
+    }
+    let Some(recording) = recording else {
+        return Err(failed("internal", "the run was not recorded"));
+    };
+    let saved = recording.save(Path::new(&to));
+    saved.map_err(|e| failed("io", format!("cannot write `{to}`: {e}")))?;
+    Ok(RecordingView::of(&recording))
+}
+
+/// An operation on files, as `ov` and agents have it. One that takes long is
+/// a task: it is seen and stopped through the same operations.
+#[tauri::command(async)]
+pub fn workbench_ask(state: State<'_, DataState>, request: Request) -> CommandResult<Value> {
+    let cancel = CancellationToken::new();
+    let watch = Watch {
+        cancel: &cancel,
+        progress: &|_, _| {},
+    };
+    let answer = Workbench::new(state.registry()).ask(request, &watch);
+    answer.map_err(|e| failed(&e.code, e.message))
+}

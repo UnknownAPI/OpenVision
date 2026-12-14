@@ -57,6 +57,10 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl DataState {
+    pub(crate) fn registry(&self) -> Arc<Registry> {
+        self.desk.registry().clone()
+    }
+
     pub fn new(registry: Arc<Registry>, host: RunHost, installed: Installed) -> Self {
         Self {
             desk: Desk::new(registry, host),
@@ -119,6 +123,20 @@ pub fn train_ask(
 ) -> Answer<Value> {
     work(&state, by, task, |by, watch| {
         (state.training).ask(&state.desk, Path::new(&path), request, by, watch)
+    })
+}
+
+/// The same for an operation on optimizations.
+#[tauri::command(async)]
+pub fn optimize_ask(
+    state: State<'_, DataState>,
+    path: String,
+    request: ov_optimize::service::Request,
+    by: String,
+    task: Option<u32>,
+) -> Answer<Value> {
+    work(&state, by, task, |by, watch| {
+        ov_optimize::service::ask(&state.desk, Path::new(&path), request, by, watch)
     })
 }
 

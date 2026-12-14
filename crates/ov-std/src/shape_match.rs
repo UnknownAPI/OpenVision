@@ -26,12 +26,13 @@
 //! Features rotate and scale analytically: no template is resampled.
 
 use std::f64::consts::PI;
+use std::sync::{Arc, OnceLock};
 
 use ov_core::{
-    Affine2, EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition, Literal,
-    NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay, OverlayDefinition,
-    PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition, TypeId, Value,
-    VariantId, core_types, stateless,
+    Affine2, EnumVariant, ExecContext, FieldDefinition, FieldId, Image, InputDefinition,
+    KeyBuilder, Literal, Memo, NodeDefinition, NodeError, NodeTypeId, OutputDefinition, Overlay,
+    OverlayDefinition, PixelFormat, PortId, Registrar, RegistryError, Shape, Type, TypeDefinition,
+    TypeId, Value, VariantId, content_key, core_types, stateless,
 };
 
 use crate::frames::TRANSFORM;
@@ -163,30 +164,96 @@ fn sobel(at: &impl Fn(usize, usize) -> f32, x: usize, y: usize) -> (f32, f32) {
 /// Fixed-point scale of stored directions.
 const UNIT: f32 = 32767.0;
 
-/// The image at one level: unit gradient directions where the contrast is
-/// at least the minimum, (0, 0) elsewhere; stored as i16 (4 bytes a pixel).
-struct Directions {
-    w: usize,
-    h: usize,
-    nx: Vec<i16>,
-    ny: Vec<i16>,
+/// The unit gradient direction at a pixel that is not on the border, in fixed
+/// point; (0, 0) where the contrast is below the minimum.
+fn direction(
+    at: &impl Fn(usize, usize) -> f32,
+    x: usize,
+    y: usize,
+    min_magnitude: f32,
+) -> (i16, i16) {
+    let (gx, gy) = sobel(at, x, y);
+    let m = gx.hypot(gy);
+    if m >= min_magnitude && m > 0.0 {
+        (
+            (gx / m * UNIT).round() as i16,
+            (gy / m * UNIT).round() as i16,
+        )
+    } else {
+        (0, 0)
+    }
 }
 
-impl Directions {
-    fn of(w: usize, h: usize, at: impl Fn(usize, usize) -> f32, min_magnitude: f32) -> Directions {
-        let n = w * h;
-        let (mut nx, mut ny) = (vec![0i16; n], vec![0i16; n]);
-        for y in 1..h.saturating_sub(1) {
-            for x in 1..w.saturating_sub(1) {
-                let (gx, gy) = sobel(&at, x, y);
-                let m = gx.hypot(gy);
-                if m >= min_magnitude && m > 0.0 {
-                    nx[y * w + x] = (gx / m * UNIT).round() as i16;
-                    ny[y * w + x] = (gy / m * UNIT).round() as i16;
-                }
+/// What a level is computed from.
+enum Source<'a> {
+    Image(&'a Pixels<'a>),
+    Plane(Plane),
+}
+
+impl Source<'_> {
+    fn direction(&self, x: usize, y: usize, min_magnitude: f32) -> (i16, i16) {
+        match self {
+            Source::Image(pixels) => direction(&pixels.at(), x, y, min_magnitude),
+            Source::Plane(plane) => {
+                direction(&|x, y| plane.v[y * plane.w + x], x, y, min_magnitude)
             }
         }
-        Directions { w, h, nx, ny }
+    }
+}
+
+/// Edge length of the squares directions are computed in.
+const TILE: usize = 32;
+
+type Tile = Box<[(i16, i16)]>;
+
+/// The image at one level: unit gradient directions where the contrast is
+/// at least the minimum, (0, 0) elsewhere. Below the coarsest level only the
+/// surroundings of a few hypotheses are looked at, so directions are computed
+/// where they are first asked for and kept.
+struct Directions<'a> {
+    w: usize,
+    h: usize,
+    source: Source<'a>,
+    min_magnitude: f32,
+    tiles: Vec<OnceLock<Tile>>,
+}
+
+impl<'a> Directions<'a> {
+    fn new(source: Source<'a>, min_magnitude: f32) -> Self {
+        let (w, h) = match &source {
+            Source::Image(pixels) => (pixels.w, pixels.h),
+            Source::Plane(plane) => (plane.w, plane.h),
+        };
+        let count = w.div_ceil(TILE) * h.div_ceil(TILE);
+        Directions {
+            w,
+            h,
+            source,
+            min_magnitude,
+            tiles: (0..count).map(|_| OnceLock::new()).collect(),
+        }
+    }
+
+    /// The direction at a pixel without keeping it; 0 on the border.
+    fn compute(&self, x: usize, y: usize) -> (i16, i16) {
+        if x == 0 || y == 0 || x + 1 >= self.w || y + 1 >= self.h {
+            return (0, 0);
+        }
+        self.source.direction(x, y, self.min_magnitude)
+    }
+
+    /// The direction at a pixel of the image.
+    fn pixel(&self, x: usize, y: usize) -> (i16, i16) {
+        let (tx, ty) = (x / TILE, y / TILE);
+        let tile = self.tiles[ty * self.w.div_ceil(TILE) + tx].get_or_init(|| {
+            (0..TILE * TILE)
+                .map(|i| {
+                    let (x, y) = (tx * TILE + i % TILE, ty * TILE + i / TILE);
+                    self.compute(x, y)
+                })
+                .collect()
+        });
+        tile[y % TILE * TILE + x % TILE]
     }
 
     /// The direction at the pixel containing (u, v) (continuous
@@ -199,8 +266,8 @@ impl Directions {
         if x >= self.w || y >= self.h {
             return (0.0, 0.0);
         }
-        let i = y * self.w + x;
-        (f32::from(self.nx[i]) / UNIT, f32::from(self.ny[i]) / UNIT)
+        let (nx, ny) = self.pixel(x, y);
+        (f32::from(nx) / UNIT, f32::from(ny) / UNIT)
     }
 
     /// The direction interpolated bilinearly between pixel centres.
@@ -214,14 +281,153 @@ impl Directions {
             return self.nearest(u, v);
         }
         let (fx, fy) = ((x - x0 as f64) as f32, (y - y0 as f64) as f32);
-        let mix = |a: &[i16]| {
-            let i = y0 * self.w + x0;
-            let v = |k: usize| f32::from(a[k]);
-            let top = v(i) * (1.0 - fx) + v(i + 1) * fx;
-            let bottom = v(i + self.w) * (1.0 - fx) + v(i + self.w + 1) * fx;
+        let corners = [
+            self.pixel(x0, y0),
+            self.pixel(x0 + 1, y0),
+            self.pixel(x0, y0 + 1),
+            self.pixel(x0 + 1, y0 + 1),
+        ];
+        let mix = |of: fn(&(i16, i16)) -> i16| {
+            let v = |k: usize| f32::from(of(&corners[k]));
+            let top = v(0) * (1.0 - fx) + v(1) * fx;
+            let bottom = v(2) * (1.0 - fx) + v(3) * fx;
             (top * (1.0 - fy) + bottom * fy) / UNIT
         };
-        (mix(&self.nx), mix(&self.ny))
+        (mix(|c| c.0), mix(|c| c.1))
+    }
+}
+
+/// Where a feature of a turned model falls, seen from the centre of a pixel.
+#[derive(Clone, Copy)]
+struct Offset {
+    /// How many pixels further in the [`Window`] it is.
+    at: i32,
+    dx: f64,
+    dy: f64,
+}
+
+/// A model at one angle and scale, ready to be placed on every pixel.
+struct Placed {
+    angle: f64,
+    scale: f64,
+    features: Vec<Feature>,
+    /// Absent when a feature falls so close to the boundary of two pixels
+    /// that rounding decides, position by position, on which side it is.
+    offsets: Option<Vec<Offset>>,
+}
+
+/// The directions around the positions searched at the coarsest level, with
+/// enough zeros outside the image that no position has to be checked.
+struct Window {
+    /// The pixel of the image its first value is at.
+    left: isize,
+    top: isize,
+    w: usize,
+    values: Vec<[f32; 2]>,
+}
+
+impl Window {
+    /// Every direction a model reaching `reach` pixels can meet from the
+    /// pixels `xs` × `ys`.
+    fn of(
+        image: &Directions<'_>,
+        xs: &std::ops::Range<usize>,
+        ys: &std::ops::Range<usize>,
+        reach: usize,
+    ) -> Window {
+        let (left, top) = (
+            xs.start as isize - reach as isize,
+            ys.start as isize - reach as isize,
+        );
+        let (w, h) = (xs.len() + 2 * reach, ys.len() + 2 * reach);
+        let rows = ov_core::threads::in_parts(h, 16, 16, |rows| {
+            let mut values = vec![[0.0f32; 2]; rows.len() * w];
+            for (row, line) in rows.zip(values.chunks_exact_mut(w)) {
+                let y = top + row as isize;
+                if y < 0 || y >= image.h as isize {
+                    continue;
+                }
+                // The part of the line that is inside the image.
+                let first = (-left).clamp(0, w as isize) as usize;
+                let last = (image.w as isize - left).clamp(0, w as isize) as usize;
+                for (at, value) in line.iter_mut().enumerate().take(last).skip(first) {
+                    let (nx, ny) = image.compute((left + at as isize) as usize, y as usize);
+                    *value = [f32::from(nx) / UNIT, f32::from(ny) / UNIT];
+                }
+            }
+            values
+        });
+        let values = match <[Vec<[f32; 2]>; 1]>::try_from(rows) {
+            Ok([only]) => only,
+            Err(rows) => rows.concat(),
+        };
+        Window {
+            left,
+            top,
+            w,
+            values,
+        }
+    }
+
+    fn place(&self, features: Vec<Feature>, angle: f64, scale: f64) -> Placed {
+        // Adding an offset to a position of up to 2^20 pixels rounds by less.
+        const CLOSE: f64 = 1e-9;
+        let whole = |offset: f64| {
+            let shifted = 0.5 + offset;
+            ((shifted - shifted.round()).abs() > CLOSE).then(|| shifted.floor() as i64)
+        };
+        let offsets = features
+            .iter()
+            .map(|f| {
+                let at = whole(f.y)? * self.w as i64 + whole(f.x)?;
+                Some(Offset {
+                    at: i32::try_from(at).ok()?,
+                    dx: f.dx,
+                    dy: f.dy,
+                })
+            })
+            .collect();
+        Placed {
+            angle,
+            scale,
+            features,
+            offsets,
+        }
+    }
+
+    /// [`score_at`] the centre of the pixel (u, v), with the same result to
+    /// the last bit.
+    fn score(
+        &self,
+        image: &Directions<'_>,
+        placed: &Placed,
+        (u, v): (usize, usize),
+        polarity: Polarity,
+        threshold: f64,
+    ) -> Option<f64> {
+        let Some(offsets) = &placed.offsets else {
+            let (uc, vc) = (u as f64 + 0.5, v as f64 + 0.5);
+            return score_at(image, &placed.features, uc, vc, polarity, threshold, false);
+        };
+        let here = (v as isize - self.top) * self.w as isize + (u as isize - self.left);
+        let n = offsets.len() as f64;
+        let needed = threshold * n;
+        let mut left = n;
+        let mut sum = 0.0;
+        for offset in offsets {
+            let [gx, gy] = self.values[(here + offset.at as isize) as usize];
+            let dot = offset.dx * f64::from(gx) + offset.dy * f64::from(gy);
+            sum += match polarity {
+                Polarity::Same => dot,
+                Polarity::Any => dot.abs(),
+            };
+            left -= 1.0;
+            // Every feature left adds at most 1.
+            if sum + left < needed {
+                return None;
+            }
+        }
+        Some(sum / n)
     }
 }
 
@@ -350,8 +556,11 @@ fn features(
     // Strongest first; ties in raster order, so the choice is
     // deterministic.
     candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)).then(a.1.cmp(&b.1)));
-    let mut spacing = 0.0f64;
+    let mut spacing = 1.5f64;
     let chosen = loop {
+        if candidates.len() <= max_features {
+            break candidates.iter().map(|&(_, x, y)| (x, y)).collect();
+        }
         let mut chosen: Vec<(usize, usize)> = Vec::new();
         for &(_, x, y) in &candidates {
             let far = chosen.iter().all(|&(cx, cy)| {
@@ -360,7 +569,7 @@ fn features(
             });
             if far {
                 chosen.push((x, y));
-                if spacing > 0.0 && chosen.len() > max_features {
+                if chosen.len() > max_features {
                     break;
                 }
             }
@@ -368,7 +577,7 @@ fn features(
         if chosen.len() <= max_features {
             break chosen;
         }
-        spacing = if spacing == 0.0 { 1.5 } else { spacing * 1.4 };
+        spacing *= 1.4;
     };
     let linear = |x: f64, y: f64| {
         (
@@ -448,7 +657,7 @@ enum Polarity {
 /// The mean alignment of `features` placed at (u, v) of `image` (level
 /// pixels), or `None` as soon as it can no longer reach `threshold`.
 fn score_at(
-    image: &Directions,
+    image: &Directions<'_>,
     features: &[Feature],
     u: f64,
     v: f64,
@@ -480,7 +689,7 @@ fn score_at(
 
 /// Per feature alignment at a pose (level 0, bilinear), for evidence.
 fn alignments(
-    image: &Directions,
+    image: &Directions<'_>,
     features: &[Feature],
     u: f64,
     v: f64,
@@ -604,7 +813,7 @@ struct Outcome {
 fn search(
     ctx: &ExecContext<'_>,
     pixels: &Pixels<'_>,
-    images: &[Directions],
+    images: &[Directions<'_>],
     levels: &[Level],
     set: &Settings,
 ) -> Result<Outcome, NodeError> {
@@ -652,10 +861,19 @@ fn search(
     let gap = 3.0 * angle_step(top);
     let mut all = Vec::new();
     let threshold = coarse(top);
-    let poses: Vec<(f64, f64, Vec<Feature>)> = angles
+    let turned_models: Vec<(f64, f64, Vec<Feature>)> = angles
         .iter()
         .flat_map(|&a| scales.iter().map(move |&s| (a, s)))
         .map(|(a, s)| (a, s, turned(&levels[top], a, s, set.units, k)))
+        .collect();
+    let reach = (turned_models.iter().flat_map(|(_, _, features)| features))
+        .map(|f| f.x.abs().max(f.y.abs()))
+        .fold(0.0, f64::max);
+    let (across, down) = (ux0..ux1.max(ux0), uy0..uy1.max(uy0));
+    let window = Window::of(image, &across, &down, reach.ceil() as usize + 1);
+    let poses: Vec<Placed> = turned_models
+        .into_iter()
+        .map(|(a, s, features)| window.place(features, a, s))
         .collect();
     // Rows are shared among threads in contiguous bands and the results
     // joined in row order, so the outcome does not depend on the number of
@@ -663,14 +881,9 @@ fn search(
     // as the node's).
     let cancel = ctx.cancellation();
     let rows = uy1.saturating_sub(uy0);
-    let threads = std::thread::available_parallelism()
-        .map_or(1, |n| n.get())
-        .clamp(1, 16)
-        .min(rows.max(1));
-    let band = rows.div_ceil(threads.max(1)).max(1);
-    let scan = |v0: usize, v1: usize| -> Option<Vec<Hypothesis>> {
+    let scan = |part: std::ops::Range<usize>| -> Option<Vec<Hypothesis>> {
         let mut found = Vec::new();
-        for v in v0..v1 {
+        for v in uy0 + part.start..uy0 + part.end {
             if cancel.is_cancelled() {
                 return None;
             }
@@ -678,20 +891,19 @@ fn search(
                 let (uc, vc) = (u as f64 + 0.5, v as f64 + 0.5);
                 let mut best: Option<Hypothesis> = None;
                 let mut by_angle: Vec<(f64, f64)> = Vec::new();
-                for (a, s, features) in &poses {
-                    let Some(score) =
-                        score_at(image, features, uc, vc, set.polarity, threshold, false)
+                for placed in &poses {
+                    let Some(score) = window.score(image, placed, (u, v), set.polarity, threshold)
                     else {
                         continue;
                     };
-                    by_angle.push((*a, score));
+                    by_angle.push((placed.angle, score));
                     if best.is_none_or(|b| score > b.score) {
                         best = Some(Hypothesis {
                             pose: Pose {
                                 x: uc * k,
                                 y: vc * k,
-                                angle: *a,
-                                scale: *s,
+                                angle: placed.angle,
+                                scale: placed.scale,
                             },
                             score,
                             rival: 0.0,
@@ -710,23 +922,7 @@ fn search(
         }
         Some(found)
     };
-    let bands: Vec<Option<Vec<Hypothesis>>> = if threads <= 1 {
-        vec![scan(uy0, uy1)]
-    } else {
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = (0..threads)
-                .map(|t| {
-                    let (v0, v1) = ((uy0 + t * band).min(uy1), (uy0 + (t + 1) * band).min(uy1));
-                    let scan = &scan;
-                    scope.spawn(move || scan(v0, v1))
-                })
-                .collect();
-            handles
-                .into_iter()
-                .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-                .collect()
-        })
-    };
+    let bands = ov_core::threads::in_parts(rows, 1, 16, scan);
     for found in bands {
         all.extend(found.ok_or_else(NodeError::cancelled)?);
     }
@@ -746,11 +942,7 @@ fn search(
         let s_step = scale_step(l);
         let a_span = angle_step(l + 1);
         let s_span = scale_step(l + 1);
-        let mut refined = Vec::with_capacity(hypotheses.len());
-        for h in &hypotheses {
-            if ctx.is_cancelled() {
-                return Err(NodeError::cancelled());
-            }
+        let refine = |h: &Hypothesis| -> Option<Hypothesis> {
             let angles = grid(
                 (h.pose.angle - a_span).max(set.min_angle.min(set.max_angle)),
                 (h.pose.angle + a_span).min(set.max_angle.max(set.min_angle)),
@@ -790,13 +982,26 @@ fn search(
                     }
                 }
             }
-            if let Some(mut b) = best {
-                b.rival = rival;
-                if b.score >= if l == 0 { set.min_score } else { coarse(l) } {
-                    refined.push(b);
+            let mut b = best?;
+            b.rival = rival;
+            (b.score >= if l == 0 { set.min_score } else { coarse(l) }).then_some(b)
+        };
+        // In the order of the hypotheses, whoever refines them.
+        let refined = ov_core::threads::in_parts(hypotheses.len(), 1, 16, |part| {
+            let mut refined = Vec::with_capacity(part.len());
+            for h in &hypotheses[part] {
+                if cancel.is_cancelled() {
+                    return None;
                 }
+                refined.extend(refine(h));
             }
-        }
+            Some(refined)
+        });
+        let refined = refined
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(NodeError::cancelled)?
+            .concat();
         hypotheses = suppress(
             refined,
             (set.min_distance / 2.0).max(k * 1.5),
@@ -979,29 +1184,36 @@ fn solve(a: &[[f64; 4]; 4], b: &[f64; 4], n: usize) -> Option<[f64; 4]> {
 
 /// The best score at the hypothesis' place of an orientation at least
 /// `gap` away from its own, over the whole angle range (level 0).
-fn rival_at(image: &Directions, level: &Level, h: &Hypothesis, set: &Settings, gap: f64) -> f64 {
+fn rival_at(
+    image: &Directions<'_>,
+    level: &Level,
+    h: &Hypothesis,
+    set: &Settings,
+    gap: f64,
+) -> f64 {
     let step = (1.0 / level.radius.max(1.0)).atan();
-    let mut best = 0.0f64;
-    for a in grid(set.min_angle, set.max_angle, step) {
-        if angle_difference(a, h.pose.angle) <= gap {
-            continue;
-        }
-        let features = turned(level, a, h.pose.scale, set.units, 1.0);
-        for (du, dv) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
-            if let Some(s) = score_at(
-                image,
-                &features,
-                h.pose.x + du,
-                h.pose.y + dv,
-                set.polarity,
-                0.0,
-                true,
-            ) {
-                best = best.max(s);
+    let angles: Vec<f64> = grid(set.min_angle, set.max_angle, step)
+        .into_iter()
+        .filter(|a| angle_difference(*a, h.pose.angle) > gap)
+        .collect();
+    let best_of = |part: std::ops::Range<usize>| {
+        let mut best = 0.0f64;
+        for a in &angles[part] {
+            let features = turned(level, *a, h.pose.scale, set.units, 1.0);
+            for (du, dv) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                // Only a better one matters; the margin is for rounding.
+                let threshold = (best - 1e-9).max(0.0);
+                let (u, v) = (h.pose.x + du, h.pose.y + dv);
+                if let Some(s) = score_at(image, &features, u, v, set.polarity, threshold, true) {
+                    best = best.max(s);
+                }
             }
         }
-    }
-    best
+        best
+    };
+    ov_core::threads::in_parts(angles.len(), 32, 16, best_of)
+        .into_iter()
+        .fold(0.0, f64::max)
 }
 
 // ------------------------------------------------------------------- node
@@ -1015,6 +1227,84 @@ fn float_input(ctx: &ExecContext<'_>, port: &str, min: f64, max: f64) -> Result<
         .with_code("value-out-of-range"));
     }
     Ok(v)
+}
+
+/// A model made ready to be searched.
+struct PreparedModel {
+    /// The full resolution first. As many as the template allows; how many are
+    /// used depends on the image, too.
+    levels: Vec<Level>,
+    /// The edge points of the level after the last, where there are too few.
+    poor: Option<usize>,
+}
+
+/// The models searched last. One takes about 40 bytes for each edge point of
+/// each level, some ten kilobytes.
+static PREPARED: Memo<PreparedModel> = Memo::new(64);
+
+fn prepare(
+    template: &Image,
+    mask: Option<&Image>,
+    min_contrast: f64,
+    max_features: usize,
+    levels_wanted: i64,
+) -> Result<PreparedModel, NodeError> {
+    let to_model = template.spatial().to_frame;
+    let mut t = Plane::of(template);
+    let mut m = match mask {
+        Some(m) => Plane::of(m),
+        None => Plane::filled(t.w, t.h, 255.0),
+    };
+    // Template contrast for features: the stronger of Minimum Contrast and
+    // a fifth of the template's strongest edge.
+    let strongest = {
+        let g = Gradient::of(&t);
+        (0..g.w * g.h)
+            .map(|i| g.magnitude(i))
+            .fold(0.0f32, f32::max)
+    };
+    let feature_magnitude = (min_contrast as f32 / 2.0).max(strongest / 5.0);
+    if strongest <= 0.0 || feature_magnitude <= 0.0 {
+        return Err(NodeError::invalid_input(format!(
+            "{NODE}: the template has no edges to match"
+        ))
+        .with_code("pattern-without-edges"));
+    }
+    let first = features(&t, &m, &to_model, 1.0, feature_magnitude, max_features);
+    if first.features.len() < MIN_FEATURES {
+        return Err(NodeError::invalid_input(format!(
+            "{NODE}: the template has {} edge points; at least {MIN_FEATURES} are needed",
+            first.features.len()
+        ))
+        .with_code("pattern-without-edges"));
+    }
+    let mut prepared = PreparedModel {
+        levels: vec![first],
+        poor: None,
+    };
+    // Halve while the template stays large enough and keeps enough features.
+    let max_levels = if levels_wanted >= 0 { levels_wanted } else { 4 };
+    for l in 1..=max_levels {
+        if t.w / 2 < 12 || t.h / 2 < 12 {
+            break;
+        }
+        t = t.half();
+        m = m.half();
+        let level = features(
+            &t,
+            &m,
+            &to_model,
+            f64::from(1u32 << l),
+            feature_magnitude * 0.8,
+            max_features,
+        );
+        if level.features.len() < MIN_FEATURES {
+            prepared.poor = Some(level.features.len());
+            break;
+        }
+        prepared.levels.push(level);
+    }
+    Ok(prepared)
 }
 
 fn find_shape(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
@@ -1077,100 +1367,67 @@ fn find_shape(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     // trained at the image's own scale).
     let to_model = template.spatial().to_frame;
     let units = 1.0 / to_model.determinant().abs().sqrt().max(f64::MIN_POSITIVE);
-    let tplane = Plane::of(template);
-    let mplane = match &mask {
-        Some(m) => Plane::of(m),
-        None => Plane::filled(tplane.w, tplane.h, 255.0),
+    // What the model becomes depends on nothing but the model and three
+    // settings, and takes longer than most searches.
+    let mut key = KeyBuilder::new(NODE);
+    let known = |key: &mut KeyBuilder, image: &Image| {
+        content_key(&Value::Image(image.clone())).map(|of| {
+            key.key(&of);
+        })
     };
-    // Template contrast for features: the stronger of Minimum Contrast and
-    // a fifth of the template's strongest edge.
-    let strongest = {
-        let g = Gradient::of(&tplane);
-        (0..g.w * g.h)
-            .map(|i| g.magnitude(i))
-            .fold(0.0f32, f32::max)
-    };
-    let feature_magnitude = (min_contrast as f32 / 2.0).max(strongest / 5.0);
-    if strongest <= 0.0 || feature_magnitude <= 0.0 {
-        return Err(NodeError::invalid_input(format!(
-            "{NODE}: the template has no edges to match"
-        ))
-        .with_code("pattern-without-edges"));
-    }
-
-    // Levels: halve while the template keeps enough features and both
-    // template and image stay large enough.
-    let max_levels = if levels_wanted >= 0 {
-        levels_wanted as usize
-    } else {
-        4
-    };
-    let mut model_levels = vec![features(
-        &tplane,
-        &mplane,
-        &to_model,
-        1.0,
-        feature_magnitude,
-        max_features as usize,
-    )];
-    if model_levels[0].features.len() < MIN_FEATURES {
-        return Err(NodeError::invalid_input(format!(
-            "{NODE}: the template has {} edge points; at least {MIN_FEATURES} are needed",
-            model_levels[0].features.len()
-        ))
-        .with_code("pattern-without-edges"));
-    }
-    // The image's levels, one at a time: only the directions are kept.
-    let pixels = Pixels::of(&image);
-    let (mut t, mut m) = (tplane.clone(), mplane.clone());
-    let (mut iw, mut ih) = (pixels.w, pixels.h);
-    for l in 1..=max_levels {
-        if t.w / 2 < 12 || t.h / 2 < 12 || iw / 2 < 16 || ih / 2 < 16 {
-            break;
-        }
-        t = t.half();
-        m = m.half();
-        let level = features(
-            &t,
-            &m,
-            &to_model,
-            f64::from(1u32 << l),
-            feature_magnitude * 0.8,
+    let keyed = known(&mut key, template).is_some()
+        && mask.as_ref().is_none_or(|m| known(&mut key, m).is_some());
+    key.number(u64::from(mask.is_some()))
+        .number(min_contrast.to_bits())
+        .number(max_features as u64)
+        .number(levels_wanted as u64);
+    let make = || {
+        prepare(
+            template,
+            mask.as_ref(),
+            min_contrast,
             max_features as usize,
-        );
-        if level.features.len() < MIN_FEATURES {
-            if levels_wanted >= 0 {
-                return Err(NodeError::invalid_input(format!(
-                    "{NODE}: level {l} of the template keeps {} edge points; use fewer levels",
-                    level.features.len()
-                ))
-                .with_code("too-many-levels"));
+            levels_wanted,
+        )
+    };
+    let prepared = if keyed {
+        PREPARED.get_or(key.finish(), make)?
+    } else {
+        Arc::new(make()?)
+    };
+    let pixels = Pixels::of(&image);
+    let (mut iw, mut ih) = (pixels.w, pixels.h);
+    let mut used = 1;
+    // Coarser levels as long as the image stays large enough.
+    while iw / 2 >= 16 && ih / 2 >= 16 {
+        match prepared.levels.get(used) {
+            Some(_) => used += 1,
+            None => {
+                if let Some(left) = prepared.poor.filter(|_| levels_wanted >= 0) {
+                    return Err(NodeError::invalid_input(format!(
+                        "{NODE}: level {used} of the template keeps {left} edge points; use fewer \
+                         levels"
+                    ))
+                    .with_code("too-many-levels"));
+                }
+                break;
             }
-            break;
         }
-        model_levels.push(level);
         (iw, ih) = (iw / 2, ih / 2);
     }
+    let model_levels = &prepared.levels[..used];
     let contrast = min_contrast as f32 / 2.0;
-    let mut directions = vec![Directions::of(pixels.w, pixels.h, pixels.at(), contrast)];
-    let mut plane: Option<Plane> = None;
+    let mut directions = vec![Directions::new(Source::Image(&pixels), contrast)];
     for _ in 1..model_levels.len() {
         if ctx.is_cancelled() {
             return Err(NodeError::cancelled());
         }
-        let half = match &plane {
-            None => pixels.half(),
-            Some(p) => p.half(),
+        let half = match directions.last().map(|level| &level.source) {
+            Some(Source::Plane(plane)) => plane.half(),
+            _ => pixels.half(),
         };
-        directions.push(Directions::of(
-            half.w,
-            half.h,
-            |x, y| half.v[y * half.w + x],
-            contrast * 0.8,
-        ));
-        plane = Some(half);
+        directions.push(Directions::new(Source::Plane(half), contrast * 0.8));
     }
-    drop(plane);
 
     // The search area: the whole image, or a region of the image's frame.
     let (w, h) = (f64::from(image.width()), f64::from(image.height()));
@@ -1226,7 +1483,7 @@ fn find_shape(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         units,
         area,
     };
-    let outcome = search(ctx, &pixels, &directions, &model_levels, &settings)?;
+    let outcome = search(ctx, &pixels, &directions, model_levels, &settings)?;
     let found: Vec<&Found> = outcome.found.iter().take(max_matches as usize).collect();
 
     // Outputs: matches as `std.pattern_match` (pose from the model's

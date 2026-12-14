@@ -2242,7 +2242,12 @@
           "status": "not assessed"
         },
         "createBackgroundSubtractorMOG2": {
-          "status": "not assessed"
+          "nodes": [
+            "opencv.video.background"
+          ],
+          "parameters": "history, variance threshold, shadows, learning rate; keeps its model from run to run (src/stateful.rs), starts again when size, format or parameters change or on Reset; frames seen are an output",
+          "status": "supported",
+          "strategy": "custom adapter"
         },
         "estimateRigidTransform": {
           "status": "not assessed"

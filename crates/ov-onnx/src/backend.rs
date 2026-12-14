@@ -474,10 +474,20 @@ fn commit_with(
     builder = builder
         .with_optimization_level(optimization.level())
         .map_err(prepare)?;
+    // Its threads wait for work by turning in place, which is fast between the
+    // operators of a run; after a run they would keep the processors from
+    // everything else (measured: docs/performance.md).
+    builder = builder
+        .with_config_entry("session.force_spinning_stop", "1")
+        .map_err(prepare)?;
+    // ONNX Runtime would take one per processor, also where the process may not.
+    let capacity = ov_core::threads::capacity();
+    let threads = match threads as usize {
+        0 if std::thread::available_parallelism().is_ok_and(|all| capacity < all.get()) => capacity,
+        n => n,
+    };
     if threads > 0 {
-        builder = builder
-            .with_intra_threads(threads as usize)
-            .map_err(prepare)?;
+        builder = builder.with_intra_threads(threads).map_err(prepare)?;
     }
     for (name, bytes) in external {
         builder = builder
@@ -587,6 +597,7 @@ fn run_check(
         runs: 0,
         device: "cpu".into(),
         provider: "CPUExecutionProvider".into(),
+        others: 0,
     };
     session
         .run(
@@ -790,6 +801,19 @@ pub struct OnnxSession {
     /// The device id and its execution provider.
     device: String,
     provider: String,
+    /// The threads ONNX Runtime uses for a run besides the calling one.
+    others: usize,
+}
+
+/// What is counted of the process's threads while a session of `threads` runs
+/// on the processor; 0 threads: ONNX Runtime takes one per core.
+fn others(threads: u32) -> usize {
+    let capacity = ov_core::threads::capacity();
+    let used = match threads as usize {
+        0 => capacity,
+        n => n.min(capacity),
+    };
+    used.saturating_sub(1)
 }
 
 fn shape_i64(t: &Tensor) -> Vec<i64> {
@@ -972,14 +996,15 @@ impl InferenceSession for OnnxSession {
         let session = &mut self.session;
         // A watcher asks ONNX Runtime to stop when the run is cancelled;
         // it stops at its next check between kernels.
+        let _busy = ov_core::threads::occupy(self.others);
         let result = std::thread::scope(|scope| {
-            scope.spawn(|| {
+            let watcher = scope.spawn(|| {
                 while !finished.load(Ordering::Acquire) {
                     if cancel.is_cancelled() {
                         let _ = options.terminate();
                         return;
                     }
-                    std::thread::sleep(Duration::from_millis(5));
+                    std::thread::park_timeout(Duration::from_millis(5));
                 }
             });
             let outcome = session
@@ -1000,6 +1025,8 @@ impl InferenceSession for OnnxSession {
                         .collect::<Result<BTreeMap<_, _>, _>>()
                 });
             finished.store(true, Ordering::Release);
+            // Not at the end of its nap: that would be added to every inference.
+            watcher.thread().unpark();
             outcome
         });
         if cancel.is_cancelled() {
@@ -1194,6 +1221,11 @@ impl InferenceBackend for OnnxBackend {
             schema,
             version: runtime.version.clone(),
             runs: 0,
+            others: if device.is_none() {
+                others(options.threads)
+            } else {
+                0
+            },
             device: device
                 .as_ref()
                 .map_or_else(|| "cpu".to_string(), |d| d.id.clone()),

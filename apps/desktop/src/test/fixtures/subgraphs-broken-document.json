@@ -31,6 +31,7 @@
     "again": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },
@@ -68,6 +69,7 @@
     "first": {
       "capabilities": {
         "deterministic": true,
+        "reads_files": false,
         "side_effects": false,
         "stateful": false
       },

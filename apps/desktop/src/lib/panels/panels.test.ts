@@ -49,7 +49,7 @@ describe('NodeLibrary', () => {
         type_params: [],
         inputs: [],
         outputs: [],
-        capabilities: { stateful: false, deterministic: true, side_effects: false },
+        capabilities: { stateful: false, deterministic: true, side_effects: false, reads_files: false },
       },
     });
     const { model } = await ready(backend);

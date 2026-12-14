@@ -76,16 +76,16 @@ What M7 closed and what stays open, so that nothing is lost.
 
 | From | What | State after M7 | Due |
 | --- | --- | --- | --- |
-| M6 13 | adapters for OpenCV algorithms with state across runs | open | M9 |
+| M6 13 | adapters for OpenCV algorithms with state across runs | **closed in M9** | — |
 | M6 17 | matrix type | **closed in M7** | — |
 | M6 17 | Float64, signed 16-bit, more than four channels | open | when an operation needs them |
 | M6 20 | covariance, reductions, matrix algebra | **closed in M7** | — |
 | M6 21 | Bayer demosaicing | open | M12 |
 | M6 22 | large and separable kernels, Gabor, non-local means | **closed in M7** | — |
 | M6 22 | guided filter | open | when its contrib module is built |
-| M6 25 | non-maximum suppression as a node | open | M9 |
+| M6 25 | non-maximum suppression as a node | **closed in M9** | — |
 | M6 26 | remap, polar | **closed in M7** | — |
-| M6 27 | seeded region growing, colour segmentation as a node | open | M9 |
+| M6 27 | seeded region growing, colour segmentation as a node | **closed in M9** | — |
 | M6 29 | blobs in physical units | **closed in M7** | — |
 | M6 31, 33 | desktop scenarios for features and for registered images | open | M6 follow-up |
 | M6 32 | feature matches across two views | open | M6 follow-up |

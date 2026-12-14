@@ -70,6 +70,9 @@ describe('projectGraph', () => {
     run.report.nodes.push({
       node: 'contrast',
       node_type: 'example.contrast_map',
+      ready_ns: 0,
+      started_ns: 0,
+      thread: 0,
       status: 'ok',
       duration_ns: 1,
       exclusive_duration_ns: 1,
@@ -110,7 +113,7 @@ describe('projectGraph', () => {
           { id: 'roi', display_name: 'Region', description: '', type: 'acme.region', default: null },
         ],
         outputs: [{ id: 'distance', display_name: 'Distance', description: '', type: 'acme.length' }],
-        capabilities: { stateful: false, deterministic: true, side_effects: false },
+        capabilities: { stateful: false, deterministic: true, side_effects: false, reads_files: false },
       },
     };
     const doc = fixtures.emptyDocument();
@@ -236,12 +239,12 @@ describe('groupLibrary', () => {
     expect(groups.flatMap((g) => g.nodes)).toHaveLength(nodes.length);
     expect(groups.map((g) => g.category)).toEqual([...groups.map((g) => g.category)].sort((a, b) => a.localeCompare(b)));
     const example = groups.find((g) => g.category === 'Image/Example');
-    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.contrast_map', 'example.count_drawn', 'example.image.flip', 'example.image.invert']);
+    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.contrast_map', 'example.count_drawn', 'example.image.flip', 'example.image.invert', 'example.image.tone']);
   });
 
   it('searches names, ids, categories and descriptions', () => {
     const ids = (search: string) => groupLibrary(nodes, search).flatMap((g) => g.nodes.map((n) => n.definition.id));
-    expect(ids('example.image')).toEqual(['example.image.flip', 'example.image.invert']);
+    expect(ids('example.image')).toEqual(['example.image.flip', 'example.image.invert', 'example.image.tone']);
     expect(ids('GRAYSCALE')).toContain('std.image.to_grayscale');
     expect(ids('logic').every((id) => id.startsWith('std.logic.'))).toBe(true);
     expect(ids('no such node')).toEqual([]);

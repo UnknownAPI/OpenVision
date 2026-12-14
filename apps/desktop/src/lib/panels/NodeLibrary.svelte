@@ -8,7 +8,7 @@
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Copy from '@lucide/svelte/icons/copy';
-  import { NODE_MIME, SUBGRAPH_MIME } from '$lib/graph/dnd';
+  import { letGo, pickUp } from '$lib/graph/dnd.svelte';
   import { groupLibrary } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
 
@@ -78,10 +78,8 @@
         draggable="true"
         title="Subgraph {subgraph.id}"
         data-testid="library-subgraph-{subgraph.id}"
-        ondragstart={(event) => {
-          event.dataTransfer?.setData(SUBGRAPH_MIME, subgraph.id);
-          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
-        }}
+        ondragstart={(event) => pickUp(event, 'subgraph', subgraph.id)}
+        ondragend={letGo}
         ondblclick={() => model.enterSubgraph(subgraph.id)}
       >
         <div class="min-w-0 flex-1">
@@ -225,10 +223,8 @@
           draggable="true"
           title="{node.definition.id} (from {node.extension})"
           data-testid="library-{node.definition.id}"
-          ondragstart={(event) => {
-            event.dataTransfer?.setData(NODE_MIME, node.definition.id);
-            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
-          }}
+          ondragstart={(event) => pickUp(event, 'node', node.definition.id)}
+          ondragend={letGo}
           ondblclick={() => model.addNode(node.definition.id)}
         >
           <div class="min-w-0 flex-1">

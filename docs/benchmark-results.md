@@ -1235,3 +1235,121 @@ four architectures and five whole inspections of the same board:
 [examples/model-training](../examples/model-training/README.md#how-long-it-takes);
 the numbers as measured are in `results/benchmark.json` there. No graphics card
 was measured.
+
+## Milestone 9: performance and execution
+
+M8.5 (`969cf89`) against M9 (`e573354`), release builds with OpenCV and ONNX Runtime, in
+turns on 2026-12-14: 7 rounds in processes of their own, 15 runs each after 3 to warm up,
+median of the medians. Intel Core Ultra 7 356H, 16 threads, 31 GB, Windows 11, on mains,
+nothing else running. Raw numbers: `examples/performance/results/`; how to repeat it:
+[examples/performance](../examples/performance/README.md). Published values are equal in
+all 22 without tolerance (`equal.mjs`). "No difference shown": some
+rounds of one build were as fast as some of the other; everything else has p = 0.001
+(Mann-Whitney, two-sided, over the rounds).
+
+| Workload | M8.5, ms | M9, ms | M9 takes | First run of a process, ms |
+| --- | ---: | ---: | ---: | ---: |
+| industrial inspection 640x480 | 20.4 | 5.56 | 27 % | 49.5 → 39.7 |
+| multiple components 640x480 | 8.66 | 4.00 | 46 % | 37.3 → 32.9 |
+| industrial inspection 1920x1200 | 50.8 | 8.55 | 17 % | 77.6 → 43.4 |
+| multiple components 1920x1200 | 25.7 | 8.92 | 35 % | 52.8 → 38.8 |
+| industrial inspection 4096x3000 | 197 | 29.5 | 15 % | 225 → 64.4 |
+| multiple components 4096x3000 | 77.9 | 24.3 | 31 % | 108 → 55.9 |
+| 1000 components 4096x3000 | 303 | 59.7 | 20 % | 343 → 103 |
+| precision measurement | 0.79 | 0.63 | 79 % | 30.2 → 30.3 |
+| edge localization | 23.7 | 7.18 | 30 % | 50.9 → 38.1 |
+| calibrated measurement | 21.0 | 10.1 | 48 % | 51.5 → 45.3 |
+| raster overlays | 0.26 | 0.24 | no difference shown | 25.7 → 27.9 |
+| nested functions | 0.02 | 0.03 | **130 %, slower** | 25.7 → 28.1 |
+| PCB, classical | 281 | 49.7 | 18 % | 314 → 125 |
+| PCB, fixed statistics | 202 | 43.8 | 22 % | 301 → 157 |
+| PCB, hybrid with fixed statistics | 459 | 61.6 | 13 % | 506 → 186 |
+| PCB, trained hybrid | 398 | 53.1 | 13 % | 1729 → 1525 |
+| candle, trained anomaly model | 35.6 | 19.6 | 55 % | 190 → 179 |
+| capsules | 102 | 62.2 | 61 % | 156 → 115 |
+| surface of macaroni | 23.3 | 14.4 | 62 % | 58.6 → 48.4 |
+| marking of a board | 326 | 33.9 | 10 % | 437 → 201 |
+| 1000 additions in 10 chains | 0.33 | 0.46 | **137 %, slower** | 34.1 → 37.9 |
+| 8 independent branches 4096x3000 | 128 | 30.8 | 24 % | 158 → 63.3 |
+
+Two small workloads got slower: their tiny steps cost 0.01 and 0.12 ms more per
+run, because dependencies, copies and reuse are kept account of. A new process that does little
+starts 2 to 4 ms later. The times of one series were thrown away and taken again: something
+else had used the computer, and the unchanged M8.5 was up to a fifth slower in it.
+
+**What knowing files by content costs.** Until the last day of M9 a file counted as
+unchanged when its size and times were the same, and a model replaced under the same ones
+gave the old result. Now every file is read and compared: about 10 ms for 100 MB in memory
+with several threads, three times that with one. The board inspection carries 376 MB of
+learned statistics and pays the most: 42 → 53 ms, with one thread 166 → 271 ms; a model of
+some megabytes pays nothing that shows; a preview of a 12-megapixel picture 1 to 2 ms more.
+
+**Finding the pattern at any angle** was the largest cost in real pictures. A position is
+given up as soon as even a perfect rest could not reach the score asked for; directions
+are computed only where a hypothesis needs them, and the turned models are kept for the next
+picture. The scores are the same to the last bit. What remains is divided among free threads.
+
+**Where the time of one inspection goes** (board found, turned upright, judged by a
+trained network):
+
+| Stage | M8.5, ms | M9, ms |
+| --- | ---: | ---: |
+| reading the picture | 6.89 | 4.97 |
+| localization | 369 | 27.4 |
+| alignment | 1.60 | 1.41 |
+| opening the model | 0.47 | 38.4 |
+| preprocessing | 9.57 | 2.43 |
+| inference | 13.0 | 12.2 |
+| postprocessing and region analysis | 3.53 | 1.57 |
+| the engine itself | 0.06 | 0.33 |
+| **whole** | 406 | 55.3 |
+| whole, with full diagnostics | 406 | 56.7 |
+| whole, held to one thread | cannot be asked for | 279 |
+
+**More threads** (all reports equal to that with one):
+
+| Workload | 1 thread, ms | 4, ms | 16, ms | 16 against 1 | Memory, 1 → 16 | Stops after its limit (1 / 16 threads) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| industrial inspection 4096x3000 | 47.0 | 31.1 | 29.6 | ×1.59 | 51 → 54 MB | 29 / 14 ms |
+| multiple components 4096x3000 | 48.1 | 27.2 | 23.5 | ×2.05 | 131 → 140 MB | 1 / 1 ms |
+| 1000 components 4096x3000 | 198 | 85.0 | 72.3 | ×2.73 | 144 → 155 MB | 33 / 1 ms |
+| nested functions | 0.03 | 0.03 | 0.03 | ×1.02 | 36 → 36 MB | too short to stop |
+| PCB, trained hybrid | 271 | 91.2 | 61.1 | ×4.43 | 784 → 785 MB | 1438 / 1253 ms |
+| capsules | 82.4 | 63.0 | 60.2 | ×1.37 | 54 → 68 MB | 18 / 13 ms |
+| 8 independent branches 4096x3000 | 137 | 41.4 | 31.0 | ×4.44 | 43 → 43 MB | 5 / 1 ms |
+
+So threads bring 1.4 to 4.4 times here, and the rest of the gain in the next table comes from
+doing less. What was asked to stop while it opened a model answers only when the model is
+open, over a second later: ONNX Runtime cannot be interrupted there. Until this measurement
+`--threads 1` had not held for parallel parts inside a step; now it does.
+
+**Memory**, the highest working set:
+
+| Workload | M8.5, MB | M9, MB |
+| --- | ---: | ---: |
+| industrial inspection 640x480 | 26 | 27 |
+| multiple components 640x480 | 25 | 30 |
+| industrial inspection 1920x1200 | 33 | 31 |
+| multiple components 1920x1200 | 46 | 50 |
+| industrial inspection 4096x3000 | 61 | 53 |
+| multiple components 4096x3000 | 143 | 138 |
+| 1000 components 4096x3000 | 192 | 155 |
+| precision measurement | 21 | 23 |
+| edge localization | 21 | 23 |
+| calibrated measurement | 26 | 27 |
+| raster overlays | 27 | 28 |
+| nested functions | 37 | 39 |
+| PCB, classical | 58 | 64 |
+| PCB, fixed statistics | 185 | 144 |
+| PCB, hybrid with fixed statistics | 198 | 157 |
+| PCB, trained hybrid | 783 | 786 |
+| candle, trained anomaly model | 178 | 177 |
+| capsules | 59 | 69 |
+| surface of macaroni | 35 | 35 |
+| marking of a board | 95 | 100 |
+| 1000 additions in 10 chains | 245 | 246 |
+| 8 independent branches 4096x3000 | 42 | 43 |
+
+**Again with one change** (`incremental.json`) and **previews** (`previews.json`): in
+[performance.md](performance.md) and the [report](m9-report.md). **The window**:
+[interaction-performance.md](interaction-performance.md).

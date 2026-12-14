@@ -6,20 +6,29 @@
 //! node, so every place a subgraph is used has its own node objects and
 //! their state.
 
-use std::sync::Arc;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use ov_core::{
-    ErrorFrame, ExecContext, InterfaceId, Node, NodeError, NodeFactory, PortId, SubgraphId, Type,
-    Value,
+    ContentKey, ErrorFrame, ExecContext, InterfaceId, KeyBuilder, Node, NodeError, NodeFactory,
+    NodeId, PortId, SubgraphId, Type, Value, content_key,
 };
 
 use crate::compile::Plan;
-use crate::execute::{Executor, Host, NestedRun, NodeStatus, RunStatus, Validity};
+use crate::execute::{
+    Executor, Host, NestedRun, NodeStatus, Repeated, RunStatus, Shared, TraceLevel, Validity,
+};
+use crate::schedule::WORTH_A_THREAD;
 
 /// One subgraph an operation can run, with the node objects of this place.
 pub(crate) struct Body {
     subgraph: SubgraphId,
     executor: Executor,
+    /// What its runs have in common, in a loop.
+    repeated: Repeated,
 }
 
 impl Body {
@@ -33,7 +42,13 @@ impl Body {
         Ok(Self {
             subgraph: subgraph.clone(),
             executor,
+            repeated: Repeated::default(),
         })
+    }
+
+    /// The same subgraph with node objects of its own.
+    fn another(&self) -> Result<Self, NodeError> {
+        Self::new(&self.subgraph, self.executor.shared_plan())
     }
 
     pub fn reset(&mut self) {
@@ -57,30 +72,47 @@ impl Body {
     }
 
     /// Runs the subgraph once with `inputs` (by interface identifier) and
-    /// returns its outputs. A failure inside is returned as the failure of
-    /// the calling node, with the place it happened added to its path.
+    /// returns its outputs. `keys` say how the first of them are recognised.
+    /// A failure inside is returned as the failure of the calling node, with
+    /// the place it happened added to its path.
     pub fn run(
         &mut self,
         inputs: &[(PortId, Value)],
+        keys: &[Option<ContentKey>],
         label: Option<&str>,
         iteration: Option<u64>,
-        ctx: &ExecContext<'_>,
-    ) -> Result<Vec<(InterfaceId, Value)>, NodeError> {
-        let host = ctx.host::<Host>().ok_or_else(|| {
-            NodeError::internal("a structured operation can only run inside the engine")
-        })?;
+        host: &Host,
+    ) -> Outputs {
+        let (run, outputs) = self.run_apart(inputs, keys, label, iteration, host);
+        if let Some(run) = run {
+            host.record(run);
+        }
+        outputs
+    }
+
+    /// Like [`Body::run`], without keeping the report.
+    fn run_apart(
+        &mut self,
+        inputs: &[(PortId, Value)],
+        keys: &[Option<ContentKey>],
+        label: Option<&str>,
+        iteration: Option<u64>,
+        host: &Host,
+    ) -> (Option<NestedRun>, Outputs) {
         let limit = host.shared.budget.max_call_depth;
         if host.depth >= limit {
-            return Err(NodeError::budget(format!(
+            let error = NodeError::budget(format!(
                 "subgraphs are nested more than {limit} levels deep"
-            )));
+            ));
+            return (None, Err(error));
         }
+        let started = host.shared.elapsed();
         let report = self.executor.run_nested(
             inputs,
+            keys,
             host,
             (&self.subgraph, label, iteration),
-            ctx.cancellation(),
-            ctx.base_dir(),
+            &mut self.repeated,
         );
         let failure = match report.status {
             RunStatus::Completed => None,
@@ -119,25 +151,33 @@ impl Body {
                 }
             }
         }
-        host.record(NestedRun {
+        let run = NestedRun {
             subgraph: self.subgraph.clone(),
             label: label.map(str::to_owned),
             iteration,
             status: report.status,
+            started,
             duration: report.total_duration,
             nodes: report.nodes,
-        });
-        if let Some(error) = failure {
-            return Err(error);
-        }
-        if let Some(reason) = unusable {
-            return Err(NodeError::internal(format!(
+        };
+        let outputs = match (failure, unusable) {
+            (Some(error), _) => Err(error),
+            (None, Some(reason)) => Err(NodeError::internal(format!(
                 "subgraph `{}` completed without a usable result: {reason}",
                 self.subgraph
-            )));
-        }
-        Ok(outputs)
+            ))),
+            (None, None) => Ok(outputs),
+        };
+        (Some(run), outputs)
     }
+}
+
+type Outputs = Result<Vec<(InterfaceId, Value)>, NodeError>;
+
+/// The engine's side of the node execution `ctx` belongs to.
+fn host_of<'a>(ctx: &ExecContext<'a>) -> Result<&'a Host, NodeError> {
+    ctx.host::<Host>()
+        .ok_or_else(|| NodeError::internal("a structured operation can only run inside the engine"))
 }
 
 /// `call`: runs one subgraph once; ports are the subgraph's interface.
@@ -147,7 +187,9 @@ struct Call {
 
 impl Node for Call {
     fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
-        let outputs = self.body.run(ctx.inputs(), None, None, ctx)?;
+        let host = host_of(ctx)?;
+        let keys = host.input_keys.take();
+        let outputs = self.body.run(ctx.inputs(), &keys, None, None, host)?;
         for (id, value) in outputs {
             ctx.set_output(id.as_str(), value)?;
         }
@@ -216,7 +258,9 @@ impl Node for Branch {
         let Some(body) = body else {
             return Ok(());
         };
-        let outputs = body.run(ctx.inputs(), Some(label.as_str()), None, ctx)?;
+        let host = host_of(ctx)?;
+        let keys = host.input_keys.take();
+        let outputs = body.run(ctx.inputs(), &keys, Some(label.as_str()), None, host)?;
         for (id, value) in outputs {
             ctx.set_output(id.as_str(), value)?;
         }
@@ -303,14 +347,275 @@ pub(crate) struct LoopSpec {
     /// Outputs gathered into one list per run, with their element types.
     pub collected: Vec<(InterfaceId, Type)>,
     pub max_iterations: u64,
+    /// No iteration can see another one: nothing is carried, nothing stops
+    /// the loop early, and the body has neither effects nor state.
+    pub apart: bool,
 }
 
-/// `for_each` and `repeat`: runs the body once per iteration, in order, on
-/// the calling thread. Every iteration is charged to the run's budget and
-/// checks for cancellation, so a loop over an empty body is bounded too.
+/// `for_each` and `repeat`: runs the body once per iteration. Every iteration
+/// is charged to the run's budget and checks for cancellation, so a loop over
+/// an empty body is bounded too.
+///
+/// Iterations that cannot see each other may run at the same time, each
+/// thread with node objects of its own. The result and the report are those of
+/// running them in order: results are joined by iteration, and when one fails
+/// it is the first that counts.
 struct Loop {
     spec: Arc<LoopSpec>,
     body: Body,
+    /// More bodies, for the threads that took part in an earlier run.
+    others: Vec<Body>,
+    /// The steps of the body that give the same in every iteration.
+    invariant: Option<Arc<Vec<bool>>>,
+}
+
+/// What one run of a loop goes through.
+struct Passes {
+    items: Option<Vec<Value>>,
+    list_key: Option<ContentKey>,
+    /// Everything the body reads that is not the item or the index.
+    passed: Vec<(PortId, Value)>,
+    keys: Vec<Option<ContentKey>>,
+}
+
+impl Passes {
+    fn item(&self, iteration: u64) -> Option<&Value> {
+        self.items.as_ref()?.get(usize::try_from(iteration).ok()?)
+    }
+
+    fn run(
+        &self,
+        spec: &LoopSpec,
+        body: &mut Body,
+        iteration: u64,
+        host: &Host,
+    ) -> (Option<NestedRun>, Outputs) {
+        let mut inputs = self.passed.clone();
+        let mut keys = self.keys.clone();
+        if let (Some((port, _)), Some(item)) = (&spec.item, self.item(iteration)) {
+            inputs.push((port.clone(), item.clone()));
+            if host.shared.cache.is_some() {
+                keys.resize(inputs.len() - 1, None);
+                keys.push(self.key_of_item(iteration, item));
+            }
+        }
+        if let Some(port) = &spec.index {
+            let index = i64::try_from(iteration).unwrap_or(i64::MAX);
+            inputs.push((port.clone(), Value::Int(index)));
+        }
+        body.run_apart(&inputs, &keys, None, Some(iteration), host)
+    }
+
+    /// Small items are known by what they are: of a list that changed, those
+    /// that did not are still recognised. Pixels are known by the list.
+    fn key_of_item(&self, iteration: u64, item: &Value) -> Option<ContentKey> {
+        match item {
+            Value::Image(_) | Value::Tensor(_) | Value::List(_) => None,
+            other => content_key(other),
+        }
+        .or_else(|| {
+            let mut builder = KeyBuilder::new("item");
+            builder.key(self.list_key.as_ref()?).number(iteration);
+            Some(builder.finish())
+        })
+    }
+}
+
+/// The iterations of one loop that several threads work on.
+struct Race {
+    spec: Arc<LoopSpec>,
+    passes: Passes,
+    shared: Arc<Shared>,
+    depth: usize,
+    place: String,
+    /// The loop itself.
+    node: Option<NodeId>,
+    planned: u64,
+    /// How many iterations a thread takes at once.
+    chunk: u64,
+    next: AtomicU64,
+    /// The first iteration known to have failed.
+    failed: AtomicU64,
+    finish: Mutex<Finish>,
+    wake: Condvar,
+}
+
+/// The result of one iteration; the report only if it may be kept.
+struct Lap {
+    iteration: u64,
+    run: Option<NestedRun>,
+    outputs: Outputs,
+}
+
+#[derive(Default)]
+struct Finish {
+    laps: Vec<Lap>,
+    files: BTreeSet<PathBuf>,
+    bodies: Vec<Body>,
+    /// Threads that are still at work.
+    running: usize,
+    /// A thread ended without doing its part: a defect of the engine.
+    lost: bool,
+}
+
+impl Race {
+    fn lock(&self) -> MutexGuard<'_, Finish> {
+        self.finish.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes iterations until there are none left that matter.
+    fn take_part(&self, body: &mut Body) {
+        let host = Host::new(Arc::clone(&self.shared), self.depth, self.place.clone());
+        host.current.replace(self.node.clone());
+        let trace = &self.shared.trace;
+        let mut laps = Vec::new();
+        'all: loop {
+            let first = self.next.fetch_add(self.chunk, Ordering::Relaxed);
+            for iteration in first..first.saturating_add(self.chunk).min(self.planned) {
+                // What comes after a failure does not count.
+                if iteration > self.failed.load(Ordering::Relaxed) {
+                    break 'all;
+                }
+                let charged = if self.shared.cancel.is_cancelled() {
+                    Err(NodeError::cancelled())
+                } else {
+                    self.shared.charge_iteration()
+                };
+                let (run, outputs) = match charged {
+                    Ok(()) => self.passes.run(&self.spec, body, iteration, &host),
+                    Err(error) => (None, Err(error)),
+                };
+                if outputs.is_err() {
+                    self.failed.fetch_min(iteration, Ordering::Relaxed);
+                }
+                // A report that is one too many is not held until the end.
+                let run = run.filter(|run| {
+                    run.status != RunStatus::Completed
+                        || (trace.level != TraceLevel::Minimal
+                            && iteration < trace.max_iterations_per_node as u64)
+                });
+                laps.push(Lap {
+                    iteration,
+                    run,
+                    outputs,
+                });
+            }
+            if first.saturating_add(self.chunk) >= self.planned {
+                break;
+            }
+        }
+        let mut finish = self.lock();
+        finish.laps.append(&mut laps);
+        finish.files.extend(host.take_files());
+    }
+}
+
+/// Says that a thread is done, however it ended.
+struct Leaving {
+    race: Arc<Race>,
+    body: Option<Body>,
+}
+
+impl Drop for Leaving {
+    fn drop(&mut self) {
+        let mut finish = self.race.lock();
+        finish.running -= 1;
+        finish.lost |= std::thread::panicking();
+        finish.bodies.extend(self.body.take());
+        drop(finish);
+        self.race.wake.notify_all();
+    }
+}
+
+impl Loop {
+    /// Runs the iterations from `first` on several threads and returns what
+    /// they gave, in order, up to and with the first that failed.
+    fn race(
+        &mut self,
+        passes: Passes,
+        first: u64,
+        planned: u64,
+        each: Duration,
+        host: &Host,
+    ) -> (Passes, Vec<Lap>) {
+        let each = crate::execute::nanos(each).max(1);
+        let left = planned - first;
+        // Enough work at once that taking it costs little beside, and enough
+        // pieces that the threads end at about the same time.
+        let chunk = (WORTH_A_THREAD / each).clamp(1, (left / 8).max(1));
+        let began = Instant::now();
+        let race = Arc::new(Race {
+            spec: Arc::clone(&self.spec),
+            passes,
+            shared: Arc::clone(&host.shared),
+            depth: host.depth,
+            place: host.place.clone(),
+            node: host.current.borrow().clone(),
+            planned,
+            chunk,
+            next: AtomicU64::new(first),
+            failed: AtomicU64::new(u64::MAX),
+            finish: Mutex::default(),
+            wake: Condvar::new(),
+        });
+        for _ in 1..left.div_ceil(chunk) {
+            let Some(helper) = host.shared.helper() else {
+                break;
+            };
+            let body = match self.others.pop() {
+                Some(body) => body,
+                None => match self.body.another() {
+                    Ok(body) => body,
+                    // The threads there are do the work.
+                    Err(_) => break,
+                },
+            };
+            let mut body = body;
+            body.repeated = self.body.repeated.clone();
+            race.lock().running += 1;
+            let mut leaving = Leaving {
+                race: Arc::clone(&race),
+                body: Some(body),
+            };
+            helper.run(move || {
+                let race = Arc::clone(&leaving.race);
+                if let Some(body) = &mut leaving.body {
+                    race.take_part(body);
+                }
+            });
+        }
+        race.take_part(&mut self.body);
+        let mut finish = race.lock();
+        while finish.running > 0 {
+            finish = race
+                .wake
+                .wait(finish)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        self.others.append(&mut finish.bodies);
+        host.named(std::mem::take(&mut finish.files));
+        let mut laps = std::mem::take(&mut finish.laps);
+        if finish.lost {
+            laps.push(Lap {
+                iteration: first,
+                run: None,
+                outputs: Err(NodeError::internal("a thread of the loop was lost")),
+            });
+        }
+        drop(finish);
+        laps.sort_by_key(|lap| lap.iteration);
+        if let Some(failed) = laps.iter().position(|lap| lap.outputs.is_err()) {
+            laps.truncate(failed + 1);
+        }
+        host.spend(began.elapsed());
+        let passes = Passes {
+            items: race.passes.items.clone(),
+            list_key: race.passes.list_key,
+            passed: race.passes.passed.clone(),
+            keys: Vec::new(),
+        };
+        (passes, laps)
+    }
 }
 
 fn flag(outputs: &[(InterfaceId, Value)], name: &InterfaceId) -> Result<bool, NodeError> {
@@ -325,9 +630,8 @@ fn flag(outputs: &[(InterfaceId, Value)], name: &InterfaceId) -> Result<bool, No
 impl Node for Loop {
     fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         let spec = Arc::clone(&self.spec);
-        let host = ctx.host::<Host>().ok_or_else(|| {
-            NodeError::internal("a structured operation can only run inside the engine")
-        })?;
+        let host = host_of(ctx)?;
+        let keys = host.input_keys.take();
         let limit = spec.max_iterations;
 
         // What the loop goes through: the items of a list, or a count.
@@ -375,33 +679,74 @@ impl Node for Loop {
             // A loop that runs until the body stops it has no input of its own.
             (None, Some(_)) => "",
         };
-        let mut passed: Vec<(PortId, Value)> = ctx
-            .inputs()
-            .iter()
-            .filter(|(port, _)| port.as_str() != own)
-            .cloned()
-            .collect();
+        let mut passes = Passes {
+            items,
+            list_key: None,
+            passed: Vec::with_capacity(ctx.inputs().len()),
+            keys: Vec::with_capacity(keys.len()),
+        };
+        for (at, (port, value)) in ctx.inputs().iter().enumerate() {
+            let key = keys.get(at).copied().flatten();
+            if port.as_str() == own {
+                passes.list_key = key;
+            } else {
+                passes.passed.push((port.clone(), value.clone()));
+                passes.keys.push(key);
+            }
+        }
         let mut collected: Vec<Vec<Value>> = spec.collected.iter().map(|_| Vec::new()).collect();
         let mut kept: Vec<Value> = Vec::new();
         let mut stopped = spec.stop.is_none();
 
-        for iteration in 0..planned {
-            if ctx.is_cancelled() {
-                return Err(NodeError::cancelled());
-            }
-            host.shared.charge_iteration()?;
-            let mut inputs = passed.clone();
-            let item = items
-                .as_ref()
-                .and_then(|items| items.get(usize::try_from(iteration).ok()?));
-            if let (Some((port, _)), Some(item)) = (&spec.item, item) {
-                inputs.push((port.clone(), item.clone()));
-            }
-            if let Some(port) = &spec.index {
-                let index = i64::try_from(iteration).unwrap_or(i64::MAX);
-                inputs.push((port.clone(), Value::Int(index)));
-            }
-            let outputs = self.body.run(&inputs, None, Some(iteration), ctx)?;
+        // A debugged run shows every step of every iteration.
+        self.body.repeated = Repeated {
+            steps: (host.shared.debug.is_none() && planned > 1)
+                .then(|| self.invariant.clone())
+                .flatten(),
+            known: None,
+        };
+        // Iterations that were run apart, waiting to be joined.
+        let mut laps = Vec::new().into_iter();
+        let mut iteration = 0;
+        while iteration < planned {
+            let lap = match laps.next() {
+                Some(lap) => {
+                    let Lap { run, outputs, .. } = lap;
+                    match run {
+                        Some(run) => host.keep(run),
+                        None if outputs.is_ok() => host.omit(),
+                        None => {}
+                    }
+                    outputs
+                }
+                None => {
+                    if ctx.is_cancelled() {
+                        return Err(NodeError::cancelled());
+                    }
+                    host.shared.charge_iteration()?;
+                    let (run, outputs) = passes.run(&spec, &mut self.body, iteration, host);
+                    let each = run.as_ref().map_or(Duration::ZERO, |run| run.duration);
+                    if let Some(run) = run {
+                        host.record(run);
+                    }
+                    // One iteration told what they take.
+                    let left = planned - iteration - 1;
+                    let worth = crate::execute::nanos(each).saturating_mul(left);
+                    if spec.apart
+                        && outputs.is_ok()
+                        && left > 1
+                        && host.shared.may_race()
+                        && worth >= 2 * WORTH_A_THREAD
+                    {
+                        let (back, done) = self.race(passes, iteration + 1, planned, each, host);
+                        passes = back;
+                        laps = done.into_iter();
+                    }
+                    outputs
+                }
+            };
+            let outputs = lap?;
+            let item = passes.item(iteration);
             if let (Some(name), Some(item)) = (&spec.keep, item) {
                 if flag(&outputs, name)? {
                     kept.push(item.clone());
@@ -413,11 +758,14 @@ impl Node for Loop {
             };
             for (id, value) in outputs {
                 if spec.carry.contains(&id) {
-                    if let Some(entry) = passed
-                        .iter_mut()
-                        .find(|(port, _)| port.as_str() == id.as_str())
-                    {
-                        entry.1 = value;
+                    let at =
+                        (passes.passed.iter()).position(|(port, _)| port.as_str() == id.as_str());
+                    if let Some(at) = at {
+                        passes.passed[at].1 = value;
+                        // From now on known by what it is.
+                        if let Some(key) = passes.keys.get_mut(at) {
+                            *key = None;
+                        }
                     }
                 } else if let Some(position) =
                     spec.collected.iter().position(|(name, _)| *name == id)
@@ -429,6 +777,7 @@ impl Node for Loop {
                 stopped = true;
                 break;
             }
+            iteration += 1;
         }
         if !stopped {
             return Err(NodeError::budget(format!(
@@ -441,7 +790,8 @@ impl Node for Loop {
                 .map_err(|error| NodeError::internal(format!("collected values: {error}")))
         };
         for name in &spec.carry {
-            let value = passed
+            let value = passes
+                .passed
                 .iter()
                 .find(|(port, _)| port.as_str() == name.as_str())
                 .map(|(_, value)| value.clone())
@@ -461,14 +811,24 @@ impl Node for Loop {
 
     fn reset(&mut self) {
         self.body.reset();
+        for body in &mut self.others {
+            body.reset();
+        }
     }
 
     fn end_run(&mut self) -> Result<(), NodeError> {
-        self.body.finish()
+        // Every body is told, also after one of them failed.
+        self.others
+            .iter_mut()
+            .fold(self.body.finish(), |first, body| {
+                let result = body.finish();
+                first.and(result)
+            })
     }
 }
 
 struct LoopFactory {
+    invariant: Option<Arc<Vec<bool>>>,
     spec: Arc<LoopSpec>,
     subgraph: SubgraphId,
     plan: Arc<Plan>,
@@ -479,6 +839,8 @@ impl NodeFactory for LoopFactory {
         Ok(Box::new(Loop {
             spec: Arc::clone(&self.spec),
             body: Body::new(&self.subgraph, &self.plan)?,
+            others: Vec::new(),
+            invariant: self.invariant.clone(),
         }))
     }
 }
@@ -488,7 +850,13 @@ pub(crate) fn looped(
     subgraph: SubgraphId,
     plan: Arc<Plan>,
 ) -> Arc<dyn NodeFactory> {
+    let varying = (spec.item.iter().map(|(port, _)| port.as_str()))
+        .chain(spec.index.iter().map(PortId::as_str))
+        .chain(spec.carry.iter().map(InterfaceId::as_str))
+        .collect();
+    let invariant = plan.invariant(&varying);
     Arc::new(LoopFactory {
+        invariant: invariant.contains(&true).then(|| Arc::new(invariant)),
         spec: Arc::new(spec),
         subgraph,
         plan,
@@ -507,9 +875,8 @@ struct Try {
 
 impl Node for Try {
     fn execute(&mut self, ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
-        let host = ctx.host::<Host>().ok_or_else(|| {
-            NodeError::internal("a structured operation can only run inside the engine")
-        })?;
+        let host = host_of(ctx)?;
+        let keys = host.input_keys.take();
         let retrying = self.attempts > 1;
         let mut last = None;
         for attempt in 0..u64::from(self.attempts) {
@@ -521,7 +888,7 @@ impl Node for Try {
                 host.shared.charge_iteration()?;
             }
             let numbered = retrying.then_some(attempt);
-            match self.body.run(ctx.inputs(), Some("body"), numbered, ctx) {
+            match (self.body).run(ctx.inputs(), &keys, Some("body"), numbered, host) {
                 Ok(outputs) => {
                     for (id, value) in outputs {
                         ctx.set_output(id.as_str(), value)?;
@@ -547,7 +914,7 @@ impl Node for Try {
         };
         let mut inputs = ctx.inputs().to_vec();
         inputs.push((PortId::from_static("error"), Value::from(described)));
-        let outputs = fallback.run(&inputs, Some("fallback"), None, ctx)?;
+        let outputs = fallback.run(&inputs, &keys, Some("fallback"), None, host)?;
         for (id, value) in outputs {
             ctx.set_output(id.as_str(), value)?;
         }

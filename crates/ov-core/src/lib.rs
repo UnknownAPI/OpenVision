@@ -13,25 +13,31 @@ pub mod data;
 pub mod diagnostics;
 pub mod function;
 pub mod id;
+pub mod identity;
 pub mod image;
 pub mod imaging;
 pub mod inference;
 pub mod mapping;
 pub mod mask;
+pub mod memo;
+pub mod memory;
 pub mod node;
 pub mod overlay;
 pub mod persistence;
 pub mod plot;
+pub mod preview;
 pub mod quantity;
 pub mod raster;
 pub mod registry;
 pub mod remap;
 pub mod render;
 pub mod resources;
+pub mod search;
 pub mod selection;
 pub mod structs;
 pub mod tensor;
 pub mod tensor_file;
+pub mod threads;
 pub mod training;
 pub mod types;
 pub mod value;
@@ -46,6 +52,7 @@ pub use id::{
     ExtensionId, FieldId, FunctionId, IdError, InterfaceId, NodeId, NodeTypeId, PortId, SubgraphId,
     TypeId, TypeVarId, UnitId, VariableId, VariantId,
 };
+pub use identity::{ContentKey, KeyBuilder, content_key, file_key};
 pub use image::{
     Affine2, DEFAULT_IMAGE_FRAME, Image, ImageCalibration, ImageError, ImageSpatial, PixelFormat,
 };
@@ -60,6 +67,8 @@ pub use mapping::{
     MatrixMapping, PlaneMapping,
 };
 pub use mask::{MAX_MASK_SIDE, Mask, MaskError, MaskOp, Span};
+pub use memo::Memo;
+pub use memory::{Copies, CopyKind, MemoryKind, MemoryReport, MemoryUse};
 pub use node::{
     Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
     NodeError, NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,
@@ -70,10 +79,10 @@ pub use overlay::{
     OverlaySupport, PartsFn, PlaceFn, Placement, RemoveFn, Shape, ShapeMap,
 };
 pub use persistence::{
-    CompanionFiles, MAX_SUMMARY_ROWS, ReadResource, ResourceCodec, ResourceError, ResourceFile,
-    ResourceFormat, ResourceFormatDefinition, ResourceLoader, ResourcePin, ResourceSource,
-    ResourceSourceDescription, ResourceSummary, SourcePreset, SourceRequest, StarterRequest,
-    SummaryTable, read_resource,
+    CompanionFiles, MAX_SUMMARY_ROWS, ReadResource, ResourceCodec, ResourceDifference,
+    ResourceError, ResourceFile, ResourceFormat, ResourceFormatDefinition, ResourceLoader,
+    ResourcePin, ResourceSource, ResourceSourceDescription, ResourceSummary, SourcePreset,
+    SourceRequest, StarterRequest, SummaryTable, read_resource,
 };
 pub use plot::{
     MAX_PLOT_POINTS, MAX_PLOTS, MarkerState, Plot, PlotAxis, PlotDefinition, PlotEntry, PlotLevel,
@@ -104,7 +113,7 @@ pub use tensor::{
     DeviceTensor, Element, ElementType, FeatureMap, HISTOGRAM_BINS, HostData, HostSlice,
     MAX_FEATURE_MAP_SIDE, MAX_WINDOW, Quantization, Storage, Tensor, TensorError, TensorHistogram,
     TensorPlacement, TensorStatistics, TensorSummary, TensorWindow, broadcast_shapes,
-    contiguous_strides, resolve_axis, strided_indices,
+    contiguous_strides, resolve_axis, strided_indices, strided_lines,
 };
 pub use types::{
     BaseDimension, Capability, Dimension, EnumVariant, FieldDefinition, MAX_TYPE_DEPTH, ScalarRepr,

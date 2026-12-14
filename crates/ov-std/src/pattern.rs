@@ -165,12 +165,13 @@ fn train(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
         _ => None,
     };
     // NCC is undefined on a flat template: refuse it here, not at matching.
-    let used: Vec<f64> = pixels
-        .data()
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| mask.as_ref().is_none_or(|m| m.data()[*i] != 0))
-        .map(|(_, v)| f64::from(*v))
+    let used: Vec<f64> = (0..pixels.height() as usize)
+        .flat_map(|y| {
+            let inside = mask.as_ref().map(|mask| mask.row(y));
+            (pixels.row(y).iter().enumerate())
+                .filter(move |(x, _)| inside.is_none_or(|mask| mask[*x] != 0))
+                .map(|(_, v)| f64::from(*v))
+        })
         .collect();
     let mean = used.iter().sum::<f64>() / used.len().max(1) as f64;
     let variance = used.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / used.len().max(1) as f64;
@@ -641,23 +642,28 @@ fn decode_model(
 /// `pattern-not-found` for a missing file, `invalid-pattern-file`,
 /// `checksum-mismatch`, and the reader's own (`resource-too-large`, …).
 pub fn read_model(path: &std::path::Path) -> Result<Value, NodeError> {
-    ov_core::read_resource(&resource_format(), path)
-        .map(|read| read.value)
-        .map_err(|e| {
-            let code = match e.code {
-                "resource-not-found" => "pattern-not-found",
-                other => other,
-            };
-            let shown = path.display();
-            NodeError::invalid_input(format!("pattern model `{shown}`: {}", e.message))
-                .with_code(code)
-        })
+    read_model_files(path).map(|read| read.value)
+}
+
+fn read_model_files(path: &std::path::Path) -> Result<ov_core::ReadResource, NodeError> {
+    ov_core::read_resource(&resource_format(), path).map_err(|e| {
+        let code = match e.code {
+            "resource-not-found" => "pattern-not-found",
+            other => other,
+        };
+        let shown = path.display();
+        NodeError::invalid_input(format!("pattern model `{shown}`: {}", e.message)).with_code(code)
+    })
 }
 
 fn load(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let path: std::sync::Arc<str> = ctx.input("path")?;
     let full = ctx.resolve_path(&path);
-    ctx.set_output("model", read_model(&full)?)
+    let read = read_model_files(&full)?;
+    for file in read.files {
+        ctx.depends_on(file);
+    }
+    ctx.set_output("model", read.value)
 }
 
 /// A match places the model's frame in the searched image's frame, for the
@@ -936,11 +942,7 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
                 MODEL,
             ))
             // Reads the file system: results depend on external state.
-            .with_capabilities(ov_core::Capabilities {
-                stateful: false,
-                deterministic: false,
-                side_effects: false,
-            }),
+            .with_capabilities(ov_core::Capabilities::READS_FILES),
         stateless(load),
     );
     Ok(())

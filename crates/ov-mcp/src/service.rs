@@ -307,6 +307,12 @@ impl AgentService {
         if let Some(done) = self.train_tool(name, &args, cancel.clone()) {
             return done;
         }
+        if let Some(done) = self.optimize_tool(name, &args, cancel.clone()) {
+            return done;
+        }
+        if let Some(done) = self.workbench_tool(name, &args, cancel.clone()) {
+            return done;
+        }
         if let Some(done) = self.data_tool(name, &args, cancel.clone()) {
             return done;
         }

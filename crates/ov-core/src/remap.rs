@@ -78,17 +78,12 @@ pub struct RemapTable {
     key: Option<String>,
 }
 
-/// Rows are shared among threads in contiguous bands: the result does not
-/// depend on their number.
-fn bands(rows: usize, work: usize) -> usize {
+/// Rows are shared among threads in contiguous bands, as many as the process
+/// has free: the result does not depend on their number.
+fn bands(rows: usize, work: usize) -> crate::threads::Lease {
     // A thread costs more than a small image.
-    let wanted = (work / 65_536).max(1);
-    std::thread::available_parallelism()
-        .map_or(1, std::num::NonZero::get)
-        .min(16)
-        .min(wanted)
-        .min(rows)
-        .max(1)
+    let wanted = (work / 65_536).clamp(1, 16).min(rows).max(1);
+    crate::threads::lease(wanted - 1)
 }
 
 impl RemapTable {
@@ -122,7 +117,8 @@ impl RemapTable {
         let (width, height) = (grid.width as usize, grid.height as usize);
         let (w, h) = (f64::from(source.width()), f64::from(source.height()));
         let mut map = vec![[f32::NAN; 2]; width * height];
-        let threads = bands(height, width * height);
+        let lease = bands(height, width * height);
+        let threads = lease.threads();
         let band = height.div_ceil(threads);
         let to_frame = grid.to_frame();
         std::thread::scope(|scope| {
@@ -257,7 +253,8 @@ impl RemapTable {
                 fill
             },
         );
-        let threads = bands(height, width * height);
+        let lease = bands(height, width * height);
+        let threads = lease.threads();
         let band = height.div_ceil(threads);
         std::thread::scope(|scope| {
             for ((out, valid), map) in data
