@@ -90,14 +90,24 @@ scenario did not get that far on an older build:
 | Paint a mask | 10.7 / 12 / 18.8 | 0 |
 | Scroll 2000 samples as fast as can be | 29.6 / 57.9 / 61.9 | 26 |
 
+The same on `46a2892` (CI run 49245381009, before the window was changed), with the
+control phase: turns of the wheel over a place where nobody does anything with them.
+
+| Phase | Latency, 50th / 95th | Late frames |
+| --- | --- | --- |
+| **Turns of the wheel nobody uses** | 51.2 / 53.1 | 0 |
+| Zoom a graph of 50 nodes | 67.9 / 70.2 | 0 |
+| of 100, 500 and 1000 nodes | 52.2 / 53.7, 52.2 / 61.3, 52.6 / 61.5 | 0 |
+| of 41 nodes, nothing running | 53.1 / 54.6 | 0 |
+| Scroll 2000 samples as fast as can be | 25.3 / 44.9 | **0** of 222 |
+
 A workflow that computes does not slow the window: it runs in another thread and
 the window asks for its progress.
 
 ### What is not good enough
 
-- **Scrolling a large dataset** drew 26 pictures late in the table above. The
-  causes were found in M9.25 and are dealt with; see the next section. The same
-  phase in CI after that change is still to be entered here.
+- **On a desk computer nothing of this is measured**: all of it is a CI machine
+  without a graphics card.
 - At 1000 nodes one drag in twenty still follows after more than 29 ms, which is
   two pictures at 60 per second. The backend answers with the whole document;
   an answer with only what changed would be the next step, if a measurement on a
@@ -158,9 +168,11 @@ in the bench
 
 (4 rounds, development computer on battery.) Hiding the nodes, their shadows or
 the ground, or giving the view a layer of its own, changes nothing. About 10 ms
-are the application's, the rest is there without it. `interaction.mjs` now has
-the same control phase, so that the next CI run can say it for the application;
-until then this is an explanation and not a proof.
+are the application's, the rest is there without it. `interaction.mjs` has the
+same control phase, and in the application it says the same: a turn nobody uses takes
+51 ms, zooming 52 or 53 in four of five graphs and 68 (one picture more) in the one of
+50 nodes. So the 53 ms noted in M9 are what this machine needs for any turn of the
+wheel; the 21 ms before were not reached again by anything, not even by doing nothing.
 
 ### The window as sheets
 

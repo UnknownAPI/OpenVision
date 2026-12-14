@@ -76,11 +76,11 @@
 <style>
   .views { position: relative; margin: 0 12px 10px; flex: none; }
   .row-of { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--field); }
-  .one { position: relative; flex: 0 0 30px; min-width: 0; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 7px; border-radius: var(--r-2); overflow: hidden; color: var(--text-2); transition: flex-grow var(--m-panel) var(--ease-out), background var(--m-press) var(--ease-out), color var(--m-press) var(--ease-out); }
+  .one { position: relative; flex: 0 1000 30px; min-width: 22px; justify-content: center; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 7px; border-radius: var(--r-2); overflow: hidden; color: var(--text-2); transition: flex-grow var(--m-panel) var(--ease-out), background var(--m-press) var(--ease-out), color var(--m-press) var(--ease-out); }
   .one :global(svg) { flex: none; }
   .one span { opacity: 0; transition: opacity var(--m-press) var(--ease-out); }
   .one:hover, .one[aria-expanded='true'] { color: var(--text); background: var(--hover); }
-  .one.on { flex-grow: 1; background: var(--raised); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); }
+  .one.on { flex: 1 1 auto; min-width: 0; justify-content: flex-start; background: var(--raised); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); }
   .one.on span { opacity: 1; }
   :global(.dark) .one.on { background: var(--active); box-shadow: none; }
   .news { position: absolute; left: 20px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }

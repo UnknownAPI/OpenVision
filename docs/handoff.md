@@ -33,9 +33,9 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   the arrangement of concept A and asked for a rounder look with fewer lines, less like
   VS Code; the second version was found much better, and only the row of
   subjects in the panel was made again, and approved
-  ([what changed](ux/concepts.md#after-the-answer)). Open: the
-  numbers of `interaction.mjs` for scrolling and the control of the wheel in the CI
-  run of draft PR #12 go into [interaction-performance.md](interaction-performance.md).
+  ([what changed](ux/concepts.md#after-the-answer)).
+  CI on `46a2892`: every job that got a machine passed (two macOS jobs got none); its
+  numbers are in [interaction-performance.md](interaction-performance.md#numbers).
 - Specification of M5: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);
   status per criterion in the roadmap's Milestone 5 table.
 - **M5.0 (closing M4).** A read-only test interface

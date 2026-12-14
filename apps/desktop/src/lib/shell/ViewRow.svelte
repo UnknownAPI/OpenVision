@@ -92,8 +92,10 @@
 
 <style>
   .one {
-    flex: 0 0 30px;
-    min-width: 0;
+    /* In a font that is wider the signs give way, and the name stays whole. */
+    flex: 0 1000 30px;
+    min-width: 22px;
+    justify-content: center;
     height: 28px;
     display: flex;
     align-items: center;
@@ -117,7 +119,9 @@
     background: var(--accent);
   }
   .one.on {
-    flex-grow: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-start;
     background: var(--panel);
     color: var(--foreground);
     font-weight: 600;

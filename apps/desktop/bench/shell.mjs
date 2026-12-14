@@ -149,6 +149,11 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
     await page.evaluate(`window.model.shell.show('workflow')`);
     await page.pause(200);
     check(await there(tid('view-nodes')), `both subjects stand in the row at ${w} × ${h}`);
+    for (const font of ['', 'Verdana, DejaVu Sans, monospace']) {
+      const whole = await page.evaluate(`(() => { document.body.style.fontFamily = ${JSON.stringify(font)}; const s = document.querySelector('${tid('view-workflow')} span'); return s.scrollWidth <= s.clientWidth; })()`);
+      check(whole, `the name of the subject is whole at ${w} × ${h}${font ? ', in a wide font too' : ''}`);
+    }
+    await page.evaluate(`document.body.style.fontFamily = ''`);
     const problems = await page.evaluate(layoutProblems);
     check(problems.length === 0, `nothing is cut off at ${w} × ${h} ${problems.join('; ')}`);
     check(over === 0, `everything is inside a window of ${w} × ${h}`);
