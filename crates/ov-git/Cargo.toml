@@ -1,0 +1,20 @@
+[package]
+name = "ov-git"
+description = "What the installed git says of a folder: branch, changed files, history, earlier versions of a file; and staging, unstaging and committing what a person chose."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs"]
+
+[dependencies]
+ov-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[lints]
+workspace = true

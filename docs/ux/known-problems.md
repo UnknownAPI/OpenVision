@@ -47,28 +47,28 @@ The order is the harm done, as judged by whoever read the code.
 | 22 | Every run fits the picture again: zoom and place are lost | corrected in M9.25: another picture of the same size keeps the view |
 | 23 | Choosing a node in *Problems*, *Timings*, the list of nodes or *Resources* does not bring it into view | corrected in M9.25: the graph goes there, if it is not in sight |
 | 24 | The review queue showed one picture on many cards | corrected in M9 |
-| 25 | Opening a studio throws away all measurements and the state of the viewer | open |
+| 25 | Opening a studio throws away all measurements and the state of the viewer | corrected in M9.25: measurements with their undo steps belong to the document |
 | 26 | Following a finding destroys the report and the person's filter | corrected in M9.25: *Back* brings both again; a report of an earlier state says so |
 | 27 | Text typed for one experiment or model stayed for the next | corrected in M9 |
 | 28 | *Divide*, *Import* and *Proposals* could do something else than was previewed | corrected in M9 |
 | 29 | The list of samples loses its place after every annotated sample | corrected: place, size and order are kept, and the sample worked on is brought into sight |
-| 30 | Messages of errors vanish with the next success, also of panning the graph | open |
-| 31 | Samples a batch got wrong cannot be listed | open |
+| 30 | Messages of errors vanish with the next success, also of panning the graph | corrected in M9.25: an error stays until something a person does succeeds |
+| 31 | Samples a batch got wrong cannot be listed | corrected in M9.25: by the count of disagreements, or by outcome |
 | 32 | A node moved with the arrows was not stored | corrected in M9 |
-| 33 | Removing a class with its annotations, a field, a partition, or withdrawing a calibration asks nothing; removing samples, which can be undone, asks | open |
-| 34 | A click on a sample does nothing, without a word, when the workflow has no text input | open |
+| 33 | Removing a class with its annotations, a field, a partition, or withdrawing a calibration asks nothing; removing samples, which can be undone, asks | corrected in M9.25: each says what goes and that undo brings it back; withdrawing needs a reason |
+| 34 | A click on a sample does nothing, without a word, when the workflow has no text input | corrected in M9.25: it says what is missing |
 | 35 | A second long operation on a dataset is ignored in silence | corrected in M9.25: it says what is still going on |
 | 36 | Choosing a range skips rows that are not loaded | corrected in M9.25: they are asked for and added |
-| 37 | Many questions to a dataset show no waiting | open |
+| 37 | Many questions to a dataset show no waiting | corrected in M9.25: said when an answer takes longer than half a second |
 | 38 | Breakpoints and watches go along into another document | corrected in M9.25 |
 | 39 | *Next* in annotation uses an old place after the filter changed | corrected in M9.25: the sample is found again in the changed list |
-| 40 | A run by hand always takes the panel below, also from *Debug* | open |
+| 40 | A run by hand always takes the panel below, also from *Debug* | corrected in M9.25: what is looked at stays; only *Problems* and *Results* change places |
 | 41 | Every nudge of an annotation is one change, one undo and a reload of all rows | corrected in M9.25: presses in a row are one change when they rest |
 | 42 | Sample names, paths of settings and ranges have to be typed from memory | in part: files are chosen or dropped on the property (M9.25) |
-| 43 | An incomplete filter does nothing and says nothing; saved views cannot be renamed or removed | open |
+| 43 | An incomplete filter does nothing and says nothing; saved views cannot be renamed or removed | corrected in M9.25 |
 | 44 | An invalid number stays in its field without a message | corrected in M9.25: it says what it needs, and Escape brings the old one back |
-| 45 | The dataset panel of the editor draws every row | open |
-| 46 | Words nobody will look for: *Go on from it*, *What gives labels away*, *And another* | open |
+| 45 | The dataset panel of the editor draws every row | corrected in M9.25: from 300 samples on only what is looked at |
+| 46 | Words nobody will look for: *Go on from it*, *What gives labels away*, *And another* | corrected in M9.25 |
 | 47 | The wheel zooms by four rules in four pictures | corrected in M9.25: one rule, also where the system enlarges the screen |
 | 48 | Scrolling samples painted the whole list again at every turn; pictures came in the order asked, also for cards long gone | corrected in M9.25 ([causes](../interaction-performance.md#finding-causes-components-alone-in-a-page)) |
 | 49 | A turn of the wheel zoomed half as far where Windows enlarges to 200 % (found by `hidpi.mjs`) | corrected in M9.25 |

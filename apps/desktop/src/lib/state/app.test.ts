@@ -298,3 +298,31 @@ describe('AppModel', () => {
     expect(model.selectedNode).toBeNull();
   });
 });
+
+describe('what failed', () => {
+  it('is said until a person has done something else, not until the graph was moved', async () => {
+    const backend = new FakeBackend();
+    const model = new AppModel(backend);
+    await model.init();
+    backend.failures.set('undo', { kind: 'edit', message: 'this cannot be undone', diagnostics: [] });
+    model.doc = { ...model.doc!, can_undo: true };
+    await model.undo();
+    expect(model.error?.message).toBe('this cannot be undone');
+    await model.updateLayout({ op: 'set_viewport', viewport: { x: 3, y: 4, zoom: 1 } });
+    await model.runWorkflow({ automatic: true });
+    expect(model.error?.message).toBe('this cannot be undone');
+    await model.runWorkflow();
+    expect(model.error).toBeNull();
+  });
+
+  it('by itself is taken back by itself', async () => {
+    const backend = new FakeBackend();
+    const model = new AppModel(backend);
+    await model.init();
+    backend.failures.set('updateLayout', { kind: 'io', message: 'the layout was not written', diagnostics: [] });
+    await model.updateLayout({ op: 'set_viewport', viewport: { x: 3, y: 4, zoom: 1 } });
+    expect(model.error).not.toBeNull();
+    await model.updateLayout({ op: 'set_viewport', viewport: { x: 5, y: 4, zoom: 1 } });
+    expect(model.error).toBeNull();
+  });
+});

@@ -1995,7 +1995,7 @@
     "versions": {
       "engine": "0.1.0",
       "example.imaging": "0.1.0",
-      "openvision.core": "0.16.0",
+      "openvision.core": "0.17.0",
       "openvision.std": "0.3.0"
     },
     "workflow": "Guarded division"
@@ -2054,7 +2054,7 @@
     "versions": {
       "engine": "0.1.0",
       "example.imaging": "0.1.0",
-      "openvision.core": "0.16.0",
+      "openvision.core": "0.17.0",
       "openvision.std": "0.3.0"
     },
     "workflow": "Guarded division"

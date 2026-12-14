@@ -217,4 +217,41 @@ describe('the dataset panel', () => {
     await waitFor(() => expect(model.datasets.view?.dataset.samples).toHaveLength(2));
     expect(backend.callsTo('editDataset').at(-1)).toEqual([{ op: 'remove', samples: ['s000002'] }]);
   });
+
+  it('lists what the batch got wrong, and says why a click can do nothing', async () => {
+    const { backend, model } = await withDataset();
+    const results = (['s000001', 's000002', 's000003'] as const).map((sample, i) => ({ sample, name: sample, expected: 'good', outcome: i === 2 ? 'invalid' : 'rejected', agrees: i === 0 ? false : null }));
+    model.datasets.report = { results } as never;
+    await fireEvent.click(await screen.findByTestId('batch-wrong'));
+    const listed = () => [...document.querySelectorAll('[data-testid^="sample-s"]')].map((row) => row.getAttribute('data-testid'));
+    expect(listed()).toEqual(['sample-s000001']);
+    await fireEvent.change(screen.getByTestId('dataset-said'), { target: { value: 'invalid' } });
+    expect(listed()).toEqual(['sample-s000003']);
+    await fireEvent.change(screen.getByTestId('dataset-said'), { target: { value: '' } });
+    expect(listed()).toHaveLength(3);
+
+    const { image_path: _, ...others } = model.doc!.workflow.inputs;
+    model.doc = { ...model.doc!, workflow: { ...model.doc!.workflow, inputs: others } };
+    const ran = backend.callsTo('runWorkflow').length;
+    await model.datasets.select('s000001');
+    expect(model.notice).toContain('no input that takes the name of a picture');
+    expect(backend.callsTo('runWorkflow')).toHaveLength(ran);
+  });
+
+  it('draws of a long list only what is looked at', async () => {
+    const { model } = await withDataset();
+    const view = model.datasets.view!;
+    const one = view.dataset.samples[0]!;
+    const samples = Array.from({ length: 5000 }, (_, i) => ({ ...one, id: `s${String(i + 1).padStart(6, '0')}`, name: `part ${i}` }));
+    model.datasets.view = { ...view, dataset: { ...view.dataset, samples } };
+    await waitFor(() => expect(screen.getByTestId('sample-s000001')).toBeTruthy());
+    const rows = () => document.querySelectorAll('[data-testid^="sample-s"]').length;
+    await waitFor(() => expect(rows()).toBeLessThan(40));
+    const list = screen.getByRole('table').parentElement!;
+    list.scrollTop = 46 * 2500;
+    await fireEvent.scroll(list);
+    expect(screen.getByTestId('sample-s002501')).toBeTruthy();
+    expect(screen.getByTestId('sample-s002501').getAttribute('aria-rowindex')).toBe('2502');
+    expect(rows()).toBeLessThan(40);
+  });
 });

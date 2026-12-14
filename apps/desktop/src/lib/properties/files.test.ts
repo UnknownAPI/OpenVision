@@ -105,7 +105,7 @@ it('puts a file on a property that reads it, shown before the hand lets go', asy
   const row = await take('parts/good.png', 250, 300);
   expect(property.classList.contains('welcome')).toBe(true);
   expect(property.classList.contains('here')).toBe(true);
-  expect(carry.slot).toMatchObject({ node, port: { port: 'path' } });
+  expect(carry.does).toContain('reads this file');
   expect(sent()).toEqual([]);
   await fireEvent.pointerUp(row, { pointerId: 1, clientX: 250, clientY: 300 });
   await waitFor(() => expect(sent()).toEqual([[{ op: 'set_binding', node, port: 'path', binding: { const: 'parts/good.png' } }]]));
@@ -122,7 +122,7 @@ it('does not offer itself to a property that reads something else', async () => 
   document.elementFromPoint = () => property;
   const row = await take('bracket.ovpattern.json', 250, 300);
   expect(property.classList.contains('welcome')).toBe(false);
-  expect(carry.slot).toBeNull();
+  expect(carry.place).toBeNull();
   await fireEvent.pointerUp(row, { pointerId: 1, clientX: 250, clientY: 300 });
   await waitFor(() => expect(carry.phase).toBe('idle'));
   expect(sent()).toEqual([]);

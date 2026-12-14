@@ -147,6 +147,20 @@ tables to fill in are in
 [`physical-studies`](../examples/dataset-validation/physical-studies), the
 plan in [physical-validation-protocol.md](physical-validation-protocol.md).
 
+## A sample, in the workflow again
+
+`sample_inputs` says what to run a workflow with to see a sample in it: for a sample of a
+study its workflow, the values and variables the study gave, and the file of the picture. It
+says too what would **not** be as the study had it: a file that was changed since, a constant
+the study set, a picture it changed for a condition, an input that takes a picture and not its
+name. What the sample is known to be is not among the values, unless the study itself gave it.
+Nothing is run. In the window: *Run in the workflow* and *Debug* beside a result, or the result
+taken there by hand ([carrying things](ux/design-system.md#carrying-things)).
+
+```sh
+ov data do plates '{"op":"sample_inputs","sample":"s000006","study":"e0001"}'
+```
+
 ## Reports
 
 HTML, Markdown, CSV, JSON and those of extensions: what was asked, data and

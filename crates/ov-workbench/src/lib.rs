@@ -11,11 +11,14 @@ mod evidence;
 mod performance;
 mod tasks;
 mod trials;
+mod versions;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ov_core::data::DataError;
+use ov_core::learning::LearningKind;
 use ov_core::{NodeId, Registry, Resources, SubgraphId};
 use ov_data::{Result, Watch, error};
 use ov_engine::{
@@ -23,9 +26,11 @@ use ov_engine::{
     ValueDifference,
 };
 use ov_eval::service::{Needs, PathUse};
+use ov_git::{Branch, CommitFile, History};
+use ov_session::merge::Whose;
 use ov_session::{
-    EditCommand, ErrorView, PreviewRequest, PreviewView, ProjectPage, ProjectQuery, RenamePlan,
-    RunComparison, SessionError, Side,
+    Copied, EditCommand, ErrorView, LearningPage, LearningView, PreviewRequest, PreviewView,
+    ProjectPage, ProjectQuery, RenamePlan, RunComparison, SessionError, Side, learn,
 };
 use ov_tasks::{TaskRecord, TaskStatus, Tasks};
 use serde::{Deserialize, Serialize};
@@ -35,6 +40,7 @@ pub use evidence::RecordingView;
 pub use performance::{Dependencies, NodeReuse, ProfileView, ReuseView, RunValues, Share};
 pub use tasks::TaskList;
 pub use trials::{Comparison, ExperimentView, PromotionView, RanExperiment, Usage, User};
+pub use versions::{CommitProposal, ConflictView, VersionComparison, VersionControl};
 
 /// An error of the session as the service gives it.
 pub(crate) fn refused(error: &SessionError) -> DataError {
@@ -301,6 +307,93 @@ ov_eval::operations! {
     } -> RenamePlan,
         r#"{"op": "project_rename", "folder": ".", "path": "models/part.ovpattern.json", "to": "models/bracket.ovpattern.json", "preview": true}"#,
         "Gives a file of a project another name or folder and changes the workflows, tests and datasets that name it: all or nothing. Records of what was done keep the old name; `refused` says why it is not possible.";
+    git_status GitStatus { folder: String } -> VersionControl,
+        r#"{"op": "git_status", "folder": "line"}"#,
+        "The branch, what is changed, staged, in conflict, and how many commits the upstream had when it was last fetched. Asks the installed git; a folder without a repository says so.";
+    git_history GitHistory {
+        folder: String,
+        /// Only commits that changed this file, also under earlier names.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        path: Option<String>,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<u32>", optional))]
+        offset: u32,
+        #[serde(default = "page")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<u32>", optional))]
+        limit: u32,
+    } -> History,
+        r#"{"op": "git_history", "folder": "line", "path": "part.ovflow.json"}"#,
+        "Commits, the newest first.";
+    git_files GitFiles { folder: String, commit: String } -> Vec<CommitFile>,
+        r#"{"op": "git_files", "folder": "line", "commit": "69eed1c"}"#,
+        "What one commit changed in the folder.";
+    git_branches GitBranches { folder: String } -> Vec<Branch>,
+        r#"{"op": "git_branches", "folder": "line"}"#,
+        "The branches of the repository. None is changed or checked out.";
+    git_version GitVersion { folder: String, path: String, version: String } -> String,
+        r#"{"op": "git_version", "folder": "line", "path": "part.ovflow.json", "version": "69eed1c"}"#,
+        "Takes a file as a commit (or `head`, `index`) has it into a temporary folder, to open or compare; the answer is its path.";
+    git_compare GitCompare {
+        folder: String,
+        path: String,
+        /// What it was called in `from`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        was: Option<String>,
+        /// A commit, `head` or `index`.
+        from: String,
+        /// Also `working`: the file as it is.
+        to: String,
+    } -> VersionComparison,
+        r#"{"op": "git_compare", "folder": "line", "path": "part.ovflow.json", "from": "head", "to": "working"}"#,
+        "What differs in one file between two versions: by meaning for workflows and resources, by lines for other files.";
+    git_stage GitStage { folder: String, paths: Vec<String> } -> VersionControl,
+        r#"{"op": "git_stage", "folder": "line", "paths": ["part.ovflow.json"]}"#,
+        "Takes files as they are into the next commit.";
+    git_unstage GitUnstage { folder: String, paths: Vec<String> } -> VersionControl,
+        r#"{"op": "git_unstage", "folder": "line", "paths": ["part.ovflow.json"]}"#,
+        "Leaves files out of the next commit; the files stay as they are.";
+    git_propose GitPropose { folder: String } -> CommitProposal,
+        r#"{"op": "git_propose", "folder": "line"}"#,
+        "A commit message from what is staged, by what it means. A proposal to be edited; nothing is committed.";
+    git_commit GitCommit {
+        folder: String,
+        message: String,
+        /// `index` of the status or proposal one looked at: refused when
+        /// something else is staged by now.
+        index: String,
+    } -> String,
+        r#"{"op": "git_commit", "folder": "line", "message": "Raise the threshold", "index": "sha256:…"}"#,
+        "Commits what is staged, as git is configured: hooks run and may refuse. Only a person does this. The answer is the id.";
+    git_conflict GitConflict { folder: String, path: String } -> ConflictView,
+        r#"{"op": "git_conflict", "folder": "line", "path": "part.ovflow.json"}"#,
+        "A workflow both sides of a merge changed: what comes from each side by itself, and what has to be decided.";
+    git_resolve GitResolve {
+        folder: String,
+        path: String,
+        /// For each conflict whose change stays.
+        decided: BTreeMap<String, Whose>,
+    } -> Vec<String>,
+        r#"{"op": "git_resolve", "folder": "line", "path": "part.ovflow.json", "decided": {"/0/dark/threshold": "theirs"}}"#,
+        "Writes the workflow with the changes of both sides and every conflict as decided. Refused when something is undecided or the result cannot run. Nothing is staged.";
+    learn Learn {
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional))]
+        text: String,
+        /// Only guides, tutorials, examples, concepts, nodes or problems.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        kind: Option<LearningKind>,
+    } -> LearningPage,
+        r#"{"op": "learn", "text": "region of interest"}"#,
+        "What explains something: guides, concepts, nodes and their parameters, codes of errors, examples, tutorials. Without words: all there is but the nodes.";
+    learn_about LearnAbout { id: String } -> LearningView,
+        r#"{"op": "learn_about", "id": "node:std.image.threshold"}"#,
+        "One entry as `learn` names it; `node:` and a node type; or `code:` and the code of a diagnostic.";
+    learn_copy LearnCopy { id: String, folder: String } -> Copied,
+        r#"{"op": "learn_copy", "id": "openvision.example.part-check", "folder": "part-check"}"#,
+        "Writes the files of an example or tutorial into a folder. A file that is there stays as it is.";
     tasks Tasks {
         folder: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -336,6 +429,16 @@ impl Request {
             | Self::Usage { .. }
             | Self::ProjectRename { preview: true, .. }
             | Self::Tasks { .. }
+            | Self::Learn { .. }
+            | Self::LearnAbout { .. }
+            | Self::GitStatus { .. }
+            | Self::GitHistory { .. }
+            | Self::GitFiles { .. }
+            | Self::GitBranches { .. }
+            | Self::GitVersion { .. }
+            | Self::GitCompare { .. }
+            | Self::GitPropose { .. }
+            | Self::GitConflict { .. }
             | Self::Task { .. } => Needs::Read,
             Self::Profile { .. }
             | Self::Reuse { .. }
@@ -348,6 +451,11 @@ impl Request {
             | Self::ExperimentRun { .. }
             | Self::ExperimentPromote { .. }
             | Self::ProjectRename { .. }
+            | Self::LearnCopy { .. }
+            | Self::GitStage { .. }
+            | Self::GitUnstage { .. }
+            | Self::GitCommit { .. }
+            | Self::GitResolve { .. }
             | Self::TaskCancel { .. } => Needs::Write,
         }
     }
@@ -398,9 +506,32 @@ impl Request {
                 preview: true,
                 ..
             } => vec![(Read, folder)],
-            Self::ProjectRename { folder, .. } => vec![(Write, folder)],
+            Self::ProjectRename { folder, .. } | Self::LearnCopy { folder, .. } => {
+                vec![(Write, folder)]
+            }
+            Self::GitStatus { folder }
+            | Self::GitHistory { folder, .. }
+            | Self::GitFiles { folder, .. }
+            | Self::GitBranches { folder }
+            | Self::GitVersion { folder, .. }
+            | Self::GitCompare { folder, .. }
+            | Self::GitPropose { folder }
+            | Self::GitConflict { folder, .. } => vec![(Read, folder)],
+            Self::GitStage { folder, .. }
+            | Self::GitUnstage { folder, .. }
+            | Self::GitCommit { folder, .. }
+            | Self::GitResolve { folder, .. } => vec![(Write, folder)],
+            Self::Learn { .. } | Self::LearnAbout { .. } => Vec::new(),
         }
     }
+}
+
+fn page() -> u32 {
+    30
+}
+
+fn not_learned(e: learn::LearnError) -> DataError {
+    DataError::new(e.code(), e.to_string())
 }
 
 fn to_json<T: Serialize>(answer: &T) -> Result<Value> {
@@ -541,6 +672,76 @@ impl Workbench {
                     index.rename(&path, &to)
                 };
                 to_json::<answers::project_rename>(&plan.map_err(io(Path::new(&folder)))?)
+            }
+            Request::GitStatus { folder } => {
+                to_json::<answers::git_status>(&self.version_control(&folder))
+            }
+            Request::GitHistory {
+                folder,
+                path,
+                offset,
+                limit,
+            } => {
+                let history = self.history(&folder, path.as_deref(), offset, limit)?;
+                to_json::<answers::git_history>(&history)
+            }
+            Request::GitFiles { folder, commit } => {
+                to_json::<answers::git_files>(&self.commit_files(&folder, &commit)?)
+            }
+            Request::GitBranches { folder } => {
+                to_json::<answers::git_branches>(&self.branches(&folder)?)
+            }
+            Request::GitVersion {
+                folder,
+                path,
+                version,
+            } => to_json::<answers::git_version>(&self.version(&folder, &path, &version)?),
+            Request::GitCompare {
+                folder,
+                path,
+                was,
+                from,
+                to,
+            } => {
+                let versions = (from.as_str(), to.as_str());
+                let compared = self.compare_versions(&folder, &path, was.as_deref(), versions)?;
+                to_json::<answers::git_compare>(&compared)
+            }
+            Request::GitStage { folder, paths } => {
+                to_json::<answers::git_stage>(&self.stage(&folder, &paths, true)?)
+            }
+            Request::GitUnstage { folder, paths } => {
+                to_json::<answers::git_unstage>(&self.stage(&folder, &paths, false)?)
+            }
+            Request::GitPropose { folder } => {
+                to_json::<answers::git_propose>(&self.propose_commit(&folder)?)
+            }
+            Request::GitCommit {
+                folder,
+                message,
+                index,
+            } => to_json::<answers::git_commit>(&self.commit(&folder, &message, &index)?),
+            Request::GitConflict { folder, path } => {
+                to_json::<answers::git_conflict>(&self.conflict(&folder, &path)?)
+            }
+            Request::GitResolve {
+                folder,
+                path,
+                decided,
+            } => {
+                let written = self.resolve_conflict(&folder, &path, &decided)?;
+                to_json::<answers::git_resolve>(&written)
+            }
+            Request::Learn { text, kind } => {
+                to_json::<answers::learn>(&learn::find(&self.registry, &text, kind))
+            }
+            Request::LearnAbout { id } => {
+                let view = learn::about(&self.registry, &id).map_err(not_learned)?;
+                to_json::<answers::learn_about>(&view)
+            }
+            Request::LearnCopy { id, folder } => {
+                let copied = learn::copy(&self.registry, &id, Path::new(&folder));
+                to_json::<answers::learn_copy>(&copied.map_err(not_learned)?)
             }
             Request::Tasks { folder, status } => {
                 let tasks = Tasks::existing(Path::new(&folder))?;

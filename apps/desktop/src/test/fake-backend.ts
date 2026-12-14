@@ -2,6 +2,12 @@
 // ./fixtures, which are generated from the real backend
 // (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
 
+import type { Copied } from '$lib/bindings/Copied';
+import type { LearningPage } from '$lib/bindings/LearningPage';
+import type { LearningView } from '$lib/bindings/LearningView';
+import type { Request as WorkbenchRequest } from '$lib/bindings/workbench/Request';
+import learning from './fixtures/learning-answers.json';
+import type { TaskRecord } from '$lib/bindings/tasks/TaskRecord';
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { OutputRef } from '$lib/bindings/OutputRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
@@ -23,7 +29,7 @@ import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
 import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
-import type { WorkbenchAsk, WorkbenchOp } from '$lib/backend/api';
+import type { DemonstrationShown, WorkbenchAsk, WorkbenchOp } from '$lib/backend/api';
 import type { DebugCommand } from '$lib/bindings/DebugCommand';
 import type { PauseView } from '$lib/bindings/PauseView';
 import { BackendError, type Backend } from '$lib/backend/api';
@@ -466,10 +472,36 @@ export class FakeBackend implements Backend {
   /** Answers of the operations on files, of a profile and of a recording. */
   files: Partial<WorkbenchAnswers> = { tasks: { tasks: [], active: 0, waiting: 0 } };
   profileWorkflow = () => this.#answer('profileWorkflow', [], () => this.files.profile!);
+  learning = learning as unknown as { list: LearningPage; pages: Record<string, LearningView> };
+  /** Steps of a tutorial that hold, and what the document must be for them in a test. */
+  reached: () => boolean[] = () => [];
+  stepsReached = (id: string, shown: string | null) => this.#answer('stepsReached', [id, shown], () => this.reached());
+  example: Copied = { folder: 'C:/learning/first', open: 'C:/learning/first/first_inspection.ovflow.json', written: [], kept: [] };
+  beginExample = (id: string, fresh: boolean) => this.#answer('beginExample', [id, fresh], () => this.example);
+  demonstrate = (id: string, value: number): Promise<DemonstrationShown> =>
+    this.#answer('demonstrate', [id, value], () => {
+      const image = { width: 4, height: 4, handle: 1 } as ImageInfo;
+      return { before: image, after: image, values: { regions: String(value) } };
+    });
+  fetchLearning = (handle: number, max: number): Promise<Preview> => this.#answer('fetchLearning', [handle, max], () => decodePreview(fixtures.previewBytes()));
+  windowWork: TaskRecord[] = [];
+  windowTasks = () => Promise.resolve(this.windowWork);
+  cancelWindowTask = (task: string) => this.#answer('cancelWindowTask', [task], () => this.windowWork.find((t) => t.id === task)!);
   setAside = (name: string, to: string) => this.#answer('setAside', [name, to], () => this.files.experiment!);
   recordWorkflow = (to: string) => this.#answer('recordWorkflow', [to], () => this.files.record!);
   workbench = <O extends WorkbenchOp>(request: WorkbenchAsk<O>): Promise<WorkbenchAnswers[O]> =>
     this.#answer('workbench', [request], () => {
+      const asked = request as unknown as WorkbenchRequest;
+      if (asked.op === 'learn') {
+        const words = (asked.text ?? '').toLowerCase();
+        const all = this.learning.list.found.filter((f) => `${f.title} ${f.summary}`.toLowerCase().includes(words) && (!asked.kind || f.kind === asked.kind));
+        return { found: all, total: all.length } as unknown as WorkbenchAnswers[O];
+      }
+      if (asked.op === 'learn_about') {
+        const page = this.learning.pages[asked.id];
+        if (!page) throw { kind: 'unknown-learning-entry', message: `nothing explains ${asked.id}`, diagnostics: [] };
+        return page as unknown as WorkbenchAnswers[O];
+      }
       const answer = this.files[request.op as O];
       if (answer === undefined) throw { kind: 'not-in-the-fixtures', message: request.op, diagnostics: [] };
       return answer as WorkbenchAnswers[O];

@@ -2,21 +2,22 @@
 //! a profile, a recording, changes that come as a patch. And the operations
 //! on files that `ov` and agents have too.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ov_core::{CancellationToken, threads};
 use ov_data::Watch;
 use ov_engine::EffectPolicy;
 use ov_session::{
-    DocumentState, ErrorView, Experiment, Patch, PreviewRequest, PreviewView, RunRequest,
-    SessionError,
+    DocumentState, ErrorView, Experiment, Patch, PreviewRequest, PreviewView, RunJob, RunRequest,
+    Session, SessionError,
 };
 use ov_workbench::{ExperimentView, ProfileView, RecordingView, Request, Workbench};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tauri::State;
 
 use crate::data::DataState;
-use crate::documents::Doc;
+use crate::documents::{Doc, Document};
+use crate::tasks::WindowTasks;
 use crate::{CommandResult, view};
 
 /// Runs of a profile before the one that is measured.
@@ -74,7 +75,7 @@ pub fn set_aside(state: Doc, name: String, to: String) -> CommandResult<Experime
 /// Runs the document a few times to see where its time goes. Nodes with
 /// effects do not run: nothing may happen several times for a measurement.
 #[tauri::command(async)]
-pub fn profile_workflow(state: Doc) -> CommandResult<ProfileView> {
+pub fn profile_workflow(state: Doc, tasks: State<'_, WindowTasks>) -> CommandResult<ProfileView> {
     let cancel = CancellationToken::new();
     let request = RunRequest {
         effects: EffectPolicy::Refuse,
@@ -82,23 +83,54 @@ pub fn profile_workflow(state: Doc) -> CommandResult<ProfileView> {
         ..RunRequest::default()
     };
     let prepared = state.session().prepared(&request).map_err(view)?;
-    let watch = Watch {
-        cancel: &cancel,
-        progress: &|_, _| {},
-    };
-    Ok(threads::urgent(|| {
-        ProfileView::of(prepared, WARMUP, NODES, &watch)
-    }))
+    let (name, file) = named(&state.session());
+    let what = ("workflow.profile", format!("Where the time of {name} goes"));
+    tasks.during(
+        what,
+        file.as_deref(),
+        json!({"timings": true}),
+        &cancel,
+        |running| Ok(running.watch(|watch| ProfileView::of(prepared, WARMUP, NODES, watch))),
+    )
 }
 
 /// Runs the document once and keeps what happened in a new folder.
 #[tauri::command(async)]
-pub fn record_workflow(state: Doc, to: String) -> CommandResult<RecordingView> {
+pub fn record_workflow(
+    state: Doc,
+    tasks: State<'_, WindowTasks>,
+    to: String,
+) -> CommandResult<RecordingView> {
+    let cancel = CancellationToken::new();
     let request = RunRequest {
+        cancel: Some(cancel.clone()),
         record: Some(Default::default()),
         ..RunRequest::default()
     };
     let job = state.session().begin_run_with(&request).map_err(view)?;
+    let (name, file) = named(&state.session());
+    let what = ("workflow.record", format!("Recording of {name}"));
+    tasks.during(
+        what,
+        file.as_deref(),
+        json!({"recording": &to}),
+        &cancel,
+        |_| keep(&state, job, &to),
+    )
+}
+
+/// The document as people call it, and its file.
+fn named(session: &Session) -> (String, Option<PathBuf>) {
+    let file = session.path().map(Path::to_path_buf);
+    let name = file.as_deref().and_then(Path::file_name);
+    let name = name.map_or_else(
+        || "a new workflow".into(),
+        |n| n.to_string_lossy().into_owned(),
+    );
+    (name, file)
+}
+
+fn keep(state: &Document, job: RunJob, to: &str) -> CommandResult<RecordingView> {
     let mut outcome = threads::urgent(|| job.execute());
     let recording = outcome.recording();
     // The run is shown like any other; one that a later run overtook is kept
@@ -110,7 +142,7 @@ pub fn record_workflow(state: Doc, to: String) -> CommandResult<RecordingView> {
     let Some(recording) = recording else {
         return Err(failed("internal", "the run was not recorded"));
     };
-    let saved = recording.save(Path::new(&to));
+    let saved = recording.save(Path::new(to));
     saved.map_err(|e| failed("io", format!("cannot write `{to}`: {e}")))?;
     Ok(RecordingView::of(&recording))
 }

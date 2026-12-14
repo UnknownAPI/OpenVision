@@ -17,6 +17,7 @@ use crate::core_types::{self, CoreExtension};
 use crate::data::{DataContribution, DataContributions};
 use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
+use crate::learning::LearningContribution;
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
 use crate::overlay::{Overlay, OverlayDefinition, OverlayResolver, Placement};
 use crate::persistence::ResourceFormatDefinition;
@@ -65,7 +66,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 16, 0);
+pub const SDK_VERSION: Version = Version::new(0, 17, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -247,6 +248,7 @@ pub struct Registrar {
     overlays: Vec<OverlayDefinition>,
     plots: Vec<crate::plot::PlotDefinition>,
     agent_tools: Vec<AgentToolDefinition>,
+    learning: Vec<LearningContribution>,
     data: Vec<DataContribution>,
     capabilities: Vec<ExtensionCapability>,
     resource_formats: Vec<ResourceFormatDefinition>,
@@ -326,6 +328,13 @@ impl Registrar {
     /// global state.
     pub fn register_agent_tool(&mut self, tool: AgentToolDefinition) {
         self.agent_tools.push(tool);
+    }
+
+    /// Adds something that explains OpenVision or the extension: notes on
+    /// nodes and parameters, a concept, a problem, an example, a tutorial
+    /// (see [`crate::learning`]). Since SDK 0.17.
+    pub fn register_learning(&mut self, contribution: LearningContribution) {
+        self.learning.push(contribution);
     }
 
     /// Adds something to working with datasets and evaluations: a metadata
@@ -455,6 +464,8 @@ pub enum RegistryError {
     },
     #[error("invalid agent tool `{tool}`: {reason}")]
     InvalidAgentTool { tool: String, reason: String },
+    #[error("invalid learning entry `{entry}`: {reason}")]
+    InvalidLearning { entry: String, reason: String },
     #[error("invalid dataset contribution `{contribution}`: {reason}")]
     InvalidData {
         contribution: String,
@@ -705,6 +716,7 @@ pub struct Registry {
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     plots: BTreeMap<TypeId, crate::plot::PlotDefinition>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
+    learning: BTreeMap<String, (Arc<LearningContribution>, ExtensionId)>,
     data: DataContributions,
     /// Declared capabilities, per extension, in declaration order.
     capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
@@ -1049,6 +1061,16 @@ impl Registry {
                 contribution.id.clone(),
                 (contribution, manifest.id.to_string()),
             );
+        }
+        for contribution in registrar.learning {
+            let entry = contribution.entry.id.clone();
+            let taken = staged.learning.contains_key(&entry);
+            let problem = contribution.problem(manifest.id.as_str());
+            if let Some(reason) = problem.or_else(|| taken.then(|| "the id is taken".into())) {
+                return Err(RegistryError::InvalidLearning { entry, reason });
+            }
+            let owned = (Arc::new(contribution), manifest.id.clone());
+            staged.learning.insert(entry, owned);
         }
         for tool in registrar.agent_tools {
             if let Some(reason) = tool.problem(manifest.id.as_str()) {
@@ -1575,6 +1597,15 @@ impl Registry {
     /// The invariants registered for a type, in registration order.
     pub fn invariants(&self, ty: &TypeId) -> &[Invariant] {
         self.invariants.get(ty).map(|i| &i[..]).unwrap_or(&[])
+    }
+
+    /// What every loaded extension explains, by id.
+    pub fn learning(&self) -> impl Iterator<Item = (&LearningContribution, &ExtensionId)> {
+        self.learning.values().map(|(c, by)| (&**c, by))
+    }
+
+    pub fn learning_entry(&self, id: &str) -> Option<(&LearningContribution, &ExtensionId)> {
+        self.learning.get(id).map(|(c, by)| (&**c, by))
     }
 
     /// The agent tools of every loaded extension, by id.

@@ -2,6 +2,7 @@
   // Runs that were kept (docs/recordings.md): what happened, looked at
   // afterwards. Nothing is executed to show it, and what was not kept is
   // said, not reconstructed.
+  import { untrack } from 'svelte';
   import type { Answers } from '$lib/bindings/workbench/Answers';
   import type { RecordingView } from '$lib/bindings/workbench/RecordingView';
   import type { ValueSummary } from '$lib/bindings/ValueSummary';
@@ -44,6 +45,12 @@
       await events();
     });
   }
+  $effect(() => {
+    const wanted = model.recordingWanted;
+    if (wanted === null) return;
+    model.recordingWanted = null;
+    void untrack(() => open(wanted));
+  });
   async function events(after?: number): Promise<void> {
     if (folder === null) return;
     const query = { limit: EVENTS, ...(failed ? { status: 'failed' } : {}), ...(after === undefined ? {} : { after }) };

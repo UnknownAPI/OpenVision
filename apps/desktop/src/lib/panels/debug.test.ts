@@ -95,7 +95,8 @@ describe('the debugger', () => {
     expect(model.running).toBe(false);
     expect(model.debug.paused).toBeNull();
     expect(model.run).not.toBeNull();
-    expect(model.bottomTab).toBe('results');
+    // One goes on looking at the debugger (known problem 40).
+    expect(model.bottomTab).toBe('debug');
     expect(screen.queryByTestId('debug-controls')).toBeNull();
   });
 

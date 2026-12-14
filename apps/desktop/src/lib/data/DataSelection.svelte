@@ -4,12 +4,14 @@
   // or nothing, one step to undo. Without a draft it can only be read.
   import HelpCircle from '@lucide/svelte/icons/circle-question-mark';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import Play from '@lucide/svelte/icons/play';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
   import type { MetadataField } from '$lib/bindings/data/MetadataField';
   import type { ReviewState } from '$lib/bindings/data/ReviewState';
   import type { SampleChange } from '$lib/bindings/data/SampleChange';
   import { Button } from '$lib/components/ui/button';
+  import { look, sampleItem } from '$lib/shell/sample';
   import type { DataModel } from '$lib/state/data.svelte';
   import { chosenRows, common, held, hint } from './common';
   import DataThumb from './DataThumb.svelte';
@@ -110,6 +112,7 @@
         {#if row}<div class="truncate text-[11px] text-muted-foreground"><span class="font-mono">{row.id}</span> · {row.width} × {row.height}{row.images > 1 ? `, ${row.images} images` : ''}{row.linked ? ', linked file' : ''}</div>
         {:else if data.draft}<div class="text-[11px] text-muted-foreground">A change is made to all of them, one step to undo.</div>{/if}
       </div>
+      {#if row}<Button size="xs" variant="ghost" title="Run the workflow with this picture" onclick={() => void look(data.app.bench, sampleItem(data.app.bench, row).picture!, 'run', data.app)} data-testid="data-run"><Play />Run</Button>{/if}
       {#if row && place !== null}<Button size="xs" variant="outline" onclick={() => annotate(place)} data-testid="data-annotate"><Pencil />Annotate</Button>{/if}
     </div>
 

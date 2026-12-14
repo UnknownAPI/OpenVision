@@ -4,6 +4,8 @@
   import { Button } from '$lib/components/ui/button';
   import * as Resizable from '$lib/components/ui/resizable';
   import { Look } from '$lib/state/annotate.svelte';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { look as lookAt, sampleItem } from '$lib/shell/sample';
   import type { DataModel } from '$lib/state/data.svelte';
   import AnnotationCanvas from './AnnotationCanvas.svelte';
   import Facts from './Facts.svelte';
@@ -14,6 +16,12 @@
   const detail = $derived(evaluate.detail);
   const look = new Look();
   const classes = (list: string[]) => list.map((c) => data.className(c)).join(', ') || '—';
+
+  /** The sample as the study had it; only a workflow can be looked into. */
+  const open = $derived(evaluate.study?.record ?? null);
+  const itsWorkflow = $derived(open?.definition.predictions.from === 'workflow');
+  const item = (sample: { id: string; name: string }) => sampleItem(data.app.bench, sample, open && itsWorkflow ? { id: open.id, level: evaluate.level } : null);
+  const again = (how: 'run' | 'debug') => void lookAt(data.app.bench, item(detail!.sample).picture!, how);
 
   /** The sample as the draft has it, to look at its annotations. */
   function annotate(sample: string): void {
@@ -44,7 +52,7 @@
         </thead>
         <tbody>
           {#each evaluate.page?.results ?? [] as r (r.sample)}
-            <tr class="cursor-pointer border-t hover:bg-accent {detail?.sample.id === r.sample ? 'bg-chosen' : ''}" aria-current={detail?.sample.id === r.sample} {@attach (row) => { if (detail?.sample.id === r.sample) row.scrollIntoView?.({ block: 'nearest' }); }} onclick={() => evaluate.look(r.sample)} data-testid="result-{r.sample}">
+            <tr class="cursor-pointer border-t hover:bg-accent {detail?.sample.id === r.sample ? 'bg-chosen' : ''}" aria-current={detail?.sample.id === r.sample} {@attach (row) => { if (detail?.sample.id === r.sample) row.scrollIntoView?.({ block: 'nearest' }); }} onpointerdown={(e) => carry.press(e, item({ id: r.sample, name: detail?.sample.id === r.sample ? detail.sample.name : r.sample }), data.app)} onclick={() => carry.moved || evaluate.look(r.sample)} data-testid="result-{r.sample}">
               <td class="px-2"><button class="font-mono" tabindex="-1">{r.sample}</button></td>
               <td class="px-2">{classes(r.expected)}</td>
               <td class="px-2">{classes(r.predicted)}{r.predicted_acceptance ? ` (${r.predicted_acceptance})` : ''}</td>
@@ -65,7 +73,12 @@
           <p class="flex items-center gap-2">
             <span class="font-medium">{detail.sample.name}</span><span class="font-mono">{detail.sample.id}</span>
             <span class="text-muted-foreground">Solid: what is known. Dashed: what was found.</span>
-            <Button class="ml-auto" size="xs" variant="ghost" onclick={() => annotate(detail!.sample.id)}>Look at its annotations</Button>
+            <span class="ml-auto"></span>
+            {#if itsWorkflow}
+              <Button size="xs" variant="outline" title="Open the workflow of the study and run it with this sample, as the study did" onclick={() => again('run')} data-testid="result-run">Run in the workflow</Button>
+              <Button size="xs" variant="outline" title="Open the workflow of the study and debug it with this sample" onclick={() => again('debug')} data-testid="result-debug">Debug</Button>
+            {/if}
+            <Button size="xs" variant="ghost" onclick={() => annotate(detail!.sample.id)}>Look at its annotations</Button>
           </p>
           {#each detail.result.problems ?? [] as p, i (i)}<p class="ov-text text-destructive">{p.message}</p>{/each}
           {#if detail.evidence.objects}<p>{detail.evidence.objects.found} things found, {detail.evidence.objects.missed} missed, {detail.evidence.objects.false_found} found that are not there.</p>{/if}

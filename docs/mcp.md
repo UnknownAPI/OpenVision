@@ -176,14 +176,15 @@ Tested over the protocol in `crates/ov-mcp/tests/optimize.rs`.
 | Tool | Permission | |
 | --- | --- | --- |
 | `workbench_operations` | read | Every operation of this service, with an example and the tool that carries it out, or `person`. |
-| `workbench_ask` | read | Runs and changes nothing: the plan, dependencies of a node, recorded runs and their events in pages, comparisons, experiments and what could be taken over as a patch, files of a project and who uses them, tasks. |
+| `workbench_ask` | read | Runs and changes nothing: the plan, dependencies of a node, recorded runs and their events in pages, comparisons, experiments and what could be taken over as a patch, files of a project and who uses them, tasks, what explains something, and what git knows of a folder with files compared by meaning. |
 | `workbench_run` | run | Runs a workflow and writes nothing: profile, what is used again, previews, a recorded run again. |
-| `workbench_write` | write | Writes files of its own: recordings, experiments and their runs, a preview as PNG; stops a task. |
+| `workbench_write` | write | Writes files of its own: recordings, experiments and their runs, a preview as PNG, the files of an example; stages files and writes a decided conflict; stops a task. |
 
 With `optimize_…` and `benchmark_workflow` these are what an agent needs to find
 a bottleneck, try something in an experiment, and propose it with evidence.
 Taking an experiment over into the workflow (`experiment_promote`) is a
-person's: an agent gets the patch and proposes it. Every run has the limits of
+person's: an agent gets the patch and proposes it. So is a commit (`git_commit`): an
+agent stages and proposes the message ([version-control.md](version-control.md)). Every run has the limits of
 the server. Tested over the protocol in `crates/ov-mcp/tests/workbench.rs`.
 
 ### Inspection views

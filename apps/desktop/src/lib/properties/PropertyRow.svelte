@@ -17,6 +17,7 @@
   import type { InterfaceId } from '$lib/bindings/InterfaceId';
   import type { Literal } from '$lib/bindings/Literal';
   import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
+  import ParameterNotes from '$lib/learn/ParameterNotes.svelte';
   import { Button } from '$lib/components/ui/button';
   import ExpressionEditor from '$lib/editors/ExpressionEditor.svelte';
   import ValueField from '$lib/editors/ValueField.svelte';
@@ -26,7 +27,9 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import { extent } from '$lib/state/trying.svelte';
   import { formatType, initialLiteral, isConcrete, isSerializable, shapeOf, typeIdText, typesEqual } from '$lib/types';
-  import { carry } from '$lib/graph/carry.svelte';
+  import { carry, type At, type Place } from '$lib/graph/carry.svelte';
+  import { propertyPlace } from '$lib/graph/results';
+  import { reads } from './files';
   import FileChoice from './FileChoice.svelte';
   import { freshInterfaceId } from './names';
 
@@ -124,12 +127,27 @@
   const names = $derived(model.filePorts.find((port) => port.port === row.id && port.definition.id === view.typeId) ?? null);
   /** What comes from elsewhere is not replaced by a file that is dropped. */
   const open = $derived(names !== null && (mode === 'const' || mode === 'default'));
-  const welcome = $derived(open && names !== null && carry.fits(names));
-  const here = $derived(welcome && carry.slot?.node === view.nodeId && carry.slot.port.port === row.id);
+  /** What can be put here: a file it reads, or what another node gave. */
+  const place = $derived.by((): Place => {
+    // While values are tried only a value can come; the workflow stays as it is.
+    const held = (at: At): At => (trying ? { ...at, copy: true } : at);
+    const value = propertyPlace(model, view.nodeId, row, async (command) => {
+      if (!trying || command.op !== 'set_binding' || !command.binding || !('const' in command.binding)) return model.edit(command);
+      return model.trying.letGo(model.scope, view.nodeId, row.id, command.binding.const!);
+    });
+    return {
+      does: (item, at) => (item.kind === 'value' ? value.does(item, held(at)) : open && names !== null && reads(names, item) ? `${view.title} reads this file` : null),
+      take: (item, at) => (item.kind === 'value' ? value.take(item, held(at)) : model.readFile(view.nodeId, names!, item.id)),
+    };
+  });
+  const welcome = $derived(carry.item !== null && carry.fits(place));
+  const here = $derived(welcome && carry.place === place);
+  /** Asked for when a person wants to know more. */
+  const note = $derived(said && view.known && view.bodies.length === 0 ? (model.bench.learn.node(view.typeId)?.parameters.find((p) => p.port === row.id) ?? null) : null);
   const toImage = () => (inImage ? model.editInImage(null) : model.editInImage(view.nodeId, row.id, row.type));
 </script>
 
-<div class="property" class:welcome class:here use:carry.takes={names && open ? { model, node: view.nodeId, port: names } : null} data-testid="inspector-input-{row.id}" data-source={mode}>
+<div class="property" class:welcome class:here use:carry.takes={place} data-testid="inspector-input-{row.id}" data-source={mode}>
   <div class="line" class:wide>
     <button class="name" aria-expanded={said} title={row.description || 'More about this property'} onclick={() => (said = !said)} data-testid="about-{row.id}">
       <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
@@ -230,6 +248,7 @@
   {/if}
   <div class="about" hidden={!said}>
     {#if row.description}<p>{row.description}</p>{/if}
+    {#if note}<div class="pt-1"><ParameterNotes {note} /></div>{/if}
     <p class="flex flex-wrap items-center gap-x-3">
       <span class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
       {#if row.range}<span>{row.range.min ?? '−∞'} to {row.range.max ?? '∞'}</span>{/if}

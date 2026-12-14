@@ -1013,3 +1013,135 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Performance target:** none
 - **Verification:** src/lib/panels/debug.test.ts
 - **Review:** none
+
+## Look at a sample of a study or a dataset in the workflow
+
+`sample.carry`
+
+- **Workspace:** datasets, workflow
+- **Preconditions:** A dataset is open; for the values of a study, a study with a workflow
+- **Trigger:** Drag the row, card or file onto Run, Debug, the viewer, an input of the workflow, the way back to the workflow or the tab of another one
+- **Feedback:** The place is marked and says what it would do; held over Workflow or a tab for 450 ms, that opens under the hand
+- **Transient state:** A reference in the hand (graph/carry.svelte.ts)
+- **Result:** The workflow of the study, or the one shown, runs or is debugged with the sample
+- **Validation:** The service says what differs from the study (`sample_inputs`); a file that is gone or changed is refused
+- **Commit:** What is run with belongs to the editor; the workflow does not change
+- **Completion:** The run; a notice of what is not as in the study
+- **Cancellation:** Escape, loss of the window, a place that takes nothing
+- **Failure:** Error bar; nothing was set
+- **Undo:** no
+- **Keyboard:** Run in the workflow, Debug, Run: buttons beside the sample
+- **Reduced motion:** It is there at once, and back at once
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** src/lib/shell/drops.test.ts (components); e2e/journeys.mjs (the application, in CI)
+- **Review:** none
+
+## Feed a property from what another node gave
+
+`result.carry.property`
+
+- **Workspace:** workflow
+- **Preconditions:** Two nodes of the graph shown
+- **Trigger:** Drag the line of an output onto a property; Ctrl for a copy of the value
+- **Feedback:** Properties that take it are outlined; the one under the hand says whether it reads the node or keeps a copy
+- **Transient state:** Node and port in the hand; what fits is asked of the backend
+- **Result:** A connection, or a constant
+- **Validation:** `connection_candidates`; a copy only of the same type and when all of the value is there
+- **Commit:** One edit command, one undo step
+- **Completion:** The property shows its new source
+- **Cancellation:** Escape or let go elsewhere
+- **Failure:** Error bar
+- **Undo:** yes
+- **Keyboard:** The list of sources of the property; a wire on the graph
+- **Reduced motion:** It is there at once, and back at once
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** src/lib/shell/drops.test.ts (components)
+- **Review:** none
+
+## Compare a picture a node made, or watch a value
+
+`result.carry.look`
+
+- **Workspace:** workflow
+- **Preconditions:** A run; for watching, none
+- **Trigger:** Drag the line of an output onto the viewer (its right half: beside the other) or onto the debugger
+- **Feedback:** The place says what it would do
+- **Transient state:** Node and port in the hand
+- **Result:** The picture is shown or stands beside the other; the value is computed at every pause
+- **Validation:** none
+- **Commit:** None of the document
+- **Completion:** At once
+- **Cancellation:** Escape or let go elsewhere
+- **Failure:** A value that cannot be computed is refused with the reason
+- **Undo:** no
+- **Keyboard:** The eye of the output, the list of pictures, the line of the debugger
+- **Reduced motion:** It is there at once, and back at once
+- **Performance target:** Drawn in the frame after the pointer moved
+- **Verification:** src/lib/shell/drops.test.ts (components); e2e/journeys.mjs (the application, in CI)
+- **Review:** none
+
+## Know what a node, a property or an error is
+
+`learn.explain`
+
+- **Workspace:** everywhere
+- **Preconditions:** None
+- **Trigger:** F1, the question mark of a node, *Explain* at a problem, Learn in the panel
+- **Feedback:** The page opens in the panel, or beside a studio
+- **Transient state:** none
+- **Result:** A page read from the program itself
+- **Validation:** none
+- **Commit:** None
+- **Completion:** At once; nothing is run or loaded from elsewhere
+- **Cancellation:** Back, or another subject of the panel
+- **Failure:** It is said that nothing explains it
+- **Undo:** no
+- **Keyboard:** F1
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/learn/learn.test.ts (components); e2e/journeys.mjs (the application, in CI)
+- **Review:** none
+
+## Keep what was changed, with a reason
+
+`versions.commit`
+
+- **Workspace:** project
+- **Preconditions:** The folder is in a Git repository
+- **Trigger:** Stage files, write a line, Commit
+- **Feedback:** What each file means now beside the last commit, in words; problems of a workflow are named
+- **Transient state:** The words, until they are committed
+- **Result:** A commit of what is staged
+- **Validation:** Git itself, with its hooks; nothing is committed while conflicts are open
+- **Commit:** One commit; never pushed
+- **Completion:** The history has it
+- **Cancellation:** Until Commit nothing happens; files can be left out again
+- **Failure:** What Git said stays in the panel
+- **Undo:** no
+- **Keyboard:** All of it by tab and Enter
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/versions/versions.test.ts (components), crates/ov-workbench/tests/versions.rs (real repositories); e2e/journeys.mjs (the application, in CI)
+- **Review:** none
+
+## See and stop what runs, wherever one is
+
+`tasks.centre`
+
+- **Workspace:** everywhere
+- **Preconditions:** None
+- **Trigger:** The status line, or Work in the background
+- **Feedback:** Count and step of each; waiting, running, ended and failed apart
+- **Transient state:** none
+- **Result:** Asked to stop, begun again, or its result opened
+- **Validation:** Stopping is asked of the work; it counts as stopped when it has ended
+- **Commit:** None of the document
+- **Completion:** A task that ends does not take one away from where one is
+- **Cancellation:** Close the list
+- **Failure:** The reason stays with the task
+- **Undo:** no
+- **Keyboard:** Tab, Enter, Escape
+- **Reduced motion:** No motion of its own
+- **Performance target:** none
+- **Verification:** src/lib/panels/evidence.test.ts (components), the tests of ov-tasks
+- **Review:** none

@@ -78,6 +78,7 @@
       <span class="text-sm font-semibold">Datasets</span>
     {/if}
     <div class="ml-auto flex items-center gap-1">
+      {#if data.asking > 0 && !data.busy}<span class="ov-late text-muted-foreground" role="status" data-testid="data-asking">Waiting for the dataset…</span>{/if}
       {#if data.busy}
         <span data-testid="data-busy">{data.busy.label}{data.busy.total > 0 ? ` ${data.busy.done} of ${data.busy.total}` : '…'}</span>
         <Button variant="destructive" size="xs" disabled={data.stopping !== null} title={data.stopping !== null ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => data.cancel()} data-testid="data-cancel">{data.stopping !== null ? 'Stopping…' : 'Cancel'}</Button>

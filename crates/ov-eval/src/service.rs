@@ -35,8 +35,8 @@ use crate::compare::{CompareRequest, StudyComparison, compare};
 use crate::{
     ChooseRequest, DrawRequest, Drawing, MeasurementAnalysis, MeasurementReport,
     MeasurementRequest, MeasurementTable, ReportRequest, ResultDetail, ResultPage, ResultRequest,
-    Study, StudyDefinition, StudyRecord, StudySummary, ThresholdAnalysis, ThresholdChoice,
-    ThresholdRequest, analyse_measurements, thresholds, write_report,
+    SampleInputs, Study, StudyDefinition, StudyRecord, StudySummary, ThresholdAnalysis,
+    ThresholdChoice, ThresholdRequest, analyse_measurements, thresholds, write_report,
 };
 
 /// What an operation does beside answering.
@@ -449,6 +449,17 @@ operations! {
         level: u32,
     } -> ResultDetail, r#"{"op": "result", "study": "e0001", "sample": "s000001"}"#,
         "One sample of a study: what is known, what was found, and how they were matched.";
+    sample_inputs SampleInputs {
+        sample: SampleId,
+        /// What its workflow got for the sample; absent: only the image.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        study: Option<String>,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<u32>", optional))]
+        level: u32,
+    } -> SampleInputs, r#"{"op": "sample_inputs", "study": "e0001", "sample": "s000001"}"#,
+        "What to run or debug the workflow with to see one sample in it, and what is not as the study had it. Runs nothing.";
     compare_studies CompareStudies(CompareRequest) -> StudyComparison,
         r#"{"op": "compare_studies", "first": "e0001", "second": "e0002"}"#,
         "Two studies on the samples both have, with what else differs between them.";
@@ -514,6 +525,7 @@ impl Request {
             | Self::Study { .. }
             | Self::Results { .. }
             | Self::Result { .. }
+            | Self::SampleInputs { .. }
             | Self::CompareStudies(_)
             | Self::Thresholds { .. }
             | Self::Measurements { .. }
@@ -1110,6 +1122,22 @@ impl Desk {
                     &Study::open(&dataset, &study)?.detail(&dataset, &sample, level)?,
                 )
             }
+            Request::SampleInputs {
+                sample,
+                study,
+                level,
+            } => {
+                let inputs = match study {
+                    None => crate::again::of_sample(&snapshot, &sample)?,
+                    Some(study) => {
+                        let dataset = read(&shared);
+                        let study = Study::open(&dataset, &study)?;
+                        self.may_read(&dataset, &study)?;
+                        crate::again::of_study(&dataset, &study, &sample, level)?
+                    }
+                };
+                to_json::<answers::sample_inputs>(&inputs)
+            }
             Request::CompareStudies(r) => {
                 to_json::<answers::compare_studies>(&compare(&read(&shared), &r, watch)?)
             }
@@ -1407,6 +1435,45 @@ mod tests {
         let study = made["record"]["id"].clone();
         let ran = ask(&desk, &path, json!({"op": "run_study", "study": study})).unwrap();
         assert_eq!(ran["record"]["status"], "completed");
+
+        // The sample as the workflow got it, to look into it there.
+        let named = finder(&root, 100);
+        let workflow = root.join(&named);
+        let text = std::fs::read_to_string(&workflow).unwrap();
+        let mut by_name: Value = serde_json::from_str(&text).unwrap();
+        by_name["inputs"]["file"] = json!({"type": "core.string"});
+        std::fs::write(&workflow, by_name.to_string()).unwrap();
+        let mut definition = definition;
+        let image = json!({"from": "image"});
+        definition["predictions"]["setup"] = json!({"inputs": {"image": image, "file": image}});
+        let made = json!({"op": "create_study", "definition": definition, "run": true});
+        let study = ask(&desk, &path, made).unwrap()["record"]["id"].clone();
+        let asked = json!({"op": "sample_inputs", "study": study, "sample": "s000001"});
+        let again = ask(&desk, &path, asked.clone()).unwrap();
+        let file = again["file"].as_str().unwrap();
+        assert!(Path::new(file).is_file());
+        assert_eq!(again["inputs"], json!({ "file": file }));
+        assert!(Path::new(again["workflow"].as_str().unwrap()).is_file());
+        let differs = again["differs"].as_array().unwrap();
+        assert_eq!(differs.len(), 1, "{differs:?}");
+        assert!(differs[0].as_str().unwrap().contains("`image`"));
+        std::fs::write(&workflow, text).unwrap();
+        let differs = ask(&desk, &path, asked).unwrap()["differs"].clone();
+        let changed = differs
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_str()
+            .unwrap();
+        assert!(
+            changed.ends_with("was changed since the study"),
+            "{differs}"
+        );
+        let alone = json!({"op": "sample_inputs", "sample": "s000001"});
+        let alone = ask(&desk, &path, alone).unwrap();
+        assert!(alone["workflow"].is_null());
+        assert!(Path::new(alone["file"].as_str().unwrap()).is_file());
         let to = root.join("report.md").to_string_lossy().into_owned();
         let report = json!({"op": "report", "study": study, "format": "openvision.report.markdown", "to": to});
         assert!(ask(&desk, &path, report.clone()).unwrap()["text"].is_null());

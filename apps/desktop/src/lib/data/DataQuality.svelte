@@ -25,7 +25,7 @@
     { id: 'check', title: 'Checks' },
     { id: 'quality', title: 'How it is spread' },
     { id: 'duplicates', title: 'Images twice' },
-    { id: 'associations', title: 'What gives labels away' },
+    { id: 'associations', title: 'Shortcuts to a label' },
     { id: 'agreement', title: 'Annotators' },
     { id: 'explore', title: 'Alike and unusual' },
     { id: 'analyze', title: 'More analyses' },

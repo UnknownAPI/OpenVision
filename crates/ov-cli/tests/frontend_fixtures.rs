@@ -1380,3 +1380,32 @@ fn workbench_fixtures_match_the_operations() {
     check("workbench-answers.json", &json_of(&answers), &mut stale);
     assert!(stale.is_empty(), "out of date: {stale:?}; see above");
 }
+
+/// What the Learn view shows: the list, the first tutorial, a node, a code, an
+/// example and a demonstration.
+#[test]
+fn learning_answers_are_up_to_date() {
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_learn::LearnExtension).unwrap();
+    let page = |id: &str| {
+        let view = ov_session::learn::about(&registry, id).unwrap();
+        serde_json::to_value(view).unwrap()
+    };
+    let pages: std::collections::BTreeMap<&str, serde_json::Value> = [
+        "openvision.tutorial.first",
+        "openvision.demo.area",
+        "openvision.example.part-check",
+        "node:std.image.threshold",
+        "code:image-not-found",
+    ]
+    .map(|id| (id, page(id)))
+    .into();
+    let answers = serde_json::json!({
+        "list": ov_session::learn::find(&registry, "", None),
+        "pages": pages,
+    });
+    let mut stale = Vec::new();
+    check("learning-answers.json", &json_of(&answers), &mut stale);
+    assert!(stale.is_empty(), "out of date: {stale:?}; see above");
+}

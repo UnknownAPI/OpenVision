@@ -5,12 +5,16 @@
   // over all listed samples as a batch. Expected classifications (what a
   // person says) and batch outcomes (what the workflow said) stay in
   // separate columns; accepted, rejected and invalid are never merged.
+  import { untrack } from 'svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import X from '@lucide/svelte/icons/x';
   import { Button } from '$lib/components/ui/button';
   import type { Expected } from '$lib/bindings/Expected';
   import type { Outcome } from '$lib/bindings/Outcome';
+  import { carry } from '$lib/graph/carry.svelte';
+  import type { Item } from '$lib/graph/item';
+  import { pictureOf } from '$lib/shell/sample';
   import type { AppModel } from '$lib/state/app.svelte';
   import SampleThumbnail from './SampleThumbnail.svelte';
 
@@ -18,6 +22,32 @@
   const data = $derived(model.datasets);
   const view = $derived(data.view);
   let newTag = $state('');
+
+  // A long list is drawn where it is looked at; its lines are of one height then.
+  const DRAW_ALL_UP_TO = 300;
+  const LINE = 46;
+  let top = $state(0);
+  let high = $state(400);
+  let list = $state<HTMLElement>();
+  const part = $derived(data.samples.length > DRAW_ALL_UP_TO);
+  const first = $derived(part ? Math.min(data.samples.length, Math.max(0, Math.floor(top / LINE) - 5)) : 0);
+  const last = $derived(part ? Math.min(data.samples.length, Math.ceil((top + high) / LINE) + 5) : data.samples.length);
+  /** The sample gone to by the arrows is in sight. */
+  $effect(() => {
+    const at = data.selected;
+    if (at === null || !list) return;
+    untrack(() => {
+      const index = data.samples.findIndex((s) => s.id === at);
+      if (!part || index < 0) return list?.querySelector(`[data-testid="sample-${at}"]`)?.scrollIntoView?.({ block: 'nearest' });
+      const y = index * LINE;
+      if (list && (y < list.scrollTop || y + 2 * LINE > list.scrollTop + high)) list.scrollTop = Math.max(0, y - high / 2);
+    });
+  });
+  /** A sample in the hand: to Run, Debug, the viewer, an input. */
+  function take(event: PointerEvent, { id, name }: { id: string; name: string }): void {
+    const file = view?.files[id];
+    if (file) carry.press(event, { kind: 'sample', id, name, definition: null, picture: pictureOf(file, name, id) } satisfies Item, model);
+  }
 
   const EXPECTED: Expected[] = ['unknown', 'good', 'defective'];
   const OUTCOME_CLASS: Record<Outcome, string> = {
@@ -145,7 +175,7 @@
           {/if}
           <span class={OUTCOME_CLASS.invalid}>{counts.invalid} invalid</span>
           {#if counts.cancelled > 0}· <span class={OUTCOME_CLASS.cancelled}>{counts.cancelled} cancelled</span>{/if}
-          {#if disagreements > 0}· <span class="text-destructive">{disagreements} disagree with expected</span>{/if}
+          {#if disagreements > 0}· <button class="text-destructive underline decoration-dotted underline-offset-2" aria-pressed={data.said === 'wrong'} title="List only these" onclick={() => (data.said = data.said === 'wrong' ? null : 'wrong')} data-testid="batch-wrong">{disagreements} disagree with expected</button>{/if}
         </span>
         {#each byExpected as row (row.expected)}
           <span class="text-muted-foreground" data-testid="batch-expected-{row.expected}"
@@ -176,13 +206,22 @@
         <option value="">any tag</option>
         {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
       </select>
+      {#if data.results.size > 0 || data.said !== null}
+        <select class="rounded bg-field px-1" value={data.said ?? ''} onchange={(e) => (data.said = (e.currentTarget.value || null) as typeof data.said)} aria-label="Filter by what the batch said" data-testid="dataset-said">
+          <option value="">any outcome</option>
+          <option value="wrong">not as expected</option>
+          <option value="invalid">invalid</option>
+          <option value="accepted">accepted</option>
+          <option value="rejected">rejected</option>
+        </select>
+      {/if}
       <span class="text-muted-foreground">{data.samples.length} listed</span>
       {#if view.check.missing.length + view.check.changed.length > 0}
         <span class="text-destructive" data-testid="dataset-file-check">{view.check.missing.length} missing, {view.check.changed.length} changed since import</span>
       {/if}
     </div>
-    <div class="min-h-0 flex-1 overflow-auto">
-      <table class="w-full">
+    <div class="min-h-0 flex-1 overflow-auto" bind:this={list} bind:clientHeight={high} onscroll={(e) => (top = e.currentTarget.scrollTop)}>
+      <table class="w-full" aria-rowcount={data.samples.length + 1}>
         <thead class="sticky top-0 bg-muted text-left text-[11px] text-muted-foreground">
           <tr>
             <th class="w-12 px-1 font-normal"></th>
@@ -194,17 +233,19 @@
           </tr>
         </thead>
         <tbody>
-          {#each data.samples as sample (sample.id)}
+          {#if first > 0}<tr aria-hidden="true" style:height="{first * LINE}px"></tr>{/if}
+          {#each data.samples.slice(first, last) as sample, i (sample.id)}
             {@const result = data.results.get(sample.id)}
-            <tr class="border-b" class:bg-accent={data.selected === sample.id} data-testid="sample-{sample.id}">
-              <td class="px-1 py-0.5">
+            <tr class="border-b" class:line={part} style:height={part ? `${LINE}px` : undefined} aria-rowindex={first + i + 2} class:bg-accent={data.selected === sample.id} data-testid="sample-{sample.id}">
+              <td class="px-1 py-0.5" onpointerdown={(event) => take(event, sample)}>
                 <SampleThumbnail {model} sample={sample.id} version={`${sample.path}:${sample.checksum ?? ''}:${data.changed.has(sample.id)}`} />
               </td>
               <td class="px-2">
                 <button
                   class="text-left hover:underline"
                   title={view.files[sample.id]}
-                  onclick={() => data.select(sample.id)}
+                  onpointerdown={(event) => take(event, sample)}
+                  onclick={(event) => (event.detail > 0 && carry.moved ? undefined : data.select(sample.id))}
                   aria-label="Show sample {sample.name}"
                 >
                   {sample.name}
@@ -273,8 +314,9 @@
               </td>
             </tr>
           {:else}
-            <tr><td class="p-3 text-muted-foreground" colspan="5">No samples. Import a folder of images.</td></tr>
+            <tr><td class="p-3 text-muted-foreground" colspan="6">{view.dataset.samples.length > 0 ? 'No sample is like that.' : 'No samples. Import a folder of images.'}</td></tr>
           {/each}
+          {#if last < data.samples.length}<tr aria-hidden="true" style:height="{(data.samples.length - last) * LINE}px"></tr>{/if}
         </tbody>
       </table>
     </div>
@@ -285,3 +327,13 @@
     </div>
   {/if}
 </div>
+
+<style>
+  /* One height for all of them: what is too long is cut. */
+  .line td {
+    max-width: 22rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+</style>

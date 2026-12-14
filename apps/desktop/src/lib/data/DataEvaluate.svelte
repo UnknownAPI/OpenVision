@@ -15,14 +15,13 @@
   let { data, types }: { data: DataModel; types: TypeMap } = $props();
   const evaluate = $derived(data.evaluate);
   const optimize = $derived(data.optimize);
-  let view = $state<'study' | 'new' | 'table' | 'search'>('study');
   onMount(() => {
     void evaluate.load().then(() => optimize.load());
     return () => optimize.stopWatching();
   });
 
   async function improve(): Promise<void> {
-    if (evaluate.study && (await optimize.begin(evaluate.study.record.definition))) view = 'search';
+    if (evaluate.study && (await optimize.begin(evaluate.study.record.definition))) evaluate.part = 'search';
   }
   async function removeSearch(id: string): Promise<void> {
     if (await data.app.backend.confirm(`Delete the search ${id} with its trials? This cannot be undone.`)) await optimize.remove(id);
@@ -36,16 +35,16 @@
 <div class="flex h-full min-h-0" data-testid="data-evaluate">
   <nav class="ov-side w-64" aria-label="Studies">
     <div class="flex flex-wrap gap-1 p-2">
-      <Button size="xs" onclick={() => (view = 'new')} data-testid="study-new">New study…</Button>
-      <Button size="xs" variant="ghost" onclick={() => (view = 'table')} data-testid="study-table">Readings from a table…</Button>
+      <Button size="xs" onclick={() => (evaluate.part = 'new')} data-testid="study-new">New study…</Button>
+      <Button size="xs" variant="ghost" onclick={() => (evaluate.part = 'table')} data-testid="study-table">Readings from a table…</Button>
     </div>
     <ul class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
       {#each evaluate.list.studies as s (s.id)}
-        <li class="group/row flex items-center rounded-lg pr-1 {view === 'study' && evaluate.id === s.id ? 'bg-chosen' : 'hover:bg-accent'}">
+        <li class="group/row flex items-center rounded-lg pr-1 {evaluate.part === 'study' && evaluate.id === s.id ? 'bg-chosen' : 'hover:bg-accent'}">
           <button
             class="min-w-0 flex-1 px-2 py-1 text-left"
             onclick={() => {
-              view = 'study';
+              evaluate.part = 'study';
               void evaluate.open(s.id);
             }}
             data-testid="study-{s.id}"
@@ -60,11 +59,11 @@
       {/each}
       {#if optimize.list.optimizations.length > 0}<li class="px-2 pt-3 pb-1 text-[11px] font-semibold text-muted-foreground">Searches for better settings</li>{/if}
       {#each optimize.list.optimizations as o (o.id)}
-        <li class="group/row flex items-center rounded-lg pr-1 {view === 'search' && optimize.id === o.id ? 'bg-chosen' : 'hover:bg-accent'}">
+        <li class="group/row flex items-center rounded-lg pr-1 {evaluate.part === 'search' && optimize.id === o.id ? 'bg-chosen' : 'hover:bg-accent'}">
           <button
             class="min-w-0 flex-1 px-2 py-1 text-left"
             onclick={() => {
-              view = 'search';
+              evaluate.part = 'search';
               void optimize.open(o.id);
             }}
             data-testid="optimization-{o.id}"
@@ -80,14 +79,14 @@
     </ul>
   </nav>
   <div class="min-w-0 flex-1 overflow-y-auto">
-    {#if view === 'new'}<EvaluateNew {data} {types} done={() => (view = 'study')} />
-    {:else if view === 'table'}<div class="p-4"><EvaluateMeasure {data} table /></div>
-    {:else if view === 'search' && optimize.about}<OptimizeNew {data} done={() => (view = 'search')} />
-    {:else if view === 'search' && optimize.view}
+    {#if evaluate.part === 'new'}<EvaluateNew {data} {types} done={() => (evaluate.part = 'study')} />
+    {:else if evaluate.part === 'table'}<div class="p-4"><EvaluateMeasure {data} table /></div>
+    {:else if evaluate.part === 'search' && optimize.about}<OptimizeNew {data} done={() => (evaluate.part = 'search')} />
+    {:else if evaluate.part === 'search' && optimize.view}
       <OptimizeStudy
         {data}
         evaluated={(study) => {
-          view = 'study';
+          evaluate.part = 'study';
           void evaluate.load().then(() => evaluate.open(study));
         }}
       />
@@ -96,7 +95,7 @@
       <div>
         {#if evaluate.list.studies.length > 0}<p class="ov-text p-6 text-muted-foreground">Choose a study to see what was found, and which samples are behind each number.</p>
         {:else}
-          <Empty title="Nothing was evaluated yet" action={data.overview?.versions.length ? 'New study…' : 'Freeze a version…'} onact={() => (data.overview?.versions.length ? (view = 'new') : (data.freezing = true))} testid="evaluate-none">
+          <Empty title="Nothing was evaluated yet" action={data.overview?.versions.length ? 'New study…' : 'Freeze a version…'} onact={() => (data.overview?.versions.length ? (evaluate.part = 'new') : (data.freezing = true))} testid="evaluate-none">
             A study says how good a workflow or a model is on samples whose truth is known.{data.overview?.versions.length ? '' : ' It needs a version, which never changes: so the numbers stay true.'}
           </Empty>
         {/if}

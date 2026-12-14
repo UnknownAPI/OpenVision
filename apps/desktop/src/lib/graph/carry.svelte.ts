@@ -1,4 +1,6 @@
-// Carrying a node from the library to a graph.
+// Carrying something from where it is to where it is wanted: a node from the
+// library to a graph, a file to a property, a sample to the debugger, a result
+// to a viewer. One gesture for all of them; a place says what it would do.
 //
 // Pointer events, not the browser's drag and drop, which shows a picture of its
 // own and says nothing of where it is. What follows the hand is one element
@@ -10,11 +12,10 @@ import type { useSvelteFlow } from '@xyflow/svelte';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import { toBackendError } from '$lib/backend/api';
-import { takes, type FilePort } from '$lib/properties/files';
 import { still } from '$lib/shell/motion';
 import type { AppModel } from '$lib/state/app.svelte';
 import { connection, hold } from './connection.svelte';
-import { addCommand, type Item } from './item';
+import { addCommand, becomesNode, type Item } from './item';
 import { GAP, HEAD, NO_ROOM, freePlace, propose, type Face, type P, type Path, type Proposal, type Spot } from './propose';
 
 type Flow = ReturnType<typeof useSvelteFlow>;
@@ -26,16 +27,26 @@ export interface Surface {
   /** Work goes on there. */
   enter: () => void;
 }
-/** A property that reads a file: one can be put there too. */
-export interface Slot {
-  model: AppModel;
-  node: string;
-  port: FilePort;
+/** How something is held over a place. */
+export interface At {
+  /** Ctrl: a copy instead of a reference, where a place knows both. */
+  copy: boolean;
+  /** Across the place, 0 to 1. */
+  x: number;
+}
+/** Anything else it can be put on. */
+export interface Place {
+  /** What letting go would do, in words; null: nothing, this is not taken here. */
+  does: (item: Item, at: At) => string | null;
+  take: (item: Item, at: At) => Promise<boolean>;
+  /** Opens when something is held over it for a moment, and the hand goes on from there. */
+  opens?: (item: Item) => void;
 }
 export type Phase = 'idle' | 'pressed' | 'held' | 'settling' | 'returning';
 
 const START = 4; // pixels before a press is a drag
 const EDGE = 44; // pixels from the edge at which the canvas comes along
+const OPENS = 450; // ms over a place until it opens
 const STAY = 180; // ms there before it does: a hand on its way out moves nothing
 export const WIDTH = 224;
 const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
@@ -45,8 +56,12 @@ class Carry {
   item = $state.raw<Item | null>(null);
   /** The graph the hand is over. */
   over = $state.raw<Surface | null>(null);
-  /** The property the hand is over. */
-  slot = $state.raw<Slot | null>(null);
+  /** The place the hand is over, if it takes this, and what it would do. */
+  place = $state.raw<Place | null>(null);
+  does = $state<string | null>(null);
+  copy = $state(false);
+  /** Of a value in the hand: the inputs its connection may go to. */
+  known = $state.raw<ReadonlySet<string> | null>(null);
   /** A file is looked at by the service before it is used. */
   checking = $state(false);
   /** Where in the node the hand holds it, in the node's own pixels. */
@@ -69,7 +84,9 @@ class Carry {
   inner: HTMLElement | null = null;
 
   #surfaces = new Set<Surface>();
-  #slots = new Map<Element, Slot>();
+  #places = new Map<Element, Place>();
+  #at: At = { copy: false, x: 0 };
+  #over: { place: Place; since: number } | null = null;
   /** What makes the node read the file in the hand, for a node `''`. */
   #bindings: Promise<EditCommand[]> | null = null;
   #tile: HTMLElement | null = null;
@@ -101,17 +118,27 @@ class Carry {
     };
   }
 
-  /** For an element: a property that reads files. */
-  readonly takes = (element: HTMLElement, slot: Slot | null) => {
-    const set = (next: Slot | null) => void (next ? this.#slots.set(element, next) : this.#slots.delete(element));
-    set(slot);
-    return { update: set, destroy: () => void this.#slots.delete(element) };
+  /** For an element: something can be put on it. It is marked `data-takes` then, and `data-here` under the hand. */
+  readonly takes = (element: HTMLElement, place: Place | null) => {
+    let now = $state.raw(place);
+    const set = (next: Place | null) => {
+      now = next;
+      if (next) this.#places.set(element, next);
+      else this.#places.delete(element);
+    };
+    set(place);
+    $effect(() => {
+      element.toggleAttribute('data-takes', this.phase === 'held' && this.fits(now));
+      element.toggleAttribute('data-here', now !== null && this.place === now);
+    });
+    return { update: set, destroy: () => void this.#places.delete(element) };
   };
 
-  /** Whether what is in the hand can be put on a property that reads `port`. */
-  fits(port: FilePort): boolean {
-    const { item } = this;
-    return item?.reader !== undefined && this.phase === 'held' && this.refused === null && takes(port, item.id) && (!port.resource || port.definition.id === item.reader.definition.id);
+  /** Whether a place takes what is in the hand: it is marked then. */
+  fits(place: Place | null): boolean {
+    const { item, known, copy } = this;
+    void known;
+    return place !== null && item !== null && this.phase === 'held' && this.refused === null && place.does(item, { copy, x: 0.5 }) !== null;
   }
 
   press(event: PointerEvent, item: Item, model: AppModel): void {
@@ -124,17 +151,21 @@ class Carry {
     this.#pointer = event.pointerId;
     this.#down = this.#hand = { x: event.clientX, y: event.clientY };
     this.#free = event.altKey;
+    this.#at = { copy: event.ctrlKey, x: 0 };
+    this.copy = event.ctrlKey;
     this.item = item;
     this.phase = 'pressed';
     this.moved = false;
     // Asked now, the answer is there when the hand moves.
     void this.#ask(model);
+    void item.value?.fits.then((fits) => this.item === item && (this.known = fits));
     this.#stop = new AbortController();
     const on = { signal: this.#stop.signal };
-    tile.addEventListener('pointermove', (e) => this.#move(e), on);
-    tile.addEventListener('pointerup', (e) => e.pointerId === this.#pointer && this.#up(), on);
-    tile.addEventListener('pointercancel', () => this.cancel(), on);
-    tile.addEventListener('lostpointercapture', () => this.cancel(), on);
+    // On the window: a studio may close under the hand, and the row with it.
+    window.addEventListener('pointermove', (e) => this.#move(e), { ...on, capture: true });
+    window.addEventListener('pointerup', (e) => e.pointerId === this.#pointer && this.#up(), { ...on, capture: true });
+    window.addEventListener('pointercancel', (e) => e.pointerId === this.#pointer && this.cancel(), { ...on, capture: true });
+    tile.addEventListener('lostpointercapture', () => tile.isConnected && this.cancel(), on);
     window.addEventListener('blur', () => this.cancel(), on);
     window.addEventListener(
       'keydown',
@@ -148,16 +179,21 @@ class Carry {
           e.preventDefault();
           this.#free = true;
         }
+        if (e.key === 'Control') this.copy = true;
       },
       { ...on, capture: true },
     );
-    window.addEventListener('keyup', (e) => e.key === 'Alt' && (this.#free = false), { ...on, capture: true });
+    const up = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') this.#free = false;
+      if (e.key === 'Control') this.copy = false;
+    };
+    window.addEventListener('keyup', up, { ...on, capture: true });
   }
 
   /** What `model`'s graph has for the node in the hand. */
   async #ask(model: AppModel): Promise<void> {
     const { item } = this;
-    if (!item || this.#asked === model) return;
+    if (!item || this.#asked === model || !becomesNode(item)) return;
     this.#asked = model;
     this.offer = null;
     this.refused = null;
@@ -190,6 +226,7 @@ class Carry {
     if (event.pointerId !== this.#pointer) return;
     this.#hand = { x: event.clientX, y: event.clientY };
     this.#free = event.altKey;
+    if (this.copy !== event.ctrlKey) this.copy = event.ctrlKey;
     if (this.phase === 'pressed' && Math.hypot(this.#hand.x - this.#down.x, this.#hand.y - this.#down.y) > START) this.#pickUp();
     if (this.phase === 'held') this.#draw();
   }
@@ -238,16 +275,18 @@ class Carry {
     this.#last = now;
     const { x, y } = this.#hand;
     let box = new DOMRect();
+    const node = this.item !== null && becomesNode(this.item);
     const over = [...this.#surfaces].find((surface) => {
+      if (!node) return false;
       const r = surface.element.getBoundingClientRect();
       const inside = x > r.left && x < r.right && y > r.top && y < r.bottom;
       if (inside) box = r;
       return inside;
     });
     if ((over ?? null) !== this.over) this.#enter(over ?? null);
-    const slot = over || !this.item?.reader ? null : this.#slotAt(x, y);
-    if (slot !== this.slot) this.slot = slot;
-    if (slot) this.been = true;
+    const place = over ? null : this.#placeAt(x, y, now);
+    if (place !== this.place) this.place = place;
+    if (place) this.been = true;
     let want = { x: 0, y: 0 };
     if (over) {
       this.#pan(over, box, passed);
@@ -270,13 +309,26 @@ class Carry {
     this.#frame = requestAnimationFrame(this.#tick);
   };
 
-  /** The property that is seen there. */
-  #slotAt(x: number, y: number): Slot | null {
-    for (let at = document.elementFromPoint?.(x, y) ?? null; at; at = at.parentElement) {
-      const slot = this.#slots.get(at);
-      if (slot) return this.fits(slot.port) ? slot : null;
+  /** The innermost place that is seen there and takes it. */
+  #placeAt(x: number, y: number, now: number): Place | null {
+    const { item } = this;
+    let found: Place | null = null;
+    let says: string | null = null;
+    for (let at = document.elementFromPoint?.(x, y) ?? null; at && item && !found; at = at.parentElement) {
+      const place = this.#places.get(at);
+      if (!place) continue;
+      const box = at.getBoundingClientRect();
+      const held = { copy: this.copy, x: box.width > 0 ? (x - box.left) / box.width : 0.5 };
+      says = this.refused === null ? place.does(item, held) : null;
+      if (says !== null) [found, this.#at] = [place, held];
     }
-    return null;
+    if (this.does !== says) this.does = says;
+    if (this.#over?.place !== found) this.#over = found && { place: found, since: now };
+    else if (this.#over && found?.opens && now - this.#over.since > OPENS) {
+      this.#over = null;
+      found.opens(item!);
+    }
+    return found;
   }
 
   #enter(surface: Surface | null): void {
@@ -358,8 +410,8 @@ class Carry {
   #up(): void {
     if (this.phase === 'pressed') return this.#finish();
     if (this.phase !== 'held') return;
-    const { over, item, proposal, offer, slot } = this;
-    if (slot && item?.reader && !this.refused) return void this.#fill(slot, item);
+    const { over, item, proposal, offer, place } = this;
+    if (place && item && !this.refused) return void this.#fill(place, item);
     if (!over || !item || this.refused) return this.cancel();
     const bindings = this.#bindings;
     const raw = over.flow.screenToFlowPosition({ x: this.#hand.x - this.#hold.x * this.zoom, y: this.#hand.y - this.#hold.y * this.zoom });
@@ -398,12 +450,12 @@ class Carry {
     return model.place([...commands, ...set.map((command) => (command.op === 'set_binding' ? { ...command, node } : command))], node, moves);
   }
 
-  /** Puts the file on a property: it reads that one from now on. */
-  async #fill(slot: Slot, item: Item): Promise<void> {
+  /** Puts it on the place, which does with it what it said. */
+  async #fill(place: Place, item: Item): Promise<void> {
     this.#let();
     this.phase = 'settling';
     const flown = this.#flyTo(this.element?.style.transform ?? 'none', 100, 0);
-    const read = await slot.model.readFile(slot.node, slot.port, item.id);
+    const read = await place.take(item, this.#at);
     await flown;
     if (this.phase !== 'settling' || this.item !== item) return;
     if (read) this.#finish();
@@ -467,7 +519,8 @@ class Carry {
     this.arriving = null;
     this.proposal = null;
     this.over = null;
-    this.slot = null;
+    this.place = null;
+    this.does = null;
     hold(null);
     this.phase = 'returning';
     const { item } = this;
@@ -500,7 +553,10 @@ class Carry {
     if (connection.held) hold(null);
     this.proposal = null;
     this.over = null;
-    this.slot = null;
+    this.place = null;
+    this.does = null;
+    this.known = null;
+    this.#over = null;
     this.checking = false;
     this.#bindings = null;
     this.arriving = null;

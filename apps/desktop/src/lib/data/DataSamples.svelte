@@ -9,6 +9,8 @@
   import type { Row } from '$lib/bindings/data/Row';
   import { Button } from '$lib/components/ui/button';
   import * as Resizable from '$lib/components/ui/resizable';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { sampleItem } from '$lib/shell/sample';
   import type { DataModel } from '$lib/state/data.svelte';
   import DataFilter from './DataFilter.svelte';
   import DataSelection from './DataSelection.svelte';
@@ -64,7 +66,11 @@
   const at = $derived((card: number) => first + ((((card - first) % places) + places) % places));
 
   const isSelected = (row: Row | undefined) => row !== undefined && (data.allSelected || data.selected.has(row.id));
+  function take(e: PointerEvent, row: Row | undefined): void {
+    if (row) carry.press(e, sampleItem(data.app.bench, row), data.app);
+  }
   function pick(e: MouseEvent, index: number): void {
+    if (e.detail > 0 && carry.moved) return;
     data.pick(index, e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'one');
   }
   function annotate(index: number): void {
@@ -176,6 +182,7 @@
                   style:height="{ROW}px"
                   role="option"
                   tabindex="-1"
+                  onpointerdown={(e) => take(e, row)}
                   onpointerup={() => scroller?.focus({ preventScroll: true })}
                   aria-selected={isSelected(row)}
                   onclick={(e) => pick(e, index)}
@@ -201,6 +208,7 @@
                   style:height="{rowHeight - 6}px"
                   role="option"
                   tabindex="-1"
+                  onpointerdown={(e) => take(e, row)}
                   onpointerup={() => scroller?.focus({ preventScroll: true })}
                   aria-selected={isSelected(row)}
                   onclick={(e) => pick(e, index)}

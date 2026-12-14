@@ -169,11 +169,29 @@ enum Command {
         #[command(subcommand)]
         action: workbench::ProjectAction,
     },
+    /// What git knows of a folder, files compared by what they mean
+    /// (docs/version-control.md).
+    Git {
+        #[command(subcommand)]
+        action: workbench::GitAction,
+    },
     /// Work that takes long, of every program that uses a dataset or
     /// project (docs/tasks.md).
     Tasks {
         #[command(subcommand)]
         action: workbench::TasksAction,
+    },
+    /// What explains something: guides, concepts, nodes and their parameters,
+    /// codes of errors, examples, tutorials (docs/learning.md).
+    Learn {
+        /// Words to look for; or one entry: its id, `node:` and a node type,
+        /// `code:` and the code of a diagnostic.
+        words: Vec<String>,
+        /// Write the files of the entry, an example or tutorial, here.
+        #[arg(long, value_name = "DIR")]
+        copy: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
     },
     /// Every operation of the commands above, as requests.
     Workbench {
@@ -561,6 +579,8 @@ impl Command {
             Command::Project { action } => action.json(),
             Command::Tasks { action } => action.json(),
             Command::Workbench { action } => action.json(),
+            Command::Learn { json, .. } => *json,
+            Command::Git { action } => action.json(),
             Command::Migrate { .. } => false,
             // Always one JSON document.
             Command::Tool { .. } => true,
@@ -741,6 +761,7 @@ fn build_registry(installed: &Installed) -> Result<Registry, Failure> {
     registry.load(&ov_calib::CalibrationExtension)?;
     registry.load(&ov_opencv::OpenCvExtension)?;
     registry.load(&ov_codes::CodesExtension)?;
+    registry.load(&ov_learn::LearnExtension)?;
     registry.load(&ov_ai::AiExtension)?;
     registry.load(&ov_ext_example::ExampleCalibrationExtension)?;
     registry.load(&ov_onnx::OnnxExtension)?;
@@ -814,6 +835,8 @@ fn dispatch(command: Command) -> Result<ExitCode, Failure> {
             workbench::carry_out(registry, action.request(), action.json())
         }
         Command::Workbench { action } => workbench::workbench(registry, &action),
+        Command::Git { action } => workbench::carry_out(registry, action.request()?, action.json()),
+        Command::Learn { words, copy, json } => workbench::learn(registry, &words, copy, json),
         Command::Inspect {
             workflow,
             json,

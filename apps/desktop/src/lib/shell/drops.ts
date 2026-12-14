@@ -1,0 +1,71 @@
+// What happens to something put on a place of the window other than the graph
+// and the properties: a picture on a viewer, on Run or Debug or on an input of
+// the workflow, a result on a viewer or on what is watched. Each place says it
+// before the hand lets go. The button or the menu that does the same without
+// dragging is named in docs/ux/interactions.md.
+import type { InterfaceId } from '$lib/bindings/InterfaceId';
+import type { Place } from '$lib/graph/carry.svelte';
+import type { Item } from '$lib/graph/item';
+import type { AppModel } from '$lib/state/app.svelte';
+import { valueKey } from '$lib/viewer/overlays';
+import { look } from './sample';
+
+const ran = (model: AppModel, item: Item, how: 'run' | 'debug') => look(model.bench, item.picture!, how, model);
+/** An image the last run of this workflow made. */
+const shownBy = (model: AppModel, item: Item) => (item.value?.model === model && item.value.image && item.value.path !== null ? { node: item.value.path, port: item.value.port } : null);
+
+export const runPlace = (model: AppModel, how: 'run' | 'debug'): Place => ({
+  does: (item) => (item.picture && model.doc ? `${how === 'run' ? 'Run' : 'Debug'} with ${item.picture.called}` : null),
+  take: (item) => ran(model, item, how),
+});
+
+/** On the right half of the viewer an image is put beside the one that is there. */
+export const viewerPlace = (model: AppModel, pane: 'primary' | 'compare'): Place => ({
+  does: (item, at) => {
+    if (shownBy(model, item)) return pane === 'compare' || at.x > 0.5 ? `Show ${item.name} beside the other` : `Show ${item.name}`;
+    return pane === 'primary' ? runPlace(model, 'run').does(item, at) : null;
+  },
+  take: async (item, at) => {
+    const image = shownBy(model, item);
+    if (!image) return ran(model, item, 'run');
+    if (pane === 'compare' || at.x > 0.5) {
+      model.compareKey = valueKey(image.node, image.port);
+      model.comparing = true;
+    } else {
+      model.pinSelection = null;
+      model.showImage(image);
+    }
+    return true;
+  },
+});
+
+/** The debugger takes a picture to debug with, and a result to watch. */
+export const debugPlace = (model: AppModel): Place => ({
+  does: (item, at) => (item.value?.model === model ? `Compute ${item.name} at every pause` : runPlace(model, 'debug').does(item, at)),
+  take: (item) => (item.value ? model.debug.watch(`$${item.value.node}.${item.value.port}`) : ran(model, item, 'debug')),
+});
+
+export const inputPlace = (model: AppModel, id: InterfaceId): Place => ({
+  does: (item) => (item.picture ? `Run with ${item.picture.called} as ${id} from now on` : null),
+  take: (item) => look(model.bench, item.picture!, 'set', model, id),
+});
+
+/** Over the way back to the workflow: it opens under the hand. Let go there: in the workflow the study used. */
+export const workflowPlace = (model: AppModel): Place => ({
+  does: (item) => (item.picture ? `Run with ${item.picture.called}. Stay here a moment to choose the place` : null),
+  take: (item) => look(model.bench, item.picture!, 'run'),
+  opens: () => {
+    model.studio.leave();
+    model.data.leave();
+  },
+});
+
+/** A tab of another workflow. */
+export const tabPlace = (model: AppModel): Place => ({
+  does: (item) => (item.picture && model.doc ? `Run with ${item.picture.called} there` : null),
+  take: (item) => {
+    model.bench.show(model);
+    return ran(model, item, 'run');
+  },
+  opens: () => model.bench.show(model),
+});

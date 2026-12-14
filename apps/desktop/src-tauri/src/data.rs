@@ -70,6 +70,12 @@ impl DataState {
         }
     }
 
+    /// Whether something a person began on a dataset has not ended.
+    pub fn working(&self) -> Option<String> {
+        let any = !lock(&self.tasks).is_empty();
+        any.then(|| "work on a dataset".to_owned())
+    }
+
     pub fn image(&self, handle: ImageHandle) -> Option<Image> {
         lock(&self.images).store.get(handle).cloned()
     }

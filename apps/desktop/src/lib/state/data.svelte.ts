@@ -3,6 +3,7 @@
 // works; every question and change is an operation of the service, changes
 // one at a time and with the revision they were made for.
 
+import { untrack } from 'svelte';
 import type { Proposal } from '$lib/bindings/data/Proposal';
 import type { QualityReport } from '$lib/bindings/data/QualityReport';
 import type { ExploreReport } from '$lib/bindings/data/ExploreReport';
@@ -183,19 +184,26 @@ export class DataModel {
   /** One question about the open dataset; errors are the caller's. */
   ask<O extends Op>(request: Ask<O>, version: string | null = this.version, task: number | null = null): Promise<Answers[O]> {
     if (this.path === null) return Promise.reject(new Error('no dataset is open'));
-    return this.api.ask(this.path, version, request, this.author, task);
+    return this.#waits(this.api.ask(this.path, version, request, this.author, task));
+  }
+  /** Questions that are not answered yet. */
+  asking = $state(0);
+  #waits<T>(answer: Promise<T>): Promise<T> {
+    const turn = (by: number) => untrack(() => (this.asking += by));
+    turn(1);
+    return answer.finally(() => turn(-1));
   }
 
   /** The same of the training service. */
   askTraining<O extends TrainOp>(request: TrainAsk<O>, task: number | null = null): Promise<TrainAnswers[O]> {
     if (this.path === null) return Promise.reject(new Error('no dataset is open'));
-    return this.api.train(this.path, request, this.author, task);
+    return this.#waits(this.api.train(this.path, request, this.author, task));
   }
 
   /** The same of the optimization service. */
   askOptimizer<O extends OptimizeOp>(request: OptimizeAsk<O>, task: number | null = null): Promise<OptimizeAnswers[O]> {
     if (this.path === null) return Promise.reject(new Error('no dataset is open'));
-    return this.api.optimize(this.path, request, this.author, task);
+    return this.#waits(this.api.optimize(this.path, request, this.author, task));
   }
 
   /** Runs `action` and shows what went wrong. True when it worked. */

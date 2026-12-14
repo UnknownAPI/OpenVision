@@ -4,10 +4,14 @@
   import Play from '@lucide/svelte/icons/play';
   import Square from '@lucide/svelte/icons/square';
   import { Button } from '$lib/components/ui/button';
+  import { carry } from '$lib/graph/carry.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { runPlace } from './drops';
 
   let { model }: { model: AppModel } = $props();
   const doc = $derived(model.doc);
+  const run = $derived(runPlace(model, 'run'));
+  const debug = $derived(runPlace(model, 'debug'));
 </script>
 
 {#if model.running}
@@ -15,15 +19,15 @@
     <Square />{model.stopping ? 'Stopping…' : 'Cancel'}
   </Button>
 {:else}
-  <Button size="sm" title="Run the workflow (F5)" disabled={!doc} onclick={() => model.runWorkflow()}><Play />Run</Button>
-  <Button
+  <span class="ov-place flex" use:carry.takes={run}><Button size="sm" title="Run the workflow (F5)" disabled={!doc} onclick={() => model.runWorkflow()}><Play />Run</Button></span>
+  <span class="ov-place flex" use:carry.takes={debug}><Button
     variant="ghost"
     size="sm"
     title="Debug: run to the first breakpoint (Ctrl+F5); with Shift, pause before the first node"
     disabled={!doc}
     onclick={(e: MouseEvent) => model.debug.start(e.shiftKey)}
     data-testid="debug-run"><Bug />Debug</Button
-  >
+  ></span>
 {/if}
 <label
   class="flex min-w-0 items-center gap-1 text-xs whitespace-nowrap"

@@ -53,7 +53,7 @@
             <input class="ov-select min-w-32 flex-1" placeholder="why, who" aria-label="Note for the status" bind:value={note} data-testid="studio-mark-note" />
             <Button variant="outline" size="xs" onclick={() => studio.mark(f.path, 'approved', note)} data-testid="studio-mark-approved">Approve</Button>
             <Button variant="outline" size="xs" onclick={() => studio.mark(f.path, 'recalibration_recommended', note)}>Recalibrate soon</Button>
-            <Button variant="destructive" size="xs" title="Workflows refuse to load it from now on" onclick={() => studio.mark(f.path, 'invalidated', note)} data-testid="studio-mark-invalidated">Withdraw</Button>
+            <Button variant="destructive" size="xs" disabled={note.trim() === ''} title={note.trim() === '' ? 'Say why first: workflows refuse to load it from then on' : 'Workflows refuse to load it from now on'} onclick={() => studio.mark(f.path, 'invalidated', note)} data-testid="studio-mark-invalidated">Withdraw</Button>
           </div>
           <ResourceSummaryView summary={f.info.summary} testid="studio-file-summary" />
         </div>

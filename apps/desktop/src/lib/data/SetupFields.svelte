@@ -26,6 +26,9 @@
   let allowed = $state('');
 
   const store = (fields: MetadataField[], drop: string[] = []) => data.edit({ edit: 'set_fields', fields: fields as Loose<MetadataField[]>, drop });
+  async function remove(field: MetadataField): Promise<void> {
+    if (await data.app.backend.confirm(`Remove “${field.name}” and what is recorded in it of every sample? Versions keep it, and undo brings it back.`)) await store(header.fields.filter((x) => x.id !== field.id), [field.id]);
+  }
   async function add(): Promise<void> {
     const values = allowed.split(',').map((v) => v.trim()).filter(Boolean);
     const made: MetadataField = { id: identifier(name).replaceAll('-', '_'), name: name.trim(), kind, ...(unit.trim() ? { unit: unit.trim() } : {}), ...(kind === 'choice' ? { allowed: values } : {}) };
@@ -50,7 +53,7 @@
           <td class="px-2">{f.name}</td><td class="px-2 font-mono">{f.id}</td>
           <td class="px-2">{f.kind}{f.unit ? ` in ${f.unit}` : ''}{f.allowed ? `: ${f.allowed.join(', ')}` : ''}</td>
           <td class="px-2"><input type="checkbox" disabled={!data.draft} checked={f.required ?? false} onchange={(e) => store(header.fields.map((x) => (x.id === f.id ? { ...f, required: e.currentTarget.checked } : x)))} aria-label="{f.name} must be there" /></td>
-          <td class="px-2"><Button size="xs" variant="ghost" disabled={!data.draft} onclick={() => store(header.fields.filter((x) => x.id !== f.id), [f.id])}>Remove with its values</Button></td>
+          <td class="px-2"><Button size="xs" variant="ghost" disabled={!data.draft} onclick={() => remove(f)}>Remove with its values</Button></td>
         </tr>
       {/each}
     </tbody>

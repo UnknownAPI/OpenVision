@@ -127,7 +127,7 @@
               <td class="px-2" title={c.sha256}>{c.sha256.slice(0, 15)}…</td>
               <td>
                 {#if !working(s.status)}
-                  <Button size="xs" variant="ghost" class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" onclick={() => train.copy(c.file)}>Go on from it…</Button>
+                  <Button size="xs" variant="ghost" class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" onclick={() => train.copy(c.file)}>Train on from this…</Button>
                   <Button size="xs" variant="ghost" class="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" onclick={() => forget(c)} aria-label="Delete {c.file}">×</Button>
                 {/if}
               </td>
@@ -156,7 +156,7 @@
         <div class="flex gap-2"><input class="ov-select w-64 font-mono" bind:value={v.path} aria-label="What is varied" data-testid="sweep-path-{i}" /><input class="ov-select flex-1" bind:value={v.values} placeholder="values, with commas" aria-label="Values" data-testid="sweep-values-{i}" /></div>
       {/each}
       <div class="flex items-center gap-2">
-        <Button size="xs" variant="ghost" onclick={() => (vary = [...vary, { path: 'parameters.', values: '' }])}>And another</Button>
+        <Button size="xs" variant="ghost" onclick={() => (vary = [...vary, { path: 'parameters.', values: '' }])}>Add a setting</Button>
         <label>draw at random <input class="ov-select w-14" bind:value={draw} placeholder="all" /> combinations</label>
         <Button size="xs" variant="outline" onclick={sweep} data-testid="sweep-do">Write the experiments down</Button>
       </div>

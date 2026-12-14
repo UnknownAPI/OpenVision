@@ -72,6 +72,7 @@ library `crates/ov-std` is a larger one.
 | Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
 | Optional capabilities (a native library, a backend, hardware), available or not, with their node types | `declare_capability` | implemented; see below |
 | Parts of datasets and evaluation: metadata fields, checks, analyses, metrics, transformations, study analyses, reports, formats, storage | `register_data` | implemented; see [Datasets and evaluation](#datasets-and-evaluation) |
+| What explains something: guides, notes on parameters, codes, demonstrations, examples, tutorials | `register_learning` | implemented; [learning.md](learning.md) |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.

@@ -19,6 +19,8 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import { isConcrete, typeIdText } from '$lib/types';
   import { focusOverlay } from '$lib/viewer/plot';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { resultOf } from '$lib/graph/results';
   import { freshInterfaceId } from './names';
 
   let { model, view, row }: { model: AppModel; view: NodeView; row: OutputRow } = $props();
@@ -86,7 +88,8 @@
 </script>
 
 <div class="output" data-testid="inspector-output-{row.id}">
-  <div class="head">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="head" title="Drag it to a property, to a viewer or to what is watched" onpointerdown={(event) => carry.press(event, resultOf(model, { node: view.nodeId, port: row.id, type: row.type, value: row.value, path, image: image !== null }), model)} data-testid="take-{row.id}">
     <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
     <span class="min-w-0 truncate" title={row.description}>{row.name}</span>
     {#if row.diagnostic}

@@ -151,6 +151,32 @@ the definition; there is none for a kind of node.
   that reads it. What comes from elsewhere (an input, a variable) is not replaced by a drop.
 - The list of completions lies over what follows: nothing moves while one writes.
 
+## Carrying things
+
+One gesture for everything that is taken somewhere (`graph/carry.svelte.ts`): press, pull,
+let go. What is in the hand is a reference, never a picture or data: a node, a file, a sample
+(of a dataset, or as a study had it), a result (its node and port).
+
+- **A place says what it would do** before the hand lets go: *Debug with plate005 of study
+  e0001*, *Show gray.image beside the other*, *Low reads count.count in every run*. One that
+  takes nothing of the kind stays plain. Places are written down in `shell/drops.ts` and
+  `properties/PropertyRow.svelte`; any element becomes one with `use:carry.takes`.
+- **A reference, or a copy with Ctrl.** A result on a property is read from its node in every
+  run; with *Ctrl* the value it has now is written down, if all of it is there.
+- **A way there opens by itself.** Held for half a second over *Workflow*, or over the tab of
+  another workflow, that is shown and the hand goes on. The row it was taken from may be gone
+  by then.
+- **A sample comes as the study had it** (`sample_inputs`): its values and variables, for the
+  workflow of the study; for another workflow the picture only. What is not as it was is said.
+  What the sample is known to be is never given to the workflow.
+- Putting it down is one change, or none of the document: what a workflow is run with belongs
+  to the editor. Escape, a window that loses the focus and a place that takes nothing change
+  nothing.
+- **Never only by dragging**: a result of a study has *Run in the workflow* and *Debug*, a
+  sample *Run*, a result its eye and its line of the watched, a property its list of sources.
+
+Not between windows: a window of the system takes nothing from another one.
+
 ## The studios
 
 Datasets, evaluation, training, models and calibration have the same build. Code:

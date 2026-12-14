@@ -168,6 +168,7 @@
 {#snippet file(entry: ProjectEntry, depth: number)}
   {@const Sign = SIGNS[entry.category]}
   {@const name = entry.path.split('/').pop()}
+  {@const changed = model.bench.versions.byPath.get(entry.path)}
   {@const item = itemOf(model.filePorts, project.folder, entry)}
   <div class="group relative">
     <button
@@ -188,6 +189,7 @@
     >
       <Sign size={14} class="shrink-0 text-muted-foreground" />
       <span class="truncate" class:font-semibold={open.has(entry.path)}>{name}</span>
+      {#if changed}<span class="size-1.5 shrink-0 rounded-full {changed.conflicted ? 'bg-destructive' : 'bg-primary'}" title={changed.conflicted ? 'Changed by both sides of a merge' : changed.untracked ? 'Not in version control yet' : 'Not as in the last commit'} data-testid="uncommitted-{entry.path}"></span><span class="sr-only">, not as committed</span>{/if}
       {#if entry.problems?.length}<CircleAlert size={13} class="shrink-0 text-destructive" aria-label="{entry.problems.length} problems" />{/if}
     </button>
     {#if item}<button class="users add" title="Read it in the graph shown" aria-label="Read {name} in the graph" onclick={() => carry.add(item, model)} data-testid="use-{entry.path}"><Plus size={13} /></button>{/if}

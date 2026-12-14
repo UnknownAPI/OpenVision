@@ -3,9 +3,12 @@
   // that it is the node that will stand there; its transform is written by the
   // gesture (`carry.svelte.ts`) and never from here.
   import File from '@lucide/svelte/icons/file';
+  import FileImage from '@lucide/svelte/icons/file-image';
+  import Share2 from '@lucide/svelte/icons/share-2';
   import type { AppModel } from '$lib/state/app.svelte';
   import { carry } from './carry.svelte';
   import GenericNode from './GenericNode.svelte';
+  import { becomesNode } from './item';
   import { heldView } from './projection';
 
   let { model }: { model: AppModel } = $props();
@@ -16,24 +19,26 @@
   const says = $derived.by(() => {
     if (carry.phase !== 'held') return '';
     if (carry.refused) return carry.refused;
-    if (carry.slot) return `${carry.slot.model.graph.nodes.find((n) => n.id === carry.slot!.node)?.data.title ?? carry.slot.node} reads this file`;
+    if (carry.does) return carry.does;
     if (carry.over && carry.checking) return 'Looking at the file…';
     if (!carry.over) return carry.been ? 'Let go here and nothing changes' : '';
     if (carry.proposal?.kind === 'wire') return 'Into this connection';
     if (carry.proposal?.kind === 'near') return carry.proposal.links.length === 2 ? 'Connect both sides' : 'Connect';
     return '';
   });
+  const node = $derived(carry.item !== null && becomesNode(carry.item));
   /** A file is a file until it is over a graph; there it is the node that reads it. */
-  const plain = $derived(carry.item?.reader !== undefined && !carry.over && carry.phase === 'held');
+  const plain = $derived(!node || (carry.item?.reader !== undefined && !carry.over && carry.phase === 'held'));
+  const Sign = $derived(carry.item?.kind === 'value' ? Share2 : carry.item?.picture ? FileImage : File);
 </script>
 
 {#if view}
-  <div class="held" class:away={carry.phase === 'held' && ((carry.been && !carry.over && !carry.slot) || carry.refused !== null)} bind:this={carry.element} data-testid="carried" data-phase={carry.phase} data-proposal={carry.proposal?.kind ?? ''}>
-    {#if carry.item?.reader}
-      <div class="file" class:gone={!plain} style:left="{carry.grip}px" style:scale={1 / carry.zoom} data-testid="carried-file"><File size={13} class="shrink-0" /><span class="truncate">{carry.item.name}</span></div>
+  <div class="held" class:away={carry.phase === 'held' && ((carry.been && !carry.over && !carry.place) || carry.refused !== null)} bind:this={carry.element} data-testid="carried" data-phase={carry.phase} data-proposal={carry.proposal?.kind ?? ''}>
+    {#if carry.item && (carry.item.reader || !node)}
+      <div class="file" class:gone={!plain} style:left="{carry.grip}px" style:scale={1 / carry.zoom} data-testid="carried-file"><Sign size={13} class="shrink-0" /><span class="truncate">{carry.item.name}</span></div>
     {/if}
-    <div class="face" class:lifted={carry.phase === 'held'} class:gone={plain} bind:this={carry.inner}><GenericNode data={view} selected={false} held /></div>
-    {#if says}<div class="says" class:refused={carry.refused !== null} class:plain style:left={plain ? `${carry.grip}px` : null} style:scale={1 / carry.zoom}>{says}</div>{/if}
+    {#if node}<div class="face" class:lifted={carry.phase === 'held'} class:gone={plain} bind:this={carry.inner}><GenericNode data={view} selected={false} held /></div>{/if}
+    {#if says}<div class="says" data-testid="carried-says" class:refused={carry.refused !== null} class:plain style:left={plain ? `${carry.grip}px` : null} style:scale={1 / carry.zoom}>{says}</div>{/if}
   </div>
 {/if}
 

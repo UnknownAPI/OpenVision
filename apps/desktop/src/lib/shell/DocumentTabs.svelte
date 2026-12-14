@@ -5,6 +5,8 @@
   import X from '@lucide/svelte/icons/x';
   import { fileName } from '$lib/format';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { tabPlace } from './drops';
   import type { Workbench } from './workbench.svelte';
 
   let { bench }: { bench: Workbench } = $props();
@@ -52,7 +54,7 @@
 <div class="ov-sheet row" role="tablist" aria-label="Open workflows" data-testid="document-tabs" bind:this={row} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
   {#each bench.documents as model (model)}
     {@const on = model === bench.active}
-    <div class="one" class:on class:there={bench.panes.includes(model)} class:carried={model === carried}>
+    <div class="one ov-place" use:carry.takes={tabPlace(model)} class:on class:there={bench.panes.includes(model)} class:carried={model === carried}>
       <button
         class="name"
         role="tab"

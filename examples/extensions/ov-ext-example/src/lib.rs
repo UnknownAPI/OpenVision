@@ -29,6 +29,7 @@ pub use calibration::ExampleCalibrationExtension;
 pub use datasets::ExampleDataExtension;
 pub use journal::Journal;
 
+use ov_core::learning::{LearningContribution, LearningEntry, LearningKind, ParameterNote};
 use ov_core::{
     EnumVariant, ExecContext, Extension, ExtensionCapability, ExtensionId, ExtensionManifest,
     Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
@@ -113,6 +114,26 @@ impl Extension for ExampleExtension {
                 )),
             stateless(flip),
         );
+        // What a person reads about it in the window, with `ov learn` or
+        // through MCP, beside what others say.
+        registrar.register_learning(LearningContribution::new(LearningEntry {
+            nodes: vec![NodeTypeId::from_static("example.image.flip")],
+            parameters: vec![ParameterNote {
+                port: PortId::from_static("axis"),
+                controls: "Which side becomes which.".into(),
+                more: String::new(),
+                less: String::new(),
+                mind: "Positions found after it belong to the flipped picture, not to the part."
+                    .into(),
+            }],
+            related: vec!["node:example.image.invert".into()],
+            ..LearningEntry::new(
+                "example.flip",
+                LearningKind::Node,
+                "Flip",
+                "For a camera that looks through a mirror.",
+            )
+        }));
         // A capability this extension can never provide here: it shows how an
         // extension that depends on hardware or a native library declares
         // what it would bring, so that a workflow using it elsewhere is

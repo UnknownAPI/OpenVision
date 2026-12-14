@@ -90,7 +90,7 @@
     <select class="ov-select" bind:value={first} data-testid="select-model"><option value="">{needsModel ? 'choose one…' : 'none'}</option>{#each models as m (m.id)}<option value={m.id}>{m.id} · {m.model} {m.version}</option>{/each}</select>
   </label>
   {#if needsSecond}
-    <label class={row}><span class={label}>And another one</span><select class="ov-select" bind:value={second} data-testid="select-second"><option value="">choose one…</option>{#each models.filter((m) => m.id !== first) as m (m.id)}<option value={m.id}>{m.id} · {m.model} {m.version}</option>{/each}</select></label>
+    <label class={row}><span class={label}>Second model</span><select class="ov-select" bind:value={second} data-testid="select-second"><option value="">choose one…</option>{#each models.filter((m) => m.id !== first) as m (m.id)}<option value={m.id}>{m.id} · {m.model} {m.version}</option>{/each}</select></label>
   {/if}
   <label class={row}><span class={label}>Unlike each other</span>
     <select class="ov-select" bind:value={spread} data-testid="select-spread"><option value="">not looked at</option><option value="farthest">as far apart as possible</option><option value="groups">one of every group of alike ones</option></select>

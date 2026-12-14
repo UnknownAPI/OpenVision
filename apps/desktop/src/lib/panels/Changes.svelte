@@ -64,7 +64,7 @@
     model.memory.set('changes', unfolded);
   }} data-testid="changes">
   <summary class="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-semibold">
-    <span class="min-w-0 truncate">{other === null ? 'Changed since it was saved' : `Not as in ${fileName(other)}`}</span>
+    <span class="min-w-0 truncate">{other === null ? 'Changed since it was saved' : `Not as in ${model.comparedAs ?? fileName(other)}`}</span>
     {#if open && found}<span class="font-normal text-muted-foreground" data-testid="changes-count">{found.changes.length}</span>{/if}
     {#if other !== null}
       <button class="ml-auto p-0.5 text-muted-foreground hover:text-foreground" title="Compare with the saved file again" aria-label="Stop comparing" onclick={(e) => (e.preventDefault(), (model.comparedWith = null))}><X class="size-3" /></button>
@@ -89,6 +89,9 @@
     {:else}
       <p class="px-3 py-1 text-[11px] text-muted-foreground">{found.layout_differs ? 'Only where things are on the canvas.' : 'Nothing.'}</p>
     {/each}
+    {#if other !== null && found.changes.length > 1 && found.changes.every((c) => c.restore)}
+      <button class="mx-3 my-1 text-[11px] underline decoration-dotted underline-offset-2 hover:text-foreground" title="One change of this workflow: it can be undone, and is saved only when you save" onclick={() => model.edit(found.changes.flatMap((c) => c.restore ?? []), { unscoped: true })} data-testid="changes-all-back">Make everything as it was there</button>
+    {/if}
     {#if found.changes.length > 0 && other === null && model.doc?.path != null}
       <button class="mx-3 my-1 text-[11px] underline decoration-dotted underline-offset-2 hover:text-foreground" title="Keeps them in a file of their own, to run beside the saved workflow and take over later; the saved workflow is shown again" onclick={() => model.experiment.setAside()} data-testid="set-aside">Set aside as an experiment</button>
     {/if}

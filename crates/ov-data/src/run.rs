@@ -950,7 +950,8 @@ fn literal_json(literal: &Literal) -> serde_json::Value {
 }
 
 /// The input that gets the image when the request does not say.
-fn usual_input(workflow: &Workflow, setup: &WorkflowSetup) -> Result<InterfaceId> {
+/// The input that gets the image of a sample when nothing is said.
+pub fn usual_input(workflow: &Workflow, setup: &WorkflowSetup) -> Result<InterfaceId> {
     for ty in [&core_types::IMAGE, &core_types::STRING] {
         let free: Vec<&InterfaceId> = workflow
             .inputs

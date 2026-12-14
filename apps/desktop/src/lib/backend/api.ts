@@ -29,9 +29,12 @@ import type { WatchView } from '$lib/bindings/WatchView';
 import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
 import type { ProfileView } from '$lib/bindings/workbench/ProfileView';
 import type { RecordingView } from '$lib/bindings/workbench/RecordingView';
+import type { TaskRecord } from '$lib/bindings/tasks/TaskRecord';
 import type { ExperimentView } from '$lib/bindings/workbench/ExperimentView';
 import type { Request as WorkbenchRequest } from '$lib/bindings/workbench/Request';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
+import type { Copied } from '$lib/bindings/Copied';
+import type { ImageInfo } from '$lib/bindings/ImageInfo';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentChanges } from '$lib/bindings/DocumentChanges';
 import type { DocumentState } from '$lib/bindings/DocumentState';
@@ -72,6 +75,13 @@ import type { Preview, Region, RegionRequest } from './preview';
 
 export type WorkbenchOp = WorkbenchRequest['op'] & keyof WorkbenchAnswers;
 export type WorkbenchAsk<O extends WorkbenchOp = WorkbenchOp> = { op: O } & Loose<Omit<Extract<WorkbenchRequest, { op: O }>, 'op'>>;
+
+/** A demonstration with one value: its pictures are fetched with `fetchLearning`. */
+export interface DemonstrationShown {
+  before: ImageInfo;
+  after: ImageInfo;
+  values: Record<string, string>;
+}
 
 /** The documents open in the window, by a number never given twice. */
 export interface DocumentsApi {
@@ -207,6 +217,17 @@ export interface Backend {
   profileWorkflow(): Promise<ProfileView>;
   /** Runs the document once and keeps what happened in a new folder. */
   recordWorkflow(to: string): Promise<RecordingView>;
+  /** What one value does to the picture of a demonstration, by the nodes themselves. */
+  demonstrate(id: string, value: number): Promise<DemonstrationShown>;
+  /** Pixels of a picture of `demonstrate`. */
+  fetchLearning(handle: ImageHandle, maxDimension: number): Promise<Preview>;
+  /** Which steps of a tutorial hold in the document; `shown` is the type of the node one looks at. */
+  stepsReached(id: string, shown: string | null): Promise<boolean[]>;
+  /** An example or tutorial in a folder of this program; `fresh` in a new one. */
+  beginExample(id: string, fresh: boolean): Promise<Copied>;
+  /** Long work of this window that belongs to no dataset. */
+  windowTasks(): Promise<TaskRecord[]>;
+  cancelWindowTask(task: string): Promise<TaskRecord>;
   /** Keeps what is not saved as an experiment in a new file; the document stays as it is. */
   setAside(name: string, to: string): Promise<ExperimentView>;
   /** The operations on files the command line and agents have too (`ov_workbench`). */

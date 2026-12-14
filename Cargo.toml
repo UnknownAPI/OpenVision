@@ -10,6 +10,8 @@ members = [
     "crates/ov-mcp",
     "crates/ov-opencv",
     "crates/ov-codes",
+    "crates/ov-git",
+    "crates/ov-learn",
     "crates/ov-ai",
     "crates/ov-calib",
     "crates/ov-calib-studio",
@@ -37,6 +39,8 @@ default-members = [
     "crates/ov-mcp",
     "crates/ov-opencv",
     "crates/ov-codes",
+    "crates/ov-git",
+    "crates/ov-learn",
     "crates/ov-ai",
     "crates/ov-calib",
     "crates/ov-calib-studio",
@@ -71,6 +75,8 @@ ov-workbench = { path = "crates/ov-workbench" }
 ov-metrics = { path = "crates/ov-metrics" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-train = { path = "crates/ov-train" }
+ov-git = { path = "crates/ov-git" }
+ov-learn = { path = "crates/ov-learn" }
 ov-engine = { path = "crates/ov-engine" }
 ov-std = { path = "crates/ov-std" }
 ov-session = { path = "crates/ov-session" }

@@ -195,6 +195,34 @@
   stroke-dasharray: 5 4;
 }
 
+/* Said only when it takes long enough to be noticed. */
+.ov-late {
+  animation: ov-late 1ms 500ms both;
+}
+@keyframes ov-late {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* A place that takes what is in the hand, and the one under it. */
+.ov-place:not(.absolute) {
+  position: relative;
+}
+.ov-place[data-takes]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--primary) 45%, transparent);
+  pointer-events: none;
+}
+.ov-place[data-here]::after {
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
 /* Native controls used where a full component would add nothing. */
 .ov-select {
   height: 1.625rem;

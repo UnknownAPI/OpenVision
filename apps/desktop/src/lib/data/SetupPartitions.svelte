@@ -63,6 +63,10 @@
     }
   }
 
+  async function remove(p: Partition): Promise<void> {
+    if (await data.app.backend.confirm(`Remove the partition “${p.name}”? Its samples stay, in no partition. Undo brings it back.`)) await data.edit({ edit: 'remove_partition', partition: p.id });
+  }
+
   let near = $state(true);
   let leakage = $state.raw<LeakageReport | null>(null);
   async function look(): Promise<void> {
@@ -82,7 +86,7 @@
           <td class="px-2">
             {#if data.draft}
               <Button size="xs" variant="ghost" onclick={() => (asked = p)} data-testid="partition-lock-{p.id}">{p.locked ? 'Unlock…' : 'Lock…'}</Button>
-              {#if !p.locked}<Button size="xs" variant="ghost" onclick={() => data.edit({ edit: 'remove_partition', partition: p.id })}>Remove</Button>{/if}
+              {#if !p.locked}<Button size="xs" variant="ghost" onclick={() => remove(p)}>Remove</Button>{/if}
             {/if}
           </td>
         </tr>

@@ -61,7 +61,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
 fn tool_for(request: &Request) -> Option<(&'static str, Permission)> {
     use ov_eval::service::Needs;
     Some(match (request, request.needs()) {
-        (Request::ExperimentPromote { .. }, _) => return None,
+        (Request::ExperimentPromote { .. } | Request::GitCommit { .. }, _) => return None,
         (_, Needs::Read) => ("workbench_ask", Permission::Read),
         (_, Needs::Run) => ("workbench_run", Permission::Run),
         (_, Needs::Write) => ("workbench_write", Permission::Write),

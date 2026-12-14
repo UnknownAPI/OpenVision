@@ -8,6 +8,7 @@
   import Inspector from '$lib/panels/Inspector.svelte';
   import DatasetStudio from '$lib/data/DatasetStudio.svelte';
   import CalibrationStudio from '$lib/studio/CalibrationStudio.svelte';
+  import LearnView from '$lib/learn/LearnView.svelte';
   import Toolbar from '$lib/panels/Toolbar.svelte';
   import Tasks from '$lib/panels/Tasks.svelte';
   import CommandPalette from '$lib/shell/CommandPalette.svelte';
@@ -57,7 +58,7 @@
 </script>
 
 <!-- Another program may have changed the file while the window was in the background. -->
-<svelte:window onkeydown={keydown} onfocus={() => void model.checkDisk()} bind:devicePixelRatio={() => ratio, (now) => (ratio = now || 1)} />
+<svelte:window onkeydown={keydown} onfocus={() => (void model.checkDisk(), bench.versions.again())} bind:devicePixelRatio={() => ratio, (now) => (ratio = now || 1)} />
 
 <!-- What the window has to say lies over the graph, at the top of it. -->
 {#snippet notices(model: AppModel)}
@@ -78,7 +79,7 @@
         <span class="font-semibold text-warning">The file was changed by another program.</span>
         This window has unsaved changes. Reload shows the file's version (undo brings yours back); Overwrite replaces the file with yours.
       </span>
-      <Button variant="outline" size="xs" data-testid="disk-compare" onclick={() => ((model.comparedWith = model.doc?.path ?? null), shell.show('workflow'))}>What differs</Button>
+      <Button variant="outline" size="xs" data-testid="disk-compare" onclick={() => (model.doc?.path && model.compareTo(model.doc.path), shell.show('workflow'))}>What differs</Button>
       <Button variant="outline" size="xs" data-testid="disk-reload" onclick={() => model.reloadFromDisk()}>Reload</Button>
       <Button variant="outline" size="xs" data-testid="disk-overwrite" onclick={() => model.overwriteDisk()}>Overwrite</Button>
       <Button variant="outline" size="xs" data-testid="disk-keep" onclick={() => model.dismissDiskConflict()}>Keep editing</Button>
@@ -116,6 +117,9 @@
       <div class="ov-sheet flex min-h-0 flex-1 flex-col overflow-hidden">
         {#if bench.studio.open}<CalibrationStudio {model} />{:else}<DatasetStudio {model} />{/if}
       </div>
+      {#if bench.learn.beside}
+        <div class="ov-float absolute top-14 right-2.5 bottom-2.5 z-40 flex w-80 max-w-[calc(100%-1.25rem)] flex-col pt-2" role="dialog" aria-label="Learn" data-testid="learn-beside"><LearnView {model} /></div>
+      {/if}
     </div>
   {:else}
     {#each bench.panes as shown, i (i)}

@@ -7,7 +7,7 @@
   // image's frame are drawn; the viewer says which frames it left out. A
   // constant of another frame is edited through a placement (a fixture)
   // when the last run found one from its frame to the image's.
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Link from '@lucide/svelte/icons/link';
   import Expand from '@lucide/svelte/icons/expand';
@@ -15,7 +15,6 @@
   import PinOff from '@lucide/svelte/icons/pin-off';
   import X from '@lucide/svelte/icons/x';
   import MeasurePanel from './MeasurePanel.svelte';
-  import { MeasureTool } from '$lib/viewer/measure-tool.svelte';
   import { formatValue, headline, measureHandles, outline } from '$lib/viewer/measure';
   import OverlayLayers from './OverlayLayers.svelte';
   import EditCard from './EditCard.svelte';
@@ -45,6 +44,8 @@
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
   import { hitSceneItem, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
   import { emphasis, emphasize } from '$lib/state/emphasis.svelte';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { viewerPlace } from '$lib/shell/drops';
   import { describeValue, rasterPixel, rasterToScreen, sceneRasters } from '$lib/viewer/rasters';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
   import {
@@ -118,6 +119,7 @@
   const editTarget = $derived(editable ? model.editTarget : null);
   const editedValue = $derived(editable ? model.editedValue : null);
   const handle = $derived(current?.info.handle);
+  const dropped = $derived(viewerPlace(model, pane));
 
   /**
    * Overlays of run values, by layer (`viewer/layers.ts`): the layers the
@@ -468,7 +470,9 @@
   // visible part of the image. Both are computed by the backend.
   let tool = $state<ViewerTool>('navigate');
   // Temporary measurements of the shown image (criterion 24): never part of the workflow.
-  const measures = new MeasureTool(() => model.backend);
+  // They belong to the document, and are there again after a studio was open.
+  const measures = untrack(() => model.measuresOf(pane));
+  onDestroy(() => measures.cancel());
   $effect(() => {
     const key = current ? `${current.node}.${current.port}` : '';
     const shown = handle ?? null;
@@ -1897,7 +1901,8 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     bind:this={container}
-    class="relative min-h-0 flex-1 overflow-hidden bg-background"
+    class="ov-place relative min-h-0 flex-1 overflow-hidden bg-background"
+    use:carry.takes={dropped}
     style:cursor
     role="application"
     tabindex="0"

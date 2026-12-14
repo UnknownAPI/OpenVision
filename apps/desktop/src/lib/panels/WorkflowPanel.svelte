@@ -12,6 +12,8 @@
   import ValueField from '$lib/editors/ValueField.svelte';
   import { formatLiteral } from '$lib/format';
   import { formatType } from '$lib/types';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { inputPlace } from '$lib/shell/drops';
   import { scrolled } from '$lib/shell/kept';
   import type { AppModel } from '$lib/state/app.svelte';
   import Changes from './Changes.svelte';
@@ -121,7 +123,7 @@
             </button>
           </div>
           {#if inside === null}
-          <div class="mt-1 flex items-center gap-1.5" title="Value the editor supplies when running. Stored in the layout file, not in the workflow.">
+          <div class="ov-place mt-1 flex items-center gap-1.5" use:carry.takes={input.type === 'core.string' ? inputPlace(model, id) : null} data-testid="run-with-{id}" title="Value the editor supplies when running. Stored in the layout file, not in the workflow.">
             <span class="w-12 shrink-0 text-[11px] text-muted-foreground">Run with</span>
             <div class="min-w-0 flex-1">
               <ValueField

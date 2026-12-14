@@ -1,6 +1,6 @@
 // What a run left behind: a profile, a recording, work in the background.
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answers } from '$lib/bindings/workbench/Answers';
 import type { TaskRecord } from '$lib/bindings/tasks/TaskRecord';
 import { registerBuiltins } from '$lib/extensibility/builtins';
@@ -99,12 +99,38 @@ describe('work in the background', () => {
     backend.files.tasks = { tasks: [task({}), task({ id: 'k0000', status: 'completed' })], active: 1, waiting: 0 } as unknown as Answers['tasks'];
     backend.files.task_cancel = task({ status: 'cancelling' });
     render(Tasks, { model });
-    await waitFor(() => expect(text('tasks-open')).toBe('1 in the background'));
+    await waitFor(() => expect(text('tasks-open')).toBe('Search o0001, 4 of 16'));
     await fireEvent.click(screen.getByTestId('tasks-open'));
     expect(text('task-k0001')).toContain('4 of 16');
     expect(screen.queryByTestId('task-stop-k0000')).toBeNull();
     await fireEvent.click(screen.getByTestId('task-stop-k0001'));
     await waitFor(() => expect(backend.callsTo('workbench')).toContainEqual([{ op: 'task_cancel', folder: 'C:/sets/plates', task: 'k0001' }]));
+  });
+
+  it('says what ended while nobody looked, and leads to what it made when asked', async () => {
+    await model.data.openAt('C:/sets/plates');
+    backend.windowWork = [task({ id: 'k0007', kind: 'workflow.record', title: 'Recording of part', result: { recording: 'C:/runs/a' } })];
+    backend.files.tasks = { tasks: [], active: 0, waiting: 0 };
+    await model.tasks.load();
+    backend.windowWork = [task({ id: 'k0007', status: 'completed', title: 'Recording of part', result: { recording: 'C:/runs/a' } })];
+    await model.tasks.load();
+    render(Tasks, { model });
+    expect(text('tasks-open')).toContain('Recording of part: completed');
+    expect(model.bottomTab).not.toBe('debug');
+    await fireEvent.click(screen.getByTestId('tasks-open'));
+    expect(model.tasks.news).toEqual([]);
+    await fireEvent.click(screen.getByTestId('task-go-k0007'));
+    await waitFor(() => expect(model.recordingWanted).toBe('C:/runs/a'));
+    expect([model.bottomTab, model.tasks.open]).toEqual(['debug', false]);
+  });
+
+  it('goes to the search of the dataset a task belongs to, also from elsewhere', async () => {
+    await model.data.openAt('C:/sets/plates');
+    model.data.leave();
+    const search = vi.spyOn(model.data.optimize, 'open').mockResolvedValue();
+    await model.tasks.go({ key: 'x', folder: 'C:/sets/plates', task: task({ status: 'interrupted', result: { optimization: 'o0001' } }) });
+    expect([model.data.open, model.data.tab, model.data.evaluate.part]).toEqual([true, 'evaluate', 'search']);
+    expect(search).toHaveBeenCalledWith('o0001');
   });
 });
 

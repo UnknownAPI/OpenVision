@@ -3,17 +3,21 @@
   import Database from '@lucide/svelte/icons/database';
   import Ruler from '@lucide/svelte/icons/ruler';
   import Workflow from '@lucide/svelte/icons/workflow';
+  import { carry } from '$lib/graph/carry.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { workflowPlace } from './drops';
 
   let { model }: { model: AppModel } = $props();
   const inside = $derived(model.studio.open || model.data.open);
+  const workflow = $derived(workflowPlace(model));
   const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs [&_svg]:size-3.5';
   const look = (on: boolean) => `${button} ${on ? 'bg-field font-semibold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`;
 </script>
 
 {#if inside}
   <button
-    class={look(false)}
+    class="ov-place {look(false)}"
+    use:carry.takes={workflow}
     title="Back to the workflow"
     data-testid="open-workflow"
     onclick={() => {

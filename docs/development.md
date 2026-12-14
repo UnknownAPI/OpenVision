@@ -77,6 +77,8 @@ crates/ov-train             training: workers, experiments, models, choice of sa
 crates/ov-optimize          optimizations: search spaces, strategies, trials, candidates
 crates/ov-tasks             the lifecycle of work that takes long
 crates/ov-workbench         recordings, experiments, previews, projects: the table of operations
+crates/ov-git               asks the installed git (docs/version-control.md)
+crates/ov-learn             guides, notes, problems, demonstrations, examples, tutorial
 crates/ov-cli               `ov` binary
 apps/desktop                OpenVision Studio (src-tauri: Rust shell, src: Svelte)
 examples/extensions         example extensions (SDK only)

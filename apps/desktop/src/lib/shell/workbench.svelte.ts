@@ -15,6 +15,8 @@ import { DataModel } from '$lib/state/data.svelte';
 import { StudioModel } from '$lib/state/studio.svelte';
 import { TasksModel } from '$lib/state/tasks.svelte';
 import { list, orNull, Shelf, small, soon, text, type Small } from './kept';
+import { VersionsModel } from '$lib/versions/versions.svelte';
+import { LearnModel } from '$lib/learn/learn.svelte';
 import { LibraryModel } from './library.svelte';
 import { insideOf, ProjectModel } from './project.svelte';
 import { ShellModel, type Theme } from './shell.svelte';
@@ -56,6 +58,10 @@ export class Workbench {
   readonly studio: StudioModel = new StudioModel(() => this.active);
   readonly data: DataModel = new DataModel(() => this.active);
   readonly tasks: TasksModel = new TasksModel(() => this.active);
+  /** What of the folder is not committed, and what was before. */
+  readonly versions: VersionsModel = new VersionsModel(this);
+  /** What explains something, and the tutorial one does. */
+  readonly learn: LearnModel;
   /** The folder one works in, and its files. */
   readonly project: ProjectModel = new ProjectModel(this);
 
@@ -69,6 +75,7 @@ export class Workbench {
     const model = first ?? new AppModel(backend, this);
     this.documents = [model];
     this.panes = [model];
+    this.learn = new LearnModel(this);
     SYSTEM_DARK?.addEventListener?.('change', (event) => (this.#systemDark = event.matches));
     $effect.root(() => {
       $effect(() => {

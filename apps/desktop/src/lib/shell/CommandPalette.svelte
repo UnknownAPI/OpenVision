@@ -43,11 +43,14 @@
   const nodes = $derived<Entry[]>(atWork ? model.graph.nodes.map((n) => ({ id: `node ${n.id}`, name: n.id, also: n.data.title, group: 'In this graph', run: () => model.focusNode(n.id) })) : []);
   const kinds = $derived<Entry[]>(atWork ? (model.catalog?.nodes ?? []).map(({ definition: d }) => ({ id: `add ${d.id}`, name: `Add ${d.display_name}`, also: `${d.id} ${d.category ?? ''}`, group: 'Node', run: () => carry.add({ kind: 'node', id: d.id, name: d.display_name, definition: d }, model) })) : []);
 
+  const lessons = $derived<Entry[]>((bench.learn.index ?? []).map((l) => ({ id: `learn ${l.id}`, name: l.title, also: l.summary, group: 'Learn', run: () => bench.learn.open(l.id) })));
+
   const found = $derived.by<Entry[]>(() => {
     const text = query.trim();
     if (text.startsWith('>')) return best(text.slice(1), commands, 100);
+    if (text.startsWith('?')) return best(text.slice(1), lessons, 100);
     if (text.startsWith('@')) return best(text.slice(1), nodes, 100);
-    if (text) return best(text, [...open, ...files, ...commands, ...nodes, ...kinds], MOST);
+    if (text) return best(text, [...open, ...files, ...commands, ...nodes, ...kinds, ...lessons], MOST);
     const all = new Map([...open, ...files, ...commands].map((entry) => [entry.id, entry]));
     const last = recent.flatMap((id) => all.get(id) ?? []);
     return [...new Set([...last, ...open, ...files.slice(0, 6), ...commands])].slice(0, MOST);
@@ -55,6 +58,7 @@
 
   onMount(() => {
     field.focus();
+    void bench.learn.loadIndex();
     if (bench.project.folder !== null && bench.project.entries === null) void bench.project.load();
   });
 

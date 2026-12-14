@@ -7,7 +7,9 @@
 
 mod data;
 mod documents;
+mod learning;
 mod studio;
+mod tasks;
 mod workbench;
 
 use std::borrow::Cow;
@@ -769,7 +771,11 @@ fn edit_dataset(state: Doc, edit: DatasetEdit) -> CommandResult<DatasetView> {
 /// session is locked only to prepare the batch; results are polled with
 /// `batch_progress` and the batch stopped with `cancel_batch`.
 #[tauri::command(async)]
-fn run_batch(state: Doc, request: BatchRequest) -> CommandResult<BatchReport> {
+fn run_batch(
+    state: Doc,
+    tasks: State<'_, tasks::WindowTasks>,
+    request: BatchRequest,
+) -> CommandResult<BatchReport> {
     let job = {
         let dataset = state.dataset();
         let Some(open) = dataset.as_ref() else {
@@ -789,11 +795,20 @@ fn run_batch(state: Doc, request: BatchRequest) -> CommandResult<BatchReport> {
         cancel: cancel.clone(),
         progress: Arc::clone(&progress),
     });
-    let report = job.execute(&cancel, |result| {
-        lock(&progress).results.push(result.clone())
+    let file = state.session().path().map(Path::to_path_buf);
+    let of = job.len() as u64;
+    let what = ("workflow.batch", format!("{of} samples of the dataset"));
+    let found = serde_json::json!({"batch": true});
+    let report = tasks.during(what, file.as_deref(), found, &cancel, |running| {
+        running.progress(0, of);
+        Ok(job.execute(&cancel, |result| {
+            let mut progress = lock(&progress);
+            progress.results.push(result.clone());
+            running.progress(progress.results.len() as u64, of);
+        }))
     });
     *state.batch() = None;
-    Ok(report)
+    report
 }
 
 #[tauri::command(async)]
@@ -868,6 +883,7 @@ fn image_response(
     state: &AppState,
     studio: &studio::StudioState,
     data: &data::DataState,
+    learned: &learning::Demonstrations,
     path: &str,
     query: Option<&str>,
 ) -> Response<Cow<'static, [u8]>> {
@@ -916,19 +932,24 @@ fn image_response(
     let plain = path.trim_start_matches('/');
     let of_studio = plain.strip_prefix("studio/");
     let of_data = plain.strip_prefix("data/");
-    let request = match parse_image_request(of_studio.or(of_data).unwrap_or(path), query) {
-        Ok(request) => request,
-        Err(message) => {
-            return respond(StatusCode::BAD_REQUEST, "text/plain", message.into_bytes());
-        }
-    };
+    let of_learning = plain.strip_prefix("learning/");
+    let request =
+        match parse_image_request(of_studio.or(of_data).or(of_learning).unwrap_or(path), query) {
+            Ok(request) => request,
+            Err(message) => {
+                return respond(StatusCode::BAD_REQUEST, "text/plain", message.into_bytes());
+            }
+        };
     let handle = match request {
         ImageRequest::Preview { handle, .. } | ImageRequest::Region { handle, .. } => handle,
     };
     // Hold the lock only to take a reference-counted clone of the image.
-    let found = match (of_studio, of_data) {
-        (Some(_), _) => studio.image(handle).ok_or(SessionError::StaleImage(handle)),
-        (_, Some(_)) => data.image(handle).ok_or(SessionError::StaleImage(handle)),
+    let found = match (of_studio, of_data, of_learning) {
+        (Some(_), _, _) => studio.image(handle).ok_or(SessionError::StaleImage(handle)),
+        (_, Some(_), _) => data.image(handle).ok_or(SessionError::StaleImage(handle)),
+        (_, _, Some(_)) => learned
+            .image(handle)
+            .ok_or(SessionError::StaleImage(handle)),
         _ => match state.of_image(handle) {
             Some(document) => document.session().image(handle),
             None => Err(SessionError::StaleImage(handle)),
@@ -970,6 +991,7 @@ fn build_registry(
     registry.load(&ov_calib::CalibrationExtension)?;
     registry.load(&ov_opencv::OpenCvExtension)?;
     registry.load(&ov_codes::CodesExtension)?;
+    registry.load(&ov_learn::LearnExtension)?;
     registry.load(&ov_ai::AiExtension)?;
     registry.load(&ov_ext_example::ExampleCalibrationExtension)?;
     registry.load(&ov_onnx::OnnxExtension)?;
@@ -1065,6 +1087,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
+        .manage(tasks::WindowTasks::new())
+        .manage(learning::Demonstrations::default())
         .manage(studio::StudioState::new(registry.clone()))
         .manage(data::DataState::new(registry, host, installed))
         .on_window_event(|window, event| {
@@ -1075,7 +1099,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 &window.state::<AppState>().all(),
                 window.state::<studio::StudioState>().unsaved(),
             );
-            if unsaved.is_empty() {
+            // Nothing here goes on without the window (docs/tasks.md).
+            let mut working = window.state::<tasks::WindowTasks>().active();
+            working.extend(window.state::<data::DataState>().working());
+            let mut why = Vec::new();
+            if !unsaved.is_empty() {
+                why.push(format!("Not saved: {}.", unsaved.join(" and ")));
+            }
+            if !working.is_empty() {
+                why.push(format!("Still at work: {}. It stops.", working.join(", ")));
+            }
+            if why.is_empty() {
                 return;
             }
             // Nothing is lost without a question, however the window is closed.
@@ -1083,14 +1117,16 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             let closing = window.clone();
             window
                 .dialog()
-                .message(format!(
-                    "Not saved: {}. Close and lose the changes?",
-                    unsaved.join(" and ")
-                ))
+                .message(format!("{} Close all the same?", why.join(" ")))
                 .title("OpenVision Studio")
                 .kind(MessageDialogKind::Warning)
                 .buttons(MessageDialogButtons::OkCancelCustom(
-                    "Close without saving".into(),
+                    if unsaved.is_empty() {
+                        "Stop and close"
+                    } else {
+                        "Close without saving"
+                    }
+                    .into(),
                     "Keep working".into(),
                 ))
                 .show(move |close| {
@@ -1107,7 +1143,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let uri = request.uri();
                 let studio = app.state::<studio::StudioState>();
                 let data = app.state::<data::DataState>();
-                let answer = image_response(&state, &studio, &data, uri.path(), uri.query());
+                let learned = app.state::<learning::Demonstrations>();
+                let answer =
+                    image_response(&state, &studio, &data, &learned, uri.path(), uri.query());
                 responder.respond(answer);
             });
         })
@@ -1181,6 +1219,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             workbench::profile_workflow,
             workbench::record_workflow,
             workbench::set_aside,
+            learning::demonstrate,
+            learning::steps_reached,
+            learning::begin_example,
+            tasks::window_tasks,
+            tasks::window_task_cancel,
             workbench::workbench_ask,
             new_dataset,
             open_dataset,
@@ -1310,6 +1353,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &format!("/{}", info.handle.0),
             None,
         );
@@ -1337,6 +1381,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &format!("/{}", info.handle.0),
             Some("max=2"),
         );
@@ -1364,6 +1409,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &path,
             Some("x=0&y=0&w=2&h=1&level=0"),
         );
@@ -1378,6 +1424,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &path,
             Some("x=99999&y=0&w=1&h=1"),
         );
@@ -1389,10 +1436,24 @@ mod tests {
         let (state, run) = state_after_run();
         let info = first_image(&run);
 
-        let unknown = image_response(&state, &studio(), &data(), "/987654321", None);
+        let unknown = image_response(
+            &state,
+            &studio(),
+            &data(),
+            &learning::Demonstrations::default(),
+            "/987654321",
+            None,
+        );
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
 
-        let malformed = image_response(&state, &studio(), &data(), "/not-a-handle", None);
+        let malformed = image_response(
+            &state,
+            &studio(),
+            &data(),
+            &learning::Demonstrations::default(),
+            "/not-a-handle",
+            None,
+        );
         assert_eq!(malformed.status(), StatusCode::BAD_REQUEST);
 
         // A new run releases the previous run's images: the old handle must
@@ -1403,6 +1464,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &format!("/{}", info.handle.0),
             None,
         );

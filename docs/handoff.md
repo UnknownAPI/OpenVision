@@ -30,7 +30,15 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   ([design-system.md](ux/design-system.md#placing-a-node)): `insertion_offer`, `followers` and
   `apply_edits_moving` in the session, `graph/carry.svelte.ts` and `graph/propose.ts` in the window.
   Checked by component tests and `pnpm check:window` (a page, not the application).
-  **Latest increment** (2026-12-14): what changed in a document, said and taken back one by one
+  **Latest increment** (2026-12-14): the Task Center (`src-tauri/src/tasks.rs`, [tasks.md](tasks.md)),
+  the Learning Center ([learning.md](learning.md), [ADR 0082](adr/0082-learning-as-contributions.md)),
+  Git as it is installed ([version-control.md](version-control.md), [ADR 0083](adr/0083-git-as-it-is-installed.md)),
+  samples and results carried between the parts of the window
+  ([design-system.md](ux/design-system.md#carrying-things), `sample_inputs`), and ten of the known
+  problems corrected. Tested headless and as components; `e2e/journeys.mjs` is new and **not yet
+  read in CI**. Next: shapes carried to properties, focus and dependencies in the graph, named
+  layouts, going back and forth, films of the new ways.
+  **Before that** (same day): what changed in a document, said and taken back one by one
   (`Session::changes`, `panels/Changes.svelte`); renaming with all references
   (`ProjectIndex::rename`, [projects.md](projects.md)); debugging at the node
   ([debugging.md](debugging.md)); unsaved changes set aside as an experiment, run on both sides

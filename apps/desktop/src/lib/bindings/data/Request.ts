@@ -59,7 +59,11 @@ workflow?: WorkflowUse, } | { "op": "analyze", analyzer: string, parameters?: { 
 /**
  * Store the proposals; they are never ground truth by themselves.
  */
-apply?: boolean, } | { "op": "assist", workflow: WorkflowUse, request: AssistRequest, } | { "op": "propagate", workflow?: WorkflowUse, request: PropagateRequest, apply?: boolean, } | { "op": "prepare_training" } & TrainingRequest | { "op": "studies", } | { "op": "study", study: string, } | { "op": "create_study", definition: StudyDefinition, run?: boolean, } | { "op": "run_study", study: string, } | { "op": "delete_study", study: string, } | { "op": "results", study: string, request?: ResultRequest, } | { "op": "result", study: string, sample: SampleId, level?: number, } | { "op": "compare_studies" } & CompareRequest | { "op": "thresholds", study: string, request: ThresholdRequest, } | { "op": "choose_threshold", study: string, request: ChooseRequest, } | { "op": "measurements", study: string, request: MeasurementRequest, } | { "op": "analyze_measurements", 
+apply?: boolean, } | { "op": "assist", workflow: WorkflowUse, request: AssistRequest, } | { "op": "propagate", workflow?: WorkflowUse, request: PropagateRequest, apply?: boolean, } | { "op": "prepare_training" } & TrainingRequest | { "op": "studies", } | { "op": "study", study: string, } | { "op": "create_study", definition: StudyDefinition, run?: boolean, } | { "op": "run_study", study: string, } | { "op": "delete_study", study: string, } | { "op": "results", study: string, request?: ResultRequest, } | { "op": "result", study: string, sample: SampleId, level?: number, } | { "op": "sample_inputs", sample: SampleId, 
+/**
+ * What its workflow got for the sample; absent: only the image.
+ */
+study?: string, level?: number, } | { "op": "compare_studies" } & CompareRequest | { "op": "thresholds", study: string, request: ThresholdRequest, } | { "op": "choose_threshold", study: string, request: ChooseRequest, } | { "op": "measurements", study: string, request: MeasurementRequest, } | { "op": "analyze_measurements", 
 /**
  * A table: `part`, `measured` and, where known, `operator`,
  * `trial`, `reference`, `time` and conditions.

@@ -58,6 +58,7 @@
   }
   async function remove(): Promise<void> {
     const id = cls!.id;
+    if (!moved && !(await data.app.backend.confirm(`Remove “${cls!.name}” and every annotation that has it? Versions keep them, and undo brings them back.`))) return;
     if (await store(schema.classes.filter((c) => c.id !== id), { [id]: moved ? { do: 'become', class: moved } : { do: 'delete' } })) chosen = null;
   }
 

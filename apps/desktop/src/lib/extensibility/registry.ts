@@ -18,6 +18,7 @@ import type { TypeId } from '$lib/bindings/TypeId';
 import type { ValueSummary } from '$lib/bindings/ValueSummary';
 import type { NodeView } from '$lib/graph/projection';
 import type { Workbench } from '$lib/shell/workbench.svelte';
+import type { KnownTask } from '$lib/state/tasks.svelte';
 import type { NumberRange } from '$lib/bindings/NumberRange';
 import type { TypeMap } from '$lib/types';
 
@@ -118,4 +119,18 @@ export const valueEditors = new Registry<TypeId, ValueEditor>();
 export const typeInspectors = new Registry<TypeId, TypeInspector>();
 export const listInspectors = new Registry<TypeId, ListInspector>();
 export const commands = new Registry<string, Command>();
+
+/**
+ * Where what a task made is looked at. Registered under the key its result
+ * names it by (`{"study": "e0001"}`: `study`), so that a task of any kind that
+ * leaves such a reference leads there from the Task Center.
+ */
+export interface TaskResult {
+  /** What the button says: “Open the study”. */
+  name: string;
+  /** There is something to see also when it failed, stopped or still works. */
+  partial?: boolean;
+  open: (bench: Workbench, value: string, task: KnownTask) => unknown;
+}
+export const taskResults = new Registry<string, TaskResult>();
 export const panels = new Registry<string, PanelContribution>();

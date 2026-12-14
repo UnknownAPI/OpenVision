@@ -6,6 +6,7 @@
   // What is set by hand comes before what comes from other nodes; advanced
   // settings are folded away, unless a person pinned them for nodes of this
   // kind. How a node behaves in the editor (pauses, drawn small) is folded too.
+  import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
   import File from '@lucide/svelte/icons/file';
   import Search from '@lucide/svelte/icons/search';
   import Settings2 from '@lucide/svelte/icons/settings-2';
@@ -86,6 +87,7 @@
             {#if triable && !trying}
               <button class="tool" title="Change values and see what they do before they become part of the workflow" disabled={model.debug.active} onclick={() => model.trying.begin(view.nodeId)} data-testid="try-values">Try values</button>
             {/if}
+            {#if view.known && view.bodies.length === 0}<button class="tool" aria-label="Explain {view.title}" title="Explain this node (F1)" onclick={() => model.bench.learn.open(`node:${view.typeId}`)} data-testid="node-explain"><CircleQuestionMark class="size-3.5" /></button>{/if}
             <button class="tool" aria-expanded={more} aria-label="Pauses and display" title="Pauses and display" onclick={() => (more = !more)} data-testid="node-more"><Settings2 class="size-3.5" /></button>
           </div>
           <div class="truncate font-mono text-[11px] text-muted-foreground" title="{view.nodeId}: {view.typeId}">{view.nodeId} · {view.typeId}{definition ? ` v${definition.version}` : ''}</div>

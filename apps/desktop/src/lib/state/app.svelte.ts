@@ -38,6 +38,7 @@ import type { OutputView } from '$lib/bindings/OutputView';
 import type { PinnedImage } from '$lib/bindings/PinnedImage';
 import type { PortId } from '$lib/bindings/PortId';
 import type { RunView } from '$lib/bindings/RunView';
+import { MeasureTool } from '$lib/viewer/measure-tool.svelte';
 import { clearEmphasis } from './emphasis.svelte';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { VariableId } from '$lib/bindings/VariableId';
@@ -385,6 +386,8 @@ export class AppModel {
     const path = this.doc?.path ?? null;
     if (path !== null) soon(`place ${path}`, () => PLACES.put(path, { ...this.#standing(), memory: this.memory.all() }));
   }
+  /** A recording somebody asked to see; the panel of recordings opens it. */
+  recordingWanted = $state<string | null>(null);
   /** Goes back to where one was. What is no longer there is passed over. */
   #recall(): void {
     const doc = this.doc;
@@ -504,13 +507,22 @@ export class AppModel {
     return this.#guard(operation);
   }
 
-  async #guard(operation: () => Promise<void>): Promise<boolean> {
+  /** The automatic work the error shown is of; null: something a person did. */
+  #failed: string | null = null;
+
+  /**
+   * What fails is said until something a person does succeeds. `by` names work
+   * that goes on by itself (the place of the graph, a run after an edit): its
+   * success takes back only what it said itself.
+   */
+  async #guard(operation: () => Promise<void>, by: string | null = null): Promise<boolean> {
     try {
       await operation();
-      this.error = null;
+      if (by === null || this.#failed === by) this.error = null;
       return true;
     } catch (error) {
       this.error = toBackendError(error);
+      this.#failed = by;
       return false;
     }
   }
@@ -518,6 +530,12 @@ export class AppModel {
   /** Shows the document the backend has under this number. */
   refresh(): Promise<boolean> {
     return this.#inOrder(() => this.#guard(async () => this.#replaceDocument(await this.#backend.getDocument())));
+  }
+
+  #measures: Partial<Record<'primary' | 'compare', MeasureTool>> = {};
+  /** What was measured in a viewer; it is there again when the viewer is. */
+  measuresOf(pane: 'primary' | 'compare'): MeasureTool {
+    return (this.#measures[pane] ??= new MeasureTool(() => this.#backend));
   }
 
   async #replaceDocument(doc: DocumentState): Promise<void> {
@@ -534,6 +552,7 @@ export class AppModel {
     this.pins = [];
     this.pinSelection = null;
     this.compareKey = null;
+    this.#measures = {};
     this.layers = [];
     this.editTarget = null;
     this.diskConflict = false;
@@ -640,6 +659,7 @@ export class AppModel {
     await this.#inOrder(() =>
       this.#guard(async () => {
         this.doc = await this.#backend.saveDocument(null);
+        this.bench.versions.again();
       }),
     );
     // Another program changed the file: nothing was written. The person
@@ -655,6 +675,8 @@ export class AppModel {
   diskConflict = $state(false);
   /** The file the document is compared with, when not its own as it was saved. */
   comparedWith = $state<string | null>(null);
+  /** What that is called, when its name does not say it: `the last commit`. */
+  comparedAs = $state<string | null>(null);
 
   /** The answer somebody is looking at; the graph marks the nodes it names. */
   differences = $state.raw<DocumentChanges | null>(null);
@@ -666,8 +688,12 @@ export class AppModel {
   /** Asks for a workflow to compare with. */
   async compareWith(): Promise<boolean> {
     const other = await this.#backend.pickOpenPath();
-    if (other !== null) this.comparedWith = other;
+    if (other !== null) this.compareTo(other);
     return other !== null;
+  }
+  compareTo(other: string, called: string | null = null): void {
+    this.comparedWith = other;
+    this.comparedAs = called;
   }
 
   /** A short message about something done for the person, such as a reload. */
@@ -683,7 +709,7 @@ export class AppModel {
     let status: DiskStatus | null = null;
     await this.#guard(async () => {
       status = await this.#backend.diskStatus();
-    });
+    }, 'disk');
     if ((status as DiskStatus | null)?.status !== 'modified') return;
     if (this.doc.dirty) {
       this.diskConflict = true;
@@ -1096,7 +1122,7 @@ export class AppModel {
       if (document !== this.documentEpoch) return;
       await this.#guard(async () => {
         this.doc = await this.#backend.updateLayout(sent);
-      });
+      }, 'layout');
     });
   }
 
@@ -1151,7 +1177,7 @@ export class AppModel {
         if (toBackendError(error).kind !== 'superseded') throw error;
         superseded = true;
       }
-    });
+    }, options.automatic ? 'automatic run' : null);
     clearInterval(poll);
     // A newer run owns the running state and will report its own result.
     if (superseded || ticket !== this.#runTicket) return;
@@ -1163,7 +1189,8 @@ export class AppModel {
     this.progress = null;
     this.stopping = false;
     // A workflow that cannot run has problems to show; a finished run has results.
-    if (!options.automatic) this.bottomTab = ok ? 'results' : 'problems';
+    // What is being looked at (the debugger, the samples, the timings) stays.
+    if (!options.automatic && ['problems', 'results'].includes(this.bottomTab)) this.bottomTab = ok ? 'results' : 'problems';
     if (ok) this.#keepImageSelection();
   }
 

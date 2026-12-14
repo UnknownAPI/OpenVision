@@ -2601,6 +2601,7 @@ dependencies = [
  "ov-engine",
  "ov-eval",
  "ov-ext-example",
+ "ov-learn",
  "ov-onnx",
  "ov-opencv",
  "ov-optimize",
@@ -2660,11 +2661,13 @@ dependencies = [
  "ov-engine",
  "ov-eval",
  "ov-ext-example",
+ "ov-learn",
  "ov-onnx",
  "ov-opencv",
  "ov-optimize",
  "ov-session",
  "ov-std",
+ "ov-tasks",
  "ov-train",
  "ov-workbench",
  "serde",
@@ -2722,6 +2725,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ov-git"
+version = "0.1.0"
+dependencies = [
+ "ov-core",
+ "serde",
+ "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
+name = "ov-learn"
+version = "0.1.0"
+dependencies = [
+ "ov-core",
+ "serde_json",
+]
+
+[[package]]
 name = "ov-mcp"
 version = "0.1.0"
 dependencies = [
@@ -2735,6 +2756,7 @@ dependencies = [
  "ov-engine",
  "ov-eval",
  "ov-ext-example",
+ "ov-learn",
  "ov-onnx",
  "ov-opencv",
  "ov-optimize",
@@ -2869,6 +2891,7 @@ dependencies = [
  "ov-engine",
  "ov-eval",
  "ov-ext-example",
+ "ov-git",
  "ov-session",
  "ov-std",
  "ov-tasks",

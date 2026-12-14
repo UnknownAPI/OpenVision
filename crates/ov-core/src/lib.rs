@@ -17,6 +17,7 @@ pub mod identity;
 pub mod image;
 pub mod imaging;
 pub mod inference;
+pub mod learning;
 pub mod mapping;
 pub mod mask;
 pub mod memo;

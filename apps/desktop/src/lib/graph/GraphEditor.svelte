@@ -5,6 +5,7 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import { runTitle, siblingRuns } from './trace';
   import Places from '$lib/shell/Places.svelte';
+  import Start from '$lib/learn/Start.svelte';
   import GraphCanvas from './GraphCanvas.svelte';
   import GraphTools from './GraphTools.svelte';
 
@@ -82,6 +83,7 @@
   <div class="relative min-h-0 flex-1">
     {#if notices}<div class="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-col gap-2">{@render notices(model)}</div>{/if}
     <GraphCanvas {model} {pane} />
+    {#if pane === 0}<Start {model} />{/if}
   </div>
 </div>
 </SvelteFlowProvider>

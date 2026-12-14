@@ -1085,11 +1085,27 @@ fn training<'a>(trial: &Trial, by: &'a Author) -> Long<'a> {
 
 /// The same for other work that writes something others wait for.
 fn task_of<'a>(request: &Request, by: &'a Author) -> Option<Long<'a>> {
-    let (kind, title) = match request {
-        Request::Export(r) => ("training.export", format!("Model from {}", r.experiment)),
-        Request::Variant(r) => ("model.variant", format!("Variant of {}", r.model)),
-        Request::Evaluate(r) => ("model.evaluate", format!("Evaluation of {}", r.model)),
-        Request::Select(_) => ("samples.select", "Choice of samples".to_owned()),
+    let (kind, title, result) = match request {
+        Request::Export(r) => (
+            "training.export",
+            format!("Model from {}", r.experiment),
+            json!({ "experiment": r.experiment }),
+        ),
+        Request::Variant(r) => (
+            "model.variant",
+            format!("Variant of {}", r.model),
+            json!({ "model": r.model }),
+        ),
+        Request::Evaluate(r) => (
+            "model.evaluate",
+            format!("Evaluation of {}", r.model),
+            json!({ "model": r.model }),
+        ),
+        Request::Select(_) => (
+            "samples.select",
+            "Choice of samples".to_owned(),
+            Value::Null,
+        ),
         _ => return None,
     };
     Some(Long {
@@ -1098,7 +1114,7 @@ fn task_of<'a>(request: &Request, by: &'a Author) -> Option<Long<'a>> {
         by,
         backend: None,
         own_queue: None,
-        result: Value::Null,
+        result,
     })
 }
 

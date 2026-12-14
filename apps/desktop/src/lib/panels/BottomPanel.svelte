@@ -165,8 +165,10 @@
   <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" use:scrolled={[model.memory, 'problems']} data-testid="problems">
     {#each problems as problem, index (index)}
       {@const d = problem.diagnostic}
+      {@const explained = model.bench.learn.explains(d.code)}
+      <div class="flex items-start border-b hover:bg-accent">
       <button
-        class="flex w-full items-start gap-2 border-b px-3 py-1 text-left hover:bg-accent"
+        class="flex min-w-0 flex-1 items-start gap-2 py-1 pl-3 text-left"
         data-testid="problem"
         onclick={() => {
           if (problem.failed) model.showRun(problem.failed.steps, problem.failed.node);
@@ -182,9 +184,11 @@
         {/if}
         <span class="min-w-0 flex-1 text-xs">{d.message}</span>
         <span class="shrink-0 font-mono text-[11px] text-muted-foreground" data-testid="problem-location">{problem.failed?.where ?? locate(d)}</span>
-        <span class="shrink-0 font-mono text-[11px] text-muted-foreground">{d.code}</span>
         <span class="w-14 shrink-0 text-right text-[11px] text-muted-foreground">{problem.source}</span>
+        {#if !explained}<span class="shrink-0 pr-3 font-mono text-[11px] text-muted-foreground">{d.code}</span>{/if}
       </button>
+      {#if explained}<button class="shrink-0 py-1 pr-3 pl-2 font-mono text-[11px] text-primary hover:underline" title="{explained.title}. Click to read why and what to do." onclick={() => model.bench.learn.open(explained.id)} data-testid="explain-{d.code}">{d.code}</button>{/if}
+      </div>
     {:else}
       <div class="p-3 text-xs text-muted-foreground">No problems. The workflow is valid.</div>
     {/each}

@@ -3,9 +3,13 @@
 import type { Component } from 'svelte';
 import Blocks from '@lucide/svelte/icons/blocks';
 import FolderTree from '@lucide/svelte/icons/folder-tree';
+import GitBranch from '@lucide/svelte/icons/git-branch';
+import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 import Puzzle from '@lucide/svelte/icons/puzzle';
 import Workflow from '@lucide/svelte/icons/workflow';
 import { panels } from '$lib/extensibility/registry';
+import VersionsView from '$lib/versions/VersionsView.svelte';
+import LearnView from '$lib/learn/LearnView.svelte';
 import NodeLibrary from '$lib/panels/NodeLibrary.svelte';
 import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
 import ProjectExplorer from './ProjectExplorer.svelte';
@@ -25,6 +29,8 @@ export function sideViews(): View[] {
     { id: 'workflow', name: 'Workflow', icon: Workflow, component: WorkflowPanel },
     { id: 'nodes', name: 'Nodes', icon: Blocks, component: NodeLibrary, shared: true },
     { id: 'project', name: 'Project', icon: FolderTree, component: ProjectExplorer, shared: true },
+    { id: 'versions', name: 'Versions', icon: GitBranch, component: VersionsView, shared: true },
+    { id: 'learn', name: 'Learn', icon: GraduationCap, component: LearnView, shared: true },
     ...panels
       .entries()
       .filter(([, panel]) => panel.area === 'left')

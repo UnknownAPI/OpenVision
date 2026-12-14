@@ -20,6 +20,7 @@ const builtin: Command[] = [
   { id: 'file.close', name: 'Close this workflow', group: 'File', keys: ['Ctrl+W'], typing: true, ready: (b) => !b.active.blank || b.documents.length > 1, run: (b) => b.close() },
   { id: 'file.show', name: 'Show in the project', group: 'File', also: 'explorer folder reveal', ready: (b) => b.project.inside(doc(b)?.path ?? null) !== null, run: (b) => b.project.reveal(b.project.inside(doc(b)!.path)!) },
   { id: 'file.compare', name: 'Compare with another workflow…', group: 'File', also: 'difference changes version', ready: (b) => doc(b) !== null, run: (b) => b.active.compareWith().then((chosen) => chosen && b.shell.show('workflow')) },
+  { id: 'file.history', name: 'Earlier versions of this workflow', group: 'File', also: 'git history commits compare', ready: (b) => b.project.inside(doc(b)?.path ?? null) !== null, run: (b) => b.versions.historyOf(doc(b)?.path ?? null) },
   { id: 'file.set-aside', name: 'Set the changes aside as an experiment…', group: 'File', also: 'try copy compare', ready: (b) => doc(b)?.dirty === true && doc(b)?.path !== null, run: (b) => b.active.experiment.setAside() },
   { id: 'file.resource', name: 'Use a saved file…', group: 'File', also: 'model pattern calibration', ready: (b) => doc(b) !== null && b.active.resourceSuffixes.length > 0, run: (b) => b.active.useResourceFile() },
 
@@ -51,6 +52,9 @@ const builtin: Command[] = [
 
   { id: 'go.next', name: 'Next workflow', group: 'Go', keys: ['Ctrl+Tab', 'Ctrl+PageDown'], typing: true, ready: (b) => b.documents.length > 1, run: (b) => b.turn(1) },
   { id: 'go.previous', name: 'Workflow before', group: 'Go', keys: ['Ctrl+Shift+Tab', 'Ctrl+PageUp'], typing: true, ready: (b) => b.documents.length > 1, run: (b) => b.turn(-1) },
+  { id: 'go.tasks', name: 'Work in the background', group: 'Go', also: 'task center progress jobs running', anywhere: true, run: (b) => b.tasks.show() },
+  { id: 'go.explain', name: 'Explain the selected node', group: 'Go', also: 'help documentation learn', keys: ['F1'], typing: true, anywhere: true, run: (b) => b.learn.here() },
+  { id: 'go.learn', name: 'Learn', group: 'Go', also: 'help documentation guides examples tutorial', anywhere: true, run: (b) => (b.learn.list(), b.learn.show()) },
   { id: 'go.workflow', name: 'Back to the workflow', group: 'Go', anywhere: true, ready: (b) => !atWork(b), run: (b) => (b.studio.leave(), b.data.leave()) },
   { id: 'go.datasets', name: 'Datasets', group: 'Go', also: 'studio annotate evaluate train optimize', anywhere: true, ready: (b) => !b.data.open, run: (b) => (b.studio.leave(), b.data.enter()) },
   { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', anywhere: true, ready: (b) => !b.studio.open, run: (b) => (b.data.leave(), b.studio.enter()) },

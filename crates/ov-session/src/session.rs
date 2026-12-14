@@ -2385,7 +2385,7 @@ impl Session {
         views
     }
 
-    pub(crate) fn shared_registry(&self) -> Arc<Registry> {
+    pub fn shared_registry(&self) -> Arc<Registry> {
         Arc::clone(&self.registry)
     }
 

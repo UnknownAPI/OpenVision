@@ -45,7 +45,9 @@ for, not built), **open** (undecided).
 | `ov-tasks` | One lifecycle for work that takes long: identity, status, places, records (ADR 0080). Knows no kind of work. | `ov-core`, `ov-data` |
 | `ov-train` | Training through workers, experiments, models, choice of samples (ADR 0070 to 0072). | `ov-ai`, `ov-data`, `ov-eval`, `ov-engine`, `ov-tasks` |
 | `ov-optimize` | Searches for better settings of a workflow; every trial is a study of `ov-eval` (ADR 0077). | `ov-data`, `ov-eval`, `ov-engine`, `ov-session`, `ov-tasks` |
-| `ov-workbench` | Recordings, experiments, previews, projects and tasks as one table of operations for the window, the CLI and MCP (ADR 0078, 0079). | `ov-data`, `ov-eval`, `ov-engine`, `ov-session`, `ov-tasks` |
+| `ov-workbench` | Recordings, experiments, previews, projects, tasks and learning as one table of operations for the window, the CLI and MCP (ADR 0078, 0079). | `ov-data`, `ov-eval`, `ov-engine`, `ov-session`, `ov-tasks` |
+| `ov-git` | Asks the installed git and reads its answers (ADR 0083). | none |
+| `ov-learn` | What explains OpenVision in OpenVision (ADR 0082), an extension like any other. | `ov-core` |
 | `ov-cli` | Headless CLI. `ov patch` edits a workflow file through an editing session. | everything above |
 | `ov-desktop` (`apps/desktop/src-tauri`) | Tauri shell: one thin command per session operation, binary image channel. | `ov-core`, `ov-session`, extensions, Tauri |
 

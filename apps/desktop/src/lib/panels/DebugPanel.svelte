@@ -4,6 +4,8 @@
   // nothing is executed again to show them.
   import X from '@lucide/svelte/icons/x';
   import { Button } from '$lib/components/ui/button';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { debugPlace } from '$lib/shell/drops';
   import type { OutputView } from '$lib/bindings/OutputView';
   import type { WatchView } from '$lib/bindings/WatchView';
   import ValueView from '$lib/inspectors/ValueView.svelte';
@@ -13,6 +15,7 @@
   let { model }: { model: AppModel } = $props();
 
   const debug = $derived(model.debug);
+  const place = $derived(debugPlace(model));
   const paused = $derived(debug.paused);
   const outputs = $derived(Object.entries(paused?.node_outputs ?? {}));
   /** The graphs around the paused one, innermost first, with the frame that runs the next one in. */
@@ -62,7 +65,7 @@
   </div>
 {/snippet}
 
-<div class="flex h-full min-h-0 text-xs" data-testid="debug-panel">
+<div class="ov-place flex h-full min-h-0 text-xs" use:carry.takes={place} data-testid="debug-panel">
   <div class="min-w-0 flex-1 overflow-auto p-2">
     {#if paused}
       <div class="mb-2" data-testid="debug-paused">

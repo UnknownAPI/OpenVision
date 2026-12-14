@@ -6,6 +6,7 @@ import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
 import type { ProjectEntry } from '$lib/bindings/ProjectEntry';
 import type { Item } from '$lib/graph/item';
 import { join } from '$lib/shell/project.svelte';
+import { pictureOf } from '$lib/shell/sample';
 import type { PortId } from '$lib/bindings/PortId';
 
 export interface FilePort {
@@ -34,10 +35,15 @@ const fit = (port: FilePort, file: string) => Math.max(0, ...port.suffixes.map((
 
 export const takes = (port: FilePort, file: string) => fit(port, file) > 0;
 
+/** Whether a file in the hand is one for `port`: a resource only for the node that loads it. */
+export const reads = (port: FilePort, item: Item) => item.reader !== undefined && takes(port, item.id) && (!port.resource || port.definition.id === item.reader.definition.id);
+
 /** A file of the project as something to carry to a graph or to a property; `null`: nothing reads it. */
 export function itemOf(ports: FilePort[], folder: string | null, entry: ProjectEntry): Item | null {
   const reader = folder === null || entry.category === 'workflow' ? null : readerOf(ports, entry.path);
-  return reader && { kind: 'file', id: join(folder!, entry.path), name: entry.path.split('/').pop()!, definition: reader.definition, reader };
+  if (!reader) return null;
+  const [file, name] = [join(folder!, entry.path), entry.path.split('/').pop()!];
+  return { kind: 'file', id: file, name, definition: reader.definition, reader, ...(entry.category === 'image' ? { picture: pictureOf(file, name) } : {}) };
 }
 
 /** The node that reads a file: the one whose kind of name is the most exact, a resource before any file. */

@@ -11,6 +11,7 @@
   import type { Source } from '$lib/bindings/data/Source';
   import type { Status } from '$lib/bindings/data/Status';
   import type { ValueTest } from '$lib/bindings/data/ValueTest';
+  import type { Loose } from '$lib/backend/data';
   import { Button } from '$lib/components/ui/button';
   import type { DataModel } from '$lib/state/data.svelte';
   import { describeCondition, identifier, parseField, words } from './show';
@@ -93,6 +94,13 @@
     const name = viewName.trim();
     const view: SavedView = { id: identifier(name), name, query: data.query, sort: data.sort, ...(data.groupBy ? { group_by: data.groupBy } : {}) };
     if (view.id && (await data.edit({ edit: 'save_view', view }))) viewName = '';
+  }
+
+  /** It keeps its identifier: what refers to it still finds it. */
+  function rename(view: SavedView, field: HTMLInputElement): void {
+    const name = field.value.trim();
+    if (name === '') field.value = view.name;
+    else if (name !== view.name) void data.edit({ edit: 'save_view', view: { ...view, name } as Loose<SavedView> });
   }
 
   const SORTS = ['id', 'name', 'added', 'partition', 'group', 'status', 'annotations', 'width', 'height', 'score'];
@@ -249,6 +257,17 @@
       <option value="">saved views</option>
       {#each header.views as v (v.id)}<option value={v.id}>{v.name}</option>{/each}
     </select>
+    {#if data.draft && header.views.length > 0}
+      <details>
+        <summary class="cursor-pointer text-[11px] text-muted-foreground" data-testid="data-views-manage">Rename or remove saved views</summary>
+        {#each header.views as v (v.id)}
+          <div class="mt-1 flex items-center gap-1">
+            <input class="ov-select min-w-0 flex-1" value={v.name} aria-label="Name of the view {v.name}" onchange={(e) => rename(v, e.currentTarget)} data-testid="data-view-rename-{v.id}" />
+            <button class="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground" title="Remove this view; the samples stay" aria-label="Remove the view {v.name}" onclick={() => data.edit({ edit: 'remove_view', view: v.id })} data-testid="data-view-remove-{v.id}"><X class="size-3" /></button>
+          </div>
+        {/each}
+      </details>
+    {/if}
       <div class="flex gap-1">
     {#if data.draft && (data.asked.length > 0 || data.sort.length > 0 || data.groupBy)}
       <input class="ov-select min-w-0 flex-1" bind:value={viewName} placeholder="save as…" aria-label="Name of the view" data-testid="data-view-name" />

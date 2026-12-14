@@ -29,6 +29,8 @@ export class EvaluateModel {
 
   list = $state.raw<StudyList>({ studies: [], broken: [] });
   study = $state.raw<StudyView | null>(null);
+  /** What “Evaluate” shows: a study, a new one, readings of a table, or a search. */
+  part = $state<'study' | 'new' | 'table' | 'search'>('study');
   level = $state(0);
   filters = $state.raw<ResultFilter[]>([]);
   order = $state<ResultOrder>('sample');
@@ -59,6 +61,7 @@ export class EvaluateModel {
     this.filters = [];
     this.offset = 0;
     this.page = null;
+    this.#wanted = null;
     this.detail = null;
     this.shown = null;
     this.thresholds = null;
@@ -132,6 +135,7 @@ export class EvaluateModel {
   async choose(level: number): Promise<void> {
     this.level = level;
     this.offset = 0;
+    this.#wanted = null;
     this.detail = null;
     this.shown = null;
     this.thresholds = null;
@@ -142,15 +146,18 @@ export class EvaluateModel {
     await this.results();
   }
 
+  /** The one asked for last: the arrows go on from it, and a late answer for another is dropped. */
+  #wanted: string | null = null;
   async look(sample: string): Promise<void> {
     const [study, path] = [this.id, this.#data.path];
     if (study === null || path === null) return;
+    this.#wanted = sample;
     await this.#data.guard(async () => {
       const [detail, shown] = await Promise.all([
         this.#data.ask({ op: 'result', study, sample, level: this.level }),
         this.#data.api.show(path, null, { of: 'result', study, sample, level: this.level }, [], 'result'),
       ]);
-      if (this.id !== study) return;
+      if (this.id !== study || this.#wanted !== sample) return;
       this.detail = detail;
       this.shown = shown;
     });
@@ -158,7 +165,7 @@ export class EvaluateModel {
 
   /** The result after or before the one that is looked at, also on the next page. */
   async step(by: 1 | -1): Promise<void> {
-    const at = this.page?.results.findIndex((r) => r.sample === this.detail?.sample.id) ?? -1;
+    const at = this.page?.results.findIndex((r) => r.sample === (this.#wanted ?? this.detail?.sample.id)) ?? -1;
     const next = this.offset + at + by;
     if (!this.page || (at < 0 && by < 0) || next < 0 || next >= this.page.total) return;
     const start = next - (next % RESULTS_A_PAGE);
