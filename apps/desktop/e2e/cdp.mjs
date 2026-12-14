@@ -2,7 +2,13 @@
 // web view (WebView2 on Windows) in end-to-end tests. Uses only Node's
 // built-in `fetch` and `WebSocket`; no dependencies.
 
-export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONNECT_MS ?? 20_000) } = {}) {
+import { basename, join } from 'node:path';
+import { record } from './film.mjs';
+
+let films = 0;
+
+/** `application: false` for a page that is not the application's window. */
+export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONNECT_MS ?? 20_000), application = true } = {}) {
   const deadline = Date.now() + timeoutMs;
   let target;
   while (!target) {
@@ -27,12 +33,14 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   let nextId = 1;
   const pending = new Map();
   const listeners = new Map();
+  const heardAlways = new Map();
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
     if (message.method) {
       const heard = listeners.get(message.method);
       listeners.delete(message.method);
       heard?.(message.params);
+      heardAlways.get(message.method)?.(message.params);
     }
     const waiter = pending.get(message.id);
     if (!waiter) return;
@@ -70,7 +78,7 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   const scale = process.env.OV_E2E_SCALE ?? '1';
   const size = viewport === 'none' ? { width: 0, height: 0 } : Object.fromEntries(viewport.split('x').map(Number).map((n, i) => [i ? 'height' : 'width', n]));
   await emulate({ ...size, scale });
-  await started();
+  if (application) await started();
 
   /**
    * Waits until the application has its catalog and document. A scenario
@@ -255,6 +263,12 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, buttons: 0 });
   }
 
+  /** Every event of this name, until what it gives back is called. */
+  function on(method, does) {
+    heardAlways.set(method, does);
+    return () => heardAlways.delete(method);
+  }
+
   /** The next event of this name; ask before doing what causes it. */
   function next(method, waitMs = 10_000) {
     return new Promise((resolve, reject) => {
@@ -300,5 +314,10 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     return Buffer.from(data, 'base64');
   }
 
-  return { send, next, carry, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
+  const page = { send, next, on, carry, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
+  if (application && process.env.OV_E2E_RECORD) {
+    films += 1;
+    await record(page, join(process.env.OV_E2E_RECORD, `${basename(process.argv[1] ?? 'page', '.mjs')}${films > 1 ? `-${films}` : ''}`));
+  }
+  return page;
 }

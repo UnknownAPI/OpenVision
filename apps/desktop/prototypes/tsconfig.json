@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "allowArbitraryExtensions": true, "paths": { "$lib/*": ["../src/lib/*"] } },
+  "include": ["./**/*.ts", "./**/*.svelte"],
+  "exclude": ["./dist"]
+}

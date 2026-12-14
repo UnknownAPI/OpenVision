@@ -10,3 +10,4 @@ fixtures/pretrained/workflows/.*.ovflow.json
 /training/*/.venv/
 __pycache__/
 .openvision/
+/apps/desktop/prototypes/films/
