@@ -9,6 +9,7 @@ import { literalOf, resultOf } from '$lib/graph/results';
 import DebugPanel from '$lib/panels/DebugPanel.svelte';
 import Inspector from '$lib/panels/Inspector.svelte';
 import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
+import ShapeQuestionHost from '../../test/ShapeQuestionHost.svelte';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
 import { AppModel } from '$lib/state/app.svelte';
 import { aside, Form, formOf } from '$lib/graph/forms.svelte';
@@ -219,13 +220,15 @@ describe('a shape', () => {
     await model.init();
     aside.item = null;
   });
-  const measured = (size = on, frame = 'image') => formOf('rectangle #1', new Form('load.image', frame, size, Promise.resolve([{ type: 'std.rectangle', value: RECTANGLE }])));
+  const PLAIN = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+  const space = (size = on) => ({ ...size, frame: 'image', to_frame: PLAIN, to_source: PLAIN, source: 7 });
+  const measured = (size = on) => formOf('rectangle #1', new Form('load.image', space(size), Promise.resolve([{ type: 'std.rectangle', value: RECTANGLE }])));
 
   it('that was measured is dragged to a property that takes one: one edit, and its frame is said', async () => {
     const tool = model.measuresOf('primary');
     await model.runWorkflow();
     const handle = model.run!.node_outputs.load![0]!.image!.handle;
-    tool.show('load.image', handle, { name: 'load.image', frame: 'image', ...on });
+    tool.show('load.image', handle, { name: 'load.image', space: space() });
     tool.kind = 'rectangle';
     render(MeasurePanel, { model, tool });
     render(Inspector, { model });
@@ -246,7 +249,7 @@ describe('a shape', () => {
   it('that a property does not take is not taken, and nothing changes', async () => {
     render(Inspector, { model });
     model.select(['box']);
-    const circle = new Form('load.image', 'image', on, Promise.resolve([{ type: 'std.circle', value: 1 }]));
+    const circle = new Form('load.image', space(), Promise.resolve([{ type: 'std.circle', value: 1 }]));
     aside.toggle(formOf('circle #1', circle));
     await waitFor(() => expect(circle.values).toHaveLength(1));
     await screen.findByTestId('inspector-input-value');
@@ -263,24 +266,59 @@ describe('a shape', () => {
     await waitFor(() => expect(aside.item).toBeNull());
   });
 
-  it('on a sample of the same size is a proposal for a person to confirm; on another size it is none', async () => {
+  it('of another picture is used on a property only after a person said how it belongs there', async () => {
+    const unknown = { relation: 'unrelated', assumed: null, shape: null, moved: false, pixels: null, problem: { code: 'images-not-registered', message: 'nothing says their pixels correspond' }, choices: ['same_pixels'] } as const;
+    backend.placedShape = (shape, assume) => (assume ? { ...unknown, assumed: assume, shape, choices: [] } : { ...unknown, choices: ['same_pixels'] });
+    render(Inspector, { model });
+    render(ShapeQuestionHost);
+    model.select(['box']);
+    aside.toggle(measured());
+    const use = await screen.findByTestId('use-aside-value');
+    await waitFor(() => expect(use.title).toContain('you are asked'));
+    await fireEvent.click(use);
+    expect((await screen.findByTestId('shape-problem')).textContent).toBe('Nothing says their pixels correspond.');
+    await fireEvent.click(screen.getByTestId('assume-nothing'));
+    await waitFor(() => expect(screen.queryByTestId('shape-question')).toBeNull());
+    expect(edits()).toEqual([]);
+    expect(aside.item).not.toBeNull();
+    await fireEvent.click(use);
+    await fireEvent.click(await screen.findByTestId('assume-same_pixels'));
+    await waitFor(() => expect(edits()).toEqual([{ op: 'set_binding', node: 'box', port: 'value', binding: { const: RECTANGLE } }]));
+    expect(aside.item).toBeNull();
+  });
+
+  it('is never used where the pictures cannot be one, whatever their size', async () => {
+    backend.placedShape = () => ({ relation: 'unrelated', assumed: null, shape: null, moved: false, pixels: null, problem: { code: 'images-not-registered', message: 'no' }, choices: [] });
+    render(Inspector, { model });
+    model.select(['box']);
+    aside.toggle(measured());
+    await waitFor(() => expect(backend.callsTo('placeShape').length).toBeGreaterThan(0));
+    await frames();
+    expect(screen.queryByTestId('use-aside-value')).toBeNull();
+  });
+
+  it('on a sample is a proposal the service makes; what it cannot know a person says', async () => {
     await model.data.enter();
     await model.data.openAt('C:/sets/plates');
     model.data.tab = 'annotate';
     render(DatasetStudio, { model });
+    render(ShapeQuestionHost);
     await waitFor(() => expect(model.data.annotate.shown).not.toBeNull());
     await waitFor(() => expect(model.data.annotate.cls).toBe('dirt'));
-    const { width, height } = model.data.annotate.shown!.drawing;
-    aside.toggle(measured({ width: width + 1, height }));
+    backend.data.unrelated = [];
+    aside.toggle(measured());
     await frames();
     expect(screen.queryByTestId('propose-aside')).toBeNull();
-    aside.item = measured({ width, height });
+    backend.data.unrelated = ['same_pixels'];
+    aside.item = measured();
     await fireEvent.click(await screen.findByTestId('propose-aside'));
-    await waitFor(() =>
-      expect(backend.data.callsTo('edit').map((c) => (c as { edit: unknown }).edit)).toEqual([
-        { edit: 'annotate', sample: 's000001', annotations: [{ class: 'dirt', geometry: { type: 'std.rectangle', value: RECTANGLE }, source: 'propagation', provenance: { configuration: { from: 'load.image' } } }] },
-      ]),
-    );
+    await fireEvent.click(await screen.findByTestId('assume-same_pixels'));
+    const made = () => (backend.data.callsTo('carry') as { apply: boolean }[]).filter((c) => c.apply);
+    await waitFor(() => expect(made()).toHaveLength(1));
+    expect(made()[0]).toEqual({
+      op: 'carry', sample: 's000001', class: 'dirt', shape: { type: 'std.rectangle', value: RECTANGLE }, from: { name: 'load.image', picture: space() }, assume: 'same_pixels', apply: true,
+    });
+    await waitFor(() => expect(aside.item).toBeNull());
     expect(edits()).toEqual([]);
   });
 });

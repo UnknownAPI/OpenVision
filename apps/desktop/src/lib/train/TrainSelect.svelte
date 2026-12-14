@@ -2,6 +2,7 @@
   // Chooses the samples a person looks at next. How they are rated comes
   // from selectors extensions contribute; what is locked or kept for tests
   // is never among them.
+  import { onDestroy, untrack } from 'svelte';
   import type { ResultFilter } from '$lib/bindings/data/ResultFilter';
   import type { Spread } from '$lib/bindings/training/Spread';
   import type { FieldValue } from '$lib/bindings/data/FieldValue';
@@ -10,6 +11,7 @@
   import Parameters from '$lib/data/Parameters.svelte';
   import { withValue } from '$lib/data/show';
   import type { DataModel } from '$lib/state/data.svelte';
+  import { WRONG, WRONG_USUALLY } from './show';
 
   let { data }: { data: DataModel } = $props();
   type Request = Omit<TrainAsk<'select'>, 'op'>;
@@ -27,23 +29,16 @@
   let name = $state('');
   let repeats = $state(false);
   let parameters = $state.raw<Record<string, FieldValue>>({});
-  let study = $state('');
-  let wrong = $state<ResultFilter['is'][]>(['missed', 'false_finding', 'wrong_label']);
+  // A study that led here says which of its results are meant.
+  let study = $state(untrack(() => data.train.wanted?.study ?? ''));
+  let wrong = $state<ResultFilter['is'][]>(untrack(() => data.train.wanted?.results ?? WRONG_USUALLY));
+  onDestroy(() => (data.train.wanted = null));
 
   const selector = $derived(train.selectors.find((s) => s.id === by));
   const usual = $derived(Object.fromEntries((selector?.parameters ?? []).map((p) => [p.id, p.default])));
   const needsModel = $derived(selector?.needs.some((n) => n !== 'vectors') ?? false);
   const needsSecond = $derived(selector?.needs.includes('second_opinion') ?? false);
   const ready = $derived(budget > 0 && (!needsModel || first !== '') && (!needsSecond || second !== ''));
-  const WRONG: [ResultFilter['is'], string][] = [
-    ['missed', 'missed something'],
-    ['false_finding', 'found what is not there'],
-    ['wrong_label', 'said the wrong class'],
-    ['false_acceptance', 'accepted a bad part'],
-    ['false_rejection', 'rejected a good part'],
-    ['wrong_text', 'read something else'],
-    ['undecided', 'did not decide'],
-  ];
 
   function choose(): void {
     void train.select({

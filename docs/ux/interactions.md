@@ -1387,3 +1387,113 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Performance target:** none
 - **Verification:** src/lib/shell/shell.test.ts, bench/properties.mjs (a page)
 - **Review:** none
+
+## Use a shape on a picture nothing relates to its own
+
+`form.ask`
+
+- **Workspace:** window
+- **Preconditions:** A shape in the hand; its picture and the other one are not registered
+- **Trigger:** Put it down
+- **Feedback:** A sheet says what is not known and what may be assumed
+- **Transient state:** The question
+- **Result:** The shape at the place the assumption gives; the assumption is kept with a proposal
+- **Validation:** The backend relates the pictures, again with the assumption
+- **Commit:** One change, or one proposal
+- **Completion:** The shape is there
+- **Cancellation:** Escape, a click beside it, or Leave it: nothing changes
+- **Failure:** It says why, with nothing to choose
+- **Undo:** yes
+- **Keyboard:** Tab, Enter, Escape
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/shell/drops.test.ts, crates/ov-session/tests/spatial.rs, crates/ov-eval/src/tests.rs
+- **Review:** none
+
+## Go back to where one was led from
+
+`dataset.way-back`
+
+- **Workspace:** datasets
+- **Preconditions:** Something shown led to another part
+- **Trigger:** The button beside the parts, or Alt Left
+- **Feedback:** It names the part and the study, selection or sample
+- **Transient state:** None
+- **Result:** The part as it was: filter, result, side of the study
+- **Validation:** None needed
+- **Commit:** None: the dataset does not change
+- **Completion:** The part is shown
+- **Cancellation:** None
+- **Failure:** A place in a dataset that cannot be opened any more says so
+- **Undo:** no
+- **Keyboard:** Alt Left, Alt Right
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/data/data.test.ts, src/lib/train/train.test.ts; e2e/training.mjs (the application, in CI)
+- **Review:** none
+
+## Find what to do next with a dataset
+
+`dataset.journey`
+
+- **Workspace:** datasets
+- **Preconditions:** A dataset is open
+- **Trigger:** The button that says what waits next
+- **Feedback:** Ten steps, each done, open, optional or waiting for another, with how many samples are meant
+- **Transient state:** The list
+- **Result:** The part of the step, with the filter that finds the samples
+- **Validation:** The service counts
+- **Commit:** None: nothing is changed by looking
+- **Completion:** The part is shown
+- **Cancellation:** Escape, a click beside it
+- **Failure:** The button is not shown; nothing depends on it
+- **Undo:** no
+- **Keyboard:** Tab, Enter, Escape
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/train/train.test.ts, crates/ov-train/tests/service.rs, bench/datasets.mjs (a page)
+- **Review:** none
+
+## Close or replace a workflow with changes in no file
+
+`file.leave-unsaved`
+
+- **Workspace:** window
+- **Preconditions:** The workflow has changes that are not saved
+- **Trigger:** Close it, or open another in its place
+- **Feedback:** A sheet: save, do not save, keep working
+- **Transient state:** The question
+- **Result:** Saved and closed, or closed
+- **Validation:** It is only closed when the file was written
+- **Commit:** The file, when saved
+- **Completion:** The workflow is closed
+- **Cancellation:** Escape, a click beside it, or Keep working
+- **Failure:** What could not be written stays open, with the reason
+- **Undo:** no
+- **Keyboard:** Tab, Enter, Escape
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/shell/workbench.test.ts, src/lib/state/app.test.ts
+- **Review:** none
+
+## Make a workflow or a dataset in the folder
+
+`project.create`
+
+- **Workspace:** window
+- **Preconditions:** A folder is open
+- **Trigger:** The plus beside the name of the folder, a name, Workflow or Dataset
+- **Feedback:** A name that cannot be, or is taken, is refused with the reason
+- **Transient state:** The name
+- **Result:** The file, opened where it is worked on
+- **Validation:** The folder is looked at again first
+- **Commit:** A new file
+- **Completion:** It is open and shown among the files
+- **Cancellation:** Escape, a click beside it
+- **Failure:** It says why
+- **Undo:** no
+- **Keyboard:** Tab, Enter, Escape
+- **Reduced motion:** At once
+- **Performance target:** none
+- **Verification:** src/lib/shell/workbench.test.ts
+- **Review:** none

@@ -24,6 +24,13 @@ import { ShellModel, type Theme } from './shell.svelte';
 
 const SYSTEM_DARK = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
 
+/** What a person is asked before work that is in no file is given up; `null`: nothing happens. */
+export interface Unsaved {
+  model: AppModel;
+  name: string;
+  answer: (what: 'save' | 'lose' | null) => void;
+}
+
 /** What was open in a folder; without a folder, in a window that had none. */
 interface Open {
   documents: string[];
@@ -235,10 +242,31 @@ export class Workbench {
     return there.applyPatch(patch);
   }
 
+  unsaved = $state.raw<Unsaved | null>(null);
+  /** Whether something else may take the place of the document: nothing unsaved is in it, it was saved now, or a person gives it up. */
+  async mayLeave(model: AppModel): Promise<boolean> {
+    const changed = () => !!(model.doc?.dirty || model.doc?.layout_dirty);
+    if (!changed() || model.blank) return true;
+    this.unsaved?.answer(null);
+    const answer = await new Promise<'save' | 'lose' | null>((resolve) => {
+      this.unsaved = {
+        model,
+        name: fileName(model.doc?.path ?? null),
+        answer: (what) => {
+          this.unsaved = null;
+          resolve(what);
+        },
+      };
+    });
+    if (answer !== 'save') return answer === 'lose';
+    await model.save();
+    // No file was chosen, or it could not be written: the work stays.
+    return !changed();
+  }
+
   /** Closes a document; asks when something would be lost. */
   async close(model: AppModel = this.active): Promise<boolean> {
-    const name = fileName(model.doc?.path ?? null);
-    if ((model.doc?.dirty || model.doc?.layout_dirty) && !model.blank && !(await this.backend.confirm(`${name} has changes that are not saved. Close it and lose them?`))) return false;
+    if (!(await this.mayLeave(model))) return false;
     if (this.documents.length === 1) {
       if (model.blank) return false;
       const empty = this.#model(await this.backend.documents.add());

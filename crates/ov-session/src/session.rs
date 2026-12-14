@@ -3534,13 +3534,16 @@ impl Session {
     /// type that has one, in the frame of the image: what a measured shape can
     /// be used as. A type has one when a value it creates from the points of
     /// the shape is drawn as that shape and nothing else, so nothing is
-    /// approximated and no scale is made up. Changes nothing.
+    /// approximated and no scale is made up. The shape is in pixels of the
+    /// image, the values are in its frame: of a crop or a resized image those
+    /// are other numbers. Changes nothing.
     pub fn shape_values(
         &self,
         handle: ImageHandle,
         shape: &crate::spatial::MeasureShape,
     ) -> Result<Vec<crate::spatial::ShapeValue>, SessionError> {
-        let frame = self.image_info(handle)?.frame;
+        let info = self.image_info(handle)?;
+        let frame = info.frame.clone();
         let given = shape.given();
         let values = self.registry.types().filter_map(|ty| {
             given.iter().find_map(|points| {
@@ -3551,13 +3554,117 @@ impl Session {
                 };
                 let is_it = overlay.frame == frame && shape.is_drawn_by(overlay);
                 let value = is_it.then(|| self.registry.literal_from_value(&value))??;
-                Some(crate::spatial::ShapeValue {
+                let in_pixels = crate::spatial::ShapeValue {
                     ty: ty.id.clone(),
                     value,
-                })
+                };
+                crate::carry::from_pixels(&self.registry, in_pixels, &info)
             })
         });
         Ok(values.collect())
+    }
+
+    /// What a shape drawn on the picture `from` is as the value of an input:
+    /// on the images its node read in the last run, else on those in the
+    /// frame the input has a constant of, else on any of the run. Pictures
+    /// of other runs, workflows and datasets are told apart by what they
+    /// show; what is not known is said with what may be assumed
+    /// ([`crate::Carry`]). Changes nothing.
+    pub fn place_shape(
+        &self,
+        subgraph: Option<&SubgraphId>,
+        (node, port): (&NodeId, &PortId),
+        shape: &crate::spatial::ShapeValue,
+        from: &crate::carry::PictureSpace,
+        assume: Option<crate::carry::Assumption>,
+    ) -> Result<crate::carry::Carry, SessionError> {
+        use crate::carry::{Assumption, Carry, PictureSpace, carry_related, carry_shape, frame_of};
+        let workflow = self.workflow();
+        let instance = workflow
+            .graph_of(subgraph)
+            .and_then(|graph| graph.nodes.get(node))
+            .ok_or_else(|| SessionError::Overlay(format!("there is no node `{node}`")))?;
+        let all: Vec<&ImageInfo> = self
+            .last_run
+            .iter()
+            .flat_map(|run| run.node_outputs.values().chain(run.nested_outputs.values()))
+            .flatten()
+            .filter_map(|output| output.image.as_ref())
+            .collect();
+        // Only what a node of the workflow itself reads is in one run once.
+        let read: Vec<&ImageInfo> = instance
+            .inputs
+            .values()
+            .filter_map(|binding| match binding {
+                Binding::Connection { node, port } if subgraph.is_none() => self
+                    .last_run
+                    .as_ref()?
+                    .node_outputs
+                    .get(node)?
+                    .iter()
+                    .find(|output| &output.port == port)?
+                    .image
+                    .as_ref(),
+                _ => None,
+            })
+            .collect();
+        let now = match instance.inputs.get(port) {
+            Some(Binding::Const(value)) => frame_of(
+                &self.registry,
+                &crate::spatial::ShapeValue {
+                    ty: shape.ty.clone(),
+                    value: value.clone(),
+                },
+            )
+            .ok(),
+            _ => None,
+        };
+        let fitting: Vec<&ImageInfo> = if read.is_empty() {
+            let of_frame = |info: &&ImageInfo| now.as_ref() == Some(&info.frame);
+            let same: Vec<_> = all.iter().copied().filter(of_frame).collect();
+            if same.is_empty() { all.clone() } else { same }
+        } else {
+            read
+        };
+        // The picture itself, when it is one of this run.
+        let here = all.iter().find(|info| PictureSpace::from(**info) == *from);
+        let mut first = None;
+        for target in fitting {
+            let to = PictureSpace::from(target);
+            let carry = match here {
+                Some(here) => {
+                    let relation = self.relate_images(here.handle, target.handle)?;
+                    carry_related(&self.registry, shape, from, &to, &relation, assume)
+                }
+                None => carry_shape(&self.registry, shape, from, &to, assume),
+            };
+            if carry.shape.is_some() && carry.assumed.is_none() {
+                return Ok(carry);
+            }
+            first.get_or_insert(carry);
+        }
+        if let Some(carry) = first {
+            return Ok(carry);
+        }
+        let assumed = assume.filter(|a| *a == Assumption::SameFrame);
+        Ok(Carry {
+            relation: crate::spatial::RelationKind::Unrelated,
+            assumed,
+            shape: assumed.map(|_| shape.clone()),
+            moved: false,
+            pixels: None,
+            problem: Some(crate::spatial::RelationProblem {
+                code: "no-picture-to-compare".into(),
+                message: "the workflow has no picture to compare with: run it once, and it is \
+                          known whether the shape belongs there"
+                    .into(),
+            }),
+            choices: if assumed.is_some() {
+                Vec::new()
+            } else {
+                vec![Assumption::SameFrame]
+            },
+        })
     }
 
     /// Measures a shape drawn on an image, in pixels and where possible in
@@ -3725,7 +3832,7 @@ impl PlacementCandidate {
 }
 
 /// Two pixel maps that agree to well under a pixel.
-fn same_map(a: &ov_core::Affine2, b: &ov_core::Affine2) -> bool {
+pub(crate) fn same_map(a: &ov_core::Affine2, b: &ov_core::Affine2) -> bool {
     let linear = [(a.a, b.a), (a.b, b.b), (a.c, b.c), (a.d, b.d)];
     linear
         .iter()

@@ -245,6 +245,27 @@ fn a_file_is_renamed_with_everything_that_names_it() {
         assert!(entry.references.iter().all(|r| !r.missing), "{entry:?}");
     }
 
+    // All of it goes along with the folder, until something is named by its
+    // full path.
+    let outside = |index: &ProjectIndex| -> Vec<String> {
+        let tied = index
+            .entries()
+            .filter(|e| e.references.iter().any(|r| r.outside));
+        tied.map(|e| e.path.clone()).collect()
+    };
+    assert_eq!(outside(&index), [""; 0]);
+    let text = read("flows/bright.ovflow.json");
+    let full = folder
+        .join("images/part.ppm")
+        .to_string_lossy()
+        .replace('\\', "/");
+    write(
+        "tied.ovflow.json",
+        &text.replace("../images/part.ppm", &full),
+    );
+    assert_eq!(outside(&open()), ["tied.ovflow.json"]);
+    std::fs::remove_file(folder.join("tied.ovflow.json")).unwrap();
+
     let refused = |from: &str, to: &str| codes(&index.rename(from, to).unwrap());
     assert_eq!(refused("none.ppm", "other.ppm"), ["not-found"]);
     assert_eq!(

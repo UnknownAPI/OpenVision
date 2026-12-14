@@ -1,7 +1,6 @@
 <script lang="ts">
   // Frozen versions: what is in them, what changed, whether the files are
   // still what they were.
-  import type { Comparison } from '$lib/bindings/data/Comparison';
   import type { IntegrityReport } from '$lib/bindings/data/IntegrityReport';
   import { Button } from '$lib/components/ui/button';
   import type { DataModel } from '$lib/state/data.svelte';
@@ -12,11 +11,12 @@
   const overview = $derived(data.overview!);
   let from = $state('');
   let to = $state('');
-  let found = $state.raw<Comparison | null>(null);
+  // Kept by the model: it stays while one looks at the samples behind it.
+  const found = $derived(data.reports.compare?.found ?? null);
   let integrity = $state.raw<IntegrityReport | null>(null);
 
   async function compare(): Promise<void> {
-    found = await data.answer({ op: 'compare_versions', ...(from ? { from } : {}), ...(to ? { to } : {}) });
+    data.report('compare', await data.answer({ op: 'compare_versions', ...(from ? { from } : {}), ...(to ? { to } : {}) }));
   }
   async function verify(version: string): Promise<void> {
     integrity = await data.long(`Checking the files of ${version}`, { op: 'verify' }, version);

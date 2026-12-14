@@ -5,6 +5,7 @@
 // dragging is named in docs/ux/interactions.md.
 import type { InterfaceId } from '$lib/bindings/InterfaceId';
 import type { Place } from '$lib/graph/carry.svelte';
+import { asking, possible } from '$lib/graph/forms.svelte';
 import type { Item } from '$lib/graph/item';
 import type { AppModel } from '$lib/state/app.svelte';
 import type { DataModel } from '$lib/state/data.svelte';
@@ -74,21 +75,30 @@ export const datasetPlace = (model: AppModel): Place => ({
 
 /**
  * A shape on the sample that is annotated becomes a proposal, which a person
- * confirms like any other; only from a picture of the same size, where its
- * positions mean the same.
+ * confirms like any other. Whether its positions mean anything there is the
+ * service's answer (`carry`); what is not known, the person says.
  */
 export const samplePlace = (data: DataModel): Pick<Place, 'does' | 'take'> => {
   const value = ({ form }: Item) => {
     const { annotate } = data;
-    const { width, height } = annotate.shown?.drawing ?? {};
-    if (!form || annotate.locked || annotate.cls === null || form.size?.width !== width || form.size?.height !== height) return null;
+    if (!form || annotate.locked || annotate.id === null || annotate.cls === null) return null;
     return annotate.typesOf(annotate.definition).map((type) => form.as(type.id)).find((v) => v !== null) ?? null;
   };
   return {
-    does: (item) => (value(item) ? `Propose ${item.name} as ${data.className(data.annotate.cls!)}, from ${item.form!.from}` : null),
+    does: (item) => {
+      const [found, { form }, { annotate }] = [value(item), item, data];
+      if (!found || !form) return null;
+      const known = form.on(JSON.stringify([data.path, annotate.id, annotate.role, found.type]), annotate.shown?.image.source, (assume) => annotate.carried(found, form, assume, false).then((c) => c.carry));
+      if (!possible(known)) return null;
+      const what = `Propose ${item.name} as ${data.className(annotate.cls!)}, from ${form.from}`;
+      if (known?.shape === null) return `${what}. It is another picture: you are asked how it belongs here`;
+      return known?.moved ? `${what}, at the same place of the part` : what;
+    },
     take: async (item) => {
-      const found = value(item);
-      return found !== null && (await data.annotate.propose(found, item.form!.from));
+      const [found, { form }, { annotate }] = [value(item), item, data];
+      if (!found || !form) return false;
+      const settled = await asking.settle(item, `sample ${annotate.id}`, (assume) => annotate.carried(found, form, assume, false).then((c) => c.carry));
+      return settled !== null && annotate.propose(found, form, settled.assume);
     },
   };
 };

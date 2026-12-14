@@ -10,6 +10,7 @@
 pub mod analysis;
 pub mod arrange;
 pub mod batch;
+pub mod carry;
 pub mod clipboard;
 pub mod compare;
 pub mod dataset;
@@ -40,6 +41,7 @@ pub use batch::{
     Agreement, BATCH_SCHEMA, BATCH_SCHEMA_VERSION, BatchCounts, BatchJob, BatchProgress,
     BatchReport, BatchRequest, Outcome, SampleResult,
 };
+pub use carry::{Assumption, Carry, PictureSpace, carry_shape};
 pub use clipboard::Fragment;
 pub use compare::{
     Change, ChangeKind, ChangedPart, DocumentChange, DocumentChanges, Impact, WorkflowComparison,
@@ -101,7 +103,7 @@ pub use spatial::{
     CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MappingUse,
     MeasureError, MeasureShape, MeasuredValue, Measurement, OutputRef, PhysicalSupport,
     RelationKind, RelationProblem, ShapeValue, ViewLink, calibration_of, length_units, mapping_use,
-    measure, measure_through, relate,
+    measure, measure_through, relate, relate_pictures,
 };
 
 /// Types of `ov-engine` and `ov-core` that frontends send but no exported type of the

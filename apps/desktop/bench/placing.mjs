@@ -30,7 +30,7 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   const transform = () => page.evaluate(`document.querySelector('.svelte-flow__viewport').style.transform`);
   await page.send('Page.navigate', { url: `${site}/?page=window&theme=dark&r=${Math.random()}` });
   await page.pause(150);
-  await page.waitFor(`document.documentElement.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
+  await page.waitFor(`document.documentElement?.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
   await page.pause(500);
   await page.click(tid('view-nodes'));
   await page.pause(300);

@@ -1014,6 +1014,7 @@
           {
             "from": "const",
             "missing": false,
+            "outside": true,
             "path": "../onnx-inference/brightness_segmenter.onnx"
           },
           {
@@ -1728,6 +1729,7 @@
           {
             "from": "image_path",
             "missing": false,
+            "outside": true,
             "path": "../precision-measurement/nominal.pgm"
           },
           {

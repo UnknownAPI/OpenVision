@@ -5,6 +5,7 @@ import type { NodeId } from '$lib/bindings/NodeId';
 import type { RunStep } from '$lib/graph/trace';
 import type { SubgraphId } from '$lib/bindings/SubgraphId';
 import type { AppModel } from '$lib/state/app.svelte';
+import type { DataPlace } from '$lib/state/data.svelte';
 import type { Workbench } from './workbench.svelte';
 
 interface Stand {
@@ -15,6 +16,7 @@ interface Stand {
   selection: NodeId[];
   seen: AppModel['seen'];
   studio: 'data' | 'calibration' | null;
+  data: DataPlace | null;
 }
 const MOST = 60;
 
@@ -30,7 +32,7 @@ export class Way {
 
   #here(): Stand {
     const { active: model, studio, data } = this.#bench;
-    return { model, epoch: model.documentEpoch, scope: model.scopePath, run: model.shownRun, selection: model.selection, seen: model.seen, studio: data.open ? 'data' : studio.open ? 'calibration' : null };
+    return { model, epoch: model.documentEpoch, scope: model.scopePath, run: model.shownRun, selection: model.selection, seen: model.seen, studio: data.open ? 'data' : studio.open ? 'calibration' : null, data: data.open ? data.place() : null };
   }
 
   /** Called before something else is shown. One way through several steps is one. */
@@ -62,7 +64,7 @@ export class Way {
     queueMicrotask(() => (this.#told = false));
     const bench = this.#bench;
     bench.show(stand.model);
-    if (stand.studio === 'data') bench.data.enter();
+    if (stand.studio === 'data') void bench.data.enter().then(() => stand.data && bench.data.stand(stand.data));
     if (stand.studio === 'calibration') bench.studio.enter();
     stand.model.stand(stand.scope, stand.run, stand.selection, stand.seen);
   }

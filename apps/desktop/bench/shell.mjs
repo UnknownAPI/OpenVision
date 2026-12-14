@@ -26,7 +26,7 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   const go = async (query = '') => {
     await page.send('Page.navigate', { url: `${site}/?page=window&${query}&r=${Math.random()}` });
     await page.pause(150);
-    await page.waitFor(`document.documentElement.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
+    await page.waitFor(`document.documentElement?.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
     await page.pause(600);
   };
   for (const theme of ['dark', 'light']) {

@@ -1,7 +1,6 @@
 <script lang="ts">
   // Which samples serve what. Samples of one part stay together, and a
   // locked partition only ever evaluates.
-  import type { LeakageReport } from '$lib/bindings/data/LeakageReport';
   import type { Partition } from '$lib/bindings/data/Partition';
   import type { PartitionRole } from '$lib/bindings/data/PartitionRole';
   import type { SplitMethod } from '$lib/bindings/data/SplitMethod';
@@ -68,9 +67,10 @@
   }
 
   let near = $state(true);
-  let leakage = $state.raw<LeakageReport | null>(null);
+  // Kept by the model: it stays while one looks at the samples behind it.
+  const leakage = $derived(data.reports.leakage?.found ?? null);
   async function look(): Promise<void> {
-    leakage = await data.long('Looking for leakage', { op: 'leakage', ...(near ? { near: {} } : {}), apart: together, analyzers: {} });
+    data.report('leakage', await data.long('Looking for leakage', { op: 'leakage', ...(near ? { near: {} } : {}), apart: together, analyzers: {} }));
   }
 </script>
 
@@ -84,6 +84,7 @@
           <td class="px-2" title={(p.locks ?? []).map((l) => `${l.at.slice(0, 16)} ${l.by}: ${l.locked ? 'locked' : 'unlocked'}, ${l.reason}`).join('\n')}>{p.locked ? 'locked' : 'open'}{p.locks?.length && !p.locked ? ' (was locked)' : ''}</td>
           <td class="px-2">{[...new Set((p.uses ?? []).map((u) => words(u.purpose)))].join(', ') || '—'}</td>
           <td class="px-2">
+            <Button size="xs" variant="ghost" onclick={() => data.leadTo([{ is: 'partition', partition: p.id }])} data-testid="partition-samples-{p.id}">Show its samples</Button>
             {#if data.draft}
               <Button size="xs" variant="ghost" onclick={() => (asked = p)} data-testid="partition-lock-{p.id}">{p.locked ? 'Unlock…' : 'Lock…'}</Button>
               {#if !p.locked}<Button size="xs" variant="ghost" onclick={() => remove(p)}>Remove</Button>{/if}
@@ -156,6 +157,7 @@
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={near} />compare how the images look, too</label>
     <Button class="self-start" size="xs" disabled={data.busy !== null} onclick={look} data-testid="leakage-do">Look</Button>
     {#if leakage}
+      {#if data.reports.leakage!.of !== data.overview!.revision}<p class="text-warning" data-testid="leakage-earlier">The dataset was changed since: look again.</p>{/if}
       <Findings {data} findings={leakage.findings} empty="Nothing was found by what was looked at." />
       <p>Looked at: {leakage.looked_at.join('; ')}.</p>
       <p class="text-muted-foreground" data-testid="leakage-not">Not looked at: {leakage.not_looked_at.join('; ')}.</p>

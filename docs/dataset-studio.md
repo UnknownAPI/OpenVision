@@ -27,6 +27,15 @@ ov data query plates --where '{"is": "partition", "partition": "train"}'
 ov data freeze plates --message "first"
 ```
 
+**What waits next** is said by one operation, `journey` of the training service, which sees
+both parts: for each step from pictures to the samples chosen for the next round whether it is
+done, open, optional or waits for another, how many samples are meant, and the filter that
+finds them. It is counted from the dataset each time and kept nowhere. Leakage is only looked
+for in checksums and groups there; how alike pictures are is compared under *Partitions*.
+
+The window opens a dataset again with the filter, the order and the sample one was at. That
+is kept on this computer, not in the dataset.
+
 ## The folder
 
 ```
@@ -132,6 +141,14 @@ and one step of undo.
   together only when the images have the same size; otherwise there is no
   spatial relation and linking is not offered.
 - What lies in a locked partition can be looked at and not changed.
+
+**A shape of another picture** (operation `carry`): it is placed only where its picture and
+the sample are related. `from` names the picture with its size, frame and the checksum of its
+acquisition, and the sample or annotation it is of; the service looks that up again
+(`source-changed`). Without a relation the answer says why (`images-not-registered`,
+`no-frame-relationship`, `frame-only-by-name`, `shape-in-another-frame`, `outside-picture`) and
+what a person may `assume`; nothing is written until then. The proposal keeps where it is from,
+how it was moved and what was assumed.
 
 ## Proposals
 

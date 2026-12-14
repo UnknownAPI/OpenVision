@@ -135,8 +135,11 @@ await scenario(
     await shot('231-difference');
     await click('stage-check.ovflow.json');
     await there('commit-subject');
+    // `fill` ends with Enter, and Enter in a form is what the person does who commits.
+    await page.click(tid('commit-subject'));
     await page.evaluate(`${q('commit-subject')}.select()`);
-    await page.fill(tid('commit-subject'), 'Fainter marks count');
+    await page.send('Input.insertText', { text: 'Fainter marks count' });
+    await page.pause(500);
     check(git(file, 'log', '--format=%s').split('\n').length === 1, 'nothing is committed before a person says so');
     await click('commit');
     await until('the commit', () => git(file, 'log', '-1', '--format=%s') === 'Fainter marks count');

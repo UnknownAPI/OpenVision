@@ -51,6 +51,6 @@
           </div>
         </div>
       </li>
-    {:else}<li class="text-muted-foreground">Nothing is left to review. Freeze a new version and train with it.</li>{/each}
+    {:else}<li class="col-span-full flex items-center gap-2 text-muted-foreground">Nothing is left to review. {#if data.draft && data.overview?.changed}<Button size="xs" variant="outline" onclick={() => (data.freezing = true)} data-testid="queue-freeze">Freeze a version…</Button> Then train with it.{/if}</li>{/each}
   </ul>
 </div>

@@ -86,6 +86,38 @@ export class ProjectModel {
     }
   }
 
+  /** What names files that are not there when the folder is copied elsewhere. */
+  readonly tied: ProjectEntry[] = $derived(this.all.filter((entry) => entry.references.some((r) => r.outside)));
+
+  /** Makes a new file of the folder and opens it where it is worked on. Says why when it cannot. */
+  async create(kind: 'workflow' | 'dataset', name: string): Promise<string | null> {
+    const folder = this.folder;
+    const clean = name.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+    if (folder === null || clean === '') return 'It needs a name.';
+    if (clean.split('/').some((part) => part === '..' || part === '.' || part.trim() === '' || /[<>:"|?*]/.test(part))) return 'That cannot be the name of a file.';
+    const path = kind === 'workflow' ? `${clean.replace(/\.ovflow\.json$/, '')}.ovflow.json` : clean;
+    await this.load();
+    if (this.all.some((entry) => entry.path.toLowerCase() === path.toLowerCase() || entry.path.toLowerCase().startsWith(`${path.toLowerCase()}/`))) return `${path} is there already.`;
+    const bench = this.#bench;
+    if (kind === 'workflow') {
+      await bench.newDocument();
+      await bench.active.saveTo(join(folder, path));
+      const error = bench.active.error;
+      if (error) return error.message;
+    } else {
+      bench.studio.leave();
+      await bench.data.enter();
+      if (!(await bench.data.createIn(join(folder, path), clean.split('/').pop()!))) {
+        const message = bench.data.error?.message ?? 'The dataset could not be made.';
+        bench.data.leave();
+        return message;
+      }
+    }
+    await this.load();
+    if (kind === 'workflow') this.sought = { path };
+    return null;
+  }
+
   async showUsers(path: string): Promise<void> {
     if (this.usage?.path === path) {
       this.usage = null;

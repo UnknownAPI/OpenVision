@@ -23,10 +23,9 @@
   const item = (sample: { id: string; name: string }) => sampleItem(data.app.bench, sample, open && itsWorkflow ? { id: open.id, level: evaluate.level } : null);
   const again = (how: 'run' | 'debug') => void lookAt(data.app.bench, item(detail!.sample).picture!, how);
 
-  /** The sample as the draft has it, to look at its annotations. */
+  /** The sample as the draft has it, to look at its annotations; the arrows go through the results that are listed. */
   function annotate(sample: string): void {
-    data.tab = 'annotate';
-    void data.annotate.open(sample);
+    void data.annotateAmong(sample, [{ is: 'listed', samples: evaluate.page?.results.map((r) => r.sample) ?? [sample] }]);
   }
 </script>
 
@@ -78,7 +77,7 @@
               <Button size="xs" variant="outline" title="Open the workflow of the study and run it with this sample, as the study did" onclick={() => again('run')} data-testid="result-run">Run in the workflow</Button>
               <Button size="xs" variant="outline" title="Open the workflow of the study and debug it with this sample" onclick={() => again('debug')} data-testid="result-debug">Debug</Button>
             {/if}
-            <Button size="xs" variant="ghost" onclick={() => annotate(detail!.sample.id)}>Look at its annotations</Button>
+            <Button size="xs" variant="ghost" onclick={() => annotate(detail!.sample.id)} data-testid="result-annotate">Look at its annotations</Button>
           </p>
           {#each detail.result.problems ?? [] as p, i (i)}<p class="ov-text text-destructive">{p.message}</p>{/each}
           {#if detail.evidence.objects}<p>{detail.evidence.objects.found} things found, {detail.evidence.objects.missed} missed, {detail.evidence.objects.false_found} found that are not there.</p>{/if}

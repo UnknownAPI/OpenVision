@@ -62,7 +62,7 @@ const results = await inBrowser(option('built', join(fileURLToPath(new URL('.', 
     for (let r = 0; r < ROUNDS; r++) {
       await page.send('Page.navigate', { url: `${site}/?${c.url}&r=${r}` });
       await page.pause(150);
-      await page.waitFor(`document.documentElement.dataset.ready === 'true' && document.querySelector(${JSON.stringify(c.where)}) !== null`, name, 60_000);
+      await page.waitFor(`document.documentElement?.dataset.ready === 'true' && document.querySelector(${JSON.stringify(c.where)}) !== null`, name, 60_000);
       await page.pause(1200);
       // To try an idea without building: a style, or anything else.
       if (option('try', '')) await page.evaluate(option('try', ''));

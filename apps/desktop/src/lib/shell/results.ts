@@ -12,7 +12,7 @@ async function dataset(bench: Workbench, { folder, task }: KnownTask, tab: DataT
   bench.studio.leave();
   await bench.data.enter();
   if (bench.data.path !== at && !(await bench.data.openAt(at))) return false;
-  bench.data.tab = tab;
+  bench.data.go(tab);
   return true;
 }
 /** The workflow a task was about, with the panel below. */

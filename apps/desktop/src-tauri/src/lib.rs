@@ -23,14 +23,14 @@ use ov_core::{
     SubgraphId, Type,
 };
 use ov_session::{
-    BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, Conversion,
-    DatasetEdit, DatasetView, DebugCommand, DebugControl, DebugSettings, DiskStatus,
-    DocumentChanges, DocumentState, EditCommand, ErrorView, ExpressionCheck, ExpressionTarget,
-    Fragment, Histogram, ImageHandle, ImageRelation, ImageRequest, InsertionOffer, LayoutUpdate,
-    MeasureShape, Measurement, OpenDataset, OutputRef, PauseView, PinnedImage, PixelRect,
-    PlacementCandidate, PortDirection, PortRef, Position, Profile, Reach, RunProgressView, RunView,
-    SampleId, Session, SessionError, ShapeValue, Size, WatchView, WireEnd, encode_preview,
-    encode_region, parse_image_request,
+    Assumption, BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Carry,
+    Catalog, Conversion, DatasetEdit, DatasetView, DebugCommand, DebugControl, DebugSettings,
+    DiskStatus, DocumentChanges, DocumentState, EditCommand, ErrorView, ExpressionCheck,
+    ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation, ImageRequest,
+    InsertionOffer, LayoutUpdate, MeasureShape, Measurement, OpenDataset, OutputRef, PauseView,
+    PictureSpace, PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position,
+    Profile, Reach, RunProgressView, RunView, SampleId, Session, SessionError, ShapeValue, Size,
+    WatchView, WireEnd, encode_preview, encode_region, parse_image_request,
 };
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Manager, State, WindowEvent};
@@ -340,6 +340,23 @@ fn shape_values(
     shape: MeasureShape,
 ) -> CommandResult<Vec<ShapeValue>> {
     state.session().shape_values(image, &shape).map_err(view)
+}
+
+/// What a shape of any picture is as the value of an input (`Session::place_shape`).
+#[tauri::command(async)]
+fn place_shape(
+    state: Doc,
+    subgraph: Option<SubgraphId>,
+    node: NodeId,
+    port: PortId,
+    shape: ShapeValue,
+    from: PictureSpace,
+    assume: Option<Assumption>,
+) -> CommandResult<Carry> {
+    state
+        .session()
+        .place_shape(subgraph.as_ref(), (&node, &port), &shape, &from, assume)
+        .map_err(view)
 }
 
 #[tauri::command(async)]
@@ -1240,6 +1257,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             remove_handle,
             create_geometry,
             shape_values,
+            place_shape,
             image_histogram,
             image_profile,
             output_plot,

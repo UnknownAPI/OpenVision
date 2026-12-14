@@ -1,5 +1,6 @@
 // How answers of the training service are put into words and charts.
 
+import type { ResultFilter } from '$lib/bindings/data/ResultFilter';
 import type { ComparedExperiment } from '$lib/bindings/training/ComparedExperiment';
 import type { Plot } from '$lib/bindings/Plot';
 import { number, words } from '$lib/data/show';
@@ -50,3 +51,15 @@ export function sideBySide(all: ComparedExperiment[]): Plot[] {
   const ids = [...new Set(all.flatMap((e) => Object.keys(e.curves)))].sort();
   return ids.map((id) => plot(id, all.flatMap((e) => (e.curves[id]?.length ? [line(`${e.id}-${id}`, e.id, e.curves[id])] : []))));
 }
+
+/** The results that show what a model has still to learn. */
+export const WRONG: [ResultFilter['is'], string][] = [
+  ['missed', 'missed something'],
+  ['false_finding', 'found what is not there'],
+  ['wrong_label', 'said the wrong class'],
+  ['false_acceptance', 'accepted a bad part'],
+  ['false_rejection', 'rejected a good part'],
+  ['wrong_text', 'read something else'],
+  ['undecided', 'did not decide'],
+];
+export const WRONG_USUALLY: ResultFilter['is'][] = ['missed', 'false_finding', 'wrong_label'];

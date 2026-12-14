@@ -29,7 +29,7 @@ await scenario(
   },
   async ({ page, file, tid, q, text, check, shot, there, gone, until }) => {
     const box = (selector) => page.evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r && r.width > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; })()`);
-    const revision = () => page.evaluate(`Number(${q('status-bar')}.innerText.match(/Revision (\\d+)/)[1])`);
+    const revision = () => page.evaluate(`Number(document.querySelector('[data-pane="0"]').dataset.revision)`);
     const places = () => page.evaluate(`Object.fromEntries([...document.querySelectorAll('.svelte-flow__node')].map((n) => { const m = new DOMMatrix(getComputedStyle(n).transform); return [n.dataset.id, [Math.round(m.e), Math.round(m.f)]]; }))`);
     const links = () => page.evaluate(`[...document.querySelectorAll('.svelte-flow__edge')].map((e) => e.dataset.id).sort()`);
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

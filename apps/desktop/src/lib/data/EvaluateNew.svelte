@@ -1,6 +1,7 @@
 <script lang="ts">
   // Says what a study is about. Nothing here can give a workflow what it
   // is compared with: the service refuses it.
+  import { untrack } from 'svelte';
   import type { FieldValue } from '$lib/bindings/data/FieldValue';
   import type { Gate } from '$lib/bindings/data/Gate';
   import type { Level } from '$lib/bindings/data/Level';
@@ -22,7 +23,8 @@
 
   let name = $state('');
   let objective = $state('');
-  let version = $state('');
+  // The one that led here, or the newest.
+  let version = $state(untrack(() => data.evaluate.about ?? data.overview?.versions.at(-1)?.id ?? ''));
   let partition = $state('');
   let from = $state<'workflow' | 'file'>('workflow');
   let file = $state<string | null>(null);

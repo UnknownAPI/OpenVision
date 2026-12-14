@@ -1179,6 +1179,7 @@ fn training_fixtures_match_the_service() {
         ask(json!({"op": "select", "name": "First look", "budget": 3, "seed": 1})),
     );
     keep("selections", ask(json!({"op": "selections"})));
+    keep("journey", ask(json!({"op": "journey"})));
     keep("overview", of_data(json!({"op": "overview"})));
 
     let mut answers = Value::Object(answers);

@@ -349,3 +349,64 @@ fn size(path: &Path) -> u64 {
         })
         .sum()
 }
+
+/// What waits is what is there, and leads to the samples meant.
+#[test]
+fn the_journey_says_what_waits_and_where() {
+    let root = folder();
+    drop(dataset(&root.0));
+    let mut a = Asking::new(&root.0);
+    let step = |journey: &Value, id: &str| {
+        let all = journey["steps"].as_array().unwrap();
+        all.iter().find(|s| s["step"] == id).unwrap().clone()
+    };
+    let asked = |a: &Asking, request: Value| {
+        let request = serde_json::from_value(request).unwrap();
+        ov_data::unwatched(|w| a.desk.ask(&a.path, None, request, &a.by, w)).unwrap()
+    };
+
+    let frozen = a.ok(json!({"op": "journey"}));
+    for id in [
+        "images", "classes", "annotate", "review", "divide", "freeze",
+    ] {
+        assert_eq!(step(&frozen, id)["standing"], "done", "{id}: {frozen}");
+    }
+    assert_eq!(step(&frozen, "train")["standing"], "optional");
+    assert_eq!(frozen["next"], "evaluate");
+
+    // A sample that is known no more, and in no partition.
+    let page = asked(&a, json!({"op": "page", "limit": 1}));
+    let sample = &page["rows"][0];
+    let whole = asked(&a, json!({"op": "sample", "sample": sample["id"]}));
+    let class = &whole["annotations"][0]["class"];
+    asked(
+        &a,
+        json!({"op": "edit", "edit": {"edit": "label", "samples": [sample["id"]], "class": class, "present": false}}),
+    );
+    let left = a.ok(json!({"op": "journey"}));
+    let annotate = step(&left, "annotate");
+    assert_eq!(
+        (&annotate["standing"], &annotate["count"]),
+        (&json!("open"), &json!(1))
+    );
+    let found = asked(&a, json!({"op": "page", "query": annotate["samples"]}));
+    assert_eq!(
+        (&found["total"], &found["rows"][0]["id"]),
+        (&json!(1), &sample["id"])
+    );
+    assert_eq!(step(&left, "freeze")["standing"], "open");
+    assert_eq!(left["next"], "annotate");
+
+    // Nothing yet: pictures first, and what needs them waits for them.
+    let empty = root.0.join("empty");
+    let create = serde_json::from_value(json!({"op": "create", "name": "New"})).unwrap();
+    ov_data::unwatched(|w| a.desk.ask(&empty, None, create, &a.by, w)).unwrap();
+    a.path = empty;
+    let new = a.ok(json!({"op": "journey"}));
+    assert_eq!(new["next"], "images");
+    for id in [
+        "annotate", "divide", "leakage", "freeze", "train", "evaluate", "improve",
+    ] {
+        assert_eq!(step(&new, id)["standing"], "later", "{id}");
+    }
+}

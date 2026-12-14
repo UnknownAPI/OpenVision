@@ -20,6 +20,9 @@ import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
+import type { Assumption } from '$lib/bindings/Assumption';
+import type { Carry } from '$lib/bindings/Carry';
+import type { PictureSpace } from '$lib/bindings/PictureSpace';
 import type { ShapeValue } from '$lib/bindings/ShapeValue';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
@@ -683,6 +686,10 @@ export class FakeBackend implements Backend {
         ? [{ type: 'std.rectangle', value: { center: { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2, frame: this.#info(handle).frame }, width: shape.width, height: shape.height } }]
         : [],
     );
+  /** What `placeShape` answers instead of taking it as it is. */
+  placedShape: ((shape: ShapeValue, assume: Assumption | null) => Carry) | null = null;
+  placeShape = (subgraph: string | null, node: string, port: string, shape: ShapeValue, from: PictureSpace, assume: Assumption | null) =>
+    this.#answer('placeShape', [subgraph, node, port, shape, from, assume], (): Carry => this.placedShape?.(shape, assume) ?? { relation: 'same_acquisition', assumed: null, shape, moved: false, pixels: null, problem: null, choices: [] });
   /** Pixel values like the backend; physical ones for a translation mapping only (the fake's images). */
   measureImage = (handle: number, shape: MeasureShape, unit: string | null, through: OutputRef | null = null) =>
     this.#answer('measureImage', through ? [handle, shape, unit, through] : [handle, shape, unit], (): Measurement => {

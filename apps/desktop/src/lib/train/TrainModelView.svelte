@@ -18,8 +18,10 @@
   let note = $state('');
 
   async function look(study: string): Promise<void> {
-    data.tab = 'evaluate';
-    await data.evaluate.open(study);
+    await data.follow('evaluate', () => {
+      data.evaluate.part = 'study';
+      return data.evaluate.open(study);
+    });
   }
   async function release(): Promise<void> {
     const independent = model.evidence.some((e) => e.trained_with === 0 && e.chosen_with === 0);

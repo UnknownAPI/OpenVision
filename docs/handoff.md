@@ -37,22 +37,34 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   Tested in the session, as components and in a page; `e2e/wiring.mjs` is new and **not yet read in
   CI**.
   **After it**: keys a person can change, more room around things, less movement also where a
-  script moves the view (`shell/motion.test.ts` holds every movement to it), and shapes that were
-  measured or annotated carried to properties and to samples (`Session::shape_values`). Headless,
-  as components and in a page; no scenario of the application yet. Next: the property inspectors
-  of the studios, a film and a measurement of one way between two parts, keyboard alone through
-  the whole window.
-  CI run 49358441994 on `c16d24e`: the three faults below once more, and three others.
-  `journeys`: the page of a node left out what the node itself says as soon as something was
-  written about it; a fault of the page, corrected. `components`: the scenario read the results
-  after a run, which no longer takes the lower panel; it opens them now. The test of the
-  demonstrations with OpenCV compared values where only the picture changes; it compares both.
-  Several macOS and Windows jobs were cancelled. The corrections are still to be read in CI.
-  CI run 49338157835 on `69eed1c`: three Windows scenarios failed, the macOS jobs were cancelled. All three were faults of the
-  scenarios and none checks less than before: `measurement` pointed at the first graphic of the
-  plot panel, now the sign of a button; `window` looked for the Project Explorer after its own new
-  part had left it; `training` asked `ov` for the second experiment before it was written down.
-  The corrections are still to be read in CI.
+  script moves the view (`shell/motion.test.ts`), and shapes that were measured or annotated
+  carried to properties and to samples (`Session::shape_values`).
+  **Now** (same day), three things that belong together:
+  *A shape and its place.* Equal size is no relation any more. `ov_session::carry_shape`,
+  `Session::place_shape` and the operation `carry` of the dataset service relate two pictures by
+  what they are, or say what is missing and what a person may assume
+  ([design-system.md](ux/design-system.md#carrying-things)). On the way a fault was corrected:
+  `shape_values` gave pixel numbers in the name of the frame for a crop or a resized picture.
+  *One journey through a dataset.* The operation `journey` of the training service counts what
+  is done and what waits; the window leads there, back from there (`DataModel.place`, `stand`,
+  `follow`, `annotateAmong`; `Alt Left` too), and from what a study got wrong to the next
+  samples, from a new version to training and evaluation
+  ([dataset-studio.md](dataset-studio.md#three-ways-in-one-service)).
+  *Files.* Closing asks *Save*; the Project Explorer makes workflows and datasets and lists
+  what a folder needs from outside.
+  Tested in session, services and as components; looked at in pages. **Not yet read in CI**, and
+  no scenario of the application carries a shape. Next: that scenario, a film and a measurement
+  of one way between two parts, the keyboard alone through the whole window, hover, pressed and
+  cancelled states in one review.
+  CI: run 49368191011 on `7c7e55d` failed in three Windows scenarios; three macOS jobs were
+  cancelled, the others passed. `wiring` read the revision from a part that *Only the graph* puts
+  away; the canvas says it now. `window` wanted to rename a picture an experiment names, which is
+  rightly refused; it checks the refusal and then renames. `journeys` typed the subject of a commit
+  with a helper that ends with Enter, and so committed before it was asked to: it types now without
+  it. Recordings run 49368177807: a page was asked while it was still being opened. All four were
+  faults of the scenarios; the corrections are still to be read in CI. The three runs before
+  (49338157835, 49358441994, 49361840282) are covered by these corrections and those in `975eedf`
+  and `7c7e55d`.
   **Before it** (same day): the Task Center (`src-tauri/src/tasks.rs`, [tasks.md](tasks.md)),
   the Learning Center ([learning.md](learning.md), [ADR 0082](adr/0082-learning-as-contributions.md)),
   Git as it is installed ([version-control.md](version-control.md), [ADR 0083](adr/0083-git-as-it-is-installed.md)),

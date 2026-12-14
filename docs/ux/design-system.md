@@ -214,8 +214,13 @@ or annotated.
 - **A shape is used as what it is** (`graph/forms.svelte.ts`). The backend names the values
   that are drawn as exactly the shape (`Session::shape_values`): a rectangle is also the polygon
   of its corners, a circle is no polygon. A property says in which frame the value will be; the
-  pixels are those of the picture it was drawn on, and no scale is made up. On a sample of the
-  same size it becomes a *proposal*, which a person confirms.
+  pixels are those of the picture it was drawn on, and no scale is made up. On a sample it
+  becomes a *proposal*, which a person confirms.
+- **The same size is not the same place.** A shape goes to another picture only where something
+  relates the two: the same acquisition, a crop or a change of size of it, a registered pose.
+  Otherwise it is not refused in silence and not placed either: a sheet says what is missing and
+  a person names what may be assumed (the same pixels, the whole picture in another size, the
+  same frame). What was assumed is written down with the annotation.
 - Putting it down is one change, or none of the document: what a workflow is run with belongs
   to the editor. Escape, a window that loses the focus and a place that takes nothing change
   nothing.
@@ -238,6 +243,15 @@ Datasets, evaluation, training, models and calibration have the same build. Code
   folded away.
 - **A number leads to what it is made of.** A metric, a cell of the confusions, a point of
   a plot, a trial, a time: a click shows the samples, the settings or the node behind it.
+- **One way back.** What leads from one part of a dataset to another (a result to its sample, a
+  finding to its samples, a chosen sample to the editor, what is missing to where it is made)
+  remembers where one was, with its filter, its result and its side of the study. A button
+  beside the parts leads back there; `Alt Left` does, too, through all parts of the window.
+- **Going through what was shown together.** The samples listed beside a result, or chosen to
+  be annotated next, are the ones the arrows go through in the editor.
+- **What waits next** stands in one button above a dataset: the ten steps from pictures to the
+  samples for the next round, with what is open in each. The service counts them
+  (`ov train do … '{"op": "journey"}'`); the order is a recommendation and closes nothing.
 - **Where nothing is yet** stands what it would be and the one button that leads there.
 - What works on is said where it was begun: counted, never guessed. A percentage is only
   shown where the number of steps is known.

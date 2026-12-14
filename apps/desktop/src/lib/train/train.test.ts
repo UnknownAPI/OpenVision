@@ -50,6 +50,29 @@ describe('a training that goes on', () => {
   });
 });
 
+describe('where the work stands', () => {
+  it('says what waits next, and leads to the samples meant', async () => {
+    await waitFor(() => expect(text('journey-next')).toBe('Next: Annotate 6 samples'));
+    await click('data-journey');
+    expect(at('journey-train').dataset.standing).toBe('done');
+    expect(text('journey-improve')).toBe('Look at 3 chosen samples');
+    await click('journey-annotate');
+    await waitFor(() => expect(model.data.tab).toBe('annotate'));
+    expect(model.data.conditions).toEqual([{ is: 'any', of: [{ is: 'status', status: 'unannotated' }] }]);
+    await click('journey-freeze');
+    expect(at('data-freeze-message')).toBeTruthy();
+  });
+
+  it('goes on with the version that was just made', async () => {
+    backend.data.answers.freeze = { ...backend.data.training.overview.versions[0]! };
+    expect(await model.data.freeze('More', false, false)).toBe('v0001');
+    await waitFor(() => expect(at('made-evaluate')).toBeTruthy());
+    await click('made-evaluate');
+    await waitFor(() => expect((at('study-version') as HTMLSelectElement).value).toBe('v0001'));
+    expect(screen.queryByTestId('made-train')).toBeNull();
+  });
+});
+
 describe('a new training', () => {
   it('offers the tasks the version has labels for, and says what the others miss', async () => {
     await waitFor(() => expect(text('train-fits')).toContain('classification'));
@@ -228,6 +251,21 @@ describe('what to annotate next', () => {
     const offered = [...at('select-among').querySelectorAll('option')].map((o) => o.value);
     expect(offered).toContain('training');
     expect(offered).not.toContain('test');
+  });
+
+  it('is annotated one after the other, and leads back to the queue as it is then', async () => {
+    await click('selection-s0001');
+    await waitFor(() => expect(text('queue-open')).toBe('3 of 3 to review'));
+    const chosen = model.data.train.queue!.selection.chosen.map((c) => c.sample);
+    await click(`queue-annotate-${chosen[1]}`);
+    await waitFor(() => expect(model.data.annotate.id).not.toBeNull());
+    expect(model.data.conditions).toEqual([{ is: 'listed', samples: chosen }]);
+    expect(text('data-back')).toBe('Train · s0001');
+    const before = asked('queue').length;
+    await click('data-back');
+    await waitFor(() => expect(at('queue')).toBeTruthy());
+    expect(asked('queue').length).toBeGreaterThan(before);
+    expect(model.data.conditions).toEqual([]);
   });
 
   it('is a queue with reasons that a person works off', async () => {

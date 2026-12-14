@@ -333,6 +333,7 @@
   tabindex="-1"
   bind:this={canvas}
   data-pane={pane}
+  data-revision={model.doc?.revision}
   data-opens={opens}
   data-far={viewport.zoom < FAR}
   onkeyup={keyup}

@@ -291,6 +291,19 @@ await scenario(
     await there('rename-to');
     await page.evaluate(`${q('rename-to')}.select()`);
     await page.send('Input.insertText', { text: 'more/part.ppm' });
+    // What was tried is a record of its own: its content names the picture and stays as it was.
+    await page.waitFor(`document.querySelector('[aria-label="New name of sample.ppm"]')?.closest('form').innerText.includes('more/brighter.ovexp.json')`, 'the experiment that names it');
+    check(await page.evaluate(`${q('rename-done')}.disabled`), 'a picture an experiment names is not renamed under it');
+    await page.key('Escape', { keyCode: 27 });
+    await gone('rename-to');
+    rmSync(file('project/more/brighter.ovexp.json'));
+    await page.click('[aria-label="Look again"]');
+    await gone('file-more/brighter.ovexp.json');
+    await page.evaluate(`${q('file-more/sample.ppm')}.focus()`);
+    await page.key('F2', { keyCode: 113 });
+    await there('rename-to');
+    await page.evaluate(`${q('rename-to')}.select()`);
+    await page.send('Input.insertText', { text: 'more/part.ppm' });
     await there('rename-plan');
     await shot('218-rename');
     await click('rename-done');

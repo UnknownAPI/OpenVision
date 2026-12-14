@@ -12,6 +12,8 @@ import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { Assumption } from '$lib/bindings/Assumption';
+import type { Carry } from '$lib/bindings/Carry';
 import type { ShapeValue } from '$lib/bindings/ShapeValue';
 import type { Measurement } from '$lib/bindings/Measurement';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
@@ -197,6 +199,7 @@ function backendOf(document: number | null): Backend {
     imageCalibration: (image) => call<CalibrationQuery>('image_calibration', { image }),
     sampleValues: (image, x, y) => call<number[] | null>('sample_values', { image, x, y }),
     shapeValues: (image, shape) => call<ShapeValue[]>('shape_values', { image, shape }),
+    placeShape: (subgraph, node, port, shape, from, assume) => call<Carry>('place_shape', { subgraph, node, port, shape, from, assume }),
     measureImage: (image, shape, unit, through = null) => call<Measurement>('measure_image', { image, shape, unit, through }),
     pinImage: (image, label) => call<PinnedImage>('pin_image', { image, label }),
     unpinImage: (image) => call<void>('unpin_image', { image }),

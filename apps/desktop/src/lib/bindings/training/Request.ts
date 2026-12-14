@@ -14,7 +14,7 @@ import type { VariantRequest } from "./VariantRequest";
 /**
  * What can be asked of a dataset.
  */
-export type Request = { "op": "backends", } | { "op": "environment", backend: string, } | { "op": "architecture", backend: string, architecture: string, } | { "op": "selectors", } | { "op": "tasks", 
+export type Request = { "op": "backends", } | { "op": "environment", backend: string, } | { "op": "architecture", backend: string, architecture: string, } | { "op": "journey", } | { "op": "selectors", } | { "op": "tasks", 
 /**
  * The newest version when left out.
  */

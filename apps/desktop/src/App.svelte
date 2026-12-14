@@ -14,6 +14,9 @@
   import ArrangementList from '$lib/shell/ArrangementList.svelte';
   import CommandPalette from '$lib/shell/CommandPalette.svelte';
   import KeyList from '$lib/shell/KeyList.svelte';
+  import SaveQuestion from '$lib/shell/SaveQuestion.svelte';
+  import ShapeQuestion from '$lib/shell/ShapeQuestion.svelte';
+  import { asking } from '$lib/graph/forms.svelte';
   import DocumentTabs from '$lib/shell/DocumentTabs.svelte';
   import Grip from '$lib/shell/Grip.svelte';
   import Places from '$lib/shell/Places.svelte';
@@ -196,4 +199,6 @@
   {#if shell.keyList}<KeyList {bench} />{/if}
   {#if shell.arranging}<ArrangementList {shell} />{/if}
   <CarryLayer {model} />
+  {#if bench.unsaved}{#key bench.unsaved}<SaveQuestion question={bench.unsaved} />{/key}{/if}
+  {#if asking.now}{#key asking.now}<ShapeQuestion question={asking.now} />{/key}{/if}
 </div>

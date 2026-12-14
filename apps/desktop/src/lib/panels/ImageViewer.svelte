@@ -45,6 +45,7 @@
   import { hitSceneItem, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
   import { emphasis, emphasize } from '$lib/state/emphasis.svelte';
   import { carry } from '$lib/graph/carry.svelte';
+  import { spaceOf } from '$lib/graph/forms.svelte';
   import { viewerPlace } from '$lib/shell/drops';
   import { describeValue, rasterPixel, rasterToScreen, sceneRasters } from '$lib/viewer/rasters';
   import { registerViewerProbe, type ViewerSnapshot } from '$lib/viewer/probe';
@@ -488,7 +489,7 @@
     const key = current ? `${current.node}.${current.port}` : '';
     const shown = handle ?? null;
     const info = current?.info;
-    untrack(() => measures.show(key, shown, info ? { name: key, frame: info.frame, width: info.width, height: info.height } : null));
+    untrack(() => measures.show(key, shown, info ? { name: key, space: spaceOf(info) } : null));
   });
   let line = $state<{ from: [number, number]; to: [number, number] } | null>(null);
   let drawingLine = $state(false);

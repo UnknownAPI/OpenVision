@@ -22,6 +22,7 @@ import type { Trained } from '$lib/bindings/training/Trained';
 import type { TrainingTask } from '$lib/bindings/data/TrainingTask';
 import type { Transfer } from '$lib/bindings/training/Transfer';
 import type { Loose, TrainAsk, TrainOp } from '$lib/backend/data';
+import type { ResultFilter } from '$lib/bindings/data/ResultFilter';
 import type { DataModel } from './data.svelte';
 
 export type TrainView = 'new' | 'experiment' | 'compare' | 'model' | 'select' | 'queue' | 'computer';
@@ -42,6 +43,17 @@ export function changes(from: unknown, to: unknown, path: string[] = []): Change
 
 type Rest<O extends TrainOp, K extends string = never> = Omit<TrainAsk<O>, 'op' | K>;
 
+export interface TrainPlace {
+  view: TrainView;
+  /** The experiment, model or selection looked at. */
+  about: string | null;
+}
+/** What the next samples are chosen for, when a study led there. */
+export interface Wanted {
+  study: string;
+  results: ResultFilter['is'][];
+}
+
 export class TrainModel {
   readonly #data: DataModel;
 
@@ -61,6 +73,8 @@ export class TrainModel {
   definition = $state.raw<Definition | null>(null);
   original = $state.raw<{ id: string; definition: Definition } | null>(null);
   review = $state.raw<Review | null>(null);
+
+  wanted = $state.raw<Wanted | null>(null);
 
   // What is looked at.
   detail = $state.raw<ExperimentDetail | null>(null);
@@ -98,6 +112,7 @@ export class TrainModel {
     this.comparison = null;
     this.model = null;
     this.queue = null;
+    this.wanted = null;
   }
   #written(): void {
     this.definition = null;
@@ -126,8 +141,20 @@ export class TrainModel {
         [this.backends, this.selectors] = all;
       }
       await this.#lists();
+      // Something of it may have been annotated since.
+      if (this.view === 'queue' && this.queue) this.queue = await this.#data.askTraining({ op: 'queue', selection: this.queue.selection.id });
     });
     this.#watch();
+  }
+  place(): TrainPlace {
+    const about = { experiment: this.detail?.experiment.id, model: this.model?.id, queue: this.queue?.selection.id } as Partial<Record<TrainView, string>>;
+    return { view: this.view, about: about[this.view] ?? null };
+  }
+  async stand({ view, about }: TrainPlace): Promise<void> {
+    const open: Partial<Record<TrainView, (id: string) => Promise<void>>> = { experiment: (id) => this.open(id), model: (id) => this.show(id), queue: (id) => this.openQueue(id) };
+    const again = open[view];
+    if (again && about !== null) await again(about);
+    else this.view = again || (view === 'compare' && !this.comparison) ? 'new' : view;
   }
   /** It is not any more: nobody has to be told how far anything is. */
   stop(): void {
@@ -427,8 +454,8 @@ export class TrainModel {
   }
   /** One sample of the queue, to annotate it. */
   async annotate(sample: string): Promise<void> {
-    if (!this.#data.draft) await this.#data.show(null);
-    this.#data.tab = 'annotate';
-    await this.#data.annotate.open(sample);
+    const queue = this.queue;
+    const open = queue?.selection.chosen.filter((c, i) => c.sample === sample || queue.waiting[i] === 'open' || queue.waiting[i] === 'deferred').map((c) => c.sample);
+    await this.#data.annotateAmong(sample, [{ is: 'listed', samples: open ?? [sample] }]);
   }
 }

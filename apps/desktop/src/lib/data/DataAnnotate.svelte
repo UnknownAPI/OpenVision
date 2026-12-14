@@ -52,7 +52,8 @@
   // A sample selected in the list is the one to annotate.
   $effect(() => {
     if (annotate.id !== null || annotate.opening !== null || data.total === 0) return;
-    const index = data.anchor ?? 0;
+    // Where one went on last, unless another was chosen since.
+    const index = data.anchor ?? (annotate.last === null ? 0 : (data.placeOf(annotate.last) ?? 0));
     const row = data.row(index);
     if (row) void annotate.open(row.id, index);
   });
@@ -150,7 +151,7 @@
         {:else}
           <div class="flex flex-col items-start gap-1.5 p-2 text-muted-foreground">
             <p>A class says what a thing is: a scratch, a hole.</p>
-            <Button size="xs" variant="outline" onclick={() => { data.setup = 'classes'; data.tab = 'setup'; }} data-testid="classes-none-next">Make a class…</Button>
+            <Button size="xs" variant="outline" onclick={() => data.follow('setup', () => (data.setup = 'classes'))} data-testid="classes-none-next">Make a class…</Button>
           </div>
         {/each}
         {#if annotate.cls && annotate.selected.length > 0 && !annotate.locked}
@@ -193,7 +194,7 @@
               label="Sample {annotate.id ?? ''}"
             />
             {#if data.overview!.samples === 0}
-              <div class="absolute inset-0 grid place-items-center bg-background"><Empty title="No pictures yet" action="Import images…" onact={() => { data.setup = 'import'; data.tab = 'setup'; }} testid="annotate-none">Pictures of the parts are annotated here, one after the other.</Empty></div>
+              <div class="absolute inset-0 grid place-items-center bg-background"><Empty title="No pictures yet" action="Import images…" onact={() => data.follow('setup', () => (data.setup = 'import'))} testid="annotate-none">Pictures of the parts are annotated here, one after the other.</Empty></div>
             {/if}
             <div class="pointer-events-none absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-1.5">
               <AnnotationTools

@@ -37,8 +37,7 @@
 
   let name = $state('');
   let role = $state<ClassRole>('label');
-  let chosen = $state<string | null>(null);
-  const cls = $derived(schema.classes.find((c) => c.id === chosen) ?? null);
+  const cls = $derived(schema.classes.find((c) => c.id === data.classShown) ?? null);
   let moved = $state('');
 
   async function store(classes: ClassDefinition[], migrate: Record<string, ClassMigration> = {}, single = schema.single_label ?? false): Promise<boolean> {
@@ -49,7 +48,7 @@
     const made: ClassDefinition = { id, name: name.trim(), role, color: COLORS[schema.classes.length % COLORS.length]! };
     if (id && (await store([...schema.classes, made]))) {
       name = '';
-      chosen = id;
+      data.classShown = id;
     }
   }
   function change(part: Partial<Record<keyof ClassDefinition, unknown>>): void {
@@ -59,7 +58,7 @@
   async function remove(): Promise<void> {
     const id = cls!.id;
     if (!moved && !(await data.app.backend.confirm(`Remove “${cls!.name}” and every annotation that has it? Versions keep them, and undo brings them back.`))) return;
-    if (await store(schema.classes.filter((c) => c.id !== id), { [id]: moved ? { do: 'become', class: moved } : { do: 'delete' } })) chosen = null;
+    if (await store(schema.classes.filter((c) => c.id !== id), { [id]: moved ? { do: 'become', class: moved } : { do: 'delete' } })) data.classShown = null;
   }
 
   const numeric = (text: string) => (text.trim() === '' || !Number.isFinite(Number(text)) ? undefined : Number(text));
@@ -109,7 +108,7 @@
     <ul class="self-start border rounded-md">
       {#each schema.classes as c (c.id)}
         <li>
-          <button class="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-accent {chosen === c.id ? 'bg-accent' : ''}" onclick={() => (chosen = c.id)} data-testid="class-row-{c.id}">
+          <button class="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-accent {data.classShown === c.id ? 'bg-accent' : ''}" onclick={() => (data.classShown = c.id)} data-testid="class-row-{c.id}">
             <span class="size-2.5 rounded-full border" style:background={c.color ?? 'transparent'}></span>
             <span class="flex-1 truncate" class:line-through={c.retired}>{c.name}</span>
             <span class="text-muted-foreground">{c.role}</span>
@@ -120,6 +119,9 @@
       {/each}
     </ul>
     {#if cls}
+      {@const id = cls.id}
+      <div>
+        <Button class="mb-2" size="xs" variant="outline" onclick={() => data.leadTo([{ is: 'annotations', filter: { class: id } }])} data-testid="class-samples">Show its samples</Button>
       {#key `${cls.id}/${data.overview!.revision}`}
         <fieldset class="flex max-w-xl flex-col gap-2" disabled={!data.draft} data-testid="class-form">
           <p class="font-mono text-muted-foreground">{cls.id}</p>
@@ -187,6 +189,7 @@
           </div>
         </fieldset>
       {/key}
+      </div>
     {/if}
   </div>
 </div>

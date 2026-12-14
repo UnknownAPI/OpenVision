@@ -10,6 +10,8 @@ import type { ExploreReport } from '$lib/bindings/data/ExploreReport';
 import type { DuplicateReport } from '$lib/bindings/data/DuplicateReport';
 import type { CheckReport } from '$lib/bindings/data/CheckReport';
 import type { AssociationReport } from '$lib/bindings/data/AssociationReport';
+import type { Comparison } from '$lib/bindings/data/Comparison';
+import type { LeakageReport } from '$lib/bindings/data/LeakageReport';
 import type { Analysis } from '$lib/bindings/data/Analysis';
 import type { AgreementReport } from '$lib/bindings/data/AgreementReport';
 import type { Answers } from '$lib/bindings/data/Answers';
@@ -32,10 +34,12 @@ import type { Sort } from '$lib/bindings/data/Sort';
 import { toBackendError, type BackendError } from '$lib/backend/api';
 import type { Ask, DataApi, Loose, Op, TrainAsk, TrainOp, OptimizeAsk, OptimizeOp } from '$lib/backend/data';
 import { AnnotateModel } from './annotate.svelte';
+import { between, list, orNull, oneOf, Shelf, soon, text } from '$lib/shell/kept';
+import type { Journey } from '$lib/bindings/training/Journey';
 import type { AppModel } from './app.svelte';
-import { EvaluateModel } from './evaluate.svelte';
+import { EvaluateModel, type EvaluatePlace } from './evaluate.svelte';
 import { OptimizeModel } from './optimize.svelte';
-import { TrainModel } from './train.svelte';
+import { TrainModel, type TrainPlace } from './train.svelte';
 import { WorkflowChoice } from './workflow-choice.svelte';
 
 interface Report<T> {
@@ -50,9 +54,28 @@ export interface Reports {
   agreement: Report<AgreementReport>;
   explore: Report<{ report: ExploreReport; like: string }>;
   analyze: Report<Analysis>;
+  leakage: Report<LeakageReport>;
+  compare: Report<Comparison>;
   proposal: Report<{ proposal: Proposal; stored: boolean; again: () => Promise<void> }>;
 }
 export type SetupPart = 'import' | 'classes' | 'fields' | 'partitions' | 'versions' | 'export';
+/** Where one is in the studio: enough to stand there again, and nothing of what was made. */
+export interface DataPlace {
+  path: string;
+  version: string | null;
+  tab: DataTab;
+  conditions: Condition[];
+  search: string;
+  sort: Sort[];
+  groupBy: string | null;
+  inGroup: GroupCount | null;
+  top: number;
+  setup: SetupPart;
+  quality: string;
+  annotate: string | null;
+  evaluate: EvaluatePlace;
+  train: TrainPlace;
+}
 export type DataTab = 'samples' | 'annotate' | 'setup' | 'assist' | 'quality' | 'evaluate' | 'train';
 
 const PAGE = 100;
@@ -62,8 +85,37 @@ const MAX_THUMBNAILS = 600;
 const THUMBNAIL = 160;
 const AT_ONCE = 4;
 const POLL_MS = 200;
+/** A change of the draft is looked at as a whole when no other follows. */
+const SETTLED_MS = 800;
+/** A list of samples longer than this is not worth remembering. */
+const MOST_KEPT = 20_000;
 const RECENT = 'openvision.datasets.recent';
 const AUTHOR = 'openvision.datasets.author';
+
+const condition = (v: unknown): v is Condition => typeof v === 'object' && v !== null && 'is' in v;
+const sorted = (v: unknown): v is Sort => typeof v === 'object' && v !== null && 'by' in v;
+/** Where one worked in a dataset, by its folder; what is wrong in it is refused by the service. */
+interface Worked extends Pick<DataPlace, 'conditions' | 'search' | 'sort' | 'groupBy' | 'setup' | 'quality' | 'annotate'> {
+  table: boolean;
+  size: number;
+}
+const places = new Shelf<Worked>(
+  'openvision.datasets.places',
+  1,
+  {
+    conditions: list(condition, 50),
+    search: text(500),
+    sort: list(sorted, 5),
+    groupBy: orNull(text(200)),
+    table: (v: unknown): v is boolean => typeof v === 'boolean',
+    size: between(40, 1000),
+    setup: oneOf('import', 'classes', 'fields', 'partitions', 'versions', 'export'),
+    quality: text(50),
+    annotate: orNull(text(50)),
+  },
+  { conditions: [], search: '', sort: [], groupBy: null, table: false, size: 140, setup: 'import', quality: 'check', annotate: null },
+  30,
+);
 
 function stored(key: string): string | null {
   try {
@@ -105,14 +157,20 @@ export class DataModel {
   /** The part of “Set up” that is shown, and whether a version is being made: what is missing elsewhere leads there. */
   setup = $state<SetupPart>('import');
   freezing = $state(false);
+  /** The class that is looked at under “Set up”; it stays while one looks at its samples. */
+  classShown = $state<string | null>(null);
   /**
    * What was found out about this dataset, by what asked for it: it stays
    * while one looks at the samples behind it. `of` is the revision it is of.
    */
   reports = $state.raw<Partial<Reports>>({});
   qualityPart = $state('check');
-  /** What was shown before a report led to its samples: the way back. */
-  before = $state.raw<{ tab: DataTab; conditions: Condition[]; search: string; groupBy: string | null; inGroup: GroupCount | null } | null>(null);
+  /** Where one was before something shown led elsewhere: the way back. */
+  before = $state.raw<DataPlace | null>(null);
+  /** What is done of the work on this dataset, and what waits. */
+  journey = $state.raw<Journey | null>(null);
+  /** The version made last, to go on with it. */
+  made = $state<string | null>(null);
   path = $state<string | null>(null);
   author = $state('');
   recent = $state.raw<string[]>([]);
@@ -291,29 +349,52 @@ export class DataModel {
       const overview = await this.api.ask(path, null, { op: 'overview' }, this.author);
       this.#accept(overview);
       this.contributions = await this.ask({ op: 'contributions' });
-      await this.reload();
+      try {
+        await this.reload();
+      } catch (e) {
+        if (this.asked.length === 0 && this.sort.length === 0 && this.groupBy === null) throw e;
+        // What was filtered then means nothing in the dataset any more.
+        [this.conditions, this.search, this.sort, this.groupBy] = [[], '', [], null];
+        await this.reload();
+      }
+      void this.survey();
     });
   }
 
   #accept(overview: Overview): void {
     const other = this.path !== overview.path;
+    if (other) this.#keep();
     this.path = overview.path;
     this.overview = overview;
     if (!other) return;
+    // It begins with the samples, filtered and sorted as they were.
+    const was = places.get(overview.path);
     this.tab = 'samples';
     this.notice = null;
     this.version = null;
-    this.conditions = [];
-    this.search = '';
+    this.before = null;
+    this.journey = null;
+    this.made = null;
+    this.classShown = null;
+    this.freezing = false;
+    this.reports = {};
+    this.conditions = was?.conditions ?? [];
+    this.search = was?.search ?? '';
     this.look.top = 0;
-    this.sort = [];
-    this.groupBy = null;
+    this.look.table = was?.table ?? this.look.table;
+    this.look.size = was?.size ?? this.look.size;
+    this.setup = was?.setup ?? 'import';
+    this.qualityPart = was?.quality ?? 'check';
+    this.sort = was?.sort ?? [];
+    this.groupBy = was?.groupBy ?? null;
     this.inGroup = null;
     this.clearSelection();
     this.#forgetThumbnails();
     this.annotate.reset();
+    this.annotate.last = was?.annotate ?? null;
     this.evaluate.reset();
     this.optimize.reset();
+    this.train.reset();
     this.recent = [overview.path, ...this.recent.filter((p) => p !== overview.path)].slice(0, 8);
     store(RECENT, JSON.stringify(this.recent));
   }
@@ -331,8 +412,10 @@ export class DataModel {
 
   async create(name: string, license: string): Promise<void> {
     const folder = await this.app.backend.pickFolder();
-    if (folder === null) return;
-    await this.guard(async () => {
+    if (folder !== null) await this.createIn(folder, name, license);
+  }
+  createIn(folder: string, name: string, license = ''): Promise<boolean> {
+    return this.guard(async () => {
       const overview = await this.api.ask(folder, null, { op: 'create', name, license }, this.author);
       await this.openAt(overview.path);
       this.tab = 'setup';
@@ -340,18 +423,110 @@ export class DataModel {
   }
 
   close(): void {
+    this.#keep();
     this.train.reset();
     if (this.path !== null) void this.api.close(this.path);
     this.path = null;
     this.overview = null;
     this.reports = {};
     this.before = null;
+    this.journey = null;
+    this.made = null;
     this.pages = new Map();
     this.total = 0;
     this.#forgetThumbnails();
     this.annotate.reset();
     this.evaluate.reset();
     this.optimize.reset();
+  }
+
+  /** Remembers where one works in this dataset, for the next time it is opened. */
+  #keep(): void {
+    if (this.path === null) return;
+    // What a report led to was looked at in passing.
+    const { conditions, search, sort, groupBy } = this.before ?? this;
+    places.put(this.path, {
+      ...{ conditions: JSON.stringify(conditions).length > MOST_KEPT ? [] : conditions, search, sort, groupBy },
+      ...{ table: this.look.table, size: this.look.size, setup: this.setup, quality: this.qualityPart, annotate: this.annotate.id ?? this.annotate.last },
+    });
+  }
+  touched(): void {
+    soon('dataset-place', () => this.#keep());
+  }
+
+  /** What is done and what waits, asked once for all changes that come together. */
+  survey(): Promise<void> {
+    const path = this.path;
+    if (path === null) return Promise.resolve();
+    return this.api.train(path, { op: 'journey' }, this.author, null).then(
+      (journey) => void (this.path === path && (this.journey = journey)),
+      // It is a help to find the way, and nothing depends on it.
+      () => void (this.path === path && (this.journey = null)),
+    );
+  }
+
+  /** Where one is in the studio. */
+  place(): DataPlace | null {
+    if (this.path === null) return null;
+    return {
+      path: this.path,
+      version: this.version,
+      tab: this.tab,
+      conditions: this.conditions,
+      search: this.search,
+      sort: this.sort,
+      groupBy: this.groupBy,
+      inGroup: this.inGroup,
+      top: this.look.top,
+      setup: this.setup,
+      quality: this.qualityPart,
+      annotate: this.annotate.id,
+      evaluate: this.evaluate.place(),
+      train: this.train.place(),
+    };
+  }
+  /** Stands there again; only what is different is asked for. */
+  async stand(place: DataPlace): Promise<void> {
+    if (this.path !== place.path && !(await this.openAt(place.path))) return;
+    const listed = (p: Pick<DataPlace, 'version' | 'conditions' | 'search' | 'sort' | 'groupBy' | 'inGroup'>) => JSON.stringify([p.version, p.conditions, p.search, p.sort, p.groupBy, p.inGroup]);
+    const other = listed(this) !== listed(place);
+    const version = place.version !== this.version;
+    this.before = null;
+    this.conditions = place.conditions;
+    this.search = place.search;
+    this.sort = place.sort;
+    this.groupBy = place.groupBy;
+    this.inGroup = place.inGroup;
+    this.setup = place.setup;
+    this.qualityPart = place.quality;
+    if (other) this.clearSelection();
+    if (version) await this.show(place.version);
+    else if (other && !(await this.guard(() => this.reload()))) return;
+    this.look.top = place.top;
+    this.tab = place.tab;
+    if (place.tab === 'annotate' && place.annotate !== null && place.annotate !== this.annotate.id) await this.annotate.open(place.annotate, this.placeOf(place.annotate));
+    if (place.tab === 'evaluate') await this.evaluate.stand(place.evaluate);
+    if (place.tab === 'train') await this.train.stand(place.train);
+  }
+  /** To another part, by the person's own choice: there is nothing to come back from. */
+  go(tab: DataTab): void {
+    if (tab === this.tab) return;
+    this.app.bench.way.leaving();
+    if (tab !== 'samples' && tab !== 'annotate') this.before = null;
+    this.tab = tab;
+    void this.survey();
+  }
+  /** Led elsewhere by what is shown here; `back` comes back. */
+  #led(): DataPlace | null {
+    this.app.bench.way.leaving();
+    return this.before ?? this.place();
+  }
+  /** To a part by something shown here, such as what is missing for it. */
+  async follow(tab: DataTab, then?: () => unknown): Promise<void> {
+    const before = this.#led();
+    this.tab = tab;
+    await then?.();
+    this.before = before;
   }
 
   async show(version: string | null): Promise<void> {
@@ -380,6 +555,7 @@ export class DataModel {
     this.groups = page.groups;
     this.pages = new Map([[0, page.rows]]);
     this.#loading.clear();
+    this.touched();
   }
 
   #request(page: number): Ask<'page'> {
@@ -443,23 +619,40 @@ export class DataModel {
     if (found !== null) this.reports = { ...this.reports, [which]: { found, of: this.overview?.revision ?? 0 } };
   }
   /** Shows the samples something was said about. What was shown before is kept: `back`. */
-  async lead(samples: string[]): Promise<void> {
-    const before = this.before ?? { tab: this.tab, conditions: this.conditions, search: this.search, groupBy: this.groupBy, inGroup: this.inGroup };
+  lead(samples: string[]): Promise<void> {
+    return this.leadTo([{ is: 'listed', samples }]);
+  }
+  /** The same of every sample that fulfils something. */
+  async leadTo(conditions: Condition[]): Promise<void> {
+    const before = this.#led();
     this.search = '';
     this.groupBy = null;
     this.tab = 'samples';
-    await this.filter([{ is: 'listed', samples }]);
+    await this.filter(conditions);
     this.before = before;
+  }
+  /**
+   * Annotates one of several samples that were shown together: the arrows go
+   * through them, and `back` leads to where they were shown.
+   */
+  async annotateAmong(sample: string | null, among: Condition[]): Promise<void> {
+    const before = this.#led();
+    // A frozen version is only looked at.
+    if (!this.draft) await this.show(null);
+    this.search = '';
+    this.groupBy = null;
+    await this.filter(among);
+    this.before = before;
+    const first = sample ?? this.row(0)?.id ?? null;
+    if (first !== null) void this.annotate.open(first, this.placeOf(first));
+    this.tab = 'annotate';
   }
   async back(): Promise<void> {
     const before = this.before;
     if (!before) return;
-    this.tab = before.tab;
-    this.search = before.search;
-    this.groupBy = before.groupBy;
-    const group = before.inGroup;
-    await this.filter(before.conditions);
-    if (group) await this.group(before.groupBy, group);
+    this.app.bench.way.leaving();
+    await this.stand(before);
+    void this.survey();
   }
   async filter(conditions: Condition[]): Promise<void> {
     this.before = null;
@@ -581,8 +774,19 @@ export class DataModel {
     return applied;
   }
 
+  /** A change another operation than `edit` makes, in its turn. */
+  change(make: () => Promise<Applied | null>): Promise<unknown> {
+    return this.inOrder(() =>
+      this.guard(async () => {
+        const applied = await make();
+        if (applied) await this.#changed(applied);
+      }),
+    );
+  }
+
   async #changed(applied: Applied): Promise<void> {
     this.overview = await this.ask({ op: 'overview' });
+    soon('dataset-journey', () => void this.survey(), SETTLED_MS);
     // The rows on screen are asked for again where they are.
     const turn = ++this.#asked;
     const shown = [...this.pages.keys()];
@@ -614,7 +818,9 @@ export class DataModel {
     const record = await this.long('Freezing a version', { op: 'freeze', message, allow_errors: allowErrors, manage_images: manage }, null);
     if (!record) return null;
     this.notice = `Version ${record.id} holds ${record.samples} samples and never changes.`;
+    this.made = record.id;
     await this.refresh();
+    void this.survey();
     return record.id;
   }
 

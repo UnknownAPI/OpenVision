@@ -49,6 +49,11 @@ pub struct Reference {
     /// the document (`workflow`).
     pub from: String,
     pub missing: bool,
+    /// Named by its full path, or not in the folder of the project: where
+    /// the folder is copied to, it is not found.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub outside: bool,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -428,8 +433,10 @@ fn read(
     let folder = file.parent().unwrap_or(root);
     let refer = |written: &str, from: String| {
         let place = folder.join(written);
+        let within = inside(root, &place);
         Reference {
-            path: inside(root, &place).unwrap_or_else(|| written.to_owned()),
+            outside: within.is_none() || Path::new(written).is_absolute(),
+            path: within.unwrap_or_else(|| written.to_owned()),
             from,
             missing: !place.exists(),
         }

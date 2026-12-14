@@ -1061,6 +1061,7 @@ fn is_yes(op: &str, answer: &Value) -> bool {
             let problems = answer["proposal"]["problem_counts"].as_object();
             problems.is_none_or(Map::is_empty)
         }
+        "carry" => !answer["carry"]["shape"].is_null(),
         "study" | "create_study" | "run_study" => {
             let gates = answer["summary"]["gates"].as_array();
             gates.is_none_or(|all| all.iter().all(|g| g["verdict"] == "pass"))

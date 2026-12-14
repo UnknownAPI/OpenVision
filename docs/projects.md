@@ -37,6 +37,13 @@ ending, a name that is taken, a file fixed by its content in a version, and a fo
 large to be read completely. In the window: the details of a file in the Project
 Explorer (F2); a file open with unsaved changes stops it.
 
+**What does not come along.** A reference that is a full path, or leads out of the folder, has
+`outside`: where the folder is copied to, it is not found. The Project Explorer lists the files
+that have one. OpenVision copies nothing by itself.
+
+**New** in the Project Explorer (the plus beside the name) makes a workflow or a dataset in the
+folder, under a name that is not taken.
+
 ## Comparing two workflows
 
 `ov compare` compares by meaning, not by text: nodes, ports, values,

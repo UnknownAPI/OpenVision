@@ -584,9 +584,8 @@ export class AppModel {
     this.documentEpoch += 1;
   }
 
-  async #confirmDiscard(): Promise<boolean> {
-    if (!this.doc?.dirty) return true;
-    return this.#backend.confirm('The workflow has unsaved changes. Discard them?');
+  #confirmDiscard(): Promise<boolean> {
+    return this.bench.mayLeave(this);
   }
 
   /**
@@ -770,7 +769,9 @@ export class AppModel {
 
   async saveAs(): Promise<void> {
     const target = await this.#backend.pickSavePath(this.doc?.path ?? null);
-    if (!target) return;
+    if (target) await this.saveTo(target);
+  }
+  async saveTo(target: string): Promise<void> {
     await this.#inOrder(() =>
       this.#guard(async () => {
         this.doc = await this.#backend.saveDocument(target);

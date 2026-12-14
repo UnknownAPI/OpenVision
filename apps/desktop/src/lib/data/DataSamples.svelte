@@ -76,8 +76,8 @@
   function annotate(index: number): void {
     const row = data.row(index);
     if (!row) return;
-    data.tab = 'annotate';
     void data.annotate.open(row.id, index);
+    data.go('annotate');
   }
   function key(e: KeyboardEvent): void {
     const at = data.anchor ?? -1;
@@ -231,7 +231,7 @@
           {#if data.total === 0}
             <p class="p-6 text-center text-muted-foreground" data-testid="data-none">
               {data.overview!.samples === 0 ? 'There are no samples yet.' : 'No sample is like that.'}
-              {#if data.overview!.samples === 0}<Button class="ml-1" size="xs" variant="outline" onclick={() => { data.setup = 'import'; data.tab = 'setup'; }}>Import images…</Button>
+              {#if data.overview!.samples === 0}<Button class="ml-1" size="xs" variant="outline" onclick={() => data.follow('setup', () => (data.setup = 'import'))}>Import images…</Button>
               {:else}<Button class="ml-1" size="xs" variant="outline" onclick={async () => { data.search = ''; await data.filter([]); }}>Show all again</Button>{/if}
             </p>
           {/if}

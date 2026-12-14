@@ -21,6 +21,7 @@
   import type { Category } from '$lib/bindings/Category';
   import type { ProjectEntry } from '$lib/bindings/ProjectEntry';
   import type { AppModel } from '$lib/state/app.svelte';
+  import More from '$lib/data/More.svelte';
   import { carry } from '$lib/graph/carry.svelte';
   import { itemOf } from '$lib/properties/files';
   import { scrolled } from './kept';
@@ -98,6 +99,12 @@
     field.focus();
     field.setSelectionRange(from, ending < 0 ? field.value.length : ending);
   }
+  let made = $state('');
+  let refused = $state<string | null>(null);
+  async function create(kind: 'workflow' | 'dataset') {
+    refused = await project.create(kind, made);
+    if (refused === null) made = '';
+  }
   let planned: ReturnType<typeof setTimeout> | undefined;
 
   /** What can be seen, in order: as far as the arrow keys go. */
@@ -130,6 +137,22 @@
   {:else}
     <div class="flex shrink-0 items-center gap-1 pr-2 pl-4">
       <button class="min-w-0 flex-1 truncate py-1 text-left text-xs font-semibold" title="{project.folder}: choose another folder" onclick={() => project.choose()} data-testid="project-name">{project.name}</button>
+      <More testid="project-create" label="New in this folder" icon={Plus} stays>
+        <form
+          class="flex flex-col gap-1.5 p-1"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void create('workflow');
+          }}
+        >
+          <Input class="h-7 text-xs" placeholder="name, or folder/name" aria-label="Name of what is new" bind:value={made} oninput={() => (refused = null)} spellcheck={false} data-testid="create-name" />
+          {#if refused}<p class="ov-text text-[11px] text-destructive" role="alert" data-testid="create-refused">{refused}</p>{/if}
+          <div class="flex gap-1">
+            <Button size="xs" type="submit" disabled={made.trim() === ''} data-testid="create-workflow">Workflow</Button>
+            <Button size="xs" variant="outline" disabled={made.trim() === ''} onclick={() => create('dataset')} data-testid="create-dataset">Dataset</Button>
+          </div>
+        </form>
+      </More>
       <Button variant="ghost" size="icon-sm" title="Look again" aria-label="Look again" onclick={() => project.load()}><RefreshCw class={project.loading ? 'animate-spin' : ''} /></Button>
     </div>
     <div class="relative px-3 pb-1.5">
@@ -149,6 +172,13 @@
       </div>
       {#if project.entries?.length === 0 && !project.error}<p class="px-2 py-2 text-muted-foreground">{searched ? 'Nothing in this folder is like that.' : 'Nothing here that OpenVision knows.'}</p>{/if}
       {#if project.total > (project.entries?.length ?? 0)}<p class="px-2 py-2 text-muted-foreground">{project.entries?.length} of {project.total}: search for the others.</p>{/if}
+      {#if project.tied.length > 0 && !searched}
+        <details class="mt-2 px-2 text-muted-foreground" data-testid="project-tied">
+          <summary class="cursor-pointer">{project.tied.length === 1 ? 'One file needs' : `${project.tied.length} files need`} something outside this folder</summary>
+          <p class="ov-text py-1">Copied to another place or computer, they do not find it. Put it into the folder and name it from there.</p>
+          {#each project.tied as entry (entry.path)}<button class="block max-w-full truncate hover:text-foreground hover:underline" title={entry.references.filter((r) => r.outside).map((r) => r.path).join('\n')} onclick={() => project.reveal(entry.path)}>{entry.path}</button>{/each}
+        </details>
+      {/if}
       {#if project.truncated}<p class="px-2 py-2 text-warning">The folder has more files than are looked at.</p>{/if}
     </div>
   {/if}
@@ -200,6 +230,7 @@
     <div class="ov-text mb-1 pr-2 text-[11px] text-muted-foreground" style:padding-left="{depth * 14 + 24}px" data-testid="file-users">
       {#each entry.problems ?? [] as problem, i (i)}<p class="text-destructive">{problem.message}</p>{/each}
       {#each entry.references.filter((r) => r.missing) as missing (missing.path + missing.from)}<p class="text-destructive">{missing.from} names {missing.path}, which is not there.</p>{/each}
+      {#each entry.references.filter((r) => r.outside && !r.missing) as away (away.path + away.from)}<p class="text-warning">{away.from} names {away.path} by its full path or outside the folder: elsewhere it is not found.</p>{/each}
       {#if project.renaming?.path === entry.path}
         {@const { plan } = project.renaming}
         <form

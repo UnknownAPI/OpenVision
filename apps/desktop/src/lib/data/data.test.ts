@@ -776,6 +776,34 @@ describe('from what was found to its samples', () => {
     expect(screen.queryByTestId('quality-earlier')).toBeNull();
   });
 
+  it('is filtered and sorted as it was when it is opened again, and a filter that means nothing any more is given up', async () => {
+    await opened();
+    const filtered = [{ is: 'partition', partition: 'test' }] as never;
+    await model.data.filter(filtered);
+    await model.data.order([{ by: 'name' }]);
+    model.data.close();
+    await model.data.openAt('C:/sets/plates');
+    expect([model.data.conditions, model.data.sort, model.data.tab]).toEqual([filtered, [{ by: 'name' }], 'samples']);
+    model.data.close();
+    backend.data.failures.set('page', { kind: 'unknown-partition', message: 'there is no “test”' });
+    await model.data.openAt('C:/sets/plates');
+    expect([model.data.conditions, model.data.sort, model.data.error]).toEqual([[], [], null]);
+    // Another dataset has nothing of it.
+    expect(JSON.parse(localStorage.getItem('openvision.datasets.places')!).value[0][0]).toBe('C:/sets/plates');
+  });
+
+  it('a class is still the one looked at after its samples were', async () => {
+    await opened('setup');
+    await click('setup-classes');
+    const id = model.data.overview!.header.schema.classes[0]!.id;
+    await click(`class-row-${id}`);
+    await click('class-samples');
+    expect(model.data.conditions).toEqual([{ is: 'annotations', filter: { class: id } }]);
+    await waitFor(() => expect(model.data.before).not.toBeNull());
+    await click('data-back');
+    await waitFor(() => expect(at('class-form').textContent).toContain(id));
+  });
+
   it('a second long work is not refused in silence', async () => {
     await opened();
     let end = () => {};
@@ -854,6 +882,39 @@ describe('evaluation', () => {
     await click('study-tab-summary');
     // A number per class cannot be said exactly by one filter: nothing is offered.
     expect(screen.queryByTestId('metric-results-labels.recall.bad')).toBeNull();
+  });
+
+  it('leads from a result to the annotations of all that are listed, and back to the result', async () => {
+    await study();
+    await click('study-tab-results');
+    await waitFor(() => expect(at('result-s000001')).toBeTruthy());
+    await choose('results-filter', 'missed');
+    await click('result-s000001');
+    await waitFor(() => expect(at('result-annotate')).toBeTruthy());
+    const listed = model.data.evaluate.page!.results.map((r) => r.sample);
+    await click('result-annotate');
+    await waitFor(() => expect([model.data.tab, model.data.annotate.id]).toEqual(['annotate', 's000001']));
+    expect(model.data.conditions).toEqual([{ is: 'listed', samples: listed }]);
+    expect(text('data-back')).toBe('Evaluate · e0001');
+    await click('data-back');
+    await waitFor(() => expect(at('result-detail')).toBeTruthy());
+    expect([model.data.evaluate.tab, model.data.evaluate.filters, model.data.conditions]).toEqual(['results', [{ is: 'missed' }], []]);
+    // The same the other way, with the window's own way back.
+    model.bench.way.go(-1);
+    await waitFor(() => expect(model.data.tab).toBe('annotate'));
+    await waitFor(() => expect(model.data.conditions).toEqual([{ is: 'listed', samples: listed }]));
+  });
+
+  it('leads from what went wrong to the choice of what to annotate next', async () => {
+    await study();
+    await click('study-tab-results');
+    await choose('results-filter', 'missed');
+    await waitFor(() => expect(at('results-choose')).toBeTruthy());
+    await click('results-choose');
+    await waitFor(() => expect(at('select-form')).toBeTruthy());
+    expect((at('select-study') as HTMLSelectElement).value).toBe('e0001');
+    await click('select-do');
+    await waitFor(() => expect(backend.data.callsTo('select')[0]).toMatchObject({ hard: { study: 'e0001', results: [{ is: 'missed' }] } }));
   });
 
   it('goes through the results with the arrows', async () => {

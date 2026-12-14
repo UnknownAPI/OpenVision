@@ -13,6 +13,7 @@ use ov_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::carry::PictureSpace;
 use crate::images::ImageInfo;
 
 /// Why two images are, or are not, spatially related.
@@ -198,6 +199,11 @@ pub fn relate_through(
 /// frames → not related (`images-not-registered`, `no-frame-relationship`);
 /// a mapping that is not invertible → `invalid-pixel-mapping`.
 pub fn relate(a: &ImageInfo, b: &ImageInfo) -> ImageRelation {
+    relate_pictures(&a.into(), &b.into())
+}
+
+/// [`relate`] of pictures that are not at hand, only where they are.
+pub fn relate_pictures(a: &PictureSpace, b: &PictureSpace) -> ImageRelation {
     for (name, info) in [("first", a), ("second", b)] {
         if info.to_frame.inverse().is_none() || info.to_source.inverse().is_none() {
             return unrelated(
@@ -595,7 +601,7 @@ impl MeasureShape {
 
 /// A value that is a shape drawn on an image.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShapeValue {
     #[serde(rename = "type")]
     pub ty: ov_core::TypeId,

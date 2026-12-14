@@ -10,6 +10,7 @@
 
 mod again;
 mod browse;
+mod carried;
 mod compare;
 mod definition;
 mod drawing;
@@ -25,6 +26,7 @@ mod threshold;
 
 pub use again::SampleInputs;
 pub use browse::{MAX_RESULTS, ResultDetail, ResultFilter, ResultOrder, ResultPage, ResultRequest};
+pub use carried::{Carried, CarryRequest, ShapeOrigin};
 pub use compare::{
     CompareRequest, Difference, MetricComparison, PairedOutcomes, StudyComparison, compare,
     compare_studies, curve,

@@ -264,6 +264,9 @@ async function main() {
     await page.pause(200);
   }
   check(true, 'what a person decides in the editor is done in the queue');
+  await click('data-back');
+  await has('queue-open', '3 of 4 to review');
+  check(true, 'the way back leads to the queue, as it is now');
   await click('data-tab-train');
   await click('selection-s0001');
   await has('queue-open', '3 of 4 to review');

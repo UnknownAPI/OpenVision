@@ -15,6 +15,9 @@ import type { Plot } from '$lib/bindings/Plot';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { Assumption } from '$lib/bindings/Assumption';
+import type { Carry } from '$lib/bindings/Carry';
+import type { PictureSpace } from '$lib/bindings/PictureSpace';
 import type { ShapeValue } from '$lib/bindings/ShapeValue';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
@@ -279,6 +282,8 @@ export interface Backend {
    */
   /** The values that are exactly a shape drawn on the image, one for each type that has one. */
   shapeValues(image: ImageHandle, shape: MeasureShape): Promise<ShapeValue[]>;
+  /** What a shape of any picture is as the value of an input; what is not known of the pictures is said. */
+  placeShape(subgraph: SubgraphId | null, node: string, port: string, shape: ShapeValue, from: PictureSpace, assume: Assumption | null): Promise<Carry>;
   measureImage(handle: ImageHandle, shape: MeasureShape, unit: string | null, through?: OutputRef | null): Promise<Measurement>;
   /** Keeps an image of the last run across runs, under a new handle (bounded; released with the document). */
   pinImage(handle: ImageHandle, label: string): Promise<PinnedImage>;

@@ -880,3 +880,114 @@ fn a_measured_shape_is_a_value_of_the_types_that_draw_it() {
     );
     assert_eq!(session.revision(), revision, "asking changes nothing");
 }
+
+const CROPPED: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Cropped", "inputs": {}, "outputs": {},
+  "nodes": {
+    "load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "$IMAGE"}}},
+    "crop": {"type": "std.image.crop", "type_version": 1, "inputs": {
+      "image": {"connection": {"node": "load", "port": "image"}},
+      "rectangle": {"const": {"center": {"x": 2.5, "y": 1.5, "frame": "image"}, "width": 3, "height": 3}}}}
+  }
+}"#;
+
+/// What is drawn on a crop is in the frame of the crop, and so on the
+/// picture it was cut from where it was seen, not at the same numbers.
+#[test]
+fn a_shape_is_carried_by_what_pictures_show_not_by_their_size() {
+    use ov_session::{Assumption, MeasureShape, PictureSpace, RelationKind};
+    let (mut session, _scratch) = open("carried", CROPPED);
+    let at = |node: &str, port: &str| (NodeId::new(node).unwrap(), PortId::new(port).unwrap());
+    let (crop, rectangle) = at("crop", "rectangle");
+    let into = (&crop, &rectangle);
+    let drawn = MeasureShape::Rectangle {
+        x: 0.0,
+        y: 0.0,
+        width: 2.0,
+        height: 1.0,
+    };
+    let rectangle_on = |session: &Session, handle| {
+        let values = session.shape_values(handle, &drawn).unwrap();
+        values
+            .into_iter()
+            .find(|v| v.ty.as_str() == "std.rectangle")
+            .unwrap()
+    };
+    let centre = |shape: &ov_session::ShapeValue| {
+        let value = serde_json::to_value(&shape.value).unwrap();
+        (
+            value["center"]["x"].as_f64().unwrap(),
+            value["center"]["y"].as_f64().unwrap(),
+        )
+    };
+    let image_of = |session: &Session, node: &str| {
+        let run = session.last_run().unwrap();
+        run.node_outputs[&NodeId::new(node).unwrap()][0]
+            .image
+            .clone()
+            .unwrap()
+    };
+
+    session.run().unwrap();
+    let (whole, cut) = (image_of(&session, "load"), image_of(&session, "crop"));
+    assert_eq!((cut.origin_x, cut.origin_y), (1.0, 0.0));
+    let on_cut = rectangle_on(&session, cut.handle);
+    assert_eq!(centre(&on_cut), (2.0, 0.5), "one pixel further right");
+    let carry = session
+        .place_shape(None, into, &on_cut, &PictureSpace::from(&cut), None)
+        .unwrap();
+    assert_eq!(carry.relation, RelationKind::SameAcquisition);
+    assert_eq!(carry.shape.as_ref(), Some(&on_cut));
+    assert!(!carry.moved && carry.problem.is_none());
+
+    // A picture of the same size that shows something else.
+    let on_whole = rectangle_on(&session, whole.handle);
+    let mut other = PictureSpace::from(&whole);
+    other.source += 1;
+    let place = |from: &PictureSpace, assume| {
+        session
+            .place_shape(None, into, &on_whole, from, assume)
+            .unwrap()
+    };
+    let unknown = place(&other, None);
+    assert_eq!(unknown.shape, None);
+    assert_eq!(unknown.problem.unwrap().code, "images-not-registered");
+    assert_eq!(unknown.choices, [Assumption::SamePixels]);
+    let assumed = place(&other, Some(Assumption::SamePixels));
+    assert_eq!(assumed.assumed, Some(Assumption::SamePixels));
+    assert_eq!(assumed.shape.as_ref(), Some(&on_whole));
+    assert!(assumed.problem.is_some(), "it stays unknown");
+    // Twice the resolution: only as the whole picture, and then half as big.
+    let mut finer = other.clone();
+    (finer.width, finer.height) = (whole.width * 2, whole.height * 2);
+    assert_eq!(place(&finer, None).choices, [Assumption::WholePicture]);
+    assert_eq!(place(&finer, Some(Assumption::SamePixels)).shape, None);
+    let scaled = place(&finer, Some(Assumption::WholePicture));
+    assert!(scaled.moved);
+    assert_eq!(centre(scaled.shape.as_ref().unwrap()), (0.5, 0.25));
+    // Other proportions: nothing can be assumed.
+    finer.height += whole.height;
+    let refused = place(&finer, Some(Assumption::WholePicture));
+    assert!(refused.shape.is_none() && refused.choices.is_empty());
+    // A frame of another run that is only called the same is not the same.
+    let mut named = other.clone();
+    named.frame = "part".into();
+    let refused = ov_session::carry_shape(session.registry(), &on_whole, &named, &other, None);
+    assert_eq!(refused.problem.unwrap().code, "shape-in-another-frame");
+
+    // Before a run there is nothing to compare with.
+    let (fresh, _scratch) = open("carried-fresh", CROPPED);
+    let from = PictureSpace::from(&whole);
+    let place = |assume| {
+        fresh
+            .place_shape(None, into, &on_whole, &from, assume)
+            .unwrap()
+    };
+    let unknown = place(None);
+    assert_eq!(unknown.problem.unwrap().code, "no-picture-to-compare");
+    assert_eq!(unknown.choices, [Assumption::SameFrame]);
+    assert_eq!(
+        place(Some(Assumption::SameFrame)).shape.as_ref(),
+        Some(&on_whole)
+    );
+}

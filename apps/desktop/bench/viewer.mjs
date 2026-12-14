@@ -51,7 +51,7 @@ await inBrowser(join(here, 'dist'), 9381, async (page, site) => {
   const near = (a, b, by) => Math.abs(a - b) <= by;
 
   await page.send('Page.navigate', { url: `${site}/?page=window&picture=1&theme=dark` });
-  await page.waitFor(`document.documentElement.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
+  await page.waitFor(`document.documentElement?.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
   await page.evaluate(`(async () => { const m = window.model; m.shell.side = null; await m.runWorkflow(); m.imageSelection = { node: 'load', port: 'image' }; m.toggleOverlay('ring', 'value'); m.select(['box']); })()`);
   await page.pause(600);
   check((await seen())?.image?.width === 640, 'the picture is shown');

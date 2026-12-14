@@ -32,7 +32,7 @@ await inBrowser(join(here, 'dist'), 9383, async (page, site) => {
   const hand = handOf(page);
 
   await page.send('Page.navigate', { url: `${site}/?page=window&picture=1&theme=dark` });
-  await page.waitFor(`document.documentElement.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
+  await page.waitFor(`document.documentElement?.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
   await page.evaluate(`(async () => { const m = window.model; m.shell.side = null; await m.runWorkflow(); m.imageSelection = { node: 'load', port: 'image' }; m.select(['box']); m.editInImage('box', 'value', 'std.rectangle'); })()`);
   await page.pause(700);
   const film = process.env.OV_FILM;

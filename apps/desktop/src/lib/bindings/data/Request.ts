@@ -2,6 +2,7 @@
 import type { AgreementRequest } from "./AgreementRequest";
 import type { AssistRequest } from "./AssistRequest";
 import type { AssociationRequest } from "./AssociationRequest";
+import type { CarryRequest } from "./CarryRequest";
 import type { CheckRequest } from "./CheckRequest";
 import type { ChooseRequest } from "./ChooseRequest";
 import type { CompareRequest } from "./CompareRequest";
@@ -59,7 +60,7 @@ workflow?: WorkflowUse, } | { "op": "analyze", analyzer: string, parameters?: { 
 /**
  * Store the proposals; they are never ground truth by themselves.
  */
-apply?: boolean, } | { "op": "assist", workflow: WorkflowUse, request: AssistRequest, } | { "op": "propagate", workflow?: WorkflowUse, request: PropagateRequest, apply?: boolean, } | { "op": "prepare_training" } & TrainingRequest | { "op": "studies", } | { "op": "study", study: string, } | { "op": "create_study", definition: StudyDefinition, run?: boolean, } | { "op": "run_study", study: string, } | { "op": "delete_study", study: string, } | { "op": "results", study: string, request?: ResultRequest, } | { "op": "result", study: string, sample: SampleId, level?: number, } | { "op": "sample_inputs", sample: SampleId, 
+apply?: boolean, } | { "op": "assist", workflow: WorkflowUse, request: AssistRequest, } | { "op": "propagate", workflow?: WorkflowUse, request: PropagateRequest, apply?: boolean, } | { "op": "carry" } & CarryRequest | { "op": "prepare_training" } & TrainingRequest | { "op": "studies", } | { "op": "study", study: string, } | { "op": "create_study", definition: StudyDefinition, run?: boolean, } | { "op": "run_study", study: string, } | { "op": "delete_study", study: string, } | { "op": "results", study: string, request?: ResultRequest, } | { "op": "result", study: string, sample: SampleId, level?: number, } | { "op": "sample_inputs", sample: SampleId, 
 /**
  * What its workflow got for the sample; absent: only the image.
  */

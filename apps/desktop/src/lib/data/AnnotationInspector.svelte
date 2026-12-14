@@ -10,7 +10,7 @@
   import { Button } from '$lib/components/ui/button';
   import ValueField from '$lib/editors/ValueField.svelte';
   import { carry } from '$lib/graph/carry.svelte';
-  import { aside, Form, formOf } from '$lib/graph/forms.svelte';
+  import { aside, Form, formOf, spaceOf } from '$lib/graph/forms.svelte';
   import type { Item } from '$lib/graph/item';
   import { samplePlace } from '$lib/shell/drops';
   import type { DataModel } from '$lib/state/data.svelte';
@@ -36,8 +36,8 @@
     const { geometry } = a;
     const drawing = annotate.shown?.drawing;
     if (!geometry || !drawing) return null;
-    const size = { width: drawing.width, height: drawing.height };
-    return formOf(`${data.className(a.class)} ${a.id}`, new Form(`sample ${annotate.id}`, 'image', size, Promise.resolve([geometry])));
+    const drawn = { dataset: data.path!, sample: annotate.id!, annotation: a.id, ...(a.image ? { image: a.image } : {}) };
+    return formOf(`${data.className(a.class)} ${a.id}`, new Form(`sample ${annotate.id}`, spaceOf(annotate.shown!.image), Promise.resolve([geometry]), drawn));
   }
   const place = $derived(samplePlace(data));
   /** What was set aside fits on this sample: the way without dragging. */

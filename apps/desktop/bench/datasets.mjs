@@ -30,7 +30,7 @@ await inBrowser(join(here, 'dist'), 9384, async (page, site) => {
   const hand = handOf(page);
 
   await page.send('Page.navigate', { url: `${site}/?page=annotate&tab=samples&theme=dark` });
-  await page.waitFor(`document.documentElement.dataset.ready === 'true' && document.querySelectorAll('${tid('data-sample')}').length > 3`, 'the samples', 30_000);
+  await page.waitFor(`document.documentElement?.dataset.ready === 'true' && document.querySelectorAll('${tid('data-sample')}').length > 3`, 'the samples', 30_000);
   await page.pause(500);
   const film = process.env.OV_FILM;
   const stop = film ? await record(page, film) : null;
@@ -50,6 +50,13 @@ await inBrowser(join(here, 'dist'), 9384, async (page, site) => {
   await page.pause(200);
   await picture('datasets-2-several');
   check((await page.evaluate(`document.querySelector('${tid('data-selected')}').innerText`)) === '4 selected', 'a range is chosen');
+
+  console.log('where the work stands');
+  await hand.tap(await place(tid('data-journey')));
+  await page.pause(250);
+  await picture('datasets-9-journey');
+  check((await place(tile(2))).top === before, 'the steps lie over the pictures and move none');
+  await page.key('Escape', { keyCode: 27 });
 
   console.log('conditions, order');
   await hand.tap(await place(tid('data-filter-open')));

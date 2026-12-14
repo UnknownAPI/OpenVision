@@ -1030,6 +1030,101 @@
       "version": "v0001"
     }
   ],
+  "journey": {
+    "next": "annotate",
+    "revision": 6,
+    "steps": [
+      {
+        "count": 60,
+        "standing": "done",
+        "step": "images"
+      },
+      {
+        "count": 2,
+        "standing": "done",
+        "step": "classes"
+      },
+      {
+        "count": 6,
+        "samples": {
+          "condition": {
+            "is": "any",
+            "of": [
+              {
+                "is": "status",
+                "status": "unannotated"
+              }
+            ]
+          }
+        },
+        "standing": "open",
+        "step": "annotate"
+      },
+      {
+        "count": 0,
+        "samples": {
+          "condition": {
+            "is": "any",
+            "of": [
+              {
+                "is": "status",
+                "status": "proposed"
+              },
+              {
+                "is": "status",
+                "status": "awaiting_review"
+              },
+              {
+                "is": "status",
+                "status": "needs_correction"
+              }
+            ]
+          }
+        },
+        "standing": "done",
+        "step": "review"
+      },
+      {
+        "count": 0,
+        "samples": {
+          "condition": {
+            "is": "partition"
+          }
+        },
+        "standing": "done",
+        "step": "divide"
+      },
+      {
+        "count": 0,
+        "standing": "done",
+        "step": "leakage"
+      },
+      {
+        "about": "v0001",
+        "count": 1,
+        "standing": "open",
+        "step": "freeze"
+      },
+      {
+        "about": "v0001",
+        "count": 2,
+        "standing": "done",
+        "step": "train"
+      },
+      {
+        "about": "v0001",
+        "count": 1,
+        "standing": "done",
+        "step": "evaluate"
+      },
+      {
+        "about": "s0001",
+        "count": 3,
+        "standing": "open",
+        "step": "improve"
+      }
+    ]
+  },
   "log": [
     "epoch 1 of 8",
     "epoch 2 of 8"

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import { AppModel } from './app.svelte';
 
@@ -206,15 +206,20 @@ describe('AppModel', () => {
   it('asks before discarding unsaved changes, and keeps them when the answer is no', async () => {
     const { model, backend } = await ready();
     await model.edit({ op: 'set_metadata', name: 'changed', description: '' });
-    backend.confirmAnswer = false;
-    await model.newDocument();
-    await model.open('other.ovflow.json');
-    expect(backend.callsTo('confirm')).toHaveLength(2);
+    const asked: string[] = [];
+    const answering = async (action: Promise<unknown>, what: 'save' | 'lose' | null) => {
+      await vi.waitFor(() => expect(model.bench.unsaved).not.toBeNull());
+      asked.push(model.bench.unsaved!.name);
+      model.bench.unsaved!.answer(what);
+      await action;
+    };
+    await answering(model.newDocument(), null);
+    await answering(model.open('other.ovflow.json'), null);
+    expect(asked).toHaveLength(2);
     expect(backend.callsTo('newDocument')).toHaveLength(0);
     expect(backend.callsTo('openDocument')).toHaveLength(0);
 
-    backend.confirmAnswer = true;
-    await model.newDocument();
+    await answering(model.newDocument(), 'lose');
     expect(backend.callsTo('newDocument')).toHaveLength(1);
     expect(Object.keys(model.doc?.workflow.nodes ?? {})).toHaveLength(0);
   });

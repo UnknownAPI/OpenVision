@@ -73,10 +73,19 @@ describe('several workflows in one window', () => {
     const other = (await bench.open('b.ovflow.json'))!;
     await other.edit({ op: 'set_metadata', name: 'changed', description: '' });
     backend.others.get(1)!.doc = { ...backend.others.get(1)!.doc, dirty: true };
-    backend.confirmAnswer = false;
-    expect(await bench.close(other)).toBe(false);
-    backend.confirmAnswer = true;
-    expect(await bench.close(other)).toBe(true);
+    const closing = async (what: 'save' | 'lose' | null) => {
+      const done = bench.close(other);
+      expect(bench.unsaved?.name).toBe('b.ovflow.json');
+      bench.unsaved!.answer(what);
+      return done;
+    };
+    expect(await closing(null)).toBe(false);
+    // What could not be written is not given up.
+    const save = backend.others.get(1)!;
+    save.saveDocument = () => Promise.reject({ kind: 'io', message: 'the disk is full' });
+    expect(await closing('save')).toBe(false);
+    expect(other.error?.message).toBe('the disk is full');
+    expect(await closing('lose')).toBe(true);
     expect(bench.active).toBe(first);
     await bench.close(first);
     expect(bench.documents).toHaveLength(1);
@@ -151,7 +160,9 @@ describe('what is kept for the next window', () => {
     place.scopePath = ['a subgraph that is gone'];
     localStorage.setItem('openvision.places', JSON.stringify(kept));
 
-    await bench.close(model);
+    const closed = bench.close(model);
+    bench.unsaved!.answer('lose');
+    await closed;
     localStorage.setItem('openvision.places', JSON.stringify(kept));
     const again = (await bench.open('b.ovflow.json'))!;
     expect(again.selection).toEqual(['gray']);
@@ -275,6 +286,22 @@ describe('the files of a project', () => {
     expect(asked).toEqual([true, true, false]);
     expect(backend.callsTo('reloadDocument')).toHaveLength(1);
     expect(bench.project.renaming).toBeNull();
+  });
+
+  it('are made where one works, and never in the place of another', async () => {
+    const { bench, backend } = await window();
+    backend.workbench = (async () => ({ total: 1, entries: [entry('flows/plate.ovflow.json')], truncated: false })) as never;
+    bench.project.folder = 'C:/parts';
+    expect(await bench.project.create('workflow', 'flows/Plate')).toBe('flows/Plate.ovflow.json is there already.');
+    expect(await bench.project.create('workflow', '../plate')).toBe('That cannot be the name of a file.');
+    expect(backend.callsTo('saveDocument')).toEqual([]);
+    expect(await bench.project.create('workflow', 'flows/cover')).toBeNull();
+    expect(bench.active.doc?.path).toBe('C:/parts/flows/cover.ovflow.json');
+    expect(await bench.project.create('dataset', 'flows')).toBe('flows is there already.');
+    expect(await bench.project.create('dataset', 'sets/covers')).toBeNull();
+    const asked = [backend, ...backend.others.values()].flatMap((b) => b.data.callsTo('create'));
+    expect(asked).toEqual([{ op: 'create', name: 'covers', license: '' }]);
+    expect(bench.data.open).toBe(true);
   });
 
   it('are shown among the others from the menu and from the node that reads them', async () => {

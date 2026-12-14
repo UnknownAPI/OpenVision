@@ -10,7 +10,8 @@ import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
 import type { OutputRef } from '$lib/bindings/OutputRef';
-import { Form, formOf, type Size } from '$lib/graph/forms.svelte';
+import type { PictureSpace } from '$lib/bindings/PictureSpace';
+import { Form, formOf } from '$lib/graph/forms.svelte';
 import type { Item } from '$lib/graph/item';
 import {
   CLICKED,
@@ -48,8 +49,8 @@ export class MeasureTool {
   dragging = $state.raw<{ id: number; handle: string; from: Point; before: MeasureShape; shape: MeasureShape } | null>(null);
   results = $state.raw(new Map<number, Measurement | { error: string }>());
   calibration = $state.raw<CalibrationQuery | null>(null);
-  /** What the image shown is called, and its frame and size. */
-  picture = $state.raw<(Size & { name: string; frame: string }) | null>(null);
+  /** What the image shown is called, and where its positions are. */
+  picture = $state.raw<{ name: string; space: PictureSpace } | null>(null);
   canUndo = $state(false);
   canRedo = $state(false);
 
@@ -132,7 +133,7 @@ export class MeasureTool {
     const { picture } = this;
     if (handle === null || picture === null) return null;
     const values = this.backend.shapeValues(handle, measure.shape);
-    return formOf(measure.label || `${measure.shape.shape} #${measure.id}`, new Form(picture.name, picture.frame, picture, values));
+    return formOf(measure.label || `${measure.shape.shape} #${measure.id}`, new Form(picture.name, picture.space, values));
   }
 
   /** The measurement shown for `id`: while dragged, its new shape. */

@@ -8,6 +8,7 @@
 pub mod active;
 pub mod compare;
 pub mod experiment;
+pub mod journey;
 pub mod models;
 pub mod prepare;
 pub mod remote;

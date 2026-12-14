@@ -15,6 +15,7 @@
   import EvaluateMeasure from './EvaluateMeasure.svelte';
   import Facts from './Facts.svelte';
   import ResultView from './ResultView.svelte';
+  import { WRONG, WRONG_USUALLY } from '$lib/train/show';
   import { RESULT_KINDS, describeResults, interval, levelPlot, metric, number, scorePlots, thresholdPlots, words } from './show';
 
   let { data, improve }: { data: DataModel; improve: () => void } = $props();
@@ -31,7 +32,8 @@
     { id: 'compare', title: 'Compare' },
     { id: 'report', title: 'Report' },
   ] as const;
-  let tab = $state<(typeof TABS)[number]['id']>('summary');
+  // Kept by the model: coming back from a sample finds the same side.
+  const tab = $derived(evaluate.tab);
 
   const verdict = { pass: 'text-emerald-600 dark:text-emerald-400', fail: 'text-destructive', insufficient_evidence: 'text-warning', not_applicable: 'text-muted-foreground' };
 
@@ -42,8 +44,14 @@
   }
   /** From a number to the results it is made of. */
   function results(...filters: ResultFilter[]): void {
-    tab = 'results';
+    evaluate.tab = 'results';
     void evaluate.filter(filters);
+  }
+  /** What went wrong here says what to annotate next. */
+  function choose(): void {
+    const wrong = evaluate.filters.map((f) => f.is).filter((is) => WRONG.some(([w]) => w === is));
+    data.train.wanted = { study: record.id, results: wrong.length > 0 ? wrong : WRONG_USUALLY };
+    void data.follow('train', () => (data.train.view = 'select'));
   }
   const behind = (id: string): ResultFilter | undefined => evaluate.study!.behind[id];
   async function look(sample: string): Promise<void> {
@@ -138,7 +146,7 @@
   {#if all && summary}
     <div class="flex items-center gap-3"><div class="ov-pick" role="tablist" aria-label="Study">
       {#each TABS as t (t.id)}
-        <button role="tab" aria-selected={tab === t.id} onclick={() => (tab = t.id)} data-testid="study-tab-{t.id}">{t.title}</button>
+        <button role="tab" aria-selected={tab === t.id} onclick={() => (evaluate.tab = t.id)} data-testid="study-tab-{t.id}">{t.title}</button>
       {/each}
       </div>
       {#if all.levels.length > 1}
@@ -234,7 +242,8 @@
           </span>
         {/each}
         {#if evaluate.page}
-          <span class="ml-auto text-muted-foreground" data-testid="results-total">{evaluate.page.total} results</span>
+          <Button class="ml-auto" size="xs" variant="ghost" title="Samples like those that went wrong, to annotate next and train with" onclick={choose} data-testid="results-choose">Choose what to annotate next…</Button>
+          <span class="text-muted-foreground" data-testid="results-total">{evaluate.page.total} results</span>
           {#if evaluate.page.total > RESULTS_A_PAGE}<Button size="xs" variant="ghost" disabled={evaluate.offset === 0} onclick={() => evaluate.turn(evaluate.offset - RESULTS_A_PAGE)}>Back</Button>
           <Button size="xs" variant="ghost" disabled={evaluate.offset + RESULTS_A_PAGE >= evaluate.page.total} onclick={() => evaluate.turn(evaluate.offset + RESULTS_A_PAGE)}>On</Button>{/if}
         {/if}

@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::browse::ResultFilter;
+use crate::carried::{Carried, CarryRequest};
 use crate::compare::{CompareRequest, StudyComparison, compare};
 use crate::{
     ChooseRequest, DrawRequest, Drawing, MeasurementAnalysis, MeasurementReport,
@@ -414,6 +415,9 @@ operations! {
     } -> Proposed,
         r#"{"op": "propagate", "request": {"from": "s000001", "to": {}, "carrier": {"by": "matrix", "matrix": [1, 0, 5, 0, 1, 0, 0, 0, 1]}}, "apply": true}"#,
         "Carries annotations of one sample to others by a transform.";
+    carry Carry(CarryRequest) -> Carried,
+        r#"{"op": "carry", "sample": "s000001", "class": "scratch", "shape": {"type": "std.rectangle", "value": {"center": {"x": 40, "y": 30, "frame": "image"}, "width": 20, "height": 10}}, "from": {"name": "load.image", "picture": {"width": 640, "height": 480, "frame": "image", "to_frame": {"a": 1, "b": 0, "c": 0, "d": 1, "tx": 0, "ty": 0}, "to_source": {"a": 1, "b": 0, "c": 0, "d": 1, "tx": 0, "ty": 0}, "source": 1}}, "assume": "same_pixels", "apply": true}"#,
+        "Puts a shape drawn on another picture on a sample, as a proposal. Pictures nothing relates need an assumption, which is written down with it.";
     prepare_training PrepareTraining(TrainingRequest) -> Prepared,
         r#"{"op": "prepare_training", "task": "detection", "version": "v0001", "target": "training-data", "training": {"condition": {"is": "partition", "partition": "train"}}}"#,
         "Writes data a training program reads, with a contract that says what it is. Trains nothing.";
@@ -536,6 +540,7 @@ impl Request {
                 apply: false,
                 ..
             }
+            | Self::Carry(CarryRequest { apply: false, .. })
             | Self::Resource { .. }
             | Self::Contributions {} => Needs::Read,
             Self::Explore { .. }
@@ -555,6 +560,7 @@ impl Request {
             | Self::Split(_)
             | Self::Propose { .. }
             | Self::Propagate { .. }
+            | Self::Carry(_)
             | Self::PrepareTraining(_)
             | Self::CreateStudy { .. }
             | Self::RunStudy { .. }
@@ -1062,6 +1068,15 @@ impl Desk {
                 let workflow = workflow.map(|w| self.workflow(&w)).transpose()?;
                 let made = draft.propagate(shapes, workflow.as_ref(), &request, watch)?;
                 self.proposed(&shared, revision, made, apply, by)
+            }
+            Request::Carry(r) => {
+                let draft = read(&shared).draft();
+                let (carry, edit) = crate::carried::carried(&draft, shapes, &r)?;
+                let applied = match edit.filter(|_| r.apply) {
+                    Some(edit) => Some(write(&shared).apply(&edit, by, Some(revision))?),
+                    None => None,
+                };
+                to_json::<answers::carry>(&Carried { carry, applied })
             }
             Request::PrepareTraining(r) => {
                 let title = format!("Training data in {}", r.target);

@@ -11,6 +11,9 @@ import type { MaskOperation } from '$lib/bindings/data/MaskOperation';
 import type { OutputRule } from '$lib/bindings/data/OutputRule';
 import type { Query } from '$lib/bindings/data/Query';
 import type { DataEdit } from '$lib/bindings/data/DataEdit';
+import type { Assumption } from '$lib/bindings/Assumption';
+import type { Carried } from '$lib/bindings/data/Carried';
+import type { Form } from '$lib/graph/forms.svelte';
 import type { Geometry } from '$lib/bindings/data/Geometry';
 import type { ReviewState } from '$lib/bindings/data/ReviewState';
 import type { Sample } from '$lib/bindings/data/Sample';
@@ -94,6 +97,8 @@ export class AnnotateModel {
 
   /** The sample asked for. The one on screen is still the last one, by name, picture and tools. */
   opening = $state.raw<{ id: string; index: number | null } | null>(null);
+  /** The sample that was annotated last, when the dataset was open before. */
+  last = $state<string | null>(null);
   /** That takes long enough to be told. */
   late = $state(false);
   /** Where a step leads that was made before the last one arrived. */
@@ -115,6 +120,7 @@ export class AnnotateModel {
   }
 
   reset(): void {
+    this.last = null;
     this.index = null;
     this.id = null;
     this.opening = null;
@@ -306,12 +312,22 @@ export class AnnotateModel {
   }
 
   /** A shape from another picture, to be confirmed or corrected here. */
-  async propose(geometry: Geometry, from: string): Promise<boolean> {
-    if (this.id === null || this.cls === null) return false;
-    const annotation = { class: this.cls, geometry, source: 'propagation' as const, provenance: { configuration: { from } }, ...this.#image() };
-    const applied = await this.#data.edit({ edit: 'annotate', sample: this.id, annotations: [annotation] } as Loose<DataEdit>);
-    if (applied?.annotations) this.select(applied.annotations);
-    return applied !== null;
+  async propose(geometry: Geometry, form: Form, assume: Assumption | null): Promise<boolean> {
+    let made: string[] | null = null;
+    await this.#data.change(async () => {
+      const { applied } = await this.carried(geometry, form, assume, true);
+      made = applied?.annotations ?? null;
+      return applied;
+    });
+    if (made) this.select(made);
+    return made !== null;
+  }
+  /** What the service says of a shape of another picture on this sample, and with `apply` makes of it. */
+  carried(shape: Geometry, form: Form, assume: Assumption | null, apply: boolean): Promise<Carried> {
+    const { drawn, picture, from } = form;
+    if (this.id === null || this.cls === null) return Promise.reject(new Error('no sample is annotated'));
+    const origin = drawn && drawn.dataset === this.#data.path ? { sample: drawn.sample, annotation: drawn.annotation, ...(drawn.image ? { image: drawn.image } : {}) } : {};
+    return this.#data.ask({ op: 'carry', sample: this.id, class: this.cls, shape, from: { name: from, picture, ...origin }, ...this.#image(), ...(assume ? { assume } : {}), apply }, null);
   }
 
   /** A stroke of the brush or eraser: on the selected area, or a new one. */

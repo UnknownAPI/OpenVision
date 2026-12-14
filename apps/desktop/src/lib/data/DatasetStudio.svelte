@@ -2,6 +2,7 @@
   // The Dataset Studio: images with what is known of them, versions that
   // never change, and what workflows make of them. A view of the dataset
   // and evaluation service the command line and agents use too.
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
@@ -9,7 +10,7 @@
   import { Button } from '$lib/components/ui/button';
   import { fileName } from '$lib/format';
   import type { AppModel } from '$lib/state/app.svelte';
-  import type { DataTab } from '$lib/state/data.svelte';
+  import type { DataPlace, DataTab } from '$lib/state/data.svelte';
   import DataAnnotate from './DataAnnotate.svelte';
   import DataAssist from './DataAssist.svelte';
   import DataEvaluate from './DataEvaluate.svelte';
@@ -17,6 +18,7 @@
   import DataQuality from './DataQuality.svelte';
   import DataSamples from './DataSamples.svelte';
   import DataSetup from './DataSetup.svelte';
+  import Journey from './Journey.svelte';
 
   import TrainStudio from '$lib/train/TrainStudio.svelte';
 
@@ -33,6 +35,24 @@
     { id: 'evaluate', title: 'Evaluate' },
     { id: 'train', title: 'Train' },
   ];
+
+  /** The part one came from, with what was looked at there. */
+  function cameFrom(p: DataPlace): string {
+    const about = p.tab === 'evaluate' ? (p.evaluate.part === 'search' ? p.evaluate.search : p.evaluate.study) : p.tab === 'train' ? p.train.about : p.tab === 'annotate' ? p.annotate : null;
+    return `${tabs.find((t) => t.id === p.tab)!.title}${about ? ` · ${about}` : ''}`;
+  }
+  function goOn(to: 'train' | 'evaluate', version: string): void {
+    data.notice = null;
+    data.made = null;
+    data.go(to);
+    if (to === 'train') {
+      data.train.view = 'new';
+      void data.train.begin(version);
+    } else {
+      data.evaluate.about = version;
+      data.evaluate.part = 'new';
+    }
+  }
 
   let message = $state('');
   let allowErrors = $state(false);
@@ -70,9 +90,10 @@
       </select>
       <div class="ov-pick" role="tablist" aria-label="Dataset">
         {#each tabs as t (t.id)}
-          <button role="tab" aria-selected={data.tab === t.id} onclick={() => (data.tab = t.id)} data-testid="data-tab-{t.id}">{t.title}</button>
+          <button role="tab" aria-selected={data.tab === t.id} onclick={() => data.go(t.id)} data-testid="data-tab-{t.id}">{t.title}</button>
         {/each}
       </div>
+      {#if data.before && data.tab !== 'samples'}<Button variant="ghost" size="xs" title="As it was when you left it" onclick={() => data.back()} data-testid="data-back"><ArrowLeft />{cameFrom(data.before)}</Button>{/if}
       {#if !data.draft}<span class="text-muted-foreground" data-testid="data-frozen">{data.version} is frozen: looking only</span>{/if}
     {:else}
       <span class="text-sm font-semibold">Datasets</span>
@@ -84,6 +105,7 @@
         <Button variant="destructive" size="xs" disabled={data.stopping !== null} title={data.stopping !== null ? 'Asked to stop. What computes right now ends first; nothing more is begun' : undefined} onclick={() => data.cancel()} data-testid="data-cancel">{data.stopping !== null ? 'Stopping…' : 'Cancel'}</Button>
       {/if}
       {#if overview}
+        <Journey {data} />
         <Button variant="ghost" size="icon-sm" aria-label="Undo" title={overview.undo ? `Undo: ${overview.undo} (Ctrl+Z)` : 'Nothing to undo'} disabled={!data.draft || !overview.undo} onclick={() => data.undo()} data-testid="data-undo"><Undo2 /></Button>
         <Button variant="ghost" size="icon-sm" aria-label="Redo" title={overview.redo ? `Redo: ${overview.redo} (Ctrl+Y)` : 'Nothing to redo'} disabled={!data.draft || !overview.redo} onclick={() => data.redo()} data-testid="data-redo"><Redo2 /></Button>
         <Button variant="outline" size="xs" disabled={!data.draft || !overview.changed || data.busy !== null} title={overview.changed ? 'Make the draft a version, which never changes again' : 'The draft is the same as the last version'} aria-expanded={data.freezing} onclick={() => (data.freezing = !data.freezing)} data-testid="data-freeze">Freeze…</Button>
@@ -125,7 +147,12 @@
   {#if data.notice ?? overview?.notices[0]}
     <div class="ov-text flex shrink-0 items-center gap-2 border-b bg-accent/40 px-3 py-1" role="status" data-testid="data-notice">
       <span class="min-w-0 flex-1 truncate">{data.notice ?? overview?.notices.join(' ')}</span>
-      {#if data.notice}<button aria-label="Dismiss" onclick={() => (data.notice = null)}><X class="size-3.5" /></button>{/if}
+      {#if data.notice && data.made}
+        {@const version = data.made}
+        <Button size="xs" variant="outline" onclick={() => goOn('train', version)} data-testid="made-train">Train with it</Button>
+        <Button size="xs" variant="outline" onclick={() => goOn('evaluate', version)} data-testid="made-evaluate">Evaluate with it</Button>
+      {/if}
+      {#if data.notice}<button aria-label="Dismiss" onclick={() => ((data.notice = null), (data.made = null))}><X class="size-3.5" /></button>{/if}
     </div>
   {/if}
 
