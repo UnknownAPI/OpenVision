@@ -234,6 +234,13 @@ changes the document: a frontend applies the result with `SetBinding` (or
 `SetVariable`), so a drag is one revision and one undo step
 ([ADR 0025](adr/0025-overlays-and-handles.md)).
 
+`move_shape(type, literal, from, to, placement)` moves the whole value, from
+under one point to under another: by its `move` handle when it has one, else
+by the mapping its type registered (`OverlayDefinition::with_mapping`), so a
+polygon moves as well. `remove_handle(type, literal, handle)` takes out what a
+handle stands for, a vertex, where the type allows it
+(`OverlayDefinition::with_removal`).
+
 With a `Placement` (a fixture or transform of the last run, from
 `OutputView.placement`), the constant is drawn in the frame the placement
 maps to and (x, y) is a point of that frame: it is mapped back first, so the

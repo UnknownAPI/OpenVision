@@ -7,6 +7,7 @@ import App from '../src/App.svelte';
 import DatasetStudio from '../src/lib/data/DatasetStudio.svelte';
 import { AppModel } from '../src/lib/state/app.svelte';
 import { FakeBackend, fixtures } from '../src/test/fake-backend';
+import { installTestInterface } from '../src/lib/viewer/probe';
 import files from '../src/test/fixtures/workbench-answers.json';
 import type { EditCommand } from '../src/lib/bindings/EditCommand';
 import type { Answers } from '../src/lib/bindings/data/Answers';
@@ -36,6 +37,10 @@ if (what.get('page') === 'nothing') {
   backend.folderPath = 'C:/work/calibration';
   // As it is started without a file.
   if (what.get('empty')) backend.doc = fixtures.emptyDocument();
+  if (what.get('picture')) {
+    await (await import('./picture')).picture(backend);
+    installTestInterface(window);
+  }
   const model = new AppModel(backend);
   // As the application starts: with what was open before, if anything was.
   await model.bench.start();
@@ -50,7 +55,7 @@ if (what.get('page') === 'nothing') {
       const definition = of.op === 'add_node' ? backend.catalog.nodes.find((n) => n.definition.id === of.node_type)!.definition : { ...known.definition, inputs: [], outputs: [] };
       return { node: 'new_node', definition, inputs: {}, outputs: {}, connections: [] };
     };
-    backend.onEdit = (doc, command) => {
+    backend.onEdit ??= (doc, command) => {
       const c = command as EditCommand;
       if (c.op === 'add_node' && c.id) {
         doc.workflow.nodes[c.id] = { type: c.node_type, type_version: 1 };
@@ -63,6 +68,18 @@ if (what.get('page') === 'nothing') {
     };
     mount(App, { target, props: { model } });
     Object.assign(window, { model, backend });
+  } else if (what.get('page') === 'annotate') {
+    if (what.get('theme')) model.bench.setTheme(what.get('theme') as 'light');
+    await (await import('./sample')).annotated(backend);
+    await model.data.enter();
+    await model.data.openAt('C:/sets/plates');
+    target.style.cssText = 'height:100vh;display:flex;flex-direction:column;overflow:hidden';
+    mount(DatasetStudio, { target, props: { model } });
+    const edits = () => backend.data.callsTo('edit').map((r) => (r as { edit: unknown }).edit);
+    Object.defineProperty(window, 'edits', { get: edits });
+    Object.assign(window, { model, backend });
+    await wait(50);
+    document.querySelector<HTMLElement>('[data-testid="data-tab-annotate"]')!.click();
   } else if (what.get('page') === 'samples') {
     const total = Number(what.get('samples') ?? 2000);
     const template = (await backend.data.ask('', null, { op: 'page', query: { all: [] }, sort: [], offset: 0, limit: 1 } as never, '')) as Answers['page'];

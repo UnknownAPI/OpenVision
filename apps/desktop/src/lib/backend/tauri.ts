@@ -174,6 +174,8 @@ function backendOf(document: number | null): Backend {
     placeOverlays: (overlays, placement) => call<Overlay[]>('place_overlays', { overlays, placement }),
     moveHandle: (type, literal, handle, x, y, placement = null) =>
       call<Literal>('move_handle', { ty: type, literal, handle, x, y, placement }),
+    moveShape: (type, literal, from, to, placement = null) => call<Literal>('move_shape', { ty: type, literal, from, to, placement }),
+    removeHandle: (type, literal, handle) => call<Literal>('remove_handle', { ty: type, literal, handle }),
     createGeometry: (type, frame, points, placement = null) =>
       call<Literal>('create_geometry', { ty: type, frame, points, placement }),
     placementsFor: (image, frame) => call<PlacementCandidate[]>('placements_for', { image, frame }),

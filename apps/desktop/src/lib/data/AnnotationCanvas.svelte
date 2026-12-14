@@ -8,11 +8,13 @@
   import type { ShownSample } from '$lib/backend/data';
   import { drawOverlay } from '$lib/viewer/draw';
   import { constrainHandle } from '$lib/viewer/constrain';
+  import { cursorOf, dimensions } from '$lib/viewer/live';
   import { Picture } from '$lib/viewer/picture.svelte';
-  import { fit, zoomAt } from '$lib/viewer/transform';
+  import { fit, wheelFactor, ZOOM_STEP, zoomAt } from '$lib/viewer/transform';
   import type { AnnotateModel } from '$lib/state/annotate.svelte';
   import type { DataModel } from '$lib/state/data.svelte';
   import { annotationAt, shifted, snapped, within, type Point } from './hit';
+  import { crosses } from './outline';
 
   let {
     data,
@@ -21,6 +23,9 @@
     extra = null,
     look,
     snap = false,
+    foot = 0,
+    sizing = false,
+    onclass,
     testid = 'data-canvas',
     label = 'Picture',
   }: {
@@ -33,12 +38,20 @@
     /** Where the picture is on screen and what is visible; shared by linked pictures. */
     look: Pick<AnnotateModel, 'view' | 'opacity' | 'labels'>;
     snap?: boolean;
+    /** Pixels at the bottom of the pane that tools lie over. */
+    foot?: number;
+    /** The size of the brush is being changed: it is shown in the middle. */
+    sizing?: boolean;
+    /** A digit chose the nth class. */
+    onclass?: (nth: number) => void;
     testid?: string;
     label?: string;
   } = $props();
 
   /** How near an outline or handle a press must be, in screen pixels. */
   const REACH = 7;
+  /** The same for a handle, which is small. */
+  const GRIP = 10;
   /** A press that moves less is a click. */
   const STILL = 3;
 
@@ -61,7 +74,7 @@
     | { kind: 'pan'; from: Point; moved: boolean }
     | { kind: 'frame'; from: Point; to: Point; add: boolean }
     | { kind: 'move'; from: Point; to: Point; moved: boolean }
-    | { kind: 'handle'; id: string; handle: string; start: Point; to: Point; moved: boolean }
+    | { kind: 'handle'; id: string; handle: string; start: Point; offset: Point; to: Point; moved: boolean }
     | { kind: 'drag'; from: Point; to: Point; box: boolean }
     | { kind: 'stroke'; path: Point[]; erase: boolean };
   let gesture = $state.raw<Gesture | null>(null);
@@ -69,6 +82,10 @@
   let clicked = $state.raw<Point[]>([]);
   /** What the annotation looks like while one of its handles is dragged. */
   let preview = $state.raw<{ id: string; overlay: Overlay } | null>(null);
+  /** The new shape as the backend makes it of the drag so far. */
+  let making = $state.raw<Overlay | null>(null);
+  /** What a press here would take. */
+  let near = $state.raw<{ id: string; handle: string | null } | null>(null);
 
   const annotations = $derived((shown?.drawing.annotations ?? []).filter((a) => annotate?.visible(a) ?? true));
   const selected = $derived(new Set(annotate?.selected ?? []));
@@ -113,7 +130,10 @@
   });
 
   export function reset(): void {
-    if (image) look.view = fit(size, image);
+    if (image) look.view = fit(size, image, 8, foot);
+  }
+  export function zoom(steps: 1 | -1): void {
+    look.view = zoomAt(view, size.width / 2, size.height / 2, ZOOM_STEP ** steps);
   }
   export function actual(): void {
     look.view = zoomAt(view, size.width / 2, size.height / 2, 1 / ratio / view.scale);
@@ -123,6 +143,7 @@
     gesture = null;
     clicked = [];
     preview = null;
+    making = null;
     return some;
   }
 
@@ -157,10 +178,11 @@
     for (const a of annotations) {
       if (!a.overlay) continue;
       const on = selected.has(a.id);
+      const under = near?.id === a.id;
       let overlay = preview?.id === a.id ? preview.overlay : a.overlay;
       if (on && g?.kind === 'move' && g.moved) overlay = shifted(overlay, g.to[0] - g.from[0], g.to[1] - g.from[1]);
       const handles = on && selected.size === 1 && tool === 'select' && editable;
-      drawOverlay(context, overlay, map, view.scale, extent, { color: a.color, width: on ? 2.5 : 1.5, opacity: 1, line: a.predicted ? 'dashed' : 'solid', labels: look.labels }, handles, annotate?.handle ?? null);
+      drawOverlay(context, overlay, map, view.scale, extent, { color: a.color, width: on ? 2.5 : under ? 2 : 1.5, opacity: 1, line: a.predicted ? 'dashed' : 'solid', labels: look.labels }, handles, annotate?.handle ?? null, under ? (near?.handle ?? undefined) : undefined);
       if (look.labels) name(context, overlay, data.className(a.class), a.color);
     }
     for (const a of extra?.drawing.annotations ?? []) {
@@ -176,23 +198,46 @@
     }
     if (g?.kind === 'frame' || g?.kind === 'drag') {
       context.setLineDash(g.kind === 'frame' || g.box ? [4, 3] : []);
-      const line = g.kind === 'drag' && typed !== null;
-      if (line) {
-        context.beginPath();
-        context.moveTo(...map(...g.from));
-        context.lineTo(...map(...g.to));
-        context.stroke();
-      }
-      box(context, g.from, g.to);
+      // Until the first answer, the place it is drawn in.
+      if (g.kind === 'drag' && !g.box && making) drawOverlay(context, making, map, view.scale, extent, { color, width: 2, opacity: 1, line: 'solid', labels: false }, false);
+      else box(context, g.from, g.to);
       context.setLineDash([]);
     }
     if (clicked.length > 0) {
-      context.beginPath();
-      [...clicked, ...(pointer ? [placed(pointer)] : [])].forEach((p, i) => (i === 0 ? context.moveTo(...map(...p)) : context.lineTo(...map(...p))));
+      const end = closing ? clicked[0]! : pointer ? placed(pointer) : null;
+      const path = (points: readonly Point[]) => {
+        context.beginPath();
+        points.forEach((p, i) => (i === 0 ? context.moveTo(...map(...p)) : context.lineTo(...map(...p))));
+      };
+      if (closes) {
+        context.save();
+        context.globalAlpha = closing ? 0.25 : 0.1;
+        path(end ? [...clicked, end] : clicked);
+        context.fill();
+        context.restore();
+      }
+      path(clicked);
       context.stroke();
-      for (const p of clicked) {
+      if (end) {
+        context.save();
+        if (crossing) context.strokeStyle = '#ef4444';
+        if (!closing) context.setLineDash([5, 4]);
+        path([clicked[clicked.length - 1]!, end]);
+        context.stroke();
+        context.restore();
+      }
+      for (const p of clicked.slice(closes ? 1 : 0)) {
         const [x, y] = map(...p);
         context.fillRect(x - 3, y - 3, 6, 6);
+      }
+      if (closes) {
+        // The first point is where it ends.
+        const [x, y] = map(...clicked[0]!);
+        context.beginPath();
+        context.arc(x, y, closing ? 7 : 4.5, 0, 2 * Math.PI);
+        context.fillStyle = closing ? color : 'rgba(0,0,0,0.6)';
+        context.fill();
+        context.stroke();
       }
     }
     const brush = tool === 'brush' || tool === 'eraser';
@@ -209,12 +254,17 @@
       context.stroke();
       context.restore();
     }
-    if (brush && pointer && annotate) {
-      const [x, y] = map(...pointer);
-      context.strokeStyle = tool === 'eraser' ? '#ffffff' : color;
-      context.beginPath();
-      context.arc(x, y, annotate.radius * view.scale, 0, 2 * Math.PI);
-      context.stroke();
+    if (brush && annotate && (sizing || pointer)) {
+      const [x, y] = sizing || !pointer ? [size.width / 2, size.height / 2] : map(...pointer);
+      // A dark line under the coloured one: seen on light and on dark.
+      const lines: [number, string][] = [[3.5, 'rgba(0,0,0,0.5)'], [1.5, tool === 'eraser' ? '#ffffff' : color]];
+      for (const [width, stroke] of lines) {
+        context.lineWidth = width;
+        context.strokeStyle = stroke;
+        context.beginPath();
+        context.arc(x, y, annotate.radius * view.scale, 0, 2 * Math.PI);
+        context.stroke();
+      }
     }
   });
 
@@ -270,14 +320,74 @@
     if (!only || !editable || only.locked) return null;
     const overlay = annotations.find((a) => a.id === only.id)?.overlay;
     let best: { id: string; handle: string; at: Point } | null = null;
-    let near = REACH;
+    let least = GRIP;
     for (const h of overlay?.handles ?? []) {
       const [x, y] = map(h.x, h.y);
       const d = Math.hypot(x - p[0], y - p[1]);
       // A vertex wins over the place to insert one beside it.
-      if (d < near || (d === near && h.role !== 'insert')) [best, near] = [{ id: only.id, handle: h.id, at: [h.x, h.y] }, d];
+      if (d < least || (d === least && h.role !== 'insert')) [best, least] = [{ id: only.id, handle: h.id, at: [h.x, h.y] }, d];
     }
     return best;
+  }
+
+  /** The shape that is clicked has an inside: it ends where it began. */
+  const closes = $derived(typed?.gesture.kind === 'clicks' && typed.gesture.min >= 3 && clicked.length > 0);
+  /** A click here ends the shape at its first point. */
+  const closing = $derived.by(() => {
+    if (!closes || !pointer || typed?.gesture.kind !== 'clicks' || clicked.length < typed.gesture.min) return false;
+    const [a, b] = [map(...clicked[0]!), map(...pointer)];
+    return Math.hypot(a[0] - b[0], a[1] - b[1]) <= GRIP;
+  });
+  const crossing = $derived(closes && pointer !== null && crosses(closing ? clicked.slice(1) : clicked, closing ? clicked[0]! : placed(pointer)));
+
+  /** What is drawn or changed, in numbers, beside the hand. */
+  const live = $derived.by<string | null>(() => {
+    const g = gesture;
+    if (clicked.length > 0 && pointer) {
+      if (crossing) return 'the outline crosses itself';
+      if (closing) return `closes it, ${clicked.length} corners`;
+      return dimensions([{ frame: '', shapes: [{ kind: 'polyline', points: [clicked[clicked.length - 1]!, placed(pointer)], closed: false }] }]);
+    }
+    if (g?.kind === 'drag') return making ? dimensions([making]) : null;
+    if (g?.kind === 'handle' && g.moved) return preview ? dimensions([preview.overlay]) : null;
+    if (g?.kind === 'move' && g.moved) return `${(g.to[0] - g.from[0]).toFixed(1)}, ${(g.to[1] - g.from[1]).toFixed(1)} px`;
+    return null;
+  });
+
+  /** The pointer says what a press does. */
+  const cursor = $derived.by(() => {
+    if (gesture?.kind === 'pan') return 'grabbing';
+    if (space || !annotate) return 'grab';
+    if (tool === 'brush' || tool === 'eraser') return 'none';
+    if (tool !== 'select') return 'crosshair';
+    const under = near;
+    if (!under) return 'default';
+    const handles = annotations.find((a) => a.id === under.id)?.overlay?.handles;
+    const taken = handles?.find((h) => h.id === under.handle);
+    if (!taken) return editable && selected.has(under.id) ? 'move' : 'pointer';
+    const middle = handles?.find((h) => h.role === 'move');
+    return cursorOf(taken, map(taken.x, taken.y), middle ? map(middle.x, middle.y) : null);
+  });
+
+  let shaping = false;
+  /** Asks what the drag makes, one question at a time: it is drawn as it will be. */
+  async function shape(): Promise<void> {
+    const type = typed?.id;
+    if (shaping || !type) return;
+    shaping = true;
+    let asked: Gesture | null = null;
+    while (gesture?.kind === 'drag' && !gesture.box && gesture !== asked) {
+      const g: Gesture & { kind: 'drag' } = gesture;
+      asked = g;
+      try {
+        const literal = await data.app.backend.createGeometry(type, 'image', [g.from, g.to]);
+        const [overlay] = await data.app.backend.literalOverlays(type, literal);
+        if (overlay && gesture?.kind === 'drag') making = overlay;
+      } catch {
+        // Too small yet, or not a shape: the last one stays.
+      }
+    }
+    shaping = false;
   }
 
   function down(e: PointerEvent): void {
@@ -300,7 +410,7 @@
       const handle = handleAt(p);
       if (handle) {
         annotate.handle = handle.handle;
-        gesture = { kind: 'handle', id: handle.id, handle: handle.handle, start: handle.at, to: handle.at, moved: false };
+        gesture = { kind: 'handle', id: handle.id, handle: handle.handle, start: handle.at, offset: [handle.at[0] - at[0], handle.at[1] - at[1]], to: handle.at, moved: false };
         return;
       }
       const hit = annotationAt(annotations, at, REACH / view.scale);
@@ -321,13 +431,13 @@
     else if (tool === 'assist-box') gesture = { kind: 'drag', from: at, to: at, box: true };
     else if (typed?.gesture.kind === 'drag') {
       const from = placed(at);
+      making = null;
       gesture = { kind: 'drag', from, to: from, box: false };
     } else if (typed?.gesture.kind === 'click') void annotate.draw(typed.id, [placed(at)]);
     else if (typed?.gesture.kind === 'clicks') {
-      const first = clicked[0];
-      const least = typed.gesture.min;
+      pointer = at;
       // A click on the first point closes what is closed.
-      if (first && clicked.length >= Math.max(least, 3) && Math.hypot(...([0, 1].map((i) => map(...first)[i]! - p[i]!) as Point)) <= REACH) void finish();
+      if (closing) void finish();
       else if (e.detail < 2) {
         clicked = [...clicked, placed(at)];
         if (clicked.length === typed.gesture.max) void finish();
@@ -365,27 +475,45 @@
     const at = toImage(p);
     pointer = at;
     const g = gesture;
-    if (!g) return;
+    if (!g) {
+      const grip = tool === 'select' ? handleAt(p) : null;
+      const id = grip?.id ?? (tool === 'select' && annotate ? annotationAt(annotations, at, REACH / view.scale) : null);
+      const handle = grip?.handle ?? null;
+      if (id !== (near?.id ?? null) || handle !== (near?.handle ?? null)) near = id === null ? null : { id, handle };
+      return;
+    }
     const apart = (from: Point) => Math.hypot(...([0, 1].map((i) => map(...from)[i]! - p[i]!) as Point)) >= STILL;
     if (g.kind === 'pan') {
       if (!g.moved && Math.hypot(p[0] - g.from[0], p[1] - g.from[1]) < STILL) return;
       look.view = { ...view, x: view.x + p[0] - g.from[0], y: view.y + p[1] - g.from[1] };
       gesture = { ...g, from: p, moved: true };
     } else if (g.kind === 'stroke') {
-      const last = g.path[g.path.length - 1]!;
-      // Closer points than half a pixel say nothing new.
-      if (Math.hypot(at[0] - last[0], at[1] - last[1]) * Math.max(1, view.scale) >= 0.5) gesture = { ...g, path: [...g.path, at] };
+      // Every place the hand was, also between two pictures of the screen.
+      const path = [...g.path];
+      const between = e.getCoalescedEvents?.() ?? [];
+      for (const sample of between.length > 0 ? between : [e]) {
+        const q = toImage(local(sample));
+        const last = path[path.length - 1]!;
+        // Closer points than half a pixel say nothing new.
+        if (Math.hypot(q[0] - last[0], q[1] - last[1]) * Math.max(1, view.scale) >= 0.5) path.push(q);
+      }
+      if (path.length > g.path.length) gesture = { ...g, path };
     } else if (g.kind === 'handle') {
       const role = annotations.find((a) => a.id === g.id)?.overlay?.handles?.find((h) => h.id === g.handle)?.role;
       const anchor = annotations.find((a) => a.id === g.id)?.overlay?.handles?.find((h) => h.role === 'move');
-      const to = e.shiftKey ? constrainHandle(role, g.start, anchor ? [anchor.x, anchor.y] : null, at) : placed(at, g.id);
+      // It keeps its distance from the hand.
+      const free: Point = [at[0] + g.offset[0], at[1] + g.offset[1]];
+      const to = e.shiftKey ? constrainHandle(role, g.start, anchor ? [anchor.x, anchor.y] : null, free) : placed(free, g.id);
       const moved = g.moved || apart(g.start);
       gesture = { ...g, to, moved };
       if (moved) void ask(g.id, g.handle, to);
     } else if (g.kind === 'move') {
       const to: Point = snap ? [g.from[0] + Math.round(at[0] - g.from[0]), g.from[1] + Math.round(at[1] - g.from[1])] : at;
       gesture = { ...g, to, moved: g.moved || apart(g.from) };
-    } else gesture = { ...g, to: g.kind === 'drag' && !g.box ? placed(at) : at };
+    } else {
+      gesture = { ...g, to: g.kind === 'drag' && !g.box ? placed(at) : at };
+      if (g.kind === 'drag' && !g.box) void shape();
+    }
   }
 
   async function up(): Promise<void> {
@@ -415,6 +543,7 @@
     }
     if (gesture === g) gesture = null;
     preview = null;
+    making = null;
   }
 
   /** Ends a shape made of several clicks. */
@@ -433,7 +562,7 @@
       return;
     }
     const [x, y] = local(e);
-    look.view = zoomAt(view, x, y, Math.exp(-e.deltaY / 500));
+    look.view = zoomAt(view, x, y, wheelFactor(e));
   }
 
   const ARROWS: Record<string, Point> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -442,9 +571,9 @@
     const ctrl = e.ctrlKey || e.metaKey;
     if (k === ' ') space = true;
     else if (k === '0') reset();
-    else if (k === '1' && !ctrl) actual();
-    else if (k === '+' || k === '=') look.view = zoomAt(view, size.width / 2, size.height / 2, 1.25);
-    else if (k === '-') look.view = zoomAt(view, size.width / 2, size.height / 2, 0.8);
+    else if (!ctrl && (annotate ? e.code === 'Digit1' && e.shiftKey : k === '1')) actual();
+    else if (k === '+' || k === '=') look.view = zoomAt(view, size.width / 2, size.height / 2, ZOOM_STEP);
+    else if (k === '-') look.view = zoomAt(view, size.width / 2, size.height / 2, 1 / ZOOM_STEP);
     else if (!annotate) return;
     else if (k === 'escape') {
       if (!cancel()) {
@@ -460,13 +589,21 @@
     else if (ctrl && k === 'a') annotate.selectAll();
     else if (ctrl && k === 'c') annotate.copy();
     else if (k === 'v' && !ctrl) annotate.tool = 'select';
+    else if (!ctrl && !e.altKey && /^[1-9]$/.test(k)) onclass?.(Number(k) - 1);
     else if (!editable) return;
-    else if (k === 'backspace' && clicked.length > 0) clicked = clicked.slice(0, -1);
+    else if ((k === 'backspace' || (ctrl && k === 'z')) && clicked.length > 0) clicked = clicked.slice(0, -1);
     else if (k === 'delete' || k === 'backspace') void annotate.remove();
     else if (ctrl && k === 'v') void annotate.paste();
     else if (ctrl && k === 'd') void annotate.duplicate();
     else if (!ctrl && k === 'b') annotate.tool = 'brush';
     else if (!ctrl && k === 'e') annotate.tool = 'eraser';
+    else if (!ctrl && k === 'g' && annotate.only) annotate.tool = 'fill';
+    else if (!ctrl && k === 'a' && annotate.points) annotate.tool = 'assist';
+    else if (!ctrl && k === 'r') {
+      const types = annotate.typesOf(annotate.definition);
+      const following = types[(types.findIndex((t) => t.id === typed?.id) + 1) % types.length];
+      if (following) annotate.tool = { draw: following.id };
+    }
     else if (k === '[') annotate.radius = Math.max(0.5, annotate.radius / 1.25);
     else if (k === ']') annotate.radius = Math.min(500, annotate.radius * 1.25);
     else if (ARROWS[e.key] && annotate.selected.length > 0) {
@@ -489,8 +626,7 @@
   <canvas
     bind:this={top}
     class="absolute inset-0 size-full touch-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
-    class:cursor-crosshair={tool !== 'select' && !space}
-    class:cursor-grab={space}
+    style:cursor={cursor}
     tabindex="0"
     aria-label="{label}. Wheel zooms, dragging beside annotations moves, 0 fits."
     data-testid={testid}
@@ -503,7 +639,10 @@
     onpointermove={move}
     onpointerup={() => void up()}
     onpointercancel={cancel}
-    onpointerleave={() => (pointer = null)}
+    onpointerleave={() => {
+      pointer = null;
+      near = null;
+    }}
     ondblclick={() => void finish()}
     oncontextmenu={(e) => e.preventDefault()}
     onwheel={wheel}
@@ -512,6 +651,27 @@
     onblur={() => (space = false)}
   ></canvas>
   {#if pointer && image}
-    <span class="pointer-events-none absolute right-1 bottom-1 bg-black/60 px-1 font-mono text-[11px] text-white">{pointer[0].toFixed(1)}, {pointer[1].toFixed(1)} · {Math.round(view.scale * ratio * 100)} %</span>
+    <span class="ov-float pointer-events-none absolute top-2 right-2 px-2 py-0.5 font-mono text-[11px] tabular-nums">{pointer[0].toFixed(1)}, {pointer[1].toFixed(1)}</span>
+    {#if live}
+      {@const [x, y] = map(...pointer)}
+      <span class="live" class:bad={crossing} data-testid="annotate-live" style:left="{Math.min(x + 16, size.width - 160)}px" style:top="{y + 46 > size.height ? y - 34 : y + 18}px">{live}</span>
+    {/if}
   {/if}
 </div>
+
+<style>
+  .live {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 6px;
+    padding: 1px 6px;
+    background: var(--foreground);
+    color: var(--background);
+    font: 11px var(--font-mono);
+    white-space: nowrap;
+  }
+  .live.bad {
+    background: #b91c1c;
+    color: #fff;
+  }
+</style>

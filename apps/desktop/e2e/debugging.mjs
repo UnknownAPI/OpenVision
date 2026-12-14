@@ -135,7 +135,7 @@ try {
   await main();
 } catch (error) {
   failure = error;
-  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+  if (page) writeFileSync(join(output, 'debugging-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
 }
 app.kill();
 await new Promise((resolve) => setTimeout(resolve, 300));

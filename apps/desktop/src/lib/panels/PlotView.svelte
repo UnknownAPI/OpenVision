@@ -11,6 +11,7 @@
   import type { PlotSeries } from '$lib/bindings/PlotSeries';
   import type { PlotSide } from '$lib/bindings/PlotSide';
   import { initiallyVisible, markerGlyph, readout, ticks, usesSide, xExtent, yExtent, type Range, barWidth } from '$lib/viewer/plot';
+  import { wheelFactor } from '$lib/viewer/transform';
 
   let {
     plot,
@@ -103,7 +104,7 @@
     event.preventDefault();
     const box = (event.currentTarget as SVGElement).getBoundingClientRect();
     const at = invert(((event.clientX - box.left) / box.width) * WIDTH);
-    const factor = event.deltaY < 0 ? 0.8 : 1.25;
+    const factor = 1 / wheelFactor(event);
     const min = Math.max(full.min, at - (at - xr.min) * factor);
     const max = Math.min(full.max, at + (xr.max - at) * factor);
     zoom = max - min >= (full.max - full.min) * 0.999 ? null : { min, max };

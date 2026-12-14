@@ -152,6 +152,10 @@ export interface Backend {
    * result as an edit.
    */
   moveHandle(type: Type, literal: Literal, handle: string, x: number, y: number, placement?: Placement | null): Promise<Literal>;
+  /** The constant moved as a whole, from under `from` to under `to`; changes nothing. */
+  moveShape(type: Type, literal: Literal, from: [number, number], to: [number, number], placement?: Placement | null): Promise<Literal>;
+  /** The constant without what a handle stands for (a vertex); changes nothing. */
+  removeHandle(type: Type, literal: Literal, handle: string): Promise<Literal>;
   /**
    * Outputs of the last run that place frame `frame` in the frame of image
    * `image` (fixtures, transforms); a stale one carries a problem.

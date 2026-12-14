@@ -50,6 +50,8 @@ export class AnnotateModel {
   tool = $state.raw<AnnotateTool>('select');
   /** The class new annotations get. */
   cls = $state<string | null>(null);
+  /** The tool each class was last drawn with. */
+  readonly used = new Map<string, AnnotateTool>();
   radius = $state(8);
   /** Painting takes pixels away from the other areas. */
   exclusive = $state(false);
@@ -98,6 +100,7 @@ export class AnnotateModel {
     this.clipboard = null;
     this.hidden = new Set();
     this.cls = null;
+    this.used.clear();
     this.tool = 'select';
     this.select([]);
     this.forgetPrompts();
@@ -160,7 +163,9 @@ export class AnnotateModel {
     this.sample = sample;
     this.shown = shown;
     const made = (applied?.annotations ?? []).filter((a) => this.annotations.has(a) && !before.has(a));
-    this.select(made.length > 0 ? made : this.selected.filter((a) => this.annotations.has(a)), this.handle);
+    // The handle that was taken belongs to what was selected then.
+    if (made.length > 0) this.select(made);
+    else this.select(this.selected.filter((a) => this.annotations.has(a)), this.handle);
   }
 
   /** The next or previous sample of the list. */
@@ -303,6 +308,9 @@ export class AnnotateModel {
     this.#again = false;
     this.assisting = false;
   }
+
+  /** Whether the assistant is told of points. */
+  readonly points = $derived.by(() => this.assistant.ready && Object.values(this.assistant.inputs).some((i) => i.from === 'positive_points'));
 
   /** Whether the assistant can start from what it found. */
   readonly refines = $derived.by(

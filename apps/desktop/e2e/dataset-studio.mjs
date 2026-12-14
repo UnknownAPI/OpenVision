@@ -157,6 +157,11 @@ async function main() {
     await page.waitFor(`${q(id)} !== null && !${q(id)}.disabled`, `${id} to be usable`, 20_000);
     await page.click(tid(id));
   };
+  /** Takes a shape of the class: the one on the button, or one of the others. */
+  const shape = async (id) => {
+    if (!(await page.evaluate(`${q('tool-' + id)} !== null`))) await click('tool-shapes');
+    await click(`tool-${id}`);
+  };
   const has = (id, wanted, waitMs = 30_000) =>
     page.waitFor(`(${q(id)}?.innerText ?? '').replace(/\\s+/g, ' ').includes(${JSON.stringify(wanted)})`, `${id}: ${wanted}`, waitMs);
   const choose = async (id, value) => {
@@ -292,7 +297,7 @@ async function main() {
   await open(id('plate_1'));
   await changing('a label', () => click('label-bad'));
   await click('class-dirt');
-  await click('tool-std.rectangle');
+  await shape('std.rectangle');
   await changing('a rectangle', () => drag([20, 20], [40, 34]));
   // A sample nothing is said of has no list.
   const drawn = (name, cls) => (sample(id(name)).annotations ?? []).filter((a) => a.class === cls && a.geometry);
@@ -316,7 +321,7 @@ async function main() {
   await changing('redo', () => click('data-redo'));
   check(size(drawn('plate_1', 'dirt')[0])[0] === changed, 'redo makes it again');
 
-  await click('tool-std.polygon');
+  await shape('std.polygon');
   for (const p of [[100, 20], [130, 20], [130, 50]]) {
     await press(p);
     await page.pause(60);
@@ -392,7 +397,7 @@ async function main() {
   check(drawn('plate_5', 'print')[0]?.geometry.type === 'std.mask', 'what is kept is stored as an area');
   await changing('taking it back', () => click('data-undo'));
   await click('class-dirt');
-  await click('tool-std.rectangle');
+  await shape('std.rectangle');
   await changing('what it is', () => drag([110, 30], [130, 50]));
   await click(`annotation-${drawn('plate_5', 'dirt')[0].id}`);
   await changing('reviewing', () => click('review-accepted'));

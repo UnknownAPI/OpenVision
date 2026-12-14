@@ -58,7 +58,7 @@ describe('exploratory analysis in the image viewer', () => {
     // Panning half of the image out of the panel counts only what is
     // visible: fitted at the largest scale (64), the image spans 72–328;
     // Shift+← moves it 200 px to the right, so columns 0–1 remain.
-    expect(viewer().view).toEqual({ scale: 64, x: 72, y: 72 });
+    expect(viewer().view).toEqual({ scale: 64, x: 72, y: 50 });
     await fireEvent.keyDown(screen.getByRole('application'), { key: 'ArrowLeft', shiftKey: true });
     await waitFor(() => expect(viewer().ready && viewer().analysis.histogram!.pixels === 8).toBe(true));
     expect(backend.callsTo('imageHistogram').at(-1)![1]).toEqual({ x: 0, y: 0, width: 2, height: 4 });

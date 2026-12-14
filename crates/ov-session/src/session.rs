@@ -2651,6 +2651,67 @@ impl Session {
             .ok_or_else(|| SessionError::Overlay("the moved value has no literal form".into()))
     }
 
+    /// The constant `literal` of type `ty` moved as a whole, from under the
+    /// point `from` to under the point `to`: points of its frame or, with a
+    /// `placement`, of the frame the placement maps to. Changes nothing, as
+    /// [`Session::move_handle`].
+    pub fn move_shape(
+        &self,
+        ty: &Type,
+        literal: &Literal,
+        from: [f64; 2],
+        to: [f64; 2],
+        placement: Option<&Placement>,
+    ) -> Result<Literal, SessionError> {
+        let value = self
+            .registry
+            .value_from_literal(literal, ty)
+            .map_err(|e| SessionError::Overlay(e.to_string()))?;
+        let ((x0, y0), (x1, y1)) = match placement {
+            Some(placement) => {
+                let overlays = self
+                    .registry
+                    .overlays_of(&value)
+                    .map_err(SessionError::Overlay)?;
+                place_overlays(&overlays, placement)?;
+                (
+                    placement.unapply(from[0], from[1]),
+                    placement.unapply(to[0], to[1]),
+                )
+            }
+            None => ((from[0], from[1]), (to[0], to[1])),
+        };
+        let moved = self
+            .registry
+            .move_value(&value, x1 - x0, y1 - y0)
+            .map_err(SessionError::Overlay)?;
+        self.registry
+            .literal_from_value(&moved)
+            .ok_or_else(|| SessionError::Overlay("the moved value has no literal form".into()))
+    }
+
+    /// The constant `literal` of type `ty` without what handle `handle` of
+    /// its overlay stands for: a polygon without that vertex. Changes
+    /// nothing, as [`Session::move_handle`].
+    pub fn remove_handle(
+        &self,
+        ty: &Type,
+        literal: &Literal,
+        handle: &str,
+    ) -> Result<Literal, SessionError> {
+        let value = self
+            .registry
+            .value_from_literal(literal, ty)
+            .map_err(|e| SessionError::Overlay(e.to_string()))?;
+        let left = self
+            .registry
+            .remove_handle(&value, handle)
+            .map_err(SessionError::Overlay)?;
+        self.registry
+            .literal_from_value(&left)
+            .ok_or_else(|| SessionError::Overlay("what is left has no literal form".into()))
+    }
+
     /// Creates a value of type `ty` from the points of its creation
     /// gesture (`TypeDefinition::creation`), given in frame `frame` of the
     /// image pointed at. With a placement, the points are in the image's

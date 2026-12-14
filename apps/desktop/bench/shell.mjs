@@ -178,15 +178,19 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
     const shell = window.model.shell;
     shell.inspector = false;
     let leaving = 1;
-    for (let i = 0; i < 4; i++) { await new Promise(requestAnimationFrame); const going = document.querySelector('aside[aria-label="Properties"]'); if (!going) break; leaving = Math.min(leaving, getComputedStyle(going).opacity); }
+    // Until it is seen on its way: a page without a window is not drawn at an even pace.
+    for (let i = 0; i < 60 && leaving === 1; i++) { await new Promise(requestAnimationFrame); const going = document.querySelector('aside[aria-label="Properties"]'); if (!going) break; leaving = Math.min(leaving, getComputedStyle(going).opacity); }
     const graph = document.querySelector('[data-testid="pane-0"]').offsetWidth;
-    shell.inspector = true; await wait(40); shell.inspector = false; await wait(30); shell.inspector = true; await wait(400);
+    shell.inspector = true; await wait(40); shell.inspector = false; await wait(30); shell.inspector = true;
+    const back = () => { const all = document.querySelectorAll('aside[aria-label="Properties"]'); return all.length === 1 && getComputedStyle(all[0]).opacity === '1'; };
+    for (const until = performance.now() + 5000; !back() && performance.now() < until; ) await wait(50);
+    await wait(400);
     return { leaving: Number(leaving), graph, n: document.querySelectorAll('aside[aria-label="Properties"]').length, after: getComputedStyle(document.querySelector('aside[aria-label="Properties"]')).opacity };
   })()`);
   check(toggled.leaving > 0 && toggled.leaving < 1 && toggled.n === 1 && toggled.after === '1', `a panel that leaves can be called back on its way (${JSON.stringify(toggled)})`);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'dark' }] });
-  await page.evaluate(`window.model.shell.inspector = false`);
-  await page.pause(40);
+  // Gone with the second picture of the screen: nothing moved in between.
+  await page.evaluate(`(async () => { window.model.shell.inspector = false; for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); })()`);
   check(!(await there('aside[aria-label="Properties"]')), 'without movement, where a person wants none');
   await page.evaluate(`window.model.shell.inspector = true`);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });

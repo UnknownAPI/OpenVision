@@ -300,7 +300,7 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'calibration-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     failure.message += `\nstudio: ${await page.evaluate(`(${q('studio-error')}?.innerText ?? '') + ' | ' + (${q('status-bar')}?.innerText ?? '')`).catch((e) => e.message)}`;
   }
 }

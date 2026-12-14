@@ -1799,6 +1799,40 @@ impl Registry {
         Ok(mapped)
     }
 
+    /// The value moved by (dx, dy) in its frame, with nothing else about it
+    /// changed: by its `move` handle when its overlay has exactly one, else
+    /// by mapping its plane ([`OverlayDefinition::with_mapping`]). A polygon
+    /// has no point that stands for all of it, and moves as well.
+    pub fn move_value(&self, value: &Value, dx: f64, dy: f64) -> Result<Value, String> {
+        if !dx.is_finite() || !dy.is_finite() {
+            return Err("a value can only move by a finite distance".into());
+        }
+        let overlays = self.overlays_of(value)?;
+        let mut grips = overlays
+            .iter()
+            .flat_map(|overlay| &overlay.handles)
+            .filter(|handle| handle.role == Some(crate::HandleRole::Move));
+        if let (Some(grip), None) = (grips.next(), grips.next()) {
+            return self.move_handle(value, &grip.id, grip.x + dx, grip.y + dy);
+        }
+        let ty = value.value_type();
+        let frame = overlays.first().map_or("", |o| o.frame.as_str());
+        let info = crate::MappingInfo::new(frame, frame, crate::MappingClass::Translation);
+        let mapping = crate::MatrixMapping::new(info, [1.0, 0.0, dx, 0.0, 1.0, dy, 0.0, 0.0, 1.0])
+            .map_err(|e| e.to_string())?;
+        let moved = self.map_shape(
+            value,
+            crate::ShapeMap {
+                mapping: &mapping,
+                raster: None,
+            },
+        )?;
+        if moved.value_type() != ty {
+            return Err(format!("a `{ty}` cannot be moved as a whole"));
+        }
+        Ok(moved)
+    }
+
     /// Checks the registered invariants of the value's own type (not of
     /// the values inside it).
     pub fn check_invariants(&self, value: &Value) -> Result<(), String> {

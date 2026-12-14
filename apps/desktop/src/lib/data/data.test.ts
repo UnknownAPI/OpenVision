@@ -197,23 +197,106 @@ describe('annotating', () => {
     await fireEvent.pointerUp(canvas, place(last(points)!));
   }
 
+  /** Takes a shape: the one in the hand's reach, or one of the others. */
+  async function shape(id: string): Promise<void> {
+    if (!screen.queryByTestId(`tool-${id}`)) await click('tool-shapes');
+    await click(`tool-${id}`);
+  }
+
   it('draws a rectangle with one gesture as one change, in pixels of the image', async () => {
     const canvas = await annotating();
     expect(model.data.annotate.cls).toBe('dirt');
-    await click('tool-std.rectangle');
+    await shape('std.rectangle');
     await drag(canvas, [[10, 2], [14, 6], [20.5, 9.25]]);
     await waitFor(() => expect(edits()).toEqual([{ edit: 'draw', sample: 's000001', class: 'dirt', type: 'std.rectangle', points: [[10, 2], [20.5, 9.25]] }]));
   });
 
   it('makes a polygon of clicks and can take one back', async () => {
     const canvas = await annotating();
-    await click('tool-std.polygon');
+    await shape('std.polygon');
     for (const p of [[2, 2], [12, 2], [30, 25], [12, 12]] as [number, number][]) await drag(canvas, [p]);
     await fireEvent.keyDown(canvas, { key: 'Backspace' });
     await drag(canvas, [[12, 14]]);
     await fireEvent.keyDown(canvas, { key: 'Enter' });
     await waitFor(() => expect(edits()).toHaveLength(1));
     expect(edits()[0]).toMatchObject({ type: 'std.polygon', points: [[2, 2], [12, 2], [30, 25], [12, 14]] });
+  });
+
+  it('says when the outline would cross itself, and ends where it began', async () => {
+    const canvas = await annotating();
+    await shape('std.polygon');
+    const over = ([x, y]: [number, number]) => fireEvent.pointerMove(canvas, { clientX: x * 8, clientY: y * 8 });
+    for (const p of [[2, 2], [30, 2], [30, 25]] as [number, number][]) await drag(canvas, [p]);
+    await over([12, 25]);
+    expect(text('annotate-live')).toContain('18 px');
+    await over([12, 0]);
+    expect(text('annotate-live')).toBe('the outline crosses itself');
+    await over([2.5, 2]);
+    expect(text('annotate-live')).toBe('closes it, 3 corners');
+    expect(edits()).toEqual([]);
+    // A few pixels beside the first point is on it.
+    await drag(canvas, [[2.5, 2]]);
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(edits()[0]).toMatchObject({ type: 'std.polygon', points: [[2, 2], [30, 2], [30, 25]] });
+  });
+
+  it('takes a point back with Ctrl Z before it undoes a change', async () => {
+    const canvas = await annotating();
+    await shape('std.polygon');
+    for (const p of [[2, 2], [30, 2]] as [number, number][]) await drag(canvas, [p]);
+    const outside = vi.fn();
+    window.addEventListener('keydown', outside);
+    await fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true });
+    expect(canvas.dataset.clicked).toBe('1');
+    expect(outside).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', outside);
+  });
+
+  it('chooses a class by its number, and takes the tool it was drawn with again', async () => {
+    const canvas = await annotating();
+    const { annotate } = model.data;
+    const [first, second] = annotate.cls === 'dirt' ? ['dirt', 'print'] : ['print', 'dirt'];
+    await shape('std.polygon');
+    await fireEvent.keyDown(canvas, { key: '2' });
+    expect(annotate.cls).toBe(second);
+    annotate.tool = 'brush';
+    await fireEvent.keyDown(canvas, { key: '1' });
+    expect(annotate.cls).toBe(first);
+    expect(annotate.tool).toEqual({ draw: 'std.polygon' });
+    await fireEvent.keyDown(canvas, { key: '2' });
+    expect(annotate.tool).toBe('brush');
+    // Choosing a class is no change of the dataset.
+    expect(edits()).toEqual([]);
+  });
+
+  it('lets go of a handle when something new is selected', async () => {
+    const canvas = await annotating();
+    const { annotate } = model.data;
+    annotate.select(['a000007'], 'corner');
+    const sample = backend.data.answers.sample!;
+    backend.data.answers.sample = { ...sample, annotations: [...sample.annotations!, { ...sample.annotations![1]!, id: 'a000099' }] };
+    // The service names what it made.
+    const ask = backend.data.ask.bind(backend.data);
+    backend.data.ask = (async (path: string, version: string | null, request: { op: string }, by: string) => {
+      const answer = await ask(path, version, request as never, by);
+      return request.op === 'edit' ? { ...(answer as object), annotations: ['a000099'] } : answer;
+    }) as typeof backend.data.ask;
+    await shape('std.rectangle');
+    await drag(canvas, [[10, 2], [20, 9]]);
+    await waitFor(() => expect(annotate.selected).toEqual(['a000099']));
+    expect(annotate.handle).toBeNull();
+    // Delete removes the new one, and not a corner it does not have.
+    await fireEvent.keyDown(canvas, { key: 'Delete' });
+    await waitFor(() => expect(edits()).toHaveLength(2));
+    expect(edits()[1]).toMatchObject({ edit: 'remove_annotations', annotations: ['a000099'] });
+  });
+
+  it('keeps a handle at its distance from the hand', async () => {
+    const canvas = await annotating();
+    await drag(canvas, [[4, 6]]);
+    await drag(canvas, [[12.5, 12.25], [15.5, 16.25]]);
+    await waitFor(() => expect(edits()).toHaveLength(1));
+    expect(edits()[0]).toMatchObject({ change: { set: 'handle', handle: 'corner', to: [15, 16] } });
   });
 
   it('selects by a click, moves by a drag and changes a corner by its handle', async () => {
@@ -231,7 +314,7 @@ describe('annotating', () => {
 
   it('gives up a gesture with Escape and changes nothing', async () => {
     const canvas = await annotating();
-    await click('tool-std.rectangle');
+    await shape('std.rectangle');
     await fireEvent.pointerDown(canvas, { clientX: 80, clientY: 16, button: 0 });
     await fireEvent.pointerMove(canvas, { clientX: 160, clientY: 60, button: 0 });
     await fireEvent.keyDown(canvas, { key: 'Escape' });
@@ -355,7 +438,8 @@ describe('annotating', () => {
     await drag(canvas, [[4, 6], [9, 9]]);
     await fireEvent.keyDown(canvas, { key: 'Delete' });
     expect(edits()).toEqual([]);
-    expect(at('tool-std.rectangle')).toHaveProperty('disabled', true);
+    expect(at('tool-shapes')).toHaveProperty('disabled', true);
+    expect(at('tool-brush')).toHaveProperty('disabled', true);
   });
 });
 

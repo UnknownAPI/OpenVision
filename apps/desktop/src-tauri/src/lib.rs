@@ -241,6 +241,31 @@ fn move_handle(
         .map_err(view)
 }
 
+/// The constant moved as a whole (`Session::move_shape`); changes nothing.
+#[tauri::command(async)]
+fn move_shape(
+    state: Doc,
+    ty: Type,
+    literal: Literal,
+    from: [f64; 2],
+    to: [f64; 2],
+    placement: Option<Placement>,
+) -> CommandResult<Literal> {
+    state
+        .session()
+        .move_shape(&ty, &literal, from, to, placement.as_ref())
+        .map_err(view)
+}
+
+/// The constant without a vertex (`Session::remove_handle`); changes nothing.
+#[tauri::command(async)]
+fn remove_handle(state: Doc, ty: Type, literal: Literal, handle: String) -> CommandResult<Literal> {
+    state
+        .session()
+        .remove_handle(&ty, &literal, &handle)
+        .map_err(view)
+}
+
 /// The literal of a value created by pointing at an image of `frame`
 /// (`Session::create_geometry`); changes nothing.
 #[tauri::command(async)]
@@ -1110,6 +1135,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             literal_overlays,
             placements_for,
             move_handle,
+            move_shape,
+            remove_handle,
             create_geometry,
             image_histogram,
             image_profile,

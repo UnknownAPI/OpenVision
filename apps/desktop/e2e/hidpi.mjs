@@ -250,7 +250,7 @@ async function part1(page) {
     v = await viewer.settled('the undone drag', viewer.handleAt('center', 40, 40, tol));
     box = (await saved()).nodes.box.inputs.value.const;
     check(box.center.x === 40 && box.center.y === 40, 'one undo restores the rectangle exactly');
-    await page.click(`${tid('image-info')} button`);
+    await page.click(`${tid('edit-done')}`);
     await page.waitFor(`${q(tid('overlay-editing'))} === null`, 'editing in the image to end');
 
     // A run overlay is drawn on its point; a click on it picks it.

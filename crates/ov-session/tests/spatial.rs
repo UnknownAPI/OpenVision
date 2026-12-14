@@ -167,6 +167,60 @@ fn rectangles_are_edited_by_handles_with_undo_and_redo() {
     assert!(error.to_string().contains("std.circle"), "{error}");
 }
 
+/// The whole of a shape is moved, also of one without a handle for all of it,
+/// and a vertex is taken out; neither changes the document by itself.
+#[test]
+fn a_whole_shape_is_moved_and_a_vertex_taken_out() {
+    let (session, _scratch) = open("whole", SHAPES);
+    let polygon = ty("std.polygon");
+    let corners = |literal: &Literal| -> Vec<[f64; 2]> {
+        let value = serde_json::to_value(literal).unwrap();
+        value["vertices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| [v["x"].as_f64().unwrap(), v["y"].as_f64().unwrap()])
+            .collect()
+    };
+    let drawn = [[1.0, 1.0], [5.0, 1.0], [5.0, 4.0], [1.0, 4.0]];
+    let before = session
+        .create_geometry(&polygon, "image", &drawn, None)
+        .unwrap();
+    let revision = session.revision();
+
+    let moved = session
+        .move_shape(&polygon, &before, [2.0, 1.0], [12.0, 0.5], None)
+        .unwrap();
+    assert_eq!(corners(&moved), drawn.map(|[x, y]| [x + 10.0, y - 0.5]));
+    let overlays = session.literal_overlays(&polygon, &moved, None).unwrap();
+    assert_eq!(overlays[0].frame, "image", "it keeps its frame");
+
+    let triangle = session.remove_handle(&polygon, &before, "v1").unwrap();
+    assert_eq!(corners(&triangle), [drawn[0], drawn[2], drawn[3]]);
+    assert!(
+        session.remove_handle(&polygon, &triangle, "v0").is_err(),
+        "two corners make no polygon"
+    );
+    assert!(session.remove_handle(&polygon, &before, "v9").is_err());
+
+    // A shape with a handle for all of it moves by that one, exactly.
+    let rectangle = ty("std.rectangle");
+    let rect = constant(&session, "rect", "value");
+    let moved = session
+        .move_shape(&rectangle, &rect, [8.0, 9.0], [9.0, 11.0], None)
+        .unwrap();
+    assert_eq!(number(&moved, &["center", "x"]), 11.0);
+    assert_eq!(number(&moved, &["center", "y"]), 12.0);
+    assert_eq!(number(&moved, &["width"]), 4.0);
+    assert!(
+        session
+            .move_shape(&rectangle, &rect, [0.0, 0.0], [f64::NAN, 0.0], None)
+            .is_err()
+    );
+    assert!(session.remove_handle(&rectangle, &rect, "corner").is_err());
+    assert_eq!(session.revision(), revision, "asking changes nothing");
+}
+
 /// A shape drawn over an image is created by the backend from the points
 /// of its gesture, then applied as one edit: one revision, one undo step.
 #[test]

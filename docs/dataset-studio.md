@@ -91,15 +91,27 @@ rejected, needs correction.
 
 ### The editor
 
+The tools float over the foot of the picture. One button stands for the shape
+used last, the others are behind the arrow beside it; what the brush can be told
+appears with the brush. While a shape is drawn or changed its size is said
+beside the hand, and a dragged shape is drawn as the backend makes it. A polygon
+says when the next edge would cross it, and that it ends at its first corner.
+`pnpm check:window` drives this in a page with a stand-in for the service
+(`bench/annotate.mjs`), which is not the application.
+
 Tools are made from the types the class allows. One gesture is one change
 and one step of undo.
 
 | Key | |
 | --- | --- |
 | `V` | select and move |
-| `B`, `E` | brush, eraser |
+| `B`, `E`, `G` | brush, eraser, fill |
+| `R` | draw a shape; again: the next shape of the class |
+| `A` | point and find, when a workflow helps |
+| `1` to `9` | the class with that number, with the tool it was last drawn with |
+| `Shift 1`, `0` | one pixel of the image on one of the screen; the whole picture |
+| `Backspace` or `Ctrl Z` while corners are clicked | takes the last corner back |
 | `N`, `P` | next and previous sample |
-| `0`, `1` | whole picture, one pixel to one |
 | wheel, space and drag | zoom, move the picture |
 | arrows | move the selection by a pixel |
 | `Escape` | give a gesture up |

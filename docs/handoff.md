@@ -36,8 +36,22 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   scenarios), and *fit view* left no room beside the graph (the graph library reads a number as
   pixels). The last was a tolerance of `interaction.mjs` in the wrong unit. **The runs on the commit
   with these corrections and with `e2e/placing.mjs` are still to be read.**
-  **Next:** checkpoint C with the recording of `placing.mjs` (workflow *Recordings*);
-  then the insides: viewer, annotation, properties, datasets, calibration, training, validation,
+  Run 49280445724 on `ab89576` passed everywhere but in four Windows scenarios. `calibration`: the
+  measure panel moved the picture; it no longer does. `placing`: the canvas panned while the hand only
+  crossed its edge; it now waits 180 ms. `interaction`: the scenario added a second node. `inspection`
+  timed out on its overlays, cause unknown; it now prints the layers. **None of these corrections has
+  been read in CI yet.**
+  Checkpoint C (library and placing) was approved by the owner on 2026-12-14.
+  The image viewer is redone ([image-viewer.md](image-viewer.md), [design-system.md](ux/design-system.md#the-picture)):
+  floating tools, live sizes, shapes moved by their outline, vertices taken out
+  (`Session::move_shape`, `remove_handle`), layers of one line. The annotation editor has the same foot ([dataset-studio.md](dataset-studio.md)):
+  `AnnotationTools.svelte`; a handle of the last selection is let go of when something new is
+  selected (Delete removed a vertex the new one did not have).
+  On the desk machine the browser without a window drew at no even pace on 2026-12-14 (stills of
+  seconds with an idle processor, before these changes as well): checks of `bench/shell.mjs` that count on
+  time failed there, different ones each run. CI runs them.
+  **Next:** the owner's answer at checkpoint D;
+  then the other insides: properties, datasets, calibration, training, validation,
   debugging, optimization. [Report of the first review](m9.25-first-review.md),
   [270 criteria](m9.25-acceptance-review.md), [audit](ux/audit.md), [concepts](ux/concepts.md).
 - Specification of M5: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);

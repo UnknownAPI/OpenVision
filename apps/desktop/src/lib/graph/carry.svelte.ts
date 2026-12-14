@@ -29,6 +29,7 @@ export type Phase = 'idle' | 'pressed' | 'held' | 'settling' | 'returning';
 
 const START = 4; // pixels before a press is a drag
 const EDGE = 44; // pixels from the edge at which the canvas comes along
+const STAY = 180; // ms there before it does: a hand on its way out moves nothing
 export const WIDTH = 224;
 const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
 
@@ -61,6 +62,7 @@ class Carry {
   #shown: P = { x: 0, y: 0 };
   #free = false;
   #armed = false;
+  #stayed = 0;
   #frame = 0;
   #last = 0;
   #pointer = 0;
@@ -218,6 +220,7 @@ class Carry {
 
   #enter(surface: Surface | null): void {
     this.over = surface;
+    this.#stayed = 0;
     this.proposal = null;
     hold(null);
     this.#view = '';
@@ -234,7 +237,8 @@ class Carry {
     const into = (low: number, high: number, v: number) => (v < low + EDGE ? (low + EDGE - v) / EDGE : v > high - EDGE ? -(v - high + EDGE) / EDGE : 0);
     const by = { x: into(box.left, box.right, x), y: into(box.top, box.bottom, y) };
     if (by.x === 0 && by.y === 0) this.#armed = true;
-    if (!this.#armed || (by.x === 0 && by.y === 0)) return;
+    this.#stayed = by.x === 0 && by.y === 0 ? 0 : this.#stayed + passed;
+    if (!this.#armed || this.#stayed < STAY) return;
     const v = flow.getViewport();
     void flow.setViewport({ ...v, x: v.x + by.x * Math.abs(by.x) * passed * 0.9, y: v.y + by.y * Math.abs(by.y) * passed * 0.9 });
   }

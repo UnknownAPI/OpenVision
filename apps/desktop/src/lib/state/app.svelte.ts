@@ -233,6 +233,8 @@ export class AppModel {
   shownOverlays = $derived(this.layers.map((layer) => layer.key));
   /** Hides every overlay at once; the layers keep their own visibility. */
   overlaysHidden = $state(false);
+  /** The layer that is looked at alone for a moment; each keeps its own visibility. */
+  overlayAlone = $state<string | null>(null);
   /** Overlay text (labels) is not drawn on any layer (showcase: labels repeated on every item cover the image). */
   overlayLabelsHidden = $state(false);
   /** Layer groups that are not drawn (`Layer.group`). */
@@ -1240,6 +1242,7 @@ export class AppModel {
   }
 
   removeLayer(key: string): void {
+    if (this.overlayAlone === key) this.overlayAlone = null;
     this.layers = this.layers.filter((layer) => layer.key !== key);
   }
 

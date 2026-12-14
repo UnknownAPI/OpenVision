@@ -359,6 +359,13 @@ export class FakeBackend implements Backend {
       if (moved === undefined) throw { kind: 'overlay', message: `no answer for handle ${handle}`, diagnostics: [] };
       return moved;
     });
+  /** What `moveShape` and `removeHandle` answer; by default the value as it was. */
+  shift: ((literal: Literal, from: [number, number], to: [number, number]) => Literal) | null = null;
+  moveShape = (type: Type, literal: Literal, from: [number, number], to: [number, number], placement: Placement | null = null) =>
+    this.#answer('moveShape', [type, literal, from, to, placement], () => this.shift?.(literal, from, to) ?? literal);
+  without: ((literal: Literal, handle: string) => Literal) | null = null;
+  removeHandle = (type: Type, literal: Literal, handle: string) =>
+    this.#answer('removeHandle', [type, literal, handle], () => this.without?.(literal, handle) ?? literal);
   /** What `createGeometry` answers: by default a rectangle spanning the first two points. */
   create: ((type: Type, frame: string, points: [number, number][]) => Literal) | null = null;
   createGeometry = (type: Type, frame: string, points: [number, number][], placement: Placement | null = null) =>

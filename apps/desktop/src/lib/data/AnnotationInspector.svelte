@@ -5,6 +5,8 @@
   import type { MeasurementReference } from '$lib/bindings/data/MeasurementReference';
   import type { ReviewState } from '$lib/bindings/data/ReviewState';
   import type { TextContent } from '$lib/bindings/data/TextContent';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import { Button } from '$lib/components/ui/button';
   import ValueField from '$lib/editors/ValueField.svelte';
   import type { DataModel } from '$lib/state/data.svelte';
@@ -57,10 +59,10 @@
     {#if i.calibration}<p class="truncate px-2 py-1 text-muted-foreground" title={`${i.calibration.path ?? ''} ${i.calibration.checksum ?? ''}`} data-testid="image-calibration">{i.role}: calibrated with {i.calibration.name}</p>{/if}
   {/each}
   <h3 class="ov-section">Annotations</h3>
-  <ul class="max-h-56 overflow-y-auto border-b">
+  <ul class="max-h-56 overflow-y-auto">
     {#each annotate.sample?.annotations ?? [] as a (a.id)}
       {@const drawn = overlays.get(a.id)}
-      <li class="flex items-center gap-1 px-2 py-0.5 {annotate.selected.includes(a.id) ? 'bg-primary/20' : ''}">
+      <li class="mx-1.5 flex h-7 items-center gap-1 rounded-md px-1.5 {annotate.selected.includes(a.id) ? 'bg-primary/15' : 'hover:bg-accent'}">
         <button
           class="min-w-0 flex-1 truncate text-left"
           onclick={(e) => (e.shiftKey || e.ctrlKey || e.metaKey ? annotate.toggle(a.id) : annotate.select([a.id]))}
@@ -72,7 +74,11 @@
           <span class="text-muted-foreground">{a.geometry ? '' : 'whole sample, '}{words(a.state)}{a.score === undefined ? '' : `, ${number(a.score, 3)}`}{a.text ? `, “${a.text.text}”` : ''}</span>
         </button>
         {#if drawn?.error}<span class="text-destructive" title={drawn.error}>!</span>{/if}
-        {#if a.geometry}<input type="checkbox" checked={!annotate.hidden.has(a.id)} onchange={() => annotate.hide(a.id)} aria-label="Show {a.id}" />{/if}
+        {#if a.geometry}
+          <button class="grid size-[22px] shrink-0 place-items-center rounded-md hover:bg-accent {annotate.hidden.has(a.id) ? 'text-muted-foreground opacity-70' : ''}" aria-label="Show {a.id}" aria-pressed={!annotate.hidden.has(a.id)} title="Drawn or not" onclick={() => annotate.hide(a.id)}>
+            {#if annotate.hidden.has(a.id)}<EyeOff class="size-3.5" />{:else}<Eye class="size-3.5" />{/if}
+          </button>
+        {/if}
       </li>
     {:else}
       <li class="p-2 text-muted-foreground">{annotate.sample ? 'Nothing is said of this sample yet.' : 'Choose a sample in the list.'}</li>

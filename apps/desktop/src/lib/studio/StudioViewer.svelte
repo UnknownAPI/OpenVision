@@ -6,7 +6,7 @@
   import { TOOL_POINTS, type Point, type StudioModel } from '$lib/state/studio.svelte';
   import { drawOverlay } from '$lib/viewer/draw';
   import { Picture } from '$lib/viewer/picture.svelte';
-  import { fit, zoomAt, type ViewTransform } from '$lib/viewer/transform';
+  import { fit, wheelFactor, zoomAt, type ViewTransform } from '$lib/viewer/transform';
 
   let { studio, api }: { studio: StudioModel; api: import('$lib/backend/studio').StudioApi } = $props();
 
@@ -187,7 +187,7 @@
   function wheel(e: WheelEvent): void {
     e.preventDefault();
     const [x, y] = local(e);
-    view = zoomAt(view, x, y, Math.exp(-e.deltaY * 0.0015));
+    view = zoomAt(view, x, y, wheelFactor(e));
   }
   function key(e: KeyboardEvent): void {
     if (e.key === 'Enter') void studio.finish();

@@ -104,6 +104,23 @@ node (`followers`).
 What is said of a picture never moves it: the value under the pointer lies over the
 picture, and one line of the pane is kept for the rest.
 
+## The picture
+
+What belongs to the picture lies on it or beside it, and nothing moves it. One row names
+the image; the tools float over the foot of the picture, outside the picture when it is
+fitted; what is edited has a small card above them with its place in numbers. While the
+hand draws or changes a value, all of this fades, and the size is said beside the hand.
+
+- A list is one line per thing, with what is used at every glance: shown or not, colour,
+  name. What is used now and then appears under the pointer and for the keyboard; how a
+  layer is drawn folds out of its name.
+- The pointer says what a press does: which way a corner goes, that an outline moves the
+  whole, that an edge gives a new vertex.
+- The annotation editor and the viewer have the same foot: tools on the left, what is
+  seen on the right. Many tools of one kind are one button, the one used last.
+- What is wrong with a shape is said while it is drawn, not after it was refused.
+- The zoom is one rule in every view of a picture: a notch of the wheel is a fifth.
+
 ## Motion
 
 Starting values from section 23, to be judged on real interactions and changed:

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/m9.25-*']
-    paths: ['.github/workflows/recordings.yml', 'apps/desktop/prototypes/**', 'apps/desktop/e2e/film.mjs', 'apps/desktop/e2e/window.mjs', 'apps/desktop/e2e/placing.mjs', 'apps/desktop/e2e/encode.sh']
+    paths: ['.github/workflows/recordings.yml', 'apps/desktop/prototypes/**', 'apps/desktop/e2e/film.mjs', 'apps/desktop/e2e/window.mjs', 'apps/desktop/e2e/placing.mjs', 'apps/desktop/e2e/encode.sh', 'apps/desktop/bench/*.mjs']
 
 permissions:
   contents: read
@@ -90,9 +90,34 @@ jobs:
           path: frames
           retention-days: 3
 
+  # Parts of the window with a stand-in for the backend, at the pace of a hand.
+  pages:
+    name: Parts of the window in a page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile && pnpm bench:build
+        working-directory: apps/desktop
+      - run: for name in placing viewer annotate; do OV_FILM="$GITHUB_WORKSPACE/frames/$name" node "bench/$name.mjs"; done
+        working-directory: apps/desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frames-pages
+          path: frames
+          retention-days: 3
+
   films:
     name: Films
-    needs: [application, prototypes]
+    needs: [application, prototypes, pages]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -103,7 +128,7 @@ jobs:
           pattern: frames-*
           path: frames
       - run: |
-          for kind in application prototypes; do
+          for kind in application prototypes pages; do
             if [ -d "frames/frames-$kind" ]; then sh apps/desktop/e2e/encode.sh "frames/frames-$kind" "films/$kind"; fi
           done
           cp frames/frames-application/README.txt films/application/ || true

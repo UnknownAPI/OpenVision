@@ -40,8 +40,16 @@ describe('overlay layers', () => {
     expect(rows()).toEqual(['layer-ring:value', 'layer-box:center']);
 
     await fireEvent.input(screen.getByLabelText('Colour of ring:value'), { target: { value: '#ff0000' } });
+    await fireEvent.click(screen.getByLabelText('More about ring:value'));
     await fireEvent.input(screen.getByLabelText('Line width of ring:value'), { target: { value: '3' } });
     expect(model.layers.find((l) => l.key === 'ring:value')?.style).toEqual({ color: '#ff0000', width: 3, opacity: 1 });
+
+    // One alone for a moment; both are drawn again as they were.
+    await fireEvent.click(screen.getByLabelText('Show ring:value'), { altKey: true });
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));
+    expect(model.layers.every((l) => l.visible)).toBe(true);
+    await fireEvent.click(screen.getByLabelText('Show ring:value'), { altKey: true });
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('2 overlays'));
 
     await fireEvent.click(screen.getByLabelText('Show box:center'));
     await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));

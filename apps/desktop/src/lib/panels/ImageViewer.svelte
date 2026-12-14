@@ -8,24 +8,19 @@
   // constant of another frame is edited through a placement (a fixture)
   // when the last run found one from its frame to the image's.
   import { untrack } from 'svelte';
-  import ChartColumn from '@lucide/svelte/icons/chart-column';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Link from '@lucide/svelte/icons/link';
   import Expand from '@lucide/svelte/icons/expand';
-  import Maximize from '@lucide/svelte/icons/maximize';
   import Pin from '@lucide/svelte/icons/pin';
   import PinOff from '@lucide/svelte/icons/pin-off';
   import X from '@lucide/svelte/icons/x';
-  import Spline from '@lucide/svelte/icons/spline';
-  import SquareDashedMousePointer from '@lucide/svelte/icons/square-dashed-mouse-pointer';
-  import Layers from '@lucide/svelte/icons/layers';
-  import Ruler from '@lucide/svelte/icons/ruler';
   import MeasurePanel from './MeasurePanel.svelte';
   import { MeasureTool } from '$lib/viewer/measure-tool.svelte';
   import { formatValue, headline, measureHandles, outline } from '$lib/viewer/measure';
   import OverlayLayers from './OverlayLayers.svelte';
-  import ZoomIn from '@lucide/svelte/icons/zoom-in';
-  import ZoomOut from '@lucide/svelte/icons/zoom-out';
+  import EditCard from './EditCard.svelte';
+  import ViewerTools, { type ViewerTool } from './ViewerTools.svelte';
+  import { anchors, caught, cursorOf, dimensions, outlineAt, WHOLE } from '$lib/viewer/live';
   import { toBackendError } from '$lib/backend/api';
   import type { Preview } from '$lib/backend/preview';
   import type { Handle } from '$lib/bindings/Handle';
@@ -40,6 +35,7 @@
   import { frameText } from '$lib/format';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
+  import type { Shape } from '$lib/bindings/Shape';
   import type { Placement } from '$lib/bindings/Placement';
   import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
   import { Button } from '$lib/components/ui/button';
@@ -64,7 +60,7 @@
     visibleSource,
   } from '$lib/viewer/raster';
   import type { RegionRequest } from '$lib/backend/preview';
-  import { centered, fit, toImage, zoomAt, type ViewTransform } from '$lib/viewer/transform';
+  import { centered, fit, toImage, wheelFactor, ZOOM_STEP, zoomAt, type ViewTransform } from '$lib/viewer/transform';
 
   // `pane`: the main viewer, or the second pane shown for comparison. Only
   // the main pane edits values; each pane chooses its own image.
@@ -132,7 +128,8 @@
     // finished: the last run's overlays are not their own.
     if (current?.pinned || current?.paused) return [];
     const selectedPath = model.selectedNode === null ? null : model.pathOf(model.selectedNode);
-    return sceneOf(runValues(model.shownResults), model.layers, selectedPath, { hidden: model.overlaysHidden, hideLabels: model.overlayLabelsHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups, emphasis: emphasis.current });
+    const layers = model.overlayAlone === null ? model.layers : model.layers.filter((layer) => layer.key === model.overlayAlone);
+    return sceneOf(runValues(model.shownResults), layers, model.overlayAlone === null ? selectedPath : null, { hidden: model.overlaysHidden, hideLabels: model.overlayLabelsHidden, opacity: model.overlayOpacity, hiddenGroups: model.hiddenGroups, emphasis: emphasis.current });
   });
   const runOverlays = $derived(scene.flatMap((layer) => layer.overlays));
   /** The layer whose overlay was clicked, highlighted until another click. */
@@ -154,7 +151,19 @@
     /** Where the handle was when grabbed, and its overlay's `move` handle: what a constraint keeps to. */
     start: Point;
     anchor: Point | null;
+    /** From the hand to the handle: it does not jump to where it is taken. */
+    offset: Point;
+    /** Taken by the outline: without a movement that was a click on the shape. */
+    whole: boolean;
   } | null>(null);
+  /** What the hand would take, while it holds nothing. */
+  let near = $state.raw<{ handle: Handle; whole: boolean } | null>(null);
+  /** A point of another shape the hand holds on to while Ctrl is down. */
+  let held = $state.raw<Point | null>(null);
+  /** The hand while it draws or changes something: what is said of it goes along. */
+  let hand = $state.raw<{ x: number; y: number } | null>(null);
+  /** The space bar is down: the picture is moved with any tool. */
+  let space = $state(false);
   // The handle the arrow keys and the numeric fields move (its id).
   let selectedHandle = $state<string | null>(null);
   let pendingMove: [number, number] | null = null;
@@ -381,7 +390,18 @@
     const computed = css * ratio;
     return Math.max(1, reported !== undefined && Math.abs(reported - computed) <= 1 ? reported : Math.round(computed));
   }
-  let loaded = $state.raw<{ preview: Preview; bitmap: HTMLCanvasElement | null } | null>(null);
+  interface Loaded {
+    handle: number;
+    preview: Preview;
+    bitmap: HTMLCanvasElement | null;
+  }
+  let loaded = $state.raw<Loaded | null>(null);
+  /** The last pictures shown: going back to one of them shows it at once. */
+  const recent = new Map<number, Loaded>();
+  const RECENT = 4;
+  /** The picture asked for takes long: the one before it is taken away. */
+  let late = $state(false);
+  const LATE = 150;
   let view = $state<ViewTransform>({ scale: 1, x: 0, y: 0 });
   /** The last changes of the view and what made them; read by the test interface only. */
   const viewLog: { cause: string; scale: number; x: number; y: number; at: number }[] = [];
@@ -395,12 +415,34 @@
     if (pane === 'primary') model.imageView = part;
     else beside = part;
   }
+  /** The whole picture, above the tools that float over its foot. */
+  const FOOT = 44;
+  const whole = (image: { width: number; height: number }) => fit(size, image, 8, FOOT);
   /** The part the person chose to see in the second pane; that of the first is kept with the document. */
   let beside: ImageView | null = null;
+  /** The view as it was before the picture took the whole window, while it has not been changed there. */
+  let small: { view: ViewTransform; grown: ViewTransform } | null = null;
+  let maximised = untrack(() => model.viewerMaximised);
+  /** The same part of the picture in a pane that became the window, or is itself again. */
+  function resized(image: { width: number; height: number }, was: { width: number; height: number }): void {
+    if (maximised === model.viewerMaximised || (pane === 'primary' ? model.imageView : beside) === null) return setView(atKept(image), 'resized');
+    maximised = model.viewerMaximised;
+    if (!maximised && small && small.grown.scale === view.scale && small.grown.x === view.x && small.grown.y === view.y) {
+      setView(small.view, 'maximised');
+      small = null;
+      return;
+    }
+    // As much larger as the whole picture would be.
+    const scale = (view.scale * whole(image).scale) / fit(was, image, 8, FOOT).scale;
+    const [cx, cy] = [(was.width / 2 - view.x) / view.scale, (was.height / 2 - view.y) / view.scale];
+    const next = { scale, x: size.width / 2 - cx * scale, y: size.height / 2 - cy * scale };
+    small = maximised ? { view, grown: next } : null;
+    setView(next, 'maximised');
+  }
   /** The part the person chose, when it was chosen in an image of this size, otherwise all of it. */
   function atKept(image: { width: number; height: number }): ViewTransform {
     const kept = untrack(() => (pane === 'primary' ? model.imageView : beside));
-    if (!kept || kept.width !== image.width || kept.height !== image.height) return fit(size, image);
+    if (!kept || kept.width !== image.width || kept.height !== image.height) return whole(image);
     const { scale } = kept;
     const snap = (v: number) => Math.round(v * ratio) / ratio;
     return { scale, x: snap(size.width / 2 - kept.cx * scale), y: snap(size.height / 2 - kept.cy * scale) };
@@ -412,12 +454,12 @@
   /** Where the pointer is over the panel, while it is. */
   let pointer: { x: number; y: number } | null = null;
   /** The hand is where the readout stands. */
-  let low = $state(false);
+  let high = $state(false);
 
   // Exploratory analysis from source pixels (`ImageAnalysis.svelte`): the
   // profile tool draws a segment in source pixels, the histogram covers the
   // visible part of the image. Both are computed by the backend.
-  let tool = $state<'navigate' | 'profile' | 'draw' | 'measure'>('navigate');
+  let tool = $state<ViewerTool>('navigate');
   // Temporary measurements of the shown image (criterion 24): never part of the workflow.
   const measures = new MeasureTool(() => model.backend);
   $effect(() => {
@@ -449,14 +491,29 @@
       loadError = null;
       return;
     }
+    const show = (next: Loaded) => {
+      recent.delete(wanted);
+      recent.set(wanted, next);
+      for (const old of [...recent.keys()].slice(0, -RECENT)) recent.delete(old);
+      loaded = next;
+      late = false;
+      loadError = null;
+      setView(atKept({ width: next.preview.sourceWidth, height: next.preview.sourceHeight }), 'loaded');
+    };
+    const known = recent.get(wanted);
+    if (known) {
+      untrack(() => show(known));
+      return;
+    }
+    // Until it arrives the one before stays as it was drawn, for a moment only.
+    const timer = setTimeout(() => (late = true), LATE);
     model.backend.fetchPreview(wanted, OVERVIEW_DIMENSION).then(
       (result) => {
-        if (cancelled) return;
-        loaded = { preview: result, bitmap: rasterise(result) };
-        loadError = null;
-        setView(atKept({ width: result.sourceWidth, height: result.sourceHeight }), 'loaded');
+        clearTimeout(timer);
+        if (!cancelled) show({ handle: wanted, preview: result, bitmap: rasterise(result) });
       },
       (error: unknown) => {
+        clearTimeout(timer);
         if (cancelled) return;
         loaded = null;
         loadError = toBackendError(error).message;
@@ -464,6 +521,7 @@
     );
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   });
 
@@ -480,19 +538,29 @@
     return surface;
   }
 
+  /** The whole pane: what opens in it takes room from the picture and does not move it. */
+  let outer = $state<HTMLElement | null>(null);
+  let outerWidth = $state(0);
+  /** Room for the panels beside the picture instead of below it. */
+  const wide = $derived(outerWidth >= 760);
+  let paneWas = '';
   $effect(() => {
     const element = container;
     if (!element || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver((entries?: ResizeObserverEntry[]) => {
       const was = size;
       const first = size.width === 0 && size.height === 0;
+      const box = outer ? `${outer.offsetWidth}x${outer.offsetHeight}` : '';
+      const paneChanged = box !== paneWas || box === '0x0';
+      paneWas = box;
+      outerWidth = outer?.offsetWidth ?? 0;
       // The exact CSS size (a panel can be 299.38 px tall; clientHeight
       // rounds it) and, where reported, the device pixels the canvas
       // really covers: a backing store of another size would be rescaled
       // by the browser and no longer show one source pixel per device pixel.
       const entry = entries?.[0];
-      const box = entry?.contentRect;
-      size = box && box.width > 0 && box.height > 0 ? { width: box.width, height: box.height } : { width: element.clientWidth, height: element.clientHeight };
+      const inner = entry?.contentRect;
+      size = inner && inner.width > 0 && inner.height > 0 ? { width: inner.width, height: inner.height } : { width: element.clientWidth, height: element.clientHeight };
       const device = entry?.devicePixelContentBoxSize?.[0];
       devicePixels = device ? { width: device.inlineSize, height: device.blockSize } : null;
       // Observing the device-pixel box reports a change of the ratio too,
@@ -500,7 +568,7 @@
       ratio = window.devicePixelRatio || 1;
       // An image that arrived before the panel had a size is fitted now.
       // In a panel of another size the same part stays in the middle.
-      if (!first && source && preview && (size.width !== was.width || size.height !== was.height)) setView(atKept(source), 'resized');
+      if (!first && paneChanged && source && preview && (size.width !== was.width || size.height !== was.height)) resized(source, was);
       if (first && source && preview) setView(atKept(source), 'sized');
     });
     try {
@@ -614,6 +682,8 @@
   // Tiles of images the last run no longer holds are released.
   $effect(() => {
     cache.retain(new Set(images.map((entry) => entry.info.handle)));
+    const alive = new Set([...images, ...pinnedEntries, ...pausedEntries].map((entry) => entry.info.handle));
+    for (const old of [...recent.keys()]) if (!alive.has(old)) recent.delete(old);
   });
 
   // Repaints so far; read by the test interface only.
@@ -624,13 +694,15 @@
   $effect(() => {
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
+    const waiting = loaded !== null && loaded.handle !== handle;
+    if (waiting && !late) return;
     paints += 1;
     canvas.width = backing(size.width, devicePixels?.width);
     canvas.height = backing(size.height, devicePixels?.height);
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
-    painted = Boolean(loaded?.bitmap);
-    if (!loaded?.bitmap) return;
+    painted = Boolean(loaded?.bitmap) && !waiting;
+    if (!loaded?.bitmap || waiting) return;
     void tileVersion;
     const info = current?.info;
     if (!info || !preview || !source) return;
@@ -678,7 +750,20 @@
       }
       for (const overlay of layer.overlays) drawOverlay(context, overlay, map, unit, extent, style, false);
     }
-    for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: 1.5, opacity: 1 }, true, selectedHandle);
+    // Dark below the bright line: it is seen on a light part as on a dark one.
+    for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: '#000000', width: 3.5, opacity: 0.4, labels: false }, false);
+    const grip = dragged ?? near;
+    for (const overlay of shownEdited.drawn) drawOverlay(context, overlay, map, unit, extent, { color: editColor, width: grip?.whole ? 2.5 : 1.5, opacity: 1 }, true, selectedHandle, grip?.handle.id);
+    if (held) {
+      const [x, y] = map(held[0], held[1]);
+      context.save();
+      context.strokeStyle = focusColor;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(x, y, 8, 0, 2 * Math.PI);
+      context.stroke();
+      context.restore();
+    }
     // Where a diagnostic plot points (its cursor or selected marker), over an image of its frame.
     if (shownFocus) drawOverlay(context, shownFocus, map, unit, extent, { color: focusColor, width: 2, opacity: 1 }, false);
     if (line) {
@@ -797,7 +882,10 @@
     const backend = model.backend;
     const step = async () => {
       const placement = placed?.used?.placement ?? null;
-      const moved = await backend.moveHandle(target.type, drag.base, drag.handle.id, x, y, placement);
+      const moved =
+        drag.handle.id === WHOLE
+          ? await backend.moveShape(target.type, drag.base, [drag.handle.x, drag.handle.y], [x, y], placement)
+          : await backend.moveHandle(target.type, drag.base, drag.handle.id, x, y, placement);
       const overlays = await backend.literalOverlays(target.type, moved, placement);
       if (dragged !== drag) return;
       dragged = { ...drag, moved };
@@ -853,6 +941,24 @@
     try {
       const moved = await model.backend.moveHandle(target.type, base, id, x, y, placed?.used?.placement ?? null);
       await model.setEditedValue(moved);
+      editError = null;
+    } catch (error) {
+      editError = toBackendError(error).message;
+    } finally {
+      typing -= 1;
+    }
+  }
+
+  /** Takes a vertex out, as one edit; the value says what too little would be. */
+  async function removeSelected(id: string) {
+    const target = editTarget;
+    const base = editedValue;
+    if (!target || base === null) return;
+    typing += 1;
+    try {
+      const left = await model.backend.removeHandle(target.type, base, id);
+      await model.setEditedValue(left);
+      selectedHandle = null;
       editError = null;
     } catch (error) {
       editError = toBackendError(error).message;
@@ -954,29 +1060,143 @@
     wheels.applied += 1;
     event.preventDefault();
     const point = local(event);
-    setView(zoomAt(view, point.x, point.y, event.deltaY < 0 ? 1.2 : 1 / 1.2), 'wheel');
+    setView(zoomAt(view, point.x, point.y, wheelFactor(event)), 'wheel');
+  }
+
+  /** What a press here takes of the edited value: a handle, or the whole of it by its outline. */
+  function grabAt(point: { x: number; y: number }): { handle: Handle; whole: boolean } | null {
+    if (!current || !source || editedValue === null) return null;
+    const { info } = current;
+    const raster = source;
+    const handle = hitHandle(handles, view, info, raster, point.x, point.y);
+    if (handle) return { handle, whole: false };
+    const move = outlineAt(shownEdited.drawn, (x, y) => toScreen(view, info, raster, x, y), view.scale, point.x, point.y, imagePoint(point) ?? [0, 0]);
+    return move && { handle: move, whole: true };
+  }
+
+  /** A point worth holding on to near the hand: of the results drawn, and the corners and the middle of the picture. */
+  function catchAt(point: { x: number; y: number }): Point | null {
+    if (!current || !source) return null;
+    const { info } = current;
+    const raster = source;
+    const { width, height } = raster;
+    const corners: Point[] = [
+      [0, 0],
+      [width, 0],
+      [0, height],
+      [width, height],
+      [width / 2, height / 2],
+    ];
+    const own = corners.map(([x, y]): Point => {
+      const [fx, fy] = fromScreen({ scale: 1, x: 0, y: 0 }, info, raster, x, y);
+      return [fx, fy];
+    });
+    return caught([...anchors(shownRunOverlays.drawn), ...own], (x, y) => toScreen(view, info, raster, x, y), point.x, point.y);
+  }
+
+  /** What is told of a movement: what the hand would take, what it holds on to, where it is. */
+  function follows(event: PointerEvent, point: { x: number; y: number }) {
+    const busy = dragged !== null || creating !== null || drawingLine || measures.dragging !== null || measures.drawing !== null;
+    if (busy || hand) hand = busy ? point : null;
+    const next = busy || event.buttons > 0 || tool !== 'navigate' || space ? null : grabAt(point);
+    if (next?.handle.id !== near?.handle.id || next?.whole !== near?.whole) near = next;
+    // With Ctrl the hand holds on to points of what else is drawn.
+    const point2 = busy && (event.ctrlKey || event.metaKey) ? catchAt(point) : null;
+    if (point2?.[0] !== held?.[0] || point2?.[1] !== held?.[1]) held = point2;
+  }
+
+  /** What is being drawn or changed, in numbers, beside the hand. */
+  const live = $derived.by<string | null>(() => {
+    if (hand === null) return null;
+    if (dragged) {
+      const { handle: taken } = dragged;
+      const at = taken.role === 'resize' || taken.role === 'rotate' ? undefined : handles.find((h) => h.id === taken.id);
+      return [at && `${Number(at.x.toFixed(1))}, ${Number(at.y.toFixed(1))}`, dimensions(shownEdited.drawn)].filter(Boolean).join(' · ') || null;
+    }
+    if (creating) return dimensions(shownEdited.drawn);
+    const sizesOf = (shape: Shape) => dimensions([{ frame: '', shapes: [shape] }]);
+    const shape = measures.dragging?.shape ?? measures.drawing?.shape ?? null;
+    if (shape?.shape === 'circle') return sizesOf({ kind: 'circle', x: shape.center[0], y: shape.center[1], radius: shape.radius });
+    if (shape) return sizesOf({ kind: 'polyline', ...outline(shape) });
+    if (line) return sizesOf({ kind: 'polyline', points: [line.from, line.to], closed: false });
+    return null;
+  });
+
+  /** The pointer says what a press does. */
+  const cursor = $derived.by(() => {
+    if (!preview) return 'default';
+    if (space) return 'grab';
+    if (tool !== 'navigate') return 'crosshair';
+    const grip = dragged ?? near;
+    if (!grip || !current || !source) return 'grab';
+    if (grip.whole) return 'move';
+    const { info } = current;
+    const raster = source;
+    const middle = shownEdited.drawn.find((o) => o.handles?.some((h) => h.id === grip.handle.id))?.handles?.find((h) => h.role === 'move');
+    const to = (h: Handle) => toScreen(view, info, raster, h.x, h.y);
+    return cursorOf(grip.handle, to(grip.handle), middle ? to(middle) : null);
+  });
+
+  /** The card of the edited value stands where it covers no handle. */
+  let cardHigh = $state(false);
+  $effect(() => {
+    if (!current || !source || dragged || creating) return;
+    const { info } = current;
+    const raster = source;
+    const ys = handles.map((h) => toScreen(view, info, raster, h.x, h.y)[1]);
+    cardHigh = ys.some((y) => y > size.height - 84) && !ys.some((y) => y < 44);
+  });
+
+  const hint = $derived.by(() => {
+    if (tool !== 'draw' || !gesture || !editTarget) return null;
+    if (gesture.kind === 'click') return 'Click where it goes';
+    if (gesture.kind === 'drag') return 'Drag over the picture. Shift: straight, Ctrl: holds on to points';
+    return creating ? 'Enter ends it, Esc cancels' : 'Click each corner';
+  });
+
+  /** Takes a tool, or puts it away for the hand; what was begun with another is dropped. */
+  function take(next: ViewerTool) {
+    if (next === 'draw' && !(editTarget && gesture)) return;
+    if (creating) cancelCreation();
+    measures.cancel();
+    near = null;
+    tool = next;
+  }
+
+  /** A drag that is not to be: everything is as it was. */
+  function cancelDrag() {
+    if (!dragged) return;
+    edited = dragged.before;
+    dragged = null;
+    pendingMove = null;
+    editError = null;
+    hand = null;
+    held = null;
   }
 
   function pointerMove(event: PointerEvent) {
     const point = local(event);
-    pointer = point; low = pointer.y > size.height - 48;
+    pointer = point;
+    high = point.y < 64;
     shareCursor(point);
+    if (!dragging) follows(event, point);
     if (dragged && source && current) {
-      const free = fromScreen(view, current.info, source, point.x, point.y);
-      const [x, y] = event.shiftKey ? constrainHandle(dragged.handle.role, dragged.start, dragged.anchor, [free[0], free[1]]) : free;
+      const at = fromScreen(view, current.info, source, point.x, point.y);
+      const free: Point = [at[0] + dragged.offset[0], at[1] + dragged.offset[1]];
+      const [x, y] = held ?? (event.shiftKey ? constrainHandle(dragged.handle.role, dragged.start, dragged.anchor, free) : free);
       requestMove(x, y);
       return;
     }
     if (tool === 'measure' && (measures.dragging || measures.drawing)) {
-      const at = imagePoint(point);
-      if (at) measures.move(at);
+      const at = held ?? imagePoint(point);
+      if (at) measures.move([at[0], at[1]]);
     }
     if (drawingLine && line) line = { from: line.from, to: sourcePoint(point) };
     if (creating && gesture?.kind === 'drag' && creating.points.length === 2) {
       const free = imagePoint(point);
       const [start] = creating.points;
       if (free && start) {
-        const at = event.shiftKey ? constrainDrawing(start, free) : free;
+        const at = held ?? (event.shiftKey ? constrainDrawing(start, free) : free);
         const points: [number, number][] = [start, at];
         creating = { points, preview: creating.preview };
         if (previewing === 0) previewCreation(points);
@@ -1268,6 +1488,7 @@
       pane,
       ready:
         preview !== null &&
+        loaded?.handle === handle &&
         !moving &&
         pendingMove === null &&
         dragged === null &&
@@ -1439,8 +1660,16 @@
     return true;
   }
 
+  const TOOLS: Record<string, ViewerTool> = { v: 'navigate', d: 'draw', m: 'measure', p: 'profile' };
+
+  /** What floats over the picture has the events on it for itself. */
+  const floats = (event: Event) => (event.target as Element | null)?.closest?.('[data-floats]') != null;
+
   function key(event: KeyboardEvent) {
     if (!source) return;
+    // What is typed in a field, and what presses a button.
+    const on = event.target as Element | null;
+    if (on?.closest?.('input, select') || ((event.key === ' ' || event.key === 'Enter') && on?.closest?.('button'))) return;
     if (tool === 'measure' && measureKey(event)) {
       event.preventDefault();
       // The graph listens to the whole window: Delete would remove its nodes, too.
@@ -1449,9 +1678,22 @@
     }
     const chosen = selected;
     const nudged = chosen && !dragged && !creating ? nudge([chosen.x, chosen.y], event.key, event.shiftKey ? 10 : 1) : null;
+    if (event.key === ' ') {
+      space = true;
+      near = null;
+      event.preventDefault();
+      return;
+    }
     if (chosen && nudged) {
       event.preventDefault();
       void moveSelected(chosen.id, nudged[0], nudged[1]);
+      return;
+    }
+    if (chosen && (event.key === 'Delete' || event.key === 'Backspace')) {
+      event.preventDefault();
+      // The graph listens to the whole window: the node of the value would go.
+      event.stopPropagation();
+      if (chosen.role === 'vertex' && !dragged && !creating) void removeSelected(chosen.id);
       return;
     }
     if (event.key === 'Escape' && chosen && !dragged && !creating && !line) {
@@ -1460,12 +1702,13 @@
       return;
     }
     const step = event.shiftKey ? 200 : 40;
+    const letter = event.ctrlKey || event.metaKey || event.altKey ? '' : event.key.toLowerCase();
     const pan: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
     const move = pan[event.key];
     if (move) setView({ ...view, x: view.x + move[0], y: view.y + move[1] }, 'key');
-    else if (event.key === '+' || event.key === '=') zoomCentre(1.2);
-    else if (event.key === '-' || event.key === '_') zoomCentre(1 / 1.2);
-    else if (event.key === '0') setView(fit(size, source), 'fit');
+    else if (event.key === '+' || event.key === '=') zoomCentre(ZOOM_STEP);
+    else if (event.key === '-' || event.key === '_') zoomCentre(1 / ZOOM_STEP);
+    else if (event.key === '0') setView(whole(source), 'fit');
     else if (event.key === '1') setView(centered(size, source, 1 / ratio, ratio), 'key');
     else if (event.key === 'Escape' && creating) cancelCreation();
     else if (event.key === 'Escape' && tool === 'draw') tool = 'navigate';
@@ -1473,21 +1716,19 @@
     else if (event.key === 'Escape' && !dragged && line) {
       line = null;
       drawingLine = false;
-    } else if (event.key === 'Escape' && dragged) {
-      edited = dragged.before;
-      dragged = null;
-      pendingMove = null;
-      editError = null;
-    } else if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey) model.viewerMaximised = !model.viewerMaximised;
+    } else if (event.key === 'Escape' && dragged) cancelDrag();
+    else if (event.key === 'Escape' && tool === 'profile') tool = 'navigate';
+    else if (letter in TOOLS) take(tool === TOOLS[letter] ? 'navigate' : TOOLS[letter]!);
+    else if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey) model.viewerMaximised = !model.viewerMaximised;
     else return;
     event.preventDefault();
   }
 </script>
 
-<section class="flex h-full min-h-0 flex-col bg-panel" data-testid="image-viewer">
+<section class="flex h-full min-h-0 flex-col bg-panel" data-testid="image-viewer" bind:this={outer}>
   <div class="flex shrink-0 flex-wrap items-center gap-0.5 p-2">
     <select
-      class="ov-select mr-1 min-w-32 flex-1 font-mono"
+      class="ov-select mr-auto min-w-32 max-w-md flex-1 font-mono"
       aria-label="Image output"
       disabled={images.length + pinnedEntries.length + pausedEntries.length === 0}
       value={current?.key ?? ''}
@@ -1513,23 +1754,6 @@
         </optgroup>
       {/if}
     </select>
-    {#if pane === 'primary'}
-      <Button
-        variant={model.viewerMaximised ? 'secondary' : 'ghost'}
-        size="icon-xs"
-        title="Maximise the viewer in the window (F), Escape brings the rest back"
-        aria-label="Maximise the viewer"
-        aria-pressed={model.viewerMaximised}
-        onclick={() => (model.viewerMaximised = !model.viewerMaximised)}
-        data-testid="viewer-maximise"
-      >
-        <Expand />
-      </Button>
-      {#if !model.viewerMaximised}
-        <Button variant="ghost" size="icon-xs" title="Put the picture away" aria-label="Put the picture away" onclick={() => (model.shell.viewer = false)}><X /></Button>
-      {/if}
-    {/if}
-    <span class="basis-full"></span>
     {#if current?.pinned}
       <Button variant="ghost" size="icon-xs" title="Unpin this image" aria-label="Unpin" onclick={() => current && model.unpinImage(current.info.handle)}>
         <PinOff />
@@ -1575,118 +1799,72 @@
         <X />
       </Button>
     {/if}
-    {#if editTarget && gesture}
-      <Button
-        variant={tool === 'draw' ? 'secondary' : 'ghost'}
-        size="icon-xs"
-        title={gesture.kind === 'click'
-          ? 'Draw: click where the new value goes (Esc cancels)'
-          : gesture.kind === 'drag'
-            ? 'Draw: drag over the image to create a new value (Esc cancels)'
-            : 'Draw: click each point, then Enter or double-click (Esc cancels)'}
-        aria-label="Draw a new value"
-        aria-pressed={tool === 'draw'}
-        disabled={!preview}
-        data-testid="draw-tool"
-        onclick={() => {
-          if (creating) cancelCreation();
-          tool = tool === 'draw' ? 'navigate' : 'draw';
-        }}
-      >
-        <SquareDashedMousePointer />
-      </Button>
-    {/if}
-    <Button
-      variant={tool === 'measure' ? 'secondary' : 'ghost'}
-      size="icon-xs"
-      title="Measure: distance and angle, circle, rectangle, polygon (temporary, not saved in the workflow)"
-      aria-label="Measure tool"
-      aria-pressed={tool === 'measure'}
-      disabled={!preview}
-      data-testid="measure-tool"
-      onclick={() => {
-        measures.cancel();
-        tool = tool === 'measure' ? 'navigate' : 'measure';
-      }}
-    >
-      <Ruler />
-    </Button>
-    <Button
-      variant={tool === 'profile' ? 'secondary' : 'ghost'}
-      size="icon-xs"
-      title="Profile tool: drag over the image to plot the values along a line (Esc clears it)"
-      aria-label="Profile tool"
-      aria-pressed={tool === 'profile'}
-      disabled={!preview}
-      onclick={() => (tool = tool === 'profile' ? 'navigate' : 'profile')}
-    >
-      <Spline />
-    </Button>
     {#if pane === 'primary'}
       <Button
-        variant={showLayers ? 'secondary' : 'ghost'}
+        variant={model.viewerMaximised ? 'secondary' : 'ghost'}
         size="icon-xs"
-        title="Overlay layers: visibility, order and style of the overlays drawn"
-        aria-label="Overlay layers"
-        aria-pressed={showLayers}
-        onclick={() => (showLayers = !showLayers)}
+        title="Maximise the viewer in the window (F), Escape brings the rest back"
+        aria-label="Maximise the viewer"
+        aria-pressed={model.viewerMaximised}
+        onclick={() => (model.viewerMaximised = !model.viewerMaximised)}
+        data-testid="viewer-maximise"
       >
-        <Layers />
+        <Expand />
       </Button>
+      {#if !model.viewerMaximised}
+        <Button variant="ghost" size="icon-xs" title="Put the picture away" aria-label="Put the picture away" onclick={() => (model.shell.viewer = false)}><X /></Button>
+      {/if}
     {/if}
-    <Button
-      variant={showHistogram ? 'secondary' : 'ghost'}
-      size="icon-xs"
-      title="Histogram of the visible part of the image, from its source pixels"
-      aria-label="Histogram"
-      aria-pressed={showHistogram}
-      disabled={!preview}
-      onclick={() => (showHistogram = !showHistogram)}
-    >
-      <ChartColumn />
-    </Button>
-    <Button variant="ghost" size="icon-xs" title="Zoom out" aria-label="Zoom out" disabled={!preview} onclick={() => zoomCentre(1 / 1.5)}>
-      <ZoomOut />
-    </Button>
-    <Button variant="ghost" size="icon-xs" title="Zoom in" aria-label="Zoom in" disabled={!preview} onclick={() => zoomCentre(1.5)}>
-      <ZoomIn />
-    </Button>
-    <Button variant="ghost" size="xs" title="Show at 100 %" disabled={!preview} onclick={() => source && setView(centered(size, source, 1 / ratio, ratio), '100%')}>
-      1:1
-    </Button>
-    <Button variant="ghost" size="icon-xs" title="Fit to the panel (double-click)" aria-label="Fit" disabled={!preview} onclick={() => source && setView(fit(size, source), 'fit')}>
-      <Maximize />
-    </Button>
   </div>
-  {#if showLayers && pane === 'primary'}
-    <OverlayLayers {model} picked={pickedLayers} />
-  {/if}
+  <div class="flex min-h-0 flex-1 {wide ? '' : 'flex-col'}">
   <!-- The viewer is a focusable surface: the keyboard pans and zooms it
        (see `key`), the pointer drags handles and the view. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     bind:this={container}
     class="relative min-h-0 flex-1 overflow-hidden bg-background"
-    class:cursor-grab={preview !== null && tool === 'navigate'}
-    class:cursor-crosshair={preview !== null && (tool === 'profile' || tool === 'draw' || tool === 'measure')}
+    style:cursor
     role="application"
     tabindex="0"
     aria-roledescription="image viewer"
     aria-label={current ? `Image ${current.node}.${current.port}` : 'No image'}
     onkeydown={key}
+    onkeyup={(event) => event.key === ' ' && (space = false)}
+    onblur={() => (space = false)}
+    onpointercancel={() => {
+      // The system took the pointer away: nothing is applied.
+      cancelDrag();
+      if (creating) cancelCreation();
+      measures.cancel();
+      dragging = null;
+      pressedAt = null;
+      hand = null;
+      if (drawingLine) line = null;
+      drawingLine = false;
+    }}
     onpointerdown={(event) => {
-      if (!preview) return;
+      if (!preview || event.button === 2 || floats(event)) return;
       event.currentTarget.focus({ preventScroll: true });
       const point = local(event);
+      if (event.button === 1 || space) {
+        // The middle button moves the picture with any tool; the browser would scroll with it.
+        event.preventDefault();
+        dragging = point;
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        return;
+      }
       const base = editedValue;
-      const grabbed = current && source && base !== null ? hitHandle(handles, view, current.info, source, point.x, point.y) : null;
-      const at = tool === 'measure' ? imagePoint(point) : null;
+      const taken = grabAt(point);
+      const grabbed = taken?.handle ?? null;
+      const under = imagePoint(point);
+      const onto = event.ctrlKey || event.metaKey ? catchAt(point) : null;
+      const at = tool === 'measure' ? (onto ?? under) : null;
       if (tool === 'measure' && at && current && source) {
         const info = current.info;
         const shown = source;
-        measures.press((x, y) => toScreen(view, info, shown, x, y), at, point.x, point.y);
+        measures.press((x, y) => toScreen(view, info, shown, x, y), [at[0], at[1]], point.x, point.y);
       } else if (tool === 'draw' && gesture && editTarget) {
-        const at = imagePoint(point);
+        const at: [number, number] | null = onto ? [onto[0], onto[1]] : under;
         if (at && gesture.kind === 'click') void commitCreation([at]);
         else if (at && gesture.kind === 'drag') creating = { points: [at, at], preview: null };
         else if (at && gesture.kind === 'clicks') {
@@ -1695,11 +1873,12 @@
           if (points.length >= gesture.min) previewCreation(points);
           if (points.length >= gesture.max) void commitCreation(points);
         }
-      } else if (grabbed && base !== null) {
+      } else if (taken && grabbed && under && base !== null) {
         const owner = shownEdited.drawn.find((overlay) => overlay.handles?.includes(grabbed));
         const anchor = owner?.handles?.find((h) => h.role === 'move' && h !== grabbed);
-        dragged = { handle: grabbed, base, moved: null, before: edited, start: [grabbed.x, grabbed.y], anchor: anchor ? [anchor.x, anchor.y] : null };
-        selectedHandle = grabbed.id;
+        dragged = { handle: grabbed, base, moved: null, before: edited, start: [grabbed.x, grabbed.y], anchor: anchor ? [anchor.x, anchor.y] : null, offset: [grabbed.x - under[0], grabbed.y - under[1]], whole: taken.whole };
+        if (taken.whole) pressedAt = point;
+        else selectedHandle = grabbed.id;
       }
       else if (tool === 'profile' && source) {
         const at = sourcePoint(point);
@@ -1715,10 +1894,14 @@
     onpointerup={(event) => {
       // A click that did not pan picks the overlay under the pointer.
       const point = local(event);
-      if (pressedAt && Math.hypot(point.x - pressedAt.x, point.y - pressedAt.y) < 3) pick(point, event.ctrlKey || event.metaKey);
+      const click = pressedAt !== null && Math.hypot(point.x - pressedAt.x, point.y - pressedAt.y) < 3;
+      if (click && dragged) cancelDrag();
+      if (click) pick(point, event.ctrlKey || event.metaKey);
       pressedAt = null;
       dragging = null;
       drawingLine = false;
+      held = null;
+      hand = null;
       if (tool === 'measure') measures.release();
       if (dragged) void finishDrag();
       // A drag is complete when released, if it moved.
@@ -1730,11 +1913,13 @@
     }}
     onpointerleave={() => {
       pointer = null;
+      near = null;
       sample = null;
       readRaster(null);
       shareCursor(null);
     }}
-    ondblclick={() => {
+    ondblclick={(event) => {
+      if (floats(event)) return;
       // A double-click finishes a shape clicked point by point.
       if (tool === 'measure') {
         // Its two clicks added the last point twice.
@@ -1747,7 +1932,7 @@
         if (points.length >= gesture.min) void commitCreation(points);
         return;
       }
-      if (source) setView(fit(size, source), 'fit');
+      if (source) setView(whole(source), 'fit');
     }}
   >
     <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
@@ -1784,15 +1969,97 @@
         {/if}
       </div>
     {/if}
+      <!-- Under the hand, so that it never takes the pointer away, and out of its way. -->
+      {#if (sample || rasterSample) && !hand}
+        <div class="pointer-events-none absolute right-2 z-10 flex max-w-[calc(100%-1rem)] gap-x-3 rounded-lg bg-popover/90 px-2 font-mono text-[11px] leading-5 shadow-sm {high ? 'bottom-12' : linkStatus || (cardHigh && editTarget) ? 'top-11' : 'top-2'}" data-testid="readout">
+          {#if rasterSample}
+            <span class="truncate" data-testid="raster-value" title="Exact value of the raster overlay under the pointer">{rasterSample.key.split(':')[0]}: {rasterSample.text ?? '…'}</span>
+          {/if}
+          {#if sample}
+            <span class="shrink-0" data-testid="pixel">x {sample.x} y {sample.y}</span>
+            <span class="shrink-0" data-testid="pixel-values" title="Values of the source pixel, at full resolution"
+              >{#if sample.values === null}…{:else}{#each sample.values as value, index (index)}{(sample.channels === 1 ? ['I'] : ['R', 'G', 'B', 'A'])[index]}
+                  {value}{' '}{/each}{/if}</span
+            >
+          {/if}
+        </div>
+      {/if}
+    {#if live && hand}
+      {@const left = hand.x > size.width - 170}
+      <div
+        class="pointer-events-none absolute z-20 rounded-md bg-foreground px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-background tabular-nums"
+        style:left={left ? null : `${hand.x + 16}px`}
+        style:right={left ? `${size.width - hand.x + 14}px` : null}
+        style:top="{hand.y > size.height - 48 ? hand.y - 32 : hand.y + 18}px"
+        data-testid="live"
+      >
+        {live}
+      </div>
+    {/if}
+    <!-- While something is drawn or changed this is out of its way. -->
+    <div class="foot" class:away={hand !== null || creating !== null} class:high={cardHigh} data-floats>
+      {#if editTarget && current}
+        <EditCard
+          label={editLabel(editTarget)}
+          size={creating ? null : dimensions(shownEdited.drawn)}
+          error={editError}
+          {hint}
+          handle={selected}
+          {placed}
+          frame={current.info.frame}
+          bind:placementKey
+          keyOf={candidateKey}
+          {describe}
+          onmove={(id, x, y) => void moveSelected(id, x, y)}
+          onremove={(id) => void removeSelected(id)}
+          ondone={() => model.editInImage(null)}
+        />
+      {:else if tool === 'profile' && !line}
+        <div class="ov-float px-2.5 py-1 text-[11px] text-muted-foreground">Drag a line over the picture</div>
+      {/if}
+      <div class="row" class:middle={wide}>
+        <ViewerTools
+          {tool}
+          draw={editTarget ? gesture : null}
+          ready={preview !== null}
+          percent={Math.round(view.scale * ratio * 100)}
+          bind:layers={() => (pane === 'primary' ? showLayers : null), (open) => (showLayers = open ?? false)}
+          bind:histogram={showHistogram}
+          onpick={(next) => {
+            take(next);
+            container?.focus({ preventScroll: true });
+          }}
+          onzoom={(steps) => zoomCentre(ZOOM_STEP ** steps)}
+          onactual={() => source && setView(centered(size, source, 1 / ratio, ratio), '100%')}
+          onfit={() => source && setView(whole(source), 'fit')}
+        />
+      </div>
+    </div>
     {#if loadError}
       <div class="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-destructive" data-testid="image-error">
         {loadError}
       </div>
+    {:else if late && loaded?.handle !== handle}
+      <div class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground" role="status">Loading the picture…</div>
     {:else if !current}
       <div class="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-muted-foreground">
         {model.run ? 'The last run produced no images.' : 'Run the workflow to see its images.'}
       </div>
     {/if}
+  </div>
+  {#if (showLayers && pane === 'primary') || (tool === 'measure' && current) || (current && (histogram || profile || analysisError))}
+    <div class="shrink-0 overflow-y-auto {wide ? 'w-80 border-l' : 'max-h-[45%] border-t'}" data-testid="viewer-aside">
+      {#if showLayers && pane === 'primary'}
+        <OverlayLayers {model} picked={pickedLayers} />
+      {/if}
+      {#if tool === 'measure' && current}
+        <MeasurePanel tool={measures} />
+      {/if}
+      {#if current && (histogram || profile || analysisError)}
+        <ImageAnalysis {histogram} {profile} frame={current.info.frame} origin={{ x: current.info.origin_x, y: current.info.origin_y }} error={analysisError} />
+      {/if}
+    </div>
+  {/if}
   </div>
   <!-- One line of the pane is its own. What needs more lies over the picture:
        the picture never moves for what is said about it. -->
@@ -1805,9 +2072,6 @@
       <span>{current.info.width}×{current.info.height} {current.info.format}</span>
       <span title="The coordinate frame of the pixel coordinates" data-testid="image-frame"
         >{frameText(current.info)}</span
-      >
-      <span title="Image pixels per device pixel: 100 % shows every image pixel on one screen pixel" data-testid="image-zoom"
-        >{Math.round(view.scale * ratio * 100)}%</span
       >
       {#if pane === 'primary' && model.trying.shown?.report}
         {@const tried = model.trying.shown}
@@ -1829,95 +2093,46 @@
           >not drawn: frame {hiddenFrames.join(', ')} ≠ {current.info.frame}</span
         >
       {/if}
-      {#if editTarget}
-        <span class="text-primary" data-testid="overlay-editing"
-          >editing {editLabel(editTarget)}{#if editError}: <span class="text-destructive">{editError}</span>{/if}</span
-        >
-        <button class="underline" onclick={() => model.editInImage(null)}>done</button>
-        {#if selected}
-          {@const chosen = selected}
-          <span class="flex items-center gap-1" data-testid="handle-entry" title="Arrow keys move it by one pixel, with Shift by ten; Escape lets it go"
-            >{chosen.name}
-            <label class="flex items-center gap-0.5"
-              >x <input
-                class="ov-input h-4 w-14 px-0.5 font-mono text-[11px]"
-                type="number"
-                step="any"
-                aria-label="{chosen.name} x"
-                data-testid="handle-x"
-                value={Number(chosen.x.toFixed(3))}
-                onchange={(event) => void moveSelected(chosen.id, event.currentTarget.valueAsNumber, chosen.y)}
-              /></label
-            >
-            <label class="flex items-center gap-0.5"
-              >y <input
-                class="ov-input h-4 w-14 px-0.5 font-mono text-[11px]"
-                type="number"
-                step="any"
-                aria-label="{chosen.name} y"
-                data-testid="handle-y"
-                value={Number(chosen.y.toFixed(3))}
-                onchange={(event) => void moveSelected(chosen.id, chosen.x, event.currentTarget.valueAsNumber)}
-              /></label
-            ></span
-          >
-        {/if}
-        {#if placed}
-          {@const usable = placed.candidates.filter((candidate) => !candidate.problem)}
-          {@const stale = placed.candidates.filter((candidate) => candidate.problem)}
-          {#if placed.used}
-            <span data-testid="overlay-placement" title="The value stays in its own frame; the handles are mapped through this placement"
-              >through {candidateKey(placed.used)} ({describe(placed.used.placement)})</span
-            >
-          {:else}
-            <span class="text-warning" data-testid="overlay-placement"
-              >{usable.length > 1 ? 'choose a placement' : 'no placement'} of frame {placed.frame} in {current.info.frame}{#if stale.length > 0}; stale:
-                {stale.map(candidateKey).join(', ')}{/if}</span
-            >
-          {/if}
-          {#if usable.length > 1}
-            <select
-              class="ov-select font-mono"
-              aria-label="Placement"
-              data-testid="placement-choice"
-              value={placed.used ? candidateKey(placed.used) : ''}
-              onchange={(event) => (placementKey = event.currentTarget.value || null)}
-            >
-              <option value="">none</option>
-              {#each usable as candidate (candidateKey(candidate))}
-                <option value={candidateKey(candidate)}>{candidateKey(candidate)}</option>
-              {/each}
-            </select>
-          {/if}
-        {/if}
-      {/if}
       {#if sceneRasterList.problems.length > 0}
         <span class="text-warning" data-testid="raster-problems" title={sceneRasterList.problems.map((p) => `${p.key}: ${p.problem}`).join('\n')}
           >{sceneRasterList.problems.length} raster overlay(s) not shown</span
         >
       {/if}
-      <!-- Under the hand, so that it never takes the pointer away, and out of its way. -->
-      {#if sample || rasterSample}
-        <div class="pointer-events-none absolute right-2 bottom-full flex gap-x-3 rounded-lg bg-panel/90 px-2 text-foreground shadow-sm {low ? 'mb-14' : 'mb-2'}" data-testid="readout">
-          {#if rasterSample}
-            <span class="truncate" data-testid="raster-value" title="Exact value of the raster overlay under the pointer">{rasterSample.key.split(':')[0]}: {rasterSample.text ?? '…'}</span>
-          {/if}
-          {#if sample}
-            <span class="shrink-0" data-testid="pixel">x {sample.x} y {sample.y}</span>
-            <span class="shrink-0" data-testid="pixel-values" title="Values of the source pixel, at full resolution"
-              >{#if sample.values === null}…{:else}{#each sample.values as value, index (index)}{(sample.channels === 1 ? ['I'] : ['R', 'G', 'B', 'A'])[index]}
-                  {value}{' '}{/each}{/if}</span
-            >
-          {/if}
-        </div>
-      {/if}
     {/if}
   </div>
   </div>
-  {#if tool === 'measure' && current}
-    <MeasurePanel tool={measures} />
-  {/if}
-  {#if current && (histogram || profile || analysisError)}
-    <ImageAnalysis {histogram} {profile} frame={current.info.frame} origin={{ x: current.info.origin_x, y: current.info.origin_y }} error={analysisError} />
-  {/if}
 </section>
+
+<style>
+  .foot {
+    position: absolute;
+    inset: auto 8px 8px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    transition: opacity var(--motion-press) var(--ease);
+  }
+  .foot.away {
+    opacity: 0.25;
+  }
+  .foot.away :global(*) {
+    pointer-events: none;
+  }
+  .foot.high {
+    top: 8px;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    margin-top: auto;
+  }
+  .row.middle {
+    justify-content: center;
+  }
+</style>

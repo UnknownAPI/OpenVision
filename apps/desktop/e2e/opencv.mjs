@@ -203,7 +203,7 @@ try {
   console.log(`\n${passed} checks passed`);
 } catch (failure) {
   console.error(failure.message);
-  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+  if (page) writeFileSync(join(output, 'opencv-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
   console.error(`(${passed} checks passed before the failure)`);
   process.exitCode = 1;
 } finally {

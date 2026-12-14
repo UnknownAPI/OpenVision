@@ -255,10 +255,10 @@ async function main() {
   const viewer = await page.centre(`${tid('image-viewer')} [role="application"]`);
   await page.mouse('mouseMoved', viewer.x + 3, viewer.y + 3, { buttons: 0 });
   await page.waitFor(`${q(tid('pixel'))} !== null`, 'the pixel readout');
-  check(/x \d y \d/.test(await page.evaluate(text(tid('image-info')))), 'hovering the image reports the pixel under the cursor');
-  const zoomBefore = await page.evaluate(text(tid('image-info')));
+  check(/x \d y \d/.test(await page.evaluate(text(tid('readout')))), 'hovering the image reports the pixel under the cursor');
+  const zoomBefore = await page.evaluate(text(tid('image-zoom')));
   await page.click('[aria-label="Zoom in"]');
-  check((await page.evaluate(text(tid('image-info')))) !== zoomBefore, 'zooming changes the displayed scale');
+  check((await page.evaluate(text(tid('image-zoom')))) !== zoomBefore, 'zooming changes the displayed scale');
   await page.click('[aria-label="Fit"]');
 
   console.log('image transport');
@@ -450,7 +450,7 @@ try {
 } catch (error) {
   failure = error;
   // What the window looked like when the check failed.
-  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+  if (page) writeFileSync(join(output, 'foreground-ratio-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
 }
 app.kill();
 await new Promise((resolve) => setTimeout(resolve, 300));

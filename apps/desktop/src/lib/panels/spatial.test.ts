@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { registerBuiltins } from '$lib/extensibility/builtins';
 import { AppModel } from '$lib/state/app.svelte';
@@ -97,6 +97,47 @@ describe('spatial values in the image viewer', () => {
     });
     await model.undo();
     expect(backend.callsTo('undo')).toHaveLength(1);
+  });
+
+  it('moves a shape without a handle for all of it by its outline, and takes a vertex out with Delete', async () => {
+    const { model, backend } = await spatial();
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    const points: [number, number][] = [[40, 40], [400, 40], [400, 400], [40, 400]];
+    const drawn = (by: number) => [
+      { frame: 'image', shapes: [{ kind: 'polyline', points: points.map(([x, y]) => [x + by, y]), closed: true }], handles: points.map(([x, y], i) => ({ id: `v${i}`, name: `Vertex ${i}`, x: x + by, y, role: 'vertex' })) },
+    ];
+    backend.literalOverlays = ((_type: unknown, literal: unknown) => Promise.resolve(drawn(literal === 'moved' ? 8 : 0))) as never;
+    backend.shift = () => 'moved' as never;
+    backend.without = () => 'less' as never;
+    model.editInImage('box', 'value', 'std.polygon');
+    await waitFor(() => expect(screen.getByTestId('overlay-editing').textContent).toContain('box.value'));
+    const area = screen.getByRole('application');
+    const at = (x: number, y: number) => ({ clientX: x / 4 - 0.5, clientY: y / 4 - 0.5, pointerId: 1 });
+    await waitFor(() => expect(screen.getByTestId('overlay-count')).toBeTruthy());
+
+    // The middle of its upper edge, far from every handle.
+    await fireEvent.pointerDown(area, at(220, 40));
+    await fireEvent.pointerMove(area, at(228, 60));
+    await waitFor(() => expect(backend.callsTo('moveShape')).toHaveLength(1));
+    expect(backend.callsTo('moveShape')[0]?.slice(2, 4)).toEqual([[220, 40], [228, 60]]);
+    expect(backend.callsTo('applyEdit')).toHaveLength(0);
+    await fireEvent.pointerUp(area, at(228, 60));
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(1));
+    expect(backend.callsTo('applyEdit')[0]?.[0]).toMatchObject({ op: 'set_binding', binding: { const: 'moved' } });
+    expect(backend.callsTo('moveHandle')).toHaveLength(0);
+
+    await fireEvent.pointerDown(area, at(400, 400));
+    await fireEvent.pointerUp(area, at(400, 400));
+    await waitFor(() => expect(screen.getByTestId('handle-remove')).toBeTruthy());
+    const outside = vi.fn();
+    window.addEventListener('keydown', outside);
+    await fireEvent.keyDown(area, { key: 'Delete' });
+    window.removeEventListener('keydown', outside);
+    expect(outside, 'the graph does not remove the node of the value').not.toHaveBeenCalled();
+    await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(2));
+    expect(backend.callsTo('removeHandle')[0]?.[2]).toBe('v2');
+    expect(backend.callsTo('applyEdit')[1]?.[0]).toMatchObject({ op: 'set_binding', binding: { const: 'less' } });
   });
 
   it('edits a rectangle variable by dragging a handle: one set_variable, undone as one', async () => {

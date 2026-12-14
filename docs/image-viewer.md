@@ -49,8 +49,24 @@ application on Windows by the end-to-end scenarios named below:
   rectangle drawn on the diagonal is a square). Typed, nudged and dragged
   positions all go through the same `move_handle` of the backend and are
   applied as one edit each (one undo step). A polygon has a hollow handle
-  in the middle of each edge; dragging it inserts a vertex. Removing a
-  vertex is not offered yet (edit the list in the inspector).
+  in the middle of each edge; dragging it inserts a vertex. *Delete* with a
+  vertex selected, or *Remove* beside its position, takes it out
+  (`Session::remove_handle`).
+- **The whole of a value** is taken by its outline and moved, also when it
+  has no handle for all of it, such as a polygon (`Session::move_shape`).
+  A handle keeps its distance from the pointer: nothing jumps when it is
+  taken. Sizes, angles and lengths are said beside the pointer while a
+  value is drawn or changed. With *Ctrl* held the pointer holds on to points
+  of the results drawn and to the corners and the middle of the picture.
+- **Tools** float over the foot of the picture and fade while a value is
+  drawn or changed: hand (`V`), draw (`D`), measure (`M`), profile (`P`),
+  layers, histogram, and the zoom. The space bar or the middle button moves
+  the picture with any tool. Layers, measurements and the histogram open
+  beside the picture, or below it when the pane is narrow, and never move
+  the picture. `pnpm check:window` drives all of this in a page with test
+  answers (`bench/viewer.mjs`), which is not the application.
+- **As large as the window** (`F`) shows the same part of the picture,
+  larger; going back restores the view when it was not changed meanwhile.
 - **Histogram.** The *Histogram* button shows the histogram of every channel
   of the visible part of the image (min, max, mean, σ), recomputed 120 ms
   after the view settles. The backend counts the source pixels
@@ -88,7 +104,9 @@ application on Windows by the end-to-end scenarios named below:
   lists the layers top first. Each layer has visibility, colour, line width
   (screen pixels, independent of zoom), line style (solid, dashed,
   dotted), fill (closed shapes, translucent), opacity and an order (raise,
-  lower); *hide all* and a global opacity apply to every layer. A layer can
+  lower); *hide all* and a global opacity apply to every layer. A layer is
+  one line of the list; its style, opacity and group fold out of its name.
+  *Alt* and a click on its eye shows it alone until the next click on an eye. A layer can
   belong to a group (any name): a group is shown or hidden as a whole and
   each layer keeps its own visibility. A locked layer is drawn but never
   picked. With more than three layers a filter narrows the list by name or

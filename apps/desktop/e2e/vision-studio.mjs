@@ -200,7 +200,10 @@ async function main() {
   const revisionShown = `document.querySelector('[data-testid="status-bar"]').innerText.match(/Revision (\\d+)/)[1]`;
   const revisionBefore = await page.evaluate(revisionShown);
   await page.click('[aria-label="Overlay layers"]');
-  for (const node of ['draw_block', 'draw_ring']) await page.fill(`[aria-label="Group of ${node}:drawing"]`, 'results');
+  for (const node of ['draw_block', 'draw_ring']) {
+    await page.click(`[aria-label="More about ${node}:drawing"]`);
+    await page.fill(`[aria-label="Group of ${node}:drawing"]`, 'results');
+  }
   await page.waitFor(`${q(tid('group-results'))} !== null`, 'the group results');
   await page.click(tid('group-results'));
   v = await viewer.settled('the results group hidden', `v.layers.filter((l) => l.key.startsWith('draw_')).map((l) => l.key).join() === 'draw_part:drawing'`);
@@ -208,6 +211,7 @@ async function main() {
   await page.click(tid('group-results'));
   v = await viewer.settled('the group shown again', three);
   check(true, 'showing the group draws all three layers again');
+  await page.click('[aria-label="More about draw_part:drawing"]');
   await choose('[aria-label="Line style of draw_part:drawing"]', 'dashed');
   await page.click('[aria-label="Fill draw_part:drawing"]');
   v = await viewer.settled('the dashed, filled part', `v.layers.some((l) => l.key === 'draw_part:drawing' && l.style.line === 'dashed' && l.style.fill === true)`);
@@ -355,7 +359,7 @@ application: ${app.exitCode === null && app.signalCode === null ? 'running' : `e
 application errors:
 ${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'vision-studio-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     // What the window showed, since the screenshot is not always at hand.
     const state = await page
       .evaluate(`JSON.stringify({

@@ -87,6 +87,8 @@ The server lists only the tools its profile allows. Every tool carries
 | `check_expression` | read | Compiles an expression for a target without changing anything. |
 | `literal_overlays` | read | How a value of a spatial type is drawn, optionally placed into another frame. |
 | `move_handle` | read | The value after a handle is dragged to a point. Nothing changes; apply the result with `edit_workflow`. |
+| `move_shape` | read | The value moved as a whole from one point to another, also a polygon, which has no handle for all of it. Nothing changes. |
+| `remove_handle` | read | The value without a vertex. Nothing changes. |
 | `create_geometry` | read | A value made from points the way a person draws it (the type's `creation` gesture in `search_catalog`), optionally through a placement. Nothing changes; apply the result with `edit_workflow`. |
 | `read_dataset` | read | A dataset manifest's samples (ids, paths, tags, expected classification), filtered and paged, and missing or changed files ([datasets.md](datasets.md)). |
 | `sample_image` | read | A PNG preview of one dataset sample's image file (under a root) without running anything. |
@@ -388,6 +390,8 @@ presentation. No handler reimplements one.
 | Exploratory measurement | `ov_session::measure` / `Session::measure_image` | `measure_image` | `measure_image` | — |
 | Pin an image across runs | `Session::pin_image` / `unpin_image` | `pin_image`, `unpin_image` | `pin_image` (pins released with the session) | — |
 | Move a handle of a value | `Session::move_handle` | `move_handle` | `move_handle` | — |
+| Move a whole value | `Session::move_shape` | `move_shape` | `move_shape` | — |
+| Take a vertex out of a value | `Session::remove_handle` | `remove_handle` | `remove_handle` | — |
 | Create a value from drawn points | `Session::create_geometry` | `create_geometry` | `create_geometry` | — |
 | Overlays of another frame | `ov_session::place_overlays` | `place_overlays` | overlays and placements of the last run in `inspect_workflow` view `spatial`; placing them is left to the client | — |
 | Datasets | `ov_session::{Dataset, OpenDataset, DatasetEdit}` | dataset commands | `read_dataset`, `edit_dataset` | `ov dataset` |

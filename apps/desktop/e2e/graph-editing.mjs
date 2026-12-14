@@ -184,7 +184,7 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'graph-editing-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page
       .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, error: document.querySelector('[role="alert"]')?.innerText ?? null, selected: ${count('.svelte-flow__node.selected')} })`)
       .catch((e) => `unavailable: ${e.message}`);

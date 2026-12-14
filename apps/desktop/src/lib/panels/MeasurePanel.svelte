@@ -30,7 +30,7 @@
   );
 </script>
 
-<div class="max-h-[45%] shrink-0 overflow-y-auto border-t bg-panel px-1.5 py-1 text-[11px]" data-testid="measurements">
+<div class="bg-panel px-2 py-1.5 text-[11px]" data-testid="measurements">
   <div class="flex flex-wrap items-center gap-1">
     <span class="font-medium">Measure</span>
     <select class="ov-select min-w-24 max-w-40" aria-label="Measurement shape" value={tool.kind} onchange={(e) => (tool.kind = e.currentTarget.value as typeof tool.kind)}>
@@ -80,7 +80,7 @@
   {#if tool.items.length === 0}
     <p class="text-muted-foreground">Drag on the image to measure; temporary, not part of the workflow.</p>
   {/if}
-  <ul class="max-h-32 overflow-y-auto">
+  <ul>
     {#each tool.items as measure (measure.id)}
       {@const result = tool.results.get(measure.id)}
       <li
