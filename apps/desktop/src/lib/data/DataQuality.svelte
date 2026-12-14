@@ -134,7 +134,7 @@
     {:else if part === 'duplicates' && duplicates}
       <p data-testid="duplicate-count">{duplicates.group_count} groups among {duplicates.samples} samples. Nothing is removed: look at them and decide.</p>
       {#each duplicates.notes as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}
-      <ul class="border">
+      <ul class="border rounded-md">
         {#each duplicates.groups as g, i (i)}
           <li class="flex gap-2 border-b px-2 py-1 last:border-b-0">
             <span class="w-24 shrink-0">{words(g.tie)}</span>{@render samples(g.samples)}
@@ -163,7 +163,7 @@
       />
       <p>{agreement.objects.both} things were found by both (overlap {metric(agreement.objects.overlap.median)} in the middle), {agreement.objects.only_first} only by the first, {agreement.objects.only_second} only by the second.</p>
       {#if agreement.disagreements.length > 0}
-        <ul class="max-h-80 overflow-y-auto border">{#each agreement.disagreements as d, i (i)}<li class="px-2">{@render samples([d.sample])} {d.about.join('; ')}</li>{/each}</ul>
+        <ul class="max-h-80 overflow-y-auto border rounded-md">{#each agreement.disagreements as d, i (i)}<li class="px-2">{@render samples([d.sample])} {d.about.join('; ')}</li>{/each}</ul>
       {/if}
     {:else if part === 'explore' && explored}
       <div class="grid gap-4 xl:grid-cols-2">

@@ -2,7 +2,7 @@
 
 Permanent since 2026-12-13
 ([specification](../specifications/m9.25-ui-ux-product-experience.md)). The redesign is the work of M9.25 and
-is at its first review: audit, three arrangements and prototypes exist, the application is not redesigned. This page is what a change to `apps/desktop` follows until then
+has begun in the application: look and arrangement of the window are those the owner approved, the graph's gestures, the viewer, the project and the studios are still the old ones inside. This page is what a change to `apps/desktop` follows until then
 and afterwards.
 
 | Document | Content |
@@ -13,6 +13,23 @@ and afterwards.
 | [concepts.md](concepts.md) | Three arrangements, compared, and a recommendation |
 | [known-problems.md](known-problems.md) | What is wrong today, with the place in the code |
 | [interactions.json](interactions.json) | The interaction catalogue: format and first entries |
+
+## The window
+
+The graph is the ground and fills what the sheets leave. Where something new goes:
+
+| What it is | Where |
+| --- | --- |
+| A subject one works from (files, versions, a list) | one entry in `sideViews()` or a contribution to the area `left`; the row takes any number |
+| What concerns the selected thing | the properties on the right, in a section |
+| What is done with the open file | the file menu |
+| What a run or a check said | the panel below the graph, closed until one wants it |
+| Another place to work (datasets, calibration) | beside the workflow's name at the top |
+
+A container that can be put away names the control that brings it back
+(`data-opener="<test id>"`); the scenarios in `e2e/` open it the way a person does.
+`pnpm check:window` looks at the window in a page with made-up answers: panels, menus,
+keyboard, sizes and themes. It is not the application.
 
 ## Principles
 

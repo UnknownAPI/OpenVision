@@ -88,7 +88,7 @@
 </script>
 
 <div class="grid h-full content-start gap-4 overflow-y-auto p-4 lg:grid-cols-2" data-testid="data-assist">
-  <section class="flex flex-col gap-2 border p-3">
+  <section class="flex flex-col gap-2 border p-3 rounded-lg">
     <h2 class="font-semibold">Let a workflow propose</h2>
     <p class="text-muted-foreground">It runs on the {which}. What it finds is a proposal until a person accepts it.</p>
     <WorkflowForm {data} {choice} {types} />
@@ -109,7 +109,7 @@
     >
   </section>
 
-  <section class="flex flex-col gap-2 border p-3">
+  <section class="flex flex-col gap-2 border p-3 rounded-lg">
     <h2 class="font-semibold">Carry annotations over to other images</h2>
     <p class="text-muted-foreground">For the same scene moved or turned: the confirmed annotations of one sample become proposals on the {which}.</p>
     <label class="flex items-center gap-2">From sample <input class="ov-select w-32 font-mono" bind:value={from} placeholder={data.annotate.id ?? 's000001'} data-testid="propagate-from" /></label>
@@ -146,7 +146,7 @@
 
   {#if found}
     {@const p = found.proposal}
-    <section class="flex flex-col gap-2 border p-3" data-testid="proposal" data-stored={found.stored}>
+    <section class="flex flex-col gap-2 border p-3 rounded-lg" data-testid="proposal" data-stored={found.stored}>
       <h2 class="font-semibold">{found.stored ? 'Stored' : 'It would make'}</h2>
       <p data-testid="proposal-counts">
         {p.annotations} annotations{p.values > 0 ? ` and ${p.values} values` : ''} on {p.with_proposals} of {p.samples} samples{p.replaced > 0 ? `, in place of ${p.replaced} earlier proposals` : ''}.
@@ -156,7 +156,7 @@
       {#if p.annotated > 0}<p>{p.annotated} samples have annotations already and were left alone.</p>{/if}
       {#each Object.entries(p.problem_counts) as [code, n] (code)}<p class="text-destructive">{words(code)}: {n} samples</p>{/each}
       {#if p.problems.length > 0}
-        <ul class="max-h-40 overflow-y-auto border p-1">
+        <ul class="max-h-40 overflow-y-auto border p-1 rounded-md">
           {#each p.problems as q, i (i)}
             <li class="ov-text"><button class="font-mono underline" onclick={() => look([q.sample])}>{q.sample}</button> {q.message}</li>
           {/each}
@@ -168,7 +168,7 @@
     </section>
   {/if}
 
-  <section class="flex flex-col gap-2 border p-3" data-testid="review-many">
+  <section class="flex flex-col gap-2 border p-3 rounded-lg" data-testid="review-many">
     <h2 class="font-semibold">Review many proposals</h2>
     <p class="text-muted-foreground">Only of the {which}, and only those not reviewed yet. One step to undo.</p>
     <div class="flex flex-wrap gap-2">

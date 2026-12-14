@@ -92,7 +92,7 @@
     <span class="text-muted-foreground">of {study.version}</span>
   </label>
 
-  <fieldset class="flex flex-col gap-1 border p-3">
+  <fieldset class="flex flex-col gap-1 border p-3 rounded-lg">
     <legend class="px-1 font-semibold">What may vary</legend>
     <div class="max-h-72 overflow-y-auto">
       {#each optimize.adjustable as a (placeKey(a.at))}
@@ -121,7 +121,7 @@
     {#if wrong}<p class="text-destructive">{wrong.id}: the end must be above the beginning.</p>{/if}
   </fieldset>
 
-  <fieldset class="flex flex-col gap-2 border p-3">
+  <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
     <legend class="px-1 font-semibold">What is to become better</legend>
     {#each objectives as o, i (i)}
       <div class="flex flex-wrap items-center gap-2">
@@ -140,7 +140,7 @@
   </fieldset>
 
   <label class="flex items-center gap-2"><span class="w-32 shrink-0">Trials</span><input type="number" min="1" class="ov-select w-20" bind:value={trials} data-testid="optimize-trials" /><span class="text-muted-foreground">every one runs the whole partition</span></label>
-  <details class="border p-3">
+  <details class="border p-3 rounded-lg">
     <summary class="cursor-pointer font-semibold">How it searches</summary>
     <div class="mt-2 flex flex-col gap-2">
       <label class="flex items-center gap-2"><span class="w-32 shrink-0">Method</span><select class="ov-select" bind:value={strategy} data-testid="optimize-strategy">{#each optimize.strategies as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>

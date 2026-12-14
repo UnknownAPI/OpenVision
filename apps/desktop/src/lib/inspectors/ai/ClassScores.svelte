@@ -12,7 +12,7 @@
   const unknown = $derived(items.length > 0 && items.every((i) => flag(i, 'accepted') === false));
 </script>
 
-{#if unknown}<div class="text-[10px] text-warning" data-testid="ai-classification-unknown">unknown: no class reached the threshold (a valid answer)</div>{/if}
+{#if unknown}<div class="text-[11px] text-warning" data-testid="ai-classification-unknown">unknown: no class reached the threshold (a valid answer)</div>{/if}
 <ResultTable
   {items}
   {len}

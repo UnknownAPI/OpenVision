@@ -11,7 +11,7 @@
 <div class="flex max-w-4xl flex-col gap-4" data-testid="train-computer">
   {#each train.backends.filter((b) => train.environments[b.id]) as b (b.id)}
     {@const found = train.environments[b.id]!}
-    <section class="flex flex-col gap-2 border p-3">
+    <section class="flex flex-col gap-2 border p-3 rounded-lg">
       <h3 class="font-semibold">{b.name} {b.version}</h3>
       <p class="ov-text">{b.description}</p>
       <p class="ov-text text-muted-foreground">Licence: {b.licence}</p>
@@ -33,7 +33,7 @@
       {:else}
         <p class="ov-text text-destructive" data-testid="train-environment-problem">{found.problem ?? 'It cannot work here.'}</p>
         {#each found.setup as s (s.id)}
-          <div class="border p-2" data-testid="train-setup-{s.id}">
+          <div class="border p-2 rounded-md" data-testid="train-setup-{s.id}">
             <p class="font-medium">{s.title}</p>
             <p>Downloads about {s.download_mb} MB from {s.sources.join(', ')} and takes about {s.disk_mb} MB. It needs {s.needs}.</p>
             <p>Run this yourself, in <span class="font-mono select-text">{found.folder}</span>:</p>

@@ -1,5 +1,7 @@
 <script lang="ts">
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import X from '@lucide/svelte/icons/x';
+  import { Button } from '$lib/components/ui/button';
   import Info from '@lucide/svelte/icons/info';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import type { Diagnostic } from '$lib/bindings/Diagnostic';
@@ -122,18 +124,15 @@
     if (!source) return;
     model.focusIn(null, source.node);
     const output = model.run?.node_outputs[source.node]?.find((o) => o.port === source.port);
-    if (output?.image) model.imageSelection = { node: source.node, port: source.port };
+    if (output?.image) model.showImage({ node: source.node, port: source.port });
   }
 </script>
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="bottom-panel">
-  <div class="flex h-7 shrink-0 items-stretch border-b bg-muted" role="tablist">
+  <div class="flex shrink-0 items-center gap-2 p-2">
+    <div class="ov-pick min-w-0 overflow-x-auto" role="tablist">
     {#each tabs as tab (tab.id)}
       <button
-        class={[
-          'border-b-2 px-3 text-xs hover:text-foreground',
-          model.bottomTab === tab.id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground',
-        ]}
         role="tab"
         aria-selected={model.bottomTab === tab.id}
         data-testid="tab-{tab.id}"
@@ -142,9 +141,11 @@
         {tab.title}{tab.id === 'problems' && problems.length > 0 ? ` (${problems.length})` : ''}
       </button>
     {/each}
+    </div>
     {#if model.runIsStale}
-      <span class="ml-auto self-center px-2 text-[10px] text-warning">Results are from an earlier revision — run again</span>
+      <span class="min-w-0 truncate text-[11px] text-warning">Results are from an earlier revision — run again</span>
     {/if}
+    <Button class="ml-auto" variant="ghost" size="icon-sm" title="Put this away" aria-label="Put this away" onclick={() => (model.shell.lower = false)}><X /></Button>
   </div>
 
   {#if model.bottomTab === 'problems'}
@@ -152,7 +153,7 @@
     {#each problems as problem, index (index)}
       {@const d = problem.diagnostic}
       <button
-        class="flex w-full items-start gap-2 border-b px-2 py-1 text-left hover:bg-accent"
+        class="flex w-full items-start gap-2 border-b px-3 py-1 text-left hover:bg-accent"
         data-testid="problem"
         onclick={() => {
           if (problem.failed) model.showRun(problem.failed.steps, problem.failed.node);
@@ -167,9 +168,9 @@
           <Info class="mt-px size-3.5 shrink-0 text-muted-foreground" />
         {/if}
         <span class="min-w-0 flex-1 text-xs">{d.message}</span>
-        <span class="shrink-0 font-mono text-[10px] text-muted-foreground" data-testid="problem-location">{problem.failed?.where ?? locate(d)}</span>
-        <span class="shrink-0 font-mono text-[10px] text-muted-foreground">{d.code}</span>
-        <span class="w-14 shrink-0 text-right text-[10px] text-muted-foreground">{problem.source}</span>
+        <span class="shrink-0 font-mono text-[11px] text-muted-foreground" data-testid="problem-location">{problem.failed?.where ?? locate(d)}</span>
+        <span class="shrink-0 font-mono text-[11px] text-muted-foreground">{d.code}</span>
+        <span class="w-14 shrink-0 text-right text-[11px] text-muted-foreground">{problem.source}</span>
       </button>
     {:else}
       <div class="p-3 text-xs text-muted-foreground">No problems. The workflow is valid.</div>
@@ -179,7 +180,7 @@
   {:else if model.bottomTab === 'results'}
   <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="results">
     {#if report}
-      <div class="flex items-center gap-2 border-b px-2 py-1 text-xs">
+      <div class="flex items-center gap-2 border-b px-3 py-1 text-xs">
         <span>Run</span>
         <span class="font-semibold" class:text-success={report.status === 'completed'} class:text-destructive={report.status !== 'completed'}>
           {report.status}
@@ -187,24 +188,24 @@
         <span class="text-muted-foreground">in {formatDuration(report.total_duration_ns)}</span>
       </div>
       <table class="w-full text-xs">
-        <thead class="text-left text-[10px] text-muted-foreground">
+        <thead class="text-left text-[11px] text-muted-foreground">
           <tr class="border-b">
-            <th class="px-2 py-1 font-medium">Output</th>
-            <th class="px-2 py-1 font-medium">Value</th>
-            <th class="px-2 py-1 font-medium">Unit</th>
-            <th class="px-2 py-1 font-medium">Validity</th>
+            <th class="px-3 py-1 font-medium">Output</th>
+            <th class="px-3 py-1 font-medium">Value</th>
+            <th class="px-3 py-1 font-medium">Unit</th>
+            <th class="px-3 py-1 font-medium">Validity</th>
           </tr>
         </thead>
         <tbody>
           {#each Object.entries(report.outputs) as [id, published] (id)}
             {#if published}
               <tr class="cursor-pointer border-b hover:bg-accent" data-testid="result-{id}" onclick={() => showOutput(id)}>
-                <td class="px-2 py-1 font-mono">{id}</td>
-                <td class="px-2 py-1 font-mono">
+                <td class="px-3 py-1 font-mono">{id}</td>
+                <td class="px-3 py-1 font-mono">
                   {#if published.value === null}—{:else}<ValueView value={published.value} types={model.types} />{/if}
                 </td>
-                <td class="px-2 py-1 text-muted-foreground">{published.unit ?? ''}</td>
-                <td class="px-2 py-1">
+                <td class="px-3 py-1 text-muted-foreground">{published.unit ?? ''}</td>
+                <td class="px-3 py-1">
                   {#if published.validity.state === 'valid'}
                     <span class="text-success">valid</span>
                   {:else}
@@ -229,23 +230,23 @@
   <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" data-testid="timings">
     <ProfileSummary {model} />
     {#if report}
-      <div class="flex items-center gap-2 border-b px-2 py-0.5 text-[10px] text-muted-foreground">
-        <button class="border px-1 hover:bg-accent" data-testid="trace-expand" onclick={() => (expanded = allPaths(report))}>Expand all</button>
-        <button class="border px-1 hover:bg-accent" data-testid="trace-collapse" onclick={() => (expanded = new Set())}>Collapse</button>
+      <div class="flex items-center gap-2 border-b px-2 py-0.5 text-[11px] text-muted-foreground">
+        <button class="rounded-md bg-field px-2 py-0.5 hover:bg-accent" data-testid="trace-expand" onclick={() => (expanded = allPaths(report))}>Expand all</button>
+        <button class="rounded-md bg-field px-2 py-0.5 hover:bg-accent" data-testid="trace-collapse" onclick={() => (expanded = new Set())}>Collapse</button>
         <span>
           Time includes the subgraphs a node ran; Own is without them.
           {#if report.trace_truncated}<span class="text-warning" data-testid="trace-truncated">The trace was cut: some subgraph runs are only counted.</span>{/if}
         </span>
       </div>
       <table class="w-full text-xs">
-        <thead class="text-left text-[10px] text-muted-foreground">
+        <thead class="text-left text-[11px] text-muted-foreground">
           <tr class="border-b">
-            <th class="px-2 py-1 font-medium">Node / run</th>
-            <th class="px-2 py-1 font-medium">Type / subgraph</th>
-            <th class="px-2 py-1 font-medium">Status</th>
-            <th class="px-2 py-1 text-right font-medium">Time</th>
-            <th class="px-2 py-1 text-right font-medium">Own</th>
-            <th class="w-1/4 px-2 py-1 font-medium"></th>
+            <th class="px-3 py-1 font-medium">Node / run</th>
+            <th class="px-3 py-1 font-medium">Type / subgraph</th>
+            <th class="px-3 py-1 font-medium">Status</th>
+            <th class="px-3 py-1 text-right font-medium">Time</th>
+            <th class="px-3 py-1 text-right font-medium">Own</th>
+            <th class="w-1/4 px-3 py-1 font-medium"></th>
           </tr>
         </thead>
         <tbody>
@@ -256,7 +257,7 @@
               data-testid="{row.depth === 0 ? 'timing' : 'trace'}-{row.path}"
               onclick={() => showRow(row)}
             >
-              <td class="px-2 py-1 font-mono" style="padding-left:{0.5 + row.depth * 0.9}rem">
+              <td class="px-3 py-1 font-mono" style="padding-left:{0.5 + row.depth * 0.9}rem">
                 {#if row.expandable}
                   <button
                     class="mr-1 inline-block w-3 text-muted-foreground hover:text-foreground"
@@ -269,28 +270,28 @@
                 {:else}<span class="mr-1 inline-block w-3"></span>{/if}
                 <span class:italic={row.kind === 'run'}>{row.title}</span>
                 {#if row.omitted > 0}
-                  <span class="text-[10px] text-muted-foreground" title="Subgraph runs that completed and are not in the report">+{row.omitted} not listed</span>
+                  <span class="text-[11px] text-muted-foreground" title="Subgraph runs that completed and are not in the report">+{row.omitted} not listed</span>
                 {/if}
               </td>
-              <td class="px-2 py-1 font-mono text-muted-foreground">{row.detail}</td>
-              <td class="px-2 py-1" class:text-success={row.status === 'ok' || row.status === 'completed'} class:text-destructive={row.status === 'failed' || row.status === 'cancelled'}>
+              <td class="px-3 py-1 font-mono text-muted-foreground">{row.detail}</td>
+              <td class="px-3 py-1" class:text-success={row.status === 'ok' || row.status === 'completed'} class:text-destructive={row.status === 'failed' || row.status === 'cancelled'}>
                 {row.status}
-                {#if row.reuse}<span class="ml-1 text-[10px] text-muted-foreground" title={row.reuse.why} data-testid="reuse-{row.path}" data-again={row.reuse.again}>{row.reuse.again ? 'used again' : `computed: ${row.reuse.why}`}</span>{/if}
+                {#if row.reuse}<span class="ml-1 text-[11px] text-muted-foreground" title={row.reuse.why} data-testid="reuse-{row.path}" data-again={row.reuse.again}>{row.reuse.again ? 'used again' : `computed: ${row.reuse.why}`}</span>{/if}
                 {#if row.error}<span class="ml-1 text-destructive" title={row.error.message}>[{row.error.kind}]</span>{/if}
                 {#if row.outputs.length > 0}
-                  <span class="ml-1 font-mono text-[10px] text-muted-foreground">{row.outputs.map(([port, text]) => `${port} = ${text}`).join(', ')}</span>
+                  <span class="ml-1 font-mono text-[11px] text-muted-foreground">{row.outputs.map(([port, text]) => `${port} = ${text}`).join(', ')}</span>
                 {/if}
               </td>
-              <td class="px-2 py-1 text-right font-mono">{row.status === 'skipped' ? '—' : formatDuration(row.inclusiveNs)}</td>
-              <td class="px-2 py-1 text-right font-mono text-muted-foreground">{row.status === 'skipped' ? '' : formatDuration(row.exclusiveNs)}</td>
-              <td class="px-2 py-1">
-                <div class="h-1.5 bg-primary/70" style="width:{(row.exclusiveNs / slowest) * 100}%"></div>
+              <td class="px-3 py-1 text-right font-mono">{row.status === 'skipped' ? '—' : formatDuration(row.inclusiveNs)}</td>
+              <td class="px-3 py-1 text-right font-mono text-muted-foreground">{row.status === 'skipped' ? '' : formatDuration(row.exclusiveNs)}</td>
+              <td class="px-3 py-1">
+                <div class="h-1.5 rounded-full bg-primary/60" style="width:{(row.exclusiveNs / slowest) * 100}%"></div>
               </td>
             </tr>
           {/each}
           <tr>
-            <td class="px-2 py-1 text-muted-foreground" colspan="3">Total, including engine overhead</td>
-            <td class="px-2 py-1 text-right font-mono">{formatDuration(report.total_duration_ns)}</td>
+            <td class="px-3 py-1 text-muted-foreground" colspan="3">Total, including engine overhead</td>
+            <td class="px-3 py-1 text-right font-mono">{formatDuration(report.total_duration_ns)}</td>
             <td></td>
             <td></td>
           </tr>

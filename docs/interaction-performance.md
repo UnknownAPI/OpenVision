@@ -162,6 +162,21 @@ are the application's, the rest is there without it. `interaction.mjs` now has
 the same control phase, so that the next CI run can say it for the application;
 until then this is an explanation and not a proof.
 
+### The window as sheets
+
+The graph goes on under round sheets with soft shadows since 2026-12-14. Whether that
+costs something while zooming, in the bench, old and new window in turns
+(raw: `bench/results/window-*.json`), 5 rounds each, processor slowed down four times:
+
+| | Latency, median, before | after | Late pictures before | after |
+| --- | --- | --- | --- | --- |
+| 50 nodes | 118, 73 ms | 58, 54 ms | 76, 43 | 25, 22 |
+| 500 nodes | 72, 97 ms | 66, 68 ms | 37, 60 | 20, 38 |
+
+No sign that it is slower. It is **not** said to be faster: the graph's place has another
+size and shows other nodes, the two runs of the old window lie far apart, and this is not
+the application.
+
 ## Dragging from the node library
 
 The library uses the browser's own dragging (`draggable`). That decides what is

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { AppModel, AUTO_RUN_DELAY_MS } from './app.svelte';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
-import Toolbar from '$lib/panels/Toolbar.svelte';
+import Tools from '../../test/Tools.svelte';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, AUTO_RUN_DELAY_MS * 2));
 
@@ -42,7 +42,7 @@ describe('recomputation', () => {
   it('never runs a workflow with effects, state or resources by itself, and says why', async () => {
     const blocked = { automatic: false, blockers: [{ code: 'side-effect-node', message: 'node `log` (example.journal.append) acts outside the workflow', node: 'log' }] };
     const { backend, model: m } = await model((b) => (b.doc = { ...fixtures.document(), recompute: blocked }));
-    render(Toolbar, { model: m });
+    render(Tools, { model: m });
     const toggle = screen.getByTestId('auto-run') as HTMLInputElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.closest('label')?.getAttribute('title')).toContain('acts outside the workflow');
@@ -54,7 +54,7 @@ describe('recomputation', () => {
 
   it('a change during a run starts a new run; the obsolete one is dropped quietly', async () => {
     const { backend, model: m } = await model();
-    render(Toolbar, { model: m });
+    render(Tools, { model: m });
     await fireEvent.click(screen.getByTestId('auto-run'));
     let open!: () => void;
     backend.runGate = new Promise((resolve) => (open = resolve));

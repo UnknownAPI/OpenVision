@@ -2,54 +2,74 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Theme tokens (shadcn-svelte, zinc base). Corners are square throughout. */
+/* Design tokens (docs/ux/design-system.md). Neutral surfaces with a trace of the
+   accent's hue, one accent, and strong colour only where something is said: an
+   outcome, a problem, a choice. The graph is the ground (`background`); panels
+   lie on it as sheets (`panel`). `border` is a hint of a line inside a sheet;
+   between sheets there is none. */
 :root {
-  --radius: 0rem;
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.21 0.006 285.885);
+  color-scheme: light;
+  --radius: 0.5rem;
+  --background: oklch(0.955 0.002 255);
+  --foreground: oklch(0.24 0.01 255);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.006 285.885);
+  --card-foreground: oklch(0.24 0.01 255);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.006 285.885);
-  --primary: oklch(0.47 0.13 250);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.95 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.955 0.001 286.375);
-  --muted-foreground: oklch(0.47 0.016 285.938);
-  --accent: oklch(0.93 0.004 286.32);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.55 0.22 27);
-  --border: oklch(0.88 0.004 286.32);
-  --input: oklch(0.88 0.004 286.32);
-  --ring: oklch(0.55 0.13 250);
-  --success: oklch(0.5 0.14 150);
-  --warning: oklch(0.6 0.15 70);
-  --panel: oklch(0.965 0.001 286);
+  --popover-foreground: oklch(0.24 0.01 255);
+  --primary: oklch(0.5 0.145 255);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.91 0.004 255);
+  --secondary-foreground: oklch(0.24 0.01 255);
+  --muted: oklch(0.955 0.002 255);
+  --muted-foreground: oklch(0.47 0.012 255);
+  --accent: oklch(0.2 0.02 255 / 0.07);
+  --accent-foreground: oklch(0.24 0.01 255);
+  --chosen: oklch(0.55 0.13 255 / 0.12);
+  --destructive: oklch(0.52 0.19 25);
+  --border: oklch(0.2 0.02 255 / 0.07);
+  --input: oklch(0.2 0.02 255 / 0.2);
+  --field: oklch(0.2 0.02 255 / 0.055);
+  --ring: oklch(0.5 0.145 255);
+  --success: oklch(0.48 0.12 152);
+  --warning: oklch(0.53 0.12 65);
+  --panel: oklch(1 0 0);
+  --dots: oklch(0.2 0.02 255 / 0.13);
+  --shadow-small: 0 0 0 1px oklch(0.2 0.02 255 / 0.05), 0 1px 2px oklch(0.2 0.02 255 / 0.08);
+  --shadow-sheet: 0 0 0 1px oklch(0.2 0.02 255 / 0.05), 0 2px 6px oklch(0.2 0.02 255 / 0.08), 0 8px 24px oklch(0.2 0.02 255 / 0.12);
+  --motion-press: 80ms;
+  --motion-menu: 120ms;
+  --motion-panel: 180ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .dark {
-  --background: oklch(0.2 0.004 286);
-  --foreground: oklch(0.92 0 0);
-  --card: oklch(0.235 0.005 286);
-  --card-foreground: oklch(0.92 0 0);
-  --popover: oklch(0.235 0.005 286);
-  --popover-foreground: oklch(0.92 0 0);
-  --primary: oklch(0.68 0.13 245);
-  --primary-foreground: oklch(0.16 0.005 286);
-  --secondary: oklch(0.29 0.006 286);
-  --secondary-foreground: oklch(0.92 0 0);
-  --muted: oklch(0.27 0.006 286);
-  --muted-foreground: oklch(0.7 0.015 286);
-  --accent: oklch(0.31 0.008 286);
-  --accent-foreground: oklch(0.96 0 0);
-  --destructive: oklch(0.68 0.19 25);
-  --border: oklch(0.33 0.006 286);
-  --input: oklch(0.36 0.006 286);
-  --ring: oklch(0.62 0.13 245);
-  --success: oklch(0.72 0.16 150);
-  --warning: oklch(0.78 0.15 80);
-  --panel: oklch(0.225 0.004 286);
+  color-scheme: dark;
+  --background: oklch(0.185 0.004 255);
+  --foreground: oklch(0.93 0.003 255);
+  --card: oklch(0.262 0.006 255);
+  --card-foreground: oklch(0.93 0.003 255);
+  --popover: oklch(0.262 0.006 255);
+  --popover-foreground: oklch(0.93 0.003 255);
+  --primary: oklch(0.72 0.12 250);
+  --primary-foreground: oklch(0.17 0.02 255);
+  --secondary: oklch(0.34 0.008 255);
+  --secondary-foreground: oklch(0.93 0.003 255);
+  --muted: oklch(0.275 0.005 255);
+  --muted-foreground: oklch(0.72 0.01 255);
+  --accent: oklch(0.95 0.01 255 / 0.08);
+  --accent-foreground: oklch(0.96 0.003 255);
+  --chosen: oklch(0.7 0.12 250 / 0.17);
+  --destructive: oklch(0.72 0.16 25);
+  --border: oklch(0.95 0.01 255 / 0.07);
+  --input: oklch(0.95 0.01 255 / 0.2);
+  --field: oklch(0.95 0.01 255 / 0.07);
+  --ring: oklch(0.72 0.12 250);
+  --success: oklch(0.76 0.13 155);
+  --warning: oklch(0.8 0.12 80);
+  --panel: oklch(0.235 0.005 255);
+  --dots: oklch(0.95 0.01 255 / 0.1);
+  --shadow-small: 0 0 0 1px oklch(0.95 0.01 255 / 0.06), 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-sheet: 0 0 0 1px oklch(0.95 0.01 255 / 0.06), 0 2px 6px oklch(0 0 0 / 0.25), 0 8px 24px oklch(0 0 0 / 0.35);
 }
 
 @theme inline {
@@ -74,10 +94,12 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-panel: var(--panel);
-  --radius-sm: 0rem;
-  --radius-md: 0rem;
-  --radius-lg: 0rem;
-  --radius-xl: 0rem;
+  --color-field: var(--field);
+  --color-chosen: var(--chosen);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.125rem;
   --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo, monospace;
 }
@@ -111,8 +133,19 @@
     width: 10px;
     height: 10px;
   }
+  /* Whatever is pressed or filled in has round corners, unless it says otherwise. */
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    border-radius: var(--radius-sm);
+  }
   ::-webkit-scrollbar-thumb {
-    background: var(--border);
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background: var(--input);
+    background-clip: padding-box;
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
@@ -122,7 +155,7 @@
 /* Svelte Flow, themed from the same tokens. */
 .svelte-flow {
   --xy-background-color: var(--background);
-  --xy-background-pattern-dots-color-default: var(--border);
+  --xy-background-pattern-dots-color-default: var(--dots);
   --xy-edge-stroke-default: var(--muted-foreground);
   --xy-edge-stroke-selected-default: var(--primary);
   --xy-connectionline-stroke-default: var(--primary);
@@ -130,11 +163,11 @@
   --xy-handle-border-color-default: var(--card);
   --xy-minimap-background-color-default: var(--panel);
   --xy-minimap-mask-background-color-default: color-mix(in oklch, var(--background) 70%, transparent);
-  --xy-minimap-node-background-color-default: var(--border);
+  --xy-minimap-node-background-color-default: var(--input);
   --xy-controls-button-background-color-default: var(--card);
-  --xy-controls-button-background-color-hover-default: var(--accent);
+  --xy-controls-button-background-color-hover-default: var(--muted);
   --xy-controls-button-color-default: var(--foreground);
-  --xy-controls-button-border-color-default: var(--border);
+  --xy-controls-button-border-color-default: transparent;
   --xy-selection-background-color-default: color-mix(in oklch, var(--primary) 12%, transparent);
   --xy-selection-border-default: 1px solid var(--primary);
   --xy-attribution-background-color-default: transparent;
@@ -146,19 +179,26 @@
 
 /* Native controls used where a full component would add nothing. */
 .ov-select {
-  height: 1.5rem;
+  height: 1.625rem;
   min-width: 0;
-  border: 1px solid var(--input);
-  background: var(--background);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--field);
   color: var(--foreground);
-  padding: 0 0.25rem;
+  padding: 0 0.5rem;
   font-size: 12px;
 }
+.ov-select option,
+.ov-select optgroup {
+  background: var(--popover);
+  color: var(--foreground);
+}
 .ov-select:focus-visible {
-  outline: 1px solid var(--ring);
+  outline: 2px solid var(--ring);
+  outline-offset: -1px;
 }
 .ov-section {
-  @apply border-b bg-muted px-2 py-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase;
+  @apply px-3 pt-3 pb-1.5 text-xs font-semibold;
 }
 
 /* Ports stay easy to grab when the graph is zoomed out: the hit area is
@@ -174,4 +214,118 @@
   content: "";
   position: absolute;
   inset: -7px;
+}
+
+/* A sheet on the ground: no line around it, only its own light. */
+.ov-sheet {
+  background: var(--panel);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sheet);
+}
+.ov-float {
+  background: var(--popover);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sheet);
+}
+/* One of a few, in one piece. */
+.ov-pick {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--field);
+}
+.ov-pick > button {
+  height: 1.625rem;
+  padding: 0 0.6rem;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  transition: background var(--motion-press) var(--ease), color var(--motion-press) var(--ease);
+}
+.ov-pick > button:hover {
+  color: var(--foreground);
+}
+.ov-pick > button[aria-selected="true"] {
+  background: var(--panel);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: var(--shadow-small);
+}
+.dark .ov-pick > button[aria-selected="true"] {
+  background: var(--secondary);
+  box-shadow: none;
+}
+.ov-key {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+/* A pane of the window: its sheet's light and the ground go beyond it. */
+.ov-free {
+  overflow: visible !important;
+  min-width: 0;
+  min-height: 0;
+}
+/* Between two sheets: a gap that can be taken hold of, and no line. */
+.ov-gap {
+  background: transparent !important;
+  z-index: 11;
+}
+.ov-gap[data-direction="horizontal"] {
+  width: 10px !important;
+}
+.ov-gap[data-direction="vertical"] {
+  height: 10px !important;
+}
+.ov-gap::after {
+  inset: auto !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 4px !important;
+  height: 36px !important;
+  translate: -50% -50%;
+  transform: none !important;
+  border-radius: 2px;
+  background: var(--muted-foreground);
+  opacity: 0;
+  transition: opacity var(--motion-press) var(--ease);
+}
+.ov-gap[data-direction="vertical"]::after {
+  width: 36px !important;
+  height: 4px !important;
+}
+.ov-gap:hover::after,
+.ov-gap:focus-visible::after,
+.ov-gap[data-active]::after {
+  opacity: 0.8;
+}
+
+/* The graph is the ground: it goes on under the sheets around its pane, while
+   its place, its controls and what is dropped on it keep to the pane. */
+.ov-ground .svelte-flow {
+  overflow: visible !important;
+}
+.ov-ground .svelte-flow__controls,
+.ov-ground .svelte-flow__minimap {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-small);
+}
+.ov-ground .svelte-flow__panel {
+  margin: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
 }

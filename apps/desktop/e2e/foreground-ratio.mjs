@@ -287,11 +287,15 @@ async function main() {
   await shot('2-run-dark');
 
   console.log('themes');
+  // It starts as the system is set, which differs between machines.
+  const dark = () => page.evaluate(`document.documentElement.classList.contains('dark')`);
+  const atFirst = await dark();
   await page.click('[aria-label="Toggle theme"]');
-  await page.waitFor(`!document.documentElement.classList.contains('dark')`, 'the light theme');
-  check(true, 'the theme switches to light');
-  await shot('3-run-light');
+  await page.waitFor(`document.documentElement.classList.contains('dark') !== ${atFirst}`, 'the other theme');
+  check(true, `the theme switches to ${atFirst ? 'light' : 'dark'}`);
+  await shot('3-run-other-theme');
   await page.click('[aria-label="Toggle theme"]');
+  await page.waitFor(`document.documentElement.classList.contains('dark') === ${atFirst}`, 'the first theme');
 
   console.log('enum input rendered from backend type metadata');
   const mode = tid('inspector-input-mode');

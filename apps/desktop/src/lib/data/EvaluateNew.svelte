@@ -146,7 +146,7 @@
   </div>
   {#each use?.warnings ?? [] as w, i (i)}<p class="text-amber-600 dark:text-amber-400">{w}</p>{/each}
 
-  <fieldset class="flex flex-col gap-2 border p-3">
+  <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
     <legend class="px-1 font-semibold">What is evaluated</legend>
     <select class="ov-select self-start" bind:value={from} aria-label="Where the predictions come from"><option value="workflow">a workflow</option><option value="file">a file with predictions</option></select>
     {#if from === 'file'}
@@ -164,7 +164,7 @@
     {/if}
   </fieldset>
 
-  <details class="border p-3">
+  <details class="border p-3 rounded-lg">
     <summary class="cursor-pointer font-semibold">What counts as right</summary>
     <div class="mt-2 flex flex-wrap items-center gap-3">
       <label>A thing is found from an overlap of <input type="number" min="0.05" max="1" step="any" class="ov-select w-16" bind:value={overlap} /></label>
@@ -173,7 +173,7 @@
     </div>
   </details>
 
-  <details class="border p-3" data-testid="study-conditions">
+  <details class="border p-3 rounded-lg" data-testid="study-conditions">
     <summary class="cursor-pointer font-semibold">Under changed conditions</summary>
     <p class="my-2 text-muted-foreground">Every image is tried as it is and changed step by step. Changed images are no further samples.</p>
     <div class="flex flex-col gap-2">
@@ -193,7 +193,7 @@
     </div>
   </details>
 
-  <fieldset class="flex flex-col gap-2 border p-3">
+  <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
     <legend class="px-1 font-semibold">What must hold</legend>
     <p class="text-muted-foreground">Passing this is evidence on these samples. It releases nothing for production.</p>
     {#each gates as g, i (i)}

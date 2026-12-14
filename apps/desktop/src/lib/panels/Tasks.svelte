@@ -7,7 +7,7 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import { isOver } from '$lib/state/tasks.svelte';
 
-  let { model }: { model: AppModel } = $props();
+  let { model, below = false }: { model: AppModel; below?: boolean } = $props();
   const tasks = $derived(model.tasks);
   let open = $state(false);
   onMount(() => tasks.follow());
@@ -20,9 +20,9 @@
 
 {#if tasks.active.length > 0 || open}
   <span class="relative">
-    <button class="hover:text-foreground" aria-expanded={open} onclick={() => (open = !open)} data-testid="tasks-open">{tasks.active.length === 0 ? 'nothing in the background' : `${tasks.active.length} in the background`}</button>
+    <button class="h-7 rounded-md px-2 whitespace-nowrap hover:bg-accent" aria-expanded={open} onclick={() => (open = !open)} data-testid="tasks-open">{tasks.active.length === 0 ? 'nothing in the background' : `${tasks.active.length} in the background`}</button>
     {#if open}
-      <div class="absolute right-0 bottom-6 z-50 max-h-80 w-96 overflow-y-auto border bg-panel p-2 text-foreground shadow-lg" role="dialog" aria-label="Work in the background" data-testid="tasks">
+      <div class="ov-float absolute right-0 z-50 max-h-80 w-96 overflow-y-auto p-3 text-xs text-foreground {below ? 'top-8' : 'bottom-8'}" role="dialog" aria-label="Work in the background" data-testid="tasks">
         {#each tasks.tasks.slice(0, 20) as t (t.id)}
           <div class="flex items-start gap-2 border-b py-1" data-testid="task-{t.id}" data-status={t.status}>
             <div class="min-w-0 flex-1">

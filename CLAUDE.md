@@ -260,7 +260,7 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `ov_tasks::tracked`.
 - In the desktop everything that replaces the document goes through
   `AppModel.#inOrder`; a gesture in progress is transient state of the window.
-- Interface (docs/ux/README.md): until the redesign of M9.25 a change adds no
+- Interface (docs/ux/README.md, "The window" says where a new thing goes): a change adds no
   permanent panel and no permanent toolbar button, shows essentials first and
   folds the rest away, keeps meaning out of components, makes one gesture one
   command and one undo step, and never shows a late answer for something else.

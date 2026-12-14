@@ -32,7 +32,7 @@
     <p class="text-muted-foreground">They are more pictures, not more parts, and are never made of what is validated or tested with. Take only what can happen to these parts: a turned or mirrored part may be another one.</p>
     {#each steps as s, i (i)}
       {@const t = known.find((k) => k.id === s.transformation)}
-      <div class="flex flex-col gap-1 border p-2">
+      <div class="flex flex-col gap-1 border p-2 rounded-md">
         <div class="flex items-center gap-2">
           <span class="font-medium">{t?.title ?? s.transformation}</span>
           <label>in <input type="number" min="0.01" max="1" step="any" class="ov-select w-16" value={s.probability ?? 1} onchange={(e) => set(i, { ...s, probability: Number(e.currentTarget.value) })} /> of the cases</label>

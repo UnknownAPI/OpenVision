@@ -85,7 +85,7 @@
       <label class="flex items-center gap-1" title="The workflow input that receives each sample's file">
         input
         <select
-          class="rounded border bg-background px-1"
+          class="rounded bg-field px-1"
           value={data.target ?? ''}
           onchange={(e) => (data.input = e.currentTarget.value || null)}
           data-testid="dataset-input"
@@ -97,7 +97,7 @@
       <label class="flex items-center gap-1" title="The boolean output that accepts (true) or rejects (false) a part">
         verdict
         <select
-          class="rounded border bg-background px-1"
+          class="rounded bg-field px-1"
           value={data.verdictOutput ?? ''}
           onchange={(e) => (data.verdict = e.currentTarget.value || null)}
           data-testid="dataset-verdict"
@@ -109,7 +109,7 @@
       <label class="flex items-center gap-1" title="A string output naming each part's outcome (good, to clean, unknown …), one of the dataset's outcomes; none: classify by the verdict">
         outcome
         <select
-          class="rounded border bg-background px-1"
+          class="rounded bg-field px-1"
           value={data.outcomeOutput ?? ''}
           onchange={(e) => (data.outcome = e.currentTarget.value)}
           data-testid="dataset-outcome"
@@ -162,17 +162,17 @@
       <Button variant="ghost" size="xs" onclick={() => data.step(-1)} aria-label="Previous sample"><ChevronLeft class="size-3" /></Button>
       <Button variant="ghost" size="xs" onclick={() => data.step(1)} aria-label="Next sample"><ChevronRight class="size-3" /></Button>
       <input
-        class="w-40 rounded border bg-background px-1"
+        class="w-40 rounded bg-field px-1"
         placeholder="Filter by name"
         value={data.text}
         oninput={(e) => (data.text = e.currentTarget.value)}
         aria-label="Filter samples by name"
       />
-      <select class="rounded border bg-background px-1" value={data.expected ?? ''} onchange={(e) => (data.expected = (e.currentTarget.value || null) as Expected | null)} aria-label="Filter by expected">
+      <select class="rounded bg-field px-1" value={data.expected ?? ''} onchange={(e) => (data.expected = (e.currentTarget.value || null) as Expected | null)} aria-label="Filter by expected">
         <option value="">any expected</option>
         {#each EXPECTED as e (e)}<option value={e}>{e}</option>{/each}
       </select>
-      <select class="rounded border bg-background px-1" value={data.tag ?? ''} onchange={(e) => (data.tag = e.currentTarget.value || null)} aria-label="Filter by tag">
+      <select class="rounded bg-field px-1" value={data.tag ?? ''} onchange={(e) => (data.tag = e.currentTarget.value || null)} aria-label="Filter by tag">
         <option value="">any tag</option>
         {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
       </select>
@@ -183,7 +183,7 @@
     </div>
     <div class="min-h-0 flex-1 overflow-auto">
       <table class="w-full">
-        <thead class="sticky top-0 bg-muted text-left text-[10px] text-muted-foreground">
+        <thead class="sticky top-0 bg-muted text-left text-[11px] text-muted-foreground">
           <tr>
             <th class="w-12 px-1 font-normal"></th>
             <th class="px-2 font-normal">Sample</th>
@@ -209,13 +209,13 @@
                 >
                   {sample.name}
                 </button>
-                <span class="font-mono text-[10px] text-muted-foreground">{sample.id}</span>
+                <span class="font-mono text-[11px] text-muted-foreground">{sample.id}</span>
                 {#if data.missing.has(sample.id)}<span class="text-destructive">missing</span>{/if}
                 {#if data.changed.has(sample.id)}<span class="text-warning">changed</span>{/if}
               </td>
               <td class="px-2">
                 <select
-                  class="rounded border bg-background px-1"
+                  class="rounded bg-field px-1"
                   value={sample.expected ?? 'unknown'}
                   onchange={(e) => data.setExpected(sample.id, e.currentTarget.value as Expected)}
                   aria-label="Expected for {sample.name}"
@@ -224,7 +224,7 @@
                 </select>
                 {#if data.outcomes.length > 0}
                   <select
-                    class="rounded border bg-background px-1"
+                    class="rounded bg-field px-1"
                     value={sample.expected_outcome ?? ''}
                     onchange={(e) => data.setExpectedOutcome(sample.id, e.currentTarget.value || null)}
                     aria-label="Expected outcome for {sample.name}"
@@ -241,7 +241,7 @@
                 {/each}
                 {#if data.selected === sample.id}
                   <input
-                    class="w-20 rounded border bg-background px-1"
+                    class="w-20 rounded bg-field px-1"
                     placeholder="add tag"
                     bind:value={newTag}
                     onkeydown={(e) => {

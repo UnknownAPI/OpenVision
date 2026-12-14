@@ -59,7 +59,7 @@
 <svelte:window onkeydown={keydown} />
 
 <section class="flex min-h-0 flex-1 flex-col text-xs" aria-label="Dataset Studio" data-testid="dataset-studio">
-  <header class="flex h-9 shrink-0 items-center gap-1 border-b bg-panel px-2">
+  <header class="flex h-9 shrink-0 items-center gap-1 px-3">
     <span class="font-semibold">Dataset Studio</span>
     {#if overview}
       <span class="max-w-56 truncate" title={overview.path} data-testid="data-name">{overview.header.name || fileName(overview.path)}</span>
@@ -84,7 +84,7 @@
 
   {#if freezing && overview}
     <form
-      class="flex shrink-0 flex-wrap items-center gap-2 border-b bg-panel px-3 py-1.5"
+      class="flex shrink-0 flex-wrap items-center gap-2 bg-panel px-3 py-1.5"
       onsubmit={(e) => {
         e.preventDefault();
         void freeze();
@@ -99,7 +99,7 @@
   {/if}
   {#if data.error}
     <div class="ov-text flex shrink-0 items-start gap-2 border-b border-destructive/40 bg-destructive/10 px-3 py-1 text-destructive" role="alert" data-testid="data-error">
-      <span class="min-w-0 flex-1">{data.error.message} <span class="font-mono text-[10px] opacity-70">[{data.error.kind}]</span></span>
+      <span class="min-w-0 flex-1">{data.error.message} <span class="font-mono text-[11px] opacity-70">[{data.error.kind}]</span></span>
       <button aria-label="Dismiss" onclick={() => (data.error = null)}><X class="size-3.5" /></button>
     </div>
   {/if}
@@ -113,12 +113,11 @@
   {#if !overview}
     <DataHome {data} />
   {:else}
-    <div class="flex shrink-0 border-b bg-panel" role="tablist" aria-label="Dataset">
+    <div class="ov-pick mx-3 mb-2 shrink-0 self-start" role="tablist" aria-label="Dataset">
       {#each tabs as t (t.id)}
         <button
           role="tab"
           aria-selected={data.tab === t.id}
-          class="border-b-2 px-3 py-1.5 {data.tab === t.id ? 'border-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}"
           onclick={() => (data.tab = t.id)}
           data-testid="data-tab-{t.id}">{t.title}</button
         >

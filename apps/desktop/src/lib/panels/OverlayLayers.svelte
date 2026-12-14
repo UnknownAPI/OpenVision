@@ -20,7 +20,7 @@
   const number = (event: Event) => Number((event.currentTarget as HTMLInputElement).value);
 </script>
 
-<div class="border-b bg-panel px-2 py-1 text-[11px]" data-testid="overlay-layers">
+<div class="bg-panel px-2 py-1 text-[11px]" data-testid="overlay-layers">
   <div class="flex flex-wrap items-center gap-x-2 gap-y-1 pb-1">
     <span class="font-semibold">Overlay layers</span>
     <label class="flex items-center gap-1" title="Hides every overlay; each layer keeps its own visibility">
@@ -45,7 +45,7 @@
       />
     </label>
     {#if model.layers.length > 3}
-      <input class="h-5 w-24 rounded border bg-background px-1" placeholder="filter" bind:value={filter} aria-label="Filter layers" data-testid="layers-filter" />
+      <input class="h-5 w-24 rounded bg-field px-1" placeholder="filter" bind:value={filter} aria-label="Filter layers" data-testid="layers-filter" />
     {/if}
   </div>
   {#if groups.length > 0}
@@ -101,7 +101,7 @@
      </div>
      <div class="flex flex-wrap items-center gap-1.5 pl-5">
       <input
-        class="h-5 w-16 rounded border bg-background px-1"
+        class="h-5 w-16 rounded bg-field px-1"
         placeholder="group"
         value={layer.group}
         onchange={(e) => model.setLayer(layer.key, { group: e.currentTarget.value })}
@@ -117,7 +117,7 @@
       />
       <input
         type="number"
-        class="h-5 w-10 rounded border bg-background px-1"
+        class="h-5 w-10 rounded bg-field px-1"
         min="0.5"
         max="8"
         step="0.5"

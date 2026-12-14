@@ -146,7 +146,7 @@
           {/if}
 
           {#if definition?.text || only.text}
-            <fieldset class="flex flex-col gap-1 border p-2">
+            <fieldset class="flex flex-col gap-1 border p-2 rounded-md">
               <legend class="px-1 text-muted-foreground">Text, exactly as printed</legend>
               <input
                 class="ov-select font-mono"
@@ -166,7 +166,7 @@
 
           {#if definition?.measurement || only.measurement}
             {@const m = only.measurement}
-            <fieldset class="flex flex-col gap-1 border p-2" data-testid="annotation-measurement">
+            <fieldset class="flex flex-col gap-1 border p-2 rounded-md" data-testid="annotation-measurement">
               <legend class="px-1 text-muted-foreground">What a measurement should give</legend>
               <div class="flex gap-1">
                 <input class="ov-select flex-1" disabled={fixed} value={m?.quantity ?? ''} placeholder="quantity" onchange={(e) => measurement(only, { quantity: e.currentTarget.value.trim() })} aria-label="Quantity" />
@@ -191,7 +191,7 @@
 
           {#if only.geometry}
             {@const geometry = only.geometry}
-            <details class="border p-2">
+            <details class="border p-2 rounded-md">
               <summary class="cursor-pointer text-muted-foreground">{data.app.types.get(geometry.type)?.display_name ?? geometry.type}</summary>
               <div class="mt-1">
                 <ValueField value={geometry.value} type={geometry.type} types={data.app.types} disabled={fixed} label="Form" onchange={(value) => annotate.change({ set: 'geometry', geometry: { type: geometry.type, value } })} />

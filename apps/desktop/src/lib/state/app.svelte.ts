@@ -13,6 +13,7 @@ import { DataModel } from './data.svelte';
 import { StudioModel } from './studio.svelte';
 import { DebugModel } from './debug.svelte';
 import { TasksModel } from './tasks.svelte';
+import { ShellModel } from '$lib/shell/shell.svelte';
 import { TryModel } from './trying.svelte';
 import { installTestInterface } from '$lib/viewer/probe';
 import type { Catalog } from '$lib/bindings/Catalog';
@@ -55,6 +56,17 @@ import { share } from '$lib/share';
 import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
 
 export type Theme = 'dark' | 'light';
+
+const APPEARANCE = 'openvision.appearance';
+const SYSTEM_DARK = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+function keptAppearance(): Theme | 'system' {
+  try {
+    const kept = localStorage.getItem(APPEARANCE);
+    return kept === 'dark' || kept === 'light' ? kept : 'system';
+  } catch {
+    return 'system';
+  }
+}
 /** `problems`, `results`, `timings`, or the id of a contributed panel. */
 /** How long automatic recomputation waits for the end of a burst of changes. */
 /** How often a run in progress is asked for its progress (and a debug run where it waits). */
@@ -191,8 +203,21 @@ export class AppModel {
   overlayOpacity = $state(1);
   /** The constant edited in the image viewer, if any. */
   editTarget = $state.raw<EditTarget | null>(null);
-  bottomTab = $state<BottomTab>('problems');
-  theme = $state<Theme>('dark');
+  #bottomTab = $state<BottomTab>('problems');
+  /** What the panel below the graph shows. */
+  get bottomTab(): BottomTab {
+    return this.#bottomTab;
+  }
+  /** Led somewhere, the panel opens; the results of every run do not open it. */
+  set bottomTab(tab: BottomTab) {
+    this.#bottomTab = tab;
+    if (tab !== 'results') this.shell.lower = true;
+  }
+  /** Light, dark, or as the system has it: what is kept for the next window. */
+  appearance = $state<Theme | 'system'>(keptAppearance());
+  #systemDark = $state(SYSTEM_DARK?.matches ?? true);
+  /** The theme that is shown. */
+  readonly theme: Theme = $derived(this.appearance === 'system' ? (this.#systemDark ? 'dark' : 'light') : this.appearance);
   /** Increases whenever a different document becomes current. */
   documentEpoch = $state(0);
   /** Increases when something outside the canvas changes the selection. */
@@ -205,6 +230,8 @@ export class AppModel {
   scopePath = $state.raw<SubgraphId[]>([]);
 
   readonly #backend: Backend;
+  /** What of the window is shown. */
+  readonly shell: ShellModel = new ShellModel();
   /** The dataset open beside the document, and batches over it. */
   readonly datasets: DatasetModel = new DatasetModel(this);
   /** Resource files: created from source files, checked, referenced and replaced (ADR 0057). */
@@ -225,6 +252,7 @@ export class AppModel {
 
   constructor(backend: Backend) {
     this.#backend = backend;
+    SYSTEM_DARK?.addEventListener?.('change', (event) => (this.#systemDark = event.matches));
     $effect.root(() => {
       $effect(() => {
         const doc = this.doc;
@@ -1085,14 +1113,22 @@ export class AppModel {
     this.layers = this.layers.filter((layer) => layer.key !== key);
   }
 
+  /** Shows an image of the run in the viewer, and the viewer when it was put away. */
+  showImage(selection: ImageSelection): void {
+    this.imageSelection = selection;
+    this.shell.viewer = true;
+  }
+
   /** Shows the handles of a constant input in the image viewer; `null` stops. */
   editInImage(node: NodeId | null, port: PortId | null = null, type: Type | null = null): void {
+    if (node !== null) this.shell.viewer = true;
     this.editTarget =
       node !== null && port !== null && type !== null ? { kind: 'input', scope: this.scope, node, port, type } : null;
   }
 
   /** Shows the handles of a variable's stored value in the image viewer. */
   editVariableInImage(id: VariableId, type: Type): void {
+    this.shell.viewer = true;
     this.editTarget = { kind: 'variable', scope: this.scope, id, type };
   }
 
@@ -1159,7 +1195,12 @@ export class AppModel {
     this.error = null;
   }
 
-  setTheme(theme: Theme): void {
-    this.theme = theme;
+  setTheme(appearance: Theme | 'system'): void {
+    this.appearance = appearance;
+    try {
+      localStorage.setItem(APPEARANCE, appearance);
+    } catch {
+      // Kept for this window only.
+    }
   }
 }

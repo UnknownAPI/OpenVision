@@ -1,0 +1,164 @@
+{
+ "format": "openvision.component_bench",
+ "taken": "2026-12-14T08:51:48.962Z",
+ "processor": "Intel(R) Core(TM) Ultra 7 356H",
+ "on_battery": "no",
+ "slowed_down": 4,
+ "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+ "rounds": 5,
+ "number": "median of the rounds",
+ "results": {
+  "zoom, 50 nodes": {
+   "median": {
+    "latency_p50": 117.7,
+    "latency_p95": 534.4,
+    "frame_p95": 166.7,
+    "frame_max": 799.7,
+    "late": 76,
+    "frames": 288,
+    "long_tasks": 37,
+    "elements_made": 0,
+    "script_ms": 1739.7,
+    "layout_ms": 244.3
+   },
+   "rounds": [
+    {
+     "latency_p50": 53.2,
+     "latency_p95": 69.8,
+     "frame_p95": 16.9,
+     "frame_max": 33.5,
+     "late": 2,
+     "frames": 249,
+     "long_tasks": 0,
+     "elements_made": 0,
+     "script_ms": 605,
+     "layout_ms": 72.5
+    },
+    {
+     "latency_p50": 67,
+     "latency_p95": 111.7,
+     "frame_p95": 33.3,
+     "frame_max": 83.2,
+     "late": 26,
+     "frames": 274,
+     "long_tasks": 4,
+     "elements_made": 0,
+     "script_ms": 770.3,
+     "layout_ms": 99.5
+    },
+    {
+     "latency_p50": 180.8,
+     "latency_p95": 602.3,
+     "frame_p95": 266.5,
+     "frame_max": 799.7,
+     "late": 119,
+     "frames": 315,
+     "long_tasks": 65,
+     "elements_made": 0,
+     "script_ms": 3174.7,
+     "layout_ms": 410.4
+    },
+    {
+     "latency_p50": 169.1,
+     "latency_p95": 638.8,
+     "frame_p95": 249.9,
+     "frame_max": 1257.9,
+     "late": 105,
+     "frames": 298,
+     "long_tasks": 63,
+     "elements_made": 0,
+     "script_ms": 3056.8,
+     "layout_ms": 501.2
+    },
+    {
+     "latency_p50": 117.7,
+     "latency_p95": 534.4,
+     "frame_p95": 166.7,
+     "frame_max": 1491.4,
+     "late": 76,
+     "frames": 288,
+     "long_tasks": 37,
+     "elements_made": 0,
+     "script_ms": 1739.7,
+     "layout_ms": 244.3
+    }
+   ]
+  },
+  "zoom, 500 nodes": {
+   "median": {
+    "latency_p50": 72.3,
+    "latency_p95": 138.1,
+    "frame_p95": 66.5,
+    "frame_max": 149.9,
+    "late": 37,
+    "frames": 280,
+    "long_tasks": 21,
+    "elements_made": 189,
+    "script_ms": 1343,
+    "layout_ms": 175.6
+   },
+   "rounds": [
+    {
+     "latency_p50": 72.3,
+     "latency_p95": 138.1,
+     "frame_p95": 66.5,
+     "frame_max": 216.7,
+     "late": 37,
+     "frames": 280,
+     "long_tasks": 21,
+     "elements_made": 189,
+     "script_ms": 1343,
+     "layout_ms": 175.6
+    },
+    {
+     "latency_p50": 95.2,
+     "latency_p95": 180.6,
+     "frame_p95": 83.3,
+     "frame_max": 149.9,
+     "late": 64,
+     "frames": 284,
+     "long_tasks": 37,
+     "elements_made": 189,
+     "script_ms": 1683.9,
+     "layout_ms": 288.1
+    },
+    {
+     "latency_p50": 94.2,
+     "latency_p95": 162.3,
+     "frame_p95": 66.8,
+     "frame_max": 150,
+     "late": 68,
+     "frames": 290,
+     "long_tasks": 41,
+     "elements_made": 189,
+     "script_ms": 1600.9,
+     "layout_ms": 298.7
+    },
+    {
+     "latency_p50": 69.8,
+     "latency_p95": 99.8,
+     "frame_p95": 33.5,
+     "frame_max": 66.7,
+     "late": 35,
+     "frames": 279,
+     "long_tasks": 10,
+     "elements_made": 189,
+     "script_ms": 1059.9,
+     "layout_ms": 140.5
+    },
+    {
+     "latency_p50": 64.5,
+     "latency_p95": 86.1,
+     "frame_p95": 33.3,
+     "frame_max": 49.9,
+     "late": 24,
+     "frames": 269,
+     "long_tasks": 1,
+     "elements_made": 189,
+     "script_ms": 813.6,
+     "layout_ms": 116
+    }
+   ]
+  }
+ }
+}

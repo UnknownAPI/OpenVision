@@ -5,18 +5,37 @@ implemented.
 
 ## Today
 
-`apps/desktop/src/app.css` holds colour tokens of the shadcn-svelte kind for a
-light and a dark theme: background, panel, card, popover, primary, secondary,
-muted, accent, destructive, success, warning, border, input, ring. Corners are
-square. Components are those of shadcn-svelte where they work and native controls
-where they do not (CLAUDE.md, environment notes). Type sizes are written into
-the components. There are no tokens for spacing, type, elevation or motion, no
-density setting and no *as the system* theme.
+`apps/desktop/src/app.css` holds the tokens the application uses, light and dark; which
+of the two is shown follows the system until one is chosen in the file menu.
 
-## Proposed
+- **Colour.** Neutral grounds with a trace of blue, one accent, and green, amber and red
+  only where an outcome or a problem is said. `background` is the ground, `panel` a sheet
+  on it, `field` what can be filled in, `accent` what the pointer is over, `chosen` what is
+  selected. `border` is a hint of a line inside a sheet; between sheets there is none.
+- **Corners** 6, 8, 12 and 18 px: small parts, fields and buttons, nodes and menus, sheets.
+- **Depth** by the ground first, then `shadow-small` (a node, the chosen tab) and
+  `shadow-sheet` (a panel, a menu).
+- **Motion** for a press, a menu and a panel; none when the system asks for less.
+- **Classes** for what returns: `ov-sheet`, `ov-float`, `ov-pick` (tabs), `ov-key`,
+  `ov-section`, `ov-select`.
 
-`apps/desktop/prototypes/tokens.css`, used by the prototypes only, for the owner to
-judge in both themes.
+Contrast of text on the grounds, computed from the tokens (lowest of background, panel,
+card, muted, popover; 4.5 is the least for this size, WCAG 2 AA):
+
+| | Light | Dark |
+| --- | --- | --- |
+| Text / second | 14.4 / 6.0 | 12.1 / 6.0 |
+| Accent as text | 5.3 | 6.0 |
+| Good / warning / bad | 5.4 / 4.8 / 5.3 | 7.3 / 7.9 / 5.6 |
+| Text on the main button | 5.9 | 7.7 |
+
+Not there yet: tokens for type and spacing (the sizes are written into the components;
+the smallest is 11 px), density, hover and pressed states of every component.
+
+## Approved, in the prototypes
+
+`apps/desktop/prototypes/tokens.css`. The owner approved the look on 2026-12-14; colours,
+corners and depth of the application follow it, type and spacing not yet.
 
 | | Proposal |
 | --- | --- |

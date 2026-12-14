@@ -80,7 +80,7 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col" data-testid="data-annotate-view">
-  <div class="flex shrink-0 flex-wrap items-center gap-1 border-b bg-panel px-2 py-1" role="toolbar" aria-label="Annotation tools">
+  <div class="flex shrink-0 flex-wrap items-center gap-1 bg-panel px-2 py-1" role="toolbar" aria-label="Annotation tools">
     <Button size="xs" variant="ghost" onclick={() => annotate.step(-1)} disabled={!annotate.index} title="P" data-testid="annotate-previous">Previous</Button>
     <Button size="xs" variant="ghost" onclick={() => annotate.step(1)} disabled={annotate.index === null || annotate.index + 1 >= data.total} title="N" data-testid="annotate-next">Next</Button>
     <span class="max-w-48 truncate px-1" data-testid="annotate-sample" data-sample={annotate.id}>

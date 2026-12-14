@@ -14,7 +14,7 @@
 {#if findings.length === 0}
   <p class="text-muted-foreground">{empty}</p>
 {:else}
-  <ul class="max-h-96 overflow-y-auto border" data-testid="data-findings">
+  <ul class="max-h-96 overflow-y-auto border rounded-md" data-testid="data-findings">
     {#each findings as f, i (i)}
       <li class="flex items-baseline gap-2 border-b px-2 py-0.5 last:border-b-0" data-testid="data-finding" data-code={f.code}>
         <span class="w-14 shrink-0 {color[f.level]}">{f.level}</span>

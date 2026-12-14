@@ -95,9 +95,9 @@
   </header>
 
   {#if all && summary}
-    <div class="flex items-center border-b" role="tablist" aria-label="Study">
+    <div class="ov-pick items-center" role="tablist" aria-label="Study">
       {#each TABS as t (t.id)}
-        <button role="tab" aria-selected={tab === t.id} class="border-b-2 px-3 py-1 {tab === t.id ? 'border-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}" onclick={() => (tab = t.id)} data-testid="study-tab-{t.id}">{t.title}</button>
+        <button role="tab" aria-selected={tab === t.id} onclick={() => (tab = t.id)} data-testid="study-tab-{t.id}">{t.title}</button>
       {/each}
       {#if all.levels.length > 1}
         <label class="ml-auto">under <select class="ov-select" value={evaluate.level} onchange={(e) => evaluate.choose(Number(e.currentTarget.value))} data-testid="study-level">{#each all.levels as l, i (i)}<option value={i}>{l.name}</option>{/each}</select></label>
@@ -106,7 +106,7 @@
 
     {#if tab === 'summary'}
       {#if all.gates.length > 0}
-        <ul class="border" data-testid="study-gates">
+        <ul class="border rounded-md" data-testid="study-gates">
           {#each all.gates as g, i (i)}
             <li class="flex gap-3 border-b px-2 py-1 last:border-b-0"><span class="w-36 shrink-0 font-medium {verdict[g.verdict]}" data-verdict={g.verdict}>{words(g.verdict)}</span><span>{g.reason}</span></li>
           {/each}
@@ -149,7 +149,7 @@
         {#each summary.details.scores ? scorePlots(summary.details.scores) : [] as plot (plot.title)}<PlotView {plot} />{/each}
       </div>
       {#if Object.keys(summary.left_out ?? {}).length > 0}<p class="text-muted-foreground">Ground truth this condition made unusable: {names(summary.left_out!)}.</p>{/if}
-      <details class="border p-2">
+      <details class="border p-2 rounded-md">
         <summary class="cursor-pointer">With what exactly</summary>
         <Facts columns={['', 'name', 'version', 'checksum']} rows={[record.dataset, ...record.resources].map((r) => [r.kind, r.name, r.version ?? '', r.checksum ?? ''])} />
         <Facts columns={['software', 'version']} rows={Object.entries(record.environment.software)} />
@@ -203,7 +203,7 @@
         <p class="text-muted-foreground">The choice is written down with what it was made on. The workflow stays as it is.</p>
       {/if}
       {#each evaluate.study!.choices as c, i (i)}
-        <div class="border p-2" data-testid="threshold-choice">
+        <div class="border p-2 rounded-md" data-testid="threshold-choice">
           <p>{number(c.request.threshold)}: {c.request.reason} <span class="text-muted-foreground">{c.by.name}, {c.at.slice(0, 16).replace('T', ' ')}, on {names(c.partitions)}</span></p>
           <p>Defective accepted {metric(c.found.false_acceptance.metric)}, good rejected {metric(c.found.false_rejection.metric)}, recall {metric(c.found.recall.metric)}.</p>
           {#each c.warnings as w, j (j)}<p class="text-amber-600 dark:text-amber-400">{w}</p>{/each}

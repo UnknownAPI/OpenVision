@@ -70,7 +70,7 @@
       <span class:text-destructive={kept.status !== 'completed'}>{kept.status}</span> in {formatDuration(kept.duration_ns)} · {kept.events} events
     </p>
     <label class="flex items-center gap-1"><input type="checkbox" class="accent-primary" bind:checked={failed} onchange={() => void model.attempt(() => events())} />only what failed</label>
-    <div class="max-h-40 overflow-auto border">
+    <div class="max-h-40 overflow-auto border rounded-md">
       {#each page?.events ?? [] as e (e.id)}
         <button class="flex w-full gap-2 border-b px-1 text-left hover:bg-accent" onclick={() => moment(e.path)} data-testid="event-{e.path}">
           <span class="min-w-0 flex-1 truncate font-mono" style="padding-left:{e.depth * 8}px">{e.path}</span>
@@ -84,7 +84,7 @@
     </div>
     {#if at}
       <table class="text-left" data-testid="moment">
-        <caption class="text-left text-[10px] font-semibold text-muted-foreground">What there was when it started, and what it made</caption>
+        <caption class="text-left text-[11px] font-semibold text-muted-foreground">What there was when it started, and what it made</caption>
         <tbody>
           {#each Object.entries(at.values) as [node, ports] (node)}
             {#each Object.entries(ports ?? {}) as [port, value] (port)}

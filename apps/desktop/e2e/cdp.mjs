@@ -78,7 +78,12 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   const scale = process.env.OV_E2E_SCALE ?? '1';
   const size = viewport === 'none' ? { width: 0, height: 0 } : Object.fromEntries(viewport.split('x').map(Number).map((n, i) => [i ? 'height' : 'width', n]));
   await emulate({ ...size, scale });
-  if (application) await started();
+  if (application) {
+    await started();
+    // Problems, results and timings are put away until one wants them; most
+    // scenarios read them after a run, so they are opened as a person does.
+    if (await evaluate(`document.querySelector('[data-testid="lower-toggle"]')?.getAttribute('aria-expanded') === 'false'`)) await click('[data-testid="lower-toggle"]');
+  }
 
   /**
    * Waits until the application has its catalog and document. A scenario
@@ -189,7 +194,32 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     return point;
   }
 
+  /**
+   * Opens what `selector` lies in, as a person does who looks for it: what can
+   * be put away names the control that brings it back (`data-opener`).
+   */
+  async function reveal(selector) {
+    for (let i = 0; i < 3; i++) {
+      const opener = await evaluate(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element || element.getClientRects().length > 0) return null;
+        const id = element.closest('[data-opener]')?.dataset.opener;
+        if (!id) return null;
+        // One that stands only in the list of all views.
+        return document.querySelector('[data-testid="' + id + '"]') ? '[data-testid="' + id + '"]' : id.startsWith('view-') ? '[data-testid="views-all"] ' + id.slice(5) : null;
+      })()`);
+      if (!opener) return;
+      const [first, listed] = opener.split('] ');
+      if (listed) {
+        await click(`${first}]`);
+        await click(`[data-view="${listed}"]`);
+      } else await click(opener);
+      await pause(50);
+    }
+  }
+
   async function click(selector) {
+    await reveal(selector);
     let { x, y } = await settledCentre(selector);
     let hit = await hitAt(selector, x, y);
     if (!hit.ok && hit.inCanvas && selector !== '.svelte-flow__controls-fitview') {
@@ -314,7 +344,13 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     return Buffer.from(data, 'base64');
   }
 
-  const page = { send, next, on, carry, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
+  /** The centre of what one is about to drag: it is brought to light first. */
+  async function find(selector) {
+    await reveal(selector);
+    return centre(selector);
+  }
+
+  const page = { send, next, on, carry, evaluate, waitFor, centre: find, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
   if (application && process.env.OV_E2E_RECORD) {
     films += 1;
     await record(page, join(process.env.OV_E2E_RECORD, `${basename(process.argv[1] ?? 'page', '.mjs')}${films > 1 ? `-${films}` : ''}`));

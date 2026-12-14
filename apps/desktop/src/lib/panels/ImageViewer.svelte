@@ -1465,10 +1465,9 @@
 </script>
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="image-viewer">
-  <div class="ov-section flex items-center gap-1 py-0.5">
-    <span>Image</span>
+  <div class="flex shrink-0 flex-wrap items-center gap-0.5 p-2">
     <select
-      class="ov-select ml-1 min-w-0 flex-1 font-mono font-normal normal-case"
+      class="ov-select mr-1 min-w-32 flex-1 font-mono"
       aria-label="Image output"
       disabled={images.length + pinnedEntries.length + pausedEntries.length === 0}
       value={current?.key ?? ''}
@@ -1494,6 +1493,23 @@
         </optgroup>
       {/if}
     </select>
+    {#if pane === 'primary'}
+      <Button
+        variant={model.viewerMaximised ? 'secondary' : 'ghost'}
+        size="icon-xs"
+        title="Maximise the viewer in the window (F), Escape brings the rest back"
+        aria-label="Maximise the viewer"
+        aria-pressed={model.viewerMaximised}
+        onclick={() => (model.viewerMaximised = !model.viewerMaximised)}
+        data-testid="viewer-maximise"
+      >
+        <Expand />
+      </Button>
+      {#if !model.viewerMaximised}
+        <Button variant="ghost" size="icon-xs" title="Put the picture away" aria-label="Put the picture away" onclick={() => (model.shell.viewer = false)}><X /></Button>
+      {/if}
+    {/if}
+    <span class="basis-full"></span>
     {#if current?.pinned}
       <Button variant="ghost" size="icon-xs" title="Unpin this image" aria-label="Unpin" onclick={() => current && model.unpinImage(current.info.handle)}>
         <PinOff />
@@ -1621,19 +1637,6 @@
     <Button variant="ghost" size="icon-xs" title="Fit to the panel (double-click)" aria-label="Fit" disabled={!preview} onclick={() => source && setView(fit(size, source), 'fit')}>
       <Maximize />
     </Button>
-    {#if pane === 'primary'}
-      <Button
-        variant={model.viewerMaximised ? 'secondary' : 'ghost'}
-        size="icon-xs"
-        title="Maximise the viewer in the window (F), Escape brings the rest back"
-        aria-label="Maximise the viewer"
-        aria-pressed={model.viewerMaximised}
-        onclick={() => (model.viewerMaximised = !model.viewerMaximised)}
-        data-testid="viewer-maximise"
-      >
-        <Expand />
-      </Button>
-    {/if}
   </div>
   {#if showLayers && pane === 'primary'}
     <OverlayLayers {model} picked={pickedLayers} />
@@ -1730,7 +1733,7 @@
     <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
     {#if linkStatus}
       <div
-        class="pointer-events-auto absolute left-1 top-1 z-10 flex max-w-[95%] items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] {linkStatus.exact ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-400'}"
+        class="pointer-events-auto absolute left-1 top-1 z-10 flex max-w-[95%] items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px] {linkStatus.exact ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-400'}"
         data-testid="link-status"
         data-code={linkStatus.code ?? ''}
         title={linkStatus.text}
@@ -1746,7 +1749,7 @@
         {/if}
         {#if linkChoices.length > 1}
           <select
-            class="shrink-0 rounded border bg-background px-0.5 text-[10px]"
+            class="shrink-0 rounded rounded-md bg-field px-1 text-[11px]"
             aria-label="Relate the images through"
             data-testid="link-through"
             value={chosenLink}
@@ -1773,7 +1776,7 @@
   </div>
   <!-- Wraps between items in a narrow pane; an item keeps to one line. -->
   <div
-    class="flex min-h-5 shrink-0 flex-wrap items-center gap-x-3 border-t px-2 font-mono text-[10px] leading-5 text-muted-foreground [&>*]:max-w-full [&>*]:truncate"
+    class="flex min-h-5 shrink-0 flex-wrap items-center gap-x-3 border-t px-2 font-mono text-[11px] leading-5 text-muted-foreground [&>*]:max-w-full [&>*]:truncate"
     data-testid="image-info"
   >
     {#if current}
@@ -1815,7 +1818,7 @@
             >{chosen.name}
             <label class="flex items-center gap-0.5"
               >x <input
-                class="ov-input h-4 w-14 px-0.5 font-mono text-[10px]"
+                class="ov-input h-4 w-14 px-0.5 font-mono text-[11px]"
                 type="number"
                 step="any"
                 aria-label="{chosen.name} x"
@@ -1826,7 +1829,7 @@
             >
             <label class="flex items-center gap-0.5"
               >y <input
-                class="ov-input h-4 w-14 px-0.5 font-mono text-[10px]"
+                class="ov-input h-4 w-14 px-0.5 font-mono text-[11px]"
                 type="number"
                 step="any"
                 aria-label="{chosen.name} y"

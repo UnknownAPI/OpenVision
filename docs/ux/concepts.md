@@ -7,7 +7,7 @@ They are **prototypes and not the application**.
 **The owner's answer, 2026-12-14:** A, but its side panel and its panes look too much like
 VS Code; smoother, rounder corners as in Figma, fewer lines between panes. The
 page `#/a` was made again for it, see [after the answer](#after-the-answer). The owner has
-not judged that second version yet. What follows up to there compares the first one.
+approved that look, with the row of subjects at the end of this page, on 2026-12-14. What follows up to there compares the first one.
 
 | | A Workbench | B Canvas | C Stages |
 | --- | --- | --- | --- |
@@ -113,4 +113,6 @@ again (`prototypes/shared/Views.svelte`):
 The price: the signs have to be learned; pointing at one says its name, and the list has
 them all. The order cannot be changed by hand yet. Git, Debug, Checks, Recordings and
 Extensions are examples to show eight of them. None is decided, and what they would
-hold is not drawn. The owner has not judged this version yet.
+hold is not drawn. The owner approved it on 2026-12-14, and it is in the application
+(`src/lib/shell`), where it has the two subjects there are: *Workflow* and *Nodes*, and
+what an extension of the interface adds to the area `left`.

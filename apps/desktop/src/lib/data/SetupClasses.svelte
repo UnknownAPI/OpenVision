@@ -105,7 +105,7 @@
     <label class="ml-auto flex items-center gap-1"><input type="checkbox" disabled={!data.draft} checked={schema.single_label ?? false} onchange={(e) => store(schema.classes, {}, e.currentTarget.checked)} />a sample has at most one label</label>
   </form>
   <div class="grid gap-4 md:grid-cols-[16rem_1fr]">
-    <ul class="self-start border">
+    <ul class="self-start border rounded-md">
       {#each schema.classes as c (c.id)}
         <li>
           <button class="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-accent {chosen === c.id ? 'bg-accent' : ''}" onclick={() => (chosen = c.id)} data-testid="class-row-{c.id}">

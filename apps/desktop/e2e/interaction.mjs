@@ -232,7 +232,7 @@ await scenario(
 
     // The same turns where nobody does anything with them: what is left of a
     // zoom or a scroll after this is taken off is the application's part.
-    const inert = await page.evaluate(`(() => { const r = document.querySelector('footer')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight - 8 }; })()`);
+    const inert = await page.evaluate(`(() => { const r = ${q('toolbar')}?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight - 8 }; })()`);
     await measure('control: turns of the wheel nobody uses', () => turns(inert, 40));
 
     console.log('graphs');

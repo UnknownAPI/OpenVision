@@ -1,3 +1,4 @@
 node_modules/
 dist/
+bench/pictures/
 e2e/output/

@@ -124,7 +124,7 @@
   const axisLabel = (axis: { label: string; unit?: string | null } | undefined) => (axis ? `${axis.label}${axis.unit ? ` (${axis.unit})` : ''}` : '');
 </script>
 
-<figure class="m-0 flex flex-col gap-1 text-[10px]" data-testid="plot">
+<figure class="m-0 flex flex-col gap-1 text-[11px]" data-testid="plot">
   <figcaption class="flex items-center gap-1 font-medium" data-testid="plot-title">
     {plot.title}
     {#if zoom}

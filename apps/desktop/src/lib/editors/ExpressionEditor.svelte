@@ -110,7 +110,7 @@
 <div class="flex flex-col gap-1" data-testid="expression-editor">
   <textarea
     bind:this={area}
-    class="w-full resize-y border bg-background px-1.5 py-1 font-mono text-xs leading-snug outline-none focus:border-primary"
+    class="w-full resize-y bg-field px-1.5 py-1 font-mono text-xs leading-snug outline-none focus:border-primary"
     class:border-destructive={check !== null && !check.valid}
     rows={Math.min(6, Math.max(2, draft.split('\n').length))}
     aria-label={label}
@@ -131,7 +131,7 @@
   ></textarea>
 
   {#if suggestions.length > 0}
-    <div class="flex flex-col border bg-popover" role="listbox" aria-label="Completions for {label}" data-testid="expression-suggestions">
+    <div class="flex flex-col border bg-popover rounded-md" role="listbox" aria-label="Completions for {label}" data-testid="expression-suggestions">
       {#each suggestions as suggestion, index (suggestion.insert)}
         <button
           type="button"
@@ -144,13 +144,13 @@
           onclick={() => pick(suggestion)}
         >
           <span class="font-mono text-xs">{suggestion.insert}</span>
-          <span class="truncate text-[10px] text-muted-foreground">{suggestion.detail}</span>
+          <span class="truncate text-[11px] text-muted-foreground">{suggestion.detail}</span>
         </button>
       {/each}
     </div>
   {/if}
 
-  <div class="flex items-center gap-1.5 text-[10px]" data-testid="expression-status">
+  <div class="flex items-center gap-1.5 text-[11px]" data-testid="expression-status">
     {#if check === null}
       <span class="text-muted-foreground">checking…</span>
     {:else}
@@ -177,7 +177,7 @@
     {#each check.problems as problem, index (index)}
       <button
         type="button"
-        class="text-left text-[10px] text-destructive hover:underline"
+        class="text-left text-[11px] text-destructive hover:underline"
         title={problem.start === null ? '' : 'Select the affected text'}
         data-testid="expression-problem"
         onclick={() => show(problem)}
@@ -187,7 +187,7 @@
       </button>
     {/each}
     {#if reads.length > 0}
-      <div class="truncate text-[10px] text-muted-foreground" data-testid="expression-reads" title="What the expression reads. Nodes it reads run first.">
+      <div class="truncate text-[11px] text-muted-foreground" data-testid="expression-reads" title="What the expression reads. Nodes it reads run first.">
         reads <span class="font-mono">{reads.join(', ')}</span>
       </div>
     {/if}

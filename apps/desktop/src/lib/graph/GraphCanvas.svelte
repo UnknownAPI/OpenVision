@@ -102,6 +102,21 @@
     if (stored) viewport = { ...stored };
   });
 
+  // A panel beside the graph that opens, closes or grows moves the place the
+  // graph is drawn from. What is seen stays where it is in the window.
+  $effect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    let left: number | null = null;
+    const watch = new ResizeObserver(() => {
+      const now = canvas.getBoundingClientRect().left;
+      const by = left === null ? 0 : now - left;
+      left = now;
+      if (Math.abs(by) > 0.5) viewport = { ...viewport, x: viewport.x - by };
+    });
+    watch.observe(canvas);
+    return () => watch.disconnect();
+  });
+
   // Selection made elsewhere (problems list, timings table).
   $effect(() => {
     void model.selectionEpoch;
@@ -274,14 +289,14 @@
     </ViewportPortal>
     <Panel position="top-right">
       <form
-        class="flex items-center gap-1 rounded-md border bg-background/90 p-1 text-xs shadow-sm"
+        class="flex items-center gap-1 ov-float p-1 text-xs"
         onsubmit={(event) => {
           event.preventDefault();
           findNext();
         }}
       >
         <input
-          class="h-6 w-36 rounded border bg-background px-1.5"
+          class="h-6 w-36 rounded-md bg-field px-2"
           placeholder="Find node (Enter: next)"
           aria-label="Find node"
           data-testid="find-node"
@@ -289,34 +304,34 @@
           oninput={() => (foundIndex = 0)}
         />
         {#if query.trim()}<span class="text-muted-foreground" data-testid="find-count">{found.length}</span>{/if}
-        <button type="button" class="h-6 rounded border px-2 hover:bg-accent" title="Add a note to the canvas (layout only)" data-testid="add-comment" onclick={addComment}>Note</button>
+        <button type="button" class="h-6 rounded-md px-2 hover:bg-accent" title="Add a note to the canvas (layout only)" data-testid="add-comment" onclick={addComment}>Note</button>
       </form>
     </Panel>
     {#if model.selection.length > 0}
       <Panel position="top-left">
         <form
-          class="flex items-center gap-1 rounded-md border bg-background/90 p-1 text-xs shadow-sm"
+          class="flex items-center gap-1 ov-float p-1 text-xs"
           onsubmit={(event) => {
             event.preventDefault();
             void group();
           }}
         >
           <input
-            class="h-6 w-36 rounded border bg-background px-1.5"
+            class="h-6 w-36 rounded-md bg-field px-2"
             placeholder="Group label"
             aria-label="Group label"
             bind:value={groupLabel}
           />
           <button
             type="submit"
-            class="h-6 rounded border px-2 hover:bg-accent"
+            class="h-6 rounded-md px-2 hover:bg-accent"
             title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)"
             data-testid="group-selection">Group</button
           >
-          <button type="button" class="h-6 rounded border px-1.5 hover:bg-accent" title="Show the selected nodes" data-testid="fit-selection" onclick={fitSelection}>Fit</button>
+          <button type="button" class="h-6 rounded-md px-1.5 hover:bg-accent" title="Show the selected nodes" data-testid="fit-selection" onclick={fitSelection}>Fit</button>
           {#if model.selection.length > 1}
             {#each [['left', 'Align left edges', '⇤'], ['top', 'Align top edges', '⤒'], ['center-x', 'Align centres vertically', '↔'], ['center-y', 'Align centres horizontally', '↕'], ['distribute-x', 'Distribute horizontally (equal gaps)', '⋯'], ['distribute-y', 'Distribute vertically (equal gaps)', '⋮']] as const as [how, title, label] (how)}
-              <button type="button" class="h-6 w-6 rounded border hover:bg-accent" {title} aria-label={title} data-testid="arrange-{how}" onclick={() => arrangeSelection(how)}>{label}</button>
+              <button type="button" class="h-6 w-6 rounded-md hover:bg-accent" {title} aria-label={title} data-testid="arrange-{how}" onclick={() => arrangeSelection(how)}>{label}</button>
             {/each}
           {/if}
         </form>
@@ -324,6 +339,6 @@
     {/if}
     <Background />
     <Controls showLock={false} />
-    <MiniMap pannable zoomable />
+    <MiniMap pannable zoomable width={128} height={88} />
   </SvelteFlow>
 </div>

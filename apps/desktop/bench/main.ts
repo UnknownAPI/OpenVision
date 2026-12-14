@@ -32,7 +32,12 @@ if (what.get('page') === 'nothing') {
   const backend = new FakeBackend();
   const model = new AppModel(backend);
   await model.init();
-  if (what.get('page') === 'samples') {
+  if (what.get('page') === 'window') {
+    // The whole window as it is at work, to look at it (shell.mjs).
+    if (what.get('theme')) model.setTheme(what.get('theme') as 'light');
+    mount(App, { target, props: { model } });
+    Object.assign(window, { model });
+  } else if (what.get('page') === 'samples') {
     const total = Number(what.get('samples') ?? 2000);
     const template = (await backend.data.ask('', null, { op: 'page', query: { all: [] }, sort: [], offset: 0, limit: 1 } as never, '')) as Answers['page'];
     const ask = backend.data.ask.bind(backend.data);

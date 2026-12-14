@@ -22,12 +22,18 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
 
 ## Where things stand
 
-- **M9.25 is at its first review**: [report](m9.25-first-review.md), [270 criteria](m9.25-acceptance-review.md),
+- **M9.25: the approved look and arrangement are in the application** (2026-12-14, checkpoint B
+  in work): round sheets on the graph, row of subjects, file menu, tools below the graph, theme
+  of the system (`src/lib/shell`, `App.svelte`, `app.css`; where new things go:
+  [ux/README.md](ux/README.md#the-window)). Checked by component tests and `pnpm check:window`
+  (a page, not the application); the scenarios in CI are adapted in `e2e/cdp.mjs` and have to
+  be read. **Next:** kept arrangement, list of commands, several documents and splits, Project
+  Explorer on the index; then the node tray (checkpoint C). [Report of the first review](m9.25-first-review.md), [270 criteria](m9.25-acceptance-review.md),
   [audit](ux/audit.md), [three concepts](ux/concepts.md). The owner chose
   the arrangement of concept A and asked for a rounder look with fewer lines, less like
   VS Code; the second version was found much better, and only the row of
-  subjects in the panel was made again and waits for the owner's judgement
-  ([what changed](ux/concepts.md#after-the-answer)). Only then the window is changed. Open: the
+  subjects in the panel was made again, and approved
+  ([what changed](ux/concepts.md#after-the-answer)). Open: the
   numbers of `interaction.mjs` for scrolling and the control of the wheel in the CI
   run of draft PR #12 go into [interaction-performance.md](interaction-performance.md).
 - Specification of M5: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);

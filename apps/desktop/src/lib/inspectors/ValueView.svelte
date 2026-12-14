@@ -70,33 +70,33 @@
     {/if}
   {:else if value.kind === 'list'}
     <div data-testid="value-list">
-      <button class="font-mono text-[10px] text-muted-foreground hover:text-foreground" onclick={() => (open = !open)}>
+      <button class="font-mono text-[11px] text-muted-foreground hover:text-foreground" onclick={() => (open = !open)}>
         {open ? '▾' : '▸'} {formatType(value.type, types)} · {value.len} item{value.len === 1 ? '' : 's'}
       </button>
       {#if open}
         <div class="ml-1 border-l pl-1.5">
           {#each value.items as item, index (index)}
             <div class="flex items-start gap-1.5">
-              <span class="w-4 shrink-0 text-right font-mono text-[10px] leading-5 text-muted-foreground">{index}</span>
+              <span class="w-4 shrink-0 text-right font-mono text-[11px] leading-5 text-muted-foreground">{index}</span>
               <div class="min-w-0 flex-1"><ValueView value={item} {types} depth={depth + 1} /></div>
             </div>
           {/each}
           {#if value.len > value.items.length}
-            <div class="font-mono text-[10px] text-muted-foreground">… {value.len - value.items.length} more not shown</div>
+            <div class="font-mono text-[11px] text-muted-foreground">… {value.len - value.items.length} more not shown</div>
           {/if}
         </div>
       {/if}
     </div>
   {:else}
     <div data-testid="value-struct">
-      <button class="font-mono text-[10px] text-muted-foreground hover:text-foreground" onclick={() => (open = !open)}>
+      <button class="font-mono text-[11px] text-muted-foreground hover:text-foreground" onclick={() => (open = !open)}>
         {open ? '▾' : '▸'} {formatType(value.type, types)}
       </button>
       {#if open}
         <div class="ml-1 border-l pl-1.5">
           {#each value.fields as field (field.name)}
             <div class="flex items-start gap-1.5">
-              <span class="w-20 shrink-0 truncate text-[10px] leading-5 text-muted-foreground">{field.name}</span>
+              <span class="w-20 shrink-0 truncate text-[11px] leading-5 text-muted-foreground">{field.name}</span>
               <div class="min-w-0 flex-1"><ValueView value={field.value} {types} depth={depth + 1} /></div>
             </div>
           {/each}
@@ -115,7 +115,7 @@
       <div class="ml-1 border-l pl-1.5">
         {#each value.fields as field (field.name)}
           <div class="flex items-start gap-1.5">
-            <span class="w-20 shrink-0 truncate text-[10px] leading-5 text-muted-foreground">{field.name}</span>
+            <span class="w-20 shrink-0 truncate text-[11px] leading-5 text-muted-foreground">{field.name}</span>
             <div class="min-w-0 flex-1"><ValueView value={field.value} {types} depth={depth + 1} /></div>
           </div>
         {/each}

@@ -33,4 +33,4 @@
     { title: 'mean score', text: (i) => round(num(i, 'mean_score') ?? 0), mono: true },
   ]}
 />
-<div class="text-[10px] text-muted-foreground">Areas at the model's resolution (pixels: cells × one cell's area in the source).</div>
+<div class="text-[11px] text-muted-foreground">Areas at the model's resolution (pixels: cells × one cell's area in the source).</div>

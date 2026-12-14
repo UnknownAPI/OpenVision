@@ -102,7 +102,7 @@
         <span class="text-muted-foreground">No resource format can be created from another file.</span>
       {:else}
         <select
-          class="rounded border bg-background px-1"
+          class="rounded bg-field px-1"
           value={r.chosen?.format ?? ''}
           onchange={(e) => r.choose(e.currentTarget.value)}
           data-testid="resource-create-format"
@@ -122,7 +122,7 @@
             <label for="resource-create-preset">Preset</label>
             <select
               id="resource-create-preset"
-              class="rounded border bg-background px-1"
+              class="rounded bg-field px-1"
               value={r.preset ?? ''}
               onchange={(e) => r.applyPreset(e.currentTarget.value)}
               data-testid="resource-create-preset"
@@ -143,7 +143,7 @@
         </label>
         {#if r.raw}
           <textarea
-            class="h-40 w-full rounded border bg-background p-1 font-mono"
+            class="h-40 w-full rounded bg-field p-1 font-mono"
             bind:value={r.rawText}
             oninput={() => (r.preview = null)}
             data-testid="resource-create-json"
@@ -171,7 +171,7 @@
               {#if field.kind === 'choice'}
                 <select
                   id="resource-option-{field.key}"
-                  class="rounded border bg-background px-1"
+                  class="rounded bg-field px-1"
                   value={r.text[field.key] ?? ''}
                   onchange={(e) => r.setField(field.key, e.currentTarget.value)}
                   data-testid="resource-option-{field.key}"
@@ -200,7 +200,7 @@
               {:else}
                 <input
                   id="resource-option-{field.key}"
-                  class="rounded border bg-background px-1"
+                  class="rounded bg-field px-1"
                   type={field.kind === 'number' ? 'number' : 'text'}
                   step={field.kind === 'number' ? 'any' : undefined}
                   placeholder={field.kind === 'numbers' ? 'numbers, separated by commas' : field.placeholder}

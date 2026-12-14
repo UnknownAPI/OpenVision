@@ -11,8 +11,7 @@ import BottomPanel from './BottomPanel.svelte';
 import ImageViewer from './ImageViewer.svelte';
 import Inspector from './Inspector.svelte';
 import NodeLibrary from './NodeLibrary.svelte';
-import StatusBar from './StatusBar.svelte';
-import Toolbar from './Toolbar.svelte';
+import Tools from '../../test/Tools.svelte';
 import WorkflowPanel from './WorkflowPanel.svelte';
 
 beforeAll(registerBuiltins);
@@ -356,8 +355,7 @@ describe('ImageViewer', () => {
 describe('Toolbar, WorkflowPanel and StatusBar', () => {
   it('reflect document state reported by the backend', async () => {
     const { model, backend } = await ready();
-    render(Toolbar, { model });
-    render(StatusBar, { model });
+    render(Tools, { model });
     expect((screen.getByLabelText('Undo') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByLabelText('Save') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('toolbar-status').textContent).toContain('Valid');
@@ -375,12 +373,13 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
 
   it('toolbar buttons drive the model', async () => {
     const { model, backend } = await ready();
-    render(Toolbar, { model });
+    render(Tools, { model });
     await fireEvent.click(screen.getByText('Run'));
     await waitFor(() => expect(screen.getByTestId('toolbar-status').textContent).toContain('Run completed'));
     await fireEvent.click(screen.getByText('Validate'));
+    const theme = model.theme;
     await fireEvent.click(screen.getByLabelText('Toggle theme'));
-    expect(model.theme).toBe('light');
+    expect(model.theme).not.toBe(theme);
     expect(backend.callsTo('runWorkflow')).toHaveLength(1);
   });
 

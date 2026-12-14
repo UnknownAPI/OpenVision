@@ -89,7 +89,7 @@
   {/if}
   <div class="grid gap-4 xl:grid-cols-2">{#each plots as plot (plot.title)}<PlotView {plot} />{/each}</div>
 
-  <div class="max-h-96 overflow-auto border">
+  <div class="max-h-96 overflow-auto border rounded-md">
     <table class="ov-text w-full text-left tabular-nums" data-testid="trials">
       <thead class="sticky top-0 bg-background text-muted-foreground">
         <tr><th class="px-2 font-normal">trial</th>{#each definition.parameters as p (p.id)}<th class="px-2 font-normal" title={placeKey(p.at)}>{p.id}</th>{/each}{#each definition.objectives as o, i (i)}<th class="px-2 font-normal">{o.metric}</th>{/each}<th></th></tr>
@@ -110,7 +110,7 @@
 
   {#if optimize.trial}
     {@const t = optimize.trial.trial}
-    <section class="flex flex-col gap-2 border p-3" data-testid="trial">
+    <section class="flex flex-col gap-2 border p-3 rounded-lg" data-testid="trial">
       <h3 class="font-semibold">Trial {t.number}{t.baseline ? ': the settings there are' : ''}</h3>
       <ul>{#each t.requirements as r, i (i)}<li class={r.verdict === 'pass' ? '' : 'text-destructive'}>{r.reason}</li>{/each}</ul>
       {#if optimize.trial.summary}
@@ -156,7 +156,7 @@
   {#each view.state.selections as s, i (i)}<p>Trial {s.trial}: {s.reason} <span class="text-muted-foreground">{s.by.name}, {s.at.slice(0, 16).replace('T', ' ')}</span></p>{/each}
   {#each view.state.finals as f, i (i)}<p>Trial {f.trial} on {Object.entries(f.partitions).map(([p, n]) => `${n} ${p}`).join(', ')}: study {f.study}{f.seen_before > 0 ? `; ${f.seen_before} of them the search had seen` : ''}</p>{/each}
   {#if analysis && analysis.associations.length > 0}
-    <details class="border p-2"><summary class="cursor-pointer">What went along with what</summary><p class="text-muted-foreground">A search tries more where it found something: this is no effect by itself.</p><Facts columns={['setting', 'metric', 'rank correlation', 'trials']} rows={analysis.associations.map((a) => [a.parameter, a.metric, number(a.correlation, 2), String(a.trials)])} /></details>
+    <details class="border p-2 rounded-md"><summary class="cursor-pointer">What went along with what</summary><p class="text-muted-foreground">A search tries more where it found something: this is no effect by itself.</p><Facts columns={['setting', 'metric', 'rank correlation', 'trials']} rows={analysis.associations.map((a) => [a.parameter, a.metric, number(a.correlation, 2), String(a.trials)])} /></details>
   {/if}
   <p class="text-muted-foreground">Compared by {first.metric}{definition.objectives.length > 1 ? ' and others' : ''}. Nothing here changes a workflow.</p>
 </div>

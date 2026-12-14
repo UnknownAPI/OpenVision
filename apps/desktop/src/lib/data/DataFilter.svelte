@@ -93,7 +93,7 @@
   const GROUPS = ['partition', 'class', 'status', 'group', 'tag', 'origin'];
 </script>
 
-<div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-panel px-2 py-1" data-testid="data-filter">
+<div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-panel px-2 py-1" data-testid="data-filter">
   <form
     class="flex flex-wrap items-center gap-1"
     onsubmit={(e) => {
@@ -165,7 +165,7 @@
     <Button size="xs" type="submit" data-testid="data-filter-add">Filter</Button>
   </form>
   {#each data.conditions as c, i (i)}
-    <span class="flex items-center gap-1 border bg-background px-1.5 py-0.5" data-testid="data-condition">
+    <span class="flex items-center gap-1 bg-field px-1.5 py-0.5" data-testid="data-condition">
       {describeCondition(c, header)}
       <button aria-label="Remove this condition" onclick={() => data.filter(data.conditions.filter((_, j) => j !== i))}><X class="size-3" /></button>
     </span>

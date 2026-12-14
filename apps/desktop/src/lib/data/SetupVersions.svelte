@@ -45,7 +45,7 @@
     {/each}
   </ul>
   {#if integrity}
-    <div class="border p-2" data-testid="integrity" data-problems={integrity.problem_count}>
+    <div class="border p-2 rounded-md" data-testid="integrity" data-problems={integrity.problem_count}>
       {integrity.problem_count === 0 ? `All ${integrity.images} images of ${integrity.version ?? 'the draft'} are as they were.` : `${integrity.problem_count} of ${integrity.images} images are not as they were:`}
       {#each integrity.problems as p, i (i)}<p class="ov-text text-destructive"><span class="font-mono">{p.place}</span> {p.message}</p>{/each}
     </div>
@@ -60,7 +60,7 @@
     </div>
   {/if}
   {#if found}
-    <div class="flex flex-col gap-2 border p-3" data-testid="comparison">
+    <div class="flex flex-col gap-2 border p-3 rounded-lg" data-testid="comparison">
       <p>From {shown(found.from ?? '')} to {shown(found.to ?? '')}: {found.unchanged} samples are the same.</p>
       <p>
         <button class="underline" disabled={found.added_count === 0} onclick={() => look(found!.added)}>{found.added_count} added</button>, {found.removed_count} removed,
@@ -70,7 +70,7 @@
       {#if Object.keys(found.classes).length > 0}<Facts title="Confirmed annotations" columns={['class', 'before', 'after']} rows={Object.entries(found.classes).map(([c, [a, b]]) => [data.className(c), a, b])} />{/if}
       {#if Object.keys(found.partitions).length > 0}<Facts title="Samples" columns={['partition', 'before', 'after']} rows={Object.entries(found.partitions).map(([p, [a, b]]) => [p || 'none', a, b])} />{/if}
       {#if found.changed.length > 0}
-        <ul class="max-h-60 overflow-y-auto border">
+        <ul class="max-h-60 overflow-y-auto border rounded-md">
           {#each found.changed as c (c.sample)}<li class="px-2"><span class="font-mono">{c.sample}</span> {c.name}: {[...c.changed, c.annotations_added.length ? `${c.annotations_added.length} annotations added` : '', c.annotations_removed.length ? `${c.annotations_removed.length} removed` : '', c.annotations_changed.length ? `${c.annotations_changed.length} changed` : ''].filter(Boolean).join(', ')}</li>{/each}
         </ul>
       {/if}

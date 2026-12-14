@@ -126,7 +126,7 @@
     <label class={row}><span class={name}>Name</span><input class="ov-select flex-1" value={d.name} oninput={(e) => train.change({ name: e.currentTarget.value })} data-testid="train-name" /></label>
     <label class={row}><span class={name}>What is tried</span><input class="ov-select flex-1" value={d.description ?? ''} oninput={(e) => train.change({ description: e.currentTarget.value })} /></label>
 
-    <fieldset class="flex flex-col gap-2 border p-3">
+    <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
       <legend class="px-1 font-semibold">Data</legend>
       <div class="flex flex-wrap gap-3">
         {#each [['training', 'Learns from'], ['validation', 'Is chosen with']] as const as [part, title] (part)}
@@ -182,7 +182,7 @@
       <TrainVariations {data} value={d.data.augmentation} onchange={(augmentation) => about({ augmentation } as Partial<DataChoice>)} />
     </fieldset>
 
-    <fieldset class="flex flex-col gap-2 border p-3">
+    <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
       <legend class="px-1 font-semibold">Model</legend>
       <div class="flex flex-wrap gap-3">
         <label class={row}>Sees pictures of <input class="ov-select w-16" value={d.picture?.width ?? ''} placeholder={String(a.size.width)} onchange={(e) => picture({ width: whole(e.currentTarget.value) } as object)} aria-label="Width" data-testid="train-width" /> × <input class="ov-select w-16" value={d.picture?.height ?? ''} placeholder={String(a.size.height)} onchange={(e) => picture({ height: whole(e.currentTarget.value) } as object)} aria-label="Height" /></label>
@@ -205,7 +205,7 @@
       {/if}
     </fieldset>
 
-    <fieldset class="flex flex-col gap-2 border p-3">
+    <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
       <legend class="px-1 font-semibold">Computer</legend>
       <div class="flex flex-wrap gap-3">
         <label class={row} title="Never replaced by another one">Device
@@ -224,7 +224,7 @@
 
     {#if train.review}
       {@const r = train.review}
-      <section class="flex flex-col gap-1 border p-3" data-testid="train-review">
+      <section class="flex flex-col gap-1 border p-3 rounded-lg" data-testid="train-review">
         <p>It fits: {r.data.training.samples} samples{r.data.training.variations ? ` and ${r.data.training.variations} variations` : ''} of {r.data.training.independent} parts to learn from{r.data.validation ? `, ${r.data.validation.samples} to validate with` : ''}. The prepared pictures take about {r.pictures_mb} MB.</p>
         {#each [...r.warnings, ...r.data.warnings, ...(r.check?.warnings ?? []).map((w) => w.message)] as w, i (i)}<p class="ov-text text-amber-600 dark:text-amber-400">{w}</p>{/each}
         {#if r.check && Object.keys(r.check.facts).length > 0}<Facts columns={['the training says', '']} rows={Object.entries(r.check.facts).map(([k, v]) => [words(k), typeof v === 'object' ? JSON.stringify(v) : String(v)])} />{/if}

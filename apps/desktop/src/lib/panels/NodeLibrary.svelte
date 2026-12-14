@@ -58,21 +58,20 @@
 </script>
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="node-library">
-  <div class="ov-section">Node library</div>
-  <div class="relative border-b p-1.5">
-    <Search class="pointer-events-none absolute top-1/2 left-3 size-3 -translate-y-1/2 text-muted-foreground" />
-    <Input class="h-6 pl-6 text-xs" placeholder="Search nodes" aria-label="Search nodes" bind:value={search} spellcheck={false} />
+  <div class="relative px-3 pt-1.5 pb-1">
+    <Search class="pointer-events-none absolute top-1/2 left-5.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+    <Input class="h-8 rounded-[10px] pl-8 text-xs" placeholder="Search nodes" aria-label="Search nodes" bind:value={search} spellcheck={false} />
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto">
-    <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Subgraphs of this workflow</div>
+    <div class="px-3 pt-3 pb-1 text-xs font-semibold">Subgraphs of this workflow</div>
     {#each subgraphs as subgraph, index (subgraph.id)}
       {#if subgraph.category !== (subgraphs[index - 1]?.category ?? '') || (index === 0 && subgraph.category)}
-        <div class="px-2 pt-1 text-[10px] text-muted-foreground italic" data-testid="function-category-{subgraph.category || 'none'}">
+        <div class="px-2 pt-1 text-[11px] text-muted-foreground italic" data-testid="function-category-{subgraph.category || 'none'}">
           {subgraph.category || 'Other'}
         </div>
       {/if}
       <div
-        class="group flex cursor-grab items-start gap-1 px-2 py-1 hover:bg-accent"
+        class="group flex cursor-grab mx-1 items-start gap-1 rounded-md px-2 py-1 hover:bg-accent"
         class:bg-accent={model.scope === subgraph.id}
         role="listitem"
         draggable="true"
@@ -84,9 +83,9 @@
       >
         <div class="min-w-0 flex-1">
           <div class="truncate text-xs">{subgraph.name}</div>
-          <div class="line-clamp-2 text-[10px] text-muted-foreground">{subgraph.description || subgraph.id}</div>
+          <div class="line-clamp-2 text-[11px] text-muted-foreground">{subgraph.description || subgraph.id}</div>
           <button
-            class="text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            class="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             title="Show where this subgraph is used and what it depends on"
             aria-expanded={expanded === subgraph.id}
             data-testid="function-uses-{subgraph.id}"
@@ -101,7 +100,7 @@
               {#each info.used_by as use (`${use.scope ?? ''}/${use.node}/${use.role}`)}
                 <li>
                   <button
-                    class="truncate font-mono text-[10px] hover:text-foreground hover:underline"
+                    class="truncate font-mono text-[11px] hover:text-foreground hover:underline"
                     title="Show this node in its graph"
                     data-testid="function-use-{subgraph.id}-{use.node}"
                     onclick={() => model.openUse(use)}
@@ -110,15 +109,15 @@
                   </button>
                 </li>
               {:else}
-                <li class="text-[10px] text-muted-foreground">Not used</li>
+                <li class="text-[11px] text-muted-foreground">Not used</li>
               {/each}
               {#if info.depends_on.length > 0}
-                <li class="text-[10px] text-muted-foreground" data-testid="function-depends-{subgraph.id}">
+                <li class="text-[11px] text-muted-foreground" data-testid="function-depends-{subgraph.id}">
                   Runs: {info.depends_on.join(', ')}
                 </li>
               {/if}
               {#if info.node_types.length > 0}
-                <li class="text-[10px] text-muted-foreground" data-testid="function-node-types-{subgraph.id}">
+                <li class="text-[11px] text-muted-foreground" data-testid="function-node-types-{subgraph.id}">
                   Nodes: {info.node_types.join(', ')}
                 </li>
               {/if}
@@ -160,7 +159,7 @@
       </div>
     {/each}
     <form
-      class="flex items-center gap-1 border-b p-1.5"
+      class="flex items-center gap-1 px-3 py-1"
       onsubmit={(event) => {
         event.preventDefault();
         void create();
@@ -169,7 +168,7 @@
       <Input class="h-6 min-w-0 flex-1 px-1.5 font-mono text-xs" placeholder="new_subgraph_id" aria-label="New subgraph id" bind:value={newSubgraph} spellcheck={false} />
       <button
         type="submit"
-        class="border p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+        class="p-1 text-muted-foreground hover:text-foreground disabled:opacity-50 rounded-md"
         title="Create an empty subgraph and open it"
         aria-label="Create subgraph"
         disabled={!newSubgraph.trim()}
@@ -178,7 +177,7 @@
       </button>
       <button
         type="button"
-        class="border p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+        class="p-1 text-muted-foreground hover:text-foreground disabled:opacity-50 rounded-md"
         title={model.selection.length === 0
           ? 'Select nodes on the canvas to move them into a new subgraph with this id'
           : `Move the ${model.selection.length} selected node(s) into a new subgraph with this id and call it in their place`}
@@ -190,11 +189,11 @@
       </button>
     </form>
     {#if operations.length > 0}
-      <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Control flow</div>
+      <div class="px-3 pt-3 pb-1 text-xs font-semibold">Control flow</div>
     {/if}
     {#each operations as operation (operation.id)}
       <div
-        class="group flex items-start gap-1 px-2 py-1 hover:bg-accent"
+        class="group flex mx-1 items-start gap-1 rounded-md px-2 py-1 hover:bg-accent"
         role="listitem"
         title="Adds the node and one empty subgraph for each of its branches"
         data-testid="library-operation-{operation.id}"
@@ -202,7 +201,7 @@
       >
         <div class="min-w-0 flex-1">
           <div class="truncate text-xs">{operation.display_name}</div>
-          <div class="line-clamp-2 text-[10px] text-muted-foreground">{operation.description}</div>
+          <div class="line-clamp-2 text-[11px] text-muted-foreground">{operation.description}</div>
         </div>
         <button
           class="mt-0.5 p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
@@ -215,10 +214,10 @@
       </div>
     {/each}
     {#each groups as group (group.category)}
-      <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">{group.category}</div>
+      <div class="px-3 pt-3 pb-1 text-xs font-semibold">{group.category}</div>
       {#each group.nodes as node (node.definition.id)}
         <div
-          class="group flex cursor-grab items-start gap-1 px-2 py-1 hover:bg-accent"
+          class="group flex cursor-grab mx-1 items-start gap-1 rounded-md px-2 py-1 hover:bg-accent"
           role="listitem"
           draggable="true"
           title="{node.definition.id} (from {node.extension})"
@@ -229,7 +228,7 @@
         >
           <div class="min-w-0 flex-1">
             <div class="truncate text-xs">{node.definition.display_name}</div>
-            <div class="line-clamp-2 text-[10px] text-muted-foreground">{node.definition.description}</div>
+            <div class="line-clamp-2 text-[11px] text-muted-foreground">{node.definition.description}</div>
           </div>
           <button
             class="mt-0.5 p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"

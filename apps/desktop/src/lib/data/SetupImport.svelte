@@ -147,7 +147,7 @@
     </div>
   {/if}
   {#if report}
-    <div class="flex flex-col gap-1 border p-3" data-testid="import-report" data-done={report.done}>
+    <div class="flex flex-col gap-1 border p-3 rounded-lg" data-testid="import-report" data-done={report.done}>
       {#if !report.done && !current}<p class="text-warning">The settings were changed since: see again what it would add.</p>{/if}
       <p class="font-medium">
         {report.done ? 'Imported' : 'It would import'}: {report.added} samples with {report.annotations} annotations{report.merged ? `, ${report.merged} completed` : ''}{report.skipped
@@ -172,7 +172,7 @@
       {/if}
       {#if report.problem_count > 0}
         <p>{report.problem_count} things to know:</p>
-        <ul class="max-h-48 overflow-y-auto border p-1">
+        <ul class="max-h-48 overflow-y-auto border p-1 rounded-md">
           {#each report.problems as p, i (i)}<li class="ov-text" class:text-destructive={p.level === 'error'}><span class="font-mono text-muted-foreground">{p.place}</span> {p.message}</li>{/each}
         </ul>
       {/if}

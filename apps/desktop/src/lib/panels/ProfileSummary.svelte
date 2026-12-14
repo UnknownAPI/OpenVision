@@ -37,14 +37,14 @@
 </div>
 {#if measured && p}
   <details class="border-b px-2 py-1 text-xs" open data-testid="profile">
-    <summary class="cursor-pointer text-[10px] font-semibold text-muted-foreground">What it showed</summary>
+    <summary class="cursor-pointer text-[11px] font-semibold text-muted-foreground">What it showed</summary>
     <div class="mt-1 grid gap-3 md:grid-cols-2">
       <div>
         <p class="text-muted-foreground">Most work of its own</p>
         {#each measured.view.most_work as s (s.path)}
           <button class="flex w-full items-center gap-2 text-left hover:bg-accent" onclick={() => model.focusNode(s.path.split(/[/[]/)[0] ?? s.path)} data-testid="profile-work-{s.path}">
             <span class="min-w-0 flex-1 truncate font-mono">{s.path}</span><span>{Math.round(s.share * 100)} %</span>
-            <span class="w-40 text-[10px] text-muted-foreground">{s.on_critical_path ? 'makes the run longer' : 'others take longer meanwhile'}</span>
+            <span class="w-40 text-[11px] text-muted-foreground">{s.on_critical_path ? 'makes the run longer' : 'others take longer meanwhile'}</span>
           </button>
         {/each}
       </div>

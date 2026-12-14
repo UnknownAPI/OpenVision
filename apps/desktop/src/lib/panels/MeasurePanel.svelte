@@ -89,7 +89,7 @@
       >
         <button class="shrink-0 font-mono" title="Select" onclick={() => (tool.selected = measure.id)}>#{measure.id} {measure.shape.shape}</button>
         <input
-          class="min-w-0 flex-1 rounded border bg-background px-1"
+          class="min-w-0 flex-1 rounded bg-field px-1"
           aria-label="Annotation of measurement {measure.id}"
           placeholder="note"
           value={measure.label}

@@ -526,6 +526,14 @@ jobs:
         run: for f in e2e/*.mjs; do node --check "$f" || exit 1; done; pnpm check
       - name: Unit and component tests
         run: pnpm test
+      - name: The window in a page (panels, menus, sizes, themes; not the application)
+        run: pnpm check:window
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-in-a-page
+          path: apps/desktop/bench/pictures/*.png
+          if-no-files-found: ignore
       - name: Build
         run: pnpm build
 

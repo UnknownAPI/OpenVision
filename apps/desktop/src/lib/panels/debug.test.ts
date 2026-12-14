@@ -9,7 +9,7 @@ import { AppModel } from '$lib/state/app.svelte';
 import { FakeBackend } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
 import Inspector from './Inspector.svelte';
-import Toolbar from './Toolbar.svelte';
+import Tools from '../../test/Tools.svelte';
 
 beforeAll(registerBuiltins);
 
@@ -55,7 +55,7 @@ describe('the debugger', () => {
     const { backend, model } = await ready();
     await model.debug.toggle('threshold', 'before');
     backend.pauses = [pause(backend, 1, 'threshold', ['load', 'gray', 'invert']), pause(backend, 2, 'count', ['load', 'gray', 'invert', 'threshold'])];
-    render(Toolbar, { model });
+    render(Tools, { model });
     render(BottomPanel, { model });
     await fireEvent.click(screen.getByTestId('debug-run'));
     expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [{ node: 'threshold', when: 'before' }], events: [], watches: [], pause_at_start: false }, null]]);
@@ -92,7 +92,7 @@ describe('the debugger', () => {
     model.focusNode('threshold');
     render(Inspector, { model });
     render(BottomPanel, { model });
-    render(Toolbar, { model });
+    render(Tools, { model });
     // No debug run yet: "run to here" starts one that goes to the node.
     await fireEvent.click(screen.getByTestId('run-to-node'));
     await waitFor(() => expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [], events: [], watches: [], pause_at_start: false }, { node: 'threshold', when: 'before' }]]));
@@ -116,7 +116,7 @@ describe('the debugger', () => {
   it('follows breakpoint changes during a debug run and ends a paused run when cancelled', async () => {
     const { backend, model } = await ready();
     backend.pauses = [pause(backend, 1, 'load', [])];
-    render(Toolbar, { model });
+    render(Tools, { model });
     const run = model.debug.start(true);
     expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [], events: [], watches: [], pause_at_start: true }, null]]);
     await waitFor(() => expect(model.debug.paused?.node).toBe('load'));

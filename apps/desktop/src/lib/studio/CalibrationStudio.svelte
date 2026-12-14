@@ -59,7 +59,7 @@
 <svelte:window onkeydown={keydown} />
 
 <section class="flex min-h-0 flex-1 flex-col text-xs" aria-label="Calibration Studio" data-testid="calibration-studio">
-  <header class="flex h-9 shrink-0 items-center gap-1 border-b bg-panel px-2">
+  <header class="flex h-9 shrink-0 items-center gap-1 px-3">
     <span class="font-semibold">Calibration Studio</span>
     <span class="max-w-64 truncate text-muted-foreground" title={view?.file ?? ''} data-testid="studio-file">{view?.file ? fileName(view.file) : 'new project'}{view?.modified ? ' •' : ''}</span>
     <div class="mx-1 h-4 w-px bg-border"></div>
@@ -80,7 +80,7 @@
 
   {#if studio.error}
     <div class="ov-text flex shrink-0 items-start gap-2 border-b border-destructive/40 bg-destructive/10 px-3 py-1 text-destructive" role="alert" data-testid="studio-error">
-      <span class="min-w-0 flex-1">{studio.error.message} <span class="font-mono text-[10px] opacity-70">[{studio.error.kind}]</span></span>
+      <span class="min-w-0 flex-1">{studio.error.message} <span class="font-mono text-[11px] opacity-70">[{studio.error.kind}]</span></span>
       <button aria-label="Dismiss" onclick={() => (studio.error = null)}><X class="size-3.5" /></button>
     </div>
   {/if}
@@ -104,7 +104,7 @@
     <Resizable.Handle />
     <Resizable.Pane defaultSize={50} minSize={25}>
       <div class="flex h-full min-h-0 flex-col">
-        <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-panel px-2 py-1">
+        <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-panel px-2 py-1">
           <select
             class="ov-select"
             aria-label="Picture shown"
@@ -140,12 +140,11 @@
     <Resizable.Handle />
     <Resizable.Pane defaultSize={30} minSize={18}>
       <div class="flex h-full min-h-0 flex-col">
-        <div class="flex shrink-0 border-b bg-panel" role="tablist" aria-label="Steps">
+        <div class="ov-pick m-2 shrink-0 flex-wrap self-start" role="tablist" aria-label="Steps">
           {#each tabs as t (t.id)}
             <button
               role="tab"
               aria-selected={tab === t.id}
-              class="border-b-2 px-2 py-1.5 {tab === t.id ? 'border-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}"
               onclick={() => (tab = t.id)}
               data-testid="studio-tab-{t.id}">{t.title}</button
             >

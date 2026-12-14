@@ -56,7 +56,7 @@
   data-testid="comment-{id}"
 >
   <div
-    class="flex h-5 cursor-move items-center gap-1 rounded-t-md bg-black/5 px-1.5 text-[10px] text-neutral-600"
+    class="flex h-5 cursor-move items-center gap-1 rounded-t-md bg-black/5 px-1.5 text-[11px] text-neutral-600"
     role="button"
     tabindex="-1"
     aria-label="Move the comment"

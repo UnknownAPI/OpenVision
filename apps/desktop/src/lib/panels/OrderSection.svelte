@@ -21,9 +21,9 @@
   }
 </script>
 
-<div class="border-b px-2 py-1.5" data-testid="inspector-order">
+<div class="px-3 py-1.5" data-testid="inspector-order">
   <div class="flex items-center gap-1.5">
-    <span class="text-[10px] font-semibold text-muted-foreground" title="Nodes that must have run before this one, besides those it reads from">
+    <span class="text-[11px] font-semibold text-muted-foreground" title="Nodes that must have run before this one, besides those it reads from">
       Runs after
     </span>
     <select
@@ -56,6 +56,6 @@
       </button>
     </div>
   {:else}
-    <div class="text-[10px] text-muted-foreground">Only after the nodes it reads from.</div>
+    <div class="text-[11px] text-muted-foreground">Only after the nodes it reads from.</div>
   {/each}
 </div>

@@ -22,7 +22,7 @@
   }
 </script>
 
-<Resizable.PaneGroup direction="horizontal" class="min-h-96 border">
+<Resizable.PaneGroup direction="horizontal" class="min-h-96 border rounded-md">
   <Resizable.Pane defaultSize={40} minSize={20}>
     <div class="h-[32rem] overflow-auto" data-testid="results">
       <table class="w-full text-left">

@@ -21,7 +21,7 @@
 </script>
 
 <div
-  class="ov-node w-56 border bg-card text-card-foreground shadow-sm"
+  class="ov-node w-56 rounded-lg border border-transparent bg-card bg-clip-padding text-card-foreground shadow-[var(--shadow-small)]"
   class:border-primary={selected && !invalid}
   class:border-destructive={invalid}
   class:ring-1={selected}
@@ -34,7 +34,7 @@
   class:ring-2={!!data.paused}
   class:ring-warning={!!data.paused}
 >
-  <div class="relative flex items-center gap-1.5 border-b bg-muted px-2 py-1">
+  <div class="relative flex items-center gap-1.5 px-3 pt-2 pb-0.5">
     {#if data.breakpoints && data.breakpoints.length > 0}
       <span
         class="size-2 shrink-0 rounded-full bg-destructive"
@@ -43,13 +43,13 @@
       ></span>
     {/if}
     {#if data.paused}
-      <span class="shrink-0 font-mono text-[10px] text-warning" title="The debug run waits {data.paused} this node" data-testid="paused-marker">
+      <span class="shrink-0 font-mono text-[11px] text-warning" title="The debug run waits {data.paused} this node" data-testid="paused-marker">
         ⏸ {data.paused}
       </span>
     {/if}
     <div class="min-w-0 flex-1">
       <div class="truncate text-xs font-semibold" title={data.description}>{data.title}</div>
-      <div class="truncate font-mono text-[10px] text-muted-foreground">{data.nodeId}</div>
+      <div class="truncate font-mono text-[11px] text-muted-foreground">{data.nodeId}</div>
     </div>
     {#each data.bodies.length === 1 ? data.bodies : [] as body (body.subgraph)}
       <button
@@ -69,18 +69,18 @@
       <span title={data.warnings.map((d) => d.message).join('\n')}><TriangleAlert class="size-3.5 text-warning" /></span>
     {/if}
     {#if data.iterations !== null}
-      <span class="font-mono text-[10px] text-muted-foreground" title="{data.iterations} iterations in the last run" data-testid="iterations">×{data.iterations}</span>
+      <span class="font-mono text-[11px] text-muted-foreground" title="{data.iterations} iterations in the last run" data-testid="iterations">×{data.iterations}</span>
     {/if}
     {#if data.status === 'ok'}
-      <span class="flex items-center gap-1 font-mono text-[10px] text-success" title="Executed successfully">
+      <span class="flex items-center gap-1 font-mono text-[11px] text-success" title="Executed successfully">
         <CircleCheck class="size-3.5" />{data.durationNs === null ? '' : formatDuration(data.durationNs)}
       </span>
     {:else if data.status === 'failed'}
-      <span class="flex items-center gap-1 font-mono text-[10px] text-destructive" title={data.runError?.message ?? 'Failed'}>
+      <span class="flex items-center gap-1 font-mono text-[11px] text-destructive" title={data.runError?.message ?? 'Failed'}>
         <CircleX class="size-3.5" />failed
       </span>
     {:else if data.status === 'skipped'}
-      <span class="flex items-center gap-1 font-mono text-[10px] text-muted-foreground" title="Not executed: a dependency did not succeed">
+      <span class="flex items-center gap-1 font-mono text-[11px] text-muted-foreground" title="Not executed: a dependency did not succeed">
         <CircleMinus class="size-3.5" />skipped
       </span>
     {/if}
@@ -107,10 +107,10 @@
   </div>
 
   {#if !data.collapsed}
-    <div class="py-1">
+    <div class="pb-2">
       {#each data.inputs as port (port.id)}
         <div
-          class="relative flex h-5 items-center gap-1.5 px-2.5"
+          class="relative flex h-5 items-center gap-1.5 px-3"
           title="{port.name}: {port.typeText}{port.description ? ' — ' + port.description : ''}"
           data-testid="input-{port.id}"
         >
@@ -122,7 +122,7 @@
             class="ov-port-{portFeedback(data.nodeId, port.id, 'input')}"
           />
           <span class="truncate" class:text-destructive={port.hasError}>{port.name}</span>
-          <span class="ml-auto max-w-28 truncate font-mono text-[10px] text-muted-foreground">
+          <span class="ml-auto max-w-28 truncate font-mono text-[11px] text-muted-foreground">
             {#if port.kind === 'const' || port.kind === 'default'}
               <span class:italic={port.kind === 'default'}>{port.detail}</span>
             {:else if port.kind === 'input'}
@@ -141,14 +141,14 @@
       {/each}
       {#each data.outputs as port (port.id)}
         <div
-          class="relative flex h-5 items-center justify-end gap-1.5 px-2.5"
+          class="relative flex h-5 items-center justify-end gap-1.5 px-3"
           title="{port.name}: {port.typeText}{port.description ? ' — ' + port.description : ''}"
           data-testid="output-{port.id}"
         >
-          <span class="mr-auto max-w-28 truncate font-mono text-[10px] text-muted-foreground">
+          <span class="mr-auto max-w-28 truncate font-mono text-[11px] text-muted-foreground">
             {#if port.hasImage}<ImageIcon class="inline size-3" />{:else}{port.valueText}{/if}
           </span>
-          {#if port.published}<span class="text-[10px] text-primary" title="Published workflow output">⇢</span>{/if}
+          {#if port.published}<span class="text-[11px] text-primary" title="Published workflow output">⇢</span>{/if}
           <span class="truncate">{port.name}</span>
           <Handle
             type="source"
@@ -165,7 +165,7 @@
       <div class="border-t py-0.5" data-testid="bodies">
         {#each data.bodies as body, index (index)}
           <button
-            class="nodrag flex h-5 w-full items-center gap-1.5 px-2.5 text-left text-[10px] hover:bg-accent"
+            class="nodrag flex h-5 w-full items-center gap-1.5 px-2.5 text-left text-[11px] hover:bg-accent"
             title="Open subgraph {body.subgraph}"
             aria-label="Open subgraph {body.subgraph} ({body.role})"
             data-open-subgraph={body.subgraph}
@@ -181,7 +181,7 @@
       </div>
     {/if}
     {#if data.runError}
-      <div class="ov-text border-t border-destructive/40 bg-destructive/10 px-2 py-1 text-[10px] text-destructive">
+      <div class="ov-text rounded-b-lg bg-destructive/10 px-3 py-1.5 text-[11px] text-destructive">
         {data.runError.message}
       </div>
     {/if}

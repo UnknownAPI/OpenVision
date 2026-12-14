@@ -49,7 +49,7 @@
   const inFrame = (x: number, y: number) => `(${round(x + origin.x)}, ${round(y + origin.y)})`;
 </script>
 
-<div class="flex shrink-0 gap-4 overflow-x-auto border-t px-2 py-1 font-mono text-[10px] text-muted-foreground" data-testid="image-analysis">
+<div class="flex shrink-0 gap-4 overflow-x-auto border-t px-2 py-1 font-mono text-[11px] text-muted-foreground" data-testid="image-analysis">
   {#if error}
     <span class="text-destructive" data-testid="analysis-error">{error}</span>
   {/if}

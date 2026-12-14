@@ -128,7 +128,7 @@
                   data-sample={row?.id}
                 >
                   {#if row}
-                    <span class="w-16 shrink-0 font-mono text-[10px] text-muted-foreground">{row.id}</span>
+                    <span class="w-16 shrink-0 font-mono text-[11px] text-muted-foreground">{row.id}</span>
                     <span class="w-40 shrink-0 truncate">{row.name}</span>
                     <span class="w-20 shrink-0 truncate">{row.partition ?? '—'}</span>
                     <span class="w-40 shrink-0 truncate">{labels(row).join(', ') || '—'}</span>
@@ -155,7 +155,7 @@
                   {#if row}
                     <div class="min-h-0 w-full flex-1"><DataThumb {data} {row} /></div>
                     <span class="w-full truncate" title="{row.name} ({row.id})">{row.name}</span>
-                    <span class="w-full truncate text-[10px] text-muted-foreground">{[row.partition, ...labels(row)].filter(Boolean).join(' · ') || 'not annotated'}</span>
+                    <span class="w-full truncate text-[11px] text-muted-foreground">{[row.partition, ...labels(row)].filter(Boolean).join(' · ') || 'not annotated'}</span>
                   {/if}
                 </button>
               {/if}

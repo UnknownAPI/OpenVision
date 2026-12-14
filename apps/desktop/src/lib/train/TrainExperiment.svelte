@@ -45,7 +45,7 @@
   <header class="flex flex-wrap items-center gap-2">
     <h2 class="text-sm font-semibold">{e.definition.name}</h2>
     <span class="font-mono">{e.id}</span>
-    <span class="border px-1.5" class:text-destructive={s.status === 'failed'} data-testid="experiment-status">{words(s.status)}</span>
+    <span class="border px-1.5 rounded-md" class:text-destructive={s.status === 'failed'} data-testid="experiment-status">{words(s.status)}</span>
     <span class="ml-auto flex flex-wrap gap-1">
       {#if s.status === 'draft'}<Button size="xs" onclick={() => train.start()} data-testid="experiment-start">Train</Button>{/if}
       {#if working(s.status)}<Button size="xs" variant="destructive" disabled={s.status === 'cancelling'} onclick={() => train.cancel(e.id)} data-testid="experiment-cancel">Stop</Button>{/if}
@@ -61,11 +61,11 @@
   </p>
 
   {#if s.failure}
-    <p class="ov-text border border-destructive/40 bg-destructive/10 p-2 text-destructive" data-testid="experiment-failure">While {words(s.failure.during)}: {s.failure.message} <span class="font-mono text-[10px]">[{s.failure.code}]</span></p>
+    <p class="ov-text border border-destructive/40 bg-destructive/10 p-2 text-destructive rounded-md" data-testid="experiment-failure">While {words(s.failure.during)}: {s.failure.message} <span class="font-mono text-[11px]">[{s.failure.code}]</span></p>
   {/if}
   {#if train.transfer}
     {@const t = train.transfer}
-    <section class="flex flex-col gap-2 border border-amber-500/60 p-3" data-testid="experiment-transfer">
+    <section class="flex flex-col gap-2 border border-amber-500/60 p-3 rounded-lg" data-testid="experiment-transfer">
       <p class="font-semibold">This training runs on another computer. Its pictures would leave this one.</p>
       <p>{t.pictures} pictures{t.weights ? ' and the model file it begins with' : ''}, {size(t.bytes)}, to {t.place}. Parts kept for tests are not among them.</p>
       <Button class="self-start" size="sm" variant="outline" onclick={() => train.allowTransfer()} data-testid="experiment-transfer-allow">Send them there and train</Button>
@@ -124,7 +124,7 @@
   {/if}
 
   {#if done}
-    <section class="flex flex-wrap items-center gap-2 border p-3" data-testid="experiment-export">
+    <section class="flex flex-wrap items-center gap-2 border p-3 rounded-lg" data-testid="experiment-export">
       <span class="font-semibold">Make a model of</span>
       <select class="ov-select" bind:value={checkpoint} aria-label="Checkpoint" data-testid="export-checkpoint"><option value="">the best checkpoint</option>{#each s.checkpoints as c (c.file)}<option value={c.file}>{c.file}</option>{/each}</select>
       <input class="ov-select w-56 font-mono" bind:value={identity} placeholder="its identity, as usual" aria-label="Identity of the model" data-testid="export-identity" />
@@ -134,7 +134,7 @@
     </section>
   {/if}
 
-  <details class="border p-3" data-testid="experiment-sweep">
+  <details class="border p-3 rounded-lg" data-testid="experiment-sweep">
     <summary class="cursor-pointer font-semibold">Try several values</summary>
     <div class="mt-2 flex flex-col gap-2">
       {#each vary as v, i (i)}
@@ -147,7 +147,7 @@
       </div>
     </div>
   </details>
-  <details class="border p-3">
+  <details class="border p-3 rounded-lg">
     <summary class="cursor-pointer font-semibold">Everything that was set</summary>
     <div class="mt-2 flex flex-col gap-2">
       <Facts columns={['parameter', 'value']} rows={[...Object.entries(e.definition.parameters ?? {}).map(([k, v]) => [k, field(v)]), ['begins with', e.definition.initialization?.id ?? '—'], ['seed', String(e.definition.seed ?? 0)], ['picture', `${e.definition.picture?.width ?? '?'} × ${e.definition.picture?.height ?? '?'}`]]} />
@@ -155,7 +155,7 @@
       <p class="ov-text text-muted-foreground">In {detail.folder}</p>
     </div>
   </details>
-  <details class="border p-3" open={s.failure !== null} data-testid="experiment-log">
+  <details class="border p-3 rounded-lg" open={s.failure !== null} data-testid="experiment-log">
     <summary class="cursor-pointer font-semibold">Log{s.problems > 0 ? ` (${s.problems} problems)` : ''}</summary>
     <pre class="ov-text mt-2 max-h-72 overflow-auto bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap select-text">{train.log.join('\n') || 'Nothing yet.'}</pre>
   </details>

@@ -37,7 +37,7 @@
   {#each s.notes as n, i (i)}<p class="ov-text text-muted-foreground">{n}</p>{/each}
   <ul class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
     {#each shown as { c, waiting } (c.sample)}
-      <li class="flex flex-col border" data-testid="queue-{c.sample}">
+      <li class="flex flex-col border rounded-md" data-testid="queue-{c.sample}">
         <button class="h-28" onclick={() => train.annotate(c.sample)} aria-label="Annotate {c.sample}"><DataThumb {data} row={{ id: c.sample, name: c.sample, sha256: '' }} /></button>
         <div class="flex flex-1 flex-col gap-0.5 p-1.5">
           <p class="flex"><span class="font-mono">{c.place}. {c.sample}</span><span class="ml-auto text-muted-foreground">{SAID[waiting]}</span></p>

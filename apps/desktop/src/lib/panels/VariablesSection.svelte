@@ -136,11 +136,11 @@
   }
 </script>
 
-<div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Variables</div>
+<div class="px-3 pt-3 pb-1 text-xs font-semibold">Variables</div>
 {#each variables as [id, variable] (id)}
   {@const scope = SCOPES.find((entry) => entry.value === variable.scope)}
   {@const key = drafting?.id === id ? 'expression' : sourceKey(variable.source)}
-  <div class="border-b px-2 py-1" data-testid="variable-{id}">
+  <div class="px-3 py-1.5" data-testid="variable-{id}">
     <div class="flex items-center gap-1.5">
       <Input
         class="h-6 min-w-0 flex-1 px-1.5 text-xs"
@@ -149,7 +149,7 @@
         value={variable.name ?? ''}
         onchange={(event) => declare(id, { ...variable, name: event.currentTarget.value })}
       />
-      <span class="truncate font-mono text-[10px] text-muted-foreground" title="Identifier. Bindings refer to it, so the name can change freely.">{id}</span>
+      <span class="truncate font-mono text-[11px] text-muted-foreground" title="Identifier. Bindings refer to it, so the name can change freely.">{id}</span>
       <button
         class="p-0.5 text-muted-foreground hover:text-destructive"
         title="Remove this variable and every binding to it"
@@ -177,7 +177,7 @@
     </div>
     {#if variable.scope === 'execution'}
       <div class="mt-1 flex items-center gap-1.5" title="Evaluated once in every run, when first needed.">
-        <span class="w-12 shrink-0 text-[10px] text-muted-foreground">Source</span>
+        <span class="w-12 shrink-0 text-[11px] text-muted-foreground">Source</span>
         <select
           class="ov-select min-w-0 flex-1 font-mono"
           aria-label="Source of {id}"
@@ -212,7 +212,7 @@
       {/if}
     {:else if isSerializable(variable.type, types)}
       <div class="mt-1 flex items-center gap-1.5">
-        <span class="w-12 shrink-0 text-[10px] text-muted-foreground">{valueLabel(variable.scope)}</span>
+        <span class="w-12 shrink-0 text-[11px] text-muted-foreground">{valueLabel(variable.scope)}</span>
         <div class="min-w-0 flex-1">
           <ValueField
             value={variable.value ?? null}
@@ -241,7 +241,7 @@
       {/if}
       {#if variable.scope === 'configuration'}
         <div class="mt-1 flex items-center gap-1.5" title="Value the editor supplies when running. Stored in the layout file; the workflow keeps its default.">
-          <span class="w-12 shrink-0 text-[10px] text-muted-foreground">Run with</span>
+          <span class="w-12 shrink-0 text-[11px] text-muted-foreground">Run with</span>
           <div class="min-w-0 flex-1">
             <ValueField
               value={runVariables[id] ?? null}
@@ -253,18 +253,18 @@
             />
           </div>
           {#if runVariables[id] !== undefined}
-            <button class="text-[10px] text-muted-foreground hover:text-foreground" title="Use the default again" onclick={() => setRunValue(id, null)}>
+            <button class="text-[11px] text-muted-foreground hover:text-foreground" title="Use the default again" onclick={() => setRunValue(id, null)}>
               reset
             </button>
           {/if}
         </div>
       {/if}
     {:else}
-      <div class="mt-1 text-[10px] text-muted-foreground">Values of this type cannot be written as constants; use an execution variable.</div>
+      <div class="mt-1 text-[11px] text-muted-foreground">Values of this type cannot be written as constants; use an execution variable.</div>
     {/if}
     {#if variable.scope === 'state'}
       <button
-        class="mt-1 text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        class="mt-1 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
         title="Adds a node that writes this variable to the graph shown. Order it against every node that reads or writes the variable."
         aria-label="Add a node that sets {id}"
         onclick={() => model.addSet(id)}
@@ -273,22 +273,22 @@
       </button>
     {/if}
     {#each problems(id) as diagnostic, index (index)}
-      <div class="mt-0.5 text-[10px]" class:text-destructive={diagnostic.severity === 'error'} class:text-warning={diagnostic.severity === 'warning'} data-testid="variable-problem">
+      <div class="mt-0.5 text-[11px]" class:text-destructive={diagnostic.severity === 'error'} class:text-warning={diagnostic.severity === 'warning'} data-testid="variable-problem">
         {diagnostic.message} <span class="font-mono opacity-70">[{diagnostic.code}]</span>
       </div>
     {/each}
   </div>
 {:else}
-  <div class="px-2 py-1 text-[10px] text-muted-foreground">No variables. A variable names a value that several inputs share.</div>
+  <div class="px-3 py-1 text-[11px] text-muted-foreground">No variables. A variable names a value that several inputs share.</div>
 {/each}
 <form
-  class="flex items-center gap-1 border-b p-1.5"
+  class="flex flex-wrap items-center gap-1 px-3 py-1"
   onsubmit={(event) => {
     event.preventDefault();
     void add();
   }}
 >
-  <Input class="h-6 min-w-0 flex-1 px-1.5 font-mono text-xs" placeholder="new_variable_id" aria-label="New variable id" bind:value={newId} spellcheck={false} />
+  <Input class="h-7 basis-full px-2 font-mono text-xs" placeholder="new_variable_id" aria-label="New variable id" bind:value={newId} spellcheck={false} />
   <select
     class="ov-select w-24 shrink-0"
     aria-label="New variable scope"

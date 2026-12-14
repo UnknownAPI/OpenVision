@@ -51,7 +51,7 @@
       {#if paused.problem}<div class="mb-2 text-warning" data-testid="debug-problem">The condition could not be computed, so the run waits: {paused.problem}</div>{/if}
       {#snippet watched(w: WatchView)}
         {#if w.value !== undefined}<ValueView value={w.value} types={model.types} />{:else}<span class="text-muted-foreground">{w.problem ?? 'no value'}</span>{/if}
-        {#if w.depth < paused.frames.length}<span class="text-[10px] text-muted-foreground">around</span>{/if}
+        {#if w.depth < paused.frames.length}<span class="text-[11px] text-muted-foreground">around</span>{/if}
       {/snippet}
       <form
         class="mb-2 flex items-center gap-2"
@@ -73,7 +73,7 @@
       {/each}
       {#if paused.frames.length > 0}
         <div class="mb-2" data-testid="debug-frames">
-          <div class="text-[10px] font-semibold text-muted-foreground">Inside</div>
+          <div class="text-[11px] font-semibold text-muted-foreground">Inside</div>
           {#each paused.frames as frame, index (index)}
             <div class="font-mono" style="padding-left: {index * 10}px">
               {frame.node} → {frame.subgraph}{frame.label ? ` (${frame.label})` : ''}{frame.iteration !== undefined
@@ -83,7 +83,7 @@
           {/each}
         </div>
       {/if}
-      <div class="text-[10px] font-semibold text-muted-foreground">Computed so far in this graph</div>
+      <div class="text-[11px] font-semibold text-muted-foreground">Computed so far in this graph</div>
       {#if outputs.length === 0}
         <div class="text-muted-foreground">Nothing yet.</div>
       {:else}
@@ -112,14 +112,14 @@
         </table>
       {/if}
       {#if paused.variables.length > 0}
-        <div class="mt-2 text-[10px] font-semibold text-muted-foreground">Variables</div>
+        <div class="mt-2 text-[11px] font-semibold text-muted-foreground">Variables</div>
         {#each paused.variables as variable (variable.variable)}
           <div class="flex gap-2"><span class="font-mono">{variable.variable}</span><ValueView value={variable.value} types={model.types} /></div>
         {/each}
       {/if}
       {#each around as { graph, depth, frame } (depth)}
         <details class="mt-2" data-testid="debug-around-{depth}" open={depth === 1}>
-          <summary class="cursor-pointer text-[10px] font-semibold text-muted-foreground">
+          <summary class="cursor-pointer text-[11px] font-semibold text-muted-foreground">
             Around: the graph that runs {frame.node} → {frame.subgraph}, as it was then
           </summary>
           <table class="w-full">
@@ -157,7 +157,7 @@
     {/if}
   </div>
   <div class="w-56 shrink-0 overflow-auto border-l p-2" data-testid="debug-breakpoints">
-    <div class="mb-1 flex items-center text-[10px] font-semibold text-muted-foreground">
+    <div class="mb-1 flex items-center text-[11px] font-semibold text-muted-foreground">
       Breakpoints
       {#if debug.breakpoints.length > 0}
         <button class="ml-auto hover:text-foreground" onclick={() => debug.clearAll()}>clear</button>
@@ -176,14 +176,14 @@
         </button>
       </div>
       <details class="mb-1 pl-3" open={breakpoint.condition !== undefined || breakpoint.iteration !== undefined}>
-        <summary class="cursor-pointer text-[10px] text-muted-foreground">{breakpoint.condition || breakpoint.iteration !== undefined ? 'only when' : 'always'}</summary>
-        <input class="ov-input h-5 w-full px-1 font-mono text-[10px]" value={breakpoint.condition ?? ''} placeholder="true where… ($count.count > 3)" aria-label="Condition at {breakpoint.node}" onchange={(e) => debug.limit(breakpoint, e.currentTarget.value, String(breakpoint.iteration ?? ''))} data-testid="breakpoint-condition-{breakpoint.node}" />
-        <label class="text-[10px] text-muted-foreground">iteration <input class="ov-input h-5 w-12 px-1 text-[10px]" value={breakpoint.iteration ?? ''} placeholder="any" onchange={(e) => debug.limit(breakpoint, breakpoint.condition ?? '', e.currentTarget.value)} data-testid="breakpoint-iteration-{breakpoint.node}" /></label>
+        <summary class="cursor-pointer text-[11px] text-muted-foreground">{breakpoint.condition || breakpoint.iteration !== undefined ? 'only when' : 'always'}</summary>
+        <input class="ov-input h-5 w-full px-1 font-mono text-[11px]" value={breakpoint.condition ?? ''} placeholder="true where… ($count.count > 3)" aria-label="Condition at {breakpoint.node}" onchange={(e) => debug.limit(breakpoint, e.currentTarget.value, String(breakpoint.iteration ?? ''))} data-testid="breakpoint-condition-{breakpoint.node}" />
+        <label class="text-[11px] text-muted-foreground">iteration <input class="ov-input h-5 w-12 px-1 text-[11px]" value={breakpoint.iteration ?? ''} placeholder="any" onchange={(e) => debug.limit(breakpoint, breakpoint.condition ?? '', e.currentTarget.value)} data-testid="breakpoint-iteration-{breakpoint.node}" /></label>
       </details>
     {:else}
       <div class="text-muted-foreground">None.</div>
     {/each}
-    <div class="mt-2 text-[10px] font-semibold text-muted-foreground">Also pause when</div>
+    <div class="mt-2 text-[11px] font-semibold text-muted-foreground">Also pause when</div>
     {#each [['failure', 'a node fails'], ['rejection', 'a part is rejected']] as const as [event, text] (event)}
       <label class="flex items-center gap-1"><input type="checkbox" class="size-3.5 accent-destructive" checked={debug.events.includes(event)} onchange={(e) => debug.pauseOn(event, e.currentTarget.checked)} data-testid="pause-on-{event}" />{text}</label>
     {/each}

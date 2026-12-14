@@ -285,17 +285,16 @@
 </script>
 
 <section class="flex h-full min-h-0 flex-col bg-panel" data-testid="inspector">
-  <div class="ov-section">Inspector</div>
   <div class="ov-text min-h-0 flex-1 overflow-y-auto">
     {#if view}
-      <div class="border-b p-2">
+      <div class="px-3 py-2">
         <div class="text-sm font-semibold">{view.title}</div>
-        <div class="font-mono text-[10px] text-muted-foreground">
+        <div class="font-mono text-[11px] text-muted-foreground">
           {view.nodeId} · {view.typeId}{definition ? ` v${definition.version}` : ''}
         </div>
         {#each view.bodies as body, index (index)}
           <button
-            class="mt-1 mr-1 border px-1.5 py-0.5 font-mono text-[10px] hover:bg-accent"
+            class="mt-1 mr-1 border px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent rounded-md"
             title="Show the graph of this subgraph"
             data-testid="open-subgraph-{body.subgraph}"
             onclick={() => model.enterSubgraph(body.subgraph, view.nodeId)}
@@ -323,15 +322,15 @@
           </div>
         {:else}
           <div class="mt-1 text-xs text-muted-foreground">{view.description}</div>
-          <div class="mt-1 flex flex-wrap gap-1 text-[10px] text-muted-foreground">
-            <span class="border px-1">{view.category}</span>
-            {#if view.extension}<span class="border px-1" title="Extension that registered this node">{view.extension}</span>{/if}
-            {#if definition?.capabilities.stateful}<span class="border px-1">stateful</span>{/if}
-            {#if definition && !definition.capabilities.deterministic}<span class="border px-1">non-deterministic</span>{/if}
-            {#if definition?.capabilities.side_effects}<span class="border border-warning px-1 text-warning">side effects</span>{/if}
+          <div class="mt-1 flex flex-wrap gap-1 text-[11px] text-muted-foreground">
+            <span class="border px-1 rounded-md">{view.category}</span>
+            {#if view.extension}<span class="border px-1 rounded-md" title="Extension that registered this node">{view.extension}</span>{/if}
+            {#if definition?.capabilities.stateful}<span class="border px-1 rounded-md">stateful</span>{/if}
+            {#if definition && !definition.capabilities.deterministic}<span class="border px-1 rounded-md">non-deterministic</span>{/if}
+            {#if definition?.capabilities.side_effects}<span class="border border-warning px-1 text-warning rounded-md">side effects</span>{/if}
           </div>
         {/if}
-        <label class="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">
+        <label class="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
           <input
             type="checkbox"
             class="size-3.5 accent-primary"
@@ -341,7 +340,7 @@
           />
           Collapsed on canvas
         </label>
-        <div class="mt-1 flex items-center gap-3 text-[10px] text-muted-foreground" title="Pause a debug run (Ctrl+F5) at this node">
+        <div class="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground" title="Pause a debug run (Ctrl+F5) at this node">
           Break
           {#each ['before', 'after'] as const as when (when)}
             <label class="flex items-center gap-1">
@@ -375,11 +374,11 @@
       </div>
 
       {#if trying}
-        <div class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b bg-accent px-2 py-1 text-[11px]" data-testid="trying">
+        <div class="sticky top-0 z-10 flex flex-wrap items-center gap-2 bg-muted px-2 py-1 text-[11px]" data-testid="trying">
           <span class="min-w-0 flex-1">Trying values: the workflow stays as it is.{model.trying.pending ? ' …' : ''}</span>
           <Button size="xs" disabled={!model.trying.changed} onclick={() => model.trying.keep()} data-testid="try-keep">Keep</Button>
           <Button size="xs" variant="outline" onclick={() => model.trying.discard()} data-testid="try-discard">Discard</Button>
-          <label class="flex w-full items-center gap-1 text-[10px] text-muted-foreground"><input type="checkbox" class="size-3.5 accent-primary" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />also what comes after it</label>
+          <label class="flex w-full items-center gap-1 text-[11px] text-muted-foreground"><input type="checkbox" class="size-3.5 accent-primary" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />also what comes after it</label>
           {#if model.trying.problem}<span class="w-full text-destructive" data-testid="try-problem">{model.trying.problem}</span>{/if}
         </div>
       {/if}
@@ -387,29 +386,29 @@
       <OrderSection {model} node={view.nodeId} />
 
       {#if view.errors.length + view.warnings.length > 0}
-        <div class="border-b p-2" data-testid="inspector-diagnostics">
+        <div class="px-3 py-2" data-testid="inspector-diagnostics">
           {#each [...view.errors, ...view.warnings] as diagnostic, index (index)}
             <div class="text-xs" class:text-destructive={diagnostic.severity === 'error'} class:text-warning={diagnostic.severity === 'warning'}>
-              {diagnostic.message} <span class="font-mono text-[10px] opacity-70">[{diagnostic.code}]</span>
+              {diagnostic.message} <span class="font-mono text-[11px] opacity-70">[{diagnostic.code}]</span>
             </div>
           {/each}
         </div>
       {/if}
 
       {#if view.typeParams.length > 0}
-        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Type parameters</div>
+        <div class="px-3 pt-3 pb-1 text-xs font-semibold">Type parameters</div>
         {#each view.typeParams as param (param.id)}
-          <div class="border-b px-2 py-1.5" data-testid="inspector-type-param-{param.id}">
+          <div class="px-3 py-1.5" data-testid="inspector-type-param-{param.id}">
             <div class="flex items-center gap-1.5">
               <span class="truncate text-xs font-medium">{param.name}</span>
               {#if param.constraints.length > 0}
-                <span class="text-[10px] text-muted-foreground" title="The type must have these capabilities">{param.constraints.join(', ')}</span>
+                <span class="text-[11px] text-muted-foreground" title="The type must have these capabilities">{param.constraints.join(', ')}</span>
               {/if}
-              <span class="ml-auto font-mono text-[10px]" class:text-destructive={param.resolved === null} data-testid="type-param-resolved">
+              <span class="ml-auto font-mono text-[11px]" class:text-destructive={param.resolved === null} data-testid="type-param-resolved">
                 {param.resolvedText}
               </span>
             </div>
-            {#if param.description}<div class="text-[10px] text-muted-foreground">{param.description}</div>{/if}
+            {#if param.description}<div class="text-[11px] text-muted-foreground">{param.description}</div>{/if}
             <div class="mt-1">
               <TypePicker
                 value={param.explicit}
@@ -424,18 +423,18 @@
       {/if}
 
       {#if view.inputs.length > 0}
-        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Inputs</div>
+        <div class="px-3 pt-3 pb-1 text-xs font-semibold">Inputs</div>
       {/if}
       {#snippet inputRow(row: InputRow)}
         {@const mode = modeOf(row)}
         {@const canEdit = editable(row)}
-        <div class="border-b px-2 py-1.5" data-testid="inspector-input-{row.id}">
+        <div class="px-3 py-1.5" data-testid="inspector-input-{row.id}">
           <div class="flex items-center gap-1.5">
             <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
             <span class="truncate text-xs font-medium" class:text-destructive={row.hasError}>{row.name}</span>
-            <span class="ml-auto font-mono text-[10px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
+            <span class="ml-auto font-mono text-[11px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
           </div>
-          {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}
+          {#if row.description}<div class="text-[11px] text-muted-foreground">{row.description}</div>{/if}
           {#if row.type}
             <div class="mt-1 flex items-center gap-1.5">
               <select
@@ -554,7 +553,7 @@
                     </button>
                   </div>
                 {:else if mode === 'expression'}
-                  <span class="text-[10px] text-muted-foreground">computed from variables, inputs and node outputs</span>
+                  <span class="text-[11px] text-muted-foreground">computed from variables, inputs and node outputs</span>
                 {:else if row.kind === 'default'}
                   <span class="font-mono text-xs text-muted-foreground italic">{row.detail}</span>
                 {:else}
@@ -593,11 +592,11 @@
       {#if view.inputs.some((r) => r.advanced)}
         {@const advanced = view.inputs.filter((r) => r.advanced)}
         <details
-          class="border-b"
+          class=""
           data-testid="advanced-inputs"
           open={advanced.some((r) => r.hasError || (r.kind !== 'default' && r.kind !== 'unbound'))}
         >
-          <summary class="cursor-pointer px-2 py-1 text-[10px] font-semibold text-muted-foreground">
+          <summary class="cursor-pointer px-2 py-1 text-[11px] font-semibold text-muted-foreground">
             Advanced ({advanced.length})
           </summary>
           {#each advanced as row (row.id)}
@@ -607,12 +606,12 @@
       {/if}
 
       {#if view.outputs.length > 0}
-        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">Outputs</div>
+        <div class="px-3 pt-3 pb-1 text-xs font-semibold">Outputs</div>
       {/if}
       {#each view.outputs as row (row.id)}
         {@const image = imageOf(row.id)}
         {@const published = publishedAs(row.id)}
-        <div class="border-b px-2 py-1.5" data-testid="inspector-output-{row.id}">
+        <div class="px-3 py-1.5" data-testid="inspector-output-{row.id}">
           <div class="flex items-center gap-1.5">
             <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
             <span class="truncate text-xs font-medium">{row.name}</span>
@@ -622,9 +621,9 @@
             {#if row.omitted}
               <span class="rounded border border-dashed px-1 text-[9px] text-muted-foreground" data-testid="omitted-tag" title="The last run asked for fewer diagnostics: this output was not computed.">not computed</span>
             {/if}
-            <span class="ml-auto font-mono text-[10px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
+            <span class="ml-auto font-mono text-[11px] text-muted-foreground" class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
           </div>
-          {#if row.description}<div class="text-[10px] text-muted-foreground">{row.description}</div>{/if}
+          {#if row.description}<div class="text-[11px] text-muted-foreground">{row.description}</div>{/if}
           <div class="mt-1 flex items-start gap-1.5">
             <div class="min-w-0 flex-1 overflow-hidden" class:opacity-60={view.stale} title={view.stale ? 'From a run of an earlier revision' : ''}>
               {#if row.value === null && row.valueText}
@@ -636,7 +635,7 @@
               {/if}
             </div>
             {#if image && resultsPath !== null}
-              <Button variant="outline" size="xs" title="Show in the image viewer" onclick={() => (model.imageSelection = { node: resultsPath, port: row.id })}>
+              <Button variant="outline" size="xs" title="Show in the image viewer" onclick={() => model.showImage({ node: resultsPath, port: row.id })}>
                 <Eye />View
               </Button>
             {/if}
@@ -699,15 +698,15 @@
               {published ? 'Unpublish' : 'Publish'}
             </Button>
           </div>
-          {#if published}<div class="mt-0.5 font-mono text-[10px] text-primary">⇢ {published}</div>{/if}
+          {#if published}<div class="mt-0.5 font-mono text-[11px] text-primary">⇢ {published}</div>{/if}
           {#if plotOpen?.node === view.nodeId && plotOpen.port === row.id && plottable}
             {@const entries = plotsOf(row.id)}
             <div class="mt-1 flex flex-col gap-1" data-testid="plot-panel-{row.id}">
               {#if entries.length > 1}
-                <label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+                <label class="flex items-center gap-1 text-[11px] text-muted-foreground">
                   Plot of
                   <select
-                    class="rounded border bg-background px-1 text-xs text-foreground"
+                    class="rounded bg-field px-1 text-xs text-foreground"
                     data-testid="plot-select"
                     value={plotIndex}
                     onchange={(event) => (plotIndex = Number((event.currentTarget as HTMLSelectElement).value))}
@@ -720,12 +719,12 @@
                 </label>
               {/if}
               {#if plotError}
-                <div class="text-[10px] text-destructive" data-testid="plot-error">{plotError}</div>
+                <div class="text-[11px] text-destructive" data-testid="plot-error">{plotError}</div>
               {:else if plotData}
                 {@const plot = plotData}
                 <PlotView {plot} onfocus={(x, marker) => (model.plotFocus = x === null ? null : focusOverlay(plot, x, marker))} />
               {:else}
-                <div class="text-[10px] text-muted-foreground">Computing the plot…</div>
+                <div class="text-[11px] text-muted-foreground">Computing the plot…</div>
               {/if}
             </div>
           {/if}
@@ -744,7 +743,7 @@
           {/if}
           {#if model.resource?.action === 'saved' && model.resource.node === resultsPath && model.resource.port === row.id}
             {@const saved = model.resource.info}
-            <div class="mt-0.5 text-[10px] text-muted-foreground" data-testid="resource-saved">
+            <div class="mt-0.5 text-[11px] text-muted-foreground" data-testid="resource-saved">
               Saved {fileName(saved.files[0] ?? '')} ({saved.format.format} v{saved.version}{saved.summary.checksum ? `, checksum ${saved.summary.checksum}` : ''}, {saved.files.length} files)
             </div>
           {/if}
@@ -752,12 +751,12 @@
       {/each}
 
       {#if view.status}
-        <div class="px-2 pt-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">{model.debug.paused ? 'Paused run (so far)' : 'Last run'}{view.stale && !model.debug.paused ? ' (out of date)' : ''}</div>
+        <div class="px-3 pt-3 pb-1 text-xs font-semibold">{model.debug.paused ? 'Paused run (so far)' : 'Last run'}{view.stale && !model.debug.paused ? ' (out of date)' : ''}</div>
         <div class="px-2 pb-2 text-xs" data-testid="inspector-run">
           <span class:text-success={view.status === 'ok'} class:text-destructive={view.status === 'failed'}>{view.status}</span>
           {#if view.durationNs !== null}<span class="text-muted-foreground"> · {formatDuration(view.durationNs)}</span>{/if}
           {#if view.runError}
-            <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-[10px] opacity-70">[{view.runError.code ?? view.runError.kind}]</span></div>
+            <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-[11px] opacity-70">[{view.runError.code ?? view.runError.kind}]</span></div>
           {/if}
         </div>
       {/if}

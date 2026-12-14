@@ -5,15 +5,22 @@
   import BottomPanel from '$lib/panels/BottomPanel.svelte';
   import ImageViewer from '$lib/panels/ImageViewer.svelte';
   import Inspector from '$lib/panels/Inspector.svelte';
-  import NodeLibrary from '$lib/panels/NodeLibrary.svelte';
-  import StatusBar from '$lib/panels/StatusBar.svelte';
   import DatasetStudio from '$lib/data/DatasetStudio.svelte';
   import CalibrationStudio from '$lib/studio/CalibrationStudio.svelte';
   import Toolbar from '$lib/panels/Toolbar.svelte';
-  import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
+  import Tasks from '$lib/panels/Tasks.svelte';
+  import Places from '$lib/shell/Places.svelte';
+  import RunBar from '$lib/shell/RunBar.svelte';
+  import Sidebar from '$lib/shell/Sidebar.svelte';
+  import { sideViews } from '$lib/shell/views';
+  import { Button } from '$lib/components/ui/button';
+  import PanelRight from '@lucide/svelte/icons/panel-right';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
+
+  const shell = $derived(model.shell);
+  const views = sideViews();
 
   $effect(() => {
     document.documentElement.classList.toggle('dark', model.theme === 'dark');
@@ -63,7 +70,11 @@
     }
     if (!(event.ctrlKey || event.metaKey)) return;
     const key = event.key.toLowerCase();
-    if (key === 's') {
+    const view = event.shiftKey || event.altKey ? undefined : views[Number(event.key) - 1];
+    if (view) {
+      event.preventDefault();
+      shell.show(view.id);
+    } else if (key === 's') {
       event.preventDefault();
       void (event.shiftKey ? model.saveAs() : model.save());
     } else if (key === 'o') {
@@ -94,81 +105,114 @@
 <!-- Another program may have changed the file while the window was in the background. -->
 <svelte:window onkeydown={keydown} onfocus={() => void model.checkDisk()} />
 
-<div class="flex h-full flex-col">
-  <Toolbar {model} />
+<!-- What the window has to say lies over the graph, at the top of it. -->
+{#snippet notices()}
   {#if model.error}
-    <div
-      class="ov-text flex shrink-0 items-start gap-2 border-b border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive"
-      role="alert"
-      data-testid="error-banner"
-    >
+    <div class="ov-float ov-text pointer-events-auto flex shrink-0 items-start gap-2 px-3 py-2 text-xs text-destructive" role="alert" data-testid="error-banner">
       <div class="min-w-0 flex-1">
         <span class="font-semibold">{model.error.message}</span>
         {#each model.error.diagnostics as diagnostic, index (index)}
-          <div>{diagnostic.message} <span class="font-mono text-[10px] opacity-70">[{diagnostic.code}]</span></div>
+          <div>{diagnostic.message} <span class="font-mono text-[11px] opacity-70">[{diagnostic.code}]</span></div>
         {/each}
       </div>
       <button title="Dismiss" aria-label="Dismiss" onclick={() => model.dismissError()}><X class="size-3.5" /></button>
     </div>
   {/if}
   {#if model.diskConflict}
-    <div
-      class="ov-text flex shrink-0 flex-wrap items-center gap-2 border-b border-warning/50 bg-warning/10 px-3 py-1.5 text-xs"
-      role="alert"
-      data-testid="disk-conflict"
-    >
-      <span class="min-w-0 flex-1">
-        <span class="font-semibold">The file was changed by another program.</span>
+    <div class="ov-float ov-text pointer-events-auto flex shrink-0 flex-wrap items-center gap-2 px-3 py-2 text-xs" role="alert" data-testid="disk-conflict">
+      <span class="min-w-60 flex-1">
+        <span class="font-semibold text-warning">The file was changed by another program.</span>
         This window has unsaved changes. Reload shows the file's version (undo brings yours back); Overwrite replaces the file with yours.
       </span>
-      <button class="border px-2 py-0.5 hover:bg-accent" data-testid="disk-reload" onclick={() => model.reloadFromDisk()}>Reload</button>
-      <button class="border px-2 py-0.5 hover:bg-accent" data-testid="disk-overwrite" onclick={() => model.overwriteDisk()}>Overwrite</button>
-      <button class="border px-2 py-0.5 hover:bg-accent" data-testid="disk-keep" onclick={() => model.dismissDiskConflict()}>Keep editing</button>
+      <Button variant="outline" size="xs" data-testid="disk-reload" onclick={() => model.reloadFromDisk()}>Reload</Button>
+      <Button variant="outline" size="xs" data-testid="disk-overwrite" onclick={() => model.overwriteDisk()}>Overwrite</Button>
+      <Button variant="outline" size="xs" data-testid="disk-keep" onclick={() => model.dismissDiskConflict()}>Keep editing</Button>
     </div>
   {:else if model.notice}
-    <div class="ov-text flex shrink-0 items-center gap-2 border-b bg-accent/40 px-3 py-1 text-xs" role="status" data-testid="notice">
+    <div class="ov-float ov-text pointer-events-auto flex shrink-0 items-center gap-2 px-3 py-2 text-xs" role="status" data-testid="notice">
       <span class="min-w-0 flex-1">{model.notice}</span>
       <button title="Dismiss" aria-label="Dismiss notice" onclick={() => (model.notice = null)}><X class="size-3.5" /></button>
     </div>
   {/if}
-  {#if model.studio.open}
-    <CalibrationStudio {model} />
-  {:else if model.data.open}
-    <DatasetStudio {model} />
-  {:else}
-  <Resizable.PaneGroup direction="horizontal" class="min-h-0 flex-1">
-    <Resizable.Pane defaultSize={17} minSize={10}>
-      <Resizable.PaneGroup direction="vertical">
-        <Resizable.Pane defaultSize={55} minSize={15}><NodeLibrary {model} /></Resizable.Pane>
-        <Resizable.Handle />
-        <Resizable.Pane defaultSize={45} minSize={15}><WorkflowPanel {model} /></Resizable.Pane>
-      </Resizable.PaneGroup>
-    </Resizable.Pane>
-    <Resizable.Handle />
-    <Resizable.Pane defaultSize={58} minSize={25}>
-      <Resizable.PaneGroup direction="vertical">
-        <Resizable.Pane defaultSize={72} minSize={20}><GraphEditor {model} /></Resizable.Pane>
-        <Resizable.Handle />
-        <Resizable.Pane defaultSize={28} minSize={8}><BottomPanel {model} /></Resizable.Pane>
-      </Resizable.PaneGroup>
-    </Resizable.Pane>
-    <Resizable.Handle />
-    <Resizable.Pane defaultSize={25} minSize={12}>
-      <Resizable.PaneGroup direction="vertical">
-        <Resizable.Pane defaultSize={58} minSize={15}><Inspector {model} /></Resizable.Pane>
-        <Resizable.Handle />
-        <Resizable.Pane defaultSize={42} minSize={15}>
-          <!-- Maximised it lies over the rest, which stays as it is. -->
-          <div class={model.viewerMaximised ? 'fixed inset-0 z-40 flex bg-background' : 'flex h-full min-h-0'} data-testid="viewer-panes">
-            <div class="min-w-0 flex-1"><ImageViewer {model} /></div>
-            {#if model.comparing}
-              <div class="min-w-0 flex-1 border-l" data-testid="compare-pane"><ImageViewer {model} pane="compare" /></div>
-            {/if}
-          </div>
-        </Resizable.Pane>
-      </Resizable.PaneGroup>
-    </Resizable.Pane>
-  </Resizable.PaneGroup>
+  {#if model.doc && model.doc.migrated_from !== null}
+    <div
+      class="ov-float pointer-events-auto shrink-0 px-3 py-2 text-xs text-warning"
+      data-testid="migration-notice"
+      title="The file on disk is unchanged. Saving writes the current format and keeps the original next to it as a .v{model.doc.migrated_from}.bak file."
+    >
+      Upgraded from format v{model.doc.migrated_from} (not yet saved)
+    </div>
   {/if}
-  <StatusBar {model} />
+  {#if model.doc?.layout_warning}
+    <div class="ov-float ov-text pointer-events-auto shrink-0 px-3 py-2 text-xs text-warning">Layout: {model.doc.layout_warning}</div>
+  {/if}
+{/snippet}
+
+<div class="relative isolate flex h-full overflow-clip bg-background p-2.5">
+  {#if model.studio.open || model.data.open}
+    <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <div class="flex shrink-0 items-center gap-2">
+        <nav class="ov-sheet flex items-center gap-0.5 !rounded-xl p-[3px]" aria-label="Places"><Places {model} /></nav>
+        <div class="ml-auto text-xs text-muted-foreground"><Tasks {model} below /></div>
+      </div>
+      {@render notices()}
+      <div class="ov-sheet flex min-h-0 flex-1 flex-col overflow-hidden">
+        {#if model.studio.open}<CalibrationStudio {model} />{:else}<DatasetStudio {model} />{/if}
+      </div>
+    </div>
+  {:else}
+    <Resizable.PaneGroup direction="horizontal" class="ov-free flex-1">
+      {#if shell.side !== null}
+        <Resizable.Pane defaultSize={18.5} minSize={14} maxSize={40} order={1} class="ov-free"><Sidebar {model} /></Resizable.Pane>
+        <Resizable.Handle class="ov-gap" aria-label="Width of the panel" />
+      {/if}
+      <Resizable.Pane defaultSize={62} minSize={30} order={2} class="ov-free">
+        <div class="flex h-full min-h-0 flex-col gap-2.5">
+          <Resizable.PaneGroup direction="vertical" class="ov-free min-h-0 flex-1">
+            <Resizable.Pane defaultSize={shell.lower ? 70 : 100} minSize={20} order={1} class="ov-free">
+              <Resizable.PaneGroup direction="horizontal" class="ov-free">
+                <Resizable.Pane defaultSize={shell.viewer ? 60 : 100} minSize={20} order={1} class="ov-free">
+                  <div class="ov-ground relative z-0 h-full"><GraphEditor {model} {notices} /></div>
+                </Resizable.Pane>
+                {#if shell.viewer}
+                  <Resizable.Handle class="ov-gap" aria-label="Width of the picture" />
+                  <Resizable.Pane defaultSize={40} minSize={15} order={2} class="ov-free">
+                    <!-- Maximised it lies over the rest, which stays as it is. -->
+                    <div
+                      class={model.viewerMaximised ? 'fixed inset-0 z-40 flex bg-panel' : 'ov-sheet relative z-10 flex h-full min-h-0 overflow-hidden'}
+                      data-testid="viewer-panes"
+                    >
+                      <div class="min-w-0 flex-1"><ImageViewer {model} /></div>
+                      {#if model.comparing}
+                        <div class="min-w-0 flex-1 border-l" data-testid="compare-pane"><ImageViewer {model} pane="compare" /></div>
+                      {/if}
+                    </div>
+                  </Resizable.Pane>
+                {/if}
+              </Resizable.PaneGroup>
+            </Resizable.Pane>
+            {#if shell.lower}
+              <Resizable.Handle class="ov-gap" aria-label="Height of the panel below" />
+              <Resizable.Pane defaultSize={30} minSize={12} order={2} class="ov-free">
+                <div class="ov-sheet relative z-10 h-full overflow-hidden"><BottomPanel {model} /></div>
+              </Resizable.Pane>
+            {/if}
+          </Resizable.PaneGroup>
+          <div class="pointer-events-none flex shrink-0 justify-center"><Toolbar {model} /></div>
+        </div>
+      </Resizable.Pane>
+      {#if shell.inspector}
+        <Resizable.Handle class="ov-gap" aria-label="Width of the properties" />
+        <Resizable.Pane defaultSize={19.5} minSize={14} maxSize={45} order={3} class="ov-free">
+          <aside class="ov-sheet relative z-10 flex h-full min-h-0 flex-col overflow-hidden" aria-label="Properties">
+            <header class="flex shrink-0 items-center gap-1 p-2.5 pb-1">
+              <RunBar {model} />
+              <Button class="ml-auto shrink-0" variant="ghost" size="icon-sm" title="Put the properties away" aria-label="Put the properties away" onclick={() => (shell.inspector = false)}><PanelRight /></Button>
+            </header>
+            <div class="min-h-0 flex-1"><Inspector {model} /></div>
+          </aside>
+        </Resizable.Pane>
+      {/if}
+    </Resizable.PaneGroup>
+  {/if}
 </div>

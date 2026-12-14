@@ -76,11 +76,11 @@
 </script>
 
 {#if choices}
-  <div class="border-b px-2 py-1.5" data-testid="inspector-bodies">
-    <div class="pb-0.5 text-[10px] font-semibold text-muted-foreground">Subgraphs</div>
+  <div class="px-3 py-1.5" data-testid="inspector-bodies">
+    <div class="pb-0.5 text-[11px] font-semibold text-muted-foreground">Subgraphs</div>
     {#each view.bodies as body, index (index)}
       <div class="flex items-center gap-1.5 py-0.5" data-testid="body-{index}">
-        <span class="w-20 shrink-0 truncate font-mono text-[10px]" title={body.role}>{body.role}</span>
+        <span class="w-20 shrink-0 truncate font-mono text-[11px]" title={body.role}>{body.role}</span>
         <select
           class="ov-select min-w-0 flex-1 font-mono"
           aria-label="Subgraph run as {body.role}"

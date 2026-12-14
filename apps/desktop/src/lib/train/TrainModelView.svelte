@@ -34,7 +34,7 @@
   <header class="flex flex-wrap items-center gap-2">
     <h2 class="text-sm font-semibold">{model.model} {model.version}</h2>
     <span class="font-mono">{model.id}</span>
-    <span class="border px-1.5" data-testid="model-stage">{model.stage}</span>
+    <span class="border px-1.5 rounded-md" data-testid="model-stage">{model.stage}</span>
     <span class="ml-auto flex gap-1">
       <Button size="xs" variant="outline" disabled={!runs} onclick={() => train.openWorkflow()} data-testid="model-open">Open its workflow</Button>
       <Button size="xs" variant="outline" disabled={!model.resource} onclick={() => train.manage()} data-testid="model-manage">In the Model Manager</Button>
@@ -44,7 +44,7 @@
   <p>
     {words(model.task)}{model.variant ? `, ${model.variant}` : ''}, {size(model.bytes)}. Made of <button class="underline" onclick={() => train.open(model.from.experiment)}>{model.from.experiment}</button>, {model.from.checkpoint}{model.from.epoch === null ? '' : ` (epoch ${model.from.epoch})`}, which began with {model.from.initialization} and learned from {model.from.dataset.name} {model.from.dataset.version}.
   </p>
-  <p class="font-mono text-[10px] text-muted-foreground select-text">{model.sha256}</p>
+  <p class="font-mono text-[11px] text-muted-foreground select-text">{model.sha256}</p>
 
   <section data-testid="model-proof">
     <h3 class="pb-1 font-semibold">Does it say the same as the network it was made of?</h3>
@@ -80,7 +80,7 @@
     </div>
   </section>
 
-  <section class="flex flex-col gap-2 border p-3">
+  <section class="flex flex-col gap-2 border p-3 rounded-lg">
     <h3 class="font-semibold">Release</h3>
     {#each model.history as h, i (i)}<p class="text-muted-foreground">{h.at.slice(0, 16).replace('T', ' ')} {h.stage} by {h.by.name}{h.note ? `: ${h.note}` : ''}</p>{/each}
     <div class="flex items-center gap-2">

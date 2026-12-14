@@ -10,7 +10,7 @@ import GraphEditor from '$lib/graph/GraphEditor.svelte';
 import { projectGraph } from '$lib/graph/projection';
 import { allPaths, runAt, siblingRuns, subgraphsAlong, traceRows } from '$lib/graph/trace';
 import { AppModel } from '$lib/state/app.svelte';
-import Toolbar from './Toolbar.svelte';
+import Tools from '../../test/Tools.svelte';
 import StatusBar from './StatusBar.svelte';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
@@ -260,7 +260,7 @@ describe('progress of a run', () => {
     backend.runWorkflow = () => new Promise((resolve) => (finish = () => void original().then(resolve)));
     // A library that does not listen: the request itself is not answered either.
     backend.cancelRun = () => new Promise(() => undefined);
-    render(Toolbar, { model });
+    render(Tools, { model });
     const running = model.runWorkflow();
     const button = await screen.findByTestId('run-cancel');
     await fireEvent.click(button);

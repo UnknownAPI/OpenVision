@@ -158,7 +158,7 @@
   <div class="flex flex-col gap-0.5" data-testid="list-editor">
     {#each items as item, index (index)}
       <div class="flex items-start gap-1">
-        <span class="w-4 shrink-0 text-right font-mono text-[10px] leading-6 text-muted-foreground">{index}</span>
+        <span class="w-4 shrink-0 text-right font-mono text-[11px] leading-6 text-muted-foreground">{index}</span>
         <div class="min-w-0 flex-1">
           <ValueField
             value={item}
@@ -180,7 +180,7 @@
       </div>
     {/each}
     <button
-      class="flex items-center gap-1 self-start px-1 text-[10px] text-muted-foreground hover:text-foreground disabled:opacity-40"
+      class="flex items-center gap-1 self-start px-1 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-40"
       aria-label="Add item to {label || 'list'}"
       onclick={addItem}
       disabled={disabled || initialLiteral(inner, types) === undefined}
@@ -196,7 +196,7 @@
            width than a narrow panel has. -->
       {@const nested = structured(field.type)}
       <div class={nested ? 'flex flex-col' : 'flex items-start gap-1.5'} title={field.description} data-testid="struct-field-{field.id}">
-        <span class="{nested ? '' : 'w-20 shrink-0'} truncate text-[10px] leading-6 text-muted-foreground">{field.display_name}</span>
+        <span class="{nested ? '' : 'w-20 shrink-0'} truncate text-[11px] leading-6 text-muted-foreground">{field.display_name}</span>
         <div class="min-w-0 flex-1">
           <ValueField
             value={record[field.id] ?? field.default ?? null}

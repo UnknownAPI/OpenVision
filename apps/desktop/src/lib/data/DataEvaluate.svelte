@@ -57,7 +57,7 @@
       {:else}
         <li class="p-2 text-muted-foreground">No study yet. One needs a frozen version and a workflow.</li>
       {/each}
-      {#if optimize.list.optimizations.length > 0}<li class="border-b px-2 pt-3 pb-1 text-[10px] font-semibold text-muted-foreground">Searches for better settings</li>{/if}
+      {#if optimize.list.optimizations.length > 0}<li class="border-b px-2 pt-3 pb-1 text-[11px] font-semibold text-muted-foreground">Searches for better settings</li>{/if}
       {#each optimize.list.optimizations as o (o.id)}
         <li class="flex items-center border-b hover:bg-accent {view === 'search' && optimize.id === o.id ? 'bg-accent' : ''}">
           <button

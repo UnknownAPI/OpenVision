@@ -48,7 +48,7 @@
         <Button variant="ghost" size="xs" onclick={() => studio.forget(f.path)}>Close</Button>
       </div>
       {#if open === f.path && f.info}
-        <div class="my-1 border p-2">
+        <div class="my-1 border p-2 rounded-md">
           <div class="mb-2 flex flex-wrap items-center gap-1">
             <input class="ov-select min-w-32 flex-1" placeholder="why, who" aria-label="Note for the status" bind:value={note} data-testid="studio-mark-note" />
             <Button variant="outline" size="xs" onclick={() => studio.mark(f.path, 'approved', note)} data-testid="studio-mark-approved">Approve</Button>

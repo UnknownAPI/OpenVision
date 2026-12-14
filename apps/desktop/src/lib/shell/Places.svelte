@@ -1,0 +1,46 @@
+<script lang="ts">
+  // Between the workflow and what is prepared for it.
+  import Database from '@lucide/svelte/icons/database';
+  import Ruler from '@lucide/svelte/icons/ruler';
+  import Workflow from '@lucide/svelte/icons/workflow';
+  import type { AppModel } from '$lib/state/app.svelte';
+
+  let { model }: { model: AppModel } = $props();
+  const inside = $derived(model.studio.open || model.data.open);
+  const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs [&_svg]:size-3.5';
+  const look = (on: boolean) => `${button} ${on ? 'bg-field font-semibold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`;
+</script>
+
+{#if inside}
+  <button
+    class={look(false)}
+    title="Back to the workflow"
+    data-testid="open-workflow"
+    onclick={() => {
+      model.studio.leave();
+      model.data.leave();
+    }}><Workflow />Workflow</button
+  >
+{/if}
+<button
+  class={look(model.data.open)}
+  title="Dataset Studio: collect, annotate and divide images, and evaluate workflows and models on them"
+  aria-pressed={model.data.open}
+  data-testid="open-data"
+  onclick={() => {
+    if (model.data.open) return model.data.leave();
+    model.studio.leave();
+    void model.data.enter();
+  }}><Database />Datasets</button
+>
+<button
+  class={look(model.studio.open)}
+  title="Calibration Studio: from pictures of a target to a calibration the workflow measures with"
+  aria-pressed={model.studio.open}
+  data-testid="open-studio"
+  onclick={() => {
+    if (model.studio.open) return model.studio.leave();
+    model.data.leave();
+    void model.studio.enter();
+  }}><Ruler />Calibrate</button
+>

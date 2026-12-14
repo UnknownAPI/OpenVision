@@ -152,7 +152,7 @@
   });
 </script>
 
-<div class="mt-1 rounded border p-1.5 text-[10px]" data-testid="tensor-window">
+<div class="mt-1 rounded border p-1.5 text-[11px]" data-testid="tensor-window">
   {#if fixed > 0}
     <div class="mb-1 flex flex-wrap items-center gap-2">
       {#each { length: fixed } as _, axis (axis)}
@@ -160,7 +160,7 @@
           {axisName(axis)}
           <input
             type="number"
-            class="w-12 rounded border bg-background px-1 font-mono"
+            class="w-12 rounded bg-field px-1 font-mono"
             min="0"
             max={(summary.shape[axis] ?? 1) - 1}
             value={index[axis] ?? 0}
@@ -202,7 +202,7 @@
       </label>
       {#if showMap && map}
         <div class="mt-1" data-testid="tensor-map">
-          <canvas bind:this={canvas} class="max-h-48 max-w-full border [image-rendering:pixelated]" style="aspect-ratio: {map.cols} / {map.rows}; width: {Math.min(map.cols * 2, 256)}px"></canvas>
+          <canvas bind:this={canvas} class="max-h-48 max-w-full border [image-rendering:pixelated] rounded-md" style="aspect-ratio: {map.cols} / {map.rows}; width: {Math.min(map.cols * 2, 256)}px"></canvas>
           <div class="font-mono text-muted-foreground" data-testid="tensor-map-info">
             {map.height} × {map.width} as {map.rows} × {map.cols} cells of {map.block} × {map.block} · black {show(map.low)} · white {show(map.high)}
           </div>

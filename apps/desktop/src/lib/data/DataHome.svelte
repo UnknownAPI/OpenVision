@@ -12,7 +12,7 @@
 <div class="min-h-0 flex-1 overflow-y-auto p-6">
   <div class="mx-auto grid max-w-3xl gap-6 md:grid-cols-2">
     <form
-      class="flex flex-col gap-2 border p-4"
+      class="flex flex-col gap-2 border p-4 rounded-lg"
       onsubmit={(e) => {
         e.preventDefault();
         void data.create(name.trim(), license.trim());
@@ -23,11 +23,11 @@
       <label class="flex flex-col gap-0.5">Licence of the images <input class="ov-select" bind:value={license} placeholder="internal, CC BY 4.0, …" /></label>
       <Button class="self-start" size="xs" type="submit" disabled={name.trim() === ''} data-testid="data-create">Choose an empty folder…</Button>
     </form>
-    <div class="flex flex-col gap-2 border p-4">
+    <div class="flex flex-col gap-2 border p-4 rounded-lg">
       <h2 class="font-semibold">Open</h2>
       <Button class="self-start" variant="outline" size="xs" onclick={() => data.openDialog()} data-testid="data-open">Choose a folder…</Button>
       {#each data.found as d (d.path)}
-        <button class="border px-2 py-1 text-left hover:bg-accent" onclick={() => data.openAt(d.path)} data-testid="data-found">
+        <button class="border px-2 py-1 text-left hover:bg-accent rounded-md" onclick={() => data.openAt(d.path)} data-testid="data-found">
           <span class="font-medium">{d.name}</span> <span class="text-muted-foreground">{d.path}</span>
         </button>
       {/each}

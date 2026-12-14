@@ -59,6 +59,8 @@ export interface PanelContribution {
   id: string;
   title: string;
   area: 'left' | 'right' | 'bottom';
+  /** Its sign in the row of the panel on the left. */
+  icon?: Component<{ size?: number; strokeWidth?: number }>;
   component: Component;
 }
 

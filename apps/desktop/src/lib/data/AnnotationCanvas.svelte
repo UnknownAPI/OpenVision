@@ -512,6 +512,6 @@
     onblur={() => (space = false)}
   ></canvas>
   {#if pointer && image}
-    <span class="pointer-events-none absolute right-1 bottom-1 bg-black/60 px-1 font-mono text-[10px] text-white">{pointer[0].toFixed(1)}, {pointer[1].toFixed(1)} · {Math.round(view.scale * ratio * 100)} %</span>
+    <span class="pointer-events-none absolute right-1 bottom-1 bg-black/60 px-1 font-mono text-[11px] text-white">{pointer[0].toFixed(1)}, {pointer[1].toFixed(1)} · {Math.round(view.scale * ratio * 100)} %</span>
   {/if}
 </div>
