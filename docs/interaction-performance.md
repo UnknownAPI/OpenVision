@@ -95,11 +95,9 @@ the window asks for its progress.
 
 ### What is not good enough
 
-- **Scrolling a large dataset** at 400 pixels per turn of the wheel draws 26
-  pictures late: every card that comes into view is made new and asks for its
-  thumbnail. Cards that are used again, and thumbnails asked for when the list slows
-  down, are the way out; neither was done.
-
+- **Scrolling a large dataset** drew 26 pictures late in the table above. The
+  causes were found in M9.25 and are dealt with; see the next section. The same
+  phase in CI after that change is still to be entered here.
 - At 1000 nodes one drag in twenty still follows after more than 29 ms, which is
   two pictures at 60 per second. The backend answers with the whole document;
   an answer with only what changed would be the next step, if a measurement on a
@@ -107,6 +105,62 @@ the window asks for its progress.
 - A graph of 1000 nodes takes half a second to open.
 - Above 150 nodes what is outside the view is not in the page, so the browser's
   own search does not find it; the editor's does.
+
+## Finding causes: components alone in a page
+
+`pnpm bench:build && pnpm bench` (`apps/desktop/bench`) mounts components of the
+application in a browser without a window, with answers of the test backend, and
+turns the wheel over them. It is **not** the application and its numbers never
+stand for it: it says *why* something is slow, because one thing can be changed
+at a time (`--try` runs a line of script first).
+
+The answers are made up: a thumbnail takes 2 ms and one is made after the other.
+
+### Scrolling 2000 samples
+
+| Cause | How it was found | Done |
+| --- | --- | --- |
+| The list that scrolls had no ground of its own, so the browser painted all of it again for every turn of the wheel | the lateness was one picture per turn at any processor speed; hiding texts or pictures changed nothing, an opaque ground took it to 0 | an opaque ground on the list |
+| Every thumbnail asked for was made, in the order asked, also of cards long gone | 1337 asked for in one fling; the ones in view came last | the last asked for comes first, and what nobody looks at any more is not made |
+| A thumbnail that was there already still took a turn to appear | read in the code | it is shown at once |
+| Every card that came into view was made new | 4300 elements made in one fling | cards are used again (3100 to 3300 elements: the picture itself is still a new one) |
+
+Both versions measured in turn, three times three rounds each, on the
+development computer on battery (raw: `apps/desktop/bench/results`); range of
+the three medians:
+
+| Phase | | Before | After |
+| --- | --- | --- | --- |
+| As one reads (120 px per turn) | late pictures | 52–60 | 0 |
+| | latency, median | 33.8–38.7 ms | 30.3–32 ms |
+| As fast as can be (400 px per turn) | late pictures | 70–71 | 0–1 |
+| | latency, median | 51.1–52.2 ms | 34.7–35.5 ms |
+| | the pictures in view are there after | 8.9 s | 0.2–0.3 s |
+| | thumbnails asked for | 1337 | 492–526 |
+| | cards in view without their picture, mean | 94–95 % | 57–60 % |
+
+While one flings through the list, more than half of the cards in view still
+have no picture yet: 2000 pictures cannot be made in two seconds at this pace.
+
+### Zooming a small graph
+
+M9 noted 21 ms before and 53 ms after for 50 nodes, which looks like a
+regression. What speaks against one in the drawing of the graph: for 1000 nodes the same
+comparison went the other way (69 to 52), the values lie one picture apart, and
+in the bench
+
+| What the wheel turns over | Latency, median | Late |
+| --- | --- | --- |
+| nothing at all | 27 ms | 0 |
+| a graph of 50 nodes | 37 ms | 0 |
+| the same with all nodes hidden | 37 ms | 0 |
+| a graph of 500 nodes | 39 ms | 0 |
+
+(4 rounds, development computer on battery.) Hiding the nodes, their shadows or
+the ground, or giving the view a layer of its own, changes nothing. About 10 ms
+are the application's, the rest is there without it. `interaction.mjs` now has
+the same control phase, so that the next CI run can say it for the application;
+until then this is an explanation and not a proof.
 
 ## Dragging from the node library
 

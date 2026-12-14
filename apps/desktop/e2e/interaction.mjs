@@ -230,6 +230,11 @@ await scenario(
       await page.pause(200);
     }
 
+    // The same turns where nobody does anything with them: what is left of a
+    // zoom or a scroll after this is taken off is the application's part.
+    const still = await page.evaluate(`(() => { const r = document.querySelector('footer')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight - 8 }; })()`);
+    await measure('control: turns of the wheel nobody uses', () => turns(still, 40));
+
     console.log('graphs');
     for (const n of SIZES) {
       const ms = await open(`graph${n}.ovflow.json`, `document.querySelectorAll('.ov-node').length > 10`);

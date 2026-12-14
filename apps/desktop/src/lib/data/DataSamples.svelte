@@ -31,7 +31,10 @@
     void data.pages;
     if (last > first) data.need(first, last - 1);
   });
-  const shown = $derived(Array.from({ length: Math.max(0, last - first) }, (_, i) => first + i));
+  // A card that leaves at one end is the one that comes in at the other: as
+  // many elements as fit, each for one place in turn.
+  const places = $derived((Math.ceil(height / rowHeight) + 5) * columns);
+  const at = $derived((card: number) => first + ((((card - first) % places) + places) % places));
 
   const isSelected = (row: Row | undefined) => row !== undefined && (data.allSelected || data.selected.has(row.id));
   function pick(e: MouseEvent, index: number): void {
@@ -90,11 +93,13 @@
           <label class="ml-auto flex items-center gap-1"><input type="checkbox" bind:checked={table} data-testid="data-table" />table</label>
           {#if !table}<input type="range" min="80" max="280" step="20" bind:value={size} aria-label="Size of the pictures" />{/if}
         </div>
+        <!-- The ground is opaque on purpose: without one the browser paints the
+             whole list again for every turn of the wheel, one frame each. -->
         <div
           bind:this={scroller}
           bind:clientWidth={width}
           bind:clientHeight={height}
-          class="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          class="min-h-0 flex-1 overflow-y-auto bg-background outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onscroll={(e) => (top = e.currentTarget.scrollTop)}
           onkeydown={key}
           role="listbox"
@@ -104,14 +109,18 @@
           data-testid="data-samples"
         >
           <div class="relative" style:height="{lines * rowHeight}px">
-            {#each shown as index (index)}
+            {#each { length: places }, card (card)}
+              {@const index = at(card)}
               {@const row = data.row(index)}
-              {#if table}
+              {#if index >= last}<!-- nothing lies there -->
+              {:else if table}
                 <button
                   class="absolute flex w-full items-center gap-2 border-b px-2 text-left hover:bg-accent {isSelected(row) ? 'bg-primary/20' : ''}"
                   style:top="{index * ROW}px"
                   style:height="{ROW}px"
                   role="option"
+                  tabindex="-1"
+                  onpointerup={() => scroller?.focus({ preventScroll: true })}
                   aria-selected={isSelected(row)}
                   onclick={(e) => pick(e, index)}
                   ondblclick={() => annotate(index)}
@@ -135,6 +144,8 @@
                   style:width="{size}px"
                   style:height="{rowHeight - 6}px"
                   role="option"
+                  tabindex="-1"
+                  onpointerup={() => scroller?.focus({ preventScroll: true })}
                   aria-selected={isSelected(row)}
                   onclick={(e) => pick(e, index)}
                   ondblclick={() => annotate(index)}

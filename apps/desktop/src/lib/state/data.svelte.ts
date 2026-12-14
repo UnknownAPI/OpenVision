@@ -111,7 +111,8 @@ export class DataModel {
   #task = 0;
   #loading = new Set<string>();
   #thumbnails = new Map<string, string>();
-  #waiting: (() => void)[] = [];
+  /** Pictures asked for and not begun; the last asked for comes first. */
+  #waiting: { go: (begin: boolean) => void; wanted: () => boolean }[] = [];
   #running = 0;
 
   constructor(app: AppModel) {
@@ -488,20 +489,30 @@ export class DataModel {
 
   // Thumbnails -------------------------------------------------------------
 
-  /** An object URL of a sample's small picture; a few are made at a time. */
-  async thumbnail(sample: string, sha256: string): Promise<string | null> {
+  /** A small picture that is there already: shown at once, without a wait. */
+  knownThumbnail(sample: string, sha256: string): string | null {
     // Who knows only the sample (the queue of a selection) gives no checksum:
     // such pictures must not stand for each other.
     const key = sha256 || `sample:${sample}`;
     const known = this.#thumbnails.get(key);
-    if (known !== undefined) {
-      this.#thumbnails.delete(key);
-      this.#thumbnails.set(key, known);
-      return known;
-    }
+    if (known === undefined) return null;
+    this.#thumbnails.delete(key);
+    this.#thumbnails.set(key, known);
+    return known;
+  }
+
+  /**
+   * An object URL of a sample's small picture; a few are made at a time.
+   * What is looked at now comes before what was asked for earlier, and what
+   * nobody looks at any more (`wanted`) is not made: then there is none.
+   */
+  async thumbnail(sample: string, sha256: string, wanted: () => boolean = () => true): Promise<string | null> {
+    const key = sha256 || `sample:${sample}`;
+    const known = this.knownThumbnail(sample, sha256);
+    if (known !== null) return known;
     const [path, version] = [this.path, this.version];
     if (path === null) return null;
-    if (this.#running >= AT_ONCE) await new Promise<void>((go) => this.#waiting.push(go));
+    if (this.#running >= AT_ONCE && !(await new Promise<boolean>((go) => this.#waiting.push({ go, wanted })))) return null;
     this.#running += 1;
     try {
       const png = await this.api.thumbnail(path, version, sample, THUMBNAIL);
@@ -520,7 +531,11 @@ export class DataModel {
       return null;
     } finally {
       this.#running -= 1;
-      this.#waiting.shift()?.();
+      for (let next = this.#waiting.pop(); next; next = this.#waiting.pop()) {
+        const begin = next.wanted();
+        next.go(begin);
+        if (begin) break;
+      }
     }
   }
   #forgetThumbnails(): void {

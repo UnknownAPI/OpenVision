@@ -1,0 +1,80 @@
+// Components of the application alone in a page, with answers of the test
+// backend, to find out what costs time (bench.mjs). Not the application.
+import { mount } from 'svelte';
+import '@xyflow/svelte/dist/style.css';
+import './app.css';
+import App from '../src/App.svelte';
+import DatasetStudio from '../src/lib/data/DatasetStudio.svelte';
+import { AppModel } from '../src/lib/state/app.svelte';
+import { FakeBackend } from '../src/test/fake-backend';
+import type { Answers } from '../src/lib/bindings/data/Answers';
+
+Object.assign(globalThis, { process: { cwd: () => '.', env: {} } });
+const what = new URLSearchParams(location.search);
+const target = document.getElementById('app')!;
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const state = { thumbnails: 0, pages: 0, late: 0 };
+Object.assign(window, { bench: state });
+
+if (what.get('page') === 'nothing') {
+  // What a turn of the wheel takes when nobody does anything with it.
+  target.innerHTML = '<canvas width="800" height="600" style="background:#333"></canvas>';
+  const context = target.querySelector('canvas')!.getContext('2d')!;
+  let n = 0;
+  addEventListener('wheel', (e) => { e.preventDefault(); n += 1; context.fillStyle = n % 2 ? '#555' : '#666'; context.fillRect(0, 0, 40, 40); }, { passive: false });
+} else if (what.get('page') === 'still') {
+  // As many pictures of the same size, all there from the beginning.
+  const canvas = new OffscreenCanvas(256, 192);
+  canvas.getContext('2d')!.fillRect(20, 20, 100, 90);
+  const url = URL.createObjectURL(await canvas.convertToBlob());
+  target.innerHTML = `<div data-testid="still" style="height:800px;width:1060px;overflow-y:auto">${Array.from({ length: 1400 }, (_, i) => `<div style="display:inline-block;width:140px;height:174px;padding:2px"><img src="${url}" width="130"><br>picture ${i}</div>`).join('')}</div>`;
+} else {
+  const backend = new FakeBackend();
+  const model = new AppModel(backend);
+  await model.init();
+  if (what.get('page') === 'samples') {
+    const total = Number(what.get('samples') ?? 2000);
+    const template = (await backend.data.ask('', null, { op: 'page', query: { all: [] }, sort: [], offset: 0, limit: 1 } as never, '')) as Answers['page'];
+    const ask = backend.data.ask.bind(backend.data);
+    backend.data.ask = (async (path: string, version: string | null, request: { op: string; offset?: number; limit?: number }, by: string) => {
+      if (request.op !== 'page') return ask(path, version, request as never, by);
+      state.pages += 1;
+      await wait(Number(what.get('page_ms') ?? 8));
+      const rows = Array.from({ length: Math.min(request.limit!, total - request.offset!) }, (_, i) => {
+        const n = request.offset! + i;
+        return { ...template.rows[n % template.rows.length]!, id: `s${String(n).padStart(6, '0')}`, name: `picture_${n}`, sha256: `sha-${n}` };
+      });
+      return { ...template, total, rows };
+    }) as typeof backend.data.ask;
+    // Pictures of their own size and content, as the service makes them.
+    const images = await Promise.all(Array.from({ length: 24 }, async (_, k) => {
+      const canvas = new OffscreenCanvas(256, 192);
+      const context = canvas.getContext('2d')!;
+      const data = context.createImageData(256, 192);
+      for (let i = 0; i < data.data.length; i += 4) { const v = 60 + ((i * (k + 3)) >> 9) % 120 + Math.random() * 30; data.data.set([v, v, v, 255], i); }
+      context.putImageData(data, 0, 0);
+      return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
+    }));
+    // The service answers one after another, as on one disk.
+    let turn = Promise.resolve();
+    backend.data.thumbnail = ((_p: string, _v: string | null, sample: string) => {
+      state.thumbnails += 1;
+      turn = turn.then(() => wait(Number(what.get('thumbnail_ms') ?? 2)));
+      return turn.then(() => images[Number(sample.slice(1)) % images.length]!.slice(0));
+    }) as typeof backend.data.thumbnail;
+    await model.data.enter();
+    await model.data.openAt('C:/sets/plates');
+    // The studio's own place in the window.
+    target.style.cssText = 'height:100vh;display:flex;flex-direction:column;overflow:hidden';
+    mount(DatasetStudio, { target, props: { model } });
+  } else {
+    const nodes = Number(what.get('nodes') ?? 50);
+    const doc = backend.doc;
+    const [id, one] = Object.entries(doc.workflow.nodes)[0]!;
+    const many = Object.fromEntries(Array.from({ length: nodes }, (_, i) => [`n${i}`, { ...one, inputs: {} }]));
+    backend.doc = { ...doc, workflow: { ...doc.workflow, nodes: many, outputs: {} }, layout: { ...doc.layout, viewport: { x: 60, y: 60, zoom: 0.6 }, nodes: Object.fromEntries(Object.keys(many).map((k, i) => [k, { ...doc.layout.nodes[id], x: (i % 25) * 260, y: Math.floor(i / 25) * 160 }])) } } as typeof doc;
+    await model.init();
+    mount(App, { target, props: { model } });
+  }
+}
+document.documentElement.dataset.ready = 'true';

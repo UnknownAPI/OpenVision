@@ -6,41 +6,19 @@
 //
 // Needs `pnpm prototypes:build` and Chrome, Chromium or Edge (OV_BROWSER names
 // it). Writes pictures, and frames with their times for `e2e/encode.sh`.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { connect } from '../e2e/cdp.mjs';
 import { filmed } from '../e2e/film.mjs';
+import { inBrowser } from '../e2e/pages.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const [out = join(here, 'films'), ...wanted] = process.argv.slice(2);
-const browser = [process.env.OV_BROWSER, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
-if (!browser) throw new Error('no browser found; name one in OV_BROWSER');
-if (!existsSync(join(here, 'dist/index.html'))) throw new Error('run `pnpm prototypes:build` first');
-
-const KINDS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-const server = createServer((request, answer) => {
-  const path = new URL(request.url, 'http://x').pathname;
-  const file = join(here, 'dist', path === '/' ? 'index.html' : path.replaceAll('..', ''));
-  if (!existsSync(file)) return answer.writeHead(404).end();
-  answer.writeHead(200, { 'content-type': KINDS[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
-});
-await new Promise((done) => server.listen(0, '127.0.0.1', done));
-const site = `http://127.0.0.1:${server.address().port}`;
-const profile = mkdtempSync(join(tmpdir(), 'ov-prototypes-'));
-const port = 9377;
-const running = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
-
 let failed = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok' : 'FAILED'}: ${what}`); if (!ok) failed += 1; };
 const q = (id) => `document.querySelector('[data-testid="${id}"]')`;
 
-try {
-  const page = await connect(port, { application: false });
-  await page.send('Page.enable');
+await inBrowser(join(here, 'dist'), 9377, async (page, site) => {
   mkdirSync(out, { recursive: true });
 
   const text = (id) => page.evaluate(`${q(id)}?.textContent?.trim() ?? ''`);
@@ -277,12 +255,6 @@ try {
     console.log(name);
     await take();
   }
-  page.close();
-} finally {
-  running.kill();
-  server.close();
-  await new Promise((done) => setTimeout(done, 600));
-  try { rmSync(profile, { recursive: true, force: true }); } catch { /* the browser still holds a file */ }
-}
+});
 console.log(failed ? `${failed} checks failed` : 'all checks passed');
 process.exit(failed ? 1 : 0);

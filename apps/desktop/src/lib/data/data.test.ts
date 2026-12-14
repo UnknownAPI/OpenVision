@@ -373,7 +373,33 @@ describe('pictures of samples', () => {
     const second = await model.data.thumbnail('s2', '');
     expect(first).not.toBe(second);
     expect(await model.data.thumbnail('s1', '')).toBe(first);
-    expect(asked.slice(-2)).toEqual(['s1', 's2']);
+    expect(asked.filter((s) => s === 's1' || s === 's2')).toEqual(['s1', 's2']);
+  });
+
+  it('makes what is looked at now first, and not what has gone out of sight', async () => {
+    await opened();
+    const asked: string[] = [];
+    const answer: (() => void)[] = [];
+    backend.data.thumbnail = ((_path: string, _version: string | null, sample: string) => {
+      asked.push(sample);
+      return new Promise<ArrayBuffer>((done) => answer.push(() => done(new ArrayBuffer(8))));
+    }) as typeof backend.data.thumbnail;
+    // What the list itself still waits for is answered before this begins.
+    await waitFor(() => { for (const go of answer.splice(0)) go(); expect(asked.length).toBeGreaterThan(0); });
+    await new Promise((done) => setTimeout(done, 50));
+    for (const go of answer.splice(0)) go();
+    await new Promise((done) => setTimeout(done, 20));
+    const seen = new Set(['a', 'b', 'c', 'd', 'late', 'now']);
+    asked.length = 0;
+    const pictures = ['a', 'b', 'c', 'd', 'gone', 'late', 'gone too', 'now'].map((s) => model.data.thumbnail(s, `sum-${s}`, () => seen.has(s)));
+    await waitFor(() => expect(asked).toEqual(['a', 'b', 'c', 'd']));
+    for (let i = 0; i < 6; i++) {
+      await waitFor(() => expect(answer.length).toBeGreaterThan(i));
+      answer[i]!();
+    }
+    expect(await Promise.all(pictures)).toHaveLength(8);
+    expect(asked).toEqual(['a', 'b', 'c', 'd', 'now', 'late']);
+    expect(await pictures[4]).toBeNull();
   });
 });
 
