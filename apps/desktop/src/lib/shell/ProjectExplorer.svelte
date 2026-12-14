@@ -22,10 +22,8 @@
   import type { ProjectEntry } from '$lib/bindings/ProjectEntry';
   import type { AppModel } from '$lib/state/app.svelte';
   import { carry } from '$lib/graph/carry.svelte';
-  import type { Item } from '$lib/graph/item';
-  import { readerOf } from '$lib/properties/files';
+  import { itemOf } from '$lib/properties/files';
   import { scrolled } from './kept';
-  import { join } from './project.svelte';
   import { treeOf, type Branch } from './tree';
 
   let { model }: { model: AppModel } = $props();
@@ -94,10 +92,6 @@
   const open = $derived(new Set(bench.documents.map((d) => project.inside(d.doc?.path ?? null))));
 
   /** A file that a node can read is that node to a graph, and itself to a property. */
-  function itemOf(entry: ProjectEntry): Item | null {
-    const reader = project.folder === null || entry.category === 'workflow' ? null : readerOf(model.filePorts, entry.path);
-    return reader && { kind: 'file', id: join(project.folder!, entry.path), name: entry.path.split('/').pop()!, definition: reader.definition, reader };
-  }
 
   /** What can be seen, in order: as far as the arrow keys go. */
   function key(event: KeyboardEvent) {
@@ -162,7 +156,7 @@
 {#snippet file(entry: ProjectEntry, depth: number)}
   {@const Sign = SIGNS[entry.category]}
   {@const name = entry.path.split('/').pop()}
-  {@const item = itemOf(entry)}
+  {@const item = itemOf(model.filePorts, project.folder, entry)}
   <div class="group relative">
     <button
       class="row"

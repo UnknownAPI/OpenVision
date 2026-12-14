@@ -186,7 +186,8 @@ async function main() {
   let c = await settled('compare', `v.image?.node === 'half' && v.link?.kind === 'same_acquisition'`, 'the half-resolution image linked');
   check(c.image.width === W / 2 && c.link.exact && c.link.following, 'the half-resolution copy links as the same acquisition, exactly');
   let p = await of('primary');
-  const middle = { x: p.area.left + p.area.width / 2, y: p.area.top + p.area.height / 2 };
+  // About the pixel that is pointed at afterwards: it is in view in a pane of any width.
+  const middle = at(p, inside.x, inside.y);
   // The wheel; when the hosted runner's real window is smaller than the
   // emulated page the browser drops it (as in compare.mjs): then the pane's
   // own "Zoom in" button, and the scenario says so. A wheel that arrived is

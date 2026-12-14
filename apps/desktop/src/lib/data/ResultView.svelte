@@ -22,17 +22,30 @@
   }
 </script>
 
-<Resizable.PaneGroup direction="horizontal" class="min-h-96 border rounded-md">
+<Resizable.PaneGroup direction="horizontal" class="min-h-80 flex-1 overflow-hidden rounded-lg border">
   <Resizable.Pane defaultSize={40} minSize={20}>
-    <div class="h-[32rem] overflow-auto" data-testid="results">
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="h-full overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      role="group"
+      aria-label="Results; the arrows go from one to the next"
+      tabindex="0"
+      onkeydown={(e) => {
+        const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : null;
+        if (by === null) return;
+        e.preventDefault();
+        void evaluate.step(by);
+      }}
+      data-testid="results"
+    >
       <table class="w-full text-left">
         <thead class="sticky top-0 bg-panel text-muted-foreground">
           <tr><th class="px-2 font-normal">sample</th><th class="px-2 font-normal">it is</th><th class="px-2 font-normal">found</th><th class="px-2 font-normal">score</th><th class="px-2 font-normal">run</th></tr>
         </thead>
         <tbody>
           {#each evaluate.page?.results ?? [] as r (r.sample)}
-            <tr class="cursor-pointer border-t hover:bg-accent {detail?.sample.id === r.sample ? 'bg-accent' : ''}" onclick={() => evaluate.look(r.sample)} data-testid="result-{r.sample}">
-              <td class="px-2"><button class="font-mono">{r.sample}</button></td>
+            <tr class="cursor-pointer border-t hover:bg-accent {detail?.sample.id === r.sample ? 'bg-chosen' : ''}" aria-current={detail?.sample.id === r.sample} {@attach (row) => { if (detail?.sample.id === r.sample) row.scrollIntoView?.({ block: 'nearest' }); }} onclick={() => evaluate.look(r.sample)} data-testid="result-{r.sample}">
+              <td class="px-2"><button class="font-mono" tabindex="-1">{r.sample}</button></td>
               <td class="px-2">{classes(r.expected)}</td>
               <td class="px-2">{classes(r.predicted)}{r.predicted_acceptance ? ` (${r.predicted_acceptance})` : ''}</td>
               <td class="px-2">{r.score === undefined ? '' : number(r.score)}</td>
@@ -46,7 +59,7 @@
   <Resizable.Handle />
   <Resizable.Pane defaultSize={60} minSize={20}>
     {#if detail}
-      <div class="flex h-[32rem] flex-col" data-testid="result-detail">
+      <div class="flex h-full flex-col" data-testid="result-detail">
         <div class="min-h-0 flex-1"><AnnotationCanvas {data} shown={evaluate.shown} {look} testid="result-canvas" label="Result for {detail.sample.id}" /></div>
         <div class="max-h-48 overflow-y-auto border-t p-2">
           <p class="flex items-center gap-2">

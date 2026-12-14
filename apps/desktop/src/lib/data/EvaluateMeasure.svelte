@@ -13,7 +13,7 @@
   import Facts from './Facts.svelte';
   import { measurementPlots, metric, number, words } from './show';
 
-  let { data, table = false }: { data: DataModel; table?: boolean } = $props();
+  let { data, table = false, look }: { data: DataModel; table?: boolean; /** Shows the result a reading is from. */ look?: (sample: string) => void } = $props();
   const evaluate = $derived(data.evaluate);
   const header = $derived(data.overview!.header);
   const measured = $derived(header.schema.classes.filter((c) => c.measurement));
@@ -117,7 +117,10 @@
         {@const c = report.conformity}
         <p>Of the parts out of tolerance {metric(c.false_acceptance.metric)} passed; of the conforming ones {metric(c.false_rejection.metric)} failed; {metric(c.indeterminate.metric)} could not be decided.</p>
       {/if}
-      <div class="grid gap-4 xl:grid-cols-2">{#each measurementPlots(report) as plot (plot.title)}<PlotView {plot} />{/each}</div>
+      {#if look}<p class="text-muted-foreground">A click on a point shows the picture it was read from.</p>{/if}
+      <div class="grid gap-4 xl:grid-cols-2">{#each measurementPlots(report) as { plot, samples } (plot.title)}
+        <PlotView {plot} onpoint={look && Object.values(samples).flat().some((s) => s !== undefined) ? (p) => { const sample = samples[p.series]?.[p.index]; if (sample !== undefined) look(sample); } : undefined} />
+      {/each}</div>
     </div>
   {/if}
 </div>

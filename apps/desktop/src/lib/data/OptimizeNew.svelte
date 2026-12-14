@@ -92,7 +92,7 @@
     <span class="text-muted-foreground">of {study.version}</span>
   </label>
 
-  <fieldset class="flex flex-col gap-1 border p-3 rounded-lg">
+  <fieldset class="flex flex-col gap-1 ov-part">
     <legend class="px-1 font-semibold">What may vary</legend>
     <div class="max-h-72 overflow-y-auto">
       {#each optimize.adjustable as a (placeKey(a.at))}
@@ -121,7 +121,7 @@
     {#if wrong}<p class="text-destructive">{wrong.id}: the end must be above the beginning.</p>{/if}
   </fieldset>
 
-  <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
+  <fieldset class="flex flex-col gap-2 ov-part">
     <legend class="px-1 font-semibold">What is to become better</legend>
     {#each objectives as o, i (i)}
       <div class="flex flex-wrap items-center gap-2">
@@ -135,12 +135,12 @@
     {/each}
     <datalist id="optimize-metrics">{#each METRICS as [id, title] (id)}<option value={id}>{title}</option>{/each}</datalist>
     <Button class="self-start" size="xs" variant="outline" onclick={() => (objectives = [...objectives, { metric: 'time.median', aim: 'better', over: 'first' }])} data-testid="objective-add">Also…</Button>
-    {#if objectives.length > 1 && chosen && !chosen.several_objectives}<p class="text-amber-600 dark:text-amber-400">{chosen.name} looks only at the first; the others are recorded.</p>{/if}
+    {#if objectives.length > 1 && chosen && !chosen.several_objectives}<p class="text-warning">{chosen.name} looks only at the first; the others are recorded.</p>{/if}
     {#each study.gates ?? [] as g, i (i)}<p class="text-muted-foreground">Must hold, from the study: {g.metric}{g.minimum !== undefined ? ` ≥ ${g.minimum}` : ''}{g.maximum !== undefined ? ` ≤ ${g.maximum}` : ''}</p>{/each}
   </fieldset>
 
   <label class="flex items-center gap-2"><span class="w-32 shrink-0">Trials</span><input type="number" min="1" class="ov-select w-20" bind:value={trials} data-testid="optimize-trials" /><span class="text-muted-foreground">every one runs the whole partition</span></label>
-  <details class="border p-3 rounded-lg">
+  <details class="ov-part">
     <summary class="cursor-pointer font-semibold">How it searches</summary>
     <div class="mt-2 flex flex-col gap-2">
       <label class="flex items-center gap-2"><span class="w-32 shrink-0">Method</span><select class="ov-select" bind:value={strategy} data-testid="optimize-strategy">{#each optimize.strategies as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>

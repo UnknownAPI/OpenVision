@@ -202,6 +202,22 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
    */
   async function reveal(selector) {
     for (let i = 0; i < 3; i++) {
+      // Folded away in a part that says what it holds: its heading opens it.
+      const heading = await evaluate(`(() => {
+        const part = document.querySelector(${JSON.stringify(selector)})?.closest('details:not([open])');
+        const heading = part?.querySelector(':scope > summary');
+        if (!heading || heading.matches(${JSON.stringify(selector)}) || heading.querySelector(${JSON.stringify(selector)})) return null;
+        heading.scrollIntoView({ block: 'nearest' });
+        const r = heading.getBoundingClientRect();
+        return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+      })()`);
+      if (heading) {
+        await mouse('mouseMoved', heading.x, heading.y, { buttons: 0 });
+        await mouse('mousePressed', heading.x, heading.y);
+        await mouse('mouseReleased', heading.x, heading.y);
+        await pause(50);
+        continue;
+      }
       const opener = await evaluate(`(() => {
         const element = document.querySelector(${JSON.stringify(selector)});
         if (!element || element.getClientRects().length > 0) return null;

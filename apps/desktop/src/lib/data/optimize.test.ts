@@ -95,6 +95,13 @@ describe('what a search found', () => {
     expect(text('optimize-done')).toBe(`${ran().done} of ${ran().of} trials`);
   });
 
+  it('marks the dot of the trial that is looked at', async () => {
+    await opened();
+    expect(screen.queryAllByTestId('plot-chosen')).toHaveLength(0);
+    await click(`trial-${best()}`);
+    await waitFor(() => expect(screen.getAllByTestId('plot-chosen').length).toBeGreaterThan(0));
+  });
+
   it('takes nothing over by itself: a person chooses, says why and opens the workflow', async () => {
     await opened();
     await click(`trial-${best()}`);

@@ -30,6 +30,7 @@ use ov_tasks::{Long, tracked};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::browse::ResultFilter;
 use crate::compare::{CompareRequest, StudyComparison, compare};
 use crate::{
     ChooseRequest, DrawRequest, Drawing, MeasurementAnalysis, MeasurementReport,
@@ -149,6 +150,30 @@ pub struct StudyView {
     /// `None` until it is complete.
     pub summary: Option<StudySummary>,
     pub choices: Vec<ThresholdChoice>,
+    /// By metric: which results keep it from being perfect. Only for numbers of
+    /// which that can be said exactly.
+    pub behind: BTreeMap<String, ResultFilter>,
+}
+
+impl StudyView {
+    pub fn new(
+        record: StudyRecord,
+        summary: Option<StudySummary>,
+        choices: Vec<ThresholdChoice>,
+    ) -> Self {
+        let behind = summary
+            .iter()
+            .flat_map(|s| &s.levels)
+            .flat_map(|l| &l.metrics)
+            .filter_map(|m| Some((m.id.clone(), ResultFilter::behind(&m.id)?)))
+            .collect();
+        Self {
+            record,
+            summary,
+            choices,
+            behind,
+        }
+    }
 }
 
 /// A report of a study.
@@ -1257,11 +1282,7 @@ fn view(study: &Study) -> Result<StudyView> {
         crate::StudyStatus::Completed => Some(study.summary()?),
         _ => None,
     };
-    Ok(StudyView {
-        summary,
-        choices: study.choices()?,
-        record,
-    })
+    Ok(StudyView::new(record, summary, study.choices()?))
 }
 
 #[cfg(test)]

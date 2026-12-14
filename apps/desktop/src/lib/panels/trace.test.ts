@@ -211,6 +211,26 @@ describe('the trace in the bottom panel', () => {
     expect(model.selection).toEqual(['measured']);
   });
 
+  it('lays every node where it was in time, and looks at the time of one only', async () => {
+    const run = fixtures.componentsRun();
+    const [first, second] = run.report.nodes;
+    run.report.total_duration_ns = 1000;
+    Object.assign(first!, { ready_ns: 0, started_ns: 0, duration_ns: 200, exclusive_duration_ns: 200 });
+    Object.assign(second!, { ready_ns: 200, started_ns: 500, duration_ns: 100, exclusive_duration_ns: 100 });
+    const { model } = await ready(run);
+    model.bottomTab = 'timings';
+    render(BottomPanel, { model });
+    const bar = (node: string) => [...screen.getByTestId(`when-${node}`).querySelectorAll('span')].map((s) => [s.style.left, s.style.width].map((v) => `${Math.round(parseFloat(v))}%`));
+    expect(bar(second!.node)).toEqual([['20%', '30%'], ['50%', '10%']]);
+    expect(screen.getByTestId(`when-${second!.node}`).title).toContain('waited 300 ns');
+    await fireEvent.click(screen.getByTestId(`when-${second!.node}`));
+    expect(bar(second!.node)[1]).toEqual(['0%', '100%']);
+    // The graph was not asked to show it: that is what the row is for.
+    expect(model.selection).toEqual([]);
+    await fireEvent.click(screen.getByTestId('timeline-all'));
+    expect(bar(second!.node)[1]).toEqual(['50%', '10%']);
+  });
+
   it('says when the trace was cut', async () => {
     const run = fixtures.componentsRun();
     run.report.trace_truncated = true;

@@ -584,11 +584,11 @@ pub fn ask(
             let mut study =
                 o.final_study(&dataset, trial, query, version, desk.host(), by, watch)?;
             let summary = study.run(&dataset, desk.host(), watch)?;
-            to_json::<answers::evaluate>(&StudyView {
-                record: study.record().clone(),
-                summary: Some(summary),
-                choices: study.choices()?,
-            })
+            to_json::<answers::evaluate>(&StudyView::new(
+                study.record().clone(),
+                Some(summary),
+                study.choices()?,
+            ))
         }
         Request::Delete { optimization } => {
             if by.agent {

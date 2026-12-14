@@ -5,7 +5,6 @@
   import type { Carrier } from '$lib/bindings/data/Carrier';
   import type { Existing } from '$lib/bindings/data/Existing';
   import type { PropagateRequest } from '$lib/bindings/data/PropagateRequest';
-  import type { Proposal } from '$lib/bindings/data/Proposal';
   import type { ProposeRequest } from '$lib/bindings/data/ProposeRequest';
   import type { Query } from '$lib/bindings/data/Query';
   import type { ReviewState } from '$lib/bindings/data/ReviewState';
@@ -31,7 +30,7 @@
   const which = $derived(`${count} samples ${data.selectedCount > 0 ? 'selected' : 'the filter finds'}`);
 
   let existing = $state<Existing>('replace_same');
-  let found = $state.raw<{ proposal: Proposal; stored: boolean; again: () => Promise<void> } | null>(null);
+  const found = $derived(data.reports.proposal?.found ?? null);
   // What is stored is what was shown, also when the form or the filter changed since.
   function propose(): void {
     if (!choice.use) return;
@@ -39,7 +38,7 @@
     const workflow = choice.use as Loose<WorkflowUse>;
     const go = async (apply: boolean): Promise<void> => {
       const made = await data.long(apply ? 'Storing proposals' : 'Looking', { op: 'propose', workflow, request, apply });
-      if (made) found = { proposal: made.proposal, stored: apply, again: () => go(true) };
+      if (made) data.report('proposal', { proposal: made.proposal, stored: apply, again: () => go(true) });
       if (made && apply) await data.refresh();
     };
     void go(false);
@@ -57,7 +56,7 @@
     const workflow = by === 'workflow' && choice.use ? { workflow: choice.use as Loose<WorkflowUse> } : {};
     const go = async (apply: boolean): Promise<void> => {
       const made = await data.long(apply ? 'Storing proposals' : 'Carrying over', { op: 'propagate', request, apply, ...workflow });
-      if (made) found = { proposal: made.proposal, stored: apply, again: () => go(true) };
+      if (made) data.report('proposal', { proposal: made.proposal, stored: apply, again: () => go(true) });
       if (made && apply) await data.refresh();
     };
     void go(false);
@@ -82,13 +81,12 @@
     if (done) data.notice = `${done.summary}: ${done.annotations.length} annotations.`;
   }
   function look(samples: string[]): void {
-    void data.filter([{ is: 'listed', samples }]);
-    data.tab = 'samples';
+    void data.lead(samples);
   }
 </script>
 
 <div class="grid h-full content-start gap-4 overflow-y-auto p-4 lg:grid-cols-2" data-testid="data-assist">
-  <section class="flex flex-col gap-2 border p-3 rounded-lg">
+  <section class="flex flex-col gap-2 ov-part">
     <h2 class="font-semibold">Let a workflow propose</h2>
     <p class="text-muted-foreground">It runs on the {which}. What it finds is a proposal until a person accepts it.</p>
     <WorkflowForm {data} {choice} {types} />
@@ -109,7 +107,7 @@
     >
   </section>
 
-  <section class="flex flex-col gap-2 border p-3 rounded-lg">
+  <section class="flex flex-col gap-2 ov-part">
     <h2 class="font-semibold">Carry annotations over to other images</h2>
     <p class="text-muted-foreground">For the same scene moved or turned: the confirmed annotations of one sample become proposals on the {which}.</p>
     <label class="flex items-center gap-2">From sample <input class="ov-select w-32 font-mono" bind:value={from} placeholder={data.annotate.id ?? 's000001'} data-testid="propagate-from" /></label>
@@ -146,7 +144,7 @@
 
   {#if found}
     {@const p = found.proposal}
-    <section class="flex flex-col gap-2 border p-3 rounded-lg" data-testid="proposal" data-stored={found.stored}>
+    <section class="flex flex-col gap-2 ov-part" data-testid="proposal" data-stored={found.stored}>
       <h2 class="font-semibold">{found.stored ? 'Stored' : 'It would make'}</h2>
       <p data-testid="proposal-counts">
         {p.annotations} annotations{p.values > 0 ? ` and ${p.values} values` : ''} on {p.with_proposals} of {p.samples} samples{p.replaced > 0 ? `, in place of ${p.replaced} earlier proposals` : ''}.
@@ -168,7 +166,7 @@
     </section>
   {/if}
 
-  <section class="flex flex-col gap-2 border p-3 rounded-lg" data-testid="review-many">
+  <section class="flex flex-col gap-2 ov-part" data-testid="review-many">
     <h2 class="font-semibold">Review many proposals</h2>
     <p class="text-muted-foreground">Only of the {which}, and only those not reviewed yet. One step to undo.</p>
     <div class="flex flex-wrap gap-2">

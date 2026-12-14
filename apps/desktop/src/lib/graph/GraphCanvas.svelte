@@ -148,6 +148,22 @@
     nodes = selectNodes(untrack(() => nodes), selected);
   });
 
+  // What was asked for elsewhere comes into sight, if it is not: as large as
+  // everything is, and only as far as the hand has not taken the graph.
+  $effect(() => {
+    const node = model.sought === null ? undefined : nodes.find((n) => n.id === model.sought);
+    if (!node) return;
+    untrack(() => {
+      model.sought = null;
+      const box = canvas.getBoundingClientRect();
+      const size = { w: node.measured?.width ?? 200, h: node.measured?.height ?? 80 };
+      const from = flow.flowToScreenPosition(node.position);
+      const to = flow.flowToScreenPosition({ x: node.position.x + size.w, y: node.position.y + size.h });
+      if (from.x >= box.left && from.y >= box.top && to.x <= box.right && to.y <= box.bottom) return;
+      void flow.setCenter(node.position.x + size.w / 2, node.position.y + size.h / 2, { zoom: flow.getZoom(), duration: still() ? 0 : 220 });
+    });
+  });
+
   // Svelte Flow calls this from inside one of its effects. Without `untrack`
   // that effect would also depend on `model.selection` and would overwrite a
   // selection made elsewhere with the canvas's previous one.

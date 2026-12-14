@@ -36,6 +36,16 @@
   --dots: oklch(0.2 0.02 255 / 0.13);
   --shadow-small: 0 0 0 1px oklch(0.2 0.02 255 / 0.05), 0 1px 2px oklch(0.2 0.02 255 / 0.08);
   --shadow-sheet: 0 0 0 1px oklch(0.2 0.02 255 / 0.05), 0 2px 6px oklch(0.2 0.02 255 / 0.08), 0 8px 24px oklch(0.2 0.02 255 / 0.12);
+  /* Series of a plot, in this order and never mixed; checked for lightness,
+     contrast and colour-vision deficiencies against the panel of each theme. */
+  --plot-1: #257de0;
+  --plot-2: #f47230;
+  --plot-3: #00b894;
+  --plot-4: #f2a600;
+  --plot-5: #ee7fac;
+  --plot-6: #008a17;
+  --plot-7: #6a4ce2;
+  --plot-8: #ec4647;
   --motion-press: 80ms;
   --motion-menu: 120ms;
   --motion-panel: 180ms;
@@ -70,6 +80,14 @@
   --dots: oklch(0.95 0.01 255 / 0.1);
   --shadow-small: 0 0 0 1px oklch(0.95 0.01 255 / 0.06), 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-sheet: 0 0 0 1px oklch(0.95 0.01 255 / 0.06), 0 2px 6px oklch(0 0 0 / 0.25), 0 8px 24px oklch(0 0 0 / 0.35);
+  --plot-1: #338ced;
+  --plot-2: #e76624;
+  --plot-3: #00a888;
+  --plot-4: #d28e05;
+  --plot-5: #e24d8b;
+  --plot-6: #0aac23;
+  --plot-7: #9887ef;
+  --plot-8: #eb6263;
 }
 
 @theme inline {
@@ -250,6 +268,59 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sheet);
 }
+/* A part of a page that belongs together; folded, it is one line. */
+.ov-part {
+  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  background: var(--field);
+}
+.ov-part > summary {
+  margin: -0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.ov-part > summary:hover {
+  background: var(--accent);
+}
+.ov-part[open] > summary {
+  margin-bottom: 0;
+}
+/* What there is to look at, at the side of a studio. */
+.ov-side {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+}
+.ov-side ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0.5rem;
+}
+.ov-side li {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-lg);
+}
+.ov-side li:has(> button):hover {
+  background: var(--accent);
+}
+.ov-side li[data-chosen="true"] {
+  background: var(--chosen);
+}
+.ov-menu > button {
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+.ov-menu > button:hover:not(:disabled) {
+  background: var(--accent);
+}
+.ov-menu > button:disabled {
+  opacity: 0.5;
+}
 /* One of a few, in one piece. */
 .ov-pick {
   display: flex;
@@ -330,4 +401,21 @@
     transition-duration: 0s !important;
     animation-duration: 0s !important;
   }
+}
+
+/* How far something is: what is done is counted, never guessed. */
+progress {
+  appearance: none;
+  height: 0.375rem;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--field);
+}
+progress::-webkit-progress-bar {
+  background: var(--field);
+}
+progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--primary);
 }

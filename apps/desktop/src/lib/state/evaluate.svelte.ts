@@ -156,6 +156,17 @@ export class EvaluateModel {
     });
   }
 
+  /** The result after or before the one that is looked at, also on the next page. */
+  async step(by: 1 | -1): Promise<void> {
+    const at = this.page?.results.findIndex((r) => r.sample === this.detail?.sample.id) ?? -1;
+    const next = this.offset + at + by;
+    if (!this.page || (at < 0 && by < 0) || next < 0 || next >= this.page.total) return;
+    const start = next - (next % RESULTS_A_PAGE);
+    if (start !== this.offset) await this.turn(start);
+    const row = this.page?.results[next - start];
+    if (row) await this.look(row.sample);
+  }
+
   async sweep(subject: ThresholdSubject, costs: { acceptance: number; rejection: number } | null): Promise<void> {
     if (this.id === null) return;
     const request = {

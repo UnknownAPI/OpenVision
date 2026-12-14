@@ -151,6 +151,32 @@ the definition; there is none for a kind of node.
   that reads it. What comes from elsewhere (an input, a variable) is not replaced by a drop.
 - The list of completions lies over what follows: nothing moves while one writes.
 
+## The studios
+
+Datasets, evaluation, training, models and calibration have the same build. Code:
+`.ov-side`, `.ov-part`, `.ov-menu` in `app.css`, `data/More.svelte`, `data/Empty.svelte`.
+
+- **On the left what there is, on the right the one thing that is looked at.** What is
+  needed all the time stands above it as buttons; what is seldom done, and what deletes,
+  is in the menu behind the three points.
+- **A heading says what there is, also when its part is folded.** A calibration goes by
+  steps; above them stands the one thing to do next. What speaks against a result is never
+  folded away.
+- **A number leads to what it is made of.** A metric, a cell of the confusions, a point of
+  a plot, a trial, a time: a click shows the samples, the settings or the node behind it.
+- **Where nothing is yet** stands what it would be and the one button that leads there.
+- What works on is said where it was begun: counted, never guessed. A percentage is only
+  shown where the number of steps is known.
+
+**Plots** (`panels/PlotView.svelte`): as wide as their place, one scale per plot, colours in
+a fixed order that were checked for both themes and for colour blindness, a legend from two
+series on. The wheel scrolls the page; with *Ctrl* it zooms, then a drag moves the plot.
+The values are copied as a table. A line that can be moved says so and has the arrow keys.
+
+**Timings** lie on one axis of time: when a node ran, how long it waited before, and the
+stronger its bar, the more work of its own. A bar is never too thin to be seen, so the
+numbers beside it count.
+
 ## Motion
 
 Starting values from section 23, to be judged on real interactions and changed:

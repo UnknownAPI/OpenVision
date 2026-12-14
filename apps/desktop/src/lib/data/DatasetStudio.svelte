@@ -34,7 +34,6 @@
     { id: 'train', title: 'Train' },
   ];
 
-  let freezing = $state(false);
   let message = $state('');
   let allowErrors = $state(false);
   let manage = $state(false);
@@ -43,7 +42,7 @@
   async function freeze(): Promise<void> {
     const made = await data.freeze(message, allowErrors, manage);
     if (made === null) return;
-    freezing = false;
+    data.freezing = false;
     message = '';
   }
 
@@ -86,7 +85,7 @@
       {#if overview}
         <Button variant="ghost" size="icon-sm" aria-label="Undo" title={overview.undo ? `Undo: ${overview.undo} (Ctrl+Z)` : 'Nothing to undo'} disabled={!data.draft || !overview.undo} onclick={() => data.undo()} data-testid="data-undo"><Undo2 /></Button>
         <Button variant="ghost" size="icon-sm" aria-label="Redo" title={overview.redo ? `Redo: ${overview.redo} (Ctrl+Y)` : 'Nothing to redo'} disabled={!data.draft || !overview.redo} onclick={() => data.redo()} data-testid="data-redo"><Redo2 /></Button>
-        <Button variant="outline" size="xs" disabled={!data.draft || !overview.changed || data.busy !== null} title={overview.changed ? 'Make the draft a version, which never changes again' : 'The draft is the same as the last version'} aria-expanded={freezing} onclick={() => (freezing = !freezing)} data-testid="data-freeze">Freeze…</Button>
+        <Button variant="outline" size="xs" disabled={!data.draft || !overview.changed || data.busy !== null} title={overview.changed ? 'Make the draft a version, which never changes again' : 'The draft is the same as the last version'} aria-expanded={data.freezing} onclick={() => (data.freezing = !data.freezing)} data-testid="data-freeze">Freeze…</Button>
       {/if}
       <div class="relative" bind:this={menu}>
         <Button variant="ghost" size="icon-sm" title="More" aria-label="More" aria-expanded={more} onclick={() => (more = !more)} data-testid="data-more"><Ellipsis /></Button>
@@ -101,7 +100,7 @@
     </div>
   </header>
 
-  {#if freezing && overview}
+  {#if data.freezing && overview}
     <form
       class="mx-3 mb-2 flex shrink-0 flex-wrap items-center gap-3 rounded-lg bg-field px-3 py-2"
       onsubmit={(e) => {
@@ -113,7 +112,7 @@
       <label class="flex items-center gap-1"><input type="checkbox" bind:checked={manage} />copy linked images into the dataset</label>
       <label class="flex items-center gap-1"><input type="checkbox" bind:checked={allowErrors} />although checks find errors</label>
       <Button size="xs" type="submit" disabled={message.trim() === ''} data-testid="data-freeze-do">Freeze</Button>
-      <Button variant="ghost" size="xs" onclick={() => (freezing = false)}>Cancel</Button>
+      <Button variant="ghost" size="xs" onclick={() => (data.freezing = false)}>Cancel</Button>
     </form>
   {/if}
   {#if data.error}

@@ -68,9 +68,15 @@ if (what.get('page') === 'nothing') {
     };
     mount(App, { target, props: { model } });
     Object.assign(window, { model, backend });
+    if (what.get('studio')) {
+      const { studioFixtures } = await import('../src/test/fake-studio');
+      backend.studio.view = studioFixtures.view();
+      await model.studio.enter();
+    }
   } else if (what.get('page') === 'annotate') {
     if (what.get('theme')) model.bench.setTheme(what.get('theme') as 'light');
     await (await import('./sample')).annotated(backend);
+    backend.data.searches = (await import('../src/test/fake-data')).optimizeAnswers();
     await model.data.enter();
     await model.data.openAt('C:/sets/plates');
     target.style.cssText = 'height:100vh;display:flex;flex-direction:column;overflow:hidden';

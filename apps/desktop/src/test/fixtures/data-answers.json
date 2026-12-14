@@ -7076,6 +7076,20 @@
     ]
   },
   "study": {
+    "behind": {
+      "execution.invalid": {
+        "is": "invalid"
+      },
+      "objects.false_per_image": {
+        "is": "false_finding"
+      },
+      "objects.precision": {
+        "is": "false_finding"
+      },
+      "objects.recall": {
+        "is": "missed"
+      }
+    },
     "choices": [],
     "record": {
       "by": {

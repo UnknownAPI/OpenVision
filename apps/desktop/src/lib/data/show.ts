@@ -8,6 +8,7 @@ import type { Interval } from '$lib/bindings/data/Interval';
 import type { LevelSummary } from '$lib/bindings/data/LevelSummary';
 import type { MeasurementReport } from '$lib/bindings/data/MeasurementReport';
 import type { Distribution } from '$lib/bindings/data/Distribution';
+import type { ResultFilter } from '$lib/bindings/data/ResultFilter';
 import type { ScoreDetails } from '$lib/bindings/data/ScoreDetails';
 import type { ThresholdAnalysis } from '$lib/bindings/data/ThresholdAnalysis';
 import type { VariableReport } from '$lib/bindings/data/VariableReport';
@@ -107,7 +108,8 @@ export function levelPlot(levels: LevelSummary[]): Plot[] {
   return [{ title: 'How it holds', x_axis: { label: 'condition' }, y_axis: { label: 'share' }, series }];
 }
 
-export function thresholdPlot(a: ThresholdAnalysis): Plot {
+/** Shares in one plot and what they cost in another: they have no scale in common. */
+export function thresholdPlots(a: ThresholdAnalysis): Plot[] {
   const x = a.points.map((p) => p.threshold);
   const cost = a.points.map((p) => valueOf(p.cost));
   const series = [
@@ -116,29 +118,33 @@ export function thresholdPlot(a: ThresholdAnalysis): Plot {
     line('precision', 'precision', x, a.points.map((p) => valueOf(p.precision.metric))),
     line('recall', 'recall', x, a.points.map((p) => valueOf(p.recall.metric))),
   ];
-  const costly = cost.some((c) => c !== null);
-  if (costly) series.push(line('cost', 'cost', x, cost, 'right'));
-  return {
+  const shares: Plot = {
     title: 'What each threshold would mean',
     x_axis: { label: 'threshold' },
     y_axis: { label: 'share' },
-    ...(costly ? { y2_axis: { label: 'cost' } } : {}),
     series,
   };
+  if (cost.every((c) => c === null)) return [shares];
+  return [shares, { title: 'What it would cost', x_axis: { label: 'threshold' }, y_axis: { label: 'cost per part' }, series: [line('cost', 'cost', x, cost)] }];
 }
 
 /** Readings against their references, and what stability was looked at. */
-export function measurementPlots(r: MeasurementReport): Plot[] {
-  const plots: Plot[] = [];
+export interface SampledPlot {
+  plot: Plot;
+  /** By series: the sample each of its points is from, where one is known. */
+  samples: Record<string, (string | undefined)[]>;
+}
+export function measurementPlots(r: MeasurementReport): SampledPlot[] {
+  const plots: SampledPlot[] = [];
   const pairs = r.records.filter((m) => m.measured !== undefined && m.reference !== undefined);
   if (pairs.length > 0) {
-    plots.push({
+    plots.push({ samples: { error: pairs.map((m) => m.sample) }, plot: {
       title: 'Error against the reference',
       x_axis: { label: 'reference', unit: r.unit },
       y_axis: { label: 'measured − reference', unit: r.unit },
       series: [{ id: 'error', label: 'error', kind: 'points', side: 'left', x: pairs.map((m) => m.reference!), y: pairs.map((m) => m.measured! - m.reference!) }],
       levels: [{ value: 0, side: 'left', label: 'none' }],
-    });
+    } });
   }
   const read = r.records.filter((m) => m.measured !== undefined);
   if (read.length > 0) {
@@ -148,7 +154,7 @@ export function measurementPlots(r: MeasurementReport): Plot[] {
       const who = m.operator ?? m.camera ?? m.station ?? 'readings';
       by.set(who, [...(by.get(who) ?? []), m]);
     }
-    plots.push({
+    plots.push({ samples: Object.fromEntries([...by].map(([who, all]) => [who, all.map((m) => m.sample)])), plot: {
       title: 'Readings by part',
       x_axis: { label: 'part, in the order of the table' },
       y_axis: { label: r.quantity, unit: r.unit },
@@ -164,10 +170,48 @@ export function measurementPlots(r: MeasurementReport): Plot[] {
         ...(r.lower === undefined ? [] : [{ value: r.lower, side: 'left' as const, label: 'lower limit' }]),
         ...(r.upper === undefined ? [] : [{ value: r.upper, side: 'left' as const, label: 'upper limit' }]),
       ],
-    });
+    } });
   }
   return plots;
 }
+
+/** Which results are asked for, in words. */
+export function describeResults(f: ResultFilter, name: (cls: string) => string): string {
+  switch (f.is) {
+    case 'expected':
+      return f.class === null ? 'not labelled' : `it is ${name(f.class)}`;
+    case 'predicted':
+      return f.class === null ? 'nothing said' : `said to be ${name(f.class)}`;
+    case 'score_between':
+      return `score ${number(f.lower)} to ${number(f.upper)}`;
+    case 'state':
+      return `run ${words(f.state)}`;
+    case 'samples':
+      return f.samples.length === 1 ? f.samples[0]! : `${f.samples.length} samples`;
+    case 'partition':
+      return `in ${f.partition}`;
+    case 'group':
+      return `group ${f.group}`;
+    case 'measurement_error':
+      return `${name(f.class)} off by ${number(f.at_least)} or more`;
+    case 'accepted':
+      return `${f.expected ?? 'unknown'}, said ${f.predicted ?? 'nothing'}`;
+    default:
+      return RESULT_KINDS.find((k) => k.is === f.is)?.text ?? words(f.is);
+  }
+}
+export const RESULT_KINDS: { is: ResultFilter['is']; text: string }[] = [
+  { is: 'false_acceptance', text: 'defective, accepted' },
+  { is: 'false_rejection', text: 'good, rejected' },
+  { is: 'undecided', text: 'not decided' },
+  { is: 'wrong_label', text: 'wrong label' },
+  { is: 'missed', text: 'something missed' },
+  { is: 'false_finding', text: 'something found that is not there' },
+  { is: 'wrong_text', text: 'text read wrongly' },
+  { is: 'not_measured', text: 'not measured' },
+  { is: 'wrong_decision', text: 'wrong conformity' },
+  { is: 'invalid', text: 'run not valid' },
+];
 
 /** The histogram of a numeric variable, a series per group. */
 export function distributionPlot(v: VariableReport): Plot {

@@ -120,7 +120,8 @@ async function main() {
   await shot('140-studio-empty');
   answer(file('board.ovtarget.json'));
   await click('studio-load-target');
-  await has('studio-target-features', '63 features');
+  // Said on the step itself, which is folded once the target is there.
+  await has('studio-step-target', '63 features');
   answer([file('plane.png')]);
   await click('studio-add-views');
   await has('studio-view-plane', '63 of 63');

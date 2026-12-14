@@ -53,7 +53,7 @@
 </script>
 
 <div class="flex max-w-3xl flex-col gap-4" data-testid="setup-export-view">
-  <section class="flex flex-col gap-2 border p-3 rounded-lg">
+  <section class="flex flex-col gap-2 ov-part">
     <h2 class="font-semibold">Write the {data.total} samples the filter finds</h2>
     <label class="flex items-center gap-2"><span class="w-32">Format</span><select class="ov-select" bind:value={format} data-testid="export-format">{#each formats as f (f.id)}<option value={f.id}>{f.title}</option>{/each}</select></label>
     {#if contribution}<p class="text-muted-foreground">{contribution.description}</p><Parameters fields={contribution.parameters} values={parameters} onchange={(id, v) => (parameters = Object.fromEntries(Object.entries({ ...parameters, [id]: v }).filter((e): e is [string, FieldValue] => e[1] !== null)))} />{/if}
@@ -68,7 +68,7 @@
       </div>
     {/if}
   </section>
-  <section class="flex flex-col gap-2 border p-3 rounded-lg">
+  <section class="flex flex-col gap-2 ov-part">
     <h2 class="font-semibold">Training data</h2>
     <p class="text-muted-foreground">Files for a training program, with a contract: the frozen version, the classes and their numbers, what is in which part. Locked partitions are only named, never written.</p>
     {#if data.version === null}<p data-testid="training-needs-version">Choose a frozen version at the top first.</p>{/if}

@@ -4,6 +4,7 @@ import { FakeBackend } from '../../test/fake-backend';
 import { studioFixtures } from '../../test/fake-studio';
 import { AppModel } from '$lib/state/app.svelte';
 import CalibrationStudio from './CalibrationStudio.svelte';
+import { nextOf, stepsOf } from './steps';
 
 let backend: FakeBackend;
 let model: AppModel;
@@ -31,6 +32,51 @@ describe('the studio', () => {
     expect(screen.getByTestId<HTMLButtonElement>('studio-add-views').disabled).toBe(true);
     await tab('results');
     expect(screen.getByTestId('studio-no-results')).toBeTruthy();
+  });
+
+  it('says what comes next, and at each step what there is', async () => {
+    const view = studioFixtures.view();
+    const [plane, check] = view.views;
+    const without = { ...view, target: null, views: [], fit: null };
+    expect(nextOf(without)).toBe('target');
+    expect(nextOf({ ...view, views: [], fit: null })).toBe('pictures');
+    expect(nextOf({ ...view, views: [{ ...plane!, detected: false }], fit: null })).toBe('pictures');
+    expect(nextOf({ ...view, views: [plane!], fit: null })).toBe('apart');
+    expect(nextOf({ ...view, views: [plane!, check!], fit: null })).toBe('compute');
+    expect(nextOf({ ...view, fit: { ...view.fit!, stale: true } })).toBe('compute');
+    expect(nextOf(view)).toBeNull();
+    // What speaks against a calibration is seen at its step.
+    const states = Object.fromEntries(stepsOf(view).map((s) => [s.id, s.state]));
+    expect(states).toMatchObject({ target: 'done', pictures: 'done' });
+    expect([states.compute, states.judge]).toContain('doubt');
+    expect(stepsOf({ ...view, fit: { ...view.fit!, stale: true } }).find((s) => s.id === 'compute')?.now).toBe('out of date');
+
+    await calibrated();
+    render(CalibrationStudio, { model });
+    expect(screen.getByTestId('studio-next').dataset.next).toBe('results');
+    const step = screen.getByTestId('studio-step-judge').closest('details')!;
+    expect(step.open).toBe(false);
+    await fireEvent.click(screen.getByTestId('studio-step-judge'));
+    expect(step.open).toBe(true);
+  });
+
+  it('leaves a feature out, and takes it back, with one key', async () => {
+    await calibrated();
+    render(CalibrationStudio, { model });
+    const [x, y] = model.studio.current!.positions[3]!;
+    const feature = model.studio.current!.features[3];
+    await model.studio.press([x, y], 5);
+    await fireEvent.keyDown(screen.getByTestId('studio-canvas'), { key: 'Delete' });
+    await waitFor(() => expect(backend.studio.callsTo('edit')).toHaveLength(1));
+    expect(backend.studio.callsTo('edit')[0]![0]).toEqual([{ type: 'exclude_features', view: 'plane', features: [feature], reason: '' }]);
+    // Escape lets go of the choice first, then of the tool.
+    model.studio.setTool('distance');
+    model.studio.feature = null;
+    await model.studio.press([x, y], 5);
+    await fireEvent.keyDown(screen.getByTestId('studio-canvas'), { key: 'Escape' });
+    expect([model.studio.points.length, model.studio.tool]).toEqual([0, 'distance']);
+    await fireEvent.keyDown(screen.getByTestId('studio-canvas'), { key: 'Escape' });
+    expect(model.studio.tool).toBe('select');
   });
 
   it('shows the views, how well they fit and what judges them', async () => {

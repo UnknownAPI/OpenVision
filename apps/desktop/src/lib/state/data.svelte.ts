@@ -3,6 +3,14 @@
 // works; every question and change is an operation of the service, changes
 // one at a time and with the revision they were made for.
 
+import type { Proposal } from '$lib/bindings/data/Proposal';
+import type { QualityReport } from '$lib/bindings/data/QualityReport';
+import type { ExploreReport } from '$lib/bindings/data/ExploreReport';
+import type { DuplicateReport } from '$lib/bindings/data/DuplicateReport';
+import type { CheckReport } from '$lib/bindings/data/CheckReport';
+import type { AssociationReport } from '$lib/bindings/data/AssociationReport';
+import type { Analysis } from '$lib/bindings/data/Analysis';
+import type { AgreementReport } from '$lib/bindings/data/AgreementReport';
 import type { Answers } from '$lib/bindings/data/Answers';
 import type { Answers as OptimizeAnswers } from '$lib/bindings/optimization/Answers';
 import type { Answers as TrainAnswers } from '$lib/bindings/training/Answers';
@@ -29,6 +37,21 @@ import { OptimizeModel } from './optimize.svelte';
 import { TrainModel } from './train.svelte';
 import { WorkflowChoice } from './workflow-choice.svelte';
 
+interface Report<T> {
+  found: T;
+  of: number;
+}
+export interface Reports {
+  check: Report<CheckReport>;
+  quality: Report<QualityReport>;
+  duplicates: Report<DuplicateReport>;
+  associations: Report<AssociationReport>;
+  agreement: Report<AgreementReport>;
+  explore: Report<{ report: ExploreReport; like: string }>;
+  analyze: Report<Analysis>;
+  proposal: Report<{ proposal: Proposal; stored: boolean; again: () => Promise<void> }>;
+}
+export type SetupPart = 'import' | 'classes' | 'fields' | 'partitions' | 'versions' | 'export';
 export type DataTab = 'samples' | 'annotate' | 'setup' | 'assist' | 'quality' | 'evaluate' | 'train';
 
 const PAGE = 100;
@@ -78,6 +101,17 @@ export class DataModel {
   /** Whether the studio takes the window in place of the graph. */
   open = $state(false);
   tab = $state<DataTab>('samples');
+  /** The part of “Set up” that is shown, and whether a version is being made: what is missing elsewhere leads there. */
+  setup = $state<SetupPart>('import');
+  freezing = $state(false);
+  /**
+   * What was found out about this dataset, by what asked for it: it stays
+   * while one looks at the samples behind it. `of` is the revision it is of.
+   */
+  reports = $state.raw<Partial<Reports>>({});
+  qualityPart = $state('check');
+  /** What was shown before a report led to its samples: the way back. */
+  before = $state.raw<{ tab: DataTab; conditions: Condition[]; search: string; groupBy: string | null; inGroup: GroupCount | null } | null>(null);
   path = $state<string | null>(null);
   author = $state('');
   recent = $state.raw<string[]>([]);
@@ -195,7 +229,10 @@ export class DataModel {
     return this.work(label, (task) => this.ask(request, version, task));
   }
   async work<T>(label: string, what: (task: number) => Promise<T>): Promise<T | null> {
-    if (this.busy) return null;
+    if (this.busy) {
+      this.notice = `“${this.busy.label}” is still going on. “${label}” was not begun: wait for it, or stop it.`;
+      return null;
+    }
     const task = this.newTask();
     this.busy = { label, done: 0, total: 0, task };
     const poll = setInterval(() => {
@@ -299,6 +336,8 @@ export class DataModel {
     if (this.path !== null) void this.api.close(this.path);
     this.path = null;
     this.overview = null;
+    this.reports = {};
+    this.before = null;
     this.pages = new Map();
     this.total = 0;
     this.#forgetThumbnails();
@@ -392,7 +431,30 @@ export class DataModel {
     this.clearSelection();
     await this.guard(() => this.reload());
   }
+  report<K extends keyof Reports>(which: K, found: Reports[K]['found'] | null): void {
+    if (found !== null) this.reports = { ...this.reports, [which]: { found, of: this.overview?.revision ?? 0 } };
+  }
+  /** Shows the samples something was said about. What was shown before is kept: `back`. */
+  async lead(samples: string[]): Promise<void> {
+    const before = this.before ?? { tab: this.tab, conditions: this.conditions, search: this.search, groupBy: this.groupBy, inGroup: this.inGroup };
+    this.search = '';
+    this.groupBy = null;
+    this.tab = 'samples';
+    await this.filter([{ is: 'listed', samples }]);
+    this.before = before;
+  }
+  async back(): Promise<void> {
+    const before = this.before;
+    if (!before) return;
+    this.tab = before.tab;
+    this.search = before.search;
+    this.groupBy = before.groupBy;
+    const group = before.inGroup;
+    await this.filter(before.conditions);
+    if (group) await this.group(before.groupBy, group);
+  }
   async filter(conditions: Condition[]): Promise<void> {
+    this.before = null;
     this.look.top = 0;
     this.conditions = conditions;
     this.inGroup = null;

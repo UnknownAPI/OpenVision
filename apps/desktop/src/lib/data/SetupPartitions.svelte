@@ -116,7 +116,7 @@
       <Button size="xs" type="submit" disabled={identifier(name) === ''} data-testid="partition-add">Add</Button>
     </form>
 
-    <section class="flex flex-col gap-2 border p-3 rounded-lg">
+    <section class="flex flex-col gap-2 ov-part">
       <h2 class="font-semibold">Divide the {data.total} samples the filter finds</h2>
       <p class="text-muted-foreground">Samples of one group, one source image or with the same image always stay together.</p>
       <div class="flex flex-wrap items-center gap-2">
@@ -147,7 +147,7 @@
     </section>
   {/if}
 
-  <section class="flex flex-col gap-2 border p-3 rounded-lg">
+  <section class="flex flex-col gap-2 ov-part">
     <h2 class="font-semibold">Is something in two partitions?</h2>
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={near} />compare how the images look, too</label>
     <Button class="self-start" size="xs" disabled={data.busy !== null} onclick={look} data-testid="leakage-do">Look</Button>

@@ -22,6 +22,8 @@
     const id = found[foundIndex % found.length]!;
     foundIndex += 1;
     model.focusNode(id);
+    // Shown larger than one that is only led to.
+    model.sought = null;
     void flow.fitView({ nodes: [{ id }], duration: 200, maxZoom: 1.2, padding: '17%' });
   }
 

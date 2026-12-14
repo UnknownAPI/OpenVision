@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { CatalogResourceFormat } from '$lib/bindings/CatalogResourceFormat';
 import type { ResourceUse } from '$lib/bindings/ResourceUse';
+import ResourceSummaryView from '$lib/panels/ResourceSummaryView.svelte';
 import BottomPanel from '$lib/panels/BottomPanel.svelte';
 import { AppModel } from '$lib/state/app.svelte';
 import { optionFields, optionsFrom, textFrom } from '$lib/state/resource-manager.svelte';
@@ -274,6 +275,40 @@ describe('the resources panel', () => {
     expect(screen.getByTestId('resource-use-moved-status').textContent).toBe('other version');
     expect(screen.getByTestId('resource-use-moved-status').getAttribute('title')).toContain('the file holds 2.0.0');
     expect(screen.getByTestId('resource-use-good-version').textContent).toBe('1.0.0');
+  });
+
+  it('shows one thing at a time: a file of the project, what it holds, and what differs in another', async () => {
+    const { backend, model } = await setUp();
+    const path = 'models/part.ovmodel.json';
+    const entry = (path: string, name: string) => ({ path, name, category: 'resource', format: backend.resourceInfo(path).format.format, bytes: 1, references: [] });
+    backend.files.project = { root: 'C:/work', total: 2, entries: [entry(path, 'Part 1'), entry('models/part2.ovmodel.json', 'Part 2')], problems: 0, counts: {} } as never;
+    backend.files.compare_resources = { before: backend.resourceInfo(path), after: backend.resourceInfo('b'), differences: [{ what: 'plus', before: '10', after: '12', meaning: 'accepts more' }], by_format: true };
+    model.bench.project.folder = 'C:/work';
+    await model.bench.project.load();
+    model.bottomTab = 'resources';
+    render(BottomPanel, { model });
+    // The form to make one is there until something is looked at.
+    const form = (await screen.findByTestId('resource-create-format')).closest('section')!;
+    expect(form.classList.contains('hidden')).toBe(false);
+    await fireEvent.click(await screen.findByTestId(`resource-file-${path}`));
+    await waitFor(() => expect(backend.callsTo('inspectResource').at(-1)).toEqual([`C:/work/${path}`]));
+    await waitFor(() => expect(form.classList.contains('hidden')).toBe(true));
+    await fireEvent.change(screen.getByTestId('resource-compare'), { target: { value: 'C:/work/models/part2.ovmodel.json' } });
+    await waitFor(() => expect(screen.getByTestId('resource-differences').textContent).toContain('accepts more'));
+    expect(backend.callsTo('workbench').at(-1)).toEqual([{ op: 'compare_resources', before: model.resources.shown!.files[0], after: 'C:/work/models/part2.ovmodel.json' }]);
+    await fireEvent.click(screen.getByTestId('resources-new'));
+    expect(form.classList.contains('hidden')).toBe(false);
+  });
+
+  it('gives what a format says as an object a part of its own', async () => {
+    const summary = { details: { version: '1', preprocessing: '{"input":"data_0","mean":[1,2],"resize":{"mode":"stretch"}}' }, tables: [] };
+    render(ResourceSummaryView, { summary });
+    expect(screen.getByTestId('resource-summary-detail-preprocessing').textContent).toContain('input data_0, mean 1, 2');
+    const part = screen.getByTestId('resource-summary-object-preprocessing');
+    expect(part.classList.contains('hidden')).toBe(true);
+    await fireEvent.click(screen.getByTestId('resource-summary-part-preprocessing'));
+    expect(part.classList.contains('hidden')).toBe(false);
+    expect(part.textContent?.replace(/\s+/g, ' ')).toContain('resize mode stretch');
   });
 
   it('builds the creation form from the schema and previews the summary tables', async () => {

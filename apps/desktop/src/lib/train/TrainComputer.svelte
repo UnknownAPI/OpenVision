@@ -11,7 +11,7 @@
 <div class="flex max-w-4xl flex-col gap-4" data-testid="train-computer">
   {#each train.backends.filter((b) => train.environments[b.id]) as b (b.id)}
     {@const found = train.environments[b.id]!}
-    <section class="flex flex-col gap-2 border p-3 rounded-lg">
+    <section class="flex flex-col gap-2 ov-part">
       <h3 class="font-semibold">{b.name} {b.version}</h3>
       <p class="ov-text">{b.description}</p>
       <p class="ov-text text-muted-foreground">Licence: {b.licence}</p>

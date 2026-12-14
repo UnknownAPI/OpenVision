@@ -759,6 +759,59 @@ describe('quality', () => {
   });
 });
 
+describe('from what was found to its samples', () => {
+  it('and back: the report is there, and what was filtered', async () => {
+    await opened('quality');
+    const filtered = [{ is: 'partition', partition: 'test' }] as never;
+    await model.data.filter(filtered);
+    await click('quality-run');
+    await waitFor(() => expect(at('check-counts')).toBeTruthy());
+    await model.data.lead(['s000001']);
+    await waitFor(() => expect(at('data-total')).toBeTruthy());
+    expect(model.data.conditions).toEqual([{ is: 'listed', samples: ['s000001'] }]);
+    await click('data-back');
+    await waitFor(() => expect(at('check-counts')).toBeTruthy());
+    expect(model.data.conditions).toEqual(filtered);
+    expect(model.data.before).toBeNull();
+    expect(screen.queryByTestId('quality-earlier')).toBeNull();
+  });
+
+  it('a second long work is not refused in silence', async () => {
+    await opened();
+    let end = () => {};
+    const first = model.data.work('Checking', () => new Promise<void>((done) => (end = done)));
+    expect(await model.data.work('Comparing images', async () => 1)).toBeNull();
+    expect(text('data-notice')).toContain('“Checking” is still going on');
+    end();
+    await first;
+  });
+});
+
+describe('where nothing is yet', () => {
+  const without = (change: (o: Record<string, unknown>) => void) => {
+    const overview = JSON.parse(JSON.stringify(backend.data.answers.overview)) as Record<string, unknown>;
+    change(overview);
+    backend.data.answers.overview = overview as never;
+  };
+
+  it('leads to making a version, which an evaluation needs', async () => {
+    without((o) => (o.versions = []));
+    backend.data.answers.studies = { ...backend.data.answers.studies!, studies: [] };
+    await opened('evaluate');
+    await waitFor(() => expect(at('evaluate-none')).toBeTruthy());
+    expect(screen.queryByTestId('data-freeze-message')).toBeNull();
+    await click('evaluate-none-next');
+    expect(at('data-freeze-message')).toBeTruthy();
+  });
+
+  it('leads from a picture to annotate, where there is none, to importing some', async () => {
+    without((o) => (o.samples = 0));
+    await opened('annotate');
+    await click('annotate-none-next');
+    expect(at('setup-import').getAttribute('aria-current')).toBe('true');
+  });
+});
+
 describe('evaluation', () => {
   async function study(): Promise<void> {
     await opened('evaluate');
@@ -791,6 +844,40 @@ describe('evaluation', () => {
     await waitFor(() => expect(last(backend.data.callsTo('results'))).toMatchObject({ request: { filters: [{ is: 'missed' }], offset: 0 } }));
   });
 
+  it('leads from a number to the results it is made of', async () => {
+    await study();
+    const level = backend.data.answers.study!.summary!.levels[0]!;
+    expect(level.metrics.some((m) => m.id === 'objects.recall')).toBe(true);
+    await click('metric-results-objects.recall');
+    await waitFor(() => expect(last(backend.data.callsTo('results'))).toMatchObject({ request: { filters: [{ is: 'missed' }] } }));
+    expect(text('results-only')).toBe('something missed');
+    await click('study-tab-summary');
+    // A number per class cannot be said exactly by one filter: nothing is offered.
+    expect(screen.queryByTestId('metric-results-labels.recall.bad')).toBeNull();
+  });
+
+  it('goes through the results with the arrows', async () => {
+    await study();
+    await click('study-tab-results');
+    await waitFor(() => expect(at('result-s000001')).toBeTruthy());
+    await click('result-s000001');
+    await waitFor(() => expect(last(backend.data.shown)?.of).toMatchObject({ sample: 's000001' }));
+    await fireEvent.keyDown(at('results'), { key: 'ArrowDown' });
+    await waitFor(() => expect(last(backend.data.shown)?.of).toMatchObject({ sample: 's000002' }));
+  });
+
+  it('moves the threshold from one that was looked at to the next', async () => {
+    await study();
+    await click('study-tab-thresholds');
+    await waitFor(() => expect(screen.getAllByTestId('plot-cut').length).toBeGreaterThan(0));
+    const points = backend.data.answers.thresholds!.points;
+    const value = () => Number((at('threshold-value') as HTMLInputElement).value);
+    await type('threshold-value', String(points[0]!.threshold));
+    await fireEvent.keyDown(screen.getAllByTestId('plot-cut')[0]!, { key: 'ArrowRight' });
+    expect(value()).toBe(points[1]!.threshold);
+    expect(edits()).toEqual([]);
+  });
+
   it('does not call a difference shown when it is not', async () => {
     await study();
     await click('study-tab-compare');
@@ -802,7 +889,6 @@ describe('evaluation', () => {
   it('records a threshold only with a reason', async () => {
     await study();
     await click('study-tab-thresholds');
-    await click('threshold-sweep');
     await waitFor(() => expect(at('threshold-value')).toBeTruthy());
     await type('threshold-value', '1');
     expect(at('threshold-choose')).toHaveProperty('disabled', true);

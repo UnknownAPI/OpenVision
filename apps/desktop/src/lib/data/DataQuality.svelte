@@ -3,14 +3,7 @@
   // images that are there twice, how values are spread, what a label
   // could be guessed from, where annotators differ. It shows evidence and
   // decides nothing.
-  import type { AgreementReport } from '$lib/bindings/data/AgreementReport';
-  import type { Analysis } from '$lib/bindings/data/Analysis';
-  import type { AssociationReport } from '$lib/bindings/data/AssociationReport';
-  import type { CheckReport } from '$lib/bindings/data/CheckReport';
-  import type { DuplicateReport } from '$lib/bindings/data/DuplicateReport';
-  import type { ExploreReport } from '$lib/bindings/data/ExploreReport';
   import type { FieldValue } from '$lib/bindings/data/FieldValue';
-  import type { QualityReport } from '$lib/bindings/data/QualityReport';
   import type { Query } from '$lib/bindings/data/Query';
   import type { Loose } from '$lib/backend/data';
   import { Button } from '$lib/components/ui/button';
@@ -37,41 +30,46 @@
     { id: 'explore', title: 'Alike and unusual' },
     { id: 'analyze', title: 'More analyses' },
   ] as const;
-  let part = $state<(typeof PARTS)[number]['id']>('check');
+  type Part = (typeof PARTS)[number]['id'];
+  const part = $derived(data.qualityPart as Part);
 
-  let check = $state.raw<CheckReport | null>(null);
-  let quality = $state.raw<QualityReport | null>(null);
+  // Kept by the model: they stay while one looks at the samples behind them.
+  const said = $derived(data.reports);
+  const check = $derived(said.check?.found ?? null);
+  const quality = $derived(said.quality?.found ?? null);
+  const duplicates = $derived(said.duplicates?.found ?? null);
+  const associations = $derived(said.associations?.found ?? null);
+  const agreement = $derived(said.agreement?.found ?? null);
+  const explored = $derived(said.explore?.found.report ?? null);
+  const analysis = $derived(said.analyze?.found ?? null);
+
   let by = $state('');
-  let duplicates = $state.raw<DuplicateReport | null>(null);
   let near = $state(true);
-  let associations = $state.raw<AssociationReport | null>(null);
   let target = $state('label');
-  let agreement = $state.raw<AgreementReport | null>(null);
   let first = $state('');
   let second = $state('');
-  let explored = $state.raw<ExploreReport | null>(null);
   let vectors = $state<'picture' | 'image_values'>('picture');
   let similar = $state('');
   let analyzer = $state('');
   let parameters = $state.raw<Record<string, FieldValue>>({});
-  let analysis = $state.raw<Analysis | null>(null);
   const chosen = $derived(analyzers.find((a) => a.id === analyzer));
 
   async function run(): Promise<void> {
-    if (part === 'check') check = await data.long('Checking', { op: 'check', query });
-    else if (part === 'quality') quality = await data.long('Looking at the images', { op: 'quality', query, variables: [], ...(by ? { by } : {}) });
-    else if (part === 'duplicates') duplicates = await data.long('Comparing images', { op: 'duplicates', query, ...(near ? { near: {} } : {}) });
-    else if (part === 'associations') associations = await data.long('Looking for associations', { op: 'associations', query, target });
-    else if (part === 'agreement') agreement = await data.answer({ op: 'agreement', query, first: { author: first.trim() }, second: { author: second.trim() } });
+    if (part === 'check') data.report('check', await data.long('Checking', { op: 'check', query }));
+    else if (part === 'quality') data.report('quality', await data.long('Looking at the images', { op: 'quality', query, variables: [], ...(by ? { by } : {}) }));
+    else if (part === 'duplicates') data.report('duplicates', await data.long('Comparing images', { op: 'duplicates', query, ...(near ? { near: {} } : {}) }));
+    else if (part === 'associations') data.report('associations', await data.long('Looking for associations', { op: 'associations', query, target }));
+    else if (part === 'agreement') data.report('agreement', await data.answer({ op: 'agreement', query, first: { author: first.trim() }, second: { author: second.trim() } }));
     else if (part === 'explore') {
-      explored = await data.long('Comparing images', { op: 'explore', request: { query, vectors: { kind: vectors }, distance: 'euclidean', ...(similar.trim() ? { similar_to: similar.trim() } : {}), diverse: 10 } });
-    } else if (analyzer) analysis = await data.long('Analysing', { op: 'analyze', analyzer, parameters, query });
+      const like = similar.trim();
+      const report = await data.long('Comparing images', { op: 'explore', request: { query, vectors: { kind: vectors }, distance: 'euclidean', ...(like ? { similar_to: like } : {}), diverse: 10 } });
+      if (report) data.report('explore', { report, like });
+    } else if (analyzer) data.report('analyze', await data.long('Analysing', { op: 'analyze', analyzer, parameters, query }));
   }
   const ready = $derived(part === 'agreement' ? first.trim() !== '' && second.trim() !== '' : part !== 'analyze' || analyzer !== '');
 
   function look(samples: string[]): void {
-    void data.filter([{ is: 'listed', samples }]);
-    data.tab = 'samples';
+    void data.lead(samples);
   }
 </script>
 
@@ -80,9 +78,9 @@
 {/snippet}
 
 <div class="flex h-full min-h-0" data-testid="data-quality">
-  <nav class="w-44 shrink-0 border-r bg-panel" aria-label="Quality">
+  <nav class="ov-side w-48 gap-0.5 px-2" aria-label="Quality">
     {#each PARTS as p (p.id)}
-      <button class="block w-full px-3 py-1.5 text-left hover:bg-accent {part === p.id ? 'bg-accent font-medium' : ''}" aria-current={part === p.id} onclick={() => (part = p.id)} data-testid="quality-{p.id}">{p.title}</button>
+      <button class="rounded-lg px-2.5 py-1.5 text-left {part === p.id ? 'bg-chosen font-medium' : 'hover:bg-accent'}" aria-current={part === p.id} onclick={() => (data.qualityPart = p.id)} data-testid="quality-{p.id}">{p.title}</button>
     {/each}
   </nav>
   <div class="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
@@ -108,6 +106,7 @@
         <select class="ov-select" bind:value={analyzer} onchange={() => (parameters = {})} aria-label="Analysis"><option value="">…</option>{#each analyzers as a (a.id)}<option value={a.id}>{a.title}</option>{/each}</select>
       {/if}
       <Button size="xs" disabled={data.busy !== null || data.total === 0 || !ready} onclick={run} data-testid="quality-run">Look at {data.total} samples</Button>
+      {#if said[part] && said[part].of !== overview.revision}<span class="text-warning" data-testid="quality-earlier">The dataset changed since: this is of an earlier state.</span>{/if}
     </div>
 
     {#if part === 'check' && check}
@@ -172,7 +171,7 @@
           <p class="text-muted-foreground">Two of {explored.dimensions} dimensions ({explored.projection}), which show {percent(explored.shown_variance, 1)} of the differences. Distances on this map are not the distances between the images.</p>
         </div>
         <div class="flex flex-col gap-2">
-          {#if explored.similar.length > 0}<div><h3 class="font-medium">Most like {similar}</h3>{@render samples(explored.similar.map((s) => s.sample))}</div>{/if}
+          {#if explored.similar.length > 0}<div><h3 class="font-medium">Most like {said.explore?.found.like}</h3>{@render samples(explored.similar.map((s) => s.sample))}</div>{/if}
           <div><h3 class="font-medium">Least like any other</h3>{@render samples(explored.unusual.map((s) => s.sample))}</div>
           {#if explored.diverse.length > 0}<div><h3 class="font-medium">Ten that cover the most</h3>{@render samples(explored.diverse)}</div>{/if}
           {#if explored.doubtful.length > 0}<Facts title="Labelled otherwise than their neighbours" columns={['sample', 'label', 'neighbours', 'share']} rows={explored.doubtful.map((d) => [d.sample, d.label, d.neighbours, number(d.share, 2)])} />{/if}

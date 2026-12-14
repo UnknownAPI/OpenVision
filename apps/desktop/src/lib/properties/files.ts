@@ -3,6 +3,9 @@
 // known here.
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { NodeDefinition } from '$lib/bindings/NodeDefinition';
+import type { ProjectEntry } from '$lib/bindings/ProjectEntry';
+import type { Item } from '$lib/graph/item';
+import { join } from '$lib/shell/project.svelte';
 import type { PortId } from '$lib/bindings/PortId';
 
 export interface FilePort {
@@ -30,6 +33,12 @@ export function filePorts(catalog: Catalog | null): FilePort[] {
 const fit = (port: FilePort, file: string) => Math.max(0, ...port.suffixes.map((s) => (file.toLowerCase().endsWith(s.toLowerCase()) ? s.length : 0)));
 
 export const takes = (port: FilePort, file: string) => fit(port, file) > 0;
+
+/** A file of the project as something to carry to a graph or to a property; `null`: nothing reads it. */
+export function itemOf(ports: FilePort[], folder: string | null, entry: ProjectEntry): Item | null {
+  const reader = folder === null || entry.category === 'workflow' ? null : readerOf(ports, entry.path);
+  return reader && { kind: 'file', id: join(folder!, entry.path), name: entry.path.split('/').pop()!, definition: reader.definition, reader };
+}
 
 /** The node that reads a file: the one whose kind of name is the most exact, a resource before any file. */
 export function readerOf(ports: FilePort[], file: string): FilePort | null {

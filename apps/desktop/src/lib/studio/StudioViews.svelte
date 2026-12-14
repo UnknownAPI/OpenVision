@@ -30,9 +30,9 @@
           data-testid={group.validation ? 'studio-add-validation' : 'studio-add-views'}>+ add pictures…</button
         >
       </div>
-      <ul>
+      <ul class="flex flex-col gap-0.5">
         {#each group.views as v (v.name)}
-          <li class="border-b {studio.selected === v.name ? 'bg-accent' : ''}" class:opacity-50={!v.included} data-testid="studio-view-{v.name}">
+          <li class="mx-1.5 rounded-lg {studio.selected === v.name ? 'bg-chosen' : 'hover:bg-accent'}" class:opacity-50={!v.included} data-testid="studio-view-{v.name}">
             <button class="block w-full px-2 py-1 text-left" onclick={() => studio.select(v.name)} title={v.image}>
               <div class="flex items-center gap-1">
                 <span class="min-w-0 flex-1 truncate font-medium">{v.name}</span>
@@ -42,7 +42,7 @@
               </div>
               {#if v.rms !== null}
                 <div class="flex items-center gap-1" title="Root mean square and largest error of the last calibration">
-                  <div class="h-1 flex-1 bg-muted"><div class="h-1 bg-primary" style:width="{(100 * v.rms) / worst}%"></div></div>
+                  <div class="h-1 flex-1 rounded-full bg-field"><div class="h-1 rounded-full bg-primary" style:width="{(100 * v.rms) / worst}%"></div></div>
                   <span class="font-mono text-muted-foreground">{v.rms.toFixed(3)} px, max {v.max?.toFixed(3)}</span>
                 </div>
               {/if}
@@ -59,7 +59,7 @@
     {/each}
   </div>
   {#if current}
-    <div class="shrink-0 border-t bg-panel p-2" data-testid="studio-view-actions">
+    <div class="shrink-0 border-t p-2" data-testid="studio-view-actions">
       <div class="mb-1 flex flex-wrap gap-x-3 text-muted-foreground">
         <span class="font-medium text-foreground">{current.name}</span>
         <span>{current.width} × {current.height}</span>

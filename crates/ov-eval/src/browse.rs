@@ -78,6 +78,28 @@ fn held_back(a: Option<Acceptance>) -> bool {
 }
 
 impl ResultFilter {
+    /// The results that keep a number of a summary from being perfect, where
+    /// one filter says exactly which they are. A number per class has none: no
+    /// filter here asks for one class and how it was found.
+    pub fn behind(metric: &str) -> Option<Self> {
+        Some(match metric {
+            "acceptance.false_acceptance" | "acceptance.false_acceptance_decided" => {
+                Self::FalseAcceptance
+            }
+            "acceptance.false_rejection" | "acceptance.false_rejection_decided" => {
+                Self::FalseRejection
+            }
+            "labels.accuracy" | "labels.exact_match" => Self::WrongLabel,
+            "objects.recall" | "areas.region_recall" => Self::Missed,
+            "objects.precision" | "objects.false_per_image" | "areas.false_regions_per_image" => {
+                Self::FalseFinding
+            }
+            "text.exact" | "text.character_error_rate" => Self::WrongText,
+            "execution.invalid" => Self::Invalid,
+            _ => return None,
+        })
+    }
+
     pub fn holds(&self, e: &Evidence) -> bool {
         let one = |set: &std::collections::BTreeSet<String>, class: &Option<String>| match class {
             Some(c) => set.contains(c),

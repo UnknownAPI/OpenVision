@@ -37,6 +37,19 @@ async function written(): Promise<void> {
   await waitFor(() => expect(at('train-start')).toBeTruthy());
 }
 
+describe('a training that goes on', () => {
+  it('keeps the epochs to come their place, so that no curve moves when a number arrives', async () => {
+    const state = backend.data.training.experiment!.state;
+    Object.assign(state, { status: 'running', progress: { stage: 'training', epoch: 2, epochs: 40, done: 0, of: 0, remaining_seconds: null }, outcome: null });
+    await click('experiment-t0001');
+    await waitFor(() => expect(at('experiment-curves')).toBeTruthy());
+    const ticks = [...at('experiment-curves').querySelector('svg[role="img"], svg[width="320"]')!.querySelectorAll('text')].map((t) => t.textContent);
+    expect(ticks).toContain('40');
+    expect(screen.getAllByTestId('plot-mark')[0]!.textContent).toBe('best');
+    model.data.train.stop();
+  });
+});
+
 describe('a new training', () => {
   it('offers the tasks the version has labels for, and says what the others miss', async () => {
     await waitFor(() => expect(text('train-fits')).toContain('classification'));

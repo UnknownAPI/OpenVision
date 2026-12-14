@@ -34,6 +34,12 @@ export interface TraceRow {
   inclusiveNs: number;
   /** Without the children: a node without its runs, a run without its nodes. */
   exclusiveNs: number;
+  /** Since the start of the whole run. */
+  startedNs: number;
+  /** When it could have started: from then on it waited for a thread or for its turn. */
+  readyNs: number;
+  /** The thread it ran on; `null` for a run, which is on those of its nodes. */
+  thread: number | null;
   error: NodeError | null;
   /** Whether the row has rows below it. */
   expandable: boolean;
@@ -156,6 +162,9 @@ export function traceRows(report: ExecutionReport | null, expanded: ReadonlySet<
         status: node.status,
         inclusiveNs: node.duration_ns,
         exclusiveNs: node.exclusive_duration_ns ?? node.duration_ns,
+        startedNs: node.started_ns ?? 0,
+        readyNs: node.ready_ns ?? node.started_ns ?? 0,
+        thread: node.thread ?? 0,
         error: node.error ?? null,
         expandable: runs.length > 0,
         expanded: open,
@@ -181,6 +190,9 @@ export function traceRows(report: ExecutionReport | null, expanded: ReadonlySet<
           status: run.status,
           inclusiveNs: run.duration_ns,
           exclusiveNs: Math.max(0, run.duration_ns - inside),
+          startedNs: run.started_ns ?? 0,
+          readyNs: run.started_ns ?? 0,
+          thread: null,
           error: null,
           expandable: run.nodes.length > 0,
           expanded: runOpen,

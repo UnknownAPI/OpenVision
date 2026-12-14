@@ -55,6 +55,22 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   const within = await page.evaluate(`(() => { const c = document.querySelector('.svelte-flow').getBoundingClientRect(); return Math.min(...[...document.querySelectorAll('.svelte-flow__node')].flatMap((n) => { const b = n.getBoundingClientRect(); return [b.left - c.left, c.right - b.right]; })); })()`);
   check(within >= 20, `the whole graph fits with room beside it (${within.toFixed(1)})`);
 
+  // A node asked for elsewhere: led to, unless it is seen.
+  const placeOf = (nth) => page.evaluate(`(() => { const c = document.querySelector('.svelte-flow').getBoundingClientRect(), id = window.model.graph.nodes.at(${nth}).id, b = document.querySelector('.svelte-flow__node[data-id="' + id + '"]').getBoundingClientRect(); return { x: b.left - c.left, seen: b.left >= c.left - 1 && b.right <= c.right + 1 && b.top >= c.top - 1 && b.bottom <= c.bottom + 1 }; })()`);
+  const stood = await placeOf(0);
+  await page.evaluate(`window.model.focusNode(window.model.graph.nodes[0].id)`);
+  await page.pause(400);
+  check(Math.abs((await placeOf(0)).x - stood.x) < 0.5, 'a node that is seen is chosen without moving the graph');
+  for (let i = 0; i < 8; i++) await page.click('.svelte-flow__controls-zoomin');
+  await page.pause(300);
+  const far = (await placeOf(0)).seen ? -1 : 0;
+  check(!(await placeOf(far)).seen, 'closer, not every node is in sight');
+  await page.evaluate(`window.model.focusNode(window.model.graph.nodes.at(${far}).id)`);
+  await page.pause(500);
+  check((await placeOf(far)).seen, 'asked for elsewhere, the graph goes to it');
+  await page.click('.svelte-flow__controls-fitview');
+  await page.pause(300);
+
   // Light or dark as the system is set, until one chooses.
   await page.evaluate(`localStorage.clear()`);
   const dark = () => page.evaluate(`document.documentElement.classList.contains('dark')`);

@@ -683,3 +683,223 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Performance target:** none
 - **Verification:** src/lib/properties/files.test.ts; bench/properties.mjs (a page with stand-in answers); e2e/window.mjs (the application, in CI)
 - **Review:** none
+
+## See which samples are behind a number
+
+`study.number.samples`
+
+- **Workspace:** datasets
+- **Preconditions:** A study with results
+- **Trigger:** Click a metric, or a cell of the table of confusions
+- **Feedback:** The list of results with what it is limited to written above it
+- **Transient state:** Which results are shown
+- **Result:** The results the number is made of, as the service finds them
+- **Validation:** none needed: nothing is changed
+- **Commit:** none
+- **Completion:** What is shown
+- **Cancellation:** Take the limit off
+- **Failure:** Says that nothing is like that
+- **Undo:** no
+- **Keyboard:** Tab to the number, Enter
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/data/data.test.ts; bench/datasets.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Go from one wrong sample to the next
+
+`study.results.step`
+
+- **Workspace:** datasets
+- **Preconditions:** A result is open
+- **Trigger:** Arrow left or right
+- **Feedback:** Picture, what is known and what was found change together
+- **Transient state:** Which result is open
+- **Result:** The next result of the same list
+- **Validation:** none needed: nothing is changed
+- **Commit:** none
+- **Completion:** What is shown
+- **Cancellation:** Not needed
+- **Failure:** At the end nothing happens
+- **Undo:** no
+- **Keyboard:** The arrows
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/data/data.test.ts
+- **Review:** none
+
+## See what another threshold would do
+
+`study.threshold.move`
+
+- **Workspace:** datasets
+- **Preconditions:** A study of scores
+- **Trigger:** Drag the line in the plot
+- **Feedback:** The numbers of the nearest threshold that was computed; none is made up between two
+- **Transient state:** The threshold looked at
+- **Result:** Nothing is kept until a person writes it down with a reason
+- **Validation:** The service records a threshold only with a reason and never from a locked partition
+- **Commit:** One request to the service when it is recorded
+- **Completion:** What is shown
+- **Cancellation:** Let go: nothing was changed
+- **Failure:** Says that a reason is needed
+- **Undo:** no
+- **Keyboard:** Arrow keys on the line
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/data/data.test.ts; bench/datasets.mjs (a page with stand-in answers)
+- **Review:** none
+
+## Look at a trial in the plot
+
+`optimize.trial.point`
+
+- **Workspace:** datasets
+- **Preconditions:** A search with trials that ended
+- **Trigger:** Click a point
+- **Feedback:** The point has a ring; its row is marked and brought into sight, its settings open below
+- **Transient state:** Which trial is looked at
+- **Result:** none
+- **Validation:** none needed: nothing is changed
+- **Commit:** none
+- **Completion:** What is shown
+- **Cancellation:** Choose another
+- **Failure:** none: every point is a trial
+- **Undo:** no
+- **Keyboard:** The number of the trial in the table
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/data/optimize.test.ts
+- **Review:** none
+
+## Look at when a node ran
+
+`timings.look`
+
+- **Workspace:** workflow
+- **Preconditions:** A run
+- **Trigger:** Click a bar in Timings
+- **Feedback:** The axis becomes the time of that node; what it waited for is thin before it
+- **Transient state:** The part of the run that is looked at
+- **Result:** none
+- **Validation:** none needed: nothing is changed
+- **Commit:** none
+- **Completion:** What is shown
+- **Cancellation:** Click it again, or “show the whole run”
+- **Failure:** none
+- **Undo:** no
+- **Keyboard:** Tab to the bar, Enter
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/panels/trace.test.ts
+- **Review:** none
+
+## Go from a time to its node
+
+`timings.node`
+
+- **Workspace:** workflow
+- **Preconditions:** A run
+- **Trigger:** Click a row in Timings, or a step of the longest way
+- **Feedback:** The node is selected, inside the run the row belongs to
+- **Transient state:** none
+- **Result:** The graph shows the node
+- **Validation:** none needed: nothing is changed
+- **Commit:** none
+- **Completion:** What is shown
+- **Cancellation:** Not needed
+- **Failure:** none
+- **Undo:** no
+- **Keyboard:** The name on the longest way is a button; a row has none yet
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/panels/trace.test.ts; e2e/components.mjs (the application, in CI)
+- **Review:** none
+
+## Compare two files of the same kind
+
+`resource.compare`
+
+- **Workspace:** workflow
+- **Preconditions:** A model, tensor or calibration is shown
+- **Trigger:** Choose the other file
+- **Feedback:** What differs, part by part
+- **Transient state:** The comparison
+- **Result:** none
+- **Validation:** The service compares; the window knows no format
+- **Commit:** none
+- **Completion:** What is shown
+- **Cancellation:** Choose nothing
+- **Failure:** The reason of the service, for example kinds that cannot be compared
+- **Undo:** no
+- **Keyboard:** The list of files
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/state/resource-manager.test.ts
+- **Review:** none
+
+## Do the next thing of a calibration
+
+`studio.step`
+
+- **Workspace:** calibration
+- **Preconditions:** The calibration studio is open
+- **Trigger:** The one button above the steps
+- **Feedback:** Each step says what there is now; one that something speaks against is marked
+- **Transient state:** Which steps are open
+- **Result:** Depends on the step
+- **Validation:** The service
+- **Commit:** One command of the calibration project
+- **Completion:** The state of the returned project
+- **Cancellation:** Undo
+- **Failure:** The reason of the service on the step
+- **Undo:** yes
+- **Keyboard:** Tab, Enter
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/studio/studio.test.ts; e2e/calibration.mjs (the application, in CI)
+- **Review:** none
+
+## Leave a wrongly found point out
+
+`studio.feature.leave-out`
+
+- **Workspace:** calibration
+- **Preconditions:** A point of the target is chosen in the picture
+- **Trigger:** Delete, or the button beside it
+- **Feedback:** The point is drawn as left out; the calibration is marked out of date
+- **Transient state:** none
+- **Result:** The point does not count in the next calibration
+- **Validation:** The service
+- **Commit:** One command, one undo step
+- **Completion:** The state of the returned project
+- **Cancellation:** Ctrl+Z; Delete again takes it back in
+- **Failure:** The reason of the service
+- **Undo:** yes
+- **Keyboard:** Delete
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/studio/studio.test.ts; e2e/calibration.mjs (the application, in CI)
+- **Review:** none
+
+## Begin where nothing is yet
+
+`empty.next`
+
+- **Workspace:** datasets
+- **Preconditions:** No picture, class, version or study
+- **Trigger:** The button under what is said
+- **Feedback:** The place where it is made opens
+- **Transient state:** none
+- **Result:** Depends on the place
+- **Validation:** none needed: nothing is changed
+- **Commit:** none
+- **Completion:** What is shown
+- **Cancellation:** Go elsewhere
+- **Failure:** none
+- **Undo:** no
+- **Keyboard:** Tab, Enter
+- **Reduced motion:** The same
+- **Performance target:** none
+- **Verification:** src/lib/data/data.test.ts
+- **Review:** none

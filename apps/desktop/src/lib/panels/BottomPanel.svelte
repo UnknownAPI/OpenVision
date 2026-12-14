@@ -94,7 +94,14 @@
   /** The rows of the trace that are open. */
   let expanded = $state.raw<ReadonlySet<string>>(new Set());
   const rows = $derived(traceRows(report, expanded));
-  const slowest = $derived(Math.max(1, ...rows.map((row) => row.exclusiveNs)));
+  // The time that is looked at: all of the run, or what one row took.
+  let near = $state<string | null>(null);
+  const nearRow = $derived(rows.find((row) => row.path === near) ?? null);
+  const from = $derived(nearRow?.startedNs ?? 0);
+  const long = $derived(Math.max(1, nearRow?.inclusiveNs ?? report?.total_duration_ns ?? 1));
+  /** Where a time lies in the part of the run that is looked at, as a share of it. */
+  const at = (ns: number) => Math.min(1, Math.max(0, (ns - from) / long));
+  const slowest = $derived(rows.reduce((most, row) => (row.kind === 'node' ? Math.max(most, row.exclusiveNs) : most), 1));
   /** The row of the run the canvas shows. */
   const shownPath = $derived.by(() => {
     if (!model.nestedRun) return null;
@@ -239,34 +246,40 @@
   <div class="ov-text min-h-0 flex-1 overflow-auto" role="tabpanel" use:scrolled={[model.memory, 'timings']} data-testid="timings">
     <ProfileSummary {model} />
     {#if report}
-      <div class="flex items-center gap-2 border-b px-2 py-0.5 text-[11px] text-muted-foreground">
+      <div class="flex items-center gap-2 px-2 py-1 text-[11px] text-muted-foreground">
         <button class="rounded-md bg-field px-2 py-0.5 hover:bg-accent" data-testid="trace-expand" onclick={() => (expanded = allPaths(report))}>Expand all</button>
         <button class="rounded-md bg-field px-2 py-0.5 hover:bg-accent" data-testid="trace-collapse" onclick={() => (expanded = new Set())}>Collapse</button>
         <span>
-          Time includes the subgraphs a node ran; Own is without them.
+          Time includes the subgraphs a node ran; Own is without them. The stronger a bar, the more work of its own; thin before it: it waited.
           {#if report.trace_truncated}<span class="text-warning" data-testid="trace-truncated">The trace was cut: some subgraph runs are only counted.</span>{/if}
         </span>
       </div>
-      <table class="w-full text-xs">
+      <table class="w-full table-fixed text-xs">
         <thead class="text-left text-[11px] text-muted-foreground">
           <tr class="border-b">
-            <th class="px-3 py-1 font-medium">Node / run</th>
-            <th class="px-3 py-1 font-medium">Type / subgraph</th>
+            <th class="w-[16%] px-3 py-1 font-medium">Node / run</th>
+            <th class="w-[14%] px-3 py-1 font-medium">Type / subgraph</th>
             <th class="px-3 py-1 font-medium">Status</th>
-            <th class="px-3 py-1 text-right font-medium">Time</th>
-            <th class="px-3 py-1 text-right font-medium">Own</th>
-            <th class="w-1/4 px-3 py-1 font-medium"></th>
+            <th class="px-3 py-1 w-20 text-right font-medium">Time</th>
+            <th class="px-3 py-1 w-20 text-right font-medium">Own</th>
+            <th class="w-[36%] px-3 py-1 font-medium">
+              <span class="flex justify-between font-normal tabular-nums" data-testid="timeline-axis">
+                <span>{nearRow ? formatDuration(from) : '0'}</span>
+                {#if nearRow}<button class="rounded-md bg-chosen px-1.5 text-foreground" onclick={() => (near = null)} data-testid="timeline-all">{nearRow.title} only: show the whole run</button>{/if}
+                <span>{formatDuration(from + long)}</span>
+              </span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {#each rows as row (row.path)}
             <tr
-              class="cursor-pointer border-b hover:bg-accent"
-              class:bg-accent={row.kind === 'run' && shownPath === row.path}
+              class="cursor-pointer hover:bg-accent"
+              class:bg-chosen={row.kind === 'run' && shownPath === row.path}
               data-testid="{row.depth === 0 ? 'timing' : 'trace'}-{row.path}"
               onclick={() => showRow(row)}
             >
-              <td class="px-3 py-1 font-mono" style="padding-left:{0.5 + row.depth * 0.9}rem">
+              <td class="truncate px-3 py-1 font-mono" title={row.title} style="padding-left:{0.5 + row.depth * 0.9}rem">
                 {#if row.expandable}
                   <button
                     class="mr-1 inline-block w-3 text-muted-foreground hover:text-foreground"
@@ -282,8 +295,8 @@
                   <span class="text-[11px] text-muted-foreground" title="Subgraph runs that completed and are not in the report">+{row.omitted} not listed</span>
                 {/if}
               </td>
-              <td class="px-3 py-1 font-mono text-muted-foreground">{row.detail}</td>
-              <td class="px-3 py-1" class:text-success={row.status === 'ok' || row.status === 'completed'} class:text-destructive={row.status === 'failed' || row.status === 'cancelled'}>
+              <td class="truncate px-3 py-1 font-mono text-muted-foreground" title={row.detail}>{row.detail}</td>
+              <td class="truncate px-3 py-1" title={row.outputs.map(([port, text]) => `${port} = ${text}`).join('\n') || undefined} class:text-success={row.status === 'ok' || row.status === 'completed'} class:text-destructive={row.status === 'failed' || row.status === 'cancelled'}>
                 {row.status}
                 {#if row.reuse}<span class="ml-1 text-[11px] text-muted-foreground" title={row.reuse.why} data-testid="reuse-{row.path}" data-again={row.reuse.again}>{row.reuse.again ? 'used again' : `computed: ${row.reuse.why}`}</span>{/if}
                 {#if row.error}<span class="ml-1 text-destructive" title={row.error.message}>[{row.error.kind}]</span>{/if}
@@ -291,16 +304,38 @@
                   <span class="ml-1 font-mono text-[11px] text-muted-foreground">{row.outputs.map(([port, text]) => `${port} = ${text}`).join(', ')}</span>
                 {/if}
               </td>
-              <td class="px-3 py-1 text-right font-mono">{row.status === 'skipped' ? '—' : formatDuration(row.inclusiveNs)}</td>
-              <td class="px-3 py-1 text-right font-mono text-muted-foreground">{row.status === 'skipped' ? '' : formatDuration(row.exclusiveNs)}</td>
+              <td class="px-3 py-1 text-right font-mono whitespace-nowrap">{row.status === 'skipped' ? '—' : formatDuration(row.inclusiveNs)}</td>
+              <td class="px-3 py-1 text-right font-mono whitespace-nowrap text-muted-foreground">{row.status === 'skipped' ? '' : formatDuration(row.exclusiveNs)}</td>
               <td class="px-3 py-1">
-                <div class="h-1.5 rounded-full bg-primary/60" style="width:{(row.exclusiveNs / slowest) * 100}%"></div>
+                {#if row.status !== 'skipped'}
+                  {@const [ready, start, end] = [at(row.readyNs), at(row.startedNs), at(row.startedNs + row.inclusiveNs)]}
+                  <button
+                    class="relative block h-4 w-full overflow-hidden rounded-md bg-field hover:bg-accent"
+                    title={[
+                      `from ${formatDuration(row.startedNs)} to ${formatDuration(row.startedNs + row.inclusiveNs)}`,
+                      ...(row.startedNs > row.readyNs ? [`waited ${formatDuration(row.startedNs - row.readyNs)} for a thread or for its turn`] : []),
+                      ...(row.thread === null ? [] : [`thread ${row.thread}`]),
+                      near === row.path ? 'Click to see the whole run' : 'Click to look at this time only',
+                    ].join('\n')}
+                    aria-label="When {row.title} ran"
+                    aria-pressed={near === row.path}
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      near = near === row.path ? null : row.path;
+                    }}
+                    data-testid="when-{row.path}"
+                  >
+                    <span class="absolute top-1.5 h-1 bg-muted-foreground/35" style="left:{ready * 100}%;width:{Math.max(0, start - ready) * 100}%"></span>
+                    <!-- Never too thin to be seen; the numbers beside it are exact. -->
+                    <span class="absolute inset-y-0.5 min-w-0.5 rounded-sm {row.status === 'failed' ? 'bg-destructive' : 'bg-primary'}" style="left:{Math.min(99.5, start * 100)}%;width:{Math.max(0, end - start) * 100}%;opacity:{row.kind === 'run' ? 0.3 : 0.4 + 0.6 * (row.exclusiveNs / slowest)}"></span>
+                  </button>
+                {/if}
               </td>
             </tr>
           {/each}
           <tr>
             <td class="px-3 py-1 text-muted-foreground" colspan="3">Total, including engine overhead</td>
-            <td class="px-3 py-1 text-right font-mono">{formatDuration(report.total_duration_ns)}</td>
+            <td class="px-3 py-1 text-right font-mono whitespace-nowrap">{formatDuration(report.total_duration_ns)}</td>
             <td></td>
             <td></td>
           </tr>

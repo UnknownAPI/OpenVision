@@ -1,7 +1,24 @@
+<script lang="ts" module>
+  // Okabe–Ito: told apart with the common colour-vision deficiencies.
+  export const LAYER_COLOURS: Record<string, string> = {
+    features: '#56B4E9',
+    expected: '#F0E442',
+    residuals: '#D55E00',
+    axes: '#009E73',
+    grid: '#E69F00',
+    distortion: '#CC79A7',
+    coverage: '#0072B2',
+  };
+  export const MARK = '#facc15';
+</script>
+
 <script lang="ts">
   // The picture of a view with what was found, expected and left out drawn
   // over it. Pixels come as an overview and tiles (`viewer/raster.ts`),
   // overlays from the backend; positions are pixels of the original image.
+  import Maximize from '@lucide/svelte/icons/maximize';
+  import Minus from '@lucide/svelte/icons/minus';
+  import Plus from '@lucide/svelte/icons/plus';
   import { untrack } from 'svelte';
   import { devicePixelRatio } from 'svelte/reactivity/window';
   import { TOOL_POINTS, type Point, type StudioModel } from '$lib/state/studio.svelte';
@@ -11,17 +28,6 @@
 
   let { studio, api }: { studio: StudioModel; api: import('$lib/backend/studio').StudioApi } = $props();
 
-  // Okabe–Ito: told apart with the common colour-vision deficiencies.
-  const COLORS: Record<string, string> = {
-    features: '#56B4E9',
-    expected: '#F0E442',
-    residuals: '#D55E00',
-    axes: '#009E73',
-    grid: '#E69F00',
-    distortion: '#CC79A7',
-    coverage: '#0072B2',
-  };
-  const MARK = '#facc15';
   const MEASURE = '#e879f9';
   /** How near a feature a press must be, in screen pixels. */
   const REACH = 10;
@@ -72,7 +78,7 @@
     const extent = Math.hypot(size.width, size.height);
     for (const layer of studio.shown?.layers ?? []) {
       if (studio.hiddenLayers.has(layer.id)) continue;
-      const style = { color: COLORS[layer.id] ?? MARK, width: 1.25, opacity: 1 };
+      const style = { color: LAYER_COLOURS[layer.id] ?? MARK, width: 1.25, opacity: 1 };
       for (const overlay of layer.overlays) drawOverlay(context, overlay, map, view.scale, extent, style, false);
     }
     if (studio.correction !== null) return;
@@ -83,7 +89,7 @@
       const [x, y] = map(...(id === studio.feature && moving ? moving : at));
       context.lineWidth = 1.5;
       if (state.excluded.includes(id) || !state.included) {
-        context.strokeStyle = COLORS.residuals!;
+        context.strokeStyle = LAYER_COLOURS.residuals!;
         context.beginPath();
         context.moveTo(x - 5, y - 5);
         context.lineTo(x + 5, y + 5);
@@ -190,19 +196,38 @@
     const [x, y] = local(e);
     view = zoomAt(view, x, y, wheelFactor(e));
   }
+  /** From the middle of what is seen. */
+  function zoom(by: number): void {
+    view = zoomAt(view, size.width / 2, size.height / 2, by);
+  }
+  /** The chosen feature takes part no more; the same key again brings it back. */
+  function leaveOut(): void {
+    const state = studio.current;
+    const id = studio.feature;
+    if (!state || id === null || studio.correction !== null) return;
+    void studio.edit(state.excluded.includes(id) ? { type: 'include_features', view: state.name, features: [id] } : { type: 'exclude_features', view: state.name, features: [id], reason: '' });
+  }
   function key(e: KeyboardEvent): void {
     if (e.key === 'Enter') void studio.finish();
     else if (e.key === 'Escape') {
-      studio.points = [];
-      studio.feature = null;
-    } else if (e.key === '0') reset();
+      // One thing at a time: what is being dragged, the points, the choice, the tool.
+      if (drag?.moved) [drag, moving] = [null, null];
+      else if (studio.points.length > 0) studio.points = [];
+      else if (studio.feature !== null) studio.feature = null;
+      else studio.setTool('select');
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (studio.points.length > 0) studio.points = studio.points.slice(0, -1);
+      else leaveOut();
+    } else if (e.key === '+' || e.key === '=') zoom(1.25);
+    else if (e.key === '-') zoom(0.8);
+    else if (e.key === '0') reset();
     else return;
     e.preventDefault();
   }
 
   const hint = $derived.by(() => {
     if (studio.correction !== null) return 'Measure and correct on the original picture.';
-    if (studio.tool === 'select') return 'Click a feature to select it; drag the selected one to correct it.';
+    if (studio.tool === 'select') return studio.feature === null ? 'Click a feature to select it.' : 'Drag it to correct it; Delete leaves it out or takes it back.';
     if (studio.tool === 'place') return `Click where feature ${studio.placing} is.`;
     return `${TOOL_POINTS[studio.tool].name}: ${TOOL_POINTS[studio.tool].hint}.`;
   });
@@ -229,6 +254,14 @@
       onwheel={wheel}
       onkeydown={key}
     ></canvas>
+    {#if info}
+      <div class="ov-float absolute right-2 bottom-2 flex items-center p-0.5" role="toolbar" aria-label="Zoom">
+        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Smaller" title="Smaller (-)" onclick={() => zoom(0.8)}><Minus class="size-3.5" /></button>
+        <span class="w-11 text-center tabular-nums">{Math.round(view.scale * 100)}%</span>
+        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Larger" title="Larger (+)" onclick={() => zoom(1.25)}><Plus class="size-3.5" /></button>
+        <button class="rounded-md p-1.5 hover:bg-accent" aria-label="Show all of it" title="Show all of it (0)" onclick={reset}><Maximize class="size-3.5" /></button>
+      </div>
+    {/if}
     {#if !info}
       <div class="absolute inset-0 flex items-center justify-center text-xs text-neutral-400">
         {studio.view?.target ? 'Add pictures of the target.' : 'Describe the target first, then add pictures of it.'}

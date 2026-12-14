@@ -66,6 +66,34 @@ await inBrowser(join(here, 'dist'), 9384, async (page, site) => {
   await page.click(tid('data-table'));
   await page.pause(200);
   await picture('datasets-5-table');
+
+  console.log('what was found');
+  await page.click(tid('data-tab-evaluate'));
+  await page.waitFor(`document.querySelector('${tid('study-e0001')}') !== null`, 'the studies');
+  await hand.tap(await place(tid('study-e0001')));
+  await page.waitFor(`document.querySelector('${tid('study-metrics-table')}') !== null`, 'the study');
+  await page.pause(300);
+  await picture('datasets-6-study');
+  const cell = await page.evaluate(`[...document.querySelectorAll('[data-testid^="confusion-"]')].find((c) => !c.disabled && !c.classList.contains('right'))?.dataset.testid ?? null`);
+  if (cell) {
+    await hand.tap(await place(tid(cell)));
+    await page.pause(300);
+    check((await page.evaluate(`document.querySelectorAll('${tid('results-only')}').length`)) === 2, 'a cell leads to its results: what it is, what was said');
+  }
+  await page.click(tid('study-tab-results'));
+  await page.waitFor(`document.querySelector('[data-testid^="result-s"]') !== null`, 'the results');
+  await page.click('[data-testid^="result-s"]');
+  await page.pause(400);
+  await picture('datasets-7-results');
+  await page.click(tid('study-tab-thresholds'));
+  await page.waitFor(`document.querySelector('${tid('plot-cut')}') !== null`, 'the thresholds');
+  const value = () => page.evaluate(`document.querySelector('${tid('threshold-value')}').value`);
+  const grip = await place(`${tid('plot-cut')} .grip`);
+  await hand.drag(grip, { x: grip.x - 90, y: grip.y }, 600);
+  const low = await value();
+  await hand.drag(await place(`${tid('plot-cut')} .grip`), { x: grip.x + 90, y: grip.y }, 600);
+  check(Number(await value()) > Number(low), `the threshold goes with the hand (${low} to ${await value()})`);
+  await picture('datasets-8-thresholds');
   if (stop) await stop();
 });
 console.log(failed === 0 ? '\npassed' : `\n${failed} failed`);

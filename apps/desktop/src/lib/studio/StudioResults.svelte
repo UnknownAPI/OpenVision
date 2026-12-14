@@ -1,6 +1,7 @@
 <script lang="ts">
   // The calibration: how well it fits, how the pictures kept apart judge
   // it, what speaks against it, its plots, and saving it.
+  import type { Plot } from '$lib/bindings/Plot';
   import type { About } from '$lib/bindings/About';
   import { Button } from '$lib/components/ui/button';
   import PlotView from '$lib/panels/PlotView.svelte';
@@ -11,6 +12,9 @@
   const fit = $derived(studio.view?.fit ?? null);
   const kept = $derived(studio.view?.views.some((v) => v.validation) ?? false);
   let about = $state<About>({ name: '', author: '', created: '', notes: '', height: '', height_uncertainty: '' });
+  /** The view a series is about, where it is about one. */
+  const viewOf = (plot: Plot, series: string) => studio.view?.views.find((v) => v.name === plot.series.find((x) => x.id === series)?.label)?.name;
+  const against = $derived([...(fit?.warnings ?? []), ...(fit?.validation_warnings ?? [])]);
   const px = (v: number) => `${v.toFixed(4)} px`;
   function save(): void {
     // The day it was made, unless somebody wrote another.
@@ -41,10 +45,13 @@
     {#if fit.validation_plane_rms}<div>On the plane, the validation points lie {fit.validation_plane_rms} (root mean square) from where they should.</div>{/if}
     {#if fit.validation_problem}<div class="text-destructive" data-testid="studio-validation-problem">{fit.validation_problem.message} [{fit.validation_problem.code}]</div>
     {:else if !kept}<div class="text-warning" data-testid="studio-not-validated">Fitted, not validated: keep pictures apart that the fit does not use.</div>{/if}
-    {#if fit.warnings.length + fit.validation_warnings.length > 0}
-      <ul class="list-disc pl-4 text-warning" data-testid="studio-warnings">
-        {#each [...fit.warnings, ...fit.validation_warnings] as w, i (i)}<li>{w}</li>{/each}
-      </ul>
+    {#if against.length > 0}
+      <div class="rounded-lg bg-warning/10 px-3 py-2" data-testid="studio-warnings">
+        <p class="pb-1 font-semibold text-warning">What speaks against it</p>
+        <ul class="flex flex-col gap-1">
+          {#each against as w, i (i)}<li>{w}</li>{/each}
+        </ul>
+      </div>
     {/if}
     <p class="text-muted-foreground">These errors say how well the model describes the pictures. They are not the uncertainty of a measurement.</p>
   </div>
@@ -70,7 +77,7 @@
   <div class="ov-section">Plots</div>
   <div class="flex flex-col gap-3 p-2" data-testid="studio-plots">
     {#each studio.plots as plot, i (i)}
-      <PlotView {plot} />
+      <PlotView {plot} onpoint={plot.series.some((x) => viewOf(plot, x.id)) ? (at) => { const name = viewOf(plot, at.series); if (name) studio.select(name); } : undefined} />
     {/each}
   </div>
   <div class="ov-section">Everything in it</div>

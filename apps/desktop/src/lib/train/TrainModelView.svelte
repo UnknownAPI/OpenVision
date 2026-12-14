@@ -3,6 +3,7 @@
   // what is known of it, and who released it.
   import type { Trained } from '$lib/bindings/training/Trained';
   import { Button } from '$lib/components/ui/button';
+  import More from '$lib/data/More.svelte';
   import Facts from '$lib/data/Facts.svelte';
   import { number, words } from '$lib/data/show';
   import type { DataModel } from '$lib/state/data.svelte';
@@ -33,18 +34,18 @@
 <div class="flex max-w-5xl flex-col gap-4" data-testid="model">
   <header class="flex flex-wrap items-center gap-2">
     <h2 class="text-sm font-semibold">{model.model} {model.version}</h2>
-    <span class="font-mono">{model.id}</span>
-    <span class="border px-1.5 rounded-md" data-testid="model-stage">{model.stage}</span>
+    <span class="font-mono text-muted-foreground">{model.id}</span>
+    <span class="ov-key" data-testid="model-stage">{model.stage}</span>
     <span class="ml-auto flex gap-1">
       <Button size="xs" variant="outline" disabled={!runs} onclick={() => train.openWorkflow()} data-testid="model-open">Open its workflow</Button>
       <Button size="xs" variant="outline" disabled={!model.resource} onclick={() => train.manage()} data-testid="model-manage">In the Model Manager</Button>
-      {#if model.stage !== 'approved'}<Button size="xs" variant="ghost" onclick={remove} data-testid="model-delete">Delete</Button>{/if}
+      {#if model.stage !== 'approved'}<More testid="model-more"><button class="text-destructive" onclick={remove} data-testid="model-delete">Delete…</button></More>{/if}
     </span>
   </header>
   <p>
     {words(model.task)}{model.variant ? `, ${model.variant}` : ''}, {size(model.bytes)}. Made of <button class="underline" onclick={() => train.open(model.from.experiment)}>{model.from.experiment}</button>, {model.from.checkpoint}{model.from.epoch === null ? '' : ` (epoch ${model.from.epoch})`}, which began with {model.from.initialization} and learned from {model.from.dataset.name} {model.from.dataset.version}.
+    <span class="text-muted-foreground" title={model.sha256}>Checksum <span class="font-mono text-[11px] select-all">{model.sha256.slice(0, 19)}</span>…</span>
   </p>
-  <p class="font-mono text-[11px] text-muted-foreground select-text">{model.sha256}</p>
 
   <section data-testid="model-proof">
     <h3 class="pb-1 font-semibold">Does it say the same as the network it was made of?</h3>
@@ -70,7 +71,7 @@
     {#each model.evidence as e (e.study)}
       <p>
         <button class="underline" onclick={() => look(e.study)} data-testid="evidence-{e.study}">{e.study}</button>: {e.samples} samples of {e.version} ({Object.entries(e.partitions).map(([k, n]) => `${n} ${k}`).join(', ')}), {e.model_only ? 'the model alone' : 'an inspection that uses it'}.
-        {#if e.trained_with > 0 || e.chosen_with > 0}<span class="text-amber-600 dark:text-amber-400">Not independent: it learned from {e.trained_with} and was chosen with {e.chosen_with} of them.</span>{/if}
+        {#if e.trained_with > 0 || e.chosen_with > 0}<span class="text-warning">Not independent: it learned from {e.trained_with} and was chosen with {e.chosen_with} of them.</span>{/if}
       </p>
     {:else}<p class="text-muted-foreground">No study yet.</p>{/each}
     <div class="flex items-center gap-2">
@@ -80,7 +81,7 @@
     </div>
   </section>
 
-  <section class="flex flex-col gap-2 border p-3 rounded-lg">
+  <section class="flex flex-col gap-2 ov-part">
     <h3 class="font-semibold">Release</h3>
     {#each model.history as h, i (i)}<p class="text-muted-foreground">{h.at.slice(0, 16).replace('T', ' ')} {h.stage} by {h.by.name}{h.note ? `: ${h.note}` : ''}</p>{/each}
     <div class="flex items-center gap-2">

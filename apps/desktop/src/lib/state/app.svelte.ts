@@ -1334,6 +1334,9 @@ export class AppModel {
     return this.edit({ op: 'set_binding', node, port, binding: { const: value } });
   }
 
+  /** A node that was asked for elsewhere and is to be seen; the graph that shows it takes it. */
+  sought = $state.raw<NodeId | null>(null);
+
   select(nodes: NodeId[]): void {
     const same =
       nodes.length === this.selection.length && nodes.every((id, i) => id === this.selection[i]);
@@ -1349,6 +1352,7 @@ export class AppModel {
 
   /** Selects one node from outside the canvas (e.g. from the problems list). */
   focusNode(node: NodeId): void {
+    this.sought = node;
     this.selection = [node];
     this.selectionEpoch += 1;
   }

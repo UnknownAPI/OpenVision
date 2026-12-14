@@ -63,8 +63,16 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   The properties are new ([design-system.md](ux/design-system.md#properties)): `lib/properties`,
   numbers that are pulled, what they do seen meanwhile, several nodes together, expressions in
   colour. Component tests and `bench/properties.mjs`; in the application `engineering.mjs`, to be read.
-  **Next:** read those runs and show the films; then the insides of the studios: datasets, calibration, training, validation,
-  debugging, optimization. [Report of the first review](m9.25-first-review.md),
+  The studios have one build ([design-system.md](ux/design-system.md#the-studios)): datasets,
+  evaluation, searches, training, Model Manager, calibration by steps, *Timings* on one axis of
+  time. Component tests and pages; `calibration.mjs`, `onnx.mjs`, `optimization.mjs` and
+  `training.mjs` are still to be read on them.
+  Run 49317282972 on `69d39f3`: `inspection` passes, also ten times of ten in *Recordings*
+  (49317271963). Red: an example that names the version of the SDK (corrected), two lines of
+  status that were cut off in narrow panels and the keys after maximising (faults of the
+  application, corrected), and `rasters`, which pointed outside a narrower pane (the scenario).
+  **Next:** read the runs on this state and show the films; then debugging, scratchpads,
+  comparison and the Project Explorer, problems still open in [known-problems.md](ux/known-problems.md). [Report of the first review](m9.25-first-review.md),
   [270 criteria](m9.25-acceptance-review.md), [audit](ux/audit.md), [concepts](ux/concepts.md).
 - Specification of M5: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);
   status per criterion in the roadmap's Milestone 5 table.

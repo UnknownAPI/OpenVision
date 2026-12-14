@@ -118,7 +118,7 @@ async function main() {
   await choose('[aria-label="Image output"]', 'load:image');
   await page.waitFor(`${text(tid('image-frame'))}.includes('image')`, 'the loaded image in frame image');
   await page.click(`${tid('node-locate')} .truncate`);
-  await page.waitFor(`/[1-9]\\d* overlays/.test(${text(tid('overlay-count'))})`, 'the fixture to be drawn');
+  await page.waitFor(`/[1-9]\\d* overlays?/.test(${text(tid('overlay-count'))})`, 'the fixture to be drawn');
   check(true, 'the fixture is drawn as axes over the image');
   await page.click(`${tid('node-ring')} .truncate`);
   await page.waitFor(`${q(tid('overlay-toggle-placed'))} !== null`, 'the placed ring in the inspector');

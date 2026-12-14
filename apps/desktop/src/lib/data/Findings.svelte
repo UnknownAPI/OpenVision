@@ -4,10 +4,9 @@
   import type { DataModel } from '$lib/state/data.svelte';
 
   let { data, findings, empty = 'Nothing was found.' }: { data: DataModel; findings: Finding[]; empty?: string } = $props();
-  const color = { error: 'text-destructive', warning: 'text-amber-600 dark:text-amber-400', info: 'text-muted-foreground' };
+  const color = { error: 'text-destructive', warning: 'text-warning', info: 'text-muted-foreground' };
   async function look(finding: Finding): Promise<void> {
-    await data.filter([{ is: 'listed', samples: finding.samples ?? [] }]);
-    data.tab = 'samples';
+    await data.lead(finding.samples ?? []);
   }
 </script>
 

@@ -46,13 +46,13 @@ describe('overlay layers', () => {
 
     // One alone for a moment; both are drawn again as they were.
     await fireEvent.click(screen.getByLabelText('Show ring:value'), { altKey: true });
-    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlay'));
     expect(model.layers.every((l) => l.visible)).toBe(true);
     await fireEvent.click(screen.getByLabelText('Show ring:value'), { altKey: true });
     await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('2 overlays'));
 
     await fireEvent.click(screen.getByLabelText('Show box:center'));
-    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlay'));
     await fireEvent.click(screen.getByTestId('layers-hide-all'));
     await waitFor(() => expect(screen.queryByTestId('overlay-count')).toBeNull());
     await fireEvent.click(screen.getByTestId('layers-hide-all'));
@@ -84,7 +84,7 @@ describe('overlay layers', () => {
     model.select(['part']);
     await waitFor(() => expect(screen.getByTestId('overlay-placed-part').textContent).toBe('frame part through locate.fixture'));
     expect(screen.queryByTestId('overlay-hidden')).toBeNull();
-    expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays');
+    expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlay');
     const [[overlays, placement]] = backend.callsTo('placeOverlays') as [[{ frame: string }[], unknown]];
     expect(overlays.map((o) => o.frame)).toEqual(['part']);
     expect(placement).toEqual(fixture);

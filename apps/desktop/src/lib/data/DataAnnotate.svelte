@@ -15,6 +15,7 @@
   import AnnotationInspector from './AnnotationInspector.svelte';
   import AnnotationTools from './AnnotationTools.svelte';
   import WorkflowForm from './WorkflowForm.svelte';
+  import Empty from './Empty.svelte';
 
   let { data, types }: { data: DataModel; types: TypeMap } = $props();
   const annotate = $derived(data.annotate);
@@ -143,7 +144,10 @@
             </button>
           </div>
         {:else}
-          <p class="p-2 text-muted-foreground">Define classes under “Set up”.</p>
+          <div class="flex flex-col items-start gap-1.5 p-2 text-muted-foreground">
+            <p>A class says what a thing is: a scratch, a hole.</p>
+            <Button size="xs" variant="outline" onclick={() => { data.setup = 'classes'; data.tab = 'setup'; }} data-testid="classes-none-next">Make a class…</Button>
+          </div>
         {/each}
         {#if annotate.cls && annotate.selected.length > 0 && !annotate.locked}
           <Button class="m-2" size="xs" variant="outline" onclick={() => annotate.change({ set: 'class', class: annotate.cls! })} data-testid="annotate-reclass">Make the selected {data.className(annotate.cls)}</Button>
@@ -184,6 +188,9 @@
               onclass={(nth) => placed[nth] && choose(placed[nth].id)}
               label="Sample {annotate.id ?? ''}"
             />
+            {#if data.overview!.samples === 0}
+              <div class="absolute inset-0 grid place-items-center bg-background"><Empty title="No pictures yet" action="Import images…" onact={() => { data.setup = 'import'; data.tab = 'setup'; }} testid="annotate-none">Pictures of the parts are annotated here, one after the other.</Empty></div>
+            {/if}
             <div class="pointer-events-none absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-1.5">
               <AnnotationTools
                 {annotate}

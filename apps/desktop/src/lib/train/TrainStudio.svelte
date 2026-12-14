@@ -27,12 +27,12 @@
 </script>
 
 <div class="flex h-full min-h-0" data-testid="train">
-  <nav class="flex w-64 shrink-0 flex-col overflow-y-auto border-r bg-panel" aria-label="Training">
+  <nav class="ov-side w-64 overflow-y-auto pb-3" aria-label="Training">
     <div class="flex flex-wrap gap-1 p-2">
       <Button size="xs" onclick={() => (train.view = 'new')} data-testid="train-new">New training…</Button>
       <Button size="xs" variant="ghost" onclick={() => train.repeat()} title="Makes an experiment of a configuration file" data-testid="train-repeat">From a file…</Button>
     </div>
-    <h3 class="flex items-center gap-1 border-y px-2 py-1 font-semibold">
+    <h3 class="flex items-center gap-1 px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
       Experiments
       {#if train.marked.size > 0}
         <span class="ml-auto flex gap-1 font-normal">
@@ -43,21 +43,22 @@
     </h3>
     <ul data-testid="train-experiments">
       {#each [...train.experiments].reverse() as e (e.id)}
-        <li class="flex items-center border-b hover:bg-accent {train.view === 'experiment' && train.detail?.experiment.id === e.id ? 'bg-accent' : ''}">
-          <input type="checkbox" class="ml-2" checked={train.marked.has(e.id)} onchange={() => train.mark(e.id)} aria-label="Mark {e.id}" data-testid="train-mark-{e.id}" />
+        <li data-chosen={train.view === 'experiment' && train.detail?.experiment.id === e.id}>
+          <input type="checkbox" class="ml-2 opacity-60 checked:opacity-100 hover:opacity-100" checked={train.marked.has(e.id)} onchange={() => train.mark(e.id)} aria-label="Mark {e.id}" data-testid="train-mark-{e.id}" />
           <button class={entry} onclick={() => train.open(e.id)} data-testid="experiment-{e.id}">
             <span class="block truncate">{e.name}</span>
             <span class="block truncate text-muted-foreground" class:text-destructive={e.status === 'failed'}>
               {e.id} · {words(e.status)}{#if working(e.status) && e.progress?.epochs}&nbsp;{e.progress.epoch ?? 0}/{e.progress.epochs}{/if} · {words(e.task)}
             </span>
+            {#if working(e.status) && e.progress?.epochs}<progress class="mt-1 block h-1 w-full" max={e.progress.epochs} value={e.progress.epoch ?? 0} aria-label="Epochs of {e.id}"></progress>{/if}
           </button>
         </li>
       {:else}<li class="p-2 text-muted-foreground">No experiment yet. One needs a frozen version with a training part.</li>{/each}
     </ul>
-    <h3 class="border-b px-2 py-1 font-semibold">Models</h3>
+    <h3 class="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">Models</h3>
     <ul data-testid="train-models">
       {#each [...train.models].reverse() as m (m.id)}
-        <li class="flex border-b hover:bg-accent {train.view === 'model' && train.model?.id === m.id ? 'bg-accent' : ''}">
+        <li data-chosen={train.view === 'model' && train.model?.id === m.id}>
           <button class={entry} onclick={() => train.show(m.id)} data-testid="model-{m.id}">
             <span class="block truncate">{m.model} {m.version}</span>
             <span class="block truncate text-muted-foreground">{m.id} · {m.stage} · of {m.from.experiment}</span>
@@ -65,13 +66,13 @@
         </li>
       {:else}<li class="p-2 text-muted-foreground">None. A model is exported from an experiment.</li>{/each}
     </ul>
-    <h3 class="flex items-center border-b px-2 py-1 font-semibold">
+    <h3 class="flex items-center px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">
       What to annotate next
       <Button class="ml-auto" size="xs" variant="ghost" onclick={() => (train.view = 'select')} data-testid="select-new">Choose…</Button>
     </h3>
     <ul data-testid="train-selections">
       {#each [...train.selections].reverse() as s (s.id)}
-        <li class="flex border-b hover:bg-accent {train.view === 'queue' && train.queue?.selection.id === s.id ? 'bg-accent' : ''}">
+        <li data-chosen={train.view === 'queue' && train.queue?.selection.id === s.id}>
           <button class={entry} onclick={() => train.openQueue(s.id)} data-testid="selection-{s.id}">
             <span class="block truncate">{s.name || (s.selector ?? 'at random')}</span>
             <span class="block truncate text-muted-foreground">{s.id} · {s.open} of {s.chosen} open</span>
@@ -79,10 +80,10 @@
         </li>
       {/each}
     </ul>
-    <h3 class="border-b px-2 py-1 font-semibold">Where it runs</h3>
+    <h3 class="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">Where it runs</h3>
     <ul>
       {#each train.backends as b (b.id)}
-        <li class="flex border-b hover:bg-accent">
+        <li data-chosen={train.view === 'computer' && train.environments[b.id] !== undefined}>
           <button class={entry} onclick={() => train.computer(b.id)} data-testid="backend-{b.id}">
             <span class="block truncate">{b.name}</span>
             <span class="block truncate text-muted-foreground">{b.remote ? 'another computer' : 'this computer'} · {b.architectures.length} architecture{b.architectures.length === 1 ? '' : 's'}</span>

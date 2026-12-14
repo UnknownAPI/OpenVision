@@ -550,6 +550,8 @@
   let outerWidth = $state(0);
   /** Room for the panels beside the picture instead of below it. */
   const wide = $derived(outerWidth >= 760);
+  /** What is said of the picture needs a second line; by the width alone, never by what is said. */
+  const narrow = $derived(outerWidth > 0 && outerWidth < 300);
   let paneWas = '';
   $effect(() => {
     const element = container;
@@ -1875,7 +1877,11 @@
         title="Maximise the viewer in the window (F), Escape brings the rest back"
         aria-label="Maximise the viewer"
         aria-pressed={model.viewerMaximised}
-        onclick={() => (model.viewerMaximised = !model.viewerMaximised)}
+        onclick={() => {
+          model.viewerMaximised = !model.viewerMaximised;
+          // The keys of the viewer go on working.
+          container?.focus({ preventScroll: true });
+        }}
         data-testid="viewer-maximise"
       >
         <Expand />
@@ -2012,7 +2018,7 @@
     <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
     {#if linkStatus}
       <div
-        class="pointer-events-auto absolute left-1 top-1 z-10 flex max-w-[95%] items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px] {linkStatus.exact ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-400'}"
+        class="pointer-events-auto absolute left-1 top-1 z-10 flex max-w-[95%] items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px] {linkStatus.exact ? 'text-muted-foreground' : 'text-warning'}"
         data-testid="link-status"
         data-code={linkStatus.code ?? ''}
         title={linkStatus.text}
@@ -2135,11 +2141,11 @@
     </div>
   {/if}
   </div>
-  <!-- One line of the pane, what matters most first; the rest shows under the
-       pointer. Neither the picture nor its tools move for what is said. -->
-  <div class="relative h-5 shrink-0">
+  <!-- One line of the pane (two of a narrow one), what matters most first; the
+       rest shows under the pointer. Neither the picture nor its tools move for what is said. -->
+  <div class="relative shrink-0 {narrow ? 'h-10' : 'h-5'}">
   <div
-    class="absolute inset-x-0 bottom-0 z-10 flex h-5 items-center gap-x-3 overflow-hidden border-t bg-panel px-2 font-mono text-[11px] leading-5 text-muted-foreground hover:h-auto hover:flex-wrap [&>*]:max-w-full [&>*]:shrink-0 [&>*]:truncate [&>:first-child]:-order-2 [&>.text-destructive]:-order-1 [&>.text-warning]:-order-1"
+    class="absolute inset-x-0 bottom-0 z-10 flex {narrow ? 'h-10 flex-wrap content-start' : 'h-5'} items-center gap-x-3 overflow-hidden border-t bg-panel px-2 font-mono text-[11px] leading-5 text-muted-foreground hover:h-auto hover:flex-wrap [&>*]:max-w-full [&>*]:shrink-0 [&>*]:truncate [&>:first-child]:-order-2 [&>.text-destructive]:-order-1 [&>.text-warning]:-order-1"
     data-testid="image-info"
   >
     {#if current}
@@ -2155,7 +2161,7 @@
       {/if}
       {#if model.runIsStale}<span class="text-warning">out of date</span>{/if}
       {#if shownRunOverlays.drawn.length + shownEdited.drawn.length > 0}
-        <span data-testid="overlay-count">{shownRunOverlays.drawn.length + shownEdited.drawn.length} overlays</span>
+        <span data-testid="overlay-count">{shownRunOverlays.drawn.length + shownEdited.drawn.length} overlay{shownRunOverlays.drawn.length + shownEdited.drawn.length === 1 ? '' : 's'}</span>
       {/if}
       {#each [...placedRun.via] as [other, through] (other)}
         <span data-testid="overlay-placed-{other}" title="Overlays of this frame are drawn through the placement the run found"

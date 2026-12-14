@@ -215,6 +215,28 @@ fn a_number_leads_back_to_its_samples() {
     );
     assert_eq!(names(json!([{"is": "group", "group": "p1"}])), [3, 4]);
 
+    // As many as the number itself counts, where it counts samples.
+    let level = study.summary().unwrap().levels.remove(0);
+    for (metric, of) in [
+        ("acceptance.false_acceptance", [5].as_slice()),
+        ("acceptance.false_rejection", &[2]),
+        ("labels.accuracy", &[2, 5]),
+        ("objects.recall", &[5]),
+        ("objects.precision", &[2]),
+        ("execution.invalid", &[]),
+    ] {
+        let found = level.metric(metric).unwrap();
+        let (part, all) = found.counts.unwrap();
+        let wrong = if found.better == Better::Higher {
+            all - part
+        } else {
+            part
+        };
+        assert_eq!(wrong as usize, of.len(), "{metric}");
+        assert_eq!(names(json!([ResultFilter::behind(metric)])), of, "{metric}");
+    }
+    assert_eq!(ResultFilter::behind("labels.precision.good"), None);
+
     let detail = study.detail(&d, &SampleId::numbered(4), 0).unwrap();
     assert_eq!(detail.truth.len(), 3);
     assert_eq!(detail.evidence.objects.unwrap().found, 2);

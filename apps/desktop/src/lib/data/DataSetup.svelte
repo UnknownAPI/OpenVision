@@ -19,13 +19,13 @@
     { id: 'versions', title: 'Versions' },
     { id: 'export', title: 'Export and training data' },
   ] as const;
-  let part = $state<(typeof PARTS)[number]['id']>('import');
+  const part = $derived(data.setup);
 </script>
 
 <div class="flex h-full min-h-0" data-testid="data-setup">
-  <nav class="w-44 shrink-0 border-r bg-panel" aria-label="Setup">
+  <nav class="ov-side w-48 gap-0.5 px-2" aria-label="Setup">
     {#each PARTS as p (p.id)}
-      <button class="block w-full px-3 py-1.5 text-left hover:bg-accent {part === p.id ? 'bg-accent font-medium' : ''}" aria-current={part === p.id} onclick={() => (part = p.id)} data-testid="setup-{p.id}"
+      <button class="rounded-lg px-2.5 py-1.5 text-left {part === p.id ? 'bg-chosen font-medium' : 'hover:bg-accent'}" aria-current={part === p.id} onclick={() => (data.setup = p.id)} data-testid="setup-{p.id}"
         >{p.title}</button
       >
     {/each}

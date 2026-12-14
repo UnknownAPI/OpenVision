@@ -29,7 +29,7 @@ describe('spatial values in the image viewer', () => {
     expect(screen.queryByTestId('overlay-count')).toBeNull();
 
     model.select(['ring']);
-    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlay'));
     // A value in another frame is not drawn, and the viewer says why.
     model.select(['part']);
     await waitFor(() => expect(screen.getByTestId('overlay-hidden').textContent).toContain('frame part ≠ image'));
@@ -38,7 +38,7 @@ describe('spatial values in the image viewer', () => {
     await fireEvent.change(select, { target: { value: 'call/0/load:image' } });
     model.toggleOverlay('call/0/spot', 'value');
     model.select([]);
-    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlays'));
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlay'));
   });
 
   it('shows the outputs of the subgraph run the canvas shows, with their images and overlays', async () => {

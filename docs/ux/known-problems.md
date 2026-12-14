@@ -45,10 +45,10 @@ The order is the harm done, as judged by whoever read the code.
 | 20 | Closing the window lost unsaved work without a question | corrected in M9 (`176bf19`) |
 | 21 | `Delete` and `Ctrl+Z` in the viewer also changed the workflow | corrected in M9 |
 | 22 | Every run fits the picture again: zoom and place are lost | corrected in M9.25: another picture of the same size keeps the view |
-| 23 | Choosing a node in *Problems*, *Timings*, the list of nodes or *Resources* does not bring it into view | open |
+| 23 | Choosing a node in *Problems*, *Timings*, the list of nodes or *Resources* does not bring it into view | corrected in M9.25: the graph goes there, if it is not in sight |
 | 24 | The review queue showed one picture on many cards | corrected in M9 |
 | 25 | Opening a studio throws away all measurements and the state of the viewer | open |
-| 26 | Following a finding destroys the report and the person's filter | open |
+| 26 | Following a finding destroys the report and the person's filter | corrected in M9.25: *Back* brings both again; a report of an earlier state says so |
 | 27 | Text typed for one experiment or model stayed for the next | corrected in M9 |
 | 28 | *Divide*, *Import* and *Proposals* could do something else than was previewed | corrected in M9 |
 | 29 | The list of samples loses its place after every annotated sample | corrected: place, size and order are kept, and the sample worked on is brought into sight |
@@ -57,8 +57,8 @@ The order is the harm done, as judged by whoever read the code.
 | 32 | A node moved with the arrows was not stored | corrected in M9 |
 | 33 | Removing a class with its annotations, a field, a partition, or withdrawing a calibration asks nothing; removing samples, which can be undone, asks | open |
 | 34 | A click on a sample does nothing, without a word, when the workflow has no text input | open |
-| 35 | A second long operation on a dataset is ignored in silence | open |
-| 36 | Choosing a range skips rows that are not loaded | open |
+| 35 | A second long operation on a dataset is ignored in silence | corrected in M9.25: it says what is still going on |
+| 36 | Choosing a range skips rows that are not loaded | corrected in M9.25: they are asked for and added |
 | 37 | Many questions to a dataset show no waiting | open |
 | 38 | Breakpoints and watches go along into another document | open |
 | 39 | *Next* in annotation uses an old place after the filter changed | corrected in M9.25: the sample is found again in the changed list |
@@ -75,7 +75,10 @@ The order is the harm done, as judged by whoever read the code.
 | 50 | A very small picture could not be enlarged: it filled the panel at the largest scale there was (found by `foreground-ratio.mjs`) | corrected in M9.25 |
 | 51 | The range of a number never reached its field: values outside it were refused by the backend only, without a word at the field | corrected in M9.25 |
 | 52 | Overlays of another frame that could not be placed were left out in silence | corrected in M9.25: the viewer says why |
-| 53 | `inspection.mjs` failed now and then, on an overlay that was not switched on (2 of 10 repetitions in CI, run 49311752289). The cause was the application: what an expression reads was written a moment after the node was selected, on a line of its own, and pushed the outputs down under the pointer. The line now has its place before the answer comes. That the repetitions pass is to be seen in CI | corrected, not yet seen in CI |
+| 53 | `inspection.mjs` failed now and then, on an overlay that was not switched on (2 of 10 repetitions in CI, run 49311752289). The cause was the application: what an expression reads was written a moment after the node was selected, on a line of its own, and pushed the outputs down under the pointer. The line now has its place before the answer comes. Since then 10 of 10 repetitions passed (run 49317271963 on `69d39f3`) | corrected in M9.25 |
+| 54 | In a picture panel under 300 px the line below the picture cut off what it says (found by `vision-studio.mjs` and `hidpi.mjs`) | corrected in M9.25: such a panel has two lines, always, so that nothing moves |
+| 55 | After the viewer was maximised with its button, its keys did nothing until one clicked the picture (found by `picture.mjs`) | corrected in M9.25 |
+| 56 | Several numbers of a study, and the trials of a search, could not be followed to the samples or settings behind them | corrected in M9.25 for studies and searches |
 
 What works and should survive: changes are commands with one undo step each;
 fit and compatibility come from the backend and not from the interface; results

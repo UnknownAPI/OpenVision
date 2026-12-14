@@ -10,6 +10,7 @@
   import type { TrainingBudget } from '$lib/bindings/training/TrainingBudget';
   import type { TrainingTask } from '$lib/bindings/data/TrainingTask';
   import { Button } from '$lib/components/ui/button';
+  import Empty from '$lib/data/Empty.svelte';
   import Facts from '$lib/data/Facts.svelte';
   import Parameters from '$lib/data/Parameters.svelte';
   import { withValue, words } from '$lib/data/show';
@@ -86,7 +87,9 @@
   data-testid="train-form"
 >
   {#if overview.versions.length === 0}
-    <p class="text-muted-foreground" data-testid="train-no-version">A model learns from a frozen version, so that it can be said what it learned from. Freeze one first.</p>
+    <Empty title="No version to learn from yet" action="Freeze a version…" onact={() => (data.freezing = true)} testid="train-no-version">
+      A model learns from a version, which never changes: so it can always be said what it learned from. Training samples are those of a partition meant for it.
+    </Empty>
   {:else}
     {#if train.original}<p data-testid="train-original">A copy of {train.original.id}: what you change is remembered.</p>{/if}
     <div class="flex flex-wrap items-center gap-3">
@@ -126,7 +129,7 @@
     <label class={row}><span class={name}>Name</span><input class="ov-select flex-1" value={d.name} oninput={(e) => train.change({ name: e.currentTarget.value })} data-testid="train-name" /></label>
     <label class={row}><span class={name}>What is tried</span><input class="ov-select flex-1" value={d.description ?? ''} oninput={(e) => train.change({ description: e.currentTarget.value })} /></label>
 
-    <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
+    <fieldset class="flex flex-col gap-2 ov-part">
       <legend class="px-1 font-semibold">Data</legend>
       <div class="flex flex-wrap gap-3">
         {#each [['training', 'Learns from'], ['validation', 'Is chosen with']] as const as [part, title] (part)}
@@ -182,7 +185,7 @@
       <TrainVariations {data} value={d.data.augmentation} onchange={(augmentation) => about({ augmentation } as Partial<DataChoice>)} />
     </fieldset>
 
-    <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
+    <fieldset class="flex flex-col gap-2 ov-part">
       <legend class="px-1 font-semibold">Model</legend>
       <div class="flex flex-wrap gap-3">
         <label class={row}>Sees pictures of <input class="ov-select w-16" value={d.picture?.width ?? ''} placeholder={String(a.size.width)} onchange={(e) => picture({ width: whole(e.currentTarget.value) } as object)} aria-label="Width" data-testid="train-width" /> × <input class="ov-select w-16" value={d.picture?.height ?? ''} placeholder={String(a.size.height)} onchange={(e) => picture({ height: whole(e.currentTarget.value) } as object)} aria-label="Height" /></label>
@@ -205,7 +208,7 @@
       {/if}
     </fieldset>
 
-    <fieldset class="flex flex-col gap-2 border p-3 rounded-lg">
+    <fieldset class="flex flex-col gap-2 ov-part">
       <legend class="px-1 font-semibold">Computer</legend>
       <div class="flex flex-wrap gap-3">
         <label class={row} title="Never replaced by another one">Device
@@ -224,9 +227,9 @@
 
     {#if train.review}
       {@const r = train.review}
-      <section class="flex flex-col gap-1 border p-3 rounded-lg" data-testid="train-review">
+      <section class="flex flex-col gap-1 ov-part" data-testid="train-review">
         <p>It fits: {r.data.training.samples} samples{r.data.training.variations ? ` and ${r.data.training.variations} variations` : ''} of {r.data.training.independent} parts to learn from{r.data.validation ? `, ${r.data.validation.samples} to validate with` : ''}. The prepared pictures take about {r.pictures_mb} MB.</p>
-        {#each [...r.warnings, ...r.data.warnings, ...(r.check?.warnings ?? []).map((w) => w.message)] as w, i (i)}<p class="ov-text text-amber-600 dark:text-amber-400">{w}</p>{/each}
+        {#each [...r.warnings, ...r.data.warnings, ...(r.check?.warnings ?? []).map((w) => w.message)] as w, i (i)}<p class="ov-text text-warning">{w}</p>{/each}
         {#if r.check && Object.keys(r.check.facts).length > 0}<Facts columns={['the training says', '']} rows={Object.entries(r.check.facts).map(([k, v]) => [words(k), typeof v === 'object' ? JSON.stringify(v) : String(v)])} />{/if}
       </section>
     {/if}

@@ -147,7 +147,7 @@
     </div>
   {/if}
   {#if report}
-    <div class="flex flex-col gap-1 border p-3 rounded-lg" data-testid="import-report" data-done={report.done}>
+    <div class="flex flex-col gap-1 ov-part" data-testid="import-report" data-done={report.done}>
       {#if !report.done && !current}<p class="text-warning">The settings were changed since: see again what it would add.</p>{/if}
       <p class="font-medium">
         {report.done ? 'Imported' : 'It would import'}: {report.added} samples with {report.annotations} annotations{report.merged ? `, ${report.merged} completed` : ''}{report.skipped

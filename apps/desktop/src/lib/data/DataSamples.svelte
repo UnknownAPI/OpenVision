@@ -133,6 +133,7 @@
     <Resizable.Pane defaultSize={74} minSize={30} order={2}>
       <div class="flex h-full min-h-0 flex-col">
         <div class="flex h-7 shrink-0 items-center gap-2 px-3 text-muted-foreground">
+          {#if data.before}<Button variant="outline" size="xs" title="With the filter there was" onclick={() => data.back()} data-testid="data-back">Back</Button><span class="text-foreground">Only those that were meant:</span>{/if}
           <span data-testid="data-total">{data.total} of {data.overview!.samples} samples</span>
           {#if data.selectedCount > 0}<span class="font-medium text-foreground" data-testid="data-selected">{data.selectedCount} selected</span>{/if}
           <Button variant="ghost" size="xs" disabled={data.total === 0} title="Every sample that is found, whether it is loaded or not (Ctrl+A)" onclick={() => data.selectAll()} data-testid="data-select-all">Select all</Button>
@@ -222,7 +223,7 @@
           {#if data.total === 0}
             <p class="p-6 text-center text-muted-foreground" data-testid="data-none">
               {data.overview!.samples === 0 ? 'There are no samples yet.' : 'No sample is like that.'}
-              {#if data.overview!.samples === 0}<Button class="ml-1" size="xs" variant="outline" onclick={() => (data.tab = 'setup')}>Import images…</Button>
+              {#if data.overview!.samples === 0}<Button class="ml-1" size="xs" variant="outline" onclick={() => { data.setup = 'import'; data.tab = 'setup'; }}>Import images…</Button>
               {:else}<Button class="ml-1" size="xs" variant="outline" onclick={async () => { data.search = ''; await data.filter([]); }}>Show all again</Button>{/if}
             </p>
           {/if}

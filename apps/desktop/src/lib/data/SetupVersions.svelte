@@ -6,6 +6,7 @@
   import { Button } from '$lib/components/ui/button';
   import type { DataModel } from '$lib/state/data.svelte';
   import Facts from './Facts.svelte';
+  import Empty from './Empty.svelte';
 
   let { data }: { data: DataModel } = $props();
   const overview = $derived(data.overview!);
@@ -26,14 +27,13 @@
     if (await data.answer({ op: 'restart', version, discard: lost }, null)) await data.show(null);
   }
   function look(samples: string[]): void {
-    void data.filter([{ is: 'listed', samples }]);
-    data.tab = 'samples';
+    void data.lead(samples);
   }
   const shown = (v: string) => v || 'the draft';
 </script>
 
 <div class="flex max-w-4xl flex-col gap-4" data-testid="setup-versions-view">
-  {#if overview.versions.length === 0}<p class="text-muted-foreground">Nothing is frozen yet. “Freeze a version…” above makes the draft a version that never changes.</p>{/if}
+  {#if overview.versions.length === 0}<Empty title="Nothing is frozen yet" action={data.draft ? 'Freeze a version…' : undefined} onact={() => (data.freezing = true)} testid="versions-none">The draft changes as you work. A version never does: what learns from it or is judged by it can be repeated.</Empty>{/if}
   <ul>
     {#each [...overview.versions].reverse() as v (v.id)}
       <li class="flex items-center gap-2 border-b py-1" data-testid="version-{v.id}">
@@ -60,7 +60,7 @@
     </div>
   {/if}
   {#if found}
-    <div class="flex flex-col gap-2 border p-3 rounded-lg" data-testid="comparison">
+    <div class="flex flex-col gap-2 ov-part" data-testid="comparison">
       <p>From {shown(found.from ?? '')} to {shown(found.to ?? '')}: {found.unchanged} samples are the same.</p>
       <p>
         <button class="underline" disabled={found.added_count === 0} onclick={() => look(found!.added)}>{found.added_count} added</button>, {found.removed_count} removed,
