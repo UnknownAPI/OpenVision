@@ -1,6 +1,7 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
   import PanelRight from '@lucide/svelte/icons/panel-right';
+  import CarryLayer from '$lib/graph/CarryLayer.svelte';
   import GraphEditor from '$lib/graph/GraphEditor.svelte';
   import BottomPanel from '$lib/panels/BottomPanel.svelte';
   import ImageViewer from '$lib/panels/ImageViewer.svelte';
@@ -183,4 +184,5 @@
     <div class="pointer-events-none absolute z-10 flex justify-center" style={place(at.tools)}><Toolbar {model} side={at.shown.side} inspector={at.shown.inspector} /></div>
   {/if}
   {#if shell.palette}<CommandPalette {bench} />{/if}
+  <CarryLayer {model} />
 </div>

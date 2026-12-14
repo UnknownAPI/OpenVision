@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import { fixtures } from '../../test/fake-backend';
-import { edgeId, groupLibrary, parseEdgeId, projectGraph } from './projection';
+import { edgeId, parseEdgeId, projectGraph } from './projection';
 
 function definitions(nodes: CatalogNode[] = fixtures.catalog().nodes) {
   return new Map(nodes.map((node) => [node.definition.id, node]));
@@ -228,25 +228,5 @@ describe('edge ids', () => {
   it('round-trip, including node ids that contain dots and dashes', () => {
     expect(parseEdgeId(edgeId('a.b-c_2', 'port_1'))).toEqual({ node: 'a.b-c_2', port: 'port_1' });
     expect(parseEdgeId('nocolon')).toBeNull();
-  });
-});
-
-describe('groupLibrary', () => {
-  const nodes = fixtures.catalog().nodes;
-
-  it('groups every registered node by category, sorted', () => {
-    const groups = groupLibrary(nodes, '');
-    expect(groups.flatMap((g) => g.nodes)).toHaveLength(nodes.length);
-    expect(groups.map((g) => g.category)).toEqual([...groups.map((g) => g.category)].sort((a, b) => a.localeCompare(b)));
-    const example = groups.find((g) => g.category === 'Image/Example');
-    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.contrast_map', 'example.count_drawn', 'example.image.flip', 'example.image.invert', 'example.image.tone']);
-  });
-
-  it('searches names, ids, categories and descriptions', () => {
-    const ids = (search: string) => groupLibrary(nodes, search).flatMap((g) => g.nodes.map((n) => n.definition.id));
-    expect(ids('example.image')).toEqual(['example.image.flip', 'example.image.invert', 'example.image.tone']);
-    expect(ids('GRAYSCALE')).toContain('std.image.to_grayscale');
-    expect(ids('logic').every((id) => id.startsWith('std.logic.'))).toBe(true);
-    expect(ids('no such node')).toEqual([]);
   });
 });

@@ -31,8 +31,9 @@ describe('NodeLibrary', () => {
     }
     const invert = screen.getByTestId('library-example.image.invert');
     expect(invert.textContent).toContain('Invert');
-    expect(invert.textContent).toContain('Inverts every colour channel');
-    expect(screen.getByText('Image/Example')).toBeTruthy();
+    // Under its group, and there only its own part of the category is said again.
+    expect(invert.closest('[role=list]')?.getAttribute('aria-label')).toBe('Image');
+    expect(within(invert.parentElement!).getByText('Example')).toBeTruthy();
   });
 
   it('lists a node type that is only known from the catalog', async () => {

@@ -237,7 +237,8 @@ await scenario(
       await page.pause(200);
       const moved = await place(node);
       const { zoom } = await view();
-      check(near(moved.x - before.x, 90 / zoom, 3) && near(moved.y - before.y, 45 / zoom, 3), `${name}: the node is where it was dropped`);
+      // Three pixels of the window: a press is a drag after the first of them.
+      check(near(moved.x - before.x, 90 / zoom, 3 / zoom) && near(moved.y - before.y, 45 / zoom, 3 / zoom), `${name}: the node is where it was dropped (${((moved.x - before.x) * zoom).toFixed(1)}, ${((moved.y - before.y) * zoom).toFixed(1)})`);
       await page.click('[aria-label="Undo"]').catch(() => undefined);
       await page.pause(200);
     }
@@ -292,12 +293,12 @@ await scenario(
     const revisionNow = () => page.evaluate(`Number(${q('status-bar')}.innerText.match(/Revision (\\d+)/)[1])`);
     const shown = () => page.evaluate(`[...document.querySelectorAll('.svelte-flow__node')].map((n) => n.dataset.id)`);
     const had = { nodes: await all(), revision: await revisionNow(), shown: await shown() };
-    await measure('50 nodes: drag a node from the library', () => page.carry(tile, target));
+    await measure('50 nodes: drag a node from the library', () => stroke(tile, { x: target.x - tile.x, y: target.y - tile.y }, 90));
     await tools.until('the new node', async () => (await all()) === had.nodes + 1);
     check((await revisionNow()) === had.revision + 1, 'a node dragged from the library is one change');
     const added = await tools.until('the new node to be drawn', async () => (await shown()).find((id) => !had.shown.includes(id)));
-    const lies = await page.evaluate(`(() => { const r = document.querySelector('.svelte-flow__node[data-id="${added}"]').getBoundingClientRect(); return { x: r.left, y: r.top }; })()`);
-    check(near(lies.x, target.x, 3) && near(lies.y, target.y, 3), `it is where it was dropped: ${JSON.stringify(lies)}`);
+    const lies = await page.evaluate(`(() => { const r = document.querySelector('.svelte-flow__node[data-id="${added}"]').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+    check(target.x > lies.x && target.x < lies.x + lies.w && target.y > lies.y - 12 && target.y < lies.y + lies.h, `it is under the hand that dropped it: ${JSON.stringify(lies)}`);
     await page.key('s', { code: 'KeyS', keyCode: 83, modifiers: 2 });
     await page.waitFor(`${q('save-state')}.innerText.includes('Saved')`, 'the change to be saved');
 

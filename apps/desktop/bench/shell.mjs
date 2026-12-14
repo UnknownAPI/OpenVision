@@ -42,6 +42,19 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
     await picture(`window-${theme}-results`);
   }
 
+  // The picture stays where it is, whatever is said about it.
+  const canvasBox = () => box(`${tid('image-viewer')} canvas`);
+  const quiet = await canvasBox();
+  const spot = { x: quiet.x + quiet.w / 2, y: quiet.y + quiet.h / 2 };
+  await page.mouse('mouseMoved', spot.x, spot.y, { buttons: 0 });
+  await page.mouse('mouseMoved', spot.x + 3, spot.y + 3, { buttons: 0 });
+  await page.pause(300);
+  const over = await canvasBox();
+  check((await there(tid('readout'))) && over.h === quiet.h && over.y === quiet.y, 'the value under the pointer does not move the picture');
+  await picture('window-readout');
+  const within = await page.evaluate(`(() => { const c = document.querySelector('.svelte-flow').getBoundingClientRect(); return Math.min(...[...document.querySelectorAll('.svelte-flow__node')].flatMap((n) => { const b = n.getBoundingClientRect(); return [b.left - c.left, c.right - b.right]; })); })()`);
+  check(within >= 20, `the whole graph fits with room beside it (${within.toFixed(1)})`);
+
   // Light or dark as the system is set, until one chooses.
   await page.evaluate(`localStorage.clear()`);
   const dark = () => page.evaluate(`document.documentElement.classList.contains('dark')`);

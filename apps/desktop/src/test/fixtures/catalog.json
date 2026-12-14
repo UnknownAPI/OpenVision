@@ -1524,7 +1524,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.annulus"
     },
     {
       "definition": {
@@ -1572,7 +1573,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.annulus"
     },
     {
       "definition": {
@@ -1630,7 +1632,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.component_result"
     },
     {
       "definition": {
@@ -1692,7 +1695,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.component_result"
     },
     {
       "definition": {
@@ -1934,7 +1938,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.dimension_report"
     },
     {
       "definition": {
@@ -1996,7 +2001,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.dimension_report"
     },
     {
       "definition": {
@@ -2480,7 +2486,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.margin_decision"
     },
     {
       "definition": {
@@ -2554,7 +2561,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.margin_decision"
     },
     {
       "definition": {
@@ -2594,7 +2602,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.ring_check"
     },
     {
       "definition": {
@@ -2635,7 +2644,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.ring_check"
     },
     {
       "definition": {
@@ -2687,7 +2697,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.shift"
     },
     {
       "definition": {
@@ -2742,7 +2753,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.shift"
     },
     {
       "definition": {
@@ -2856,7 +2868,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.tolerance"
     },
     {
       "definition": {
@@ -2938,7 +2951,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.tolerance"
     },
     {
       "definition": {
@@ -3014,7 +3028,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.affine2d"
     },
     {
       "definition": {
@@ -3206,7 +3221,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.affine2d"
     },
     {
       "definition": {
@@ -3685,7 +3701,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.blob"
     },
     {
       "definition": {
@@ -3900,7 +3917,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.blob"
     },
     {
       "definition": {
@@ -3952,7 +3970,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.calibration"
     },
     {
       "definition": {
@@ -4007,7 +4026,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.calibration"
     },
     {
       "definition": {
@@ -4441,7 +4461,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.circle"
     },
     {
       "definition": {
@@ -4482,7 +4503,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.circle"
     },
     {
       "definition": {
@@ -4619,7 +4641,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.contour"
     },
     {
       "definition": {
@@ -4700,7 +4723,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.contour"
     },
     {
       "definition": {
@@ -4922,7 +4946,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.convexity_defect"
     },
     {
       "definition": {
@@ -4998,7 +5023,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.convexity_defect"
     },
     {
       "definition": {
@@ -5067,7 +5093,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.descriptors"
     },
     {
       "definition": {
@@ -5189,7 +5216,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.descriptors"
     },
     {
       "definition": {
@@ -6031,7 +6059,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.feature_match"
     },
     {
       "definition": {
@@ -6093,7 +6122,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.feature_match"
     },
     {
       "definition": {
@@ -8429,7 +8459,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.fixture"
     },
     {
       "definition": {
@@ -8577,7 +8608,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.fixture"
     },
     {
       "definition": {
@@ -8698,7 +8730,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.frame_tree"
     },
     {
       "definition": {
@@ -8737,7 +8770,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.frame_tree"
     },
     {
       "definition": {
@@ -9686,7 +9720,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.homography"
     },
     {
       "definition": {
@@ -9865,7 +9900,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.homography"
     },
     {
       "definition": {
@@ -11984,7 +12020,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.keypoint"
     },
     {
       "definition": {
@@ -12053,7 +12090,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.keypoint"
     },
     {
       "definition": {
@@ -12216,7 +12254,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.line2d"
     },
     {
       "definition": {
@@ -12257,7 +12296,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.line2d"
     },
     {
       "definition": {
@@ -17602,7 +17642,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.pattern_match"
     },
     {
       "definition": {
@@ -17685,7 +17726,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.pattern_match"
     },
     {
       "definition": {
@@ -17778,7 +17820,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.pattern_model"
     },
     {
       "definition": {
@@ -17880,7 +17923,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.pattern_model"
     },
     {
       "definition": {
@@ -18172,7 +18216,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.point2d"
     },
     {
       "definition": {
@@ -18220,7 +18265,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.point2d"
     },
     {
       "definition": {
@@ -18259,7 +18305,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.polygon"
     },
     {
       "definition": {
@@ -18298,7 +18345,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.polygon"
     },
     {
       "definition": {
@@ -18665,7 +18713,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.rectangle"
     },
     {
       "definition": {
@@ -18713,7 +18762,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.rectangle"
     },
     {
       "definition": {
@@ -18758,7 +18808,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.region"
     },
     {
       "definition": {
@@ -18804,7 +18855,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.region"
     },
     {
       "definition": {
@@ -18909,7 +18961,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.registration"
     },
     {
       "definition": {
@@ -19025,7 +19078,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.registration"
     },
     {
       "definition": {
@@ -19094,7 +19148,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.residual_statistics"
     },
     {
       "definition": {
@@ -19168,7 +19223,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.residual_statistics"
     },
     {
       "definition": {
@@ -19464,7 +19520,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.rotated_rectangle"
     },
     {
       "definition": {
@@ -19522,7 +19579,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.rotated_rectangle"
     },
     {
       "definition": {
@@ -19772,7 +19830,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.segment.colour_class"
     },
     {
       "definition": {
@@ -19834,7 +19893,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.segment.colour_class"
     },
     {
       "definition": {
@@ -20291,7 +20351,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.segment2d"
     },
     {
       "definition": {
@@ -20332,7 +20393,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.segment2d"
     },
     {
       "definition": {
@@ -20523,7 +20585,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.statistics"
     },
     {
       "definition": {
@@ -20658,7 +20721,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.statistics"
     },
     {
       "definition": {
@@ -23347,7 +23411,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.transform2d"
     },
     {
       "definition": {
@@ -23419,7 +23484,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.transform2d"
     },
     {
       "definition": {
@@ -23510,7 +23576,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.vector2d"
     },
     {
       "definition": {
@@ -23558,7 +23625,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.vector2d"
     }
   ],
   "operations": [

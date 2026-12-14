@@ -210,6 +210,29 @@
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
+/* The ports of a node in the hand, where its handles will be. */
+.ov-held-port {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--card);
+  border-radius: 100%;
+  transform: translate(-50%, -50%);
+}
+.ov-held-port.right {
+  right: 0;
+  left: auto;
+  transform: translate(50%, -50%);
+}
+/* Nothing under the hand answers to it while it carries something. */
+.ov-carrying,
+.ov-carrying * {
+  cursor: grabbing !important;
+}
+.svelte-flow .svelte-flow__edge.ov-edge-opens .svelte-flow__edge-path {
+  opacity: 0.15;
+}
 .svelte-flow .svelte-flow__handle::after {
   content: "";
   position: absolute;

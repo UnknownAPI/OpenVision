@@ -74,6 +74,36 @@ values. The exact value stays available.
 **Density and scaling** (14): comfortable and compact; both themes with equal
 care; contrast measured, not assumed.
 
+## Placing a node
+
+From the library to the graph (`graph/carry.svelte.ts`; places and distances in
+`graph/propose.ts`, which knows nothing of the window):
+
+1. The row answers to the press; the backend is asked what the node finds in the
+   graph (`insertion_offer`), so that the answer is there when the hand moves.
+2. After 4 pixels the row becomes the node, drawn by the node renderer in the size it
+   will have, held where the row was taken. Only its transform is written, in the
+   pointer event itself.
+3. Once per picture, what a drop would do is found and drawn: lines of the edges around
+   (caught at 7 pixels, held to 11), a free port it belongs to within 170 pixels, or a
+   connection under it, which opens while the nodes after it make room. Alt: none of it.
+4. Let go of: **one** change with the node, its connections and the places of those that
+   made room (`apply_edits_moving`); one undo takes it all back. Escape, outside a graph, a
+   lost pointer or window: nothing happened, and it goes back to its row.
+
+Ports are judged by the compiler, never by their type names in the window. The same
+without a hand: Enter in the search, a double click, the button of the row or *Add …* in
+the list of everything put the node after the chosen one and connect it. `carry` is the
+only thing that knows what is in the hand; what else can be carried goes through it.
+
+A row of the library is one line: name, colour of what it gives. What it needs is told
+when the pointer rests on it. Favourites and what was added last stand first; what only
+builds or takes apart a structure stands last; a filter shows what can follow the chosen
+node (`followers`).
+
+What is said of a picture never moves it: the value under the pointer lies over the
+picture, and one line of the pane is kept for the rest.
+
 ## Motion
 
 Starting values from section 23, to be judged on real interactions and changed:

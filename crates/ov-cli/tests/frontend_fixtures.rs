@@ -153,6 +153,13 @@ fn frontend_fixtures_match_the_backend() {
     // The temporary directory is not part of the fixture.
     document["path"] = Value::from("foreground_ratio.ovflow.json");
     check("document.json", &json(&document), &mut stale);
+    // What an editor is told when an Invert is taken from the library.
+    let offer = session.insertion_offer(ov_session::EditCommand::AddNode {
+        node_type: ov_core::NodeTypeId::new("example.image.invert").unwrap(),
+        id: None,
+        position: None,
+    });
+    check("insertion-offer.json", &json(&offer.unwrap()), &mut stale);
 
     let run = session.run().unwrap();
     check("run.json", &json(&run), &mut stale);

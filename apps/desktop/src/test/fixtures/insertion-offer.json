@@ -1,0 +1,107 @@
+{
+  "connections": [
+    {
+      "from": {
+        "node": "threshold",
+        "port": "image"
+      },
+      "input": "image",
+      "output": "image",
+      "to": {
+        "node": "count",
+        "port": "image"
+      }
+    },
+    {
+      "from": {
+        "node": "load",
+        "port": "image"
+      },
+      "input": "image",
+      "output": "image",
+      "to": {
+        "node": "gray",
+        "port": "image"
+      }
+    },
+    {
+      "from": {
+        "node": "gray",
+        "port": "image"
+      },
+      "input": "image",
+      "output": "image",
+      "to": {
+        "node": "invert",
+        "port": "image"
+      }
+    },
+    {
+      "from": {
+        "node": "invert",
+        "port": "image"
+      },
+      "input": "image",
+      "output": "image",
+      "to": {
+        "node": "threshold",
+        "port": "image"
+      }
+    }
+  ],
+  "definition": {
+    "capabilities": {
+      "deterministic": true,
+      "reads_files": false,
+      "side_effects": false,
+      "stateful": false
+    },
+    "category": "Image/Example",
+    "description": "Inverts every colour channel (255 − value). Alpha is preserved.",
+    "display_name": "Invert",
+    "id": "example.image.invert",
+    "inputs": [
+      {
+        "default": null,
+        "description": "",
+        "display_name": "Image",
+        "id": "image",
+        "type": "core.image"
+      }
+    ],
+    "outputs": [
+      {
+        "description": "",
+        "display_name": "Image",
+        "id": "image",
+        "type": "core.image"
+      }
+    ],
+    "type_params": [],
+    "version": 1
+  },
+  "inputs": {
+    "image": [
+      {
+        "node": "gray",
+        "port": "image"
+      },
+      {
+        "node": "invert",
+        "port": "image"
+      },
+      {
+        "node": "load",
+        "port": "image"
+      },
+      {
+        "node": "threshold",
+        "port": "image"
+      }
+    ]
+  },
+  "node": "invert_2",
+  "outputs": {
+    "image": []
+  }
+}

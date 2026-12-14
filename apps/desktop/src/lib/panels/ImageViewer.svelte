@@ -411,6 +411,8 @@
   let dragging: { x: number; y: number } | null = null;
   /** Where the pointer is over the panel, while it is. */
   let pointer: { x: number; y: number } | null = null;
+  /** The hand is where the readout stands. */
+  let low = $state(false);
 
   // Exploratory analysis from source pixels (`ImageAnalysis.svelte`): the
   // profile tool draws a segment in source pixels, the histogram covers the
@@ -957,7 +959,7 @@
 
   function pointerMove(event: PointerEvent) {
     const point = local(event);
-    pointer = point;
+    pointer = point; low = pointer.y > size.height - 48;
     shareCursor(point);
     if (dragged && source && current) {
       const free = fromScreen(view, current.info, source, point.x, point.y);
@@ -1792,9 +1794,11 @@
       </div>
     {/if}
   </div>
-  <!-- Wraps between items in a narrow pane; an item keeps to one line. -->
+  <!-- One line of the pane is its own. What needs more lies over the picture:
+       the picture never moves for what is said about it. -->
+  <div class="relative h-5 shrink-0">
   <div
-    class="flex min-h-5 shrink-0 flex-wrap items-center gap-x-3 border-t px-2 font-mono text-[11px] leading-5 text-muted-foreground [&>*]:max-w-full [&>*]:truncate"
+    class="absolute inset-x-0 bottom-0 z-10 flex min-h-5 flex-wrap items-center gap-x-3 border-t bg-panel px-2 font-mono text-[11px] leading-5 text-muted-foreground [&>*]:max-w-full [&>*]:truncate"
     data-testid="image-info"
   >
     {#if current}
@@ -1892,19 +1896,23 @@
           >{sceneRasterList.problems.length} raster overlay(s) not shown</span
         >
       {/if}
-      {#if rasterSample}
-        <span class="ml-auto" data-testid="raster-value" title="Exact value of the raster overlay under the pointer"
-          >{rasterSample.key.split(':')[0]}: {rasterSample.text ?? '…'}</span
-        >
-      {/if}
-      {#if sample}
-        <span class={rasterSample ? '' : 'ml-auto'} data-testid="pixel">x {sample.x} y {sample.y}</span>
-        <span data-testid="pixel-values" title="Values of the source pixel, at full resolution"
-          >{#if sample.values === null}…{:else}{#each sample.values as value, index (index)}{(sample.channels === 1 ? ['I'] : ['R', 'G', 'B', 'A'])[index]}
-              {value}{' '}{/each}{/if}</span
-        >
+      <!-- Under the hand, so that it never takes the pointer away, and out of its way. -->
+      {#if sample || rasterSample}
+        <div class="pointer-events-none absolute right-2 bottom-full flex gap-x-3 rounded-lg bg-panel/90 px-2 text-foreground shadow-sm {low ? 'mb-14' : 'mb-2'}" data-testid="readout">
+          {#if rasterSample}
+            <span class="truncate" data-testid="raster-value" title="Exact value of the raster overlay under the pointer">{rasterSample.key.split(':')[0]}: {rasterSample.text ?? '…'}</span>
+          {/if}
+          {#if sample}
+            <span class="shrink-0" data-testid="pixel">x {sample.x} y {sample.y}</span>
+            <span class="shrink-0" data-testid="pixel-values" title="Values of the source pixel, at full resolution"
+              >{#if sample.values === null}…{:else}{#each sample.values as value, index (index)}{(sample.channels === 1 ? ['I'] : ['R', 'G', 'B', 'A'])[index]}
+                  {value}{' '}{/each}{/if}</span
+            >
+          {/if}
+        </div>
       {/if}
     {/if}
+  </div>
   </div>
   {#if tool === 'measure' && current}
     <MeasurePanel tool={measures} />

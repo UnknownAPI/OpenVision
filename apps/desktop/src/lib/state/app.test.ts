@@ -286,16 +286,6 @@ describe('AppModel', () => {
     expect(backend.callsTo('applyEdit')).toHaveLength(0);
   });
 
-  it('leaves the placement of a node added without a position to the backend', async () => {
-    const { model, backend } = await ready();
-    await model.addNode('example.image.invert');
-    await model.addNode('example.image.invert', { x: 5, y: 6 });
-    expect(backend.callsTo('applyEdit').map(([command]) => command)).toEqual([
-      { op: 'add_node', node_type: 'example.image.invert', id: null, position: null },
-      { op: 'add_node', node_type: 'example.image.invert', id: null, position: { x: 5, y: 6 } },
-    ]);
-  });
-
   it('distinguishes a selection made elsewhere from one made on the canvas', async () => {
     const { model } = await ready();
     model.select(['gray']);

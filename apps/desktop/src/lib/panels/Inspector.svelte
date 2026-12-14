@@ -2,6 +2,7 @@
   // Inspector for the selected node. Every field is derived from the node's
   // definition in the backend catalog: there is no per-node-type code.
   import Eye from '@lucide/svelte/icons/eye';
+  import File from '@lucide/svelte/icons/file';
   import FileDown from '@lucide/svelte/icons/file-down';
   import Move from '@lucide/svelte/icons/move';
   import ChartLine from '@lucide/svelte/icons/chart-line';
@@ -50,6 +51,7 @@
   const variables = $derived(Object.entries(model.current?.variables ?? {}));
   // At the top level and inside the subgraph run the canvas shows.
   const results = $derived(view ? model.outputsOf(view.nodeId) : []);
+  const files = $derived(view ? model.bench.project.filesOf(model.doc?.path ?? null, model.scope, view.nodeId) : []);
   const resultsPath = $derived(view ? model.pathOf(view.nodeId) : null);
 
   type Mode = 'default' | 'const' | 'input' | 'connection' | 'variable' | 'expression';
@@ -331,6 +333,17 @@
             {#if definition?.capabilities.side_effects}<span class="border border-warning px-1 text-warning rounded-md">side effects</span>{/if}
           </div>
         {/if}
+        {#each files as file (file.path)}
+          <button
+            class="mt-1 flex max-w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-[11px] {file.missing ? 'text-destructive' : 'text-muted-foreground'} hover:bg-accent hover:text-foreground"
+            title={file.missing ? `${file.path} is not there` : `Show ${file.path} in the project`}
+            disabled={file.missing || !model.bench.project.all.some((entry) => entry.path === file.path)}
+            data-testid="node-file"
+            onclick={() => model.bench.project.reveal(file.path)}
+          >
+            <File class="size-3 shrink-0" /><span class="truncate">{file.path}</span>
+          </button>
+        {/each}
         <label class="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
           <input
             type="checkbox"

@@ -44,6 +44,7 @@ import { graphOf, outOfDate, projectGraph, type Graph, type GraphContent } from 
 import { runAt, subgraphsAlong, type RunStep } from '$lib/graph/trace';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
+import type { Position } from '$lib/bindings/Position';
 import type { PortDirection } from '$lib/bindings/PortDirection';
 import type { TypeDefinition } from '$lib/bindings/TypeDefinition';
 import type { Type } from '$lib/bindings/Type';
@@ -537,7 +538,7 @@ export class AppModel {
    * only means no feedback; the connection itself is validated when made.
    */
   async beginConnection(node: NodeId, port: PortId, direction: PortDirection): Promise<void> {
-    beginConnection(node, port, direction);
+    beginConnection(node, port, direction, this);
     try {
       setCandidates(node, port, await this.#backend.connectionCandidates(this.scope, node, port, direction));
     } catch {
@@ -712,24 +713,35 @@ export class AppModel {
     }
   }
 
+  /** `command` as it applies to the graph of `scope`; what is about the whole workflow stays as it is. */
+  scoped(command: EditCommand, scope: SubgraphId | null = this.scope): EditCommand {
+    const whole =
+      command.op === 'set_metadata' ||
+      command.op === 'set_subgraph' ||
+      command.op === 'remove_subgraph' ||
+      command.op === 'duplicate_subgraph' ||
+      command.op === 'add_operation' ||
+      command.op === 'within';
+    return scope === null || whole ? command : { op: 'within', subgraph: scope, command };
+  }
+
+  /** Adds a node with what connects it and the places of those that make room: one change. It is selected then. */
+  async place(commands: EditCommand[], node: NodeId | null, moves: Record<NodeId, Position> = {}): Promise<boolean> {
+    const added = await this.edit(commands, { moves });
+    if (added && node !== null && this.current?.nodes[node] !== undefined) this.focusNode(node);
+    return added;
+  }
+
   /**
    * Sends one edit command, or several as one change; the returned
    * snapshot replaces the document. A command that edits a graph applies
    * to the graph that is shown, unless `unscoped`: commands the backend
    * made for a graph it names already (`replaceResource`).
    */
-  async edit(command: EditCommand | EditCommand[], options: { unscoped?: boolean } = {}): Promise<boolean> {
+  async edit(command: EditCommand | EditCommand[], options: { unscoped?: boolean; moves?: Record<NodeId, Position> } = {}): Promise<boolean> {
     const scope = options.unscoped ? null : this.scope;
-    const scoped = (command: EditCommand): EditCommand => {
-      const whole =
-        command.op === 'set_metadata' ||
-        command.op === 'set_subgraph' ||
-        command.op === 'remove_subgraph' ||
-        command.op === 'duplicate_subgraph' ||
-        command.op === 'add_operation' ||
-        command.op === 'within';
-      return scope === null || whole ? command : { op: 'within', subgraph: scope, command };
-    };
+    const scoped = (one: EditCommand) => this.scoped(one, scope);
+    const moves = options.moves ?? {};
     const document = this.documentEpoch;
     return this.#inOrder(async () => {
       // Meant for a document that is no longer open.
@@ -739,7 +751,9 @@ export class AppModel {
         // Several commands are one change: one revision, one undo step.
         this.#accept(
           Array.isArray(command)
-            ? await this.#backend.applyEdits(command.map(scoped), revision)
+            ? Object.keys(moves).length > 0
+              ? await this.#backend.applyEditsMoving(command.map(scoped), revision, scope, moves)
+              : await this.#backend.applyEdits(command.map(scoped), revision)
             : await this.#backend.applyEdit(scoped(command), revision),
         );
       });
@@ -833,22 +847,9 @@ export class AppModel {
     if (run) this.showRun(steps);
   }
 
-  /** Adds a node that runs `subgraph` once to the graph that is shown. */
-  addCall(subgraph: SubgraphId, position: { x: number; y: number } | null = null): Promise<boolean> {
-    return this.edit({ op: 'insert_node', id: null, node: { call: subgraph }, position });
-  }
-
   /** Adds a node that writes a state variable of the graph that is shown. */
   addSet(variable: VariableId, position: { x: number; y: number } | null = null): Promise<boolean> {
     return this.edit({ op: 'insert_node', id: null, node: { set: variable }, position });
-  }
-
-  /**
-   * Adds a structured operation the catalog offers, with new empty
-   * subgraphs for it to run, to the graph that is shown.
-   */
-  addOperation(operation: string, position: { x: number; y: number } | null = null): Promise<boolean> {
-    return this.edit({ op: 'add_operation', operation, within: this.scope, id: null, position });
   }
 
   /** Creates an empty subgraph and opens it. */
@@ -1313,11 +1314,6 @@ export class AppModel {
   focusNode(node: NodeId): void {
     this.selection = [node];
     this.selectionEpoch += 1;
-  }
-
-  /** Adds a node. Without a position the backend chooses a free place. */
-  addNode(nodeType: NodeTypeId, position: { x: number; y: number } | null = null): Promise<boolean> {
-    return this.edit({ op: 'add_node', node_type: nodeType, id: null, position });
   }
 
   dismissError(): void {

@@ -17,8 +17,9 @@
     type Viewport,
   } from '@xyflow/svelte';
   import { untrack } from 'svelte';
-  import { connection, mayConnect } from '$lib/graph/connection.svelte';
-  import { accepts, carry, dropped, letGo, tray } from '$lib/graph/dnd.svelte';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { connection, mayConnect, setOwner } from '$lib/graph/connection.svelte';
+  import { still } from '$lib/shell/motion';
   import { parseEdgeId } from '$lib/graph/projection';
   import type { AppModel } from '$lib/state/app.svelte';
   import NodeHost from './NodeHost.svelte';
@@ -27,12 +28,16 @@
   import { arrange, type Arrangement } from './arrange';
   import { DRAW_ALL_UP_TO, selectNodes, showEdges, showNodes } from './flow';
   import { groupFrames } from './groups';
+  import ProposalLayer from './ProposalLayer.svelte';
   import SelectionTools from './SelectionTools.svelte';
 
   let { model, pane = 0 }: { model: AppModel; pane?: number } = $props();
 
   const nodeTypes = { ov: NodeHost };
   const flow = useSvelteFlow();
+  setOwner(() => model);
+  // Nodes can be put here from the library, and by the keyboard.
+  $effect(() => carry.register({ model, flow, element: canvas, enter: () => { if (model.bench.panes.length > pane) model.bench.focus = pane as 0 | 1; } }));
 
   let nodes = $state.raw<Node[]>([]);
   let edges = $state.raw<Edge[]>([]);
@@ -60,6 +65,41 @@
   $effect(() => {
     const graph = model.graph;
     untrack(() => redraw(graph));
+  });
+
+  // Nodes make room for one that is put between them: they move there while it
+  // is in the hand, and back when the hand goes on. When it is let go the
+  // document says where they are.
+  const here = $derived(carry.over?.model === model);
+  const wanted = $derived(here && carry.proposal ? carry.proposal.room.by : 0);
+  let given = 0;
+  let giving: ReadonlySet<string> = new Set();
+  $effect(() => {
+    const to = wanted;
+    const settling = carry.phase === 'settling';
+    if (to === given) return;
+    if (to > 0) giving = untrack(() => carry.proposal!.room.ids);
+    const from = given;
+    const began = performance.now();
+    const stored = untrack(() => new Map(model.graph.nodes.map((node) => [node.id, node.position])));
+    let frame = 0;
+    const step = (now: number) => {
+      const t = still() || settling ? 1 : Math.min(1, (now - began) / 130);
+      given = from + (to - from) * (1 - (1 - t) ** 3);
+      nodes = nodes.map((node) => (giving.has(node.id) && stored.has(node.id) ? { ...node, position: { x: stored.get(node.id)!.x + given, y: stored.get(node.id)!.y } } : node));
+      if (t < 1) frame = requestAnimationFrame(step);
+      else if (to === 0) redraw(model.graph);
+    };
+    untrack(() => step(began));
+    return () => cancelAnimationFrame(frame);
+  });
+  // The connection that opens gives way to what it would become.
+  const opens = $derived(here && carry.proposal ? carry.proposal.edge : null);
+  $effect(() => {
+    const id = opens;
+    if (id === null) return;
+    untrack(() => (edges = edges.map((edge) => (edge.id === id ? { ...edge, class: `${edge.class ?? ''} ov-edge-opens` } : edge))));
+    return () => untrack(() => (edges = edges.map((edge) => (edge.id === id ? { ...edge, class: String(edge.class ?? '').replace(' ov-edge-opens', '') } : edge))));
   });
 
   // A different document or a different graph of it: take its stored viewport.
@@ -189,16 +229,6 @@
     if (!same) void model.updateLayout({ op: 'set_viewport', viewport: next });
   }
 
-  function drop(event: DragEvent) {
-    const brought = dropped(event);
-    letGo();
-    if (!brought) return;
-    event.preventDefault();
-    const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    if (brought.kind === 'node') void model.addNode(brought.id, position);
-    else void model.addCall(brought.id, position);
-  }
-
   // A node that runs a subgraph offers to open it. The node renderer only
   // marks the control; where it leads is decided here.
   function opened(event: MouseEvent) {
@@ -216,17 +246,10 @@
   class="h-full w-full"
   bind:this={canvas}
   data-pane={pane}
+  data-opens={opens}
   onkeyup={keyup}
   role="application"
   aria-label="Workflow graph"
-  ondragover={(event) => {
-    if (!accepts(event)) return;
-    event.preventDefault();
-    carry({ x: event.clientX, y: event.clientY });
-  }}
-  ondragleave={() => carry(null)}
-  data-holding={tray.held?.over ? tray.held.id : undefined}
-  ondrop={drop}
   onclick={opened}
 >
   <SvelteFlow
@@ -278,9 +301,10 @@
     {#if model.selection.length > 0}
       <Panel position="bottom-center" class="!max-w-[calc(100%-190px)]"><SelectionTools {model} onarrange={arrangeSelection} /></Panel>
     {/if}
+    <ProposalLayer {model} />
     <Background />
     <!-- What is fitted leaves the tools below it free. -->
-    <Controls showLock={false} fitViewOptions={{ padding: { x: 0.06, top: '16px', bottom: '56px' } }} />
+    <Controls showLock={false} fitViewOptions={{ padding: { x: '24px', top: '16px', bottom: '56px' } }} />
     <MiniMap pannable zoomable width={128} height={88} />
   </SvelteFlow>
 </div>

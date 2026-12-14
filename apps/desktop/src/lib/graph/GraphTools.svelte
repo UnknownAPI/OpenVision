@@ -22,7 +22,7 @@
     const id = found[foundIndex % found.length]!;
     foundIndex += 1;
     model.focusNode(id);
-    void flow.fitView({ nodes: [{ id }], duration: 200, maxZoom: 1.2, padding: 0.5 });
+    void flow.fitView({ nodes: [{ id }], duration: 200, maxZoom: 1.2, padding: '17%' });
   }
 
   /** A note in the middle of the visible part of the canvas. */

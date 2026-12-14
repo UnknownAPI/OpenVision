@@ -249,6 +249,27 @@ describe('the files of a project', () => {
     expect(bench.project.entries?.map((e) => e.path)).toEqual(['ab.json']);
   });
 
+  it('are shown among the others from the menu and from the node that reads them', async () => {
+    const { bench, backend } = await window();
+    const model = { path: 'models/in/plate.ovpattern.json', category: 'resource' as const, bytes: 1, references: [] };
+    const flow = { ...entry('flows/plate.ovflow.json'), references: [{ path: model.path, from: 'load_model', missing: false }, { path: 'gone.png', from: 'part/load', missing: true }] };
+    backend.workbench = (async () => ({ total: 2, entries: [flow, model], truncated: false })) as never;
+    bench.project.folder = 'C:/parts';
+    await bench.project.load();
+    const open = 'C:/parts/flows/plate.ovflow.json';
+    expect(bench.project.filesOf(open, null, 'load_model').map((r) => r.path)).toEqual([model.path]);
+    expect(bench.project.filesOf(open, 'part', 'load')).toMatchObject([{ missing: true }]);
+    expect(bench.project.filesOf('C:/elsewhere/plate.ovflow.json', null, 'load_model')).toEqual([]);
+
+    // A search would hide it.
+    bench.project.query = 'flows';
+    await bench.project.reveal(model.path);
+    expect(bench.shell.side).toBe('project');
+    expect(bench.project.query).toBe('');
+    expect(bench.project.memory.get('fold:models', false) && bench.project.memory.get('fold:models/in', false)).toBe(true);
+    expect(bench.project.sought).toEqual({ path: model.path });
+  });
+
   it('are known among the open documents, however the path is written', async () => {
     const { bench } = await window();
     bench.project.folder = 'C:\\parts\\';

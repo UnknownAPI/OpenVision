@@ -17,7 +17,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use documents::{AppState, BatchRun, DebugRun, Doc};
 use ov_core::{
-    CancellationToken, Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type,
+    CancellationToken, Literal, NodeId, NodeTypeId, Overlay, Placement, PortId, Registry,
+    SubgraphId, Type,
 };
 use ov_session::{
     BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
@@ -152,6 +153,12 @@ fn insertion_offer(state: Doc, command: EditCommand) -> CommandResult<InsertionO
         .session()
         .insertion_offer(command)
         .map_err(|e| view(e.into()))
+}
+
+/// The node types that may come after `node` (`Session::followers`).
+#[tauri::command(async)]
+fn followers(state: Doc, subgraph: Option<SubgraphId>, node: NodeId) -> Vec<NodeTypeId> {
+    state.session().followers(subgraph.as_ref(), &node)
 }
 
 /// One change for which other nodes make room (`Session::transact_moving`).
@@ -1097,6 +1104,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             reload_document,
             connection_candidates,
             insertion_offer,
+            followers,
             apply_edits_moving,
             check_expression,
             literal_overlays,

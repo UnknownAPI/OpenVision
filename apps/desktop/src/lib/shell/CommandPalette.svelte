@@ -5,6 +5,7 @@
   import Search from '@lucide/svelte/icons/search';
   import { onMount } from 'svelte';
   import { fileName } from '$lib/format';
+  import { carry } from '$lib/graph/carry.svelte';
   import { allCommands, can, shownKeys } from './commands';
   import { best, type Named } from './find';
   import type { Workbench } from './workbench.svelte';
@@ -40,7 +41,7 @@
   const model = $derived(bench.active);
   const atWork = $derived(!bench.studio.open && !bench.data.open);
   const nodes = $derived<Entry[]>(atWork ? model.graph.nodes.map((n) => ({ id: `node ${n.id}`, name: n.id, also: n.data.title, group: 'In this graph', run: () => model.focusNode(n.id) })) : []);
-  const kinds = $derived<Entry[]>(atWork ? (model.catalog?.nodes ?? []).map(({ definition: d }) => ({ id: `add ${d.id}`, name: `Add ${d.display_name}`, also: `${d.id} ${d.category ?? ''}`, group: 'Node', run: () => model.addNode(d.id) })) : []);
+  const kinds = $derived<Entry[]>(atWork ? (model.catalog?.nodes ?? []).map(({ definition: d }) => ({ id: `add ${d.id}`, name: `Add ${d.display_name}`, also: `${d.id} ${d.category ?? ''}`, group: 'Node', run: () => carry.add({ kind: 'node', id: d.id, name: d.display_name, definition: d }, model) })) : []);
 
   const found = $derived.by<Entry[]>(() => {
     const text = query.trim();

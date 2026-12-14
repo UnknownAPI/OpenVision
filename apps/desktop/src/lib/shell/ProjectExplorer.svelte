@@ -14,7 +14,7 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Search from '@lucide/svelte/icons/search';
   import Workflow from '@lucide/svelte/icons/workflow';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
   import type { Category } from '$lib/bindings/Category';
@@ -43,7 +43,7 @@
   $effect(() => {
     void project.folder;
     untrack(() => {
-      project.query = project.memory.get(QUERY, '');
+      if (project.sought === null) project.query = project.memory.get(QUERY, '');
       if (project.folder !== null && project.entries === null) void project.load();
     });
   });
@@ -72,6 +72,18 @@
     folds[branch.path] = next;
     project.memory.set(`fold:${branch.path}`, next);
   }
+  let rows = $state<HTMLElement>();
+  $effect(() => {
+    const { sought } = project;
+    if (sought === null || !rows) return;
+    folds = {};
+    void tick().then(() => {
+      const row = rows?.querySelector<HTMLElement>(`[data-testid="file-${CSS.escape(sought.path)}"]`);
+      row?.scrollIntoView({ block: 'nearest' });
+      row?.focus();
+      if (project.sought === sought) project.sought = null;
+    });
+  });
   const tree = $derived(treeOf(project.entries ?? []));
   const here = $derived(project.inside(model.doc?.path ?? null));
   const open = $derived(new Set(bench.documents.map((d) => project.inside(d.doc?.path ?? null))));
@@ -115,7 +127,7 @@
     <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3 text-xs" use:scrolled={[project.memory, 'project']}>
       {#if project.error}<p class="ov-text px-2 py-1 text-destructive" role="alert">{project.error}</p>{/if}
       <!-- svelte-ignore a11y_interactive_supports_focus -->
-      <div role="tree" aria-label="Files of the project" onkeydown={key}>
+      <div role="tree" aria-label="Files of the project" onkeydown={key} bind:this={rows}>
         {@render branch(tree)}
       </div>
       {#if project.entries?.length === 0 && !project.error}<p class="px-2 py-2 text-muted-foreground">{searched ? 'Nothing in this folder is like that.' : 'Nothing here that OpenVision knows.'}</p>{/if}

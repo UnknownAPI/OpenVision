@@ -4,6 +4,8 @@
 // The frontend holds no workflow model of its own: every mutation is sent as
 // a command and answered with a complete `DocumentState` snapshot.
 
+import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
+import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { Plot } from '$lib/bindings/Plot';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
@@ -116,6 +118,12 @@ export interface Backend {
    * step, or nothing if any of them is refused.
    */
   applyEdits(commands: EditCommand[], expectedRevision: number | null): Promise<DocumentState>;
+  /** Like `applyEdits`, for a change that nodes of the graph of `subgraph` make room for: they move in the same undo step. */
+  applyEditsMoving(commands: EditCommand[], expectedRevision: number | null, subgraph: SubgraphId | null, moves: Record<NodeId, Position>): Promise<DocumentState>;
+  /** What the node `command` would add finds in the graph it is brought to; changes nothing. */
+  insertionOffer(command: EditCommand): Promise<InsertionOffer>;
+  /** The node types that take something `node` gives. */
+  followers(subgraph: SubgraphId | null, node: NodeId): Promise<NodeTypeId[]>;
   /**
    * The ports a connection starting at this port could end at, judged by the
    * compiler. `subgraph` is the graph the port is in; `null` is the

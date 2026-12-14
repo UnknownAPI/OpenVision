@@ -15,6 +15,7 @@ import { DataModel } from '$lib/state/data.svelte';
 import { StudioModel } from '$lib/state/studio.svelte';
 import { TasksModel } from '$lib/state/tasks.svelte';
 import { list, orNull, Shelf, small, soon, text, type Small } from './kept';
+import { LibraryModel } from './library.svelte';
 import { insideOf, ProjectModel } from './project.svelte';
 import { ShellModel, type Theme } from './shell.svelte';
 
@@ -50,6 +51,8 @@ export class Workbench {
   /** Copied nodes paste into any document of the window. */
   clipboard = $state.raw<Fragment | null>(null);
   readonly shell = new ShellModel();
+  /** What this person likes of the node library. */
+  readonly library = new LibraryModel();
   readonly studio: StudioModel = new StudioModel(() => this.active);
   readonly data: DataModel = new DataModel(() => this.active);
   readonly tasks: TasksModel = new TasksModel(() => this.active);

@@ -230,3 +230,23 @@ fn only_a_command_that_adds_a_node_has_an_offer() {
         .unwrap();
     assert!(offer.inputs.contains_key(&port("condition")));
 }
+
+#[test]
+fn what_may_come_after_a_node() {
+    let session = opened(RATIO);
+    let after = |id: &str| session.followers(None, &node(id));
+    let has = |found: &[NodeTypeId], id: &str| found.iter().any(|ty| ty.as_str() == id);
+    let images = after("gray");
+    assert!(has(&images, "std.image.threshold") && has(&images, "example.image.invert"));
+    assert!(!has(&images, "std.logic.not"));
+    assert!(has(&after("compare"), "std.logic.not"));
+    assert!(after("gone").is_empty());
+    // Every one of them does, by what is offered for it.
+    for ty in images.iter().take(40) {
+        let offer = session
+            .insertion_offer(add(ty.as_str(), None, None))
+            .unwrap();
+        let from = |ports: &Vec<PortRef>| ports.iter().any(|p| p.node == node("gray"));
+        assert!(offer.inputs.values().any(from), "{ty}");
+    }
+}

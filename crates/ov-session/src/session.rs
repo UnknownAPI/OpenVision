@@ -8,8 +8,9 @@ use std::sync::Arc;
 use ov_core::mapping::MappingValue;
 use ov_core::{
     CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, FunctionDefinition, Image,
-    InterfaceId, Literal, NodeDefinition, NodeId, Overlay, Placement, PortId, Registry, Resources,
-    SubgraphId, Type, TypeDefinition, Value, ValueSummary, VariableId,
+    InterfaceId, Literal, NodeDefinition, NodeId, NodeTypeId, Overlay, Placement, PortId, Registry,
+    Resources, SubgraphId, Type, TypeDefinition, TypeId, TypeKind, Value, ValueSummary, VariableId,
+    struct_fields_node_id, struct_make_node_id,
 };
 use ov_engine::{
     Binding, BodyChoices, Budget, Collected, ExecutionReport, Executor, GraphAnalysis, NodeReport,
@@ -152,6 +153,11 @@ pub struct CatalogNode {
     pub definition: NodeDefinition,
     /// The extension that registered the node.
     pub extension: ExtensionId,
+    /// The structure this node only puts together or takes apart: there are
+    /// two for every one, and a library may list them by themselves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub structure: Option<TypeId>,
 }
 
 /// A complete snapshot of the open document. Every operation that can change
@@ -1113,6 +1119,13 @@ impl Session {
 
     /// All registered extensions, types and node definitions.
     pub fn catalog(&self) -> Catalog {
+        let structures: BTreeMap<NodeTypeId, &TypeId> = (self.registry.types())
+            .filter(|ty| matches!(ty.kind, TypeKind::Struct { .. }))
+            .flat_map(|ty| {
+                let nodes = [struct_make_node_id(ty), struct_fields_node_id(ty)];
+                nodes.into_iter().flatten().map(move |node| (node, &ty.id))
+            })
+            .collect();
         Catalog {
             extensions: self.registry.extensions().cloned().collect(),
             types: self.registry.types().cloned().collect(),
@@ -1122,6 +1135,7 @@ impl Session {
                 .map(|node| CatalogNode {
                     definition: node.definition.clone(),
                     extension: node.extension.clone(),
+                    structure: (structures.get(&node.definition.id)).map(|ty| (*ty).clone()),
                 })
                 .collect(),
             functions: self

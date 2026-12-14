@@ -3,6 +3,7 @@
 // listed, sorted into kinds or checked here.
 import type { Category } from '$lib/bindings/Category';
 import type { ProjectEntry } from '$lib/bindings/ProjectEntry';
+import type { Reference } from '$lib/bindings/Reference';
 import type { Usage } from '$lib/bindings/workbench/Usage';
 import { toBackendError } from '$lib/backend/api';
 import { Memory } from './kept';
@@ -38,6 +39,8 @@ export class ProjectModel {
   problems = $state(false);
   /** The file whose users are shown, and they. */
   usage = $state.raw<{ path: string; usage: Usage } | null>(null);
+  /** The file to bring into sight; asked for again, it is another object. */
+  sought = $state.raw<{ path: string } | null>(null);
   #ticket = 0;
 
   constructor(bench: Workbench) {
@@ -96,6 +99,26 @@ export class ProjectModel {
   /** The path of an open document inside the folder, as the index writes it. */
   inside(file: string | null): string | null {
     return this.folder === null ? null : insideOf(this.folder, file);
+  }
+
+  /** The files a node reads, as the saved workflow says. */
+  filesOf(file: string | null, subgraph: string | null, node: string): Reference[] {
+    const here = this.inside(file);
+    const from = subgraph === null ? node : `${subgraph}/${node}`;
+    return here === null ? [] : (this.all.find((entry) => entry.path === here)?.references.filter((reference) => reference.from === from) ?? []);
+  }
+
+  /** Shows a file of the folder among the others: no search, its folders open. */
+  async reveal(path: string): Promise<void> {
+    this.#bench.shell.show('project');
+    const searched = this.query !== '' || this.category !== null || this.problems;
+    this.query = '';
+    this.category = null;
+    this.problems = false;
+    const parts = path.split('/');
+    for (let i = 1; i < parts.length; i++) this.memory.set(`fold:${parts.slice(0, i).join('/')}`, true);
+    if (searched || this.entries === null) await this.load();
+    this.sought = { path };
   }
 
   /** Opens an entry where it is worked on. */

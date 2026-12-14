@@ -7,7 +7,7 @@
 
 use crate::edit::{self, EditCommand, EditError};
 use crate::session::{PortRef, Session};
-use ov_core::{NodeDefinition, NodeId, PortId, Type};
+use ov_core::{NodeDefinition, NodeId, NodeTypeId, PortId, SubgraphId, Type};
 use ov_engine::{Binding, NodeInstance, NodeTypes, compile, takes};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -176,6 +176,38 @@ impl Session {
             outputs,
             connections,
         })
+    }
+}
+
+impl Session {
+    /// The node types that have to be given something and take it from one of
+    /// the outputs of `node`: what may come after it.
+    pub fn followers(&self, subgraph: Option<&SubgraphId>, node: &NodeId) -> Vec<NodeTypeId> {
+        let registry = self.registry();
+        let analysis = compile(self.workflow(), registry);
+        let types = match subgraph {
+            None => Some(&analysis.node_types),
+            Some(id) => (analysis.subgraphs.get(id)).map(|graph| &graph.node_types),
+        };
+        let Some(types) = types.and_then(|types| types.get(node)) else {
+            return Vec::new();
+        };
+        let none = BTreeMap::new();
+        let outputs: Vec<&Type> = (types.outputs.values())
+            .filter(|ty| ty.is_concrete())
+            .collect();
+        let fits = |definition: &NodeDefinition| {
+            let needed = |input: &&ov_core::InputDefinition| input.default.is_none();
+            definition.inputs.iter().filter(needed).any(|input| {
+                outputs
+                    .iter()
+                    .any(|ty| takes(registry, definition, &none, &[(&input.id, ty)]).is_some())
+            })
+        };
+        (registry.nodes())
+            .filter(|node| fits(&node.definition))
+            .map(|node| node.definition.id.clone())
+            .collect()
     }
 }
 

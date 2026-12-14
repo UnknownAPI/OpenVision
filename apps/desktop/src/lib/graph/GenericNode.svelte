@@ -9,16 +9,34 @@
   import ImageIcon from '@lucide/svelte/icons/image';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-  import { portFeedback } from '$lib/graph/connection.svelte';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { ownerOf, portFeedback } from '$lib/graph/connection.svelte';
   import type { NodeView } from '$lib/graph/projection';
   import type { Type } from '$lib/bindings/Type';
   import { formatDuration, typeColor } from '$lib/format';
 
-  let { data, selected }: { data: NodeView; selected: boolean } = $props();
+  let { data, selected, held = false }: { data: NodeView; selected: boolean; /** In the hand, on no canvas: its ports are only drawn. */ held?: boolean } = $props();
+  const owner = ownerOf();
 
   const invalid = $derived(data.errors.length > 0 || !data.known);
+  /** Still drawn by the hand that put it here. */
+  const arriving = $derived(!held && carry.arriving?.node === data.nodeId && carry.arriving.model === owner?.());
   const handleStyle = (type: Type | null) => `background:${typeColor(type)};width:9px;height:9px;`;
 </script>
+
+{#snippet dot(side: 'in' | 'out', port: string, type: Type | null)}
+  {#if held}
+    <span class="ov-held-port" class:right={side === 'out'} style={handleStyle(type)} data-held-port={side} data-port={port}></span>
+  {:else}
+    <Handle
+      type={side === 'in' ? 'target' : 'source'}
+      position={side === 'in' ? Position.Left : Position.Right}
+      id={port}
+      style={handleStyle(type)}
+      class="ov-port-{portFeedback(data.nodeId, port, side === 'in' ? 'input' : 'output', owner?.())}"
+    />
+  {/if}
+{/snippet}
 
 <div
   class="ov-node w-56 rounded-lg border border-transparent bg-card bg-clip-padding text-card-foreground shadow-[var(--shadow-small)]"
@@ -27,7 +45,8 @@
   class:ring-1={selected}
   class:ring-primary={selected}
   class:opacity-80={data.stale}
-  data-testid="node-{data.nodeId}"
+  class:invisible={arriving}
+  data-testid={held ? undefined : `node-${data.nodeId}`}
   data-status={data.status ?? 'none'}
   data-invalid={invalid}
   data-paused={data.paused ?? 'none'}
@@ -86,22 +105,10 @@
     {/if}
     {#if data.collapsed}
       {#each data.inputs as port (port.id)}
-        <Handle
-            type="target"
-            position={Position.Left}
-            id={port.id}
-            style={handleStyle(port.type)}
-            class="ov-port-{portFeedback(data.nodeId, port.id, 'input')}"
-          />
+        {@render dot('in', port.id, port.type)}
       {/each}
       {#each data.outputs as port (port.id)}
-        <Handle
-            type="source"
-            position={Position.Right}
-            id={port.id}
-            style={handleStyle(port.type)}
-            class="ov-port-{portFeedback(data.nodeId, port.id, 'output')}"
-          />
+        {@render dot('out', port.id, port.type)}
       {/each}
     {/if}
   </div>
@@ -114,13 +121,7 @@
           title="{port.name}: {port.typeText}{port.description ? ' — ' + port.description : ''}"
           data-testid="input-{port.id}"
         >
-          <Handle
-            type="target"
-            position={Position.Left}
-            id={port.id}
-            style={handleStyle(port.type)}
-            class="ov-port-{portFeedback(data.nodeId, port.id, 'input')}"
-          />
+          {@render dot('in', port.id, port.type)}
           <span class="truncate" class:text-destructive={port.hasError}>{port.name}</span>
           <span class="ml-auto max-w-28 truncate font-mono text-[11px] text-muted-foreground">
             {#if port.kind === 'const' || port.kind === 'default'}
@@ -150,13 +151,7 @@
           </span>
           {#if port.published}<span class="text-[11px] text-primary" title="Published workflow output">⇢</span>{/if}
           <span class="truncate">{port.name}</span>
-          <Handle
-            type="source"
-            position={Position.Right}
-            id={port.id}
-            style={handleStyle(port.type)}
-            class="ov-port-{portFeedback(data.nodeId, port.id, 'output')}"
-          />
+          {@render dot('out', port.id, port.type)}
         </div>
       {/each}
     </div>

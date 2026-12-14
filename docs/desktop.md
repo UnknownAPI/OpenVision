@@ -83,7 +83,7 @@ and returns its result:
 `get_catalog`, `get_document`, `new_document`, `open_document`,
 `save_document` (with `overwrite` for the person's explicit decision),
 `disk_status`, `reload_document`, `apply_edit`, `apply_edits` (several
-commands as one change), `undo`, `redo`, `update_layout`, `run_workflow`,
+commands as one change), `apply_edits_moving`, `insertion_offer`, `followers`, `undo`, `redo`, `update_layout`, `run_workflow`,
 `run_progress`, `cancel_run`, `get_last_run`.
 
 - Every command runs on a worker thread, never on the UI thread.

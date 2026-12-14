@@ -142,6 +142,12 @@ async function main() {
   check(true, 'Ctrl+Y redoes it');
 
   console.log('validation');
+  // With nothing chosen it is connected to nothing.
+  const free = await page.evaluate(`(() => { const r = ${q('.svelte-flow__pane')}.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height * 0.6 }; })()`);
+  await page.mouse('mouseMoved', free.x, free.y, { buttons: 0 });
+  await page.mouse('mousePressed', free.x, free.y);
+  await page.mouse('mouseReleased', free.x, free.y);
+  await page.waitFor(`${count('.svelte-flow__node.selected')} === 0`, 'nothing to be chosen');
   await page.evaluate(`${q(tid('library-example.image.invert'))}.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
   await page.waitFor(`${count('.ov-node')} === 8`, 'the added node');
   await page.waitFor(`${count(tid('problem'))} >= 1`, 'a validation problem');

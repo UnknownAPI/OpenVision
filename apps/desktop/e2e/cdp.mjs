@@ -315,32 +315,6 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     });
   }
 
-  /**
-   * Drags what the browser itself drags (`draggable`), from one place to
-   * another in `steps`. The system's own drag loop cannot be driven from
-   * here; the browser hands the data over instead, and gets the same events.
-   */
-  async function carry(from, to, steps = 60) {
-    await send('Input.setInterceptDrags', { enabled: true });
-    try {
-      const began = next('Input.dragIntercepted');
-      await mouse('mouseMoved', from.x, from.y, { buttons: 0 });
-      await mouse('mousePressed', from.x, from.y);
-      await mouse('mouseMoved', from.x + 8, from.y + 8);
-      await mouse('mouseMoved', from.x + 16, from.y + 12);
-      const { data } = await began;
-      await send('Input.dispatchDragEvent', { type: 'dragEnter', x: from.x + 16, y: from.y + 12, data });
-      for (let i = 1; i <= steps; i++) {
-        await send('Input.dispatchDragEvent', { type: 'dragOver', x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps, data });
-        await pause(4);
-      }
-      await send('Input.dispatchDragEvent', { type: 'drop', x: to.x, y: to.y, data });
-      await mouse('mouseReleased', to.x, to.y);
-    } finally {
-      await send('Input.setInterceptDrags', { enabled: false });
-    }
-  }
-
   async function screenshot() {
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     return Buffer.from(data, 'base64');
@@ -352,7 +326,7 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     return centre(selector);
   }
 
-  const page = { send, next, on, carry, evaluate, waitFor, centre: find, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
+  const page = { send, next, on, evaluate, waitFor, centre: find, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
   if (application && process.env.OV_E2E_RECORD) {
     films += 1;
     await record(page, join(process.env.OV_E2E_RECORD, `${basename(process.argv[1] ?? 'page', '.mjs')}${films > 1 ? `-${films}` : ''}`));

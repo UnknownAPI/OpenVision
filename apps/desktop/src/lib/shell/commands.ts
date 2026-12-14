@@ -18,6 +18,7 @@ const builtin: Command[] = [
   { id: 'file.save', name: 'Save', group: 'File', keys: ['Ctrl+S'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.save() },
   { id: 'file.save-as', name: 'Save as…', group: 'File', keys: ['Ctrl+Shift+S'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.saveAs() },
   { id: 'file.close', name: 'Close this workflow', group: 'File', keys: ['Ctrl+W'], typing: true, ready: (b) => !b.active.blank || b.documents.length > 1, run: (b) => b.close() },
+  { id: 'file.show', name: 'Show in the project', group: 'File', also: 'explorer folder reveal', ready: (b) => b.project.inside(doc(b)?.path ?? null) !== null, run: (b) => b.project.reveal(b.project.inside(doc(b)!.path)!) },
   { id: 'file.resource', name: 'Use a saved file…', group: 'File', also: 'model pattern calibration', ready: (b) => doc(b) !== null && b.active.resourceSuffixes.length > 0, run: (b) => b.active.useResourceFile() },
 
   { id: 'edit.undo', name: 'Undo', group: 'Edit', keys: ['Ctrl+Z'], ready: (b) => doc(b)?.can_undo === true, run: (b) => b.active.undo() },

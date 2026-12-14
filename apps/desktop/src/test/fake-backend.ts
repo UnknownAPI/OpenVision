@@ -47,6 +47,7 @@ import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { Fragment } from '$lib/bindings/Fragment';
@@ -86,6 +87,7 @@ import subgraphsDocumentJson from './fixtures/subgraphs-document.json';
 import subgraphsRunJson from './fixtures/subgraphs-run.json';
 import expressionChecksJson from './fixtures/expression-checks.json';
 import expressionsDocumentJson from './fixtures/expressions-document.json';
+import insertionOfferJson from './fixtures/insertion-offer.json';
 import emptyDocumentJson from './fixtures/empty-document.json';
 import failedRunJson from './fixtures/failed-run.json';
 import runJson from './fixtures/run.json';
@@ -102,6 +104,8 @@ const clone = <T>(value: unknown): T => structuredClone(value) as T;
 export const fixtures = {
   catalog: () => clone<Catalog>(catalogJson),
   document: () => clone<DocumentState>(documentJson),
+  /** An Invert taken to the foreground-ratio example. */
+  insertionOffer: () => clone<InsertionOffer>(insertionOfferJson),
   emptyDocument: () => clone<DocumentState>(emptyDocumentJson),
   brokenDocument: () => clone<DocumentState>(brokenDocumentJson),
   variablesDocument: () => clone<DocumentState>(variablesDocumentJson),
@@ -280,6 +284,27 @@ export class FakeBackend implements Backend {
       for (const command of commands) this.onEdit?.(next, command);
       return (this.doc = next);
     });
+  /** What `insertionOffer` answers: by default the node belongs to nothing here. Tests may replace it. */
+  offer: ((command: EditCommand) => InsertionOffer) | null = null;
+  insertionOffer = (command: EditCommand) =>
+    this.#answer('insertionOffer', [command], (): InsertionOffer => {
+      if (this.offer) return this.offer(command);
+      const inner = command.op === 'within' ? command.command : command;
+      const type = inner.op === 'add_node' ? inner.node_type : 'core.call';
+      const definition = this.catalog.nodes.find((n) => n.definition.id === type)?.definition ?? { ...this.catalog.nodes[0]!.definition, id: type, inputs: [], outputs: [] };
+      return { node: `${type.split('.').at(-1)}_new`, definition, inputs: {}, outputs: {}, connections: [] };
+    });
+  /** What `followers` answers, by node. */
+  after: Record<string, string[]> = {};
+  followers = (subgraph: string | null, node: string) => this.#answer('followers', [subgraph, node], () => this.after[node] ?? []);
+  applyEditsMoving = (commands: EditCommand[], expectedRevision: number | null, subgraph: string | null, moves: Record<string, Position>) => {
+    this.calls.push(['applyEditsMoving', commands, expectedRevision, subgraph, moves]);
+    return this.applyEdits(commands, expectedRevision).then((doc) => {
+      const next = structuredClone(doc);
+      for (const [node, position] of Object.entries(moves)) if (next.layout.nodes[node]) Object.assign(next.layout.nodes[node], position);
+      return (this.doc = next);
+    });
+  };
   /** What `connectionCandidates` answers. Tests may replace it. */
   candidates: PortRef[] = [];
   connectionCandidates = (subgraph: string | null, node: string, port: string, direction: string) =>

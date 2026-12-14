@@ -3,6 +3,8 @@
 
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { ask as askPerson, open, save } from '@tauri-apps/plugin-dialog';
+import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
+import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
 import type { Measurement } from '$lib/bindings/Measurement';
@@ -162,6 +164,9 @@ function backendOf(document: number | null): Backend {
     reloadDocument: () => call<DocumentState>('reload_document'),
     applyEdit: (command, expectedRevision) => call<DocumentState>('apply_edit', { command, expectedRevision }),
     applyEdits: (commands, expectedRevision) => call<DocumentState>('apply_edits', { commands, expectedRevision }),
+    applyEditsMoving: (commands, expectedRevision, subgraph, moves) => call<DocumentState>('apply_edits_moving', { commands, expectedRevision, subgraph, moves }),
+    insertionOffer: (command) => call<InsertionOffer>('insertion_offer', { command }),
+    followers: (subgraph, node) => call<NodeTypeId[]>('followers', { subgraph, node }),
     connectionCandidates: (subgraph, node, port, direction) =>
       call<PortRef[]>('connection_candidates', { subgraph, node, port, direction }),
     checkExpression: (subgraph, target, text) => call<ExpressionCheck>('check_expression', { subgraph, target, text }),

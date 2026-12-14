@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/m9.25-*']
-    paths: ['.github/workflows/recordings.yml', 'apps/desktop/prototypes/**', 'apps/desktop/e2e/film.mjs', 'apps/desktop/e2e/window.mjs', 'apps/desktop/e2e/encode.sh']
+    paths: ['.github/workflows/recordings.yml', 'apps/desktop/prototypes/**', 'apps/desktop/e2e/film.mjs', 'apps/desktop/e2e/window.mjs', 'apps/desktop/e2e/placing.mjs', 'apps/desktop/e2e/encode.sh']
 
 permissions:
   contents: read
@@ -51,7 +51,7 @@ jobs:
           OV_E2E_RECORD: ${{ github.workspace }}/frames
         run: |
           mkdir -p frames; failed=""
-          for name in foreground-ratio graph-editing dimensional-inspection large-image roi-editing compare dataset-studio datasets training calibration optimization debugging engineering window interaction; do
+          for name in foreground-ratio graph-editing dimensional-inspection large-image roi-editing compare dataset-studio datasets training calibration optimization debugging engineering window placing interaction; do
             echo "::group::$name"
             timeout 900 node "apps/desktop/e2e/$name.mjs" || failed="$failed $name"
             echo "::endgroup::"

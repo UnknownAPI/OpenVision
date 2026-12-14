@@ -20,7 +20,7 @@
     if (await model.groupSelection(label)) label = '';
   }
   function fit() {
-    void flow.fitView({ nodes: model.selection.map((id) => ({ id })), duration: 200, maxZoom: 1.5, padding: 0.3 });
+    void flow.fitView({ nodes: model.selection.map((id) => ({ id })), duration: 200, maxZoom: 1.5, padding: '12%' });
   }
   const WAYS = [
     ['left', 'Align left edges', AlignLeft],

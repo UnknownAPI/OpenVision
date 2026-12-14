@@ -310,7 +310,7 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twenty-nine scenarios (`window.mjs` the window itself: panels, keys, folder, tabs, opened again; `interaction.mjs` measures how the window
+- `pnpm e2e` runs thirty scenarios (`window.mjs` the window itself: panels, keys, folder, tabs, opened again; `placing.mjs` a node from the library to the graph; `interaction.mjs` measures how the window
   follows the hand, docs/interaction-performance.md; `engineering.mjs` covers profile, cache, trying values,
   debugger, recordings; `optimization.mjs` a search, comparison, choice and stopping; `app.mjs` is their shared helper; `dataset-studio.mjs` annotates and
   evaluates a dataset; `training.mjs` trains, compares, exports, evaluates and

@@ -465,6 +465,36 @@ export function projectGraph(
   return { nodes, edges };
 }
 
+/**
+ * A node that is in no graph yet, as it will stand there. Its inputs show
+ * their types: that they have nothing yet goes without saying.
+ */
+export function heldView(id: NodeId, name: string, definition: NodeDefinition | null, types: TypeMap): NodeView {
+  const known: NodeDefinition = definition ?? {
+    id: 'held',
+    version: 1,
+    display_name: name,
+    description: '',
+    category: '',
+    type_params: [],
+    inputs: [],
+    outputs: [],
+    capabilities: { stateful: false, deterministic: true, side_effects: false, reads_files: false },
+  };
+  const alone = {
+    workflow: { name: '', inputs: {}, outputs: {}, nodes: { [id]: {} } },
+    node_types: {},
+    definitions: { [id]: known },
+    bodies: {},
+    body_choices: {},
+    subgraphs: {},
+    layout: { nodes: {}, viewport: { x: 0, y: 0, zoom: 1 } },
+    diagnostics: [],
+  } as unknown as DocumentState;
+  const view = projectGraph(alone, new Map(), null, types).nodes[0]!.data;
+  return { ...view, inputs: view.inputs.map((input) => (input.kind === 'unbound' ? { ...input, kind: 'connection' } : input)) };
+}
+
 /** Codes of the diagnostics that say a node type is not available here. */
 const MISSING_CODES = new Set(['unknown-node-type', 'extension-missing', 'capability-unavailable']);
 
@@ -483,35 +513,6 @@ function unregisteredOutputs(
     if (output?.source.node === node) ports.add(output.source.port);
   }
   return new Set([...ports].sort());
-}
-
-export interface LibraryGroup {
-  category: string;
-  nodes: CatalogNode[];
-}
-
-/**
- * Groups node definitions by category for the node library, keeping only
- * those matching the search text (name, id, category or description).
- */
-export function groupLibrary(nodes: readonly CatalogNode[], search: string): LibraryGroup[] {
-  const needle = search.trim().toLowerCase();
-  const groups = new Map<string, CatalogNode[]>();
-  for (const node of nodes) {
-    const d = node.definition;
-    const haystack = `${d.display_name} ${d.id} ${d.category} ${d.description}`.toLowerCase();
-    if (needle && !haystack.includes(needle)) continue;
-    const category = d.category || 'Uncategorised';
-    const group = groups.get(category) ?? [];
-    group.push(node);
-    groups.set(category, group);
-  }
-  return [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([category, members]) => ({
-      category,
-      nodes: members.sort((a, b) => a.definition.display_name.localeCompare(b.definition.display_name)),
-    }));
 }
 
 /** Iterations a node ran: the nested runs that are numbered, and those omitted. */

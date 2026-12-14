@@ -8,6 +8,7 @@ import DatasetStudio from '../src/lib/data/DatasetStudio.svelte';
 import { AppModel } from '../src/lib/state/app.svelte';
 import { FakeBackend, fixtures } from '../src/test/fake-backend';
 import files from '../src/test/fixtures/workbench-answers.json';
+import type { EditCommand } from '../src/lib/bindings/EditCommand';
 import type { Answers } from '../src/lib/bindings/data/Answers';
 
 Object.assign(globalThis, { process: { cwd: () => '.', env: {} } });
@@ -41,8 +42,27 @@ if (what.get('page') === 'nothing') {
   if (what.get('page') === 'window') {
     // The whole window as it is at work, to look at it (shell.mjs).
     if (what.get('theme')) model.bench.setTheme(what.get('theme') as 'light');
+    // Enough of what the backend does to put down an Invert (placing.mjs).
+    backend.offer = (command) => {
+      const of = command.op === 'within' ? command.command : command;
+      const known = fixtures.insertionOffer();
+      if (of.op === 'add_node' && of.node_type === known.definition.id) return known;
+      const definition = of.op === 'add_node' ? backend.catalog.nodes.find((n) => n.definition.id === of.node_type)!.definition : { ...known.definition, inputs: [], outputs: [] };
+      return { node: 'new_node', definition, inputs: {}, outputs: {}, connections: [] };
+    };
+    backend.onEdit = (doc, command) => {
+      const c = command as EditCommand;
+      if (c.op === 'add_node' && c.id) {
+        doc.workflow.nodes[c.id] = { type: c.node_type, type_version: 1 };
+        doc.layout.nodes[c.id] = c.position!;
+        doc.node_types[c.id] = structuredClone(doc.node_types.invert)!;
+      } else if (c.op === 'connect') {
+        const node = doc.workflow.nodes[c.to_node] as { inputs?: Record<string, unknown> };
+        node.inputs = { ...node.inputs, [c.to_port]: { connection: { node: c.from_node, port: c.from_port } } };
+      }
+    };
     mount(App, { target, props: { model } });
-    Object.assign(window, { model });
+    Object.assign(window, { model, backend });
   } else if (what.get('page') === 'samples') {
     const total = Number(what.get('samples') ?? 2000);
     const template = (await backend.data.ask('', null, { op: 'page', query: { all: [] }, sort: [], offset: 0, limit: 1 } as never, '')) as Answers['page'];

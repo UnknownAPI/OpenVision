@@ -42,6 +42,9 @@ session.save(None)?;
 | `transact(expected_revision, commands)` | Several edits as one change: one revision and one undo step, or — if any command is rejected — no change at all. Each command sees the result of those before it. With `Some(revision)` the batch is refused (`stale_revision`) unless the document is still at that revision; a client that edits from a state it read earlier passes it; the desktop application does, with every edit ([transactions.md](transactions.md)). |
 | `apply_patch(patch)` / `check_patch(patch)` | A transaction as a versioned document with references to what it creates and a validation policy; `check_patch` evaluates it without changing anything ([transactions.md](transactions.md#patches)). |
 | `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found by trying each with the compiler on a copy. Read-only. |
+| `insertion_offer(command)` | What the node that `command` would add finds in its graph: its id and definition, for each port the free ports it can be connected with, and the connections it fits into. A command that adds no node is refused (`adds-no-node`). Read-only. |
+| `followers(subgraph, node)` | The node types that must be given something and take it from an output of `node`. Read-only. |
+| `transact_moving(expected_revision, commands, subgraph, moves)` | `transact`, with new places of nodes of that graph in the same undo step: a node put between others, and those that made room. |
 | `check_expression(target, text)` | What the compiler makes of `text` as the expression of an input port or of a variable: its type, the expected type, problems with positions, and what it reads. Tried on a copy; read-only. |
 | `undo()`, `redo()` | Step through one history of semantic edits and deliberate layout changes. |
 | `update_layout(update)` | Editor-only state (positions, collapsing, groups, notes, viewport, run values). Never touches the workflow. |

@@ -26,11 +26,17 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   application: round sheets on the graph, panels in pixels with wide handles, Ctrl K, tabs, two
   workflows beside each other, a Project Explorer on the index, and a window that is found again
   as it was ([ADR 0081](adr/0081-several-documents-in-one-window.md), [ux/README.md](ux/README.md#the-window)).
-  Checked by component tests and `pnpm check:window` (a page, not the application);
-  `e2e/window.mjs` drives the real one in CI. On `634d9d5` every Windows scenario failed before its
-  first step: the helper `e2e/cdp.mjs` used a function before it was defined; corrected since,
-  so **what the scenarios say of the new window is still to be read.**
-  **Next:** the node library and the drag of a node into the graph, with a recording (checkpoint C);
+  The library and the way of a node from it into the graph are new
+  ([design-system.md](ux/design-system.md#placing-a-node)): `insertion_offer`, `followers` and
+  `apply_edits_moving` in the session, `graph/carry.svelte.ts` and `graph/propose.ts` in the window.
+  Checked by component tests and `pnpm check:window` (a page, not the application).
+  CI run 49264591568 on `14d4949`, the first whose Windows scenarios got far into the new window: most
+  passed; eight failed, and the OpenCV one. Two causes were faults of the window, corrected since: the
+  value under the pointer wrapped the line below a narrow picture and moved the picture (seven
+  scenarios), and *fit view* left no room beside the graph (the graph library reads a number as
+  pixels). The last was a tolerance of `interaction.mjs` in the wrong unit. **The runs on the commit
+  with these corrections and with `e2e/placing.mjs` are still to be read.**
+  **Next:** checkpoint C with the recording of `placing.mjs` (workflow *Recordings*);
   then the insides: viewer, annotation, properties, datasets, calibration, training, validation,
   debugging, optimization. [Report of the first review](m9.25-first-review.md),
   [270 criteria](m9.25-acceptance-review.md), [audit](ux/audit.md), [concepts](ux/concepts.md).
