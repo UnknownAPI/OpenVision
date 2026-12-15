@@ -96,7 +96,11 @@ On each runner, after the build:
 - Full, Windows and Linux: `native/onnxruntime/package.mjs` and
   `smoke.mjs` (docs/onnxruntime.md, "A portable package"): discovery, three
   ONNX suites, a tampered library refused, and on Windows the packaged
-  release application opened and running inference.
+  release application started and opening its window. Driving it to run
+  inference is reported as skipped there (`OV_SMOKE_APP=window`): a release
+  build opens its debugging endpoint only through
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, which hosted runners do not honour.
+  Run `smoke.mjs` without the variable on a Windows desktop for that check.
 
 The applications are not started on Linux and macOS (no display on the
 runners), so a bundle there is checked for its contents, not driven.

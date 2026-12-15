@@ -145,10 +145,14 @@ jobs:
           (cd apps/desktop && pnpm tauri build "${features[@]}" "${config[@]}")
           cargo build --release --locked -p ov-cli "${features[@]}"
 
-      # The portable folder of ADR 0048, checked by its own smoke test: on
-      # Windows that also opens the packaged application and runs inference.
+      # The portable folder of ADR 0048, checked by its own smoke test. On
+      # Windows the packaged release application is started and must open its
+      # window; driving it to run inference needs a debugging endpoint that a
+      # release build opens only on a desktop (OV_SMOKE_APP, smoke.mjs).
       - name: Portable package and its smoke test
         if: matrix.variant == 'full' && matrix.platform.os != 'macos'
+        env:
+          OV_SMOKE_APP: window
         run: |
           node native/onnxruntime/package.mjs
           node native/onnxruntime/smoke.mjs

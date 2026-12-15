@@ -13,6 +13,12 @@
 // application (driven through WebView2's remote debugging, no test build)
 // opens and runs the classification example on ONNX Runtime with the
 // hand-computed result.
+//
+// OV_SMOKE_APP=window (release.yml on hosted runners): a release build opens
+// its debugging endpoint only through WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,
+// which hosted Windows runners do not honour (apps/desktop/src-tauri/src/lib.rs,
+// `context`). The inference check is then reported as skipped, and the
+// application is checked to start, stay running and open its window.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -80,7 +86,18 @@ const why = JSON.stringify(refused?.availability ?? r.stdout.slice(0, 300));
 check(refused?.availability?.state !== 'available' && why.includes('does not match'), 'a library changed after packaging is refused', why.slice(0, 220));
 
 // 4. The packaged release application runs inference.
-if (windows) {
+if (windows && process.env.OV_SMOKE_APP === 'window') {
+  console.log('skip the packaged application runs the classification example (OV_SMOKE_APP=window: no debugging endpoint for a release build on this runner)');
+  const app = spawn(join(pkg, 'openvision-studio.exe'), [], { cwd: work, env: { ...env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview') }, stdio: 'ignore' });
+  let title = '';
+  for (let waited = 0; waited < 60_000 && app.exitCode === null && title !== 'OpenVision Studio'; waited += 2000) {
+    await new Promise((done) => setTimeout(done, 2000));
+    title = spawnSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid} -ErrorAction SilentlyContinue).MainWindowTitle`], { encoding: 'utf8' }).stdout.trim();
+  }
+  check(app.exitCode === null && title === 'OpenVision Studio', 'the packaged application starts and opens its window', app.exitCode === null ? `window title "${title}"` : `exited with ${app.exitCode}`);
+  app.kill();
+  await new Promise((done) => setTimeout(done, 1000));
+} else if (windows) {
   const port = 9391;
   const app = spawn(join(pkg, 'openvision-studio.exe'), [], {
     cwd: work,
