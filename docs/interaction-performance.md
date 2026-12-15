@@ -208,3 +208,13 @@ M9 measures it (the phase *drag a node from the library*, the first graphical
 test of it) and prepares the state. It does **not** change how it looks or feels:
 a preview that is the node, ports that attract, and the movement in between are
 for M9.25 and will need pointer events instead of the browser's dragging.
+
+**Since M9.25 this is no longer so.** The library, files, samples and results are
+carried with pointer events by one gesture (`graph/carry.svelte.ts`, [carrying
+things](ux/design-system.md#carrying-things)): the node is in the hand at once, at
+the size it will have, held by its head, ports and connections that fit are
+marked, Escape and leaving the window put it back. On a graph seen from far away
+it says its name as the graph's nodes do. Measured in the recorded run of the
+application (CI 49512665268, `27e978a`, 50 nodes): 9.7 / 12 / 40 ms, one late
+frame. `e2e/interaction.mjs` now measures the same gesture on 1000 nodes and
+while a workflow computes; those numbers are read from CI, not yet recorded here.

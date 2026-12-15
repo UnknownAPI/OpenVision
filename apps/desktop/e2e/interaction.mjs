@@ -30,14 +30,14 @@ const SAMPLES = 2000;
 const connection = (node, port) => ({ connection: { node, port } });
 
 /** Additions in rows of 25, each of the sum before it. */
-function graph(file, n) {
+function graph(file, n, as = `graph${n}`) {
   const nodes = {};
   const places = {};
   for (let i = 0; i < n; i++) {
     nodes[`n${i}`] = { type: 'std.math.add', type_version: 1, inputs: { a: i === 0 ? { const: 1.0 } : connection(`n${i - 1}`, 'result'), b: { const: 1.0 } } };
     places[`n${i}`] = { x: (i % 25) * 260, y: Math.floor(i / 25) * 160 };
   }
-  const name = file(`graph${n}`);
+  const name = file(as);
   writeFileSync(`${name}.ovflow.json`, JSON.stringify({ format: 'openvision.workflow', format_version: 5, name: `${n} nodes`, outputs: { sum: { type: 'core.float', source: { node: `n${n - 1}`, port: 'result' } } }, nodes }));
   writeFileSync(`${name}.ovflow.layout.json`, JSON.stringify({ format: 'openvision.layout', format_version: 2, viewport: { x: 60, y: 60, zoom: 0.6 }, nodes: places }));
   return `${name}.ovflow.json`;
@@ -126,6 +126,7 @@ await scenario(
   Number(process.env.OV_E2E_PORT ?? 9393),
   (file) => {
     for (const n of SIZES) graph(file, n);
+    graph(file, 1000, 'library1000');
     busy(file);
     dataset(file);
     return [file('graph50.ovflow.json')];
@@ -305,6 +306,22 @@ await scenario(
     await page.key('s', { code: 'KeyS', keyCode: 83, modifiers: 2 });
     await page.waitFor(`${q('save-state')}.innerText.includes('Saved')`, 'the change to be saved');
 
+    /** The same gesture on whatever graph is open: measured, and one more node. */
+    async function fromLibrary(label) {
+      if (!(await page.evaluate(`(${q('library-std.math.add')}?.getBoundingClientRect().width ?? 0) > 0`))) await click('view-nodes');
+      await page.evaluate(`(() => { const f = document.querySelector('[aria-label="Search nodes"]'); f.value = 'std.math.add'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await page.waitFor(`(${q('library-std.math.add')}?.getBoundingClientRect().width ?? 0) > 0`, 'the node in the list');
+      const from = await page.evaluate(`(() => { const r = ${q('library-std.math.add')}.getBoundingClientRect(); return { x: r.left + 30, y: r.top + 8 }; })()`);
+      const area = await canvas();
+      const to = { x: area.left + area.width * 0.5, y: area.top + area.height - 90 };
+      const before = await all();
+      await measure(`${label}: drag a node from the library`, () => stroke(from, { x: to.x - from.x, y: to.y - from.y }, 90));
+      await tools.until(`the new node (${label})`, async () => (await all()) === before + 1, 20_000);
+      check(true, `${label}: the node from the library is in the graph`);
+    }
+    await open('library1000.ovflow.json', `document.querySelectorAll('.ov-node').length > 10`);
+    await fromLibrary('1000 nodes');
+
     console.log('a large image');
     await open('view.ovflow.json', `document.querySelectorAll('.ov-node').length === 2`);
     await page.click('[title="Run the workflow (F5)"]');
@@ -360,6 +377,10 @@ await scenario(
       const { zoom } = await view();
       // As above: three pixels of the window, whatever the zoom.
       check(near(after.x - at.x, 60 / zoom, 3 / zoom), `a node can be moved while the workflow computes (${((after.x - at.x) * zoom).toFixed(1)} of 60 pixels)`);
+      if (await computing()) {
+        await fromLibrary('computing, 41 nodes');
+        console.log(`      the workflow was ${(await computing()) ? 'still' : 'no longer'} computing when the node was put down`);
+      }
     }
     check(during, 'the workflow was still computing: that is what was measured');
     if (await computing()) await page.click(tid('run-cancel'));
