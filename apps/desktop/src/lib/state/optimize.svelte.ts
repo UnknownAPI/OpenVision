@@ -244,7 +244,8 @@ export class OptimizeModel {
     const timer = setTimeout(() => {
       const id = this.id;
       if (id === null) return;
-      void this.#look(id)
+      // The list says how far it is, as the search does.
+      void Promise.all([this.#look(id), this.load()])
         // It is asked again; what a person asks for says what is wrong.
         .catch(() => undefined)
         .then(() => {

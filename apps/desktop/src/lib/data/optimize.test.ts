@@ -142,6 +142,17 @@ describe('what a search found', () => {
     await waitFor(() => expect(at('optimization').dataset.status).toBe('ended'), { timeout: 3000 });
   });
 
+  it('says in the list how far a running search is, as the search does', async () => {
+    const running = { ...ran(), status: 'running' as const, done: 3 };
+    const list = backend.data.searches.optimizations!;
+    const line = list.optimizations.find((o) => o.id === 'o0001')!;
+    backend.data.first.set('optimization', [running, running]);
+    backend.data.first.set('optimizations', [list, { ...list, optimizations: list.optimizations.map((o) => (o === line ? { ...o, trials: 3, status: 'running' as const } : o)) }]);
+    await opened();
+    await waitFor(() => expect(text('optimization-o0001')).toContain('3 trials'), { timeout: 3000 });
+    expect(text('optimization-o0001')).toContain('running');
+  });
+
   it('says why an operation was refused', async () => {
     await opened();
     backend.data.failures.set('trial', { kind: 'unknown-trial', message: 'there is no such trial' });
