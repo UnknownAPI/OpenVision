@@ -972,6 +972,68 @@ button.ov-chip:hover:not(:disabled) {
   margin: 8px;
 }
 
+/* What scrolls fades out where more is hidden (shell/fade.ts sets the numbers: 1 sharp,
+   0 faded). Borders and the scroll bar stay sharp. */
+@property --ov-fade-top { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --ov-fade-bottom { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --ov-fade-left { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --ov-fade-right { syntax: "<number>"; inherits: false; initial-value: 1; }
+[data-fade] {
+  --ov-fade: 32px;
+  transition: --ov-fade-top var(--motion-menu) var(--ease), --ov-fade-bottom var(--motion-menu) var(--ease),
+    --ov-fade-left var(--motion-menu) var(--ease), --ov-fade-right var(--motion-menu) var(--ease);
+}
+[data-fade='y'] {
+  mask-image:
+    linear-gradient(
+      to bottom,
+      #000 var(--ov-fade-bt),
+      rgb(0 0 0 / var(--ov-fade-top)) var(--ov-fade-bt),
+      #000 calc(var(--ov-fade-bt) + var(--ov-fade)),
+      #000 calc(100% - var(--ov-fade-bb) - var(--ov-fade)),
+      rgb(0 0 0 / var(--ov-fade-bottom)) calc(100% - var(--ov-fade-bb)),
+      #000 calc(100% - var(--ov-fade-bb))
+    ),
+    linear-gradient(#000, #000);
+  mask-size: 100% 100%, calc(var(--ov-fade-gutter) + var(--ov-fade-br)) 100%;
+  mask-position: 0 0, 100% 0;
+  mask-repeat: no-repeat;
+}
+[data-fade='x'] {
+  mask-image:
+    linear-gradient(
+      to right,
+      #000 var(--ov-fade-bl),
+      rgb(0 0 0 / var(--ov-fade-left)) var(--ov-fade-bl),
+      #000 calc(var(--ov-fade-bl) + var(--ov-fade)),
+      #000 calc(100% - var(--ov-fade-br) - var(--ov-fade)),
+      rgb(0 0 0 / var(--ov-fade-right)) calc(100% - var(--ov-fade-br)),
+      #000 calc(100% - var(--ov-fade-br))
+    );
+}
+[data-fade='xy'] {
+  mask-image:
+    linear-gradient(
+      to bottom,
+      #000 var(--ov-fade-bt),
+      rgb(0 0 0 / var(--ov-fade-top)) var(--ov-fade-bt),
+      #000 calc(var(--ov-fade-bt) + var(--ov-fade)),
+      #000 calc(100% - var(--ov-fade-bb) - var(--ov-fade)),
+      rgb(0 0 0 / var(--ov-fade-bottom)) calc(100% - var(--ov-fade-bb)),
+      #000 calc(100% - var(--ov-fade-bb))
+    ),
+    linear-gradient(
+      to right,
+      #000 var(--ov-fade-bl),
+      rgb(0 0 0 / var(--ov-fade-left)) var(--ov-fade-bl),
+      #000 calc(var(--ov-fade-bl) + var(--ov-fade)),
+      #000 calc(100% - var(--ov-fade-br) - var(--ov-fade)),
+      rgb(0 0 0 / var(--ov-fade-right)) calc(100% - var(--ov-fade-br)),
+      #000 calc(100% - var(--ov-fade-br))
+    );
+  mask-composite: intersect;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

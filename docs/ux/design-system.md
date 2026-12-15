@@ -45,6 +45,7 @@ corners and depth of the application follow it, type and spacing not yet.
 | Corners | 6 and 8 px for what is pressed or filled in, 12 for nodes and small sheets, 18 for panels and documents |
 | Lines | none between panes and around fields; a sheet is told from the ground by its light and a soft shadow |
 | Row | 28 px |
+| Scrolling | what scrolls fades out over 32 px at an edge past which more is hidden, and is sharp where nothing more comes; borders and the scroll bar stay sharp. One mechanism for the whole window (`shell/fade.ts`), no component asks for it; fields that are written in keep their own look |
 | Motion | seven durations of 80 to 220 ms, two curves; nothing for what follows the pointer |
 
 Contrast, computed from the tokens (text on its ground, lowest of five grounds):

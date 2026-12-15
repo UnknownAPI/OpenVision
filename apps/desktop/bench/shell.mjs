@@ -108,6 +108,14 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   check((await there(tid('node-library'))) && !(await there(tid('workflow-panel'))), 'the node library instead of the overview');
   check((await page.evaluate(`document.querySelector('${tid('panel-view')}').dataset.value`)) === 'nodes', 'and the panel says which view it shows');
   await picture('window-nodes');
+  // What scrolls fades out where more is hidden, and only there.
+  const fades = () => page.evaluate(`(() => { const e = document.querySelector('${tid('node-library')} [data-fade="y"]'); if (!e) return null; const s = getComputedStyle(e); return [s.getPropertyValue('--ov-fade-top').trim(), s.getPropertyValue('--ov-fade-bottom').trim(), s.maskImage !== 'none']; })()`);
+  check(JSON.stringify(await fades()) === '["1","0",true]', `the list of nodes fades out below, where more is, and not above (${JSON.stringify(await fades())})`);
+  await page.evaluate(`document.querySelector('${tid('node-library')} [data-fade="y"]').scrollTop = 1e6`);
+  await page.pause(300);
+  check(JSON.stringify(await fades()) === '["0","1",true]', `scrolled to its end, above and not below (${JSON.stringify(await fades())})`);
+  await page.evaluate(`document.querySelector('${tid('node-library')} [data-fade="y"]').scrollTop = 0`);
+  await page.pause(300);
   await page.key('1', { keyCode: 49, modifiers: 2 });
   await page.pause(250);
   check(await there(tid('workflow-panel')), 'Ctrl 1 shows the first');

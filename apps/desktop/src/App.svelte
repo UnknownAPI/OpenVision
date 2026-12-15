@@ -20,6 +20,7 @@
   import SaveQuestion from '$lib/shell/SaveQuestion.svelte';
   import Tips from '$lib/shell/Tips.svelte';
   import { quiet } from '$lib/shell/ambient';
+  import { fadeScrolling } from '$lib/shell/fade';
   import { confirming } from '$lib/shell/confirm.svelte';
   import ShapeQuestion from '$lib/shell/ShapeQuestion.svelte';
   import { asking } from '$lib/graph/forms.svelte';
@@ -65,6 +66,7 @@
   });
 
   $effect(() => quiet(document));
+  $effect(() => fadeScrolling(document));
 
   function keydown(event: KeyboardEvent) {
     // Taken already where the focus is: the measurements of the viewer have an
