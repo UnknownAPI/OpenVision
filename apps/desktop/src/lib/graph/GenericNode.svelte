@@ -57,7 +57,7 @@
   class:opacity-80={data.stale}
   class:invisible={arriving}
   class:ov-apart={!held && apart(owner?.(), data.nodeId)}
-  data-title={data.title}
+  data-name={data.title}
   data-testid={held ? undefined : `node-${data.nodeId}`}
   data-status={data.status ?? 'none'}
   data-invalid={invalid}

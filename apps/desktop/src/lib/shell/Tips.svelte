@@ -11,6 +11,8 @@
   let shown = $state.raw<{ text: string; place: Place | null } | null>(null);
   let box = $state<HTMLElement>();
   let on: Element | null = null;
+  /** What the title was moved away from while the pointer rests on it, to be given back. */
+  let hushed: Element | null = null;
   let wait: ReturnType<typeof setTimeout> | undefined;
   let last = 0;
 
@@ -42,17 +44,20 @@
     if (!on || title === null || title === undefined) return;
     on.setAttribute('data-title', title);
     on.removeAttribute('title');
+    hushed = on;
   }
   function leave(): void {
     clearTimeout(wait);
     if (shown) last = performance.now();
     shown = null;
-    const kept = on?.getAttribute('data-title');
-    if (on && kept !== null && kept !== undefined) {
+    // Only what was moved here is moved back: a `data-title` of anything else is not this one's.
+    const kept = hushed?.getAttribute('data-title');
+    if (hushed && kept !== null && kept !== undefined) {
       // What was said anew meanwhile holds.
-      if (!on.hasAttribute('title')) on.setAttribute('title', kept);
-      on.removeAttribute('data-title');
+      if (!hushed.hasAttribute('title')) hushed.setAttribute('title', kept);
+      hushed.removeAttribute('data-title');
     }
+    hushed = null;
     on = null;
   }
 

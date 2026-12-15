@@ -785,7 +785,7 @@ details[open] > summary:not(.ov-plain)::before {
   color: var(--destructive);
 }
 [data-far='true'] .ov-node::after {
-  content: attr(data-title);
+  content: attr(data-name);
   position: absolute;
   inset: 0;
   display: grid;

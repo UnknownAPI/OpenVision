@@ -32,3 +32,14 @@ it('is gone when the thing is used', async () => {
   await fireEvent.pointerDown(button);
   expect(screen.queryByTestId('tip')).toBeNull();
 });
+
+it('takes nothing from what keeps a data-title of its own (a node of the graph far away showed no name)', async () => {
+  render(Tips);
+  document.getElementById('t')!.insertAdjacentHTML('beforeend', '<div id="own" data-title="Threshold"><b>inside</b></div>');
+  const own = document.getElementById('own')!;
+  await fireEvent.pointerOver(own.querySelector('b')!, { pointerType: 'mouse' });
+  await vi.advanceTimersByTimeAsync(1000);
+  await fireEvent.pointerOver(document.querySelector('#t p')!, { pointerType: 'mouse' });
+  expect(own.getAttribute('data-title')).toBe('Threshold');
+  expect(own.hasAttribute('title')).toBe(false);
+});

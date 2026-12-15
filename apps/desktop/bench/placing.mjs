@@ -156,6 +156,14 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await page.key('Escape', { keyCode: 27 });
   await mouse('mouseReleased', hand.x, hand.y);
   await page.pause(300);
+  // The pointer resting on a node and going on (its tip said and gone) takes nothing from it.
+  const over = await page.evaluate(`(() => { const r = document.querySelector('.svelte-flow__node[data-id="threshold"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await mouse('mouseMoved', over.x, over.y);
+  await page.pause(900);
+  await mouse('mouseMoved', empty.x + 10, empty.y + 10);
+  await page.pause(300);
+  const named = JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll('.svelte-flow__node .ov-node')].map((n) => [n.dataset.name ?? null, getComputedStyle(n, '::after').content]))`));
+  check(named.length > 3 && named.every(([name, says]) => name && says === JSON.stringify(name)), `far away every node still says its name after the pointer rested on one (${JSON.stringify(named)})`);
   await stop?.();
 });
 console.log(failed ? `${failed} checks failed` : 'all checks passed');

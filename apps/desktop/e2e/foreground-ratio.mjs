@@ -292,13 +292,19 @@ async function main() {
   );
   check(transport.stale === 404, 'an unknown image handle is refused');
   await shot('2-run-dark');
-  // A picture of a recorded run showed this node as an empty box far away: what it holds then.
-  console.log(`      the threshold node far away: ${await page.evaluate(`(() => {
-    const n = document.querySelector('[data-testid="node-threshold"]');
-    const flow = n?.closest('[data-far]');
-    const after = n && getComputedStyle(n, '::after');
-    return JSON.stringify({ far: flow?.dataset.far, title: n?.dataset.title, classes: n?.className, content: after?.content, color: after?.color, z: [...(n?.children ?? [])].map((c) => getComputedStyle(c).zIndex + '/' + getComputedStyle(c).backgroundColor).join(' ') });
-  })()`)}`);
+  // A recorded picture showed the threshold node as an empty box far away, after it was
+  // edited, dragged and run: the pointer passing over it had taken its name away.
+  const names = () => page.evaluate(`JSON.stringify([...document.querySelectorAll('.svelte-flow__node .ov-node')].map((n) => [n.dataset.name ?? null, getComputedStyle(n, '::after').content, n.hasAttribute('title')]))`);
+  for (let i = 0; i < 8 && (await page.evaluate(`document.querySelector('[data-far]')?.dataset.far`)) !== 'true'; i++) {
+    await page.key('-', { code: 'Minus', keyCode: 189, modifiers: 2 });
+    await page.pause(150);
+  }
+  check((await page.evaluate(`document.querySelector('[data-far]')?.dataset.far`)) === 'true', 'the graph seen from far away');
+  const far = JSON.parse(await names());
+  check(
+    far.length >= 7 && far.every(([name, content, title]) => name && content === JSON.stringify(name) && !title),
+    `far away every node says its name, the edited, dragged and run threshold too (${JSON.stringify(far)})`,
+  );
 
   console.log('themes');
   // It starts as the system is set, which differs between machines.
