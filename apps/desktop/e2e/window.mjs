@@ -290,8 +290,13 @@ await scenario(
     await ctrl('s', 'KeyS', 83);
     await until('it to be saved', async () => !(await changed()));
     const named = names();
-    await there('file-more/sample.ppm');
+    // The panel shows one view at a time, and the experiment left it at the inputs: the
+    // files are shown again as a person would, and the row is in sight before it is focused.
+    await click('view-project');
+    await there('project-explorer');
+    await page.waitFor(`${q('file-more/sample.ppm')}?.getBoundingClientRect().width > 0`, 'the picture in the files');
     await page.evaluate(`${q('file-more/sample.ppm')}.focus()`);
+    check(await page.evaluate(`document.activeElement === ${q('file-more/sample.ppm')}`), 'the picture in the files has the focus');
     await page.key('F2', { keyCode: 113 });
     await there('rename-to');
     await page.evaluate(`${q('rename-to')}.select()`);

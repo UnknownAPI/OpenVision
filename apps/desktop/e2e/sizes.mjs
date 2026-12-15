@@ -109,8 +109,9 @@ await scenario(
           const run = await box('[title^="Run the workflow"]');
           await page.click(node('gray'));
           const other = await box(node('invert'));
+          // Ctrl+click adds a node to the choice (docs/desktop.md); Shift drags a frame.
           for (const type of ['mousePressed', 'mouseReleased'])
-            await page.send('Input.dispatchMouseEvent', { type, x: other.x + other.w / 2, y: other.y + 8, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1, modifiers: 8 });
+            await page.send('Input.dispatchMouseEvent', { type, x: other.x + other.w / 2, y: other.y + other.h / 2, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1, modifiers: 2 });
           await page.waitFor(`${q('toolbar')}?.dataset.several === 'true'`, 'two nodes chosen', 5000);
           await settled();
           const still = await box('[title^="Run the workflow"]');

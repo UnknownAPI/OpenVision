@@ -217,7 +217,19 @@ async function main() {
   await page.click('[data-e2e-target="2"]');
   p = await settled('primary', `v.analysis.tool === 'measure'`, 'the measure tool');
   await page.waitFor(`${pane(0)}.querySelector('[data-testid="measurements"]') !== null`, 'the measurement panel');
-  await page.drag(at(p, 40, 45), at(p, 80, 45));
+  // Two panes beside the properties (there since a node was chosen) leave each pane so
+  // narrow that the measurement panel and the zoom lie over the picture. Room is made as a
+  // person would make it: the properties put away (Ctrl Shift B).
+  if (await page.evaluate(`document.querySelector('[data-testid="inspector"]') !== null`)) {
+    await page.key('B', { code: 'KeyB', keyCode: 66, modifiers: 10 });
+    await page.waitFor(`document.querySelector('[data-testid="inspector"]') === null`, 'the properties put away');
+    await page.pause(500);
+  }
+  p = await settled('primary', `v.analysis.tool === 'measure'`, 'the primary pane after the room changed');
+  const ends = [at(p, 40, 45), at(p, 80, 45)];
+  const onPicture = await page.evaluate(`${JSON.stringify(ends)}.map(({ x, y }) => { const e = document.elementFromPoint(x, y); return (e?.tagName === 'CANVAS' || e?.closest('svg')) && ${pane(0)}.contains(e) ? 'picture' : (e?.closest('[data-testid]')?.dataset.testid ?? e?.tagName ?? 'nothing'); })`);
+  check(onPicture.every((s) => s === 'picture'), `both ends of the measurement are on the picture, under nothing else (${onPicture.join(', ')})`);
+  await page.drag(ends[0], ends[1]);
   p = await settled('primary', `v.measurements.items.length === 1 && v.measurements.items[0].values !== null`, 'the measured segment');
   const m = p.measurements.items[0];
   const length = Math.hypot(m.shape.to[0] - m.shape.from[0], m.shape.to[1] - m.shape.from[1]);
