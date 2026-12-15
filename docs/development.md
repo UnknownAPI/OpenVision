@@ -194,6 +194,7 @@ Frontend packages (`apps/desktop/package.json`):
 | @xyflow/svelte | node graph canvas | MIT |
 | paneforge | resizable panels (shadcn-svelte `resizable`) | MIT |
 | @lucide/svelte | icons | ISC |
+| @fontsource-variable/geist, @fontsource-variable/geist-mono | the typefaces Geist and Geist Mono, shipped with the application | OFL-1.1 |
 | @tauri-apps/api, @tauri-apps/plugin-dialog, @tauri-apps/cli | Tauri bindings and tooling | Apache-2.0 OR MIT |
 | vitest, happy-dom, @testing-library/svelte, @testing-library/jest-dom | tests | MIT |
 

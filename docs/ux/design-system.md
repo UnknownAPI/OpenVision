@@ -41,7 +41,7 @@ corners and depth of the application follow it, type and spacing not yet.
 | --- | --- |
 | Colour | Neutral grounds with a trace of blue; **one** accent, for what is chosen and the main action. Green, amber and red appear only where an outcome or a problem is said, and never without a word or a sign beside them |
 | Grounds | application, canvas, surface, second surface, raised; depth by ground first, by shadow only for what floats or is held |
-| Type | 11, 12, 13 and 16 px; nothing smaller. Segoe UI on Windows, the system's elsewhere; figures of equal width |
+| Type | 11, 12, 13 and 16 px; nothing smaller. Geist, and Geist Mono for identifiers, values and code, on every platform and shipped with the application; figures of equal width |
 | Corners | 6 and 8 px for what is pressed or filled in, 12 for nodes and small sheets, 18 for panels and documents |
 | Lines | none between panes and around fields; a sheet is told from the ground by its light and a soft shadow |
 | Row | 28 px |
