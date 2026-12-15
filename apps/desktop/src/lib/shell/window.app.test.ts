@@ -80,6 +80,22 @@ describe('the bar at the top', () => {
     }
   });
 
+  it('says outside the workflow only what matters there, over the place and moving nothing', async () => {
+    const { model } = await ready();
+    model.doc = { ...model.doc!, migrated_from: 3 };
+    render(App, { model });
+    expect(screen.getByTestId('migration-notice')).toBeTruthy();
+    await fireEvent.keyDown(window, { key: '3', code: 'Digit3', altKey: true });
+    await waitFor(() => expect(place().dataset.value).toBe('calibrate'));
+    // The file's format waits for the workflow.
+    expect(screen.queryByTestId('migration-notice')).toBeNull();
+    model.notice = 'Saved a copy';
+    const said = await screen.findByTestId('notice');
+    expect(said.parentElement?.className).toContain('absolute');
+    await fireEvent.keyDown(window, { key: '1', code: 'Digit1', altKey: true });
+    await waitFor(() => expect(screen.getByTestId('migration-notice')).toBeTruthy());
+  });
+
   it('holds the open workflow as a tab whose name opens the file menu', async () => {
     const { model } = await ready();
     render(App, { model });

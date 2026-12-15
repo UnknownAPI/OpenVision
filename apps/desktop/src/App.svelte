@@ -87,8 +87,14 @@
 <!-- The two buttons at the side of a mouse go back and forth. -->
 <svelte:window onkeydown={keydown} onmouseup={(event) => (event.button === 3 || event.button === 4) && (event.preventDefault(), bench.way.go(event.button === 3 ? -1 : 1))} onfocus={() => (void model.checkDisk(), bench.versions.again())} bind:devicePixelRatio={() => ratio, (now) => (ratio = now || 1)} />
 
+<!-- Outside the workflow what the window has to say lies over the sheet and moves
+     nothing; what only concerns the workflow file waits for the workflow. -->
+{#snippet over(model: AppModel)}
+  <div class="pointer-events-none absolute top-[52px] right-4 z-30 flex max-w-[min(36rem,calc(100%-2rem))] flex-col items-end gap-2">{@render notices(model, false)}</div>
+{/snippet}
+
 <!-- What the window has to say lies over the graph, at the top of it. -->
-{#snippet notices(model: AppModel)}
+{#snippet notices(model: AppModel, file = true)}
   {#if model.error}
     <div class="ov-float ov-text pointer-events-auto flex shrink-0 items-start gap-2 px-3 py-2 text-xs text-destructive" role="alert" data-testid="error-banner">
       <div class="min-w-0 flex-1">
@@ -117,7 +123,7 @@
       <button title="Dismiss" aria-label="Dismiss notice" onclick={() => (model.notice = null)}><X class="size-3.5" /></button>
     </div>
   {/if}
-  {#if model.doc && model.doc.migrated_from !== null}
+  {#if file && model.doc && model.doc.migrated_from !== null}
     <div
       class="ov-float pointer-events-auto shrink-0 self-start px-3 py-1.5 text-xs text-warning"
       data-testid="migration-notice"
@@ -126,7 +132,7 @@
       Upgraded from format v{model.doc.migrated_from} (not yet saved)
     </div>
   {/if}
-  {#if model.doc?.layout_warning}
+  {#if file && model.doc?.layout_warning}
     <div class="ov-float ov-text pointer-events-auto shrink-0 px-3 py-2 text-xs text-warning">Layout: {model.doc.layout_warning}</div>
   {/if}
 {/snippet}
@@ -143,12 +149,12 @@
     <!-- A place contributed through the registry: the whole window below the bar. -->
     {@const Place = elsewhere.component as Component<{ model: AppModel }>}
     <div class="flex h-full flex-col gap-2 px-2.5 pt-[44px] pb-2.5">
-      {@render notices(model)}
+      {@render over(model)}
       <div class="ov-sheet flex min-h-0 flex-1 flex-col overflow-hidden" role="region" aria-label={elsewhere.name} data-testid="place-{elsewhere.id}"><Place {model} /></div>
     </div>
   {:else if bench.studio.open || bench.data.open}
     <div class="flex h-full flex-col gap-2 px-2.5 pt-[44px] pb-2.5">
-      {@render notices(model)}
+      {@render over(model)}
       <div class="ov-sheet flex min-h-0 flex-1 flex-col overflow-hidden">
         {#if bench.studio.open}<CalibrationStudio {model} />{:else}<DatasetStudio {model} />{/if}
       </div>
