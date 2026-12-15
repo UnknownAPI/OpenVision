@@ -110,8 +110,14 @@ await scenario(
           await page.click(node('gray'));
           const other = await box(node('invert'));
           // Ctrl+click adds a node to the choice (docs/desktop.md); Shift drags a frame.
+          // Ctrl is held down as a hand holds it: the canvas follows the key itself, not
+          // only the flags of the click.
+          const ctrlKey = { key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17, modifiers: 2 };
+          await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...ctrlKey });
+          await page.mouse('mouseMoved', other.x + other.w / 2, other.y + other.h / 2, { buttons: 0, modifiers: 2 });
           for (const type of ['mousePressed', 'mouseReleased'])
             await page.send('Input.dispatchMouseEvent', { type, x: other.x + other.w / 2, y: other.y + other.h / 2, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1, modifiers: 2 });
+          await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...ctrlKey, modifiers: 0 });
           await page.waitFor(`${q('toolbar')}?.dataset.several === 'true'`, 'two nodes chosen', 5000);
           await settled();
           const still = await box('[title^="Run the workflow"]');
