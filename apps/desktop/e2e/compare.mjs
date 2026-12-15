@@ -181,7 +181,7 @@ async function main() {
   await clickIn(1, 'Close comparison');
   const handleBefore = (await of('primary')).image.handle;
   await page.click(tid('auto-run'));
-  await page.waitFor(`${q(tid('auto-run'))}.checked`, 'the on-change switch');
+  await page.waitFor(`${q(tid('auto-run'))}.getAttribute('aria-checked') === 'true'`, 'the Live switch');
   await page.fill('[aria-label="Run value of threshold"]', '60');
   const after = await settled('primary', `v.image && v.image.handle !== ${handleBefore}`, 'a run started by the change', 30_000);
   check(after.image.handle !== handleBefore, 'with "on change", changing a run input runs the workflow again');

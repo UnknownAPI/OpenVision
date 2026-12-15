@@ -25,7 +25,8 @@
   import type { AppModel } from '$lib/state/app.svelte';
   import { formatType, isSerializable, shapeOf } from '$lib/types';
 
-  let { model }: { model: AppModel } = $props();
+  /** `view`: the whole panel is this list; it says what it is for instead of its name. */
+  let { model, view = false }: { model: AppModel; view?: boolean } = $props();
 
   /** From this many on there is a field to find one. */
   const MANY = 8;
@@ -103,7 +104,7 @@
 </script>
 
 <div class="flex items-center gap-1 pr-3">
-  <h3 class="ov-section flex-1">Inputs</h3>
+  {#if view}<p class="flex-1 px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">What the workflow is given when it runs. A run value is used only for runs started here; the default is saved with the workflow.</p>{:else}<h3 class="ov-section flex-1">Inputs</h3>{/if}
   {#if missing.length > 0}
     <button class="ov-quiet text-warning" title="Set a value before running: {missing.join(', ')}" onclick={require} data-testid="inputs-missing">{missing.length} required</button>
   {/if}

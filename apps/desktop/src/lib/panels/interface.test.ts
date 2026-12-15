@@ -6,7 +6,7 @@ import type { EditCommand } from '$lib/bindings/EditCommand';
 import { AppModel } from '$lib/state/app.svelte';
 import { FakeBackend } from '../../test/fake-backend';
 import { editInterface, manyInputs } from '../../test/interface';
-import WorkflowPanel from './WorkflowPanel.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 
 async function ready() {
   const backend = new FakeBackend();

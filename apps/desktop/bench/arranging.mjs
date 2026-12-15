@@ -35,7 +35,7 @@ await inBrowser(join(here, 'dist'), 9385, async (page, site) => {
   await page.send('Page.navigate', { url: `${site}/?page=window&inputs=1&theme=dark&r=${Math.random()}` });
   await page.pause(150);
   await page.waitFor(`document.documentElement?.dataset.ready === 'true' && document.querySelector('.svelte-flow__pane') !== null`, 'the window', 30_000);
-  await page.evaluate(`(window.model.shell.side = 'workflow', window.model.runWorkflow())`);
+  await page.evaluate(`(window.model.shell.side = 'inputs', window.model.runWorkflow())`);
   await page.pause(700);
   const film = process.env.OV_FILM;
   const stop = film ? await record(page, film) : null;

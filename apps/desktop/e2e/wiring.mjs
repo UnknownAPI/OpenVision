@@ -51,7 +51,7 @@ await scenario(
     // Room for the whole graph.
     await command('Arrangement: Only the graph');
     await page.pause(400);
-    await page.click('.svelte-flow__controls-fitview');
+    await page.click('[data-testid="fit-view"]');
     await page.pause(500);
     const before = { places: await places(), links: await links(), revision: await revision() };
     const canvas = await box('[data-pane="0"]');

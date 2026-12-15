@@ -17,17 +17,30 @@ and afterwards.
 
 ## The window
 
-The graph is the ground and fills what the sheets leave. Where something new goes:
+The graph is the ground and fills what the sheets leave. Three things are always
+in the same place: the bar at the top (`TopBar.svelte`, on the ground, not a
+sheet), the panel on the left and the bar below the graph. The properties come
+with a chosen node and leave when none is chosen; nothing turns them on or off.
+Where something new goes:
 
 | What it is | Where |
 | --- | --- |
-| A subject one works from (files, versions, a list) | one entry in `sideViews()` or a contribution to the area `left`; the row takes any number |
+| Another place to work (workflow, datasets, calibration, learning) | the place switch at the top left (`PlaceSwitch.svelte`, Alt 1 to 4); it stands there in every place |
+| Another workflow | a tab in the top bar; the name of the active one opens its file menu |
+| A subject one works from (inputs, files, versions, a list) | one entry in `sideViews()` or a contribution to the area `left`, with its group, hint and count; the panel's own switch lists them (Ctrl 1 to 9) |
 | What concerns the selected thing | the properties on the right, in a section |
 | What is done with the open file | the file menu |
+| Running, debugging, finding, seeing all of the graph | the bar below the graph (`Toolbar.svelte`); with several nodes chosen it becomes what can be done with them |
 | What a run or a check said | the panel below the graph, closed until one wants it |
-| Another workflow | a tab above the graph; the row is there from the second one on |
+| Something that follows every change by itself | the `Live` switch (`components/ui/live`), the same wherever it appears |
 | Anything that can be done | `commands` in `extensibility/registry.ts`: it is then found by Ctrl K and has its key |
-| Another place to work (datasets, calibration) | beside the workflow's name at the top |
+
+The bar below the graph keeps one line: when the graph is narrow, what has a key
+or a gesture besides (zoom, the map, undo) goes first, then the words beside the
+icons (container queries on its width). The two switches (`components/ui/switcher`)
+open a grouped list: arrows, a letter for the first item it begins, Enter. While
+something is carried that belongs in another place, the place list opens by
+itself so that it can be put there.
 
 Sheets lie 10 pixels apart (`shell/layout.ts` computes every box in pixels); the
 gap between two of them is the handle (`Grip.svelte`), 16 pixels wide for the hand,

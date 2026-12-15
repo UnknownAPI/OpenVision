@@ -9,6 +9,7 @@
   // when the last run found one from its frame to the image's.
   import { Select } from '$lib/components/ui/select';
   import { onDestroy, untrack } from 'svelte';
+  import LiveRun from '$lib/shell/LiveRun.svelte';
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import Link from '@lucide/svelte/icons/link';
   import Expand from '@lucide/svelte/icons/expand';
@@ -1850,6 +1851,7 @@
         </optgroup>
       {/if}
     </Select>
+    {#if pane === 'primary'}<LiveRun {model} testid="viewer-live" />{/if}
     {#if current?.pinned}
       <Button variant="ghost" size="icon-xs" title="Unpin this image" aria-label="Unpin" onclick={() => current && model.unpinImage(current.info.handle)}>
         <PinOff />

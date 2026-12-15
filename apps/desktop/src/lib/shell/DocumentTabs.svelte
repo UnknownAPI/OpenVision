@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The open workflows, only there when there is more than one. A tab is taken
-  // along by the hand to another place in the row.
+  // The open workflows, in the bar at the top of the window. The name of the one
+  // shown opens what can be done with its file; a tab is taken along by the hand
+  // to another place in the row.
   import Columns2 from '@lucide/svelte/icons/columns-2';
   import X from '@lucide/svelte/icons/x';
   import { fileName } from '$lib/format';
@@ -8,6 +9,7 @@
   import { carry } from '$lib/graph/carry.svelte';
   import { withKeys } from './commands';
   import { tabPlace } from './drops';
+  import FileMenu from './FileMenu.svelte';
   import type { Workbench } from './workbench.svelte';
 
   let { bench }: { bench: Workbench } = $props();
@@ -52,27 +54,31 @@
 </script>
 
 <!-- svelte-ignore a11y_interactive_supports_focus -->
-<div class="ov-sheet row" role="tablist" aria-label="Open workflows" data-testid="document-tabs" bind:this={row} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
+<div class="row" role="tablist" aria-label="Open workflows" data-testid="document-tabs" bind:this={row} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
   {#each bench.documents as model (model)}
     {@const on = model === bench.active}
     <div class="one ov-place" use:carry.takes={tabPlace(model)} class:on class:there={bench.panes.includes(model)} class:carried={model === carried}>
-      <button
-        class="name"
-        role="tab"
-        aria-selected={on}
-        tabindex={on ? 0 : -1}
-        title={model.doc?.path ?? 'Not saved yet'}
-        onpointerdown={(event) => down(event, model)}
-        onauxclick={(event) => event.button === 1 && void bench.close(model)}
-        onclick={() => bench.show(model)}
-      >
-        <span class="truncate">{name(model)}</span>{#if folder(model)}<span class="truncate text-muted-foreground">{folder(model)}</span>{/if}
-        {#if model.running}<span class="dot running" title="Running"></span>{:else if model.doc?.dirty}<span class="dot" title="Not saved"></span>{/if}
-      </button>
-      <button class="close" title={withKeys(bench.shell, 'file.close', 'Close')} aria-label="Close {name(model)}" onclick={() => void bench.close(model)}><X size={12} /></button>
+      {#if on}
+        <FileMenu {model} tab folder={folder(model)} onpointerdown={(event) => down(event, model)} />
+      {:else}
+        <button
+          class="ov-tab-name"
+          role="tab"
+          aria-selected="false"
+          tabindex="-1"
+          title={model.doc?.path ?? 'Not saved yet'}
+          onpointerdown={(event) => down(event, model)}
+          onauxclick={(event) => event.button === 1 && void bench.close(model)}
+          onclick={() => bench.show(model)}
+        >
+          <span class="truncate">{name(model)}</span>{#if folder(model)}<span class="truncate text-muted-foreground">{folder(model)}</span>{/if}
+          {#if model.running}<span class="ov-dot running" title="Running"></span>{:else if model.doc?.dirty}<span class="ov-dot" title="Not saved"></span>{/if}
+        </button>
+      {/if}
+      {#if bench.documents.length > 1}<button class="close" title={withKeys(bench.shell, 'file.close', 'Close')} aria-label="Close {name(model)}" onclick={() => void bench.close(model)}><X size={12} /></button>{/if}
     </div>
   {/each}
-  <button class="beside" title={bench.panes.length === 2 ? 'Close split view (Ctrl+\\)' : 'Split view (Ctrl+\\)'} aria-label="Split view" aria-pressed={bench.panes.length === 2} onclick={() => bench.split()} data-testid="split"><Columns2 size={14} /></button>
+  {#if bench.documents.length > 1}<button class="beside" title={bench.panes.length === 2 ? 'Close split view (Ctrl+\\)' : 'Split view (Ctrl+\\)'} aria-label="Split view" aria-pressed={bench.panes.length === 2} onclick={() => bench.split()} data-testid="split"><Columns2 size={14} /></button>{/if}
 </div>
 
 <style>
@@ -81,7 +87,6 @@
     gap: 2px;
     padding: 3px;
     border-radius: var(--radius-xl);
-    max-width: 100%;
     min-width: 0;
     touch-action: none;
   }
@@ -111,25 +116,25 @@
   .one.carried {
     box-shadow: var(--shadow-small);
   }
-  .name {
+  .row :global(.ov-tab-name) {
     flex: 1 1 auto;
     min-width: 0;
     display: flex;
     align-items: center;
     gap: 6px;
     height: 100%;
-    padding-left: 10px;
+    padding: 0 6px 0 10px;
     font-size: 12px;
     text-align: left;
   }
-  .dot {
+  .row :global(.ov-dot) {
     flex: none;
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: var(--primary);
   }
-  .dot.running {
+  .row :global(.ov-dot.running) {
     background: var(--success);
   }
   .close {

@@ -1,12 +1,11 @@
 <script lang="ts">
-  // Workflow explorer: what it is called, its inputs, variables and outputs, and the nodes.
+  // The workflow at a glance: what it is called and for, how many inputs,
+  // variables and outputs it has (each opens its own view), and its nodes.
   import { Input } from '$lib/components/ui/input';
   import { scrolled } from '$lib/shell/kept';
   import type { AppModel } from '$lib/state/app.svelte';
   import Changes from './Changes.svelte';
-  import InputsSection from './InputsSection.svelte';
-  import OutputsSection from './OutputsSection.svelte';
-  import VariablesSection from './VariablesSection.svelte';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
 
   let { model }: { model: AppModel } = $props();
 
@@ -51,10 +50,14 @@
         {/if}
       </div>
 
-      <InputsSection {model} />
-      <VariablesSection {model} />
-
-      <OutputsSection {model} />
+      <div class="grid grid-cols-3 gap-1.5 px-3 pt-2 pb-1" data-testid="interface-summary">
+        {#each [['inputs', 'Inputs', Object.keys(workflow.inputs).length], ['variables', 'Variables', Object.keys(workflow.variables).length], ['outputs', 'Outputs', Object.keys(workflow.outputs).length]] as const as [id, name, count] (id)}
+          <button class="card" title="Open {name.toLowerCase()}" onclick={() => model.shell.show(id)} data-testid="summary-{id}">
+            <span class="text-lg leading-none font-semibold tabular-nums">{count}</span>
+            <span class="flex items-center gap-1 text-[11px] text-muted-foreground">{name}<ArrowRight class="size-3" /></span>
+          </button>
+        {/each}
+      </div>
 
       <h3 class="ov-section">Nodes</h3>
       {#each model.graph.nodes as node (node.id)}
@@ -74,3 +77,23 @@
     </div>
   {/if}
 </section>
+
+<style>
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+    border-radius: 10px;
+    background: var(--field);
+    padding: 0.5rem 0.625rem;
+    text-align: left;
+    transition: background var(--motion-press) var(--ease);
+  }
+  .card:hover {
+    background: var(--accent);
+  }
+  .card:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+</style>

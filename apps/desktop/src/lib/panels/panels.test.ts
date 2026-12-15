@@ -12,7 +12,7 @@ import ImageViewer from './ImageViewer.svelte';
 import Inspector from './Inspector.svelte';
 import NodeLibrary from './NodeLibrary.svelte';
 import Tools from '../../test/Tools.svelte';
-import WorkflowPanel from './WorkflowPanel.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 
 beforeAll(registerBuiltins);
 

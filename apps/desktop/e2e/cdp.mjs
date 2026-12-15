@@ -199,10 +199,27 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   }
 
   /**
+   * Not in the window at all: it may be in a view of the panel that is not shown
+   * (the inputs, the variables, the outputs). The views of the workflow are
+   * looked through with the panel's own switch, as a person would.
+   */
+  async function inAView(selector) {
+    const missing = () => evaluate(`document.querySelector(${JSON.stringify(selector)}) === null && document.querySelector('[data-testid="panel-view"]') !== null`);
+    if (!(await missing())) return;
+    for (const view of ['workflow', 'inputs', 'variables', 'outputs']) {
+      await click('[data-testid="panel-view"]');
+      await click(`[data-testid="view-${view}"]`);
+      await pause(120);
+      if (!(await missing())) return;
+    }
+  }
+
+  /**
    * Opens what `selector` lies in, as a person does who looks for it: what can
    * be put away names the control that brings it back (`data-opener`).
    */
   async function reveal(selector) {
+    await inAView(selector);
     for (let i = 0; i < 3; i++) {
       // Folded away in a part that says what it holds: its heading opens it.
       const heading = await evaluate(`(() => {
@@ -225,8 +242,8 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
         if (!element || element.getClientRects().length > 0) return null;
         const id = element.closest('[data-opener]')?.dataset.opener;
         if (!id) return null;
-        // One that stands only in the list of all views.
-        return document.querySelector('[data-testid="' + id + '"]') ? '[data-testid="' + id + '"]' : id.startsWith('view-') ? '[data-testid="views-all"] ' + id.slice(5) : null;
+        // One that stands in a list that is closed: the button that opens it.
+        return document.querySelector('[data-testid="' + id + '"]') ? '[data-testid="' + id + '"]' : null;
       })()`);
       if (!opener) return;
       const [first, listed] = opener.split('] ');
@@ -242,9 +259,9 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await reveal(selector);
     let { x, y } = await settledCentre(selector);
     let hit = await hitAt(selector, x, y);
-    if (!hit.ok && hit.inCanvas && selector !== '.svelte-flow__controls-fitview') {
+    if (!hit.ok && hit.inCanvas && selector !== '[data-testid="fit-view"]') {
       // A node outside the visible part of the canvas: show the whole graph.
-      await click('.svelte-flow__controls-fitview');
+      await click('[data-testid="fit-view"]');
       await pause(300);
       ({ x, y } = await centre(selector));
       hit = await hitAt(selector, x, y);

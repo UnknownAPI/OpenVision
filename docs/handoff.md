@@ -58,7 +58,22 @@ Last updated: 2026-12-15 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   test of the thread budget counted threads other tests of the process had taken and has a process
   of its own now (`crates/ov-core/tests/threads.rs`). The steps after those have **not run yet**.
   Next: what surfaces.md has open.
-  **Newest** (2026-12-15, `6482eb4` to `e223536`): inputs and outputs of a workflow arranged,
+  **Newest** (2026-12-15, after `6783dbd`): the window has fewer islands, as the user asked. One
+  bar at the top on the window's ground holds the **place switch** (Workflow, Datasets, Calibrate,
+  Learning Center; Alt 1 to 4), the document tabs (the active name opens the file menu), Save and
+  the tasks; it is the same in every place. The panel's view row became a **switch** with groups,
+  hints and counts; **Inputs, Variables and Outputs are views of their own** (Ctrl 2 to 4), the
+  Overview shows them as three cards. The **properties come with a chosen node** and go without
+  one (no toggle; the chosen node is moved into sight if they cover it). **One bar below the
+  graph**: Run, Debug, **Live** (a custom switch, also in the viewer header), undo, status, find,
+  note, zoom, map; with several nodes chosen it is the group and arrange tools instead. Zoom has
+  keys now (Ctrl =, Ctrl -, Ctrl 0) and the bar folds labels and secondary buttons when narrow.
+  Found on the way: `useSvelteFlow().zoomIn` acts on a stale store, so zoom goes through
+  `setZoom` (`zoomGraph`). A place switch opens by itself while a study result is carried. Checked
+  by 680 component tests and `pnpm check:window`; the CI scenarios were adapted by reading
+  (`e2e/cdp.mjs` looks through the panel views for what it cannot find) and **have not run**.
+  Not judged by a person.
+  **Before it** (2026-12-15, `6482eb4` to `e223536`): inputs and outputs of a workflow arranged,
   grouped and renamed; the **Learning Center** as a place of its own with learning paths, method
   comparisons, computed figures, a parameter reference per node and revised algorithm notes
   ([learning.md](learning.md), [ADR 0085](adr/0085-learning-center.md)); node descriptions rewritten

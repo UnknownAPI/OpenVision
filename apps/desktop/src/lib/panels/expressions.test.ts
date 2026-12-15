@@ -12,7 +12,7 @@ import editCommands from '../../test/fixtures/edit-commands.json';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
 import Inspector from './Inspector.svelte';
-import WorkflowPanel from './WorkflowPanel.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 
 beforeAll(registerBuiltins);
 

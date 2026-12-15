@@ -92,6 +92,8 @@ export class ShellModel {
   #latest = $state<Wishes['latest']>('inspector');
   /** The list of everything that can be done or opened (`CommandPalette`). */
   palette = $state(false);
+  /** The overview map of the graph, called from the bar below it. */
+  minimap = $state(false);
   /** Arrangements of the window by name, and whether their list is open. */
   readonly arrangements: Arrangements = new Arrangements(this);
   arranging = $state(false);
@@ -143,9 +145,9 @@ export class ShellModel {
     if (shown) this.#latest = 'inspector';
   }
 
-  wishes(split: boolean, tabs: boolean): Wishes {
+  wishes(split: boolean): Wishes {
     const { inspector, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight } = this;
-    return { side: this.side !== null, inspector, viewer, lower, split, tabs, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, latest: this.#latest };
+    return { side: this.side !== null, inspector, viewer, lower, split, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, latest: this.#latest };
   }
 
   show(view: string): void {

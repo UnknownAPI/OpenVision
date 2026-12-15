@@ -5,9 +5,7 @@
   // that comes back.
   import {
     Background,
-    Controls,
     MiniMap,
-    Panel,
     SvelteFlow,
     ViewportPortal,
     useSvelteFlow,
@@ -26,11 +24,9 @@
   import NodeHost from './NodeHost.svelte';
   import GroupFrameView from './GroupFrame.svelte';
   import CommentNote from './CommentNote.svelte';
-  import { arrange, type Arrangement } from './arrange';
   import { DRAW_ALL_UP_TO, selectNodes, showEdges, showNodes } from './flow';
   import { groupFrames } from './groups';
   import ProposalLayer from './ProposalLayer.svelte';
-  import SelectionTools from './SelectionTools.svelte';
   import WireMenu from './WireMenu.svelte';
   import { inOrder, letGo, onlyOne, type Open } from './wire';
   import type { Surface } from './carry.svelte';
@@ -61,12 +57,6 @@
   const GROUP_COLOURS = ['#0ea5e9', '#f59e0b', '#22c55e', '#ef4444', '#a855f7'];
 
   /** Aligns or distributes the selected nodes (one layout step). */
-  function arrangeSelection(how: Arrangement) {
-    const selected = new Set(model.selection);
-    const positions = arrange(nodes.filter((n) => selected.has(n.id)), how);
-    if (Object.keys(positions).length > 0) void model.updateLayout({ op: 'move_nodes', positions });
-  }
-
   // Redraw from backend state, keeping what Svelte Flow measured and the
   // current selection.
   function redraw(graph: typeof model.graph) {
@@ -194,8 +184,22 @@
     const watch = new ResizeObserver(() => {
       const now = canvas.getBoundingClientRect();
       const [x, y] = was === null ? [0, 0] : [now.left - was.left, now.top - was.top];
+      const narrower = was !== null && now.right < was.right - 0.5;
       was = now;
       if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) viewport = { ...viewport, x: viewport.x - x, y: viewport.y - y };
+      // The properties that came with a choice cover what was chosen: it moves
+      // just far enough to be seen, the rest stays where it was.
+      if (narrower) {
+        const chosen = untrack(() => nodes.filter((n) => n.selected));
+        const right = Math.max(...chosen.map((n) => n.position.x + (n.measured?.width ?? 200)));
+        const left = Math.min(...chosen.map((n) => n.position.x));
+        if (chosen.length > 0) {
+          const over = viewport.x + right * viewport.zoom - (now.width - 24);
+          const room = viewport.x + left * viewport.zoom - 24;
+          const by = Math.min(over, room);
+          if (over > 0 && by > 0) viewport = { ...viewport, x: viewport.x - by };
+        }
+      }
       saw(now);
     });
     watch.observe(canvas);
@@ -399,14 +403,10 @@
         <CommentNote {id} {comment} zoom={viewport.zoom} onchange={(next) => void model.setComment(id, next)} onremove={() => void model.setComment(id, null)} />
       {/each}
     </ViewportPortal>
-    {#if model.selection.length > 0}
-      <Panel position="bottom-center" class="!max-w-[calc(100%-190px)]"><SelectionTools {model} onarrange={arrangeSelection} /></Panel>
-    {/if}
     <ProposalLayer {model} />
     <Background />
-    <!-- What is fitted leaves the tools below it free. -->
-    <Controls showLock={false} fitViewOptions={{ padding: { x: '24px', top: '16px', bottom: '56px' } }} />
-    <MiniMap pannable zoomable width={128} height={88} />
+    <!-- Zooming and fitting are in the bar below the graph; the map comes when asked for. -->
+    {#if model.shell.minimap}<MiniMap pannable zoomable width={128} height={88} />{/if}
     {#if open && surface}
       {#key open}<WireMenu {model} {surface} {open} zoom={viewport.zoom} onclose={() => (open = null)} />{/key}
     {/if}

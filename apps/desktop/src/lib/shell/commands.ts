@@ -5,6 +5,7 @@ import { commands, type Command } from '$lib/extensibility/registry';
 import { carry } from '$lib/graph/carry.svelte';
 import { GIVEN } from './arrangements.svelte';
 import { keysOf, shown } from './keys.svelte';
+import { glide } from './motion';
 import type { ShellModel } from './shell.svelte';
 import type { Workbench } from './workbench.svelte';
 import { sideViews } from './views';
@@ -12,6 +13,16 @@ import { sideViews } from './views';
 const atWork = (bench: Workbench) => !bench.studio.open && !bench.data.open && !bench.learn.center;
 const doc = (bench: Workbench) => bench.active.doc;
 const textSelected = () => (globalThis.getSelection?.()?.toString() ?? '') !== '';
+
+/**
+ * Closer or farther by a factor, about the middle of the graph. Not `zoomIn` of
+ * `useSvelteFlow`: that one is taken from the store when the hook is called and
+ * acts on a store the canvas no longer uses; `setZoom` reads the one it uses now.
+ */
+export function zoomGraph(model: Workbench['active'], factor: number): void {
+  const flow = carry.surfaceOf(model)?.flow;
+  if (flow) void flow.setZoom(flow.getZoom() * factor, { duration: glide(150) });
+}
 
 const builtin: Command[] = [
   { id: 'go.anything', name: 'Command palette', group: 'Go', keys: ['Ctrl+K', 'Ctrl+P'], typing: true, anywhere: true, run: (b) => (b.shell.palette = !b.shell.palette) },
@@ -31,6 +42,8 @@ const builtin: Command[] = [
   { id: 'edit.undo', name: 'Undo', group: 'Edit', keys: ['Ctrl+Z'], ready: (b) => doc(b)?.can_undo === true, run: (b) => b.active.undo() },
   { id: 'edit.redo', name: 'Redo', group: 'Edit', keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], ready: (b) => doc(b)?.can_redo === true, run: (b) => b.active.redo() },
   { id: 'edit.copy', name: 'Copy the selected nodes', group: 'Edit', keys: ['Ctrl+C'], ready: (b) => b.active.selection.length > 0 && !textSelected(), run: (b) => b.active.copySelection() },
+  { id: 'edit.group', name: 'Group the selected nodes', group: 'Edit', also: 'frame label', keys: ['Ctrl+G'], ready: (b) => b.active.selection.length > 0, run: (b) => b.active.groupSelection('') },
+  { id: 'edit.select-all', name: 'Select all nodes', group: 'Edit', keys: ['Ctrl+A'], ready: (b) => (b.active.graph.nodes.length ?? 0) > 0 && !textSelected(), run: (b) => b.active.select(b.active.graph.nodes.map((n) => n.id)) },
   { id: 'edit.paste', name: 'Paste nodes', group: 'Edit', keys: ['Ctrl+V'], ready: (b) => b.clipboard !== null, run: (b) => b.active.paste() },
 
   { id: 'graph.follow', name: 'Highlight nodes connected to the selection', group: 'Graph', also: 'focus dependencies upstream downstream impact highlight', keys: ['Shift+F'], on: (b) => b.active.following, ready: (b) => b.active.following || b.active.selectedNode !== null, run: (b) => (b.active.following = !b.active.following) },
@@ -49,10 +62,12 @@ const builtin: Command[] = [
   { id: 'debug.out', name: 'Step out', group: 'Run', keys: ['Shift+F11'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('step_out') },
 
   { id: 'view.side', name: 'Toggle side panel', group: 'View', keys: ['Ctrl+B'], typing: true, on: (b) => b.shell.side !== null, run: (b) => (b.shell.side === null ? b.shell.callSide() : b.shell.hideSide()) },
-  { id: 'view.inspector', name: 'Properties', group: 'View', keys: ['Ctrl+Shift+B'], typing: true, on: (b) => b.shell.inspector, run: (b) => (b.shell.inspector = !b.shell.inspector) },
   { id: 'view.viewer', name: 'Picture', group: 'View', also: 'image viewer', keys: ['Ctrl+I'], typing: true, on: (b) => b.shell.viewer, run: (b) => (b.shell.viewer = !b.shell.viewer) },
   { id: 'view.lower', name: 'Toggle bottom panel', group: 'View', also: 'timings dataset resources debug', keys: ['Ctrl+J'], typing: true, on: (b) => b.shell.lower, run: (b) => (b.shell.lower = !b.shell.lower) },
   { id: 'view.split', name: 'Split view', group: 'View', also: 'split', keys: ['Ctrl+\\'], typing: true, ready: (b) => b.documents.length > 1, on: (b) => b.panes.length === 2, run: (b) => b.split() },
+  { id: 'view.zoom-in', name: 'Zoom in', group: 'View', also: 'closer magnify graph', keys: ['Ctrl+=', 'Ctrl+Shift++'], ready: (b) => atWork(b), run: (b) => zoomGraph(b.active, 1.2) },
+  { id: 'view.zoom-out', name: 'Zoom out', group: 'View', also: 'farther graph', keys: ['Ctrl+-'], ready: (b) => atWork(b), run: (b) => zoomGraph(b.active, 1 / 1.2) },
+  { id: 'view.fit', name: 'Show the whole graph', group: 'View', also: 'fit zoom all', keys: ['Ctrl+0'], ready: (b) => atWork(b), run: (b) => void carry.surfaceOf(b.active)?.flow.fitView({ duration: glide(200), padding: '8%' }) },
   { id: 'view.sizes', name: 'Reset panel sizes', group: 'View', also: 'reset layout', run: (b) => b.shell.usualSizes() },
   { id: 'view.arrangements', name: 'Window layouts…', group: 'View', also: 'layout named save restore workspace panels', run: (b) => (b.shell.arranging = true) },
   { id: 'view.arrangement-before', name: 'Restore previous layout', group: 'View', also: 'layout restore arrangement', ready: (b) => b.shell.arrangements.before !== null, run: (b) => b.shell.arrangements.back() },
@@ -69,10 +84,10 @@ const builtin: Command[] = [
   { id: 'go.problem-before', name: 'Previous problem', group: 'Go', also: 'error warning diagnostic', keys: ['Shift+F4'], typing: true, ready: (b) => b.active.problems.length > 0, run: (b) => b.active.nextProblem(-1) },
   { id: 'go.tasks', name: 'Background tasks', group: 'Go', also: 'task center progress jobs running', anywhere: true, run: (b) => b.tasks.show() },
   { id: 'go.explain', name: 'Explain the selected node', group: 'Go', also: 'help documentation learn', keys: ['F1'], typing: true, anywhere: true, run: (b) => b.learn.here() },
-  { id: 'go.learn', name: 'Learning Center', group: 'Go', also: 'help documentation guides examples tutorial algorithms learn', anywhere: true, ready: (b) => !b.learn.center, run: (b) => b.learn.enter() },
-  { id: 'go.workflow', name: 'Return to the workflow', group: 'Go', anywhere: true, ready: (b) => !atWork(b), run: (b) => (b.learn.exit(), b.studio.leave(), b.data.leave()) },
-  { id: 'go.datasets', name: 'Datasets', group: 'Go', also: 'studio annotate evaluate train optimize', anywhere: true, ready: (b) => !b.data.open || b.learn.center, run: (b) => (b.learn.exit(), b.studio.leave(), b.data.enter()) },
-  { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', anywhere: true, ready: (b) => !b.studio.open || b.learn.center, run: (b) => (b.learn.exit(), b.data.leave(), b.studio.enter()) },
+  { id: 'go.learn', name: 'Learning Center', group: 'Go', also: 'help documentation guides examples tutorial algorithms learn', keys: ['Alt+4'], anywhere: true, ready: (b) => !b.learn.center, run: (b) => b.learn.enter() },
+  { id: 'go.workflow', name: 'Return to the workflow', group: 'Go', keys: ['Alt+1'], anywhere: true, ready: (b) => !atWork(b), run: (b) => (b.learn.exit(), b.studio.leave(), b.data.leave()) },
+  { id: 'go.datasets', name: 'Datasets', group: 'Go', also: 'studio annotate evaluate train optimize', keys: ['Alt+2'], anywhere: true, ready: (b) => !b.data.open || b.learn.center, run: (b) => (b.learn.exit(), b.studio.leave(), b.data.enter()) },
+  { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', keys: ['Alt+3'], anywhere: true, ready: (b) => !b.studio.open || b.learn.center, run: (b) => (b.learn.exit(), b.data.leave(), b.studio.enter()) },
 ];
 for (const command of builtin) commands.register(command.id, command);
 

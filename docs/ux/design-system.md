@@ -95,6 +95,8 @@ files and folders, permissions, the frame of the window.
 | Yes or no before something is lost | `backend.confirm(question, { action, danger })`; the button says the action | *OK* |
 | A hint | `title`; `shell/Tips.svelte` draws it | a bubble of one's own |
 | A menu, a list, a small form at a place | `Popup`: top layer, turns at the edge of the window, Escape, focus back | `position: absolute` in a panel |
+| Where one is, among places or views | `Switcher`: one button naming the current one; grouped list with hint, count and keys | a row of tabs that runs out of room |
+| Something that follows every change | `Live`: a switch with a light; it turns while it works, says why when it cannot | a checkbox *On change* |
 
 **Forms.** One setting is an `ov-row`: label, control. Rows that belong together are a
 `Section` with a title, what is set in it at its right, and one sentence only where the title
@@ -248,9 +250,9 @@ or annotated.
   `properties/PropertyRow.svelte`; any element becomes one with `use:carry.takes`.
 - **A reference, or a copy with Ctrl.** A result on a property is read from its node in every
   run; with *Ctrl* the value it has now is written down, if all of it is there.
-- **A way there opens by itself.** Held for half a second over *Workflow*, or over the tab of
-  another workflow, that is shown and the hand goes on. The row it was taken from may be gone
-  by then.
+- **A way there opens by itself.** Picked up in a studio, the place switch opens its list
+  without a click; held for half a second over *Workflow*, or over the tab of another
+  workflow, that is shown and the hand goes on. The row it was taken from may be gone by then.
 - **A sample comes as the study had it** (`sample_inputs`): its values and variables, for the
   workflow of the study; for another workflow the picture only. What is not as it was is said.
   What the sample is known to be is never given to the workflow.

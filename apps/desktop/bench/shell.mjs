@@ -31,7 +31,7 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   };
   for (const theme of ['dark', 'light']) {
     await go(`theme=${theme}`);
-    await page.click('.svelte-flow__controls-fitview');
+    await page.click('[data-testid="fit-view"]');
     await page.pause(400);
     await picture(`window-${theme}`);
     await page.evaluate(`window.model.runWorkflow()`);
@@ -52,6 +52,9 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   const over = await canvasBox();
   check((await there(tid('readout'))) && over.h === quiet.h && over.y === quiet.y, 'the value under the pointer does not move the picture');
   await picture('window-readout');
+  // Shown again as a whole, with the properties beside it.
+  await page.click('[data-testid="fit-view"]');
+  await page.pause(400);
   const within = await page.evaluate(`(() => { const c = document.querySelector('.svelte-flow').getBoundingClientRect(); return Math.min(...[...document.querySelectorAll('.svelte-flow__node')].flatMap((n) => { const b = n.getBoundingClientRect(); return [b.left - c.left, c.right - b.right]; })); })()`);
   check(within >= 20, `the whole graph fits with room beside it (${within.toFixed(1)})`);
 
@@ -61,14 +64,15 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await page.evaluate(`window.model.focusNode(window.model.graph.nodes[0].id)`);
   await page.pause(400);
   check(Math.abs((await placeOf(0)).x - stood.x) < 0.5, 'a node that is seen is chosen without moving the graph');
-  for (let i = 0; i < 8; i++) await page.click('.svelte-flow__controls-zoomin');
+  // From the keys: the buttons fold away when the graph is narrow.
+  for (let i = 0; i < 8; i++) (await page.key('=', { code: 'Equal', keyCode: 187, modifiers: 2 }), await page.pause(200));
   await page.pause(300);
   const far = (await placeOf(0)).seen ? -1 : 0;
   check(!(await placeOf(far)).seen, 'closer, not every node is in sight');
   await page.evaluate(`window.model.focusNode(window.model.graph.nodes.at(${far}).id)`);
   await page.pause(500);
   check((await placeOf(far)).seen, 'asked for elsewhere, the graph goes to it');
-  await page.click('.svelte-flow__controls-fitview');
+  await page.click('[data-testid="fit-view"]');
   await page.pause(300);
 
   // Light or dark as the system is set, until one chooses.
@@ -101,18 +105,25 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   check(Math.abs(now.x - before.x) < 1.5 && (await there(tid('workflow-panel'))), 'called back, it shows what it showed');
   await page.click(tid('view-nodes'));
   await page.pause(300);
-  check((await there(tid('node-library'))) && !(await there(tid('workflow-panel'))), 'Nodes instead of Workflow');
+  check((await there(tid('node-library'))) && !(await there(tid('workflow-panel'))), 'the node library instead of the overview');
+  check((await page.evaluate(`document.querySelector('${tid('panel-view')}').dataset.value`)) === 'nodes', 'and the panel says which view it shows');
   await picture('window-nodes');
   await page.key('1', { keyCode: 49, modifiers: 2 });
   await page.pause(250);
   check(await there(tid('workflow-panel')), 'Ctrl 1 shows the first');
-  await page.click(tid('views-all'));
+  await page.click(tid('panel-view'));
   await page.pause(250);
   await picture('window-views');
   await page.key('ArrowDown', { keyCode: 40 });
   await page.key('Enter', { keyCode: 13, text: '\r' });
   await page.pause(250);
-  check((await there(tid('node-library'))) && !(await there(tid('views-list'))), 'the list by keyboard: the next one, and it closes');
+  check((await there(tid('inputs-view'))) && !(await there(tid('panel-view-list'))), 'the list by keyboard: the next one, and it closes');
+  await page.click(tid('place'));
+  await page.pause(250);
+  await picture('window-places');
+  await page.key('Escape', { keyCode: 27 });
+  await page.pause(150);
+  check(!(await there(tid('place-list'))) && (await page.evaluate(`document.activeElement?.dataset.testid`)) === 'place', 'the places: Escape closes them and the focus is back');
   await page.click(tid('file-menu'));
   await page.pause(250);
   await picture('window-file');
@@ -122,6 +133,9 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   check(!(await there('[aria-label="Save as"]')) && (await page.evaluate(`document.activeElement?.dataset.testid`)) === 'file-menu', 'Escape closes it and gives the focus back');
 
   // What the tray gives is put down beside the panel, and not on it.
+  await page.key('5', { keyCode: 53, modifiers: 2 });
+  await page.pause(250);
+  check(await there(tid('node-library')), 'Ctrl 5 the node library');
   const gap = await box('[aria-label="Width of the panel"]');
   const library = await box(tid('node-library'));
   check(gap.w >= 16, `the hand has ${gap.w} pixels between two sheets, 10 are seen`);
@@ -170,15 +184,15 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   })()`);
   check(inside, 'no sheet lies over the place of the graph');
 
-  await page.click('[aria-label="Put the properties away"]');
+  await page.evaluate(`window.model.select([])`);
   await page.click('[aria-label="Close the viewer"]');
   await page.pause(400);
   await picture('window-graph-alone');
-  check((await there(tid('debug-run'))) && (await box('.svelte-flow__pane')).w > 900, 'without properties Run stands with the tools, and the graph has the room');
+  check((await there(tid('debug-run'))) && !(await there('aside[aria-label="Properties"]')) && (await box('.svelte-flow__pane')).w > 900, 'nothing chosen: no properties, Run stands below the graph, and the graph has the room');
   await page.click(tid('show-viewer'));
-  await page.click(tid('show-inspector'));
+  await page.evaluate(`window.model.focusNode(window.model.graph.nodes[0].id)`);
   await page.pause(300);
-  check((await there(tid('image-viewer'))) && (await there(tid('inspector'))), 'both called back');
+  check((await there(tid('image-viewer'))) && (await there(tid('inspector'))), 'the picture called back, the properties come with a chosen node');
 
   await page.click(tid('viewer-maximise'));
   await page.pause(300);
@@ -191,7 +205,9 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   // Opened and closed in quick succession: it turns round, and ends where it was sent last.
   const toggled = await page.evaluate(`(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const shell = window.model.shell;
+    const model = window.model;
+    const one = [model.graph.nodes[0].id];
+    const shell = { set inspector(on) { model.select(on ? one : []); } };
     shell.inspector = false;
     let leaving = 1;
     // Until it is seen on its way: a page without a window is not drawn at an even pace.
@@ -206,9 +222,9 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   check(toggled.leaving > 0 && toggled.leaving < 1 && toggled.n === 1 && toggled.after === '1', `a panel that leaves can be called back on its way (${JSON.stringify(toggled)})`);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'dark' }] });
   // Gone with the second picture of the screen: nothing moved in between.
-  await page.evaluate(`(async () => { window.model.shell.inspector = false; for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); })()`);
+  await page.evaluate(`(async () => { window.model.select([]); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); })()`);
   check(!(await there('aside[aria-label="Properties"]')), 'without movement, where a person wants none');
-  await page.evaluate(`window.model.shell.inspector = true`);
+  await page.evaluate(`window.model.focusNode(window.model.graph.nodes[0].id)`);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 
   // Everything by name.
@@ -225,7 +241,7 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   check(!(await there(tid('palette'))), 'Escape closes it');
 
   // The project: its files, and a workflow opened beside the other one.
-  await page.key('3', { keyCode: 51, modifiers: 2 });
+  await page.key('6', { keyCode: 54, modifiers: 2 });
   await page.pause(200);
   await page.click(tid('open-folder'));
   await page.waitFor(`document.querySelector('[data-testid="file-planar.ovflow.json"]') !== null`, 'the files of the project', 5000);
@@ -269,12 +285,10 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await page.pause(400);
   check(await there('.svelte-flow__pane'), 'back to the workflow');
   // What a scenario looks for is brought to light as a person would do it.
-  await page.evaluate(`window.model.shell.keep('nodes')`);
   await page.evaluate(`window.model.shell.show('workflow')`);
   await page.pause(200);
   await page.click('[aria-label="Search nodes"]');
-  check(await there(tid('node-library')), 'a subject that stands only in the list is found there');
-  await page.evaluate(`window.model.shell.keep('nodes')`);
+  check(await there(tid('node-library')), 'a view that is not shown is found through the list of views');
   await page.click('[aria-label="Validate"]');
   await page.pause(200);
   check(!(await there('[aria-label="Validate"]')), 'an entry of the file menu is chosen, and the menu closes');
@@ -285,10 +299,10 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
     const over = await page.evaluate(`[...document.querySelectorAll('.ov-sheet')].filter((s) => { const r = s.getBoundingClientRect(); return r.right > innerWidth || r.bottom > innerHeight || r.left < 0; }).length`);
     await page.evaluate(`window.model.shell.show('workflow')`);
     await page.pause(200);
-    check(await there(tid('view-nodes')), `the subjects stand in the row at ${w} × ${h}`);
+    check((await there(tid('panel-view'))) && (await there(tid('place'))), `the place and the view are named at ${w} × ${h}`);
     for (const font of ['', 'Verdana, DejaVu Sans, monospace']) {
-      const whole = await page.evaluate(`(() => { document.body.style.fontFamily = ${JSON.stringify(font)}; const s = document.querySelector('${tid('view-workflow')} span'); return s.scrollWidth <= s.clientWidth; })()`);
-      check(whole, `the name of the subject is whole at ${w} × ${h}${font ? ', in a wide font too' : ''}`);
+      const whole = await page.evaluate(`(() => { document.body.style.fontFamily = ${JSON.stringify(font)}; return ['panel-view', 'place'].every((id) => { const s = document.querySelector('[data-testid="' + id + '"] span'); return s.scrollWidth <= s.clientWidth; }); })()`);
+      check(whole, `their names are whole at ${w} × ${h}${font ? ', in a wide font too' : ''}`);
     }
     await page.evaluate(`document.body.style.fontFamily = ''`);
     const problems = await page.evaluate(layoutProblems);

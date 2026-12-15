@@ -5,10 +5,8 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import type { AppModel } from '$lib/state/app.svelte';
   import { runTitle, siblingRuns } from './trace';
-  import Places from '$lib/shell/Places.svelte';
   import Start from '$lib/learn/Start.svelte';
   import GraphCanvas from './GraphCanvas.svelte';
-  import GraphTools from './GraphTools.svelte';
 
   let { model, notices, pane = 0 }: { model: AppModel; notices?: Snippet<[AppModel]>; pane?: number } = $props();
 
@@ -20,9 +18,10 @@
 </script>
 
 <SvelteFlowProvider>
-<div class="flex h-full w-full flex-col">
-  <div class="@container pointer-events-none relative z-10 flex shrink-0 items-start justify-between gap-1.5">
-  <!-- Where the canvas is: the workflow, or a subgraph opened from it. -->
+<div class="relative flex h-full w-full flex-col">
+  {#if model.scope !== null}
+  <div class="@container pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start gap-1.5 p-2">
+  <!-- Where the canvas is, inside a subgraph: the way back to the workflow. -->
   <nav class="ov-sheet pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-0.5 !rounded-xl p-[3px] text-xs" aria-label="Graph shown" data-testid="breadcrumbs">
     <button
       class="h-7 max-w-52 truncate rounded-md px-2.5 hover:bg-accent"
@@ -74,13 +73,9 @@
         </span>
       {/if}
     {/if}
-    {#if pane === 0}
-      <span class="mx-1 h-4 w-px shrink-0 bg-border"></span>
-      <Places {model} />
-    {/if}
   </nav>
-  <div class="shrink-0"><GraphTools {model} {pane} /></div>
   </div>
+  {/if}
   <div class="relative min-h-0 flex-1">
     {#if notices}<div class="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-col gap-2">{@render notices(model)}</div>{/if}
     <GraphCanvas {model} {pane} />

@@ -8,14 +8,14 @@ import { carry } from '$lib/graph/carry.svelte';
 import { literalOf, resultOf } from '$lib/graph/results';
 import DebugPanel from '$lib/panels/DebugPanel.svelte';
 import Inspector from '$lib/panels/Inspector.svelte';
-import WorkflowPanel from '$lib/panels/WorkflowPanel.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 import ShapeQuestionHost from '../../test/ShapeQuestionHost.svelte';
 import type { LayoutUpdate } from '$lib/bindings/LayoutUpdate';
 import { AppModel } from '$lib/state/app.svelte';
 import { aside, Form, formOf } from '$lib/graph/forms.svelte';
 import MeasurePanel from '$lib/panels/MeasurePanel.svelte';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
-import Places from './Places.svelte';
+import Places from './PlaceSwitch.svelte';
 import RunBar from './RunBar.svelte';
 import { debugPlace, viewerPlace } from './drops';
 import { look, pictureOf } from './sample';
@@ -90,7 +90,10 @@ describe('a sample of a study', () => {
     const { unmount } = render(RunBar, { model });
     const way = at('open-workflow');
     const row = at('result-s000001');
+    expect(at('place').getAttribute('aria-expanded')).toBe('false');
     await take(row, way);
+    // Picked up, the places it can go to are shown without a click.
+    expect(at('place').getAttribute('aria-expanded')).toBe('true');
     expect(way.hasAttribute('data-here')).toBe(true);
     await waitFor(() => expect(model.data.open).toBe(false), { timeout: 2000 });
     row.remove();

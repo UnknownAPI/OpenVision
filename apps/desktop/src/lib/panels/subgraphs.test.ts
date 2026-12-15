@@ -14,7 +14,7 @@ import { FakeBackend, fixtures } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
 import Inspector from './Inspector.svelte';
 import NodeLibrary from './NodeLibrary.svelte';
-import WorkflowPanel from './WorkflowPanel.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 
 beforeAll(registerBuiltins);
 
@@ -128,13 +128,15 @@ describe('navigating into a subgraph', () => {
     expect(model.scope).toBeNull();
   });
 
-  it('shows breadcrumbs and goes back to the workflow', async () => {
+  it('shows breadcrumbs inside a subgraph and goes back to the workflow', async () => {
     const { model } = await ready();
     render(GraphEditor, { model });
-    expect(screen.getByTestId('crumb-root').textContent).toContain('Scaled');
+    // At the top the tab names the workflow; the way back is shown only inside.
+    expect(screen.queryByTestId('crumb-root')).toBeNull();
     expect(screen.queryByTestId('crumb-scale')).toBeNull();
     model.enterSubgraph('scale');
     await waitFor(() => expect(screen.getByTestId('crumb-scale').textContent).toContain('Scale'));
+    expect(screen.getByTestId('crumb-root').textContent).toContain('Scaled');
     await fireEvent.click(screen.getByTestId('crumb-root'));
     expect(model.scope).toBeNull();
   });

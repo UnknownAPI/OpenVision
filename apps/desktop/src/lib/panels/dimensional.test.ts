@@ -10,7 +10,7 @@ import { projectGraph } from '$lib/graph/projection';
 import { AppModel } from '$lib/state/app.svelte';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
-import WorkflowPanel from './WorkflowPanel.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 
 beforeAll(registerBuiltins);
 

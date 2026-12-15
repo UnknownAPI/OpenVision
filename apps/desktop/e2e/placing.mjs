@@ -66,7 +66,7 @@ await scenario(
     const invert = 'example.image.invert';
 
     await page.click(tid('view-nodes'));
-    await page.click('.svelte-flow__controls-fitview');
+    await page.click('[data-testid="fit-view"]');
     await page.pause(500);
     const canvas = await box('[data-pane="0"]');
     const start = { places: await places(), revision: await revision(), links: await links(), view: await view() };
@@ -151,7 +151,7 @@ await scenario(
     await until('the way back', async () => (await box(tid('carried'))) === null, 5000);
     await page.mouse('mouseReleased', hand.x, hand.y);
     check(same(await places(), start.places) && (await revision()) === start.revision, 'no node was moved by it');
-    await page.click('.svelte-flow__controls-fitview');
+    await page.click('[data-testid="fit-view"]');
     await page.pause(400);
 
     console.log('by the keyboard');

@@ -29,7 +29,8 @@
   import { initialLiteral, isSerializable, shapeOf } from '$lib/types';
   import type { AppModel } from '$lib/state/app.svelte';
 
-  let { model }: { model: AppModel } = $props();
+  /** `view`: the whole panel is this list; it says what it is for instead of its name. */
+  let { model, view = false }: { model: AppModel; view?: boolean } = $props();
 
   const workflow = $derived(model.current);
   const variables = $derived(Object.entries(workflow?.variables ?? {}) as [VariableId, Variable][]);
@@ -151,7 +152,7 @@
 </script>
 
 <div class="flex items-center gap-1 pr-3">
-  <h3 class="ov-section flex-1">Variables</h3>
+  {#if view}<p class="flex-1 px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">Values several properties share. Change one here and every property bound to it follows.</p>{:else}<h3 class="ov-section flex-1">Variables</h3>{/if}
   <button class="ov-quiet" aria-expanded={adding} aria-label="New variable" title="Declare a variable: a value that several properties share" onclick={begin} data-testid="variable-new"><Plus class="size-3.5" /></button>
 </div>
 <form

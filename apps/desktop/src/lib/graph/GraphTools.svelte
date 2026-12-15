@@ -1,14 +1,14 @@
 <script lang="ts">
-  // Finding a node of the graph, and writing a note on it. Beside what graph it
-  // is, above the canvas: over it they would lie on nodes.
+  // Finding a node of the graph, and writing a note on it. In the bar below the
+  // graph, through the canvas that shows the document.
   import Search from '@lucide/svelte/icons/search';
   import StickyNote from '@lucide/svelte/icons/sticky-note';
-  import { useSvelteFlow } from '@xyflow/svelte';
+  import { carry } from './carry.svelte';
   import { glide } from '$lib/shell/motion';
   import type { AppModel } from '$lib/state/app.svelte';
 
-  let { model, pane }: { model: AppModel; pane: number } = $props();
-  const flow = useSvelteFlow();
+  let { model }: { model: AppModel } = $props();
+  const surface = () => carry.surfaceOf(model);
 
   // Finding a node by id or title: it is selected and shown.
   let query = $state('');
@@ -25,28 +25,30 @@
     model.focusNode(id);
     // Shown larger than one that is only led to.
     model.sought = null;
-    void flow.fitView({ nodes: [{ id }], duration: glide(200), maxZoom: 1.2, padding: '17%' });
+    void surface()?.flow.fitView({ nodes: [{ id }], duration: glide(200), maxZoom: 1.2, padding: '17%' });
   }
 
   /** A note in the middle of the visible part of the canvas. */
   function addComment() {
-    const bounds = document.querySelector(`[data-pane="${pane}"]`)?.getBoundingClientRect();
-    const centre = bounds ? { x: bounds.left + bounds.width / 2 - 110, y: bounds.top + bounds.height / 2 - 40 } : { x: 0, y: 0 };
-    void model.addComment(flow.screenToFlowPosition(centre));
+    const here = surface();
+    if (!here) return;
+    const bounds = here.element.getBoundingClientRect();
+    const centre = { x: bounds.left + bounds.width / 2 - 110, y: bounds.top + bounds.height / 2 - 40 };
+    void model.addComment(here.flow.screenToFlowPosition(centre));
   }
 </script>
 
 <form
-  class="ov-sheet pointer-events-auto flex h-[34px] items-center gap-0.5 !rounded-xl p-[3px] text-xs"
+  class="flex h-8 items-center gap-0.5 text-xs"
   onsubmit={(event) => {
     event.preventDefault();
     findNext();
   }}
 >
-  <label class="flex h-7 items-center gap-1.5 rounded-md px-2 focus-within:bg-field hover:bg-accent">
+  <label class="flex h-[30px] items-center gap-1.5 rounded-[10px] px-2.5 focus-within:bg-field hover:bg-accent">
     <Search class="size-3.5 shrink-0 text-muted-foreground" />
     <input
-      class="h-full w-16 bg-transparent outline-none focus:w-28 [&:not(:placeholder-shown)]:w-28"
+      class="h-full w-14 bg-transparent @max-[34rem]:w-4 @max-[34rem]:placeholder:text-transparent @max-[34rem]:focus:w-24 outline-none transition-[width] focus:w-32 [&:not(:placeholder-shown)]:w-32"
       placeholder="Find"
       title="Find a node by name (Enter for the next match)"
       aria-label="Find node"

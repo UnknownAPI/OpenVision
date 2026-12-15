@@ -43,9 +43,10 @@ describe('recomputation', () => {
     const blocked = { automatic: false, blockers: [{ code: 'side-effect-node', message: 'node `log` (example.journal.append) acts outside the workflow', node: 'log' }] };
     const { backend, model: m } = await model((b) => (b.doc = { ...fixtures.document(), recompute: blocked }));
     render(Tools, { model: m });
-    const toggle = screen.getByTestId('auto-run') as HTMLInputElement;
+    const toggle = screen.getByTestId('auto-run') as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
-    expect(toggle.closest('label')?.getAttribute('title')).toContain('acts outside the workflow');
+    expect(toggle.dataset.state).toBe('blocked');
+    expect(toggle.getAttribute('title')).toContain('acts outside the workflow');
     m.autoRun = true;
     await m.updateLayout({ op: 'set_run_input', id: 'threshold', value: 90 });
     await settle();

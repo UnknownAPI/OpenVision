@@ -112,7 +112,7 @@ await inBrowser(join(here, 'dist'), 9381, async (page, site) => {
   const zoomOf = () => page.evaluate(`Number(/scale\\(([\\d.]+)\\)/.exec(document.querySelector('.svelte-flow__viewport').style.transform)[1])`);
   const near = await zoomOf();
   for (let i = 0; i < 8 && (await zoomOf()) > 0.35; i++) {
-    await page.click('.svelte-flow__controls-zoomout');
+    await page.click('[data-testid="zoom-out"]');
     await page.pause(250);
   }
   await page.pause(300);

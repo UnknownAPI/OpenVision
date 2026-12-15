@@ -82,7 +82,7 @@ async function main() {
   };
 
   await page.waitFor(`${count('.ov-node')} === 7`, 'the seven nodes', 30_000);
-  await page.click('.svelte-flow__controls-fitview');
+  await page.click('[data-testid="fit-view"]');
   await page.pause(300);
 
   console.log('moving a node is an undo step');

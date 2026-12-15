@@ -97,7 +97,7 @@ async function main() {
   check((await status()).includes('Saved') && (await status()).includes('0 errors'), 'the document is saved and valid');
   check(await page.evaluate(`${q(tid('node-load'))}.style !== null && ${text(tid('node-load'))}.includes('image_path')`), 'a workflow-input binding is shown on its port');
 
-  await page.click('.svelte-flow__controls-fitview');
+  await page.click('[data-testid="fit-view"]');
   await page.waitFor(`(() => { const b = ${q(tid('node-compare'))}.getBoundingClientRect(), c = ${q('.svelte-flow')}.getBoundingClientRect(); return b.right < c.right && b.left > c.left; })()`, 'fit view to show every node');
   check(true, 'the fit-view control brings the whole graph into view');
 

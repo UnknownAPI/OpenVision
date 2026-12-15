@@ -1,0 +1,134 @@
+// The window from the person's side: one bar at the top that is the same in
+// every place, properties that come with a chosen node and go without one, and
+// one bar below the graph that becomes what can be done with several nodes.
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { describe, expect, it } from 'vitest';
+import App from '../../App.svelte';
+import { FakeBackend } from '../../test/fake-backend';
+import { AppModel } from '$lib/state/app.svelte';
+
+async function ready() {
+  const backend = new FakeBackend();
+  const model = new AppModel(backend);
+  await model.init();
+  return { model, backend };
+}
+
+const place = () => screen.getByTestId('place');
+
+describe('the bar at the top', () => {
+  it('names the place and keeps its position in every place', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    expect(place().dataset.value).toBe('workflow');
+    const before = place().closest('[data-testid="top-bar"]');
+    expect(before).not.toBeNull();
+    await fireEvent.click(place());
+    await fireEvent.click(await screen.findByTestId('open-learn'));
+    await waitFor(() => expect(place().dataset.value).toBe('learn'));
+    expect(model.bench.learn.center).toBe(true);
+    // The same switch, in the same bar, now names the Learning Center.
+    expect(place().closest('[data-testid="top-bar"]')).not.toBeNull();
+    await fireEvent.click(place());
+    await fireEvent.click(await screen.findByTestId('open-workflow'));
+    await waitFor(() => expect(place().dataset.value).toBe('workflow'));
+  });
+
+  it('goes through the places from the keyboard', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    place().focus();
+    await fireEvent.keyDown(place(), { key: 'ArrowDown' });
+    const list = await screen.findByTestId('place-list');
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-item')).toBe('workflow'));
+    // A letter goes to the first place it begins.
+    await fireEvent.keyDown(list, { key: 'c' });
+    expect(document.activeElement?.getAttribute('data-item')).toBe('calibrate');
+    await fireEvent.keyDown(list, { key: 'l' });
+    expect(document.activeElement?.getAttribute('data-item')).toBe('learn');
+    await fireEvent.click(document.activeElement as HTMLElement);
+    await waitFor(() => expect(model.bench.learn.center).toBe(true));
+  });
+
+  it('holds the open workflow as a tab whose name opens the file menu', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    const tabs = screen.getByTestId('document-tabs');
+    expect(tabs.closest('[data-testid="top-bar"]')).not.toBeNull();
+    const name = screen.getByTestId('file-menu');
+    expect(name.getAttribute('role')).toBe('tab');
+    await fireEvent.click(name);
+    expect(await screen.findByLabelText('Save as')).toBeTruthy();
+  });
+});
+
+describe('the panel views', () => {
+  it('lists inputs, variables and outputs as views of their own, with how many there are', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    await fireEvent.click(screen.getByTestId('panel-view'));
+    const inputs = await screen.findByTestId('view-inputs');
+    expect(inputs.textContent).toContain(String(Object.keys(model.doc!.workflow.inputs).length));
+    await fireEvent.click(inputs);
+    await waitFor(() => expect(screen.getByTestId('panel-view').dataset.value).toBe('inputs'));
+    expect(screen.getByTestId('inputs-view')).toBeTruthy();
+    // The overview leads to them as well.
+    await fireEvent.click(screen.getByTestId('panel-view'));
+    await fireEvent.click(await screen.findByTestId('view-workflow'));
+    await fireEvent.click(await screen.findByTestId('summary-outputs'));
+    await waitFor(() => expect(screen.getByTestId('panel-view').dataset.value).toBe('outputs'));
+  });
+});
+
+describe('what follows the selection', () => {
+  it('shows the properties while a node is chosen and gives their room back when none is', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    expect(screen.queryByLabelText('Properties')).toBeNull();
+    model.focusNode('threshold');
+    await waitFor(() => expect(screen.getByLabelText('Properties')).toBeTruthy());
+    model.select([]);
+    await waitFor(() => expect(screen.queryByLabelText('Properties')).toBeNull());
+  });
+
+  it('turns the bar below the graph into the tools for several nodes, and back', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    const bar = screen.getByTestId('toolbar');
+    expect(screen.getByText('Run')).toBeTruthy();
+    model.select(['threshold', 'invert']);
+    await tick();
+    expect(bar.dataset.several).toBe('true');
+    expect(screen.getByTestId('selection-count').textContent).toContain('2 selected');
+    expect(screen.queryByText('Run')).toBeNull();
+    await fireEvent.click(screen.getByTestId('clear-selection'));
+    await tick();
+    expect(model.selection).toEqual([]);
+    expect(screen.getByTestId('toolbar').dataset.several).toBe('false');
+    expect(screen.getByText('Run')).toBeTruthy();
+  });
+
+  it('runs again on every change while Live is on, and says so', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    const live = screen.getByTestId('auto-run');
+    expect(live.getAttribute('role')).toBe('switch');
+    expect(live.getAttribute('aria-checked')).toBe('false');
+    await fireEvent.click(live);
+    expect(model.autoRun).toBe(true);
+    expect(live.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('the graph from the keyboard', () => {
+  it('zooms and shows the whole graph by keys, also when the buttons have folded away', async () => {
+    const { model } = await ready();
+    const { heard } = await import('./commands');
+    const press = (key: string, more: KeyboardEventInit = {}) => heard(model.bench, new KeyboardEvent('keydown', { key, ctrlKey: true, ...more }))?.id;
+    expect(press('=')).toBe('view.zoom-in');
+    expect(press('+', { shiftKey: true })).toBe('view.zoom-in');
+    expect(press('-')).toBe('view.zoom-out');
+    expect(press('0')).toBe('view.fit');
+  });
+});

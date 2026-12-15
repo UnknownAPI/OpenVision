@@ -1,13 +1,12 @@
 <script lang="ts">
-  // The controls of the workflow, which stand in three places of the window.
+  // The controls of the workflow, which stand in two places of the window: the
+  // bar at the top and the bar below the graph.
   import Toolbar from '$lib/panels/Toolbar.svelte';
-  import FileMenu from '$lib/shell/FileMenu.svelte';
-  import RunBar from '$lib/shell/RunBar.svelte';
+  import TopBar from '$lib/shell/TopBar.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
 
   let { model }: { model: AppModel } = $props();
 </script>
 
-<FileMenu {model} />
-<RunBar {model} />
+<TopBar {model} />
 <Toolbar {model} />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arrange, EDGE, GAP, INSPECTOR, SIDE, type Box, type Wishes } from './layout';
 
-const wish: Wishes = { side: true, inspector: true, viewer: true, lower: false, split: false, tabs: false, sideWidth: 264, inspectorWidth: 280, viewerShare: 0.4, splitShare: 0.5, lowerHeight: 250, latest: 'inspector' };
+const wish: Wishes = { side: true, inspector: true, viewer: true, lower: false, split: false, sideWidth: 264, inspectorWidth: 280, viewerShare: 0.4, splitShare: 0.5, lowerHeight: 250, latest: 'inspector' };
 const right = (box: Box) => box.x + box.w;
 
 describe('where the sheets lie', () => {
@@ -55,7 +55,7 @@ describe('where the sheets lie', () => {
 
   it('never gives a size below nothing', () => {
     for (const [w, h] of [[0, 0], [200, 100], [500, 300]] as const) {
-      const at = arrange(w, h, { ...wish, lower: true, split: true, tabs: true });
+      const at = arrange(w, h, { ...wish, lower: true, split: true });
       for (const box of [at.graph, at.lower, at.tools]) expect(Math.min(box.w, box.h)).toBeGreaterThanOrEqual(0);
     }
   });

@@ -4,6 +4,7 @@
   import Play from '@lucide/svelte/icons/play';
   import Square from '@lucide/svelte/icons/square';
   import { Button } from '$lib/components/ui/button';
+  import LiveRun from './LiveRun.svelte';
   import { carry } from '$lib/graph/carry.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
   import { withKeys } from './commands';
@@ -27,23 +28,7 @@
     title="{withKeys(model.shell, 'debug.start', 'Debug: run to the first breakpoint')}; with Shift, pause before the first node"
     disabled={!doc}
     onclick={(e: MouseEvent) => model.debug.start(e.shiftKey)}
-    data-testid="debug-run"><Bug />Debug</Button
+    data-testid="debug-run"><Bug /><span class="@max-[34rem]:sr-only">Debug</span></Button
   ></span>
 {/if}
-<label
-  class="flex min-w-0 items-center gap-1 text-xs whitespace-nowrap"
-  class:text-muted-foreground={model.autoRunBlockers.length > 0}
-  title={model.autoRunBlockers.length > 0
-    ? `Not run automatically: ${model.autoRunBlockers.map((b) => b.message).join('; ')}`
-    : 'Run again after every edit or change of run inputs'}
->
-  <input
-    type="checkbox"
-    class="shrink-0 accent-primary"
-    checked={model.autoRun}
-    disabled={!doc || model.autoRunBlockers.length > 0}
-    onchange={(e) => (model.autoRun = e.currentTarget.checked)}
-    data-testid="auto-run"
-  />
-  <span class="truncate">On change</span>
-</label>
+<LiveRun {model} />

@@ -23,10 +23,8 @@
   import { confirming } from '$lib/shell/confirm.svelte';
   import ShapeQuestion from '$lib/shell/ShapeQuestion.svelte';
   import { asking } from '$lib/graph/forms.svelte';
-  import DocumentTabs from '$lib/shell/DocumentTabs.svelte';
   import Grip from '$lib/shell/Grip.svelte';
-  import Places from '$lib/shell/Places.svelte';
-  import RunBar from '$lib/shell/RunBar.svelte';
+  import TopBar from '$lib/shell/TopBar.svelte';
   import Sidebar from '$lib/shell/Sidebar.svelte';
   import { heard, withKeys } from '$lib/shell/commands';
   import { arrange, GAP, INSPECTOR, LOWER, SIDE, VIEWER, type Box } from '$lib/shell/layout';
@@ -44,7 +42,8 @@
   let wide = $state(1440);
   let high = $state(900);
   let ratio = $state(1);
-  const at = $derived(arrange(wide, high, shell.wishes(bench.panes.length === 2, bench.documents.length > 1), ratio));
+  // The properties are there while something is chosen, and give their room back when nothing is.
+  const at = $derived(arrange(wide, high, { ...shell.wishes(bench.panes.length === 2), inspector: model.selection.length > 0 }, ratio));
   const place = (box: Box) => `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`;
 
   $effect(() => {
@@ -122,20 +121,13 @@
 <!-- Every sheet has its place by itself. One that comes or goes slides over the
      graph, which has its new size at once and shows the same as before. -->
 <div class="relative isolate h-full overflow-clip bg-background" bind:clientWidth={() => wide, (now) => (wide = now || 1440)} bind:clientHeight={() => high, (now) => (high = now || 900)}>
+  <div class="absolute z-20" style={place(at.bar)}><TopBar {model} /></div>
   {#if bench.learn.center}
-    <div class="flex h-full flex-col gap-2 p-2.5">
-      <div class="flex shrink-0 items-center gap-2">
-        <nav class="ov-sheet flex items-center gap-0.5 !rounded-xl p-[3px]" aria-label="Places"><Places {model} /></nav>
-        <div class="ml-auto text-xs text-muted-foreground"><Tasks {model} below /></div>
-      </div>
+    <div class="flex h-full flex-col gap-2 px-2.5 pt-[44px] pb-2.5">
       <div class="min-h-0 flex-1"><LearningCenter {model} /></div>
     </div>
   {:else if bench.studio.open || bench.data.open}
-    <div class="flex h-full flex-col gap-2 p-2.5">
-      <div class="flex shrink-0 items-center gap-2">
-        <nav class="ov-sheet flex items-center gap-0.5 !rounded-xl p-[3px]" aria-label="Places"><Places {model} /></nav>
-        <div class="ml-auto text-xs text-muted-foreground"><Tasks {model} below /></div>
-      </div>
+    <div class="flex h-full flex-col gap-2 px-2.5 pt-[44px] pb-2.5">
       {@render notices(model)}
       <div class="ov-sheet flex min-h-0 flex-1 flex-col overflow-hidden">
         {#if bench.studio.open}<CalibrationStudio {model} />{:else}<DatasetStudio {model} />{/if}
@@ -163,9 +155,6 @@
         onchange={(w) => (shell.splitShare = Math.min(0.9, Math.max(0.1, w / (at.graph.w + at.beside.w))))}
       />
     {/if}
-    {#if bench.documents.length > 1}
-      <div class="absolute z-[9] flex" style={place(at.tabs)} transition:sheet={{ y: -12 }}><DocumentTabs {bench} /></div>
-    {/if}
 
     {#if at.shown.side}
       <div class="absolute z-10" style={place(at.side)} transition:sheet={{ x: -28 }}><Sidebar {model} /></div>
@@ -186,11 +175,7 @@
         <div class="ov-sheet absolute z-10 overflow-hidden" style={place(at.lower)} transition:sheet={{ y: 24 }}><BottomPanel {model} /></div>
       {/if}
       {#if at.shown.inspector}
-        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>
-          <header class="flex shrink-0 items-center gap-1 p-2.5 pb-1">
-            <RunBar {model} />
-            <Button class="ml-auto shrink-0" variant="ghost" size="icon-sm" title={withKeys(shell, 'view.inspector', 'Put the properties away')} aria-label="Put the properties away" onclick={() => (shell.inspector = false)}><PanelRight /></Button>
-          </header>
+        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden pt-1" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>
           <div class="min-h-0 flex-1"><Inspector {model} /></div>
         </aside>
       {/if}
@@ -209,7 +194,7 @@
     {#if at.shown.inspector}
       <Grip label="Width of the properties" axis="x" direction={-1} place="left:{at.inspector.x - GAP}px;top:{at.inspector.y}px;height:{at.inspector.h}px" value={at.inspector.w} min={INSPECTOR.min} max={at.most.inspector} usual={INSPECTOR.usual} onchange={(w) => (shell.inspectorWidth = w)} />
     {/if}
-    <div class="pointer-events-none absolute z-10 flex justify-center" style={place(at.tools)}><Toolbar {model} side={at.shown.side} inspector={at.shown.inspector} /></div>
+    <div class="pointer-events-none absolute z-10 flex justify-center @container" style={place(at.tools)}><Toolbar {model} side={at.shown.side} /></div>
   {/if}
   {#if shell.palette}<CommandPalette {bench} />{/if}
   {#if shell.keyList}<KeyList {bench} />{/if}

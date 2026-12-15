@@ -17,8 +17,6 @@ export interface Wishes {
   lower: boolean;
   /** Two documents beside each other. */
   split: boolean;
-  /** A row of tabs above the graph. */
-  tabs: boolean;
   sideWidth: number;
   inspectorWidth: number;
   /** Of the room the graph and the picture share. */
@@ -32,7 +30,9 @@ export interface Wishes {
 export const EDGE = 10;
 export const GAP = 10;
 const TOOLS = 44;
-const TABS = 34;
+/** The bar along the top of the window, on its ground; the sheets begin below it. */
+export const BAR = { y: 4, h: 36 };
+const TOP = BAR.y + BAR.h + 4;
 export const SIDE = { min: 220, max: 480, usual: 264 };
 export const INSPECTOR = { min: 230, max: 600, usual: 280 };
 export const LOWER = { min: 120, usual: 250 };
@@ -50,7 +50,7 @@ export interface Layout {
   lower: Box;
   inspector: Box;
   tools: Box;
-  tabs: Box;
+  bar: Box;
   shown: { side: boolean; inspector: boolean; viewer: boolean; lower: boolean; split: boolean };
   /** The picture lies below the graph. */
   stacked: boolean;
@@ -64,7 +64,7 @@ const within = (v: number, low: number, high: number) => Math.min(Math.max(v, lo
 export function arrange(width: number, height: number, wish: Wishes, ratio = 1): Layout {
   const snap = (v: number) => Math.round(v * ratio) / ratio;
   const room = Math.max(0, width - 2 * EDGE);
-  const high = Math.max(0, height - 2 * EDGE);
+  const high = Math.max(0, height - TOP - EDGE);
 
   const shown = { side: wish.side, inspector: wish.inspector, viewer: wish.viewer, lower: wish.lower, split: wish.split };
   const least = (side: boolean, inspector: boolean) => (side ? SIDE.min + GAP : 0) + (inspector ? INSPECTOR.min + GAP : 0) + MIDDLE;
@@ -88,7 +88,7 @@ export function arrange(width: number, height: number, wish: Wishes, ratio = 1):
   const right = width - EDGE - (shown.inspector ? inspector + GAP : 0);
   const middle = Math.max(0, right - left);
   const floor = height - EDGE - TOOLS - GAP;
-  const tall = Math.max(0, floor - EDGE);
+  const tall = Math.max(0, floor - TOP);
 
   // Three on top of each other: what is below gives way first.
   const above = (shown.viewer && middle < BESIDE ? 2 * (GRAPH.high + 50) + GAP : GRAPH.high) + GAP;
@@ -100,27 +100,25 @@ export function arrange(width: number, height: number, wish: Wishes, ratio = 1):
   let viewer: Box;
   if (stacked) {
     const part = snap(within((upper - GAP) * wish.viewerShare, 100, upper - GAP - 100));
-    graph = { x: left, y: EDGE, w: middle, h: Math.max(0, upper - part - GAP) };
-    viewer = { x: left, y: EDGE + upper - part, w: middle, h: part };
+    graph = { x: left, y: TOP, w: middle, h: Math.max(0, upper - part - GAP) };
+    viewer = { x: left, y: TOP + upper - part, w: middle, h: part };
   } else {
     const part = snap(within((middle - GAP) * wish.viewerShare, VIEWER.min, middle - GAP - GRAPH.min));
-    graph = { x: left, y: EDGE, w: shown.viewer ? middle - part - GAP : middle, h: upper };
-    viewer = { x: right - part, y: EDGE, w: part, h: upper };
+    graph = { x: left, y: TOP, w: shown.viewer ? middle - part - GAP : middle, h: upper };
+    viewer = { x: right - part, y: TOP, w: part, h: upper };
   }
   const first = snap(within((graph.w - GAP) * wish.splitShare, 160, graph.w - GAP - 160));
   const beside = { ...graph, x: graph.x + first + GAP, w: graph.w - first - GAP };
   if (shown.split) graph = { ...graph, w: first };
-  const tabs = { x: left, y: EDGE, w: graph.w + (shown.split ? GAP + beside.w : 0), h: TABS };
-  if (wish.tabs) for (const box of [graph, beside]) (box.y += TABS + 6), (box.h = Math.max(0, box.h - TABS - 6));
 
   return {
-    side: { x: EDGE, y: EDGE, w: side, h: high },
-    inspector: { x: width - EDGE - inspector, y: EDGE, w: inspector, h: high },
+    side: { x: EDGE, y: TOP, w: side, h: high },
+    inspector: { x: width - EDGE - inspector, y: TOP, w: inspector, h: high },
     graph,
     beside,
     viewer,
     lower: { x: left, y: floor - lower, w: middle, h: lower },
-    tabs,
+    bar: { x: EDGE, y: BAR.y, w: Math.max(0, width - 2 * EDGE), h: BAR.h },
     tools: { x: left, y: floor + GAP, w: middle, h: TOOLS },
     shown,
     stacked,

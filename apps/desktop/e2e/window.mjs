@@ -85,9 +85,9 @@ await scenario(
     await shot('210-window');
 
     console.log('subjects, menu, theme, everything by name');
-    await ctrl('2', 'Digit2', 50);
+    await ctrl('5', 'Digit5', 53);
     await settled();
-    check(await seen(tid('node-library')), 'Ctrl 2 shows the nodes');
+    check(await seen(tid('node-library')), 'Ctrl 5 shows the node library');
     await ctrl('1', 'Digit1', 49);
     await settled();
     check(await seen(tid('workflow-panel')), 'Ctrl 1 the workflow');
