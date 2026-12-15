@@ -67,10 +67,13 @@ the build merges with `--config`; `tauri.conf.json` itself is unchanged.
   (`RUNPATH`) of every library it packs, so the library in the AppImage is
   not the upstream file, and it carries no `.sha256` record (a record of the
   upstream digest would refuse it; one of the transformed file would vouch for
-  nothing upstream). Instead the smoke test proves the transformation: the
-  upstream library, given the AppImage library's search path with `patchelf`,
-  is byte for byte the library in the AppImage; and the AppImage's own `ov`
-  runs inference with it. The AppImage file as a whole is in the checksum
+  nothing upstream). Instead the smoke test proves the transformation: every
+  section of the upstream library is in the AppImage's library with the same
+  bytes, `.dynstr` is only extended, and the dynamic entries are the same but
+  the search path (`$ORIGIN/../lib`) and the string table's place and size
+  (compared section by section: linuxdeploy's patchelf lays the file out
+  differently from another patchelf, so replaying the change does not give the
+  same bytes); and the AppImage's own `ov` runs inference with it. The AppImage file as a whole is in the checksum
   file.
 - **The release files.** Each build job records the SHA-256 of exactly the
   files it smoke-tested; the release job checks the downloaded files against

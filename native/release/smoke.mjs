@@ -29,13 +29,13 @@
 //
 // The AppImage: linuxdeploy rewrites the search path of each library it packs.
 // The upstream library (verified against manifest.json when it was staged,
-// --stage <dir>/upstream.json) given the AppImage library's search path with
-// patchelf must be byte for byte the library in the AppImage; and the
-// AppImage's own `ov` runs inference with that transformed library.
+// --stage <dir>/upstream.json) and the AppImage's must differ only in the
+// search path, section by section (elfDifferences); and the AppImage's own
+// `ov` runs inference with that transformed library.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -161,6 +161,70 @@ async function starts(command, argv, where, { cwd, extraEnv = {}, window }) {
   await sleep(1500);
 }
 
+// What separates a transformed ELF library from its upstream file, beyond a
+// changed search path: patchelf (linuxdeploy's own) may move tables and add
+// segments, so the files are compared by section, not byte for byte. Every
+// section of the upstream file must be in the transformed one with the same
+// contents, except .dynstr, which may only be extended (the new search path
+// appended), and .dynamic, whose entries must be the same but the search path
+// and the string table's place and size. Section headers and the section-name
+// table may differ (patchelf adds sections).
+function elfDifferences(upstreamFile, transformedFile) {
+  const parse = (file) => {
+    const b = readFileSync(file);
+    if (b.readUInt32BE(0) !== 0x7f454c46 || b[4] !== 2 || b[5] !== 1) throw new Error(`${file}: not a little-endian ELF64 file`);
+    const shoff = Number(b.readBigUInt64LE(0x28));
+    const shentsize = b.readUInt16LE(0x3a);
+    const shnum = b.readUInt16LE(0x3c);
+    const shstrndx = b.readUInt16LE(0x3e);
+    const headers = [];
+    for (let i = 0; i < shnum; i++) {
+      const o = shoff + i * shentsize;
+      headers.push({ nameOff: b.readUInt32LE(o), type: b.readUInt32LE(o + 4), offset: Number(b.readBigUInt64LE(o + 0x18)), size: Number(b.readBigUInt64LE(o + 0x20)) });
+    }
+    const names = headers[shstrndx];
+    const name = (off) => {
+      const start = names.offset + off;
+      return b.toString('latin1', start, b.indexOf(0, start));
+    };
+    const sections = new Map();
+    for (const h of headers) if (h.type !== 0) sections.set(name(h.nameOff), h.type === 8 ? Buffer.alloc(0) : b.subarray(h.offset, h.offset + h.size));
+    return sections;
+  };
+  const up = parse(upstreamFile);
+  const tr = parse(transformedFile);
+  const out = [];
+  for (const [name, bytes] of up) {
+    if (name === '.shstrtab' || name === '.dynamic') continue;
+    const other = tr.get(name);
+    if (!other) out.push(`${name} missing`);
+    else if (name === '.dynstr') {
+      if (!other.subarray(0, bytes.length).equals(bytes)) out.push('.dynstr changed, not only extended');
+    } else if (!other.equals(bytes)) out.push(`${name} differs`);
+  }
+  // Dynamic entries: (tag, value) pairs, strings read from .dynstr.
+  const entries = (sections) => {
+    const d = sections.get('.dynamic');
+    const strings = sections.get('.dynstr');
+    const list = [];
+    for (let o = 0; o + 16 <= d.length; o += 16) {
+      const tag = Number(d.readBigInt64LE(o));
+      const value = d.readBigUInt64LE(o + 8);
+      if (tag === 0) break;
+      // DT_NEEDED, DT_SONAME, DT_RPATH, DT_RUNPATH name strings.
+      const text = [1, 14, 15, 29].includes(tag) ? strings.toString('latin1', Number(value), strings.indexOf(0, Number(value))) : String(value);
+      list.push([tag, text]);
+    }
+    return list;
+  };
+  // DT_RPATH, DT_RUNPATH, DT_STRTAB, DT_STRSZ may change.
+  const kept = (list) => list.filter(([tag]) => ![15, 29, 5, 10].includes(tag)).map(([t, v]) => `${t}=${v}`);
+  const a = kept(entries(up));
+  const b = kept(entries(tr));
+  if (a.join('|') !== b.join('|')) out.push(`dynamic entries differ: upstream [${a.filter((x) => !b.includes(x)).join(', ')}], AppImage [${b.filter((x) => !a.includes(x)).join(', ')}]`);
+  return out;
+}
+
 // 1. The CLI archive.
 {
   const archive = join(out, `openvision-cli-${suffix}${windows ? '.zip' : '.tar.gz'}`);
@@ -272,14 +336,11 @@ if (windows) {
     check(sha256(staged) === upstream.libraries[runtime], 'AppImage: the upstream library is the one recorded from the verified archive', `${upstream.archive}, ${upstream.archive_sha256}`);
     check(!existsSync(`${library}.sha256`), 'AppImage: no digest record beside the transformed library');
     const rpath = run('patchelf', ['--print-rpath', library]).stdout?.trim() ?? '';
-    const replay = join(work, 'replay', runtime);
-    mkdirSync(dirname(replay), { recursive: true });
-    copyFileSync(staged, replay);
-    const p = run('patchelf', ['--set-rpath', rpath, replay]);
+    const diff = elfDifferences(staged, library);
     check(
-      p.status === 0 && sha256(replay) === sha256(library),
+      diff.length === 0,
       'AppImage: its library is the upstream library with only its search path changed',
-      `search path "${rpath}"; upstream ${upstream.libraries[runtime].slice(0, 19)}…, AppImage ${sha256(library).slice(0, 19)}…, upstream given that path ${sha256(replay).slice(0, 19)}…`,
+      diff.length ? diff.join('; ').slice(0, 400) : `every section of the upstream library unchanged, .dynstr extended, dynamic entries equal but the search path "${rpath}"`,
     );
   }
   await starts(appimage, [], 'AppImage', { cwd: extracted, extraEnv: { ...x, APPIMAGE_EXTRACT_AND_RUN: '1' }, window });
