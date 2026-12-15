@@ -10,7 +10,7 @@
   import { carry } from './carry.svelte';
   import GenericNode from './GenericNode.svelte';
   import { becomesNode } from './item';
-  import { heldView } from './projection';
+  import { FAR, heldView } from './projection';
   import { still } from '$lib/shell/motion';
 
   let { model }: { model: AppModel } = $props();
@@ -35,7 +35,7 @@
 </script>
 
 {#if view}
-  <div class="held" data-exact class:away={carry.phase === 'held' && ((carry.been && !carry.over && !carry.place) || carry.refused !== null)} bind:this={carry.element} data-testid="carried" data-phase={carry.phase} data-proposal={carry.proposal?.kind ?? ''}>
+  <div class="held" data-exact class:away={carry.phase === 'held' && ((carry.been && !carry.over && !carry.place) || carry.refused !== null)} bind:this={carry.element} data-far={carry.zoom < FAR} data-testid="carried" data-phase={carry.phase} data-proposal={carry.proposal?.kind ?? ''}>
     {#if carry.item && (carry.item.reader || !node)}
       <div class="file" class:gone={!plain} style:left="{carry.grip}px" style:scale={1 / carry.zoom} data-testid="carried-file"><Sign size={13} class="shrink-0" /><span class="truncate">{carry.item.name}</span></div>
     {/if}

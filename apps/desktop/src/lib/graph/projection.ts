@@ -561,3 +561,6 @@ export function soFar(node: NodeView, paused: PauseView, types: TypeMap): void {
     return { ...port, value: view?.value ?? null, valueText: view ? formatValue(view.value, types) : '', hasImage: Boolean(view?.image), omitted: false };
   });
 }
+
+/** Further away than this nobody reads the ports: the nodes say their names instead, also the one in the hand. */
+export const FAR = 0.45;

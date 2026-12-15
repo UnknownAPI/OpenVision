@@ -27,7 +27,7 @@
   import TopBar from '$lib/shell/TopBar.svelte';
   import Sidebar from '$lib/shell/Sidebar.svelte';
   import { heard, withKeys } from '$lib/shell/commands';
-  import { arrange, GAP, INSPECTOR, LINGER, LOWER, SIDE, VIEWER, type Box } from '$lib/shell/layout';
+  import { arrange, BAR, GAP, INSPECTOR, LINGER, LOWER, SIDE, VIEWER, type Box } from '$lib/shell/layout';
   import Pin from '@lucide/svelte/icons/pin';
   import { sheet } from '$lib/shell/motion';
   import { Button } from '$lib/components/ui/button';
@@ -148,7 +148,7 @@
   {:else}
     {#each bench.panes as shown, i (i)}
       <!-- What is touched is what one works on. -->
-      <div class="absolute z-0 {bench.panes.length === 2 ? `ov-half-${i}` : ''} {i !== bench.focus ? 'ov-aside' : ''}" style={place(i === 0 ? at.graph : at.beside)} onpointerdowncapture={() => (bench.focus = i as 0 | 1)} onfocusin={() => (bench.focus = i as 0 | 1)} role="group" aria-label={i === 0 ? 'Workflow' : 'Secondary workflow'} data-testid="pane-{i}">
+      <div class="absolute z-0 {bench.panes.length === 2 ? `ov-half-${i}` : ''} {i !== bench.focus ? 'ov-aside' : ''}" style="{place(i === 0 ? at.graph : at.beside)};clip-path:inset({BAR.y + BAR.h - at.graph.y}px -100vw -100vh -100vw)" onpointerdowncapture={() => (bench.focus = i as 0 | 1)} onfocusin={() => (bench.focus = i as 0 | 1)} role="group" aria-label={i === 0 ? 'Workflow' : 'Secondary workflow'} data-testid="pane-{i}">
         {#key shown}<div class="ov-ground h-full"><GraphEditor model={shown} pane={i} {notices} /></div>{/key}
       </div>
     {/each}

@@ -774,7 +774,7 @@ details[open] > summary:not(.ov-plain)::before {
 [data-far='true'] .ov-node > * {
   color: transparent;
 }
-[data-far='true'] .ov-node > * > :not(.svelte-flow__handle) {
+[data-far='true'] .ov-node > * > :not(.svelte-flow__handle, .ov-held-port) {
   opacity: 0;
 }
 [data-far='true'] .ov-node[data-invalid='true']::after,

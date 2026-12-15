@@ -140,6 +140,22 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await page.key('Escape', { keyCode: 27 });
   await mouse('mouseReleased', hand.x, hand.y);
   await page.pause(300);
+
+  // Far away the graph's nodes say their names; so does the one in the hand.
+  await page.key('-', { code: 'Minus', keyCode: 189, modifiers: 2 });
+  await page.key('-', { code: 'Minus', keyCode: 189, modifiers: 2 });
+  await page.key('-', { code: 'Minus', keyCode: 189, modifiers: 2 });
+  await page.pause(300);
+  hand = await tile();
+  await mouse('mouseMoved', hand.x, hand.y);
+  await mouse('mousePressed', hand.x, hand.y);
+  hand = await to(hand, empty.x + empty.w * 0.5, empty.y + empty.h * 0.6, 20);
+  const far = await page.evaluate(`(() => { const g = document.querySelector('[data-far]:not([data-testid="carried"])')?.dataset.far; const c = document.querySelector('${tid('carried')}'); return { graph: g, held: c?.dataset.far, says: c && getComputedStyle(c.querySelector('.ov-node'), '::after').content }; })()`);
+  check(far.graph === 'true' && far.held === 'true' && far.says.includes('Invert'), `far away the node in the hand says its name like the others (${JSON.stringify(far)})`);
+  await picture('placing-8-far');
+  await page.key('Escape', { keyCode: 27 });
+  await mouse('mouseReleased', hand.x, hand.y);
+  await page.pause(300);
   await stop?.();
 });
 console.log(failed ? `${failed} checks failed` : 'all checks passed');

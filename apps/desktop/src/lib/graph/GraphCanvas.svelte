@@ -15,6 +15,7 @@
     type Viewport,
   } from '@xyflow/svelte';
   import { untrack } from 'svelte';
+  import { FAR } from './projection';
   import { carry } from '$lib/graph/carry.svelte';
   import { apart, connection, mayConnect, setOwner } from '$lib/graph/connection.svelte';
   import { glide as ms, still } from '$lib/shell/motion';
@@ -34,8 +35,6 @@
 
   let { model, pane = 0 }: { model: AppModel; pane?: number } = $props();
 
-  /** Further away than this nobody reads the ports: the nodes say their names instead. */
-  const FAR = 0.45;
   const nodeTypes = { ov: NodeHost };
   const flow = useSvelteFlow();
   setOwner(() => model);
