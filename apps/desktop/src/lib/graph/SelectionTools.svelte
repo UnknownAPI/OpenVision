@@ -75,7 +75,7 @@
     {#if model.reach}<span class="px-1 text-[11px] text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
   {/if}
   {#if !model.reach}
-  <input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[44rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
+  <input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[56rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
   <button type="submit" class="{button} px-2" title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)" data-testid="group-selection">Group</button>
   {/if}
   <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Clear the selection (Escape)" aria-label="Clear the selection" data-testid="clear-selection" onclick={() => model.select([])}><X /></button>
