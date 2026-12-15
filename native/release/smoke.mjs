@@ -110,7 +110,8 @@ function exercise(dir, where, { digest = true } = {}) {
     check(onnx?.availability?.state === 'available' && detail.includes(library), `${where}: ONNX Runtime discovered beside ov and loaded`, `${onnx?.availability?.state}: ${detail.slice(0, 200)}`);
     if (digest) {
       const record = existsSync(`${library}.sha256`) ? readFileSync(`${library}.sha256`, 'utf8').trim() : null;
-      check(existsSync(library) && record === sha256(library), `${where}: ${runtime} matches its digest record`, !existsSync(library) ? 'missing' : record ? 'the digest differs' : 'no .sha256');
+      const ok = existsSync(library) && record === sha256(library);
+      check(ok, `${where}: ${runtime} matches its digest record`, ok ? '' : !existsSync(library) ? 'missing' : record ? 'the digest differs' : 'no .sha256');
     }
   } else {
     check(onnx?.availability?.state !== 'available' && !existsSync(library), `${where}: no ONNX Runtime (standard)`, String(onnx?.availability?.state));
