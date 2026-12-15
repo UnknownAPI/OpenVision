@@ -242,6 +242,25 @@ await scenario(
       check(near(moved.x - before.x, 90 / zoom, 3 / zoom) && near(moved.y - before.y, 45 / zoom, 3 / zoom), `${name}: the node is where it was dropped (${((moved.x - before.x) * zoom).toFixed(1)}, ${((moved.y - before.y) * zoom).toFixed(1)})`);
       await page.click('[aria-label="Undo"]').catch(() => undefined);
       await page.pause(200);
+
+      // A wire from one node to a later one (no cycle), onto an input that holds a constant.
+      const chain = (await nodesInside()).map((id) => [id, Number(id.slice(1))]).sort((a, b) => a[1] - b[1]);
+      const tail = chain[0];
+      const head = chain.find(([, i]) => i > tail[1] + 1);
+      if (head) {
+        const ends = await page.evaluate(`(() => {
+          const c = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
+          return [c('.svelte-flow__handle.source[data-nodeid="${tail[0]}"]'), c('.svelte-flow__handle.target[data-nodeid="${head[0]}"][data-handleid="b"]')];
+        })()`);
+        const wires = () => page.evaluate(`document.querySelectorAll('.svelte-flow__edge').length`);
+        const before = await wires();
+        await measure(`${name}: draw a wire`, () => stroke(ends[0], { x: ends[1].x - ends[0].x, y: ends[1].y - ends[0].y }));
+        await page.waitFor(`document.querySelectorAll('.svelte-flow__edge').length > ${before}`, `${name}: the wire`, 10_000);
+        check(true, `${name}: the wire from ${tail[0]} to ${head[0]}.b is drawn`);
+        await page.click('[aria-label="Undo"]').catch(() => undefined);
+        await page.pause(200);
+        check((await wires()) === before, `${name}: and undone`);
+      } else check(false, `${name}: two nodes to wire are in view`);
     }
 
     // The same turns where nobody does anything with them: what is left of a
