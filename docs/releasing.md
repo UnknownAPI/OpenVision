@@ -111,7 +111,7 @@ system on PATH (no Rust, Node, repository or vcpkg tree):
 | Package | How it is opened | Started |
 | --- | --- | --- |
 | CLI archive | unpacked | — |
-| Windows NSIS | installed silently into a temporary folder, uninstalled after | yes, and driven: full, ONNX Runtime classification (`dark`, 0.96705) and OpenCV Canny edges (122 px) run in the application; standard, the foreground-ratio example (12 px, 0.75) |
+| Windows NSIS | installed silently into a temporary folder, uninstalled after | yes: the window must open |
 | Windows MSI | administrative installation (extracted) | no |
 | macOS disk image | mounted read-only | yes: must still run after 20 s (no window check) |
 | deb, rpm | extracted (`dpkg-deb`, `rpm2cpio`) | deb: yes, under Xvfb, the window must open |
@@ -134,26 +134,48 @@ The `ov` of each package then runs from where the package put it
 - the runtime library matches its digest record (the AppImage: see
   Integrity); on Linux `ldd` resolves every library of `ov`.
 
+The application itself, on Windows (NSIS installation, MSI, portable folder),
+in its check mode `openvision-studio --check <workflow>`: one run without a
+window through the session the application uses (its registry and
+extensions, ONNX Runtime found beside the executable, OpenCV as linked),
+printing one `openvision.desktop-check` document (the run report with
+`schema` and `schema_version`; exit 0 completed, 1 not, 2 not carried out). It
+takes one workflow path and nothing else. Full: ONNX Runtime classification
+(`dark`, 0.96705, computed by hand) and OpenCV Canny edges (122 px), and in a
+copy of the installation without the runtime library the classification
+fails, so the bundled library is the one that ran it. Standard: the
+foreground-ratio example (12 px, 0.75), and an OpenCV workflow refused with
+an answer.
+
 For the full variant on Windows and Linux also `native/onnxruntime/package.mjs`
 and `smoke.mjs` (docs/onnxruntime.md, "A portable package"): discovery, three
 ONNX suites, a tampered library refused, and on Windows the packaged
-application classifying with ONNX Runtime.
+application classifying with ONNX Runtime in its check mode and opening its
+window.
 
 ## Verification limits
 
-- **The application's own inference** is driven on Windows only: the
-  installed NSIS application and the portable one run workflows through
-  WebView2's remote debugging (`native/release/webview.mjs`). A release build
-  opens no debugging endpoint of its own, so the port is given from outside:
-  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` first, and when that opens none,
-  WebView2's documented registry loader override
-  (`HKCU\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`,
-  set for the test and removed after, `OV_SMOKE_WEBVIEW2_POLICY=1`). Each
-  attempt prints what WebView2 was started with: the browser process's
-  arguments and whether it wrote `DevToolsActivePort`. On Linux and macOS
-  nothing drives the web view: the applications are started, and the
-  inference and OpenCV checks run through the `ov` installed beside them,
-  with the same library.
+- **The user interface of a release build is verified by start-up only.**
+  Its web view is not driven in CI: a release build opens no debugging
+  endpoint of its own (`lib.rs` `context` adds one only to debug builds,
+  deliberately, so that nothing ships a remote-debugging switch), and on the
+  hosted Windows runners WebView2 took none from outside either. Run
+  49547966837 recorded the browser process of the packaged application
+  started with the application's own arguments only
+  (`--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection`) and no
+  `DevToolsActivePort`, both with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`
+  and with WebView2's registry loader override
+  (`HKCU\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`).
+  What is verified instead: the application binary runs workflows with its
+  bundled libraries in its headless check mode (`openvision-studio --check
+  <workflow>`, below), and the installed application starts and opens its
+  window (Windows, Linux) or keeps running (macOS). The UI path itself is
+  covered by the debug-build end-to-end scenarios of ci.yml, and on a Windows
+  desktop `node native/onnxruntime/smoke.mjs` (without `OV_SMOKE_APP`)
+  drives the packaged release application's UI through inference.
+- The check mode runs on Windows packages only (NSIS, MSI, portable); on
+  Linux and macOS the inference and OpenCV checks run through the `ov`
+  installed beside the application, with the same library.
 - macOS: the application is checked to keep running, not for its window.
 - The MSI and rpm are extracted, not installed with `msiexec /i` or `rpm -i`.
 - **Unsigned.** Nothing is code-signed or notarised: Windows SmartScreen and

@@ -20,12 +20,16 @@
 // - full: the runtime library lies beside the executable with a matching
 //   digest record (the AppImage: see below).
 //
-// The installed application: on Windows the one the NSIS installer installed
-// is driven through WebView2's remote debugging (native/release/webview.mjs)
-// and runs workflows itself: full, ONNX Runtime classification and OpenCV
-// edges with their known results; standard, the foreground-ratio example.
-// Linux: deb and AppImage started under Xvfb, the window must open; macOS:
-// started from the disk image, it must still run after 20 s.
+// The application itself, on Windows (NSIS installation and MSI): its
+// headless check mode (`openvision-studio --check <workflow>`, the session
+// and libraries the application uses, no window) runs, full, ONNX Runtime
+// classification and OpenCV Canny edges with their known results, and the
+// classification fails in a copy of the installation without the runtime
+// library; standard, the foreground-ratio example, and an OpenCV workflow is
+// refused with an answer. The installed applications are also started:
+// Windows (NSIS) and Linux (deb, AppImage, under Xvfb) must open their
+// window; macOS (disk image) must still run after 20 s. Nothing drives the
+// user interface of a release build (docs/releasing.md).
 //
 // The AppImage: linuxdeploy rewrites the search path of each library it packs.
 // The upstream library (verified against manifest.json when it was staged,
@@ -39,7 +43,6 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { driveApp, plain, runIn } from './webview.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -146,6 +149,47 @@ function exercise(dir, where, { digest = true } = {}) {
   }
 }
 
+// The application's own check mode, run from where the package put it.
+const plain = (v) => v?.value ?? v;
+function appCheck(dir, where, { withoutRuntime = false } = {}) {
+  const app = join(dir, 'openvision-studio.exe');
+  const checkRun = (exe, workflow) => {
+    const r = run(exe, ['--check', workflow], { cwd: work, env });
+    let doc = null;
+    try {
+      doc = JSON.parse(r.stdout);
+    } catch {
+      // Reported below: no document.
+    }
+    return { status: r.status, doc, outputs: doc?.outputs ?? {}, why: doc?.error?.message ?? last(r) };
+  };
+  const edges = withDefaultImage('opencv-edges', 'opencv_edges', 'part.pgm');
+  if (full) {
+    const c = checkRun(app, join(examples, 'onnx-inference', 'classify_brightness.ovflow.json'));
+    check(
+      c.status === 0 && c.doc?.schema === 'openvision.desktop-check' && plain(c.outputs.label) === 'dark' && Math.abs(plain(c.outputs.score) - 0.9670524) < 1e-5,
+      `${where}: the application classifies with the bundled ONNX Runtime (dark, 0.96705, hand-computed)`,
+      `exit ${c.status}, ${plain(c.outputs.label)}, ${plain(c.outputs.score)}${c.status ? `, ${c.why}` : ''}`,
+    );
+    const e = checkRun(app, edges);
+    check(e.status === 0 && plain(e.outputs.edge_pixels) === 122, `${where}: the application counts OpenCV Canny edges (122 px)`, `exit ${e.status}, ${plain(e.outputs.edge_pixels)}${e.status ? `, ${e.why}` : ''}`);
+    if (withoutRuntime) {
+      // The same installation without the runtime library: the
+      // classification must fail, so the library beside the application is
+      // what ran it.
+      const bare = join(work, `${where.replace(/\W+/g, '-')}-without-runtime`);
+      cpSync(dir, bare, { recursive: true, filter: (from) => !/onnxruntime[^\\/]*\.dll(\.sha256)?$/i.test(from) });
+      const b = checkRun(join(bare, 'openvision-studio.exe'), join(examples, 'onnx-inference', 'classify_brightness.ovflow.json'));
+      check((b.status === 1 || b.status === 2) && Boolean(b.doc?.schema), `${where}: without the library beside it, the application's classification fails (the bundled library is the one used)`, `exit ${b.status}: ${b.why}`.slice(0, 200));
+    }
+  } else {
+    const c = checkRun(app, withDefaultImage('foreground-ratio', 'foreground_ratio', 'sample.ppm'));
+    check(c.status === 0 && c.doc?.schema === 'openvision.desktop-check' && plain(c.outputs.foreground_pixels) === 12 && Math.abs(plain(c.outputs.ratio) - 0.75) < 1e-12, `${where}: the application runs the foreground-ratio example (12 px, 0.75)`, `exit ${c.status}, ${plain(c.outputs.foreground_pixels)}, ${plain(c.outputs.ratio)}${c.status ? `, ${c.why}` : ''}`);
+    const e = checkRun(app, edges);
+    check((e.status === 1 || e.status === 2) && Boolean(e.doc?.schema), `${where}: the application refuses an OpenCV workflow with an answer`, `exit ${e.status}, ${e.doc?.schema}: ${e.why}`.slice(0, 200));
+  }
+}
+
 // Starts an application and waits for its window (or, without a way to see
 // windows, checks that it still runs).
 async function starts(command, argv, where, { cwd, extraEnv = {}, window }) {
@@ -242,33 +286,11 @@ if (windows) {
   const r = run(bundle('-setup.exe'), ['/S', `/D=${nsis}`]);
   check(r.status === 0 && existsSync(join(nsis, 'openvision-studio.exe')), 'NSIS: installs silently, openvision-studio.exe installed', last(r));
   exercise(nsis, 'NSIS installation');
-  // The installed application runs workflows itself.
-  const workflows = full
-    ? { classify: join(examples, 'onnx-inference', 'classify_brightness.ovflow.json'), edges: withDefaultImage('opencv-edges', 'opencv_edges', 'part.pgm') }
-    : { ratio: withDefaultImage('foreground-ratio', 'foreground_ratio', 'sample.ppm') };
-  const app = await driveApp({
-    exe: join(nsis, 'openvision-studio.exe'),
-    cwd: work,
-    env,
-    port: 9392,
-    userData: join(work, 'webview'),
-    policy: process.env.OV_SMOKE_WEBVIEW2_POLICY === '1',
-    steps: async (page) => {
-      // One after the other: each opens its own document.
-      const outputs = {};
-      for (const [k, w] of Object.entries(workflows)) outputs[k] = await runIn(w)(page);
-      return outputs;
-    },
+  appCheck(nsis, 'NSIS installation', { withoutRuntime: true });
+  await starts(join(nsis, 'openvision-studio.exe'), [], 'NSIS installation', {
+    extraEnv: { WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview') },
+    window: (pid) => run('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).MainWindowTitle`]).stdout.trim() === 'OpenVision Studio' && 'window "OpenVision Studio"',
   });
-  for (const t of app.tried) console.log(`     ${t.how}: ${t.ok ? 'connected' : `${t.error}; WebView2 saw ${JSON.stringify(t.seen)}`}`);
-  check(app.ok, 'NSIS installation: the installed application opens and is driven', app.ok ? `port given through ${app.how}` : app.error);
-  const o = app.result ?? {};
-  if (full) {
-    check(plain(o.classify?.label) === 'dark' && Math.abs(plain(o.classify?.score) - 0.9670524) < 1e-5, 'NSIS installation: the application classifies with the bundled ONNX Runtime (dark, 0.96705, hand-computed)', `${plain(o.classify?.label)}, ${plain(o.classify?.score)}`);
-    check(plain(o.edges?.edge_pixels) === 122, 'NSIS installation: the application counts OpenCV Canny edges (122 px)', String(plain(o.edges?.edge_pixels)));
-  } else {
-    check(plain(o.ratio?.foreground_pixels) === 12 && Math.abs(plain(o.ratio?.ratio) - 0.75) < 1e-12, 'NSIS installation: the application runs the foreground-ratio example (12 px, 0.75)', `${plain(o.ratio?.foreground_pixels)}, ${plain(o.ratio?.ratio)}`);
-  }
   if (existsSync(join(nsis, 'uninstall.exe'))) run(join(nsis, 'uninstall.exe'), ['/S']);
   // An administrative installation extracts the MSI; waited for through
   // PowerShell, as msiexec itself can return before it ends.
@@ -285,7 +307,10 @@ if (windows) {
     return null;
   })(msi);
   check(m.status === 0 && Boolean(found), 'MSI: extracts, with openvision-studio.exe', last(m));
-  if (found) exercise(found, 'MSI');
+  if (found) {
+    exercise(found, 'MSI');
+    appCheck(found, 'MSI');
+  }
 } else if (os === 'macos') {
   const mount = join(work, 'dmg');
   const r = run('hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', mount, bundle('.dmg')]);

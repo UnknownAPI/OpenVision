@@ -5,6 +5,7 @@
 //! editing rules and execution live in `ov-session` and `ov-engine`, where
 //! they are tested without a window.
 
+pub mod check;
 mod data;
 mod studio;
 mod workbench;
