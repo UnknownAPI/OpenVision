@@ -292,6 +292,13 @@ async function main() {
   );
   check(transport.stale === 404, 'an unknown image handle is refused');
   await shot('2-run-dark');
+  // A picture of a recorded run showed this node as an empty box far away: what it holds then.
+  console.log(`      the threshold node far away: ${await page.evaluate(`(() => {
+    const n = document.querySelector('[data-testid="node-threshold"]');
+    const flow = n?.closest('[data-far]');
+    const after = n && getComputedStyle(n, '::after');
+    return JSON.stringify({ far: flow?.dataset.far, title: n?.dataset.title, classes: n?.className, content: after?.content, color: after?.color, z: [...(n?.children ?? [])].map((c) => getComputedStyle(c).zIndex + '/' + getComputedStyle(c).backgroundColor).join(' ') });
+  })()`)}`);
 
   console.log('themes');
   // It starts as the system is set, which differs between machines.
