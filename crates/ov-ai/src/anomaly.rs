@@ -513,14 +513,20 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     r.register_node(
         NodeDefinition::new(NodeTypeId::from_static("ai.anomaly.decode"), "Decode Anomaly Map")
             .with_description(
-                "Decodes an anomaly map [H, W] (a leading batch of 1 allowed): the normalised \
-                 map (gray32f) and the mask of cells at or above Pixel Threshold (gray8 0/255), \
-                 placed over the reference image; the raw image score (the maximum or mean of \
-                 the inspected cells), the normalised score and the decision Anomalous (score \
-                 at or above Image Threshold); the peak in the frame. Only cells inside the \
-                 inspection mask count. Regions: `std.segment.label` and `std.segment.blobs` on \
-                 the mask. An anomaly is not a defect, and scores of different models are not \
-                 comparable (ADR 0053).",
+                "Decodes an anomaly map [H, W] (a leading batch of 1 is \
+                allowed) into the normalized map (gray32f) and the mask of \
+                cells at or above Pixel Threshold (gray8, 0 or 255), both \
+                placed over the reference image. Also returns the raw image \
+                score (the maximum or the mean of the inspected cells), the \
+                normalized score, the decision Anomalous (score at or above \
+                Image Threshold) and the position of the peak in the image's \
+                frame. Only cells inside the inspection mask count (for the \
+                score, unless Model Score is given). Regions lists the mask's \
+                8-connected regions with their scores; for other measurements, \
+                label the mask and use Blob Analysis. An \
+                anomaly is a deviation from the training images, not \
+                necessarily a defect, and scores of different models cannot be \
+                compared (ADR 0053).",
             )
             .with_category("AI/Anomaly")
             .with_input(input("map", "Map", tensor(), "Anomaly values, [H, W]."))

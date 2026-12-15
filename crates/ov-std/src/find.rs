@@ -984,11 +984,12 @@ fn plausibility(definition: NodeDefinition, round: bool, automatic: &str) -> Nod
     )
 }
 
-const SHARED: &str = "Each caliper reports one edge (Transition, Selection, Minimum Contrast); \
-    the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent \
-    unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum \
-    residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, \
-    `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.";
+const SHARED: &str = "Each caliper returns one edge (Transition, Selection, Minimum Contrast), \
+    and the shape is fitted to the edges by least squares, RANSAC (seeded) or Huber. Returns the \
+    shape (absent unless the fit is valid), the status, inliers and outliers, the signed residual \
+    of every edge, the RMS and maximum residual, all edge points and the calipers placed, in the \
+    image's frame. Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, \
+    `unsupported-format`, `value-out-of-range`.";
 
 pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     r.register_type(TypeDefinition::enumeration(
@@ -1006,8 +1007,8 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         "std.find.line",
         "Find Line",
         format!(
-            "Finds a straight edge: calipers spread along the Expected rectangle's width, each \
-             searching across it (its height). {SHARED}"
+            "Locates a straight edge with calipers distributed along the width of the Expected \
+             rectangle, each searching across it (along its height). {SHARED}"
         ),
         ROTATED_RECTANGLE,
         "The line runs along its width; its height is the search length.",
@@ -1027,8 +1028,8 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         "std.find.circle",
         "Find Circle",
         format!(
-            "Finds a circular edge: radial calipers on the Expected circle (or an arc of it). \
-             {SHARED}"
+            "Locates a circular edge with calipers placed radially on the Expected circle or an \
+             arc of it. {SHARED}"
         ),
         CIRCLE,
         "The expected circle; calipers sit on it.",

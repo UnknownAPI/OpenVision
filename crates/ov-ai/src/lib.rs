@@ -1064,17 +1064,20 @@ impl Extension for AiExtension {
         r.register_node(
             NodeDefinition::new(NodeTypeId::from_static("ai.infer"), "Run Model")
                 .with_description(
-                    "Runs a model on named input tensors with an inference backend. The \
-                     inputs are checked against the model's schema before it runs (names, \
-                     element types, ranks, fixed and symbolic dimensions) and the outputs \
-                     after. The device comes from Policy (ADR 0055): `exact` (Device, or \
-                     `device-unavailable`), `cpu_only`, `provider` (the first available \
-                     device of Provider), `prefer` (Device, else the CPU) or `automatic` (the \
-                     first available GPU, NPU or other local device, else the CPU). Only \
-                     `prefer` and `automatic` fall back, also when preparing on the chosen \
-                     device fails, and Fallback says why. Prepared sessions are kept across runs (four per \
-                     node, least recently used out). A failure is an invalid run, never \
-                     empty outputs.",
+                    "Runs a model on named input tensors with an inference \
+                    backend. The inputs are checked against the model's schema \
+                    before it runs (names, element types, ranks, fixed and \
+                    symbolic dimensions), and the outputs after. The device \
+                    follows Policy (ADR 0055): `exact` (Device, or \
+                    `device-unavailable`), `cpu_only`, `provider` (the first \
+                    available device of Provider), `prefer` (Device, otherwise \
+                    the CPU) or `automatic` (the first available GPU, NPU or \
+                    other local device, otherwise the CPU). Only `prefer` and \
+                    `automatic` fall back, also when preparing the model on \
+                    the chosen device fails, and Fallback says why. Prepared \
+                    sessions are kept across runs (four per node; the least \
+                    recently used is dropped). A failure makes the run \
+                    invalid; it never produces empty outputs.",
                 )
                 .with_category(CATEGORY)
                 .with_input(input("model", "Model", MODEL.into(), "The model."))

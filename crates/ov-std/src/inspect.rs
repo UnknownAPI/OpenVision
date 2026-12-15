@@ -226,7 +226,7 @@ fn read_settings(ctx: &ExecContext<'_>) -> Result<Settings, NodeError> {
     let tolerance: f64 = ctx.input("tolerance")?;
     let min_area: i64 = ctx.input("min_area")?;
     let min_coverage: f64 = ctx.input("min_coverage")?;
-    if !(tolerance.is_finite() && (0.0..MAX_LEVEL).contains(&tolerance))
+    if !(tolerance.is_finite() && (0.0..=MAX_LEVEL).contains(&tolerance))
         || min_area < 1
         || !(0.0..=1.0).contains(&min_coverage)
     {
@@ -404,7 +404,7 @@ fn read_surface(ctx: &ExecContext<'_>) -> Result<SurfaceSettings, NodeError> {
     let scratch_length: f64 = ctx.input("scratch_length")?;
     if !(3..=1001).contains(&window)
         || window % 2 == 0
-        || !(tolerance.is_finite() && (0.0..MAX_LEVEL).contains(&tolerance))
+        || !(tolerance.is_finite() && (0.0..=MAX_LEVEL).contains(&tolerance))
         || min_area < 1
         || !(elongation.is_finite() && elongation >= 1.0)
         || !(scratch_length.is_finite() && scratch_length >= 0.0)
@@ -802,14 +802,15 @@ fn register_surface(r: &mut Registrar) {
         "Inspect Surface",
     )
     .with_description(
-        "Finds defect candidates on a surface without a reference: every inspected pixel \
-             is compared with the mean of the inspected pixels around it (Background Size); \
-             regions brighter or darker by more than Tolerance and of at least Minimum Area \
-             are defects, elongated ones (Scratch Elongation, Scratch Length) scratches, the \
-             others bright or dark spots. Reports the defects, their mask, the contrast image \
-             and statistics, among them the defect ratio (contamination). No verdict. Classical \
-             only (no learned model). Codes: `unsupported-format`, `size-mismatch`, \
-             `value-out-of-range`.",
+        "Finds defects on a uniform surface without a reference image. Every \
+        inspected pixel is compared with the mean of the inspected pixels in a \
+        window around it (Background Size); connected pixels brighter or \
+        darker by more than Tolerance, covering at least Minimum Area, are \
+        defects. Elongated defects (Scratch Elongation, Scratch Length) are \
+        classified as scratches, the others as bright or dark spots. Returns \
+        the defects, their mask, the contrast image and statistics, including \
+        the share of defective area. It gives no verdict. Codes: \
+        `unsupported-format`, `size-mismatch`, `value-out-of-range`.",
     )
     .with_category(CATEGORY)
     .with_input(input("image", "Image", core_types::IMAGE))
@@ -1219,12 +1220,14 @@ fn register_presence(r: &mut Registrar) {
         "Check Presence",
     )
     .with_description(
-        "Checks the components of an assembly: for every expected region (in the image's \
-         frame or a fixture's), measures the mean intensity or the foreground ratio of its \
-         pixels and says whether the component is present (within the range), absent, or \
-         unknown (too little of it on the image). Counts and Complete (all present). Codes: \
-         `unsupported-format`, `invalid-region`, `invalid-range`, `frame-mismatch`, \
-         `stale-fixture`, `value-out-of-range`.",
+        "Checks whether the components of an assembly are present. For every \
+        expected region, in the image's frame or a fixture's, it measures the \
+        mean gray value or the foreground ratio and reports present (within \
+        the range), absent, or unknown (too little of the region lies on the \
+        image). Returns the counts and Complete, which is true when every \
+        component is present. Codes: `unsupported-format`, `invalid-region`, \
+        `invalid-range`, `frame-mismatch`, `stale-fixture`, \
+        `value-out-of-range`.",
     )
     .with_category(CATEGORY)
     .with_input(input("image", "Image", core_types::IMAGE))
@@ -1877,15 +1880,18 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         "Compare with Golden Image",
     )
     .with_description(
-        "Compares a gray8 image with a reference (golden) image placed on it — in the same \
-         frame, or through an alignment such as a pattern match's pose — pixel by pixel \
-         (bilinear). Outputs the absolute difference image, the defect mask (deviations \
-         beyond Tolerance, regions of at least Minimum Area), the defect regions as blobs with \
-         their difference statistics, and comparison statistics. No pass or fail: decide with \
-         the statistics or the regions. Without an alignment when one is asked for, or with \
-         too little overlap, there is no evidence and Status says why. Codes: \
-         `unsupported-format`, `size-mismatch`, `frame-mismatch`, `invalid-transform`, \
-         `pixel-mapping-unsupported`, `value-out-of-range`.",
+        "Compares a gray8 image with a reference image of a good part, \
+        pixel by pixel. The reference is placed in the same frame or through \
+        an alignment such as the pose of a pattern match, and sampled \
+        bilinearly. Returns the absolute difference image, the defect mask \
+        (differences beyond Tolerance in regions of at least Minimum Area), \
+        the defect regions as blobs with their difference statistics, and \
+        comparison statistics. It gives no verdict: decide on the statistics \
+        or the regions. Without the alignment it requires, or with too little \
+        overlap, nothing is compared, and Status says why. Codes: \
+        `unsupported-format`, `size-mismatch`, `frame-mismatch`, \
+        `invalid-transform`, `pixel-mapping-unsupported`, \
+        `value-out-of-range`.",
     )
     .with_category(CATEGORY)
     .with_input(input("image", "Image", core_types::IMAGE))
@@ -2086,7 +2092,7 @@ fn register_widths(r: &mut Registrar) {
             node.with_input(
                 input("fixture", "Fixture", Type::optional(FIXTURE.into()))
                     .with_default(Literal::Null)
-                    .with_description("Places a path given in the fixture's frame."),
+                    .with_description("Places a path or region given in the fixture's frame."),
             )
             .with_input(
                 input("samples", "Samples", core_types::INT)
@@ -2140,13 +2146,15 @@ fn register_widths(r: &mut Registrar) {
     let gaps_node = common(
         NodeDefinition::new(NodeTypeId::from_static("std.inspect.gaps"), "Measure Gaps")
             .with_description(
-                "Measures a gap (or a width) at evenly spaced calipers along a rotated \
-                 rectangle: each caliper searches across it (the rectangle's height) for an \
-                 edge pair. Every caliper is a sample — with its width and offset, or invalid \
-                 with its status — plus widths, statistics with coverage, and whether all are \
-                 within the tolerance. In the image's frame or the fixture's. Codes: \
-                 `invalid-region`, `invalid-range`, `value-out-of-range`, \
-                 `unsupported-format`, `frame-mismatch`.",
+                "Measures a gap or a width at evenly spaced positions along a \
+                rotated rectangle: at each position a caliper searches across \
+                the rectangle (along its height) for an edge pair. Every \
+                position is a sample with its width and offset, or invalid \
+                with its status; the node also returns the widths, statistics \
+                with the coverage of valid samples, and whether all are within \
+                the tolerance. In the image's frame or the fixture's. Codes: \
+                `invalid-region`, `invalid-range`, `value-out-of-range`, \
+                `unsupported-format`, `frame-mismatch`.",
             ),
     )
     .with_input(
@@ -2157,13 +2165,16 @@ fn register_widths(r: &mut Registrar) {
     let bead_node = common(
         NodeDefinition::new(NodeTypeId::from_static("std.inspect.bead"), "Inspect Bead")
             .with_description(
-                "Inspects a bead (glue, sealant, weld) along a path: calipers across the path \
-                 at evenly spaced stations measure its width and the displacement of its \
-                 centre (offset). Reports every sample (invalid ones with their status), \
-                 statistics, width and offset violations (Out of Tolerance), the missing \
-                 segments (runs without a bead, wrapping around a closed path), the longest \
-                 one and continuity. Codes: `invalid-region`, `invalid-range`, \
-                 `value-out-of-range`, `unsupported-format`, `frame-mismatch`.",
+                "Inspects a bead of adhesive, sealant or weld along a path. \
+                Calipers placed across the path at evenly spaced stations \
+                measure its width and the displacement of its centre (offset). \
+                Returns every sample (invalid ones with their status), \
+                statistics, the samples whose width or offset is out of \
+                tolerance, the missing segments (consecutive stations without \
+                a bead, continuing across the start of a closed path), the \
+                longest of them, and the continuity. Codes: `invalid-region`, \
+                `invalid-range`, `value-out-of-range`, `unsupported-format`, \
+                `frame-mismatch`.",
             ),
     )
     .with_input(
@@ -2413,6 +2424,23 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(e.code.as_deref(), Some("value-out-of-range"));
+        // The declared range includes its end: 255 is accepted, above it not.
+        for (tolerance, accepted) in [(255.0, true), (255.5, false)] {
+            for node in ["std.inspect.golden", "std.inspect.surface"] {
+                let mut inputs = vec![
+                    ("image", Value::Image(golden.clone())),
+                    ("tolerance", Value::Float(tolerance)),
+                ];
+                if node == "std.inspect.golden" {
+                    inputs.push(("reference", Value::Image(golden.clone())));
+                }
+                assert_eq!(
+                    run_node(node, &inputs).is_ok(),
+                    accepted,
+                    "{node} {tolerance}"
+                );
+            }
+        }
         let small = render(10, 10, 0.0, 255.0, |_, _| true);
         let e = run_node(
             "std.inspect.golden",

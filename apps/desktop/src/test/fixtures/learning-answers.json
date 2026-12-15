@@ -667,14 +667,14 @@
       {
         "id": "node:std.angle.from_number",
         "kind": "node",
-        "summary": "Attaches a unit to a number, giving a Angle.",
+        "summary": "Attaches a unit to a number, giving an Angle.",
         "title": "Angle from Number",
         "topic": "Quantities"
       },
       {
         "id": "node:std.angle.to_number",
         "kind": "node",
-        "summary": "The magnitude of a Angle in the chosen unit, as a plain number.",
+        "summary": "The magnitude of an Angle in the chosen unit, as a plain number.",
         "title": "Angle to Number",
         "topic": "Quantities"
       },
@@ -709,7 +709,7 @@
       {
         "id": "node:std.area.from_number",
         "kind": "node",
-        "summary": "Attaches a unit to a number, giving a Area.",
+        "summary": "Attaches a unit to a number, giving an Area.",
         "title": "Area from Number",
         "topic": "Quantities"
       },
@@ -723,7 +723,7 @@
       {
         "id": "node:std.area.to_number",
         "kind": "node",
-        "summary": "The magnitude of a Area in the chosen unit, as a plain number.",
+        "summary": "The magnitude of an Area in the chosen unit, as a plain number.",
         "title": "Area to Number",
         "topic": "Quantities"
       },
@@ -1014,7 +1014,7 @@
       {
         "id": "node:std.image.count_nonzero",
         "kind": "node",
-        "summary": "Counts the non-zero pixels of a grayscale image.",
+        "summary": "Counts the non-zero pixels of a gray8 image.",
         "title": "Count Foreground Pixels",
         "topic": "Image"
       },
@@ -3742,7 +3742,7 @@
         "node:std.inspect.surface": {
           "id": "node:std.inspect.surface",
           "kind": "node",
-          "summary": "Finds defect candidates on a surface without a reference: every inspected pixel is compared with the mean of the inspected pixels around it (Background Size)",
+          "summary": "Finds defects on a uniform surface without a reference image.",
           "title": "Inspect Surface",
           "topic": "Inspection"
         }
@@ -3757,7 +3757,7 @@
             "stateful": false
           },
           "category": "Image",
-          "description": "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
+          "description": "Compares every pixel of a gray8 image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
           "display_name": "Threshold",
           "id": "std.image.threshold",
           "inputs": [
@@ -6113,7 +6113,7 @@
         "node:std.inspect.golden": {
           "id": "node:std.inspect.golden",
           "kind": "node",
-          "summary": "Compares a gray8 image with a reference (golden) image placed on it — in the same frame, or through an alignment such as a pattern match's pose — pixel by pixel (bilinear).",
+          "summary": "Compares a gray8 image with a reference image of a good part, pixel by pixel.",
           "title": "Compare with Golden Image",
           "topic": "Inspection"
         },
@@ -6160,7 +6160,7 @@
             "stateful": false
           },
           "category": "Inspection",
-          "description": "Finds defect candidates on a surface without a reference: every inspected pixel is compared with the mean of the inspected pixels around it (Background Size); regions brighter or darker by more than Tolerance and of at least Minimum Area are defects, elongated ones (Scratch Elongation, Scratch Length) scratches, the others bright or dark spots. Reports the defects, their mask, the contrast image and statistics, among them the defect ratio (contamination). No verdict. Classical only (no learned model). Codes: `unsupported-format`, `size-mismatch`, `value-out-of-range`.",
+          "description": "Finds defects on a uniform surface without a reference image. Every inspected pixel is compared with the mean of the inspected pixels in a window around it (Background Size); connected pixels brighter or darker by more than Tolerance, covering at least Minimum Area, are defects. Elongated defects (Scratch Elongation, Scratch Length) are classified as scratches, the others as bright or dark spots. Returns the defects, their mask, the contrast image and statistics, including the share of defective area. It gives no verdict. Codes: `unsupported-format`, `size-mismatch`, `value-out-of-range`.",
           "display_name": "Inspect Surface",
           "id": "std.inspect.surface",
           "inputs": [
@@ -6415,14 +6415,14 @@
         "node:std.inspect.golden": {
           "id": "node:std.inspect.golden",
           "kind": "node",
-          "summary": "Compares a gray8 image with a reference (golden) image placed on it — in the same frame, or through an alignment such as a pattern match's pose — pixel by pixel (bilinear).",
+          "summary": "Compares a gray8 image with a reference image of a good part, pixel by pixel.",
           "title": "Compare with Golden Image",
           "topic": "Inspection"
         },
         "node:std.inspect.surface": {
           "id": "node:std.inspect.surface",
           "kind": "node",
-          "summary": "Finds defect candidates on a surface without a reference: every inspected pixel is compared with the mean of the inspected pixels around it (Background Size)",
+          "summary": "Finds defects on a uniform surface without a reference image.",
           "title": "Inspect Surface",
           "topic": "Inspection"
         },
@@ -7204,28 +7204,28 @@
         {
           "id": "node:std.caliper.find_edges",
           "kind": "node",
-          "summary": "Finds edges along an oriented rectangle of a gray8 image: samples bilinearly, averages across (projection), smooths (Gaussian), differentiates and takes the gradient extrema of at least Minimum Contrast and of the asked Transition, to subpixel (parabola).",
+          "summary": "Locates edges along a search line with subpixel precision.",
           "title": "Caliper",
           "topic": "Calipers"
         },
         {
           "id": "node:std.caliper.find_pair",
           "kind": "node",
-          "summary": "Measures a width (part, gap, bead, slot) with a caliper: pairs an edge of the First transition with a later edge of the Second, keeps pairs with a width from Minimum to Maximum Width and reports one (Selection).",
+          "summary": "Measures the distance between two opposite edges with one caliper: the width of a part, a gap, a bead or a slot.",
           "title": "Edge Pair",
           "topic": "Calipers"
         },
         {
           "id": "node:std.find.line",
           "kind": "node",
-          "summary": "Finds a straight edge: calipers spread along the Expected rectangle's width, each searching across it (its height).",
+          "summary": "Locates a straight edge with calipers distributed along the width of the Expected rectangle, each searching across it (along its height).",
           "title": "Find Line",
           "topic": "Find"
         },
         {
           "id": "node:std.find.circle",
           "kind": "node",
-          "summary": "Finds a circular edge: radial calipers on the Expected circle (or an arc of it).",
+          "summary": "Locates a circular edge with calipers placed radially on the Expected circle or an arc of it.",
           "title": "Find Circle",
           "topic": "Find"
         },
@@ -7408,7 +7408,7 @@
         {
           "id": "node:std.segment.blobs",
           "kind": "node",
-          "summary": "Measures the regions of a label image (gray32s, gray16) or of a mask (gray8, labelled first with Connectivity) and keeps those that pass the filters, in the chosen order.",
+          "summary": "Measures connected regions and keeps those that pass the filters, in the chosen order.",
           "title": "Blob Analysis",
           "topic": "Segmentation"
         },
@@ -7918,14 +7918,14 @@
         {
           "id": "node:std.image.threshold",
           "kind": "node",
-          "summary": "Compares every pixel of a grayscale image with a level.",
+          "summary": "Compares every pixel of a gray8 image with a level.",
           "title": "Threshold",
           "topic": "Image"
         },
         {
           "id": "node:std.roi.statistics",
           "kind": "node",
-          "summary": "Gray-level statistics of a gray8 image inside a region: the number of pixels, how many are not zero (foreground of a mask) and their mean.",
+          "summary": "Counts and averages the pixels of a gray8 image inside a region: the number of pixels, how many are not zero (the foreground of a mask), and their mean gray value.",
           "title": "Region Statistics",
           "topic": "Regions"
         },

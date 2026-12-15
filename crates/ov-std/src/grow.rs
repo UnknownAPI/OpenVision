@@ -615,14 +615,17 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
     r.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.segment.grow"), "Grow Regions")
             .with_description(
-                "Grows a region from each seed point over touching pixels whose value is within \
-                 Tolerance of what Compare With names (every channel of an rgb8 image). Gives a \
-                 gray32s label image in which the region of the first seed is 1, of the second \
-                 2, …, and the pixels of each; a pixel belongs to the first region that reaches \
-                 it. A seed outside the image or the mask, or inside an earlier region, grows \
-                 nothing (area 0). With `mean` the order pixels join in matters: it is breadth \
-                 first and always the same. Codes: `unsupported-format`, `size-mismatch`, \
-                 `frame-mismatch`, `value-out-of-range`.",
+                "Grows a region from each seed point over neighbouring pixels \
+                whose value is within Tolerance of the reference that Compare \
+                With names (every channel of an rgb8 image). Returns a gray32s \
+                label image in which the region of the first seed is 1, of the \
+                second 2, and so on, and the pixels of each region; a pixel \
+                belongs to the first region that reaches it. A seed outside \
+                the image or the mask, or inside an earlier region, grows \
+                nothing (area 0). With Compare With set to the mean, the order \
+                in which pixels join matters: it is breadth first and always \
+                the same. Codes: `unsupported-format`, `size-mismatch`, \
+                `frame-mismatch`, `value-out-of-range`.",
             )
             .with_category(CATEGORY)
             .with_input(port(
@@ -705,13 +708,16 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
             "Segment Colours",
         )
         .with_description(
-            "Gives every pixel the number (1, 2, …) of the colour class it is nearest to, as a \
-             gray32s label image; 0 where it is farther from each class than that class's \
-             tolerance. Distances are CIE 1976 differences (L*a*b*, D65), which follow what \
-             people see better than differences of red, green and blue; lightness counts, so \
-             even lighting matters. Separate regions of one colour have one number: label the \
-             mask of a class to tell them apart. Codes: `unsupported-format`, \
-             `value-out-of-range`.",
+            "Assigns every pixel to the nearest of the reference colours whose \
+            tolerance it is within. \
+            The result is a gray32s label image with the number (1, 2, …) of \
+            the class, and 0 where a pixel is farther from every class than \
+            that class's tolerance. Distances are CIE 1976 colour differences \
+            (L*a*b*, D65), which match perceived differences better than \
+            differences of red, green and blue; lightness is part of them, so \
+            the illumination must be constant. Separate regions of one colour \
+            share one number: label the mask of a class to separate them. \
+            Codes: `unsupported-format`, `value-out-of-range`.",
         )
         .with_category(CATEGORY)
         .with_input(port("image", "Image", IMAGE, "rgb8, sRGB."))

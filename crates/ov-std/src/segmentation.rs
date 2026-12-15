@@ -1626,10 +1626,11 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
             "Label Components",
         )
         .with_description(
-            "Numbers the connected regions of a mask (non-zero inside) 1, 2, … in the order \
-                 their first pixel comes in a row-by-row scan, as a gray32s label image (0 \
-                 background) of the mask's size, frame and source. Deterministic; any number of \
-                 regions.",
+            "Gives every connected region of a mask (non-zero pixels) its own \
+            number, 1, 2, …, in the order in which its first pixel is met in a \
+            row-by-row scan. The result is a gray32s label image (0 for the \
+            background) with the size, frame and source of the mask. \
+            Deterministic, for any number of regions.",
         )
         .with_category(CATEGORY)
         .with_input(InputDefinition::new(
@@ -1663,10 +1664,12 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), ov_core::RegistryError> 
             "Blob Analysis",
         )
         .with_description(
-            "Measures the regions of a label image (gray32s, gray16) or of a mask (gray8, \
-                 labelled first with Connectivity) and keeps those that pass the filters, in the \
-                 chosen order. Measurements are in the image's frame (docs/segmentation.md). \
-                 Rejected regions are listed only when Keep Rejected is on (diagnostics).",
+            "Measures connected regions and keeps those that pass the filters, \
+            in the chosen order. Takes a label image (gray32s, gray16), or a \
+            mask (gray8) which is first divided into regions with the chosen \
+            Connectivity. Measurements are in the image's frame (see \
+            docs/segmentation.md). Rejected regions are listed only when Keep \
+            Rejected is on, for diagnosis.",
         )
         .with_category(CATEGORY)
         .with_input(InputDefinition::new(

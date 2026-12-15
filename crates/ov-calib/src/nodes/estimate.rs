@@ -93,11 +93,13 @@ fn planar(r: &mut Registrar) {
         "calib.planar.estimate",
         "Calibrate Plane",
         PLANE,
-        "How the image maps to the plane a target lies on, from one or more views of it without \
-         moving the camera. Choose the simplest model that is true: the projective one fits any \
-         tilt, the others assume a sensor parallel to the plane or far from it. With a camera \
-         calibration, lens distortion is undone first. Holds for points in that plane only: a \
-         part of another height needs its own.",
+        "Estimates how the image maps to the plane a calibration target lies \
+        on, from one or more views of it taken without moving the camera. \
+        Choose the simplest model that holds: the projective model fits any \
+        tilt, the others assume a sensor parallel to the plane or far from it. \
+        With a camera calibration, lens distortion is corrected first. The \
+        result holds only for points in that plane: a part surface at another \
+        height needs its own calibration.",
     )
     .takes::<Vec<Observation>>("views", "Views", "From Detect Target or a file.")
     .takes_or::<PlanarModel>(
@@ -340,10 +342,12 @@ fn camera(r: &mut Registrar) {
         "calib.camera.estimate",
         "Calibrate Camera",
         CAMERA,
-        "Focal lengths, principal point and lens distortion from several views of a flat target, \
-         tilted differently and reaching the borders, with focus and aperture fixed. Read the \
-         warnings, the coverage and the standard deviations, not only the RMS, and check the \
-         result with views kept apart.",
+        "Estimates the focal lengths, principal point and lens distortion of a \
+        camera from several views of a flat target, each tilted differently \
+        and together reaching the image borders, with focus and aperture \
+        fixed. Judge the result by the warnings, the coverage and the standard \
+        deviations, not by the RMS reprojection error alone, and check it with \
+        views not used for the estimation.",
     )
     .takes::<Vec<Observation>>("views", "Views", "At least three; ten or more are usual.")
     .takes_or::<CameraModel>(

@@ -1252,7 +1252,7 @@ fn register_types(r: &mut Registrar) {
             variant(
                 "strongest",
                 "Strongest",
-                "The one of largest contrast (the first of equals).",
+                "The one of largest contrast (the last of equals).",
             ),
             variant(
                 "closest",
@@ -1538,16 +1538,22 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         caliper_inputs(
             NodeDefinition::new(NodeTypeId::from_static("std.caliper.find_edges"), "Caliper")
                 .with_description(
-                    "Finds edges along an oriented rectangle of a gray8 image: samples \
-                     bilinearly, averages across (projection), smooths (Gaussian), \
-                     differentiates and takes the gradient extrema of at least Minimum \
-                     Contrast and of the asked Transition, to subpixel (parabola). Selection \
-                     picks first, last, strongest, closest to Expected Distance, or all. \
-                     Status says why nothing was found (`no_edge`, `wrong_transition`); \
-                     Candidates lists every extremum of either transition; Profile is what \
-                     the caliper saw. Codes: `frame-mismatch`, `roi-outside-image` (Border \
-                     Require Inside, or wholly outside), `too-many-samples`, \
-                     `pixel-mapping-unsupported`.",
+                    "Locates edges along a search line with subpixel precision. \
+                    Gray values are sampled across the caliper (the projection \
+                    width) and averaged into one profile along it, which is \
+                    smoothed and differentiated; extrema of the gradient that \
+                    reach Minimum Contrast and have the requested Transition \
+                    are edges, their position interpolated between samples by \
+                    the Subpixel method. Selection returns the first, last or \
+                    strongest edge, the one closest to Expected Distance, or \
+                    all of them. Without an edge, Status says why (`no_edge`, \
+                    `wrong_transition`); Candidates lists every extremum of \
+                    either transition, and Profile holds the averaged gray \
+                    values for inspection. Codes: `frame-mismatch`, \
+                    `roi-outside-image` (Border set to Require Inside, or the \
+                    caliper entirely outside), `too-many-samples`, \
+                    `pixel-mapping-unsupported`, `unsupported-format`, \
+                    `value-out-of-range`.",
                 )
                 .with_category(CATEGORY),
         )
@@ -1579,22 +1585,32 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
                 "Edge Pair",
             )
             .with_description(
-                "Measures a width (part, gap, bead, slot) with a caliper: pairs an edge of \
-                     the First transition with a later edge of the Second, keeps pairs with a \
-                     width from Minimum to Maximum Width and reports one (Selection). Width \
-                     and Length (with a calibration of the image's frame) are absent when no \
-                     pair qualifies — never a zero width; Status says why (`missing_first`, \
-                     `missing_second`, `no_pair_in_range`, `no_edge`).",
+                "Measures the distance between two opposite edges with one \
+                caliper: the width of a part, a gap, a bead or a slot. Each \
+                edge of the First transition is paired with every later edge \
+                of the Second; pairs with a width from Minimum to Maximum \
+                Width qualify, and Selection returns one. Width, and Length \
+                when the image's frame is calibrated, are absent when no pair \
+                qualifies, never zero; Status says why (`missing_first`, \
+                `missing_second`, `no_pair_in_range`, `no_edge`). The limits are \
+                in image pixels; Width is in units of the image's frame. Codes: \
+                `invalid-range` and those of Caliper.",
             )
             .with_category(CATEGORY),
         )
         .with_input(enum_in("first", "First", TRANSITION, "dark_to_light"))
         .with_input(enum_in("second", "Second", TRANSITION, "light_to_dark"))
-        .with_input(float_in("min_width", "Minimum Width", 0.0).with_description("Pixels."))
-        .with_input(float_in("max_width", "Maximum Width", 1e6).with_description("Pixels."))
+        .with_input(
+            float_in("min_width", "Minimum Width", 0.0)
+                .with_description("Image pixels, along the caliper."),
+        )
+        .with_input(
+            float_in("max_width", "Maximum Width", 1e6)
+                .with_description("Image pixels, along the caliper."),
+        )
         .with_input(
             float_in("nominal", "Nominal Width", 0.0)
-                .with_description("Pixels (Selection Closest)."),
+                .with_description("Image pixels, along the caliper (Selection Closest)."),
         )
         .with_input(enum_in(
             "selection",
@@ -1980,7 +1996,7 @@ pub(crate) fn probe_inputs(definition: NodeDefinition) -> NodeDefinition {
         .with_input(
             enum_in("selection", "Selection", SELECTION, "strongest").with_description(
                 "Which edge each caliper reports: first, last, strongest, or closest to the \
-                 expected shape (the caliper's middle). Not `all`.",
+                 expected shape (the caliper's middle). `all` acts as First.",
             ),
         )
         .with_input(

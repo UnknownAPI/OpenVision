@@ -585,11 +585,13 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     r.register_node(
         NodeDefinition::new(NodeTypeId::from_static("ai.classify"), "Classify")
             .with_description(
-                "Decodes a score vector [C] (or [1, C]): ranks the classes (ties: lower index \
-                 first), applies the activation if asked, and accepts the best class \
-                 (multiclass) or every class (multilabel) that reaches its threshold. Unknown \
-                 is true when none does: a valid answer, distinct from a failed inference. \
-                 Batches are decoded per item by the workflow.",
+                "Decodes a score vector [C] (or [1, C]) into classes. The \
+                classes are ranked (on equal scores the lower index first), \
+                the activation is applied if requested, and the best class \
+                (multiclass) or every class (multilabel) that reaches its \
+                threshold is accepted. Unknown is true when no class does: a \
+                valid answer, distinct from a failed inference. A batch is \
+                decoded item by item in the workflow.",
             )
             .with_category("AI/Results")
             .with_input(input("scores", "Scores", tensor(), "One score per class."))
@@ -670,13 +672,16 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     r.register_node(
         NodeDefinition::new(NodeTypeId::from_static("ai.detect"), "Detect")
             .with_description(
-                "Turns raw candidates into detections: boxes [N, 4] in a format (with scale and \
-                 offset), and either scores [N] with optional classes [N] or class scores \
-                 [N, C] (best class per box, after the activation). Keeps candidates reaching \
-                 Score Threshold (and of the kept classes), suppresses overlaps (per class or \
-                 across), at most Max Count, and maps each box through the reference image \
-                 into its frame. Rearrange a model's own layout first with tensor nodes \
-                 (ADR 0051).",
+                "Turns the raw candidates of a detection model into detections. \
+                Takes boxes [N, 4] in a stated format (with scale and offset), \
+                and either scores [N] with optional classes [N] or class \
+                scores [N, C] (the best class per box, after the activation). \
+                Keeps candidates that reach Score Threshold and belong to the \
+                kept classes, suppresses overlapping boxes (non-maximum \
+                suppression, per class or across classes), keeps at most Max \
+                Count, and maps each box through the reference image into its \
+                frame. Rearrange a model's own output layout with the tensor \
+                nodes first (ADR 0051).",
             )
             .with_category("AI/Results")
             .with_input(input(

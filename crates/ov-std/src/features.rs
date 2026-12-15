@@ -1777,16 +1777,19 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             "Estimate Transform",
         )
         .with_description(
-            "Robust estimation (RANSAC) of the transform mapping From Points onto To Points \
-             (pairwise correspondences, e.g. from Matched Points): translation, rigid, \
-             similarity, affine or homography. Minimal samples are drawn with a generator \
-             seeded by Random Seed, so the result is reproducible; the iteration count adapts \
-             to the inlier ratio for Confidence and never exceeds Maximum Iterations; the model \
-             is refitted by least squares on the inliers. An inlier maps within Threshold of \
-             its target (in To Points' frame units). No acceptable model (fewer than Minimum \
-             Inliers, degenerate samples) is a result, not an error: Valid is false and the \
-             registration's Failure says why. Affine is the same transform for models short of \
-             a homography.",
+            "Estimates the transform that maps From Points onto To Points from \
+            corresponding pairs (for example from Matched Points), robust to \
+            wrong pairs (RANSAC): translation, rigid, similarity, affine or \
+            homography. Samples are drawn with a generator seeded by Random \
+            Seed, so the result is reproducible; the number of iterations \
+            adapts to the share of inliers for the requested Confidence and \
+            never exceeds Maximum Iterations. The model is then refitted by \
+            least squares on the inliers; the refit is kept unless it loses \
+            inliers. A pair is an inlier when it maps \
+            within Threshold of its target, in the units of the To Points' \
+            frame. Finding no acceptable model (fewer than Minimum Inliers, or \
+            only degenerate samples) is a result, not an error: Valid is false \
+            and the registration's Failure says why.",
         )
         .with_category(CATEGORY)
         .with_input(input(
