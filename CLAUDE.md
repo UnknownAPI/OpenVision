@@ -354,7 +354,7 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs thirty-three scenarios (`journeys.mjs` ways through several parts: a node explained, a change compared and committed, a sample of a study carried to the debugger; `picture.mjs` looking, drawing, painting and stepping at the pace of a hand; `window.mjs` the window itself: panels, keys, folder, tabs, opened again; `placing.mjs` a node from the library to the graph; `wiring.mjs` connections let go of in empty space, what belongs to a node, back and forth; `interaction.mjs` measures how the window
+- `pnpm e2e` runs thirty-four scenarios (`sizes.mjs` the window at four sizes, scales 1 and 2, light and dark; `journeys.mjs` ways through several parts: a node explained, a change compared and committed, a sample of a study carried to the debugger; `picture.mjs` looking, drawing, painting and stepping at the pace of a hand; `window.mjs` the window itself: panels, keys, folder, tabs, opened again; `placing.mjs` a node from the library to the graph; `wiring.mjs` connections let go of in empty space, what belongs to a node, back and forth; `interaction.mjs` measures how the window
   follows the hand, docs/interaction-performance.md; `engineering.mjs` covers profile, cache, trying values,
   debugger, recordings; `optimization.mjs` a search, comparison, choice and stopping; `app.mjs` is their shared helper; `dataset-studio.mjs` annotates and
   evaluates a dataset; `training.mjs` trains, compares, exports, evaluates and
