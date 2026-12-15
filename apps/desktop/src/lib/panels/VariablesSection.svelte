@@ -151,9 +151,10 @@
   }
 </script>
 
+{#if view}<p class="px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">Values several properties share. Change one here and every property bound to it follows.</p>{/if}
 <div class="flex items-center gap-1 pr-3">
-  {#if view}<p class="flex-1 px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">Values several properties share. Change one here and every property bound to it follows.</p>{:else}<h3 class="ov-section flex-1">Variables</h3>{/if}
-  <button class="ov-quiet" aria-expanded={adding} aria-label="New variable" title="Declare a variable: a value that several properties share" onclick={begin} data-testid="variable-new"><Plus class="size-3.5" /></button>
+  {#if view}<span class="flex-1"></span>{:else}<h3 class="ov-section flex-1">Variables</h3>{/if}
+  <button class="ov-quiet" aria-expanded={adding} aria-label="New variable" title="Declare a variable: a value that several properties share" onclick={begin} data-testid="variable-new"><Plus class="size-3.5" />{#if view}<span class="text-xs">New variable</span>{/if}</button>
 </div>
 <form
   class="ov-add mx-3 mb-2 flex flex-wrap items-center gap-1.5 rounded-lg bg-muted p-2"

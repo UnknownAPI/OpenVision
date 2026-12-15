@@ -67,9 +67,10 @@
   };
 </script>
 
+{#if view}<p class="px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">What the workflow gives back: values of its nodes, published under a name for a program, a test or a station.</p>{/if}
 <div class="flex items-center gap-1 pr-3">
-  {#if view}<p class="flex-1 px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">What the workflow gives back: values of its nodes, published under a name for a program, a test or a station.</p>{:else}<h3 class="ov-section flex-1">Outputs</h3>{/if}
-  <button class="ov-quiet" aria-expanded={adding} aria-label="New output" title={sources.length === 0 ? 'Add a node first: an output publishes what a node gives' : 'Publish a result of a node'} disabled={sources.length === 0} onclick={() => (adding = !adding)} data-testid="output-new"><Plus class="size-3.5" /></button>
+  {#if view}<span class="flex-1"></span>{:else}<h3 class="ov-section flex-1">Outputs</h3>{/if}
+  <button class="ov-quiet" aria-expanded={adding} aria-label="New output" title={sources.length === 0 ? 'Add a node first: an output publishes what a node gives' : 'Publish a result of a node'} disabled={sources.length === 0} onclick={() => (adding = !adding)} data-testid="output-new"><Plus class="size-3.5" />{#if view}<span class="text-xs">New output</span>{/if}</button>
 </div>
 {#if outputs.length >= MANY}
   <div class="px-3 pb-1"><input class="ov-field w-full" type="search" placeholder="Find an output" aria-label="Find an output" bind:value={wanted} data-testid="find-output" /></div>

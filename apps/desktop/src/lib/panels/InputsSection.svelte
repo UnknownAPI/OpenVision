@@ -103,15 +103,16 @@
   }
 </script>
 
+{#if view}<p class="px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">What the workflow is given when it runs. A run value is used only for runs started here; the default is saved with the workflow.</p>{/if}
 <div class="flex items-center gap-1 pr-3">
-  {#if view}<p class="flex-1 px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">What the workflow is given when it runs. A run value is used only for runs started here; the default is saved with the workflow.</p>{:else}<h3 class="ov-section flex-1">Inputs</h3>{/if}
+  {#if view}<span class="flex-1"></span>{:else}<h3 class="ov-section flex-1">Inputs</h3>{/if}
   {#if missing.length > 0}
     <button class="ov-quiet text-warning" title="Set a value before running: {missing.join(', ')}" onclick={require} data-testid="inputs-missing">{missing.length} required</button>
   {/if}
   {#if changed > 0 && inputs.length >= MANY}
     <button class="ov-quiet" aria-pressed={only} class:text-primary={only} title="Show only inputs that run with another value than their default" onclick={() => (only = !only)} data-testid="inputs-changed">{changed} overridden</button>
   {/if}
-  <button class="ov-quiet" aria-expanded={adding} aria-label="New input" title="Declare an input" onclick={begin} data-testid="input-new"><Plus class="size-3.5" /></button>
+  <button class="ov-quiet" aria-expanded={adding} aria-label="New input" title="Declare an input" onclick={begin} data-testid="input-new"><Plus class="size-3.5" />{#if view}<span class="text-xs">New input</span>{/if}</button>
 </div>
 {#if inputs.length >= MANY}
   <div class="px-3 pb-1"><input class="ov-field w-full" type="search" placeholder="Find an input" aria-label="Find an input" bind:value={wanted} data-testid="find-input" /></div>
