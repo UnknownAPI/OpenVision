@@ -158,6 +158,9 @@ await scenario(
     const row = `result-${made.missed}`;
     await there(row);
     const from = await middle(row);
+    // Measured as the hand goes (E75): every frame from the press to the release, and how
+    // long the workflow takes to come under the hand.
+    await page.evaluate(`(() => { const f = (window.__frames = []); let last = performance.now(); const tick = (t) => { f.push(t - last); last = t; if (!window.__framesDone) requestAnimationFrame(tick); }; window.__framesDone = false; requestAnimationFrame(tick); })()`);
     await hand.go(from, 300);
     await hand.press();
     // Picked up, the places it can go to open by themselves.
@@ -165,14 +168,23 @@ await scenario(
     await page.waitFor(`(${q('open-workflow')}?.getClientRects().length ?? 0) > 0`, 'the places to open by themselves', 5000);
     check(true, 'picked up, the places it can go to are shown');
     await hand.go(await middle('open-workflow'), 700);
+    const over = Date.now();
     await gone('dataset-studio', 5000);
     await there('debug-run');
+    const switched = Date.now() - over;
     check(true, 'held over it, the workflow opens under the hand');
     await hand.go(await middle('debug-run'), 600);
     await page.pause(200);
     const would = await text('carried-says');
     await shot('233-carried-to-debug');
     await hand.release();
+    const frames = await page.evaluate(`(() => { window.__framesDone = true; return window.__frames.slice(1); })()`);
+    const sorted = [...frames].sort((a, b) => a - b);
+    const at = (p) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] * 10) / 10;
+    const late = frames.filter((f) => f > 50).length;
+    console.log(`      carrying a sample across: ${frames.length} frames, ${at(0.5)} / ${at(0.95)} / ${at(0.99)} ms, longest ${at(1)} ms, ${late} longer than 50 ms; the workflow under the hand after ${switched} ms`);
+    check(frames.length > 30, `the frames of the carry were measured (${frames.length})`);
+    check(switched < 2000, `the workflow comes under the hand within ${switched} ms`);
     await there('debug-paused', 30_000);
     const { file: picture } = ov('data', 'do', made.dataset, JSON.stringify({ op: 'sample_inputs', sample: made.missed, study: 'e0001' }));
     check(would.startsWith('Debug with') && (await text('debug-paused')).includes('load'), `the run waits before its first node (${would})`);

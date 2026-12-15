@@ -295,6 +295,31 @@ await scenario(
       if (n === 1000) await shot('200-graph-1000');
     }
 
+    // Memory stays bounded: the same documents opened again and again take no more after a
+    // collection than they took the first time (P142). Measured, not assumed.
+    console.log('memory');
+    const heap = async () => {
+      await page.send('HeapProfiler.collectGarbage');
+      await page.pause(300);
+      await page.send('HeapProfiler.collectGarbage');
+      return (await metrics()).JSHeapUsedSize / 1e6;
+    };
+    const cycle = async () => {
+      await open(`graph${SIZES[0]}.ovflow.json`, `document.querySelectorAll('.ov-node').length > 10`);
+      await open(`graph1000.ovflow.json`, `document.querySelectorAll('.ov-node').length > 10`);
+      await page.pause(500);
+    };
+    await cycle();
+    const first = await heap();
+    const heaps = [];
+    for (let i = 0; i < 4; i++) {
+      await cycle();
+      heaps.push(await heap());
+    }
+    phases['memory: 50 and 1000 nodes opened five times'] = { first_mb: Math.round(first * 10) / 10, after_mb: heaps.map((h) => Math.round(h * 10) / 10), dom_nodes: await page.evaluate(`document.getElementsByTagName('*').length`) };
+    console.log(`      memory after the first time ${first.toFixed(1)} MB, then ${heaps.map((h) => h.toFixed(1)).join(', ')} MB`);
+    check(heaps[3] <= first * 1.25 + 5, `memory stays bounded: ${first.toFixed(1)} MB after the first time, ${heaps[3].toFixed(1)} MB after five`);
+
     console.log('panels');
     const handle = await page.evaluate(`(() => { const r = document.querySelector('[aria-label="Width of the panel"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
     await measure('1000 nodes: resize a panel', async () => {
