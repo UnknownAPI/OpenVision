@@ -108,7 +108,7 @@ system on PATH (no Rust, Node, repository or vcpkg tree):
 | Package | How it is opened | Started |
 | --- | --- | --- |
 | CLI archive | unpacked | — |
-| Windows NSIS | installed silently into a temporary folder, uninstalled after | yes: the window "OpenVision Studio" must open |
+| Windows NSIS | installed silently into a temporary folder, uninstalled after | yes, and driven: full, ONNX Runtime classification (`dark`, 0.96705) and OpenCV Canny edges (122 px) run in the application; standard, the foreground-ratio example (12 px, 0.75) |
 | Windows MSI | administrative installation (extracted) | no |
 | macOS disk image | mounted read-only | yes: must still run after 20 s (no window check) |
 | deb, rpm | extracted (`dpkg-deb`, `rpm2cpio`) | deb: yes, under Xvfb, the window must open |
@@ -133,20 +133,24 @@ The `ov` of each package then runs from where the package put it
 
 For the full variant on Windows and Linux also `native/onnxruntime/package.mjs`
 and `smoke.mjs` (docs/onnxruntime.md, "A portable package"): discovery, three
-ONNX suites, a tampered library refused, and the packaged application started.
+ONNX suites, a tampered library refused, and on Windows the packaged
+application classifying with ONNX Runtime.
 
 ## Verification limits
 
-- **Inference inside the application's own window** is not driven in CI.
-  On Windows a release build opens its debugging endpoint only through
-  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, which hosted runners do not honour
-  (`OV_SMOKE_APP=window` reports that check of the portable smoke test as
-  skipped); on Linux and macOS nothing drives the web view. What is proven is
-  the packaged runtime: the installed `ov`, beside the installed
-  application and library, running inference and OpenCV, and the installed
-  application starting (and, on Windows and Linux, opening its window). On a
-  Windows desktop `node native/onnxruntime/smoke.mjs` without the variable
-  drives the packaged application through inference.
+- **The application's own inference** is driven on Windows only: the
+  installed NSIS application and the portable one run workflows through
+  WebView2's remote debugging (`native/release/webview.mjs`). A release build
+  opens no debugging endpoint of its own, so the port is given from outside:
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` first, and when that opens none,
+  WebView2's documented registry loader override
+  (`HKCU\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`,
+  set for the test and removed after, `OV_SMOKE_WEBVIEW2_POLICY=1`). Each
+  attempt prints what WebView2 was started with: the browser process's
+  arguments and whether it wrote `DevToolsActivePort`. On Linux and macOS
+  nothing drives the web view: the applications are started, and the
+  inference and OpenCV checks run through the `ov` installed beside them,
+  with the same library.
 - macOS: the application is checked to keep running, not for its window.
 - The MSI and rpm are extracted, not installed with `msiexec /i` or `rpm -i`.
 - **Unsigned.** Nothing is code-signed or notarised: Windows SmartScreen and

@@ -14,18 +14,18 @@
 // opens and runs the classification example on ONNX Runtime with the
 // hand-computed result.
 //
-// OV_SMOKE_APP=window (release.yml on hosted runners): a release build opens
-// its debugging endpoint only through WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,
-// which hosted Windows runners do not honour (apps/desktop/src-tauri/src/lib.rs,
-// `context`). The inference check is then reported as skipped, and the
-// application is checked to start, stay running and open its window.
+// The application is driven by native/release/webview.mjs: the port reaches
+// WebView2 through WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS and, with
+// OV_SMOKE_WEBVIEW2_POLICY=1 (release.yml), through WebView2's registry
+// loader override when the variable opens no endpoint; what WebView2 was
+// started with is printed for every attempt.
 
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { connect } from '../../apps/desktop/e2e/cdp.mjs';
+import { driveApp, plain, runIn } from '../release/webview.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -86,47 +86,24 @@ const why = JSON.stringify(refused?.availability ?? r.stdout.slice(0, 300));
 check(refused?.availability?.state !== 'available' && why.includes('does not match'), 'a library changed after packaging is refused', why.slice(0, 220));
 
 // 4. The packaged release application runs inference.
-if (windows && process.env.OV_SMOKE_APP === 'window') {
-  console.log('skip the packaged application runs the classification example (OV_SMOKE_APP=window: no debugging endpoint for a release build on this runner)');
-  const app = spawn(join(pkg, 'openvision-studio.exe'), [], { cwd: work, env: { ...env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview') }, stdio: 'ignore' });
-  let title = '';
-  for (let waited = 0; waited < 60_000 && app.exitCode === null && title !== 'OpenVision Studio'; waited += 2000) {
-    await new Promise((done) => setTimeout(done, 2000));
-    title = spawnSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid} -ErrorAction SilentlyContinue).MainWindowTitle`], { encoding: 'utf8' }).stdout.trim();
-  }
-  check(app.exitCode === null && title === 'OpenVision Studio', 'the packaged application starts and opens its window', app.exitCode === null ? `window title "${title}"` : `exited with ${app.exitCode}`);
-  app.kill();
-  await new Promise((done) => setTimeout(done, 1000));
-} else if (windows) {
-  const port = 9391;
-  const app = spawn(join(pkg, 'openvision-studio.exe'), [], {
+if (windows) {
+  const workflow = join(examples, 'onnx-inference', 'classify_brightness.ovflow.json');
+  const r = await driveApp({
+    exe: join(pkg, 'openvision-studio.exe'),
     cwd: work,
-    env: { ...env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
-    stdio: 'ignore',
+    env,
+    port: 9391,
+    userData: join(work, 'webview'),
+    policy: process.env.OV_SMOKE_WEBVIEW2_POLICY === '1',
+    steps: runIn(workflow),
   });
-  let page = null;
-  try {
-    page = await connect(port, { timeoutMs: 60_000 });
-    await page.waitFor(`typeof window.__TAURI_INTERNALS__?.invoke === 'function'`, 'the application', 60_000);
-    const workflow = join(examples, 'onnx-inference', 'classify_brightness.ovflow.json');
-    const result = JSON.parse(
-      await page.evaluate(`(async () => {
-        const invoke = window.__TAURI_INTERNALS__.invoke;
-        await invoke('open_document', { path: ${JSON.stringify(workflow)} });
-        const run = await invoke('run_workflow');
-        return JSON.stringify(run.report.outputs);
-      })()`),
-    );
-    const plain = (v) => v?.value ?? v;
-    check(plain(result.label) === 'dark' && Math.abs(plain(result.score) - 0.9670524) < 1e-5, 'the packaged application classifies with ONNX Runtime (dark, 0.96705, hand-computed)', `${plain(result.label)}, ${plain(result.score)}`);
-    writeFileSync(join(root, 'target', 'package', 'smoke-app.png'), await page.screenshot());
-  } catch (e) {
-    check(false, 'the packaged application runs the classification example', e.message.slice(0, 300));
-  } finally {
-    page?.close();
-    app.kill();
-    await new Promise((done) => setTimeout(done, 1000));
-  }
+  for (const t of r.tried) console.log(`     ${t.how}: ${t.ok ? 'connected' : `${t.error}; WebView2 saw ${JSON.stringify(t.seen)}`}`);
+  const out = r.result ?? {};
+  check(
+    r.ok && plain(out.label) === 'dark' && Math.abs(plain(out.score) - 0.9670524) < 1e-5,
+    'the packaged application classifies with ONNX Runtime (dark, 0.96705, hand-computed)',
+    r.ok ? `${plain(out.label)}, ${plain(out.score)}, port given through ${r.how}` : r.error,
+  );
 }
 
 try {

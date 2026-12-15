@@ -20,9 +20,12 @@
 // - full: the runtime library lies beside the executable with a matching
 //   digest record (the AppImage: see below).
 //
-// The installed application is started (Windows: from the NSIS installation,
-// its window must open; Linux: deb and AppImage under Xvfb, the window must
-// open; macOS: from the disk image, it must still run after 20 s).
+// The installed application: on Windows the one the NSIS installer installed
+// is driven through WebView2's remote debugging (native/release/webview.mjs)
+// and runs workflows itself: full, ONNX Runtime classification and OpenCV
+// edges with their known results; standard, the foreground-ratio example.
+// Linux: deb and AppImage started under Xvfb, the window must open; macOS:
+// started from the disk image, it must still run after 20 s.
 //
 // The AppImage: linuxdeploy rewrites the search path of each library it packs.
 // The upstream library (verified against manifest.json when it was staged,
@@ -32,10 +35,11 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { driveApp, plain, runIn } from './webview.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -77,6 +81,16 @@ const work = mkdtempSync(join(tmpdir(), 'ov-release-smoke-'));
 const examples = join(work, 'examples');
 for (const dir of ['foreground-ratio', 'dimensional-inspection', 'onnx-inference', 'opencv-edges', 'hybrid-ai'])
   cpSync(join(root, 'examples', dir), join(examples, dir), { recursive: true });
+
+// Workflows the application runs as they are opened: an example with the
+// image of its first test case as the default input.
+function withDefaultImage(dir, name, image) {
+  const workflow = JSON.parse(readFileSync(join(examples, dir, `${name}.ovflow.json`), 'utf8'));
+  workflow.inputs.image_path.default = image;
+  const file = join(examples, dir, `${name}.app.ovflow.json`);
+  writeFileSync(file, JSON.stringify(workflow, null, 2));
+  return file;
+}
 
 // A clean environment: what the system gives a user, nothing more.
 const keep = windows
@@ -164,10 +178,33 @@ if (windows) {
   const r = run(bundle('-setup.exe'), ['/S', `/D=${nsis}`]);
   check(r.status === 0 && existsSync(join(nsis, 'openvision-studio.exe')), 'NSIS: installs silently, openvision-studio.exe installed', last(r));
   exercise(nsis, 'NSIS installation');
-  await starts(join(nsis, 'openvision-studio.exe'), [], 'NSIS installation', {
-    extraEnv: { WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview') },
-    window: (pid) => run('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).MainWindowTitle`]).stdout.trim() === 'OpenVision Studio' && 'window "OpenVision Studio"',
+  // The installed application runs workflows itself.
+  const workflows = full
+    ? { classify: join(examples, 'onnx-inference', 'classify_brightness.ovflow.json'), edges: withDefaultImage('opencv-edges', 'opencv_edges', 'part.pgm') }
+    : { ratio: withDefaultImage('foreground-ratio', 'foreground_ratio', 'sample.ppm') };
+  const app = await driveApp({
+    exe: join(nsis, 'openvision-studio.exe'),
+    cwd: work,
+    env,
+    port: 9392,
+    userData: join(work, 'webview'),
+    policy: process.env.OV_SMOKE_WEBVIEW2_POLICY === '1',
+    steps: async (page) => {
+      // One after the other: each opens its own document.
+      const outputs = {};
+      for (const [k, w] of Object.entries(workflows)) outputs[k] = await runIn(w)(page);
+      return outputs;
+    },
   });
+  for (const t of app.tried) console.log(`     ${t.how}: ${t.ok ? 'connected' : `${t.error}; WebView2 saw ${JSON.stringify(t.seen)}`}`);
+  check(app.ok, 'NSIS installation: the installed application opens and is driven', app.ok ? `port given through ${app.how}` : app.error);
+  const o = app.result ?? {};
+  if (full) {
+    check(plain(o.classify?.label) === 'dark' && Math.abs(plain(o.classify?.score) - 0.9670524) < 1e-5, 'NSIS installation: the application classifies with the bundled ONNX Runtime (dark, 0.96705, hand-computed)', `${plain(o.classify?.label)}, ${plain(o.classify?.score)}`);
+    check(plain(o.edges?.edge_pixels) === 122, 'NSIS installation: the application counts OpenCV Canny edges (122 px)', String(plain(o.edges?.edge_pixels)));
+  } else {
+    check(plain(o.ratio?.foreground_pixels) === 12 && Math.abs(plain(o.ratio?.ratio) - 0.75) < 1e-12, 'NSIS installation: the application runs the foreground-ratio example (12 px, 0.75)', `${plain(o.ratio?.foreground_pixels)}, ${plain(o.ratio?.ratio)}`);
+  }
   if (existsSync(join(nsis, 'uninstall.exe'))) run(join(nsis, 'uninstall.exe'), ['/S']);
   // An administrative installation extracts the MSI; waited for through
   // PowerShell, as msiexec itself can return before it ends.

@@ -111,6 +111,10 @@ jobs:
       # current ELF sections, and FUSE is not available on the runner.
       NO_STRIP: "true"
       APPIMAGE_EXTRACT_AND_RUN: "1"
+      # Windows: when WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS opens no debugging
+      # endpoint in the packaged application, the smoke tests give the port
+      # through WebView2's registry loader override (native/release/webview.mjs).
+      OV_SMOKE_WEBVIEW2_POLICY: "1"
     steps:
       - uses: actions/checkout@v4
       # The same setup as ci.yml, from the shared actions.
@@ -154,14 +158,10 @@ jobs:
           cd apps/desktop
           pnpm tauri build "${features[@]}" --config "$RUNNER_TEMP/release-stage/tauri.release.json"
 
-      # The portable folder of ADR 0048, checked by its own smoke test. On
-      # Windows the packaged release application is started and must open its
-      # window; driving it to run inference needs a debugging endpoint that a
-      # release build opens only on a desktop (OV_SMOKE_APP, smoke.mjs).
+      # The portable folder of ADR 0048, checked by its own smoke test; on
+      # Windows that drives the packaged release application through inference.
       - name: Portable package and its smoke test
         if: matrix.variant == 'full' && matrix.platform.os != 'macos'
-        env:
-          OV_SMOKE_APP: window
         run: |
           node native/onnxruntime/package.mjs
           node native/onnxruntime/smoke.mjs
