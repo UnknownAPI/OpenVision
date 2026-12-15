@@ -3,7 +3,7 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and merged with PR #11 as `6589a4b` the same day; M9.25 at its first review).
+Last updated: 2026-12-15 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and merged with PR #11 as `6589a4b` the same day; M9.25 at its first review).
 
 ## Branches
 
@@ -58,6 +58,16 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   test of the thread budget counted threads other tests of the process had taken and has a process
   of its own now (`crates/ov-core/tests/threads.rs`). The steps after those have **not run yet**.
   Next: what surfaces.md has open.
+  **Newest** (2026-12-15, `6482eb4` to `e223536`): inputs and outputs of a workflow arranged,
+  grouped and renamed; the **Learning Center** as a place of its own with learning paths, method
+  comparisons, computed figures, a parameter reference per node and revised algorithm notes
+  ([learning.md](learning.md), [ADR 0085](adr/0085-learning-center.md)); node descriptions rewritten
+  and audited against their code (one fault found and corrected: Tolerance 255 was refused by
+  golden and surface inspection). Checked by `tests/learning.rs`, the crates' tests, two example
+  suites, 671 component tests and pages; **not yet read in CI, not judged by a person**.
+  `e2e/journeys.mjs` reads a node page through `learn-page`, which still exists. Open: a CI step
+  through the Learning Center and through arranging inputs; keyboard-only journeys; node
+  descriptions outside the pages with notes are terse but were not audited one by one.
   **Before it**, three things that belong together:
   *A shape and its place.* Equal size is no relation any more. `ov_session::carry_shape`,
   `Session::place_shape` and the operation `carry` of the dataset service relate two pictures by
