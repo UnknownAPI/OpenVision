@@ -601,6 +601,57 @@ describe('annotating', () => {
     expect(model.data.notice).toBeNull();
   });
 
+  it('shows a point at once, waiting, and never keeps an answer to earlier points', async () => {
+    const canvas = await annotating();
+    backend.data.answers.workflow = {
+      name: 'Promptable', uses_model: true, problems: [], variables: [],
+      inputs: [
+        { id: 'image', type: 'core.image', description: '', required: true, usual: { from: 'image' } },
+        { id: 'positive', type: 'std.point2d', description: '', required: false, usual: { from: 'positive_points' } },
+      ],
+      outputs: [{ id: 'mask', type: 'core.image', description: '', placed: false, fields: [] }],
+    };
+    const annotate = model.data.annotate;
+    await annotate.assistant.load('C:/sets/promptable.ovflow.json');
+    annotate.assistant.become('mask', { as: 'annotations', class: 'dirt' });
+    const holding = () => {
+      let release = () => {};
+      backend.data.held.set('assist', new Promise((done) => (release = done)));
+      return () => {
+        backend.data.held.delete('assist');
+        release();
+      };
+    };
+    // Before the model has said anything: the point is there and waits.
+    let answer = holding();
+    const first = annotate.prompt({ positive: [10, 10] });
+    await waitFor(() => expect(canvas.dataset.pending).toBe('true'));
+    expect(canvas.dataset.prompts).toBe('1');
+    expect(annotate.waiting.positive).toEqual([[10, 10]]);
+    expect(at('assist-busy')).toBeTruthy();
+    answer();
+    await first;
+    await waitFor(() => expect(at('assist-found').dataset.fresh).toBe('true'));
+    expect(canvas.dataset.pending).toBeUndefined();
+    expect(annotate.waiting.positive).toEqual([]);
+
+    // A second point: the answer shown is for the first only, until the new one is there.
+    answer = holding();
+    const second = annotate.prompt({ positive: [12, 10] });
+    await waitFor(() => expect(canvas.dataset.prompts).toBe('2'));
+    expect(annotate.fresh).toBe(false);
+    expect(annotate.waiting.positive).toEqual([[12, 10]]);
+    await waitFor(() => expect(at('assist-found').dataset.fresh).toBe('false'));
+    expect((at('assist-accept') as HTMLButtonElement).disabled).toBe(true);
+    await annotate.accept();
+    expect(backend.data.callsTo('edit')).toEqual([]);
+    answer();
+    await second;
+    await waitFor(() => expect(at('assist-found').dataset.fresh).toBe('true'));
+    expect((at('assist-accept') as HTMLButtonElement).disabled).toBe(false);
+    expect(annotate.suggestion?.prompts).toEqual({ positive: 2, negative: 0, corners: null });
+  });
+
   it('corrects text and reviews with a note', async () => {
     await annotating();
     await click('annotation-a000012');
@@ -818,6 +869,58 @@ describe('proposals', () => {
     expect(backend.data.callsTo('propose')[0]).toMatchObject({ apply: false, workflow: { path: 'C:/sets/find.ovflow.json', setup: { inputs: { image: { from: 'image' } } } } });
     await click('propose-store');
     await waitFor(() => expect(last(backend.data.callsTo('propose'))).toMatchObject({ apply: true }));
+  });
+});
+
+describe('proposals and quality are built as the samples are', () => {
+  it('has the filter above, the ways at the left, what was found in the middle and the settings at the side', async () => {
+    await opened('assist');
+    expect(within(at('assist-filter')).getByTestId('data-filter')).toBeTruthy();
+    expect(text('assist-scope')).toContain('6 samples');
+    expect(text('assist-empty')).toContain('not ground truth');
+    expect(text('assist-way-generate')).toContain('No workflow');
+    // One way at a time: its settings at the side.
+    expect(at('assist-generate')).toBeTruthy();
+    expect(screen.queryByTestId('review-many')).toBeNull();
+    await click('assist-way-review');
+    expect(at('review-many')).toBeTruthy();
+    expect(screen.queryByTestId('assist-generate')).toBeNull();
+    expect(at('assist-way-review').getAttribute('aria-current')).toBe('true');
+    // The filter of the samples is the filter of the proposals.
+    await type('data-search', 'plate');
+    await waitFor(() => expect(model.data.search).toBe('plate'));
+
+    // A preview stands in the middle, with what to do with it.
+    await click('assist-way-generate');
+    backend.resourcePath = 'C:/sets/find.ovflow.json';
+    await click('workflow-pick');
+    await waitFor(() => expect(text('assist-way-generate')).toContain('Finder'));
+    await fireEvent.change(screen.getByLabelText('Target of blobs'), { target: { value: 'annotations' } });
+    await click('propose-try');
+    await waitFor(() => expect(within(at('assist-found-list')).getByTestId('proposal-counts')).toBeTruthy());
+    expect(screen.queryByTestId('assist-empty')).toBeNull();
+    expect(within(at('assist-found-list')).getByTestId('propose-store')).toBeTruthy();
+  });
+
+  it('lists each analysis with what it found, and keeps its settings at the side', async () => {
+    await opened('quality');
+    expect(within(at('quality-filter')).getByTestId('data-filter')).toBeTruthy();
+    expect(text('quality-status-check')).toBe('Not run');
+    expect(text('quality-empty')).toContain('Not run yet');
+    // The checks need no settings: nothing at the side.
+    expect(screen.queryByTestId('quality-settings')).toBeNull();
+    await click('quality-run');
+    await waitFor(() => expect(text('check-counts')).toContain('of 6 samples'));
+    expect(text('quality-status-check')).not.toBe('Not run');
+    expect(screen.queryByTestId('quality-empty')).toBeNull();
+    await click('quality-agreement');
+    expect(within(at('quality-settings')).getByTestId('agreement-first')).toBeTruthy();
+    expect(at('quality-run')).toHaveProperty('disabled', true);
+    await type('agreement-first', 'ann');
+    await type('agreement-second', 'bob');
+    expect(at('quality-run')).toHaveProperty('disabled', false);
+    // The checks found before are still listed with what they found.
+    expect(text('quality-status-check')).not.toBe('Not run');
   });
 });
 

@@ -76,6 +76,12 @@ export class TryModel {
     if (after === null || this.#app.doc?.revision !== after.revision || this.#app.run?.revision === after.revision) return null;
     return this.#answer;
   });
+  /**
+   * Nodes whose results the preview took as the last runs left them, without
+   * running them again (docs/performance.md#results-used-again): a model before
+   * the step that is tried, for one.
+   */
+  readonly reused = $derived((this.shown?.report?.nodes ?? []).filter((n) => n.cache?.outcome === 'reused').map((n) => n.node));
   /** The node what is shown is about. */
   readonly of = $derived(this.node ?? this.#held?.node ?? this.#after?.node ?? null);
 

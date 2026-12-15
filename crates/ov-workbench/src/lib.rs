@@ -7,8 +7,10 @@
 //! nothing between requests; the desktop uses the same parts of
 //! `ov-session` directly where it holds a document open.
 
+mod downloads;
 mod evidence;
 mod performance;
+mod projects;
 mod tasks;
 mod trials;
 mod versions;
@@ -36,10 +38,17 @@ use ov_tasks::{TaskRecord, TaskStatus, Tasks};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use downloads::{DownloadOffer, Downloaded, Downloads, OfferedFile};
 pub use evidence::RecordingView;
 pub use performance::{Dependencies, NodeReuse, ProfileView, ReuseView, RunValues, Share};
+pub use projects::{
+    CreatedProject, EMPTY_TEMPLATE, PROJECT_FORMAT_VERSION, ProjectIdentity, ProjectTemplate,
+};
 pub use tasks::TaskList;
-pub use trials::{Comparison, ExperimentView, PromotionView, RanExperiment, Usage, User};
+pub use trials::{
+    Comparison, ExperimentEntry, ExperimentList, ExperimentView, PromotionView, RanExperiment,
+    Usage, User,
+};
 pub use versions::{CommitProposal, ConflictView, VersionComparison, VersionControl};
 
 /// An error of the session as the service gives it.
@@ -73,6 +82,8 @@ pub struct Workbench {
     resources: Resources,
     /// Where files may be that a file names; empty: anywhere.
     roots: Vec<PathBuf>,
+    /// Pretrained models that can be fetched.
+    downloads: Downloads,
 }
 
 impl Workbench {
@@ -82,6 +93,7 @@ impl Workbench {
             budget: Budget::default(),
             resources: Resources::new(),
             roots: Vec::new(),
+            downloads: Downloads::default(),
         }
     }
 
@@ -101,6 +113,12 @@ impl Workbench {
     /// a request names is the caller's to check ([`Request::paths`]).
     pub fn confined(mut self, roots: Vec<PathBuf>) -> Self {
         self.roots = roots;
+        self
+    }
+
+    /// The models offered for fetching, in place of those of the repository.
+    pub fn offering(mut self, downloads: Downloads) -> Self {
+        self.downloads = downloads;
         self
     }
 
@@ -279,6 +297,16 @@ ov_eval::operations! {
     } -> PromotionView,
         r#"{"op": "experiment_promote", "experiment": "part.ovexp.json", "changes": [0], "expected_content_hash": "fnv1a64:0000000000000000"}"#,
         "Takes the chosen changes over into the workflow file: all or none, and only if it is as it was looked at.";
+    experiments Experiments { folder: String } -> ExperimentList,
+        r#"{"op": "experiments", "folder": "."}"#,
+        "The experiments of a project folder, the oldest first, with their size and when they were last written: what could be cleaned up.";
+    experiment_delete ExperimentDelete {
+        folder: String,
+        /// Experiment files, from the folder with `/`.
+        paths: Vec<String>,
+    } -> ExperimentList,
+        r#"{"op": "experiment_delete", "folder": ".", "paths": ["old.ovexp.json"]}"#,
+        "Deletes experiment files of the folder for good: all or none, only `*.ovexp.json` files that are experiments and lie inside it. Workflows, recordings and other files are never touched. The answer is what is left.";
     project Project {
         folder: String,
         #[serde(default)]
@@ -394,6 +422,47 @@ ov_eval::operations! {
     learn_copy LearnCopy { id: String, folder: String } -> Copied,
         r#"{"op": "learn_copy", "id": "openvision.example.part-check", "folder": "part-check"}"#,
         "Writes the files of an example or tutorial into a folder. A file that is there stays as it is.";
+    project_identity ProjectIdentity { folder: String } -> Option<ProjectIdentity>,
+        r#"{"op": "project_identity", "folder": "line"}"#,
+        "What a project is called and what it is for, from `openvision.project.json` at its root; null when the folder is no project yet.";
+    project_describe ProjectDescribe {
+        folder: String,
+        /// Stays as it is when not given.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        description: Option<String>,
+    } -> ProjectIdentity,
+        r#"{"op": "project_describe", "folder": "line", "name": "Station A", "description": "Brackets after pressing"}"#,
+        "Makes a folder a project, named after the folder, or changes its name and description. Writes `openvision.project.json` only.";
+    project_templates ProjectTemplates {} -> Vec<ProjectTemplate>,
+        r#"{"op": "project_templates"}"#,
+        "What a new project can be made from: an empty project, and every example that brings all it needs along.";
+    project_create ProjectCreate {
+        template: String,
+        /// A folder that does not exist yet, or an empty one.
+        folder: String,
+        name: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional))]
+        description: String,
+    } -> CreatedProject,
+        r#"{"op": "project_create", "template": "openvision.example.part-check", "folder": "station-a", "name": "Station A"}"#,
+        "Makes a new project from a template: its files, ordinary and editable, and its identity, which names the template. Nothing is left behind when it fails.";
+    downloads Downloads {} -> Vec<DownloadOffer>,
+        r#"{"op": "downloads"}"#,
+        "Pretrained models that can be fetched on purpose, with licence, source, size and SHA-256 of every file. Fetches nothing.";
+    download Download {
+        id: String,
+        /// The folder the files go to.
+        folder: String,
+        /// The licence as the offer states it and the person was shown it.
+        licence: String,
+    } -> Downloaded,
+        r#"{"op": "download", "id": "squeezenet1.0-12", "folder": "pretrained/squeezenet1.0-12", "licence": "…"}"#,
+        "Fetches one model a person asked for. Every file is checked against its pinned size and SHA-256 before it is kept; one that differs is deleted and the download refused.";
     tasks Tasks {
         folder: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -425,12 +494,16 @@ impl Request {
             | Self::Experiment { .. }
             | Self::ExperimentCompare { .. }
             | Self::ExperimentPromotion { .. }
+            | Self::Experiments { .. }
             | Self::Project { .. }
             | Self::Usage { .. }
             | Self::ProjectRename { preview: true, .. }
             | Self::Tasks { .. }
             | Self::Learn { .. }
             | Self::LearnAbout { .. }
+            | Self::ProjectIdentity { .. }
+            | Self::ProjectTemplates {}
+            | Self::Downloads {}
             | Self::GitStatus { .. }
             | Self::GitHistory { .. }
             | Self::GitFiles { .. }
@@ -450,8 +523,12 @@ impl Request {
             | Self::ExperimentChange { .. }
             | Self::ExperimentRun { .. }
             | Self::ExperimentPromote { .. }
+            | Self::ExperimentDelete { .. }
             | Self::ProjectRename { .. }
             | Self::LearnCopy { .. }
+            | Self::ProjectDescribe { .. }
+            | Self::ProjectCreate { .. }
+            | Self::Download { .. }
             | Self::GitStage { .. }
             | Self::GitUnstage { .. }
             | Self::GitCommit { .. }
@@ -496,6 +573,8 @@ impl Request {
                 all.extend(record.iter_mut().map(|to| (Write, to)));
                 all
             }
+            Self::Experiments { folder } => vec![(Read, folder)],
+            Self::ExperimentDelete { folder, .. } => vec![(Write, folder)],
             Self::Project { folder, .. }
             | Self::Usage { folder, .. }
             | Self::Tasks { folder, .. }
@@ -506,7 +585,12 @@ impl Request {
                 preview: true,
                 ..
             } => vec![(Read, folder)],
-            Self::ProjectRename { folder, .. } | Self::LearnCopy { folder, .. } => {
+            Self::ProjectIdentity { folder } => vec![(Read, folder)],
+            Self::ProjectRename { folder, .. }
+            | Self::LearnCopy { folder, .. }
+            | Self::ProjectDescribe { folder, .. }
+            | Self::ProjectCreate { folder, .. }
+            | Self::Download { folder, .. } => {
                 vec![(Write, folder)]
             }
             Self::GitStatus { folder }
@@ -521,7 +605,10 @@ impl Request {
             | Self::GitUnstage { folder, .. }
             | Self::GitCommit { folder, .. }
             | Self::GitResolve { folder, .. } => vec![(Write, folder)],
-            Self::Learn { .. } | Self::LearnAbout { .. } => Vec::new(),
+            Self::Learn { .. }
+            | Self::LearnAbout { .. }
+            | Self::ProjectTemplates {}
+            | Self::Downloads {} => Vec::new(),
         }
     }
 }
@@ -653,6 +740,13 @@ impl Workbench {
                 let view = self.promotion(&experiment, changes, Some(&expected_content_hash))?;
                 to_json::<answers::experiment_promote>(&view)
             }
+            Request::Experiments { folder } => {
+                to_json::<answers::experiments>(&self.experiments(&folder, Vec::new())?)
+            }
+            Request::ExperimentDelete { folder, paths } => {
+                let deleted = self.delete_experiments(&folder, &paths)?;
+                to_json::<answers::experiment_delete>(&self.experiments(&folder, deleted)?)
+            }
             Request::Project { folder, query } => {
                 to_json::<answers::project>(&self.index(&folder)?.find(&query))
             }
@@ -742,6 +836,53 @@ impl Workbench {
             Request::LearnCopy { id, folder } => {
                 let copied = learn::copy(&self.registry, &id, Path::new(&folder));
                 to_json::<answers::learn_copy>(&copied.map_err(not_learned)?)
+            }
+            Request::ProjectIdentity { folder } => {
+                let identity = ProjectIdentity::read(Path::new(&folder))?;
+                to_json::<answers::project_identity>(&identity)
+            }
+            Request::ProjectDescribe {
+                folder,
+                name,
+                description,
+            } => {
+                let identity = ProjectIdentity::describe(
+                    Path::new(&folder),
+                    name.as_deref(),
+                    description.as_deref(),
+                )?;
+                to_json::<answers::project_describe>(&identity)
+            }
+            Request::ProjectTemplates {} => {
+                to_json::<answers::project_templates>(&projects::templates(&self.registry))
+            }
+            Request::ProjectCreate {
+                template,
+                folder,
+                name,
+                description,
+            } => {
+                let made = projects::create(
+                    &self.registry,
+                    &template,
+                    Path::new(&folder),
+                    &name,
+                    &description,
+                )?;
+                to_json::<answers::project_create>(&made)
+            }
+            Request::Downloads {} => {
+                to_json::<answers::downloads>(&self.downloads.offers().to_vec())
+            }
+            Request::Download {
+                id,
+                folder,
+                licence,
+            } => {
+                let done = self
+                    .downloads
+                    .fetch(&id, Path::new(&folder), &licence, watch)?;
+                to_json::<answers::download>(&done)
             }
             Request::Tasks { folder, status } => {
                 let tasks = Tasks::existing(Path::new(&folder))?;

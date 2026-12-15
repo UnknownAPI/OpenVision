@@ -3,6 +3,8 @@
   // uncertainty with its parts and what is not in it, and the verdict
   // against limits. They are not results of a workflow and are not saved.
   import { Button } from '$lib/components/ui/button';
+  import { Input } from '$lib/components/ui/input';
+  import SettingRow from '$lib/properties/SettingRow.svelte';
   import { Section } from '$lib/components/ui/section';
   import { titled } from '$lib/data/show';
   import { TOOL_POINTS, type StudioModel } from '$lib/state/studio.svelte';
@@ -28,9 +30,15 @@
       {/each}
     </div>
     <Section title="Limits" folds testid="studio-limits" summary={[studio.lower || studio.upper ? `${studio.lower || '−∞'} to ${studio.upper || '∞'}` : 'No limits', studio.sigma ? `σ ${studio.sigma} px` : 'σ unknown'].join(' · ')}>
-      <label class="ov-row" title="Standard deviation of each selected position, in pixels. Leave empty if unknown."><span>Pointing (1σ)</span><input placeholder="px, unknown if empty" aria-label="Pointing uncertainty, one standard deviation, in pixels" class="ov-field" inputmode="decimal" bind:value={studio.sigma} data-testid="studio-sigma" /></label>
-      <label class="ov-row" title="In {fit.unit}, or in degrees for an angle"><span>Lower limit</span><input placeholder="{fit.unit}, or ° for an angle" class="ov-field" inputmode="decimal" bind:value={studio.lower} data-testid="studio-lower" /></label>
-      <label class="ov-row" title="In {fit.unit}, or in degrees for an angle"><span>Upper limit</span><input placeholder="{fit.unit}, or ° for an angle" class="ov-field" inputmode="decimal" bind:value={studio.upper} data-testid="studio-upper" /></label>
+      <SettingRow name="Pointing (1σ)" description="Standard deviation of each selected position, in pixels. Leave empty if unknown." source={studio.sigma.trim() ? 'set' : 'unset'}>
+        <Input class="h-6 w-full" placeholder="px, unknown if empty" aria-label="Pointing uncertainty, one standard deviation, in pixels" inputmode="decimal" bind:value={studio.sigma} data-testid="studio-sigma" />
+      </SettingRow>
+      <SettingRow name="Lower limit" description="In {fit.unit}, or in degrees for an angle" source={studio.lower.trim() ? 'set' : 'unset'}>
+        <Input class="h-6 w-full" placeholder="{fit.unit}, or ° for an angle" aria-label="Lower limit" inputmode="decimal" bind:value={studio.lower} data-testid="studio-lower" />
+      </SettingRow>
+      <SettingRow name="Upper limit" description="In {fit.unit}, or in degrees for an angle" source={studio.upper.trim() ? 'set' : 'unset'}>
+        <Input class="h-6 w-full" placeholder="{fit.unit}, or ° for an angle" aria-label="Upper limit" inputmode="decimal" bind:value={studio.upper} data-testid="studio-upper" />
+      </SettingRow>
       <label class="flex items-center gap-1.5" title="Results that use such points are marked as extrapolated"><input type="checkbox" bind:checked={studio.extrapolate} /> Allow points outside the calibrated region</label>
     </Section>
     {#if studio.points.length > 0}

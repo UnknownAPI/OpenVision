@@ -163,6 +163,30 @@ async function main() {
   check(v.rasters.sample.key.startsWith('heat') && v.rasters.sample.text === String(gray(outside.x, outside.y)), `the topmost raster (the heat map) reads the gray value ${v.rasters.sample.text}`);
   await shot('81-raster-heat');
 
+  console.log('overlay presets');
+  // How every layer looks, set in one gesture; a saved one belongs to the workflow in this window.
+  const presetValue = `(${q(tid('overlay-preset'))}?.value ?? null)`;
+  const setPreset = (name) =>
+    page.evaluate(`(() => { const s = ${q(tid('overlay-preset'))}; s.value = ${JSON.stringify(name)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await page.click(`${tid('image-viewer')} [aria-label="Overlay layers"]`);
+  await page.waitFor(`${presetValue} === 'Everything'`, 'the presets, showing Everything');
+  await page.click('[aria-label^="Show heat"]');
+  v = await settled('primary', `v.rasters.drawn.length === 1`, 'the heat map hidden');
+  check((await page.evaluate(presetValue)) === '', 'with a layer hidden the overlays match no preset');
+  await page.click(tid('overlay-preset-save'));
+  await page.fill(tid('overlay-preset-name'), 'Inspection');
+  await page.waitFor(`${presetValue} === 'Inspection'`, 'the saved preset');
+  check(true, 'how the layers look is saved as the preset Inspection');
+  await setPreset('Everything');
+  v = await settled('primary', `v.rasters.drawn.length === 2`, 'every layer drawn again');
+  check(v.layers.length >= 2, 'one choice of Everything draws every layer again');
+  await setPreset('Inspection');
+  v = await settled('primary', `v.rasters.drawn.length === 1 && v.rasters.drawn[0].key.startsWith('mask')`, 'the Inspection preset again');
+  check(true, 'one choice of Inspection hides the heat map again');
+  await setPreset('Everything');
+  await settled('primary', `v.rasters.drawn.length === 2`, 'every layer drawn for what follows');
+  await page.click(`${tid('image-viewer')} [aria-label="Overlay layers"]`);
+
   console.log('rendered into an image by the workflow');
   await choose(0, `o.value === 'render:image'`);
   v = await settled('primary', `v.image?.node === 'render'`, 'the rendered image');

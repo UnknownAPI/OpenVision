@@ -151,7 +151,7 @@
   }
 </script>
 
-{#if view}<p class="px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">Values several properties share. Change one here and every property bound to it follows.</p>{/if}
+{#if view}<p class="px-3 pt-1 pb-2 text-2xs leading-snug text-muted-foreground">Values several properties share. Change one here and every property bound to it follows.</p>{/if}
 <div class="flex items-center gap-1 pr-3">
   {#if view}<span class="flex-1"></span>{:else}<h3 class="ov-section flex-1">Variables</h3>{/if}
   <button class="ov-quiet" aria-expanded={adding} aria-label="New variable" title="Declare a variable: a value that several properties share" onclick={begin} data-testid="variable-new"><Plus class="size-3.5" />{#if view}<span class="text-xs">New variable</span>{/if}</button>
@@ -184,7 +184,7 @@
       <button class="name" aria-expanded={open} title="{variable.name ? `${variable.name} (${id})` : id}: {scope?.label}. {scope?.hint}" onclick={() => (opened = open ? null : id)} data-testid="variable-about-{id}">
         <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(variable.type, types)}"></span>
         <span class="truncate">{variable.name || id}</span>
-        {#if wide && runs && runVariables[id] === undefined && variable.value != null}<span class="text-[11px] text-muted-foreground">default</span>{/if}
+        {#if wide && runs && runVariables[id] === undefined && variable.value != null}<span class="text-2xs text-muted-foreground">default</span>{/if}
       </button>
       {#if runs && runVariables[id] !== undefined}
         <button class="changed" aria-label="Use the default of {id}" title="Use the default again" onclick={() => setRunValue(id, null)} data-testid="variable-reset-{id}"></button>
@@ -236,7 +236,7 @@
       </Button>
     {/if}
     {#each problems(id) as diagnostic, index (index)}
-      <div class="pl-3.5 text-[11px]" class:text-destructive={diagnostic.severity === 'error'} class:text-warning={diagnostic.severity === 'warning'} data-testid="variable-problem">
+      <div class="pl-3.5 text-2xs" class:text-destructive={diagnostic.severity === 'error'} class:text-warning={diagnostic.severity === 'warning'} data-testid="variable-problem">
         {diagnostic.message} <span class="font-mono opacity-70">[{diagnostic.code}]</span>
       </div>
     {/each}
@@ -258,7 +258,7 @@
     </div>
   </div>
 {:else}
-  <p class="px-3 py-1 text-[11px] text-muted-foreground">No variables. A variable is a value that several properties share.</p>
+  <p class="px-3 py-1 text-2xs text-muted-foreground">No variables. A variable is a value that several properties share.</p>
 {/each}
 
 {#snippet stored(id: VariableId, variable: Variable)}

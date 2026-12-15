@@ -39,6 +39,7 @@ import type { Profile } from '$lib/bindings/Profile';
 import type { RunProgressView } from '$lib/bindings/RunProgressView';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
+import type { ExpressionAnswer } from '$lib/bindings/ExpressionAnswer';
 import type { PauseView } from '$lib/bindings/PauseView';
 import type { RunView } from '$lib/bindings/RunView';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
@@ -164,6 +165,7 @@ function backendOf(document: number | null): Backend {
       add: () => call<number>('add_document'),
       of: (path) => call<number | null>('document_of', { path }),
       close: (id) => call<boolean>('close_document', { id }),
+      openExperiment: (file) => call<number>('open_experiment_copy', { file }),
       at: backendOf,
     },
     getCatalog: () => call<Catalog>('get_catalog'),
@@ -229,6 +231,9 @@ function backendOf(document: number | null): Backend {
     windowTasks: () => call('window_tasks'),
     cancelWindowTask: (task) => call('window_task_cancel', { task }),
     setAside: (name, to) => call('set_aside', { name, to }),
+    documentExperiment: () => call<string | null>('document_experiment'),
+    keepExperimentCopy: () => call<DocumentState>('keep_experiment_copy'),
+    evaluateExpression: (text) => call<ExpressionAnswer>('evaluate_expression', { text }),
     recordWorkflow: (to) => call('record_workflow', { to }),
     workbench: (request) => call('workbench_ask', { request }),
     debugState: () => call<PauseView | null>('debug_state'),

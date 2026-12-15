@@ -185,7 +185,7 @@
     {@const uses = functions[id]?.used_by.length ?? 0}
     <NodeTile {model} item={entry.item} testid="{prefix}subgraph-{id}" {chosen} addLabel="Add a call of {id}" onopen={() => model.enterSubgraph(id)} ontell={(row) => tell(entry, row)}>
       <button
-        class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+        class="shrink-0 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground hover:text-foreground"
         title="Usage, contents, duplicate and delete"
         aria-expanded={expanded === id}
         data-testid="function-uses-{id}"
@@ -197,7 +197,7 @@
     </NodeTile>
     {#if expanded === id && functions[id]}
       {@const info = functions[id]!}
-      <div class="mx-3 mb-1.5 rounded-lg bg-field px-2.5 py-2 text-[11px]">
+      <div class="mx-3 mb-1.5 rounded-lg bg-field px-2.5 py-2 text-2xs">
         {#if entry.description}<p class="ov-text mb-1 text-muted-foreground">{entry.description}</p>{/if}
         <ul class="space-y-0.5" data-testid="function-details-{id}">
           {#each info.used_by as use (`${use.scope ?? ''}/${use.node}/${use.role}`)}
@@ -244,7 +244,7 @@
     </div>
     <span id="nodes-how" class="sr-only">Use the arrow keys to select a node and Enter to add it after the selected node.</span>
     <span class="sr-only" aria-live="polite">{words && found[at] ? `${found[at]!.name}, ${at + 1} of ${found.length}` : ''}</span>
-    {#if filtered}<p class="px-1 pt-1.5 text-[11px] text-muted-foreground">{#if from !== null}What can follow <span class="text-foreground">{title}</span>{:else}Choose a node to see what can follow it{/if}</p>{/if}
+    {#if filtered}<p class="px-1 pt-1.5 text-2xs text-muted-foreground">{#if from !== null}What can follow <span class="text-foreground">{title}</span>{:else}Choose a node to see what can follow it{/if}</p>{/if}
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={rows} use:scrolled={[model.bench.shell.memory, 'nodes']} onscroll={() => (told = null)}>
     {#if words}
@@ -266,7 +266,7 @@
         <div role="list" aria-label="Subgraphs" hidden={!own}>
           {#each subgraphs as entry, index (entry.item.id)}
             {#if entry.category !== (subgraphs[index - 1]?.category ?? '') || (index === 0 && entry.category)}
-              <div class="px-6 pt-1.5 pb-0.5 text-[11px] text-muted-foreground" data-testid="function-category-{entry.category || 'none'}">{entry.category || 'Other'}</div>
+              <div class="px-6 pt-1.5 pb-0.5 text-2xs text-muted-foreground" data-testid="function-category-{entry.category || 'none'}">{entry.category || 'Other'}</div>
             {/if}
             {@render tile(entry, 'library-')}
           {/each}
@@ -304,7 +304,7 @@
         <div role="list" aria-label={section.name} hidden={!open}>
           {#each section.entries as entry, index (entry.item.id)}
             {#if section.id !== 'structures' && entry.category !== section.name && entry.category !== section.entries[index - 1]?.category}
-              <div class="px-6 pt-1.5 pb-0.5 text-[11px] text-muted-foreground">{entry.category.slice(section.name.length + 1)}</div>
+              <div class="px-6 pt-1.5 pb-0.5 text-2xs text-muted-foreground">{entry.category.slice(section.name.length + 1)}</div>
             {/if}
             {@render tile(entry, 'library-')}
           {/each}
@@ -321,7 +321,7 @@
   <div class="ov-float pointer-events-none fixed z-50 w-72 px-3 py-2.5 text-xs" style="left:{told.x}px;top:{told.y}px" role="tooltip" data-testid="node-tip">
     <div class="font-semibold">{entry.name}</div>
     {#if entry.description}<p class="ov-text mt-1 text-muted-foreground">{entry.description}</p>{/if}
-    <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">
+    <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-2xs">
       {#if entry.item.definition}
         <dt class="text-muted-foreground">Needs</dt>
         <dd class="min-w-0">{needs(entry).join(', ') || 'nothing'}</dd>

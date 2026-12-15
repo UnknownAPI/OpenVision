@@ -33,7 +33,7 @@
   {#if str(value, 'reason')}<div class={text ? 'text-warning' : 'text-destructive'} data-testid="physical-reason">{str(value, 'reason')}</div>{/if}
   {#if low && high && standard}<div class="text-muted-foreground">95 % interval: {rounded(low.value, standard.value)} to {rounded(high.value, standard.value)} {high.symbol}</div>{/if}
   {#if budget.length > 0}
-    <table class="mt-1 w-full border-collapse text-[11px]" data-testid="physical-budget">
+    <table class="mt-1 w-full border-collapse text-2xs" data-testid="physical-budget">
       <thead><tr class="border-b text-left text-muted-foreground"><th class="font-normal">source of uncertainty</th><th class="font-normal">known from</th><th class="text-right font-normal" title="Its part of the standard uncertainty of the result">part, {standard?.symbol ?? ''}</th></tr></thead>
       <tbody>
         {#each budget as b, i (i)}
@@ -47,8 +47,8 @@
       </tbody>
     </table>
   {/if}
-  {#if missing.length > 0}<div class="text-[11px] text-warning" data-testid="physical-missing">Not in the uncertainty: {missing.join(', ')}</div>{/if}
-  <div class="text-[11px] text-muted-foreground">
+  {#if missing.length > 0}<div class="text-2xs text-warning" data-testid="physical-missing">Not in the uncertainty: {missing.join(', ')}</div>{/if}
+  <div class="text-2xs text-muted-foreground">
     {str(value, 'method')}{str(value, 'calibration') ? ` · calibration ${str(value, 'calibration')}` : ''}{str(value, 'plane') ? ` · on ${str(value, 'plane')}` : ''}
   </div>
 </div>

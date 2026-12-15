@@ -3,7 +3,8 @@
   // catalog (a target, a detector, an estimator, a validator), those of
   // extensions included, and every field comes from the node's definition:
   // no method is named here. Only settings that differ from their default
-  // are kept.
+  // are kept. Each is a `SettingRow`, as the settings of every studio are:
+  // set here, or the default, said so.
   import { Select } from '$lib/components/ui/select';
   import { Button } from '$lib/components/ui/button';
   import type { Literal } from '$lib/bindings/Literal';
@@ -11,6 +12,8 @@
   import type { MethodChoice } from '$lib/bindings/MethodChoice';
   import type { MethodInput } from '$lib/bindings/MethodInput';
   import ValueField from '$lib/editors/ValueField.svelte';
+  import { formatLiteral } from '$lib/format';
+  import SettingRow from '$lib/properties/SettingRow.svelte';
   import { initialLiteral, type TypeMap } from '$lib/types';
 
   let {
@@ -33,7 +36,7 @@
 
   const method = $derived(methods.find((m) => m.node === choice.node) ?? null);
 
-  function set(input: MethodInput, value: Literal): void {
+  function set_(input: MethodInput, value: Literal): void {
     const inputs = { ...choice.inputs };
     if (JSON.stringify(value) === JSON.stringify(input.definition.default)) delete inputs[input.definition.id];
     else inputs[input.definition.id] = value;
@@ -64,25 +67,28 @@
     <p class="ov-text line-clamp-2 text-muted-foreground" title={method.description}>{method.description}</p>
     {#each method.inputs as input (input.definition.id)}
       {@const d = input.definition}
-      {@const changed = d.id in choice.inputs || d.id in choice.files}
-      <div class="ov-row" title={d.description} data-testid="{testid}-{d.id}">
-        <span class="flex min-w-0 items-center gap-1.5 self-start pt-1"><span class="truncate" class:text-foreground={changed}>{d.display_name}</span>
-          {#if d.id in choice.inputs && !disabled && d.default !== null}<button type="button" class="ov-modified" aria-label="Reset {d.display_name}" title="Modified. Click to reset to the default value." onclick={() => set(input, d.default!)}></button>{/if}
-        </span>
-        <div class="min-w-0">
-          {#if input.file}
-            <div class="flex items-center gap-1">
-              <Button variant="outline" size="xs" {disabled} onclick={async () => { const p = await pickFile(input.file!); if (p !== null) setFile(d.id, p); }}>Choose file…</Button>
-              {#if choice.files[d.id]}
-                <span class="min-w-0 truncate" title={choice.files[d.id]}>{choice.files[d.id]}</span>
-                <Button variant="ghost" size="xs" {disabled} onclick={() => setFile(d.id, null)}>Clear</Button>
-              {:else}<span class="text-muted-foreground">No file selected</span>{/if}
-            </div>
-          {:else}
-            <ValueField value={valueOf(input)} type={d.type} {types} label={d.display_name} range={d.range ?? null} {disabled} onchange={(v) => set(input, v)} />
-          {/if}
-        </div>
-      </div>
+      {@const set = d.id in choice.inputs || d.id in choice.files}
+      <SettingRow
+        name={d.display_name}
+        source={set ? 'set' : d.default !== null && !input.file ? 'default' : 'unset'}
+        description={d.description}
+        fallback={d.default !== null && !input.file ? formatLiteral(d.default) : null}
+        {disabled}
+        onreset={d.id in choice.inputs && d.default !== null ? () => set_(input, d.default!) : null}
+        testid="{testid}-{d.id}"
+      >
+        {#if input.file}
+          <div class="flex items-center gap-1">
+            <Button variant="outline" size="xs" {disabled} onclick={async () => { const p = await pickFile(input.file!); if (p !== null) setFile(d.id, p); }}>Choose file…</Button>
+            {#if choice.files[d.id]}
+              <span class="min-w-0 truncate" title={choice.files[d.id]}>{choice.files[d.id]}</span>
+              <Button variant="ghost" size="xs" {disabled} onclick={() => setFile(d.id, null)}>Clear</Button>
+            {:else}<span class="text-muted-foreground">No file selected</span>{/if}
+          </div>
+        {:else}
+          <ValueField value={valueOf(input)} type={d.type} {types} label={d.display_name} range={d.range ?? null} {disabled} onchange={(v) => set_(input, v)} />
+        {/if}
+      </SettingRow>
     {/each}
   {/if}
 </div>

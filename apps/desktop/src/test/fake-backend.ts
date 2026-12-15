@@ -37,6 +37,7 @@ import type { Patch } from '$lib/bindings/data/Patch';
 import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
+import type { ExpressionAnswer } from '$lib/bindings/ExpressionAnswer';
 import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
 import type { DemonstrationShown, WorkbenchAsk, WorkbenchOp } from '$lib/backend/api';
 import type { DebugCommand } from '$lib/bindings/DebugCommand';
@@ -217,8 +218,26 @@ export class FakeBackend implements Backend {
       }),
     of: (path) => Promise.resolve([[0, this] as const, ...this.others].find(([, backend]) => backend.doc.path === path)?.[0] ?? null),
     close: (id) => this.#answer('closeDocument', [id], () => this.others.delete(id)),
+    openExperiment: async (file) => {
+      const open = [...this.others].find(([, other]) => other.experimentFile === file);
+      if (open) return open[0];
+      const id = await this.documents.add();
+      const copy = this.others.get(id)!;
+      copy.experimentFile = file;
+      copy.doc = { ...fixtures.document(), path: null };
+      this.calls.push(['openExperiment', file]);
+      return id;
+    },
     at: (id) => this.others.get(id) ?? this,
   };
+  /** The experiment file this document is the copy of. */
+  experimentFile: string | null = null;
+  documentExperiment = () => Promise.resolve(this.experimentFile);
+  keepExperimentCopy = () => this.#answer('keepExperimentCopy', [this.experimentFile], () => (this.doc = { ...this.doc, dirty: false, layout_dirty: false }));
+  /** What `evaluateExpression` answers, by the expression. */
+  typed = new Map<string, ExpressionAnswer>();
+  evaluateExpression = (text: string) =>
+    this.#answer('evaluateExpression', [text], () => this.typed.get(text.trim()) ?? { expression: text.trim(), revision: null, ty: null, value: null, problem: { code: 'no-run', message: 'there are no values yet: run the workflow first', start: null, end: null, line: null, column: null } });
 
   #answer<T>(method: string, args: unknown[], value: () => T): Promise<T> {
     this.calls.push([method, ...args]);
@@ -316,7 +335,7 @@ export class FakeBackend implements Backend {
   /** What `documentChanges` answers: nothing by default. */
   differs: DocumentChanges | null = null;
   documentChanges = (other: string | null) =>
-    this.#answer('documentChanges', [other], (): DocumentChanges => this.differs ?? { revision: this.doc.revision, same_meaning: true, layout_differs: false, changes: [], impact: { nodes: [], outputs: [], functions: [], resources: [] } });
+    this.#answer('documentChanges', [other], (): DocumentChanges => this.differs ?? { revision: this.doc.revision, same_meaning: true, layout_differs: false, changes: [], impact: { nodes: [], outputs: [], functions: [], resources: [] }, graphs: [] });
   /** What `followers` answers, by node. */
   after: Record<string, string[]> = {};
   followers = (subgraph: string | null, node: string) => this.#answer('followers', [subgraph, node], () => this.after[node] ?? []);

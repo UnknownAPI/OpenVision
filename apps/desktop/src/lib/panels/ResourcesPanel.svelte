@@ -25,6 +25,7 @@
   import { join } from '$lib/shell/project.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
   import type { OptionField } from '$lib/state/resource-manager.svelte';
+  import PretrainedModels from './PretrainedModels.svelte';
   import ResourceSummaryView from './ResourceSummaryView.svelte';
 
   let { model }: { model: AppModel } = $props();
@@ -75,6 +76,8 @@
   const direct = $derived(r.fields.filter((f) => f.path.length === 1));
   const grouped = $derived([...r.groups.values()].filter((g) => g.depth === 1).map((g) => ({ ...g, fields: r.fields.filter((f) => f.path.length > 1 && f.path[0] === g.key) })));
   const filled = (fields: OptionField[]) => fields.filter((f) => (r.text[f.key] ?? '') !== '').length;
+  /** Optional pretrained models are being looked at. */
+  let fetching = $state(false);
 </script>
 
 {#snippet option(field: OptionField, deep: number)}
@@ -135,9 +138,10 @@
       <More testid="resources-more">
         <button onclick={() => model.useResourceFile().then(() => r.refresh())} data-testid="resources-use">Add loader for a file…</button>
         <button onclick={() => r.inspect()} data-testid="resources-inspect">Inspect file…</button>
+        <button onclick={() => (fetching = true)} title="Optional pretrained models: licence, size, source and SHA-256 are shown before anything is fetched" data-testid="resources-pretrained">Download pretrained model…</button>
       </More>
     </div>
-    <h3 class="flex items-center px-2 pb-1 text-[11px] font-medium text-muted-foreground">
+    <h3 class="flex items-center px-2 pb-1 text-2xs font-medium text-muted-foreground">
       Used by this workflow
       <button class="ml-1 rounded-md p-1 hover:bg-accent hover:text-foreground" onclick={() => r.refresh()} aria-label="Verify files again" title="Verify files again" data-testid="resources-refresh"><RefreshCw class="size-3" /></button>
       {#if stale}<span data-testid="resources-stale">checking…</span>{/if}
@@ -160,7 +164,7 @@
       {/each}
     </ul>
     {#if project.folder !== null}
-      <h3 class="px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">In the project</h3>
+      <h3 class="px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground">In the project</h3>
       {#if files.length > 8}<input class="ov-field mx-2 mb-1" type="search" bind:value={wanted} placeholder="Find" aria-label="Find a resource" />{/if}
       <ul data-testid="resource-files">
         {#each found as entry (entry.path)}
@@ -206,7 +210,7 @@
       </header>
       <p class="pb-3 text-muted-foreground">
         {shown.format.format} v{shown.version}, {size(shown.bytes)}{shown.files.length > 1 ? ` in ${shown.files.length} files` : ''} · <span class="break-all select-text">{main}</span>
-        {#if shown.summary.checksum}· <span class="font-mono text-[11px] select-all" title="{shown.summary.checksum}\nChecksum of the content, verified when read">{shown.summary.checksum.slice(0, 19)}…</span>{/if}
+        {#if shown.summary.checksum}· <span class="font-mono text-2xs select-all" title="{shown.summary.checksum}\nChecksum of the content, verified when read">{shown.summary.checksum.slice(0, 19)}…</span>{/if}
       </p>
       {#if r.comparison}
         {@const c = r.comparison}
@@ -298,3 +302,5 @@
     {/if}
   </section>
 </div>
+
+{#if fetching}<PretrainedModels {model} close={() => (fetching = false)} />{/if}

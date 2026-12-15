@@ -8,7 +8,7 @@
   const report = $derived(model.run?.report ?? null);
 </script>
 
-<div class="mt-1.5 flex flex-col gap-1 rounded-md bg-field px-2.5 py-2 text-[11px] text-muted-foreground" data-testid="status-bar" data-runs={model.runsEnded}>
+<div class="mt-1.5 flex flex-col gap-1 rounded-md bg-field px-2.5 py-2 text-2xs text-muted-foreground" data-testid="status-bar" data-runs={model.runsEnded}>
   <span class="ov-text break-all text-foreground" data-testid="document-path" data-loaded={doc !== null}>{doc?.path ?? 'Untitled (not saved)'}</span>
   {#if doc}
     <!-- Showcase: "Saved (layout changed)" read as "the layout was saved". The

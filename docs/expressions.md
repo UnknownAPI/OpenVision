@@ -220,6 +220,18 @@ frontend does not parse or type expressions.
 Removing or renaming (re-identifying) something an expression names does not
 rewrite the expression; it becomes an `unknown-…` diagnostic.
 
+## Trying an expression against the last run
+
+`Session::evaluate_expression` (`ov_engine::evaluate_over`) checks and computes
+an expression over the values of the last completed run of the document: the
+outputs of its nodes (`$node.port`), its inputs (`@name`, a declared default
+where none was given) and its variables. The answer (`ExpressionAnswer`) is the
+type and the value, or the problem with its stable code and position; a
+failing evaluation keeps the type it was checked to have. Nothing runs and the
+document does not change. Before any run the answer is `no-run`. In the
+desktop it is in the *Debug* tab while no debug run is active (command
+*Evaluate an expression…*); an answer of an older run is marked as such.
+
 ## The language as data
 
 `ov nodes --json` and the session's catalog contain `expression_language`:

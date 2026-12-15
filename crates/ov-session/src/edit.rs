@@ -180,6 +180,15 @@ pub enum EditCommand {
         id: VariableId,
         to: VariableId,
     },
+    /// Gives a node another identifier and updates everything in its graph
+    /// that names it: connections, expressions (`$node.port`), the nodes
+    /// that run after it and the outputs it publishes. Its place on the
+    /// canvas goes with it. To change only what is displayed, there is
+    /// nothing else: a node is shown by its identifier and its type's name.
+    RenameNode {
+        node: NodeId,
+        to: NodeId,
+    },
     /// Moves nodes into a new subgraph and puts a call of it in their
     /// place. What the nodes read from outside becomes inputs of the
     /// subgraph, what is read from them outside becomes its outputs, and
@@ -340,6 +349,8 @@ pub(crate) struct EditEffect {
     pub renamed: Option<(Option<SubgraphId>, VariableId, VariableId)>,
     /// An input of the workflow itself that got another identifier.
     pub renamed_input: Option<(InterfaceId, InterfaceId)>,
+    /// A node that got another identifier: the graph it is in, from, to.
+    pub renamed_node: Option<(Option<SubgraphId>, NodeId, NodeId)>,
 }
 
 /// Applies `command` to `workflow`. On error the workflow may be partly
@@ -392,6 +403,9 @@ pub(crate) fn apply(
                 added.0 = Some(subgraph.clone());
             }
             if let Some(renamed) = &mut effect.renamed {
+                renamed.0 = Some(subgraph.clone());
+            }
+            if let Some(renamed) = &mut effect.renamed_node {
                 renamed.0 = Some(subgraph);
             }
             Ok(effect)
@@ -895,6 +909,10 @@ fn apply_to_graph(
         EditCommand::RenameVariable { id, to } => {
             crate::refactor::rename_variable(workflow, &id, &to)?;
             effect.renamed = Some((None, id, to));
+        }
+        EditCommand::RenameNode { node, to } => {
+            crate::refactor::rename_node(workflow, &node, &to)?;
+            effect.renamed_node = Some((None, node, to));
         }
         EditCommand::Within { .. }
         | EditCommand::ExtractSubgraph { .. }

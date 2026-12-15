@@ -7,35 +7,143 @@ implemented.
 
 `apps/desktop/src/app.css` holds the tokens the application uses, light and dark; which
 of the two is shown follows the system until one is chosen in the file menu.
+`components/ui/design.test.ts` reads the sources and keeps what follows true;
+`components/ui/contrast.test.ts` computes the contrast table from the tokens.
 
 - **Colour.** Neutral grounds with a trace of blue, one accent, and green, amber and red
   only where an outcome or a problem is said. `background` is the ground, `panel` a sheet
-  on it, `field` what can be filled in, `accent` what the pointer is over, `chosen` what is
-  selected. `border` is a hint of a line inside a sheet; between sheets there is none.
+  on it, `field` what can be filled in, `accent` what the pointer is over, `pressed` what is
+  held down under it, `chosen` what is selected. `border` is a hint of a line inside a
+  sheet; between sheets there is none. The main button has `primary`, `primary-hover`
+  and `primary-pressed`.
 - **Corners** 6, 8, 12 and 18 px: small parts, fields and buttons, nodes and menus, sheets.
 - **Depth** by the ground first, then `shadow-small` (a node, the chosen tab) and
   `shadow-sheet` (a panel, a menu).
-- **Motion** for a press, a menu and a panel; none when the system asks for less.
 - **Classes** for what returns: `ov-sheet`, `ov-float`, `ov-pick` (tabs), `ov-key`,
-  `ov-section`, `ov-select`.
+  `ov-section`, `ov-value`, `ov-missing`.
 
-Contrast of text on the grounds, computed from the tokens (lowest of background, panel,
-card, muted, popover; 4.5 is the least for this size, WCAG 2 AA):
+### Type
+
+Geist, and Geist Mono for values, identifiers and code; both are shipped with the
+application (`@fontsource-variable`), nothing is fetched. Four sizes, as Tailwind tokens in
+`@theme`, and nothing smaller:
+
+| Token | Size / line | For |
+| --- | --- | --- |
+| `text-2xs` | 11 px, the line of its surroundings | hints, counts, keys, second lines, labels of groups |
+| `text-xs` | 12 px / 16 px; the body is 12 px / 1.35 (`--leading-body`) | everything else: names, values, buttons, menus |
+| `text-sm` | 13 px / 18 px | the name of the current place, of a switcher's rows, a title of a sheet |
+| `text-base` | 16 px / 22 px | a heading of a page |
+
+Weights: 400 for text, 500 for a button and a label that is pressed, 600 for a title and
+what is chosen. A size is written as one of these, in classes (`text-2xs`) and in style
+sheets (`var(--text-2xs)`); `design.test.ts` refuses `text-[11px]`, `text-lg` and
+`font-size: 13px` everywhere but in a listed set of files that are still to be moved to the
+scale (the graph canvas, the studios, experiments, versions, the learning pages, the
+picture). A file leaves the list when its sizes are those of the scale; none is added.
+
+### Spaces and sizes
+
+Every space is a step of `--spacing`: 4 px, or 4.6 px with *Comfortable density*. Steps
+in use: ½, 1, 1½, 2, 2½, 3, 4, 6, 8. In classes the utility of the step (`gap-1.5`, `px-2`);
+in a style sheet `--spacing(2)` (app.css) or `calc(var(--spacing) * 2)` (a component).
+Lines of 1 to 3 px are lines, not spaces.
+
+Sizes are named numbers of steps in `:root`, so that they grow with the density:
+
+| Token | Steps | Default | For |
+| --- | --- | --- | --- |
+| `--size-icon-xs` / `-sm` / `--size-icon` | 3 / 3½ / 4 | 12 / 14 / 16 px | icons beside small text, in a field, in a button |
+| `--size-control-xs` | 6 | 24 px | a chip, a small button (`size="xs"`) |
+| `--size-field` | 6½ | 26 px | a field, a list to choose from, a segment of `ov-pick` |
+| `--size-row` | 7 | 28 px | a row of a list or a menu, a setting (`ov-row`), `Live`, a small button (`sm`) |
+| `--size-control` | 8 | 32 px | a button, the switchers of the top bar |
+| `--size-control-lg` | 9 | 36 px | a large button |
+
+Written as `calc(var(--spacing) * var(--size-row))`, or as the utility of the same step
+(`h-7`). `design.test.ts` refuses lengths in rem or px for padding, margin, gap, height,
+width and position in `components/ui` and in the controls of `app.css`; drawings inside a
+control (the tick of a checkbox, the grip of a number) are not spaces and are left alone.
+Not moved yet: the grid of a property row (`ov-property`), whose columns are in rem.
+
+### Numbers
+
+One rule for every value a person reads or compares (the properties, the results, the
+timings of a node):
+
+- **`ov-value`**: Geist Mono with figures of equal width (`tabular-nums`), so that values one
+  under the other line up. Counts inside a sentence stay in the sans with `tabular-nums`.
+- **A unit follows the value after one space** (`12.5 mm`, `3.20 ms`), as `ov run` prints
+  it and as `format.ts` writes it; inside `ov-value` a unit in its own `<span class="unit">`
+  is quieter. A field with a unit (`NumberField`) shows it inside, at its right.
+- **Precision**: exact where it is edited, rounded only where it is read
+  (`formatValue`: eight significant figures at most, integers as they are); the exact value
+  is in the hint.
+- **What is not there is said in words, never as 0**: `ov-missing` (*none*, *not computed*,
+  *undefined* with its reason). A metric that cannot be computed is undefined with its
+  reason (ADR 0066 to 0068).
+
+### States of the components
+
+Every control in `components/ui` and the shared classes of `app.css` answer the same way.
+Hover is `accent` (or one step more of `field`), pressed is `pressed`, focus is a 2 px ring
+of `ring` outside the control (inside a field), disabled is half opacity and takes no
+press, selected is `chosen` (or the raised segment of `ov-pick`), invalid is a 1 px ring of
+`destructive` (`aria-invalid`). Pressed is drawn while the button is held, before anything
+happens; `e2e/window.mjs` checks it in the application.
+
+| Component | Variants | Hover | Pressed | Focus | Disabled | Selected | Invalid |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `Button` | `default` (main action), `outline`, `secondary`, `ghost`, `destructive`, `link`; sizes `xs`, `sm`, default, `lg`, `icon`, `icon-xs`, `icon-sm`, `icon-lg` | `primary-hover`; `secondary`; 5 % more of `foreground`; `accent`; 15 % / 16 % of `destructive`; underline | `primary-pressed`; `pressed`; 12 % of `foreground`; `pressed`; 20 %; 80 % opacity — and 1 px down, unless it opens a popup | ring | 50 %, no pointer | `aria-expanded`: as hover | ring of `destructive` |
+| `Input`, `.ov-field` | text, textarea, `.ov-choice` (opens a list) | 10 % of `foreground` | a list: 15 %; text: none, the caret | ring inside | 50 % (`Input`), 55 % (`.ov-field`) | — | ring of `destructive` |
+| `Select` | with search from 10 options on; groups; `bare` | as `.ov-choice` | as `.ov-choice`; an option: `pressed` | ring; the option under the keys: `accent` | 50 %; an option: 50 % | check mark in `primary` | — |
+| `Suggest`, `DateField`, `Tags` | — | field; a day and the cross of a tag: `accent` | a day and the cross of a tag: `pressed` | ring | 55 % | the day: `primary` | ring of `destructive` |
+| `NumberField` | with or without unit, whole, limits | field; the grip turns `primary` | while pulled the grip stays `primary` | ring inside | 55 %, the grip off | — | ring of `destructive` |
+| `Slider` | — | — | the knob grows to 115 % | ring | 50 % | — | — |
+| checkbox, radio, `ov-toggle` | box, round, switch; `accent-destructive` | 10 % of `foreground` | edge in full `muted-foreground`, 92 % light | ring | 50 % | filled `primary` | — |
+| `ColorPicker` | patch, palette | a colour of the palette grows | the patch shrinks to 92 % | ring | 60 % | the colour with a check | hex: ring of `destructive` |
+| `Popup` | menu (`ov-menu`, arrows), dialog, list | rows: `accent` | rows: `pressed` | first stop gets it; back to the opener | rows: 50 % | — | — |
+| `Switcher` | — | `accent` | `pressed` | ring | — | the current row: `chosen` and a check | — |
+| `Live` | off, unavailable, on, waiting, running, stopping, failed | `accent`; on: 22 % of `primary` | `pressed`; on: 28 % | ring | 50 % | on: 14 % of `primary` | failed: the light in `destructive` |
+| `Section` | fixed, `folds` | folding: `accent` | `pressed` | ring | — | — | tone `warning`, `destructive` |
+| `.ov-quiet`, `.ov-chip`, `.ov-pick`, `.ov-side`, `.ov-menu` | — | `accent` (`ov-pick`: text only) | `pressed` | ring | 50 % | `chosen`; `ov-chip`: 16 % of `primary`; `ov-pick`: raised | — |
+| Resizable handle | horizontal, vertical, with grip | 50 % of `ring` | while held: `ring` | ring | — | — | — |
+
+### Contrast
+
+Computed by `components/ui/contrast.test.ts` from the tokens, WCAG 2.2: text at least
+4.5, what identifies a control and the focus ring at least 3. A colour with transparency is
+laid on its ground first. *Ten grounds*: background, panel, card, popover, muted, and
+`field`, `accent`, `pressed`, `chosen` laid on the panel and `field` on the background.
 
 | | Light | Dark |
 | --- | --- | --- |
-| Text / second | 14.4 / 6.0 | 12.1 / 6.0 |
-| Accent as text | 5.3 | 6.0 |
-| Good / warning / bad | 5.4 / 4.8 / 5.3 | 7.3 / 7.9 / 5.6 |
-| Text on the main button | 5.9 | 7.7 |
+| Text (`foreground`), lowest of ten grounds | 12.5 | 9.1 |
+| Second text (`muted-foreground`) | 5.2 | 4.5 |
+| Accent as text (`primary`) | 4.6 | 4.5 |
+| Bad / good / warning as text | 5.1 / 4.7 / 4.7 | 4.7 / 5.5 / 5.9 |
+| Text of the main button at rest / under the pointer / held | 5.9 / 7.0 / 8.3 | 7.7 / 9.0 / 6.7 |
+| Text of a second button | 12.6 | 9.6 |
+| A hint (`background` on `foreground`) | 14.4 | 15.2 |
+| Text of the destructive button, lowest of rest, hover, held | 4.7 | 4.9 |
+| Focus ring, lowest of ten grounds | 4.6 | 4.5 |
+| Edge of a checkbox / a checked box / the knob of a switch | 3.5 / 6.1 / 6.1 | 4.2 / 6.8 / 5.6 |
 
-Not there yet: tokens for type and spacing (the sizes are written into the components;
-the smallest is 11 px).
+Changed for it on 2026-12-15: `warning` (light) to `oklch(0.5 0.115 65)` (it was 4.2 on a
+pressed row), `destructive` to `oklch(0.5 0.19 25)` light and `oklch(0.75 0.15 25)` dark,
+the destructive button's grounds to 10 / 15 / 20 % (light) and 12 / 16 / 20 % (dark), the
+edge of a checkbox from 60 to 70 % (it was 2.9).
+
+Not met, and said: a field is told from its sheet by its fill alone (1.1 light, 1.2 dark),
+with its label beside it; there is no edge of 3:1 around fields, a deliberate choice of the
+approved look. Disabled controls are exempt (WCAG). The colours of plots were checked for
+colour-vision deficiencies, not against 3:1, and every series has its name in the legend.
+Pictures, overlays and the graph's ports were not measured.
 
 ## Approved, in the prototypes
 
 `apps/desktop/prototypes/tokens.css`. The owner approved the look on 2026-12-14; colours,
-corners and depth of the application follow it, type and spacing not yet.
+corners, depth, type and spacing of the application follow it (above).
 
 | | Proposal |
 | --- | --- |
@@ -237,6 +345,11 @@ the definition; there is none for a kind of node.
   dropped on it. A file in the hand is a file until it is over a graph; there it is the node
   that reads it. What comes from elsewhere (an input, a variable) is not replaced by a drop.
 - The list of completions lies over what follows: nothing moves while one writes.
+- The settings of the studios (parameters of a dataset analysis, a method of the calibration,
+  what is recorded of a camera, what a calibration is saved with) are the same line:
+  `properties/SettingRow.svelte` with a control of `components/ui`. It says whether a value
+  is set here (the blue point leads back to the default), is the default (said so in muted
+  words), or is not given.
 
 ## Carrying things
 
@@ -335,3 +448,26 @@ the end state, with the same feedback. Motion hides no slowness.
 
 Nothing is drawn continuously for decoration: no pulsing, no glow, no moving
 background, no animated wires.
+
+**In the application** (`app.css`): `--motion-press` 80 ms (hover, press, a fold), `--motion-menu`
+120 ms (a menu, a popup, a sheet coming), `--motion-exit` 90 ms (a menu going), `--motion-panel`
+180 ms, one curve `--ease`.
+
+- **Popups** (`components/ui/popup`, every menu, list and small dialog) come by CSS
+  transitions from `@starting-style`: opacity, 97 % scale and 3 px. One that is kept while
+  closed (`open` false: the file menu, the switchers, the *More* menus) goes the same way in
+  90 ms, `display` and the top layer held by `allow-discrete` until it is gone, and takes
+  no press meanwhile. One that is taken out of the page (most lists) goes at once.
+- **Sheets** (list of everything, window layouts, keys, questions) come by a transition from
+  `@starting-style`, never by keyframes.
+- **Interruptible, nothing queued**: a transition that is turned round goes back from where
+  it is; seven presses on the file menu in 200 ms leave one menu, open and still
+  (`e2e/window.mjs`), and every popup of `bench/popups.mjs` is opened and closed at once and
+  checked for motion left over (`document.getAnimations()`). Nothing waits for motion: the
+  command is done on the press, the focus moves at once.
+- **No keyframes** for what comes and goes (`design.test.ts`). What remains: the ring of
+  `Live` and of a task that turns while work runs, and `ov-late`, which only delays a word.
+- **Reduced motion**: every duration is 0 (`app.css`); `e2e/keyboard.mjs` checks that
+  nothing has a transition then.
+- **Hover and pressed** are colour only, in `--motion-press` where a transition is written;
+  a button also moves 1 px down while held, unless it opens a popup.

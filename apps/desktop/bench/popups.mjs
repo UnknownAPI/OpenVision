@@ -82,6 +82,15 @@ await inBrowser(join(here, 'dist'), 9384, async (page, site) => {
       const after = await page.evaluate(`({ open: document.querySelectorAll('.ov-popup:popover-open').length, back: document.activeElement?.dataset.opens ?? document.activeElement?.tagName })`);
       if (after.open > 0) await wrong(`${what} stays open after Escape`);
       else if (after.back !== String(i)) await wrong(`${what} does not give the focus back (${after.back})`);
+      // Opened and closed at once: it goes back from where it is, and nothing of it is left moving.
+      const moving = `document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest?.('.ov-popup')).length`;
+      if (after.open === 0 && after.back === String(i)) {
+        await press(list ? 'ArrowDown' : 'Enter');
+        await press('Escape');
+        await page.pause(300);
+        const left = await page.evaluate(`({ open: document.querySelectorAll('.ov-popup:popover-open').length, moving: ${moving} })`);
+        if (left.open > 0 || left.moving > 0) await wrong(`${what} opened and closed at once: ${left.open} open, ${left.moving} moving`);
+      }
     }
     // Tab, as far as a page usually goes.
     await page.evaluate(`(() => { document.getElementById('before-all')?.remove(); const e = document.createElement('button'); e.id = 'before-all'; e.textContent = 'Start of the check'; document.body.prepend(e); e.focus(); })()`);
@@ -95,9 +104,13 @@ await inBrowser(join(here, 'dist'), 9384, async (page, site) => {
         const r = e.getBoundingClientRect();
         const look = (x) => [null, '::after'].map((part) => { const s = getComputedStyle(x, part); return [s.outlineStyle === 'none' ? '' : s.outlineWidth + s.outlineColor, s.boxShadow, s.backgroundColor, s.borderColor, s.opacity].join('|'); }).join();
         const around = [e, e.parentElement, e.parentElement?.parentElement].filter(Boolean);
+        // What focus looks like once it has come in: a fade is read at its end, not at its start.
+        const settle = () => document.getAnimations().filter((a) => a instanceof CSSTransition).forEach((a) => a.finish());
+        settle();
         const now = around.map(look).join();
         const what = e.dataset.testid ?? e.getAttribute('aria-label') ?? e.title ?? e.innerText?.slice(0, 30);
         e.blur();
+        settle();
         const then = around.map(look).join();
         e.focus();
         const named = (e.getAttribute('aria-label') ?? e.title ?? '') + (e.innerText ?? '') + (e.labels?.[0]?.innerText ?? '') + (e.placeholder ?? '');

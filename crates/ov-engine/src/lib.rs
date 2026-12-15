@@ -36,7 +36,8 @@ pub use compile::{
 };
 pub use debug::{
     BreakEvent, BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, DebugSettings,
-    FrameValues, MAX_WATCHES, PausePoint, PauseReason, Watched,
+    Evaluation, EvaluationProblem, FrameValues, MAX_WATCHES, PausePoint, PauseReason, Watched,
+    evaluate_over,
 };
 pub use execute::{
     Budget, EffectPolicy, ExecutionReport, Executor, InputProbe, InstantiateError, NestedRun,

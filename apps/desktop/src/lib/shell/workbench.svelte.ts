@@ -229,6 +229,26 @@ export class Workbench {
     return id === null ? null : (this.documents.find((model) => model.id === id) ?? null);
   }
 
+  /**
+   * The copy of an experiment as a document of its own (docs/experiments.md):
+   * edited like any workflow, with its own undo steps and runs, and kept in
+   * its experiment file; the workflow it began from is never written.
+   */
+  async openExperiment(file: string): Promise<AppModel | null> {
+    let id: number | null = null;
+    if (!(await this.active.attempt(async () => void (id = await this.backend.documents.openExperiment(file))))) return null;
+    const there = this.documents.find((model) => model.id === id);
+    if (there) {
+      this.show(there);
+      return there;
+    }
+    const model = this.#model(id!);
+    await model.init();
+    this.documents = [...this.documents, model];
+    this.show(model);
+    return model;
+  }
+
   async newDocument(): Promise<void> {
     if (this.active.blank) return;
     await this.#place((model) => model.refresh());

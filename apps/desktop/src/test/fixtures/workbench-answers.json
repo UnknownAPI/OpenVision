@@ -94,6 +94,13 @@
       {
         "content_hash": "fnv1a64:8765571efb8fb966",
         "duration_ns": 0,
+        "files": [
+          {
+            "bytes": 178,
+            "hash": "fnv1a64:17c0e2b75028fccd",
+            "path": "sample.ppm"
+          }
+        ],
         "inputs": {
           "image_path": "sample.ppm"
         },
@@ -136,6 +143,13 @@
       {
         "content_hash": "fnv1a64:f27dcbf66d308922",
         "duration_ns": 0,
+        "files": [
+          {
+            "bytes": 178,
+            "hash": "fnv1a64:17c0e2b75028fccd",
+            "path": "sample.ppm"
+          }
+        ],
         "inputs": {
           "image_path": "sample.ppm"
         },

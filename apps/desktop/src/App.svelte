@@ -17,6 +17,7 @@
   import KeyList from '$lib/shell/KeyList.svelte';
   import ConfirmQuestion from '$lib/shell/ConfirmQuestion.svelte';
   import LeaveQuestion from '$lib/shell/LeaveQuestion.svelte';
+  import NewProject from '$lib/shell/NewProject.svelte';
   import SaveQuestion from '$lib/shell/SaveQuestion.svelte';
   import Tips from '$lib/shell/Tips.svelte';
   import { quiet } from '$lib/shell/ambient';
@@ -102,7 +103,7 @@
       <div class="min-w-0 flex-1">
         <span class="font-semibold">{model.error.message}</span>
         {#each model.error.diagnostics as diagnostic, index (index)}
-          <div>{diagnostic.message} <span class="font-mono text-[11px] opacity-70">[{diagnostic.code}]</span></div>
+          <div>{diagnostic.message} <span class="font-mono text-2xs opacity-70">[{diagnostic.code}]</span></div>
         {/each}
       </div>
       <button title="Dismiss" aria-label="Dismiss" onclick={() => model.dismissError()}><X class="size-3.5" /></button>
@@ -204,7 +205,7 @@
       {/if}
       {#if at.shown.inspector}
         <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>
-          <div class="flex h-8 shrink-0 items-center gap-0.5 pr-1.5 pl-3 text-[11px] text-muted-foreground">
+          <div class="flex h-8 shrink-0 items-center gap-0.5 pr-1.5 pl-3 text-2xs text-muted-foreground">
             <span class="flex-1">Properties</span>
             <Button variant="ghost" size="icon-xs" class={shell.pinned ? 'text-primary' : ''} aria-pressed={shell.pinned} aria-label="Keep the properties open" title={shell.pinned ? 'Pinned: they stay while nothing is selected. Click to let them follow the selection' : 'Keep the properties open while nothing is selected'} onclick={() => (shell.pinned = !shell.pinned)} data-testid="pin-inspector"><Pin /></Button>
             <Button variant="ghost" size="icon-xs" aria-label="Put the properties away" title={withKeys(shell, 'view.inspector', 'Put the properties away until you call them back')} onclick={() => (shell.inspector = false)} data-testid="hide-inspector"><X /></Button>
@@ -234,6 +235,7 @@
   {#if shell.arranging}<ArrangementList {shell} />{/if}
   <CarryLayer {model} />
   {#if bench.leaving}{#key bench.leaving}<LeaveQuestion question={bench.leaving} />{/key}{/if}
+  {#if bench.project.starting}<NewProject project={bench.project} />{/if}
   {#if bench.unsaved}{#key bench.unsaved}<SaveQuestion question={bench.unsaved} />{/key}{/if}
   {#if confirming.now}{#key confirming.now}<ConfirmQuestion doubt={confirming.now} />{/key}{/if}
   <Tips />

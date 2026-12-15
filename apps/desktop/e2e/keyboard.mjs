@@ -3,6 +3,7 @@
 //
 // - the places one after the other by Alt 2, 3, 4 and back by Alt 1;
 // - a node found by Ctrl F and its name, chosen with Enter, its properties shown;
+// - that node renamed in place by F2 and Enter, and back by Ctrl Z;
 // - a run by F5 whose results are those of `ov run`;
 // - the inputs view by Ctrl 2, the run value of an input reached by Tab and
 //   typed, and a run whose results are those of `ov run` with that value;
@@ -57,6 +58,20 @@ await scenario(
     await page.waitFor(`document.querySelector('aside[aria-label="Properties"]') !== null`, 'its properties', 10_000);
     check(true, 'Enter: the node is chosen and its properties are shown');
     await shot('320-keyboard-found');
+
+    console.log('renamed in place');
+    await press('F2', 'F2', 113);
+    await page.waitFor(`document.activeElement?.dataset.testid === 'rename-node-field'`, 'the identifier open for writing', 10_000);
+    check(true, 'F2: the identifier of the chosen node is open for writing');
+    await page.send('Input.insertText', { text: 'binarize' });
+    await press('Enter', 'Enter', 13, 0, '\r');
+    await page.waitFor(`${q('node-binarize')} !== null && ${q('node-threshold')} === null`, 'the node under its new name', 10_000);
+    const wire = await page.evaluate(`document.querySelectorAll('.svelte-flow__edge').length`);
+    await page.waitFor(`${q('toolbar-status')}?.innerText.includes('Valid')`, 'the workflow to stay valid', 10_000);
+    check(wire > 0, `Enter: renamed everywhere it is named, the workflow still valid (${wire} connections)`);
+    await ctrl('z', 'KeyZ', 90);
+    await page.waitFor(`${q('node-threshold')} !== null && ${q('node-binarize')} === null`, 'the old name back', 10_000);
+    check(true, 'Ctrl Z: one step back, the old name');
     await press('Escape', 'Escape', 27);
 
     console.log('a run by F5');

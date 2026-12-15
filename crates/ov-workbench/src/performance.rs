@@ -84,24 +84,38 @@ pub struct Dependencies {
 
 impl ProfileView {
     /// Runs what [`Session::prepared`] gave `warmup` times, then measures it:
-    /// the same for who has the workflow open.
+    /// the same for who has the workflow open. Stopped through `watch`, it
+    /// ends with `cancelled` and measures nothing: runs cut short say
+    /// nothing about where the time goes.
     pub fn of(
         prepared: (Executor, BTreeMap<InterfaceId, Value>, RunOptions),
         warmup: u32,
         most: usize,
         watch: &ov_data::Watch<'_>,
-    ) -> Self {
-        let (mut executor, inputs, options) = prepared;
+    ) -> Result<Self> {
+        let (mut executor, inputs, mut options) = prepared;
+        // The runs stop when the profile is stopped.
+        options.cancel = watch.cancel.clone();
+        let stopped = || -> Result<()> {
+            if watch.cancel.is_cancelled() {
+                return error("cancelled", "the profile was stopped; nothing was measured");
+            }
+            Ok(())
+        };
         let runs = u64::from(warmup) + 2;
         for run in 0..warmup {
+            stopped()?;
             executor.run(&inputs, &options);
             (watch.progress)(u64::from(run) + 1, runs);
         }
+        stopped()?;
         // Times from a run nobody watched: looking at values costs time.
         let report = executor.run(&inputs, &options);
+        stopped()?;
         let mut profile = Profile::new(executor.plan(), &report, None);
         let mut observer = ProfileObserver::new();
         let watched = executor.run_observed(&inputs, &options, &mut observer);
+        stopped()?;
         profile.take_memory(Profile::new(executor.plan(), &watched, Some(&observer)));
         let critical: BTreeSet<String> = (profile.critical_path.iter())
             .map(|step| step.node.to_string())
@@ -116,12 +130,12 @@ impl ProfileView {
         let most = if most == 0 { 50 } else { most };
         let nodes_omitted = profile.nodes.len().saturating_sub(most);
         profile.nodes.truncate(most);
-        Self {
+        Ok(Self {
             profile,
             most_work,
             nodes_omitted,
             optimized_build: !cfg!(debug_assertions),
-        }
+        })
     }
 }
 
@@ -165,7 +179,7 @@ impl Workbench {
         let mut request = self.values(values);
         request.cancel = Some(watch.cancel.clone());
         let prepared = session.prepared(&request).map_err(|e| refused(&e))?;
-        Ok(ProfileView::of(prepared, warmup, most, watch))
+        ProfileView::of(prepared, warmup, most, watch)
     }
 
     pub(crate) fn reuse(&self, workflow: &str, values: &RunValues) -> Result<ReuseView> {

@@ -33,9 +33,9 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem;
-    min-height: 1.625rem;
-    padding: 0.1875rem;
+    gap: calc(var(--spacing) * 1);
+    min-height: calc(var(--spacing) * 6.5);
+    padding: calc(var(--spacing) * 0.75);
     border-radius: var(--radius-md);
     background: var(--field);
   }
@@ -47,26 +47,30 @@
     display: inline-flex;
     max-width: 100%;
     align-items: center;
-    gap: 0.125rem;
-    height: 1.25rem;
-    padding: 0 0.375rem;
+    gap: calc(var(--spacing) * 0.5);
+    height: calc(var(--spacing) * 5);
+    padding: 0 calc(var(--spacing) * 1.5);
     border-radius: calc(var(--radius-md) - 2px);
     background: var(--chosen);
   }
   .tag button {
-    margin-right: -0.1875rem;
-    padding: 0.0625rem;
+    margin-right: calc(var(--spacing) * -0.75);
+    padding: calc(var(--spacing) * 0.25);
     border-radius: 4px;
     color: var(--muted-foreground);
   }
   .tag button:hover {
+    background: var(--accent);
     color: var(--foreground);
+  }
+  .tag button:active {
+    background: var(--pressed);
   }
   input {
     flex: 1;
     min-width: 5rem;
-    height: 1.25rem;
-    padding: 0 0.3125rem;
+    height: calc(var(--spacing) * 5);
+    padding: 0 calc(var(--spacing) * 1.25);
     border: 0;
     background: transparent;
     outline: none !important;

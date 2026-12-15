@@ -16,7 +16,7 @@ import type { StudioModel } from './studio.svelte';
 import { DebugModel } from './debug.svelte';
 import type { TasksModel } from './tasks.svelte';
 import type { ShellModel, Theme } from '$lib/shell/shell.svelte';
-import { between, list, Memory, orNull, shape, Shelf, small, soon, text, type Small } from '$lib/shell/kept';
+import { between, flag, list, Memory, orNull, shape, Shelf, small, soon, text, type Check, type Small } from '$lib/shell/kept';
 import { Workbench } from '$lib/shell/workbench.svelte';
 import { ExperimentModel } from './experiment.svelte';
 import { TryModel } from './trying.svelte';
@@ -62,7 +62,7 @@ import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
 import type { Overlay } from '$lib/bindings/Overlay';
 import { freshGroupId } from '$lib/graph/groups';
 import { share } from '$lib/share';
-import { moveLayer, newLayer, type Layer, type LayerStyle } from '$lib/viewer/layers';
+import { builtInLook, BUILT_IN_PRESETS, matchingPreset, moveLayer, newLayer, presetOf, savePreset, type BuiltInPreset, type Layer, type LayerLook, type LayerPreset, type LayerStyle } from '$lib/viewer/layers';
 
 /** How often a run in progress is asked for its progress (and a debug run where it waits). */
 export const RUN_POLL_MS = 150;
@@ -129,7 +129,28 @@ interface Place {
   /** Of the graph, from the corner of the window: the panels around it may have other widths. */
   viewport: { x: number; y: number; zoom: number } | null;
   memory: Record<string, Small>;
+  /** Overlay presets saved for this workflow (`viewer/layers.ts`). */
+  overlayPresets: LayerPreset[];
 }
+const optional =
+  <T>(is: Check<T>): Check<T | undefined> =>
+  (v): v is T | undefined =>
+    v === undefined || is(v);
+const layerStyle = shape<LayerStyle>({
+  color: text(40),
+  width: between(0, 100),
+  opacity: between(0, 1),
+  line: optional((v): v is NonNullable<LayerStyle['line']> => v === 'solid' || v === 'dashed' || v === 'dotted'),
+  fill: optional(flag),
+  labels: optional(flag),
+});
+const layerPreset = shape<LayerPreset>({
+  name: text(80),
+  layers: list(shape<Layer>({ key: text(400), visible: flag, style: layerStyle, group: text(80), locked: flag }), 200),
+  hiddenGroups: list(text(80), 100),
+  labelsHidden: flag,
+  opacity: between(0, 1),
+});
 const anywhere = between(-1e9, 1e9);
 const PLACES = new Shelf<Place>(
   'openvision.places',
@@ -142,8 +163,9 @@ const PLACES = new Shelf<Place>(
     imageView: orNull(shape<ImageView>({ width: between(1, 1e6), height: between(1, 1e6), cx: anywhere, cy: anywhere, scale: between(1e-4, 1e4) })),
     viewport: orNull(shape({ x: anywhere, y: anywhere, zoom: between(0.05, 10) })),
     memory: small,
+    overlayPresets: list(layerPreset, 40),
   },
-  { scopePath: [], selection: [], bottomTab: 'problems', imageSelection: null, imageView: null, viewport: null, memory: {} },
+  { scopePath: [], selection: [], bottomTab: 'problems', imageSelection: null, imageView: null, viewport: null, memory: {}, overlayPresets: [] },
 );
 
 export class AppModel {
@@ -247,6 +269,14 @@ export class AppModel {
   hiddenGroups = $state.raw<string[]>([]);
   /** Multiplies the opacity of every layer. */
   overlayOpacity = $state(1);
+  /** Overlay presets saved for this workflow, kept with its place in this window, never in the file. */
+  overlayPresets = $state.raw<LayerPreset[]>([]);
+  /** How the overlays look now. */
+  get overlayLook(): LayerLook {
+    return { layers: this.layers, hiddenGroups: this.hiddenGroups, labelsHidden: this.overlayLabelsHidden, opacity: this.overlayOpacity };
+  }
+  /** The preset the overlays look like exactly now, or null. */
+  readonly overlayPreset = $derived(matchingPreset(this.overlayLook, this.overlayPresets));
   /** The constant edited in the image viewer, if any. */
   editTarget = $state.raw<EditTarget | null>(null);
   #bottomTab = $state<BottomTab>('problems');
@@ -307,6 +337,11 @@ export class AppModel {
   /** Values tried without changing the workflow. */
   readonly trying: TryModel = new TryModel(this);
   readonly experiment = new ExperimentModel(this);
+  /**
+   * The experiment file this document is the copy of (docs/experiments.md):
+   * saving keeps it there, never in a workflow file.
+   */
+  experimentOf = $state<string | null>(null);
   /** What results are shown of: the last run, or it with a preview in it. */
   readonly shownResults = $derived<RunView | null>(this.trying.over(this.run));
 
@@ -380,7 +415,7 @@ export class AppModel {
 
   // Where one was, kept by the file of the document (`shell/kept.ts`).
 
-  #standing(): Omit<Place, 'memory'> {
+  #standing(): Omit<Place, 'memory' | 'overlayPresets'> {
     const { scopePath, selection, bottomTab, imageSelection, imageView } = this;
     const { seen } = this;
     const here = seen !== null && seen.epoch === this.documentEpoch && seen.scope === this.scope;
@@ -393,7 +428,7 @@ export class AppModel {
   }
   #remember(): void {
     const path = this.doc?.path ?? null;
-    if (path !== null) soon(`place ${path}`, () => PLACES.put(path, { ...this.#standing(), memory: this.memory.all() }));
+    if (path !== null) soon(`place ${path}`, () => PLACES.put(path, { ...this.#standing(), memory: this.memory.all(), overlayPresets: this.overlayPresets }));
   }
   /** A recording somebody asked to see; the panel of recordings opens it. */
   recordingWanted = $state<string | null>(null);
@@ -403,6 +438,7 @@ export class AppModel {
     const was = doc?.path ? PLACES.get(doc.path) : null;
     this.memory.replace(was?.memory ?? {});
     this.imageView = was?.imageView ?? null;
+    this.overlayPresets = was?.overlayPresets ?? [];
     if (!doc || !was) return;
     const known = was.scopePath.findIndex((id) => doc.workflow.subgraphs?.[id] === undefined);
     this.scopePath = known < 0 ? was.scopePath : was.scopePath.slice(0, known);
@@ -519,6 +555,7 @@ export class AppModel {
       this.catalog ??= await this.#backend.getCatalog();
       this.doc = await this.#backend.getDocument();
       this.run = await this.#backend.getLastRun();
+      this.experimentOf = await this.#backend.documentExperiment().catch(() => null);
       clearEmphasis();
       this.#recall();
       this.documentEpoch += 1;
@@ -682,6 +719,7 @@ export class AppModel {
 
   async save(): Promise<void> {
     if (!this.doc) return;
+    if (this.experimentOf !== null) return this.keepExperiment();
     if (this.doc.path === null) return this.saveAs();
     await this.#inOrder(() =>
       this.#guard(async () => {
@@ -692,6 +730,19 @@ export class AppModel {
     // Another program changed the file: nothing was written. The person
     // decides between their version and the file's.
     if (this.error?.kind === 'externally_modified') this.diskConflict = true;
+  }
+
+  /** This copy of an experiment, back into its experiment file; what shows that experiment looks again. */
+  async keepExperiment(): Promise<void> {
+    const file = this.experimentOf;
+    if (file === null) return;
+    const kept = await this.#inOrder(() =>
+      this.#guard(async () => {
+        this.doc = await this.#backend.keepExperimentCopy();
+      }),
+    );
+    if (!kept) return;
+    for (const other of this.bench.documents) if (other.experiment.file === file) await other.experiment.reopen();
   }
 
   /**
@@ -773,6 +824,8 @@ export class AppModel {
   }
 
   async saveAs(): Promise<void> {
+    // A copy of an experiment is kept in its experiment file; what is worth it is applied to the workflow from there.
+    if (this.experimentOf !== null) return this.keepExperiment();
     const target = await this.#backend.pickSavePath(this.doc?.path ?? null);
     if (target) await this.saveTo(target);
   }
@@ -936,7 +989,7 @@ export class AppModel {
     this.selectionEpoch += 1;
   }
 
-  /** Shows the graph a diagnostic or a result is about and selects the node. */
+  /** Shows the graph a diagnostic or a result is about, selects the node and brings it into view. */
   focusIn(subgraph: SubgraphId | null, node: NodeId | null): void {
     this.bench.way.leaving();
     if (subgraph !== this.scope) {
@@ -945,12 +998,13 @@ export class AppModel {
     }
     this.selection = node === null ? [] : [node];
     this.selectionEpoch += 1;
+    this.sought = node;
   }
 
   /**
    * Shows one subgraph run of the last run — the graph of its subgraph
-   * with the results of that run — and selects `node` in it. No steps:
-   * the workflow's own graph.
+   * with the results of that run — and selects `node` in it, in view. No
+   * steps: the workflow's own graph.
    */
   showRun(steps: readonly RunStep[], node: NodeId | null = null): void {
     const along = subgraphsAlong(this.run?.report ?? null, steps);
@@ -960,6 +1014,7 @@ export class AppModel {
     this.shownRun = [...steps];
     this.selection = node === null ? [] : [node];
     this.selectionEpoch += 1;
+    this.sought = node;
   }
 
   /** Shows another run of the same node instead of the one that is shown. */
@@ -1363,6 +1418,35 @@ export class AppModel {
   /** Moves a layer up (positive) or down in the drawing order. */
   moveLayer(key: string, delta: number): void {
     this.layers = moveLayer(this.layers, key, delta);
+  }
+
+  /** Makes the overlays look as preset `name` says, in one gesture: a built-in one or one saved for this workflow. */
+  applyOverlayPreset(name: string): void {
+    const look = (BUILT_IN_PRESETS as readonly string[]).includes(name)
+      ? builtInLook(name as BuiltInPreset, this.layers)
+      : (this.overlayPresets.find((preset) => preset.name === name) ?? null);
+    if (look === null) return;
+    const copy = presetOf(name, look);
+    this.layers = copy.layers;
+    this.hiddenGroups = copy.hiddenGroups;
+    this.overlayLabelsHidden = copy.labelsHidden;
+    this.overlayOpacity = copy.opacity;
+    this.overlayAlone = null;
+    this.overlaysHidden = false;
+  }
+
+  /** Saves how the overlays look now as preset `name` of this workflow; false for an empty or built-in name. */
+  saveOverlayPreset(name: string): boolean {
+    const saved = savePreset(this.overlayPresets, presetOf(name, this.overlayLook));
+    if (saved === null) return false;
+    this.overlayPresets = saved;
+    this.#remember();
+    return true;
+  }
+
+  deleteOverlayPreset(name: string): void {
+    this.overlayPresets = this.overlayPresets.filter((preset) => preset.name !== name);
+    this.#remember();
   }
 
   removeLayer(key: string): void {

@@ -1,6 +1,7 @@
 // What can be done, each thing once: the menu, the keys and the list of
 // everything (`CommandPalette`) read it here. A contribution registers its own
 // in the same registry and is then in all three.
+import { tick } from 'svelte';
 import { commands, type Command } from '$lib/extensibility/registry';
 import { leaveAll, placeOf } from './places';
 import { carry } from '$lib/graph/carry.svelte';
@@ -33,6 +34,8 @@ const builtin: Command[] = [
   { id: 'file.open', name: 'Open…', group: 'File', keys: ['Ctrl+O'], typing: true, run: (b) => b.open() },
   { id: 'file.open-folder', name: 'Open folder…', group: 'File', also: 'project explorer', run: (b) => b.project.choose().then(() => b.shell.show('project')) },
   { id: 'file.template', name: 'New from template…', group: 'File', run: (b) => b.newFromTemplate() },
+  { id: 'file.new-project', name: 'New project…', group: 'File', also: 'project template example folder', run: (b) => b.project.startNew() },
+  { id: 'project.describe', name: 'Rename project…', group: 'File', also: 'project name description', ready: (b) => b.project.folder !== null, run: (b) => b.project.showAbout() },
   { id: 'file.save', name: 'Save', group: 'File', keys: ['Ctrl+S'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.save() },
   { id: 'file.save-as', name: 'Save as…', group: 'File', keys: ['Ctrl+Shift+S'], typing: true, ready: (b) => doc(b) !== null, run: (b) => b.active.saveAs() },
   { id: 'file.close', name: 'Close this workflow', group: 'File', keys: ['Ctrl+W'], typing: true, ready: (b) => !b.active.blank || b.documents.length > 1, run: (b) => b.close() },
@@ -40,6 +43,8 @@ const builtin: Command[] = [
   { id: 'file.compare', name: 'Compare with another workflow…', group: 'File', also: 'difference changes version', ready: (b) => doc(b) !== null, run: (b) => b.active.compareWith().then((chosen) => chosen && b.shell.show('workflow')) },
   { id: 'file.history', name: 'Workflow history', group: 'File', also: 'git history commits compare', ready: (b) => b.project.inside(doc(b)?.path ?? null) !== null, run: (b) => b.versions.historyOf(doc(b)?.path ?? null) },
   { id: 'file.set-aside', name: 'Move changes to an experiment…', group: 'File', also: 'try copy compare', ready: (b) => doc(b)?.dirty === true && doc(b)?.path !== null, run: (b) => b.active.experiment.setAside() },
+  { id: 'file.experiment', name: 'Edit the experiment in a tab', group: 'File', also: 'scratch try copy graph', ready: (b) => b.active.experiment.file !== null, run: (b) => b.active.experiment.edit() },
+  { id: 'file.experiments', name: 'Clean up experiments…', group: 'File', also: 'delete old experiments size date', run: (b) => b.active.experiment.listOlder() },
   { id: 'file.resource', name: 'Add resource from file…', group: 'File', also: 'model pattern calibration', ready: (b) => doc(b) !== null && b.active.resourceSuffixes.length > 0, run: (b) => b.active.useResourceFile() },
 
   { id: 'edit.undo', name: 'Undo', group: 'Edit', keys: ['Ctrl+Z'], ready: (b) => doc(b)?.can_undo === true, run: (b) => b.active.undo() },
@@ -47,6 +52,19 @@ const builtin: Command[] = [
   { id: 'edit.copy', name: 'Copy the selected nodes', group: 'Edit', keys: ['Ctrl+C'], ready: (b) => b.active.selection.length > 0 && !textSelected(), run: (b) => b.active.copySelection() },
   { id: 'edit.group', name: 'Group the selected nodes', group: 'Edit', also: 'frame label', keys: ['Ctrl+G'], ready: (b) => b.active.selection.length > 0, run: (b) => b.active.groupSelection('') },
   { id: 'edit.select-all', name: 'Select all nodes', group: 'Edit', keys: ['Ctrl+A'], ready: (b) => (b.active.graph.nodes.length ?? 0) > 0 && !textSelected(), run: (b) => b.active.select(b.active.graph.nodes.map((n) => n.id)) },
+  {
+    id: 'edit.rename-node',
+    name: 'Rename the selected node',
+    group: 'Edit',
+    also: 'identifier id name',
+    keys: ['F2'],
+    // The files of the project rename their own row with F2.
+    ready: (b) => b.active.selection.length === 1 && !(typeof document !== 'undefined' && document.activeElement?.closest('[data-testid="project-explorer"]')),
+    run: (b) => {
+      b.shell.inspector = true;
+      void tick().then(() => document.querySelector<HTMLButtonElement>('[data-testid="rename-node"]')?.click());
+    },
+  },
   { id: 'edit.paste', name: 'Paste nodes', group: 'Edit', keys: ['Ctrl+V'], ready: (b) => b.clipboard !== null, run: (b) => b.active.paste() },
 
   {
@@ -71,6 +89,17 @@ const builtin: Command[] = [
   { id: 'run.auto', name: 'Run on change', group: 'Run', also: 'automatic', ready: (b) => b.active.autoRunBlockers.length === 0, on: (b) => b.active.autoRun, run: (b) => (b.active.autoRun = !b.active.autoRun) },
   { id: 'debug.start', name: 'Debug', group: 'Run', also: 'breakpoints', keys: ['Ctrl+F5'], typing: true, run: (b) => b.active.debug.start(false) },
   { id: 'debug.paused', name: 'Debug from the first node', group: 'Run', keys: ['Ctrl+Shift+F5'], typing: true, run: (b) => b.active.debug.start(true) },
+  {
+    id: 'debug.expression',
+    name: 'Evaluate an expression…',
+    group: 'Run',
+    also: 'playground expression type value scratch',
+    ready: (b) => b.active.debug.paused === null && !b.active.debug.active,
+    run: (b) => {
+      b.active.bottomTab = 'debug';
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-testid="expression-input"]')?.focus());
+    },
+  },
   { id: 'debug.mark', name: 'Breakpoint at the selected nodes', group: 'Run', also: 'pause debug', keys: ['F9'], ready: (b) => b.active.selection.length > 0, run: (b) => b.active.debug.mark(b.active.selection) },
   { id: 'debug.continue', name: 'Continue to the next breakpoint', group: 'Run', keys: ['F8'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('continue') },
   { id: 'debug.over', name: 'Step over', group: 'Run', keys: ['F10'], typing: true, ready: (b) => b.active.debug.paused !== null, run: (b) => b.active.debug.command('step_over') },

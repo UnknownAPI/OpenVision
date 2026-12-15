@@ -109,6 +109,8 @@ export interface ViewerSnapshot {
   }[];
   /** The layer whose overlay was last clicked. */
   picked: string | null;
+  /** The instance emphasised and shown in its card (P105), with the overlapping ones of the last click. */
+  instance: { key: string; item: number; of: number; facts: { name: string; text: string }[]; choices: { count: number; at: number } | null } | null;
   /** Wheel events the viewer received, and those it zoomed with. */
   wheels: { received: number; applied: number };
   /** The last changes of the view (at most 30), with what made each one. */

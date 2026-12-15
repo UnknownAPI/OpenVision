@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { registerBuiltins } from '$lib/extensibility/builtins';
 import { AppModel } from '$lib/state/app.svelte';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
+import { settle } from '$lib/shell/kept';
 import ImageViewer from './ImageViewer.svelte';
 
 beforeAll(registerBuiltins);
@@ -90,5 +91,61 @@ describe('overlay layers', () => {
     const [[overlays, placement]] = backend.callsTo('placeOverlays') as [[{ frame: string }[], unknown]];
     expect(overlays.map((o) => o.frame)).toEqual(['part']);
     expect(placement).toEqual(fixture);
+  });
+
+  it('switches every layer with a preset in one gesture and keeps saved presets for the workflow, not in its file', async () => {
+    localStorage.clear();
+    const backend = new FakeBackend();
+    backend.doc = { ...fixtures.spatialDocument(), path: 'C:/parts/spatial.ovflow.json' };
+    backend.nextRun = fixtures.spatialRun();
+    const model = new AppModel(backend);
+    await model.init();
+    render(ImageViewer, { model });
+    await model.runWorkflow();
+    await fireEvent.change(screen.getByLabelText('Image output'), { target: { value: 'load:image' } });
+    model.toggleOverlay('ring', 'value');
+    model.toggleOverlay('box', 'center');
+    await fireEvent.click(screen.getByLabelText('Overlay layers'));
+    const preset = () => screen.getByLabelText('Overlay preset') as HTMLSelectElement;
+    expect(preset().value).toBe('Everything');
+
+    // A look of one's own: the box alone, without text, half opaque.
+    await fireEvent.click(screen.getByLabelText('Show ring:value'));
+    model.overlayLabelsHidden = true;
+    model.overlayOpacity = 0.5;
+    await waitFor(() => expect(preset().value).toBe(''));
+    await fireEvent.click(screen.getByTestId('overlay-preset-save'));
+    await fireEvent.input(screen.getByLabelText('Name of the new preset'), { target: { value: 'Inspection' } });
+    await fireEvent.keyDown(screen.getByLabelText('Name of the new preset'), { key: 'Enter' });
+    await waitFor(() => expect(preset().value).toBe('Inspection'));
+
+    // Everything, in one step; then the saved look again, in one step.
+    await fireEvent.change(preset(), { target: { value: 'Everything' } });
+    expect(model.layers.every((l) => l.visible)).toBe(true);
+    expect([model.overlayLabelsHidden, model.overlayOpacity]).toEqual([false, 1]);
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('2 overlays'));
+    await fireEvent.change(preset(), { target: { value: 'Inspection' } });
+    expect(model.layers.find((l) => l.key === 'ring:value')?.visible).toBe(false);
+    expect([model.overlayLabelsHidden, model.overlayOpacity]).toEqual([true, 0.5]);
+    await waitFor(() => expect(screen.getByTestId('overlay-count').textContent).toBe('1 overlay'));
+
+    // Kept with the workflow's place in this window, and nothing was sent to the backend.
+    settle();
+    expect(localStorage.getItem('openvision.places')).toContain('"Inspection"');
+    expect(backend.callsTo('applyEdit')).toEqual([]);
+    expect(backend.callsTo('updateLayout')).toEqual([]);
+    const again = new AppModel(backend);
+    await again.init();
+    expect(again.overlayPresets.map((p) => p.name)).toEqual(['Inspection']);
+    again.applyOverlayPreset('Inspection');
+    expect(again.layers.map((l) => [l.key, l.visible])).toEqual([
+      ['ring:value', false],
+      ['box:center', true],
+    ]);
+
+    // A saved preset can be deleted; built-in names are not taken.
+    await fireEvent.click(screen.getByTestId('overlay-preset-delete'));
+    expect(model.overlayPresets).toEqual([]);
+    expect(model.saveOverlayPreset('Everything')).toBe(false);
   });
 });

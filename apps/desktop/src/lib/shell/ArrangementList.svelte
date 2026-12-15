@@ -43,9 +43,9 @@
 <div class="ov-float box" role="dialog" aria-label="Window layouts" tabindex="-1" bind:this={box} onkeydown={key} data-testid="arrangements">
   <h2 class="px-2 pt-1 pb-1.5 font-semibold">Layouts</h2>
   {#each GIVEN as { name, what } (name)}
-    <button class="take" data-take onclick={() => all.take(name)} data-testid="arrangement-{name}"><span class="w-28 shrink-0 truncate text-left">{name}</span><span class="truncate text-[11px] text-muted-foreground">{what}</span></button>
+    <button class="take" data-take onclick={() => all.take(name)} data-testid="arrangement-{name}"><span class="w-28 shrink-0 truncate text-left">{name}</span><span class="truncate text-2xs text-muted-foreground">{what}</span></button>
   {/each}
-  {#if all.names.length > 0}<h3 class="px-2 pt-3 pb-1 text-[11px] text-muted-foreground">Custom</h3>{/if}
+  {#if all.names.length > 0}<h3 class="px-2 pt-3 pb-1 text-2xs text-muted-foreground">Custom</h3>{/if}
   {#each all.names as own (own)}
     <div class="line">
       {#if renamed === own}
@@ -76,7 +76,7 @@
     <input class="field" placeholder="Save current layout as…" aria-label="Name of the current layout" maxlength="60" bind:value={name} data-testid="arrangement-name" />
     <Button size="xs" type="submit" disabled={name.trim() === '' || wrong !== null} data-testid="arrangement-save">{there ? 'Replace' : 'Keep'}</Button>
   </form>
-  {#if wrong}<p class="px-2 text-[11px] text-warning" role="status">{wrong}</p>{/if}
+  {#if wrong}<p class="px-2 text-2xs text-warning" role="status">{wrong}</p>{/if}
   {#if all.before}<button class="take text-muted-foreground" onclick={() => all.back()} data-testid="arrangement-back">Restore previous arrangement</button>{/if}
 </div>
 
@@ -91,9 +91,11 @@
     margin-left: max(-200px, calc(-50vw + 16px));
     padding: 6px;
     overflow-y: auto;
-    font-size: 12px;
+    font-size: var(--text-xs);
     outline: none;
-    animation: in var(--motion-menu) var(--ease);
+    transition:
+      opacity var(--motion-menu) var(--ease),
+      translate var(--motion-menu) var(--ease);
   }
   .take {
     display: flex;
@@ -132,8 +134,12 @@
     border-radius: var(--radius-md);
     background: var(--field);
   }
-  @keyframes in {
-    from {
+  .take:active,
+  .act:active {
+    background: var(--pressed);
+  }
+  @starting-style {
+    .box {
       opacity: 0;
       translate: 0 -6px;
     }

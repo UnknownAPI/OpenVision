@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ov_core::{Registry, Resources};
-use ov_session::Session;
 use ov_session::{BatchProgress, DebugControl, ErrorView, ImageHandle, OpenDataset, PauseView};
+use ov_session::{Experiment, Session};
 use tauri::ipc::{CommandArg, CommandItem, InvokeBody, InvokeError};
 use tauri::{Runtime, State};
 
@@ -41,6 +41,9 @@ pub struct Document {
     batch: Mutex<Option<BatchRun>>,
     /// The debug run in progress, if any.
     debug: Mutex<Option<DebugRun>>,
+    /// The experiment file whose copy this document is, if it is one: what
+    /// keeping it writes, and never a workflow file.
+    experiment: Option<PathBuf>,
 }
 
 impl Document {
@@ -50,7 +53,13 @@ impl Document {
             dataset: Mutex::new(dataset),
             batch: Mutex::new(None),
             debug: Mutex::new(None),
+            experiment: None,
         }
+    }
+
+    /// The experiment file this document is the copy of.
+    pub fn experiment(&self) -> Option<&Path> {
+        self.experiment.as_deref()
     }
 
     /// A panic while the lock was held must not make the application
@@ -119,12 +128,34 @@ impl AppState {
         self.insert(session, None)
     }
 
-    pub fn insert(&self, mut session: Session, dataset: Option<OpenDataset>) -> u32 {
+    pub fn insert(&self, session: Session, dataset: Option<OpenDataset>) -> u32 {
+        self.insert_document(Document::new(session, dataset))
+    }
+
+    /// Adds the copy of the experiment in `file` as a document of its own
+    /// (`Experiment::edit_copy`): it gets no resources, so nodes with effects
+    /// act on nothing. One that is open already is not opened twice.
+    pub fn insert_experiment(&self, file: &Path) -> std::io::Result<u32> {
+        if let Some(id) = self.of_file(file) {
+            return Ok(id);
+        }
+        let session = Experiment::edit_copy(file, Arc::clone(&self.registry))?;
+        let mut document = Document::new(session, None);
+        document.experiment = Some(file.to_path_buf());
+        Ok(self.insert_document(document))
+    }
+
+    fn insert_document(&self, mut document: Document) -> u32 {
         let mut open = self.open();
         let id = open.next;
         open.next += 1;
-        session.number_images_from(u64::from(id) * IMAGES_EACH);
-        let document = Arc::new(Document::new(session, dataset));
+        let images = u64::from(id) * IMAGES_EACH;
+        document
+            .session
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .number_images_from(images);
+        let document = Arc::new(document);
         open.documents.insert(id, document);
         id
     }
@@ -166,10 +197,11 @@ impl AppState {
             .collect()
         };
         documents.into_iter().find_map(|(id, document)| {
-            let same = document
-                .session()
-                .path()
-                .is_some_and(|p| resolved(p) == wanted);
+            let same = document.experiment().is_some_and(|p| resolved(p) == wanted)
+                || document
+                    .session()
+                    .path()
+                    .is_some_and(|p| resolved(p) == wanted);
             same.then_some(id)
         })
     }
@@ -238,6 +270,25 @@ pub fn add_document(state: State<'_, AppState>) -> u32 {
 #[tauri::command(async)]
 pub fn document_of(state: State<'_, AppState>, path: String) -> Option<u32> {
     state.of_file(Path::new(&path))
+}
+
+/// Opens the copy of the experiment in `file` as a document of its own, or
+/// says the number of the one that shows it already.
+#[tauri::command(async)]
+pub fn open_experiment_copy(state: State<'_, AppState>, file: String) -> Result<u32, ErrorView> {
+    state
+        .insert_experiment(Path::new(&file))
+        .map_err(|e| ErrorView {
+            kind: "io".to_owned(),
+            message: format!("cannot open the experiment `{file}`: {e}"),
+            diagnostics: Vec::new(),
+        })
+}
+
+/// The experiment file a document is the copy of, if it is one.
+#[tauri::command(async)]
+pub fn document_experiment(state: Doc) -> Option<String> {
+    (state.experiment()).map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Closes a document without a question: the window has asked.

@@ -66,13 +66,13 @@
 <style>
   .live {
     display: inline-flex;
-    height: 1.75rem;
+    height: calc(var(--spacing) * 7);
     flex-shrink: 0;
     align-items: center;
-    gap: 0.4375rem;
+    gap: calc(var(--spacing) * 1.75);
     border-radius: 999px;
-    padding: 0 0.6875rem 0 0.5625rem;
-    font-size: 0.75rem;
+    padding: 0 calc(var(--spacing) * 2.75) 0 calc(var(--spacing) * 2.25);
+    font-size: var(--text-xs);
     font-weight: 500;
     color: var(--muted-foreground);
     background: transparent;
@@ -91,6 +91,12 @@
   .live.on:hover {
     background: color-mix(in oklab, var(--primary) 22%, transparent);
   }
+  .live:active:not(:disabled) {
+    background: var(--pressed);
+  }
+  .live.on:active:not(:disabled) {
+    background: color-mix(in oklab, var(--primary) 28%, transparent);
+  }
   .live:disabled {
     opacity: 0.5;
   }
@@ -102,8 +108,8 @@
     --tone: var(--primary);
     position: relative;
     display: flex;
-    height: 0.875rem;
-    width: 0.875rem;
+    height: calc(var(--spacing) * 3.5);
+    width: calc(var(--spacing) * 3.5);
     align-items: center;
     justify-content: center;
     border-radius: 50%;
@@ -114,8 +120,8 @@
       opacity var(--motion-press) var(--ease);
   }
   .core {
-    height: 0.375rem;
-    width: 0.375rem;
+    height: calc(var(--spacing) * 1.5);
+    width: calc(var(--spacing) * 1.5);
     border-radius: 50%;
     background: transparent;
     transform: scale(0.4);

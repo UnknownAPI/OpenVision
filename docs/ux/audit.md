@@ -117,3 +117,72 @@ size of a panel follow the hand without a late picture up to 1000 nodes
 5. What is done rarely is found by its name, not by its button.
 
 [concepts.md](concepts.md) says in which three ways this was tried.
+
+## Inventory of the window as it is now
+
+2026-12-15, read in the code of `apps/desktop/src` (not operated by a person). The
+top of this page is the audit of M9; this part lists what the window holds today, place by
+place, with the test ids by which the scenarios find it. Interactions of these surfaces are
+in [interactions.md](interactions.md).
+
+### Places and what crosses them
+
+| Surface | Code | Reached by | What it holds |
+| --- | --- | --- | --- |
+| Place switch | `shell/PlaceSwitch.svelte`, `shell/places.ts` | always, top left | Workflow (Alt 1, `open-workflow`), Datasets (Alt 2, `open-data`), Calibration (Alt 3, `open-studio`), Learning (Alt 4, `open-learn`); places of extensions after them |
+| List of everything | `shell/CommandPalette.svelte` (`palette`) | Ctrl K, Ctrl P | commands, open workflows, project files, nodes and kinds of node, lessons; `>`, `?`, `@` narrow it; the last twelve first |
+| Commands | `shell/commands.ts` | the list, keys, menus | groups File, Edit, Graph, Run, View, Go, the views of the side panel (Ctrl 1 to 9) and the arrangements; outside the workflow place only those marked `anywhere` act |
+| Keys | `shell/KeyList.svelte` (`keys`) | *Keys…* | a search, rows by group, new keys by pressing them (`keys-take`), back to the usual ones (`keys-usual`) |
+| Background tasks | `panels/Tasks.svelte` (`tasks`), sign `tasks-open` in the top bar | the sign, *Background tasks* | *At work* and *Finished* (with *Failures only*), per row progress, *Stop*, the way to the result, details |
+
+### Workflow: running and debugging
+
+| Surface | Code | Reached by | What it holds |
+| --- | --- | --- | --- |
+| Run bar | `shell/RunBar.svelte` | below the graph | *Run* (F5), *Debug* (`debug-run`, Ctrl F5; Shift: stop at the first node), *Cancel* (`run-cancel`, Shift F5) while it runs |
+| Steps of a debug run | `panels/Toolbar.svelte` (`debug-controls`) | only during a debug run | Continue (F8), Step over (F10), Step into (F11), Step out (Shift F11), Pause; a node's own step and breakpoint on the graph |
+| Debug view | `panels/DebugPanel.svelte` (`debug-panel`), in the panel below (Ctrl J) | a debug run shows it | while it stands: the node and why, an expression to evaluate or watch, watches, call stack, values (view, pin), variables, enclosing graphs; breakpoints with condition and iteration, *Pause on* failure or rejected part; otherwise help and recordings |
+| Experiment | `panels/ExperimentPanel.svelte` (`experiment`), a tab of the panel below | *Move changes to an experiment…*, *Move to experiment* in the changes, an `.ovexp.json` | *Run both*, *Apply to workflow*, the changes with their state, the outputs saved beside changed; closing keeps the file |
+
+### Datasets (Alt 2)
+
+| Surface | Code | What it holds |
+| --- | --- | --- |
+| No dataset open | `data/DataHome.svelte` | two parts: *New dataset* (name, licence of the pictures, *Choose empty folder…*) and *Open* (a folder, found datasets, recent ones) |
+| Dataset | `data/DatasetStudio.svelte` (`dataset-studio`) | header: name, version (draft or frozen), *Journey*, undo and redo, *Freeze…*, what works with *Cancel*, *More* (author, close, back to the workflow); bars for an error and a notice; seven tabs (`data-tab-*`): Samples, Annotate, Proposals, Set up, Quality, Evaluate, Train; *Back* to where one came from |
+| Samples | `data/DataSamples.svelte`, `DataFilter.svelte` | table or grid, groups, columns; words, conditions as chips, order, grouping, saved views |
+| Annotate | `data/DataAnnotate.svelte` and its canvas, tools and inspector | see the `annotate.*` interactions |
+| Proposals | `data/DataAssist.svelte` | try a model or a propagation, keep the proposals, accept many |
+| Set up | `data/DataSetup.svelte` | six parts: Import (source, format, assignment, duplicates, grouping, *Preview import*, *Import*, report), Classes (list, add, editor, removal that asks), General (description, metadata fields), Partitions (table, lock with a reason, split by shares with preview, leakage), Versions (verify, compare, start the draft again), Export (format and purpose; data for a training from a frozen version) |
+| Quality | `data/DataQuality.svelte` | seven parts: checks, distribution, duplicate pictures, confounding, annotators, similarity and outliers, more analyses |
+| Evaluate | `data/DataEvaluate.svelte` | studies and searches on the left; a new study (`study-form`), a study with six tabs (Summary, Results, Thresholds, Measurement, Compare, Report), a search (progress, trade-off, trials) |
+| Train | `train/TrainStudio.svelte` (`train`) | trainings (marked to train or compare together), models, active learning, compute environment; seven views: new training, training, comparison, model, selection, queue, computer |
+| — new training | `train/TrainNew.svelte` | version, task, architecture, presets, parameters, variations, device; *Save without training*, *Validate*, *Train* |
+| — training | `train/TrainExperiment.svelte` | state, *Train*, *Stop*, *Delete…*, curves, log, checkpoints, sweep, configuration, report, *Export model* |
+| — model | `train/TrainModelView.svelte` | stage, evidence, *Evaluate* on a chosen partition, verify, approve, retire, variants, delete, open the workflow |
+
+### Calibration (Alt 3)
+
+| Surface | Code | What it holds |
+| --- | --- | --- |
+| Studio | `studio/CalibrationStudio.svelte` (`calibration-studio`) | header: file, *Save* (Ctrl S), *More*, undo and redo, what works with *Cancel*, *Calibrate*, *Back to the workflow*; three panes: views, picture, steps |
+| Views | `studio/StudioViews.svelte` | pictures with role, detection, use, removal; features left out and taken back |
+| Picture | `studio/StudioViewer.svelte` | correction (original, undistorted, valid pixels, rectified plane, its mask), tools, layers |
+| Steps | `studio/StudioSetup.svelte` | Target, Target images, Calibration, Validation, each folding; the next thing to do above them |
+| Results | `studio/StudioResults.svelte` | errors, warnings, plots, *Save calibration…*, *Use … in workflow* |
+| Measure | `studio/StudioMeasure.svelte` | measuring tools, limits and verdicts |
+| Calibrations | `studio/StudioFiles.svelte` | files of calibrations: open, compare two, mark approved or invalid with a note, check against a picture, use in the workflow |
+
+There is **no vision studio** as a surface: `e2e/vision-studio.mjs` is the M5
+demonstration of a workflow with a dataset played through, layers of the viewer, a batch
+and a debug stop, all in the workflow place.
+
+### What follows from the inventory
+
+- Training is still a tab of a dataset, not a place; its seven views live inside it.
+- The datasets place has three levels (tab, part or side list, view) in Set up, Evaluate
+  and Train.
+- Debugging, experiments and timings share the panel below the graph; the debug steps
+  appear in the bar below the graph only while a debug run is there.
+- No test presses the split of partitions, *Step into* and *Step out*, the stop of a
+  training, or the export of a dataset (gaps found while reading the tests).

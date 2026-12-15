@@ -121,7 +121,7 @@
 <Popup anchor={button} {open} opener={testid} role="menu" label={label} class="ov-menu p-1.5" onclose={() => (open = false)} onkeydown={key}>
   <div bind:this={list} style:width="{wide}px" class="flex flex-col" data-testid={testid ? `${testid}-list` : undefined}>
     {#each groups as group, g (g)}
-      {#if group.name}<div class="px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground" class:pt-1={g === 0}>{group.name}</div>{/if}
+      {#if group.name}<div class="px-2 pt-2 pb-1 text-2xs font-medium text-muted-foreground" class:pt-1={g === 0}>{group.name}</div>{/if}
       {#each group.items as item (item.id)}
         {@const Icon = item.icon}
         <button
@@ -142,7 +142,7 @@
               <span class="truncate font-medium">{item.name}</span>
               {#if item.count !== undefined && item.count !== null}<span class="count">{item.count}</span>{/if}
             </span>
-            {#if item.hint}<span class="block truncate text-[11px] text-muted-foreground">{item.hint}</span>{/if}
+            {#if item.hint}<span class="block truncate text-2xs text-muted-foreground">{item.hint}</span>{/if}
           </span>
           {#if item.keys}<span class="ov-key shrink-0">{item.keys}</span>{/if}
           <Check size={14} class="shrink-0 {item.id === value ? 'text-primary' : 'invisible'}" />
@@ -155,18 +155,21 @@
 <style>
   .switch {
     display: flex;
-    height: 2rem;
+    height: calc(var(--spacing) * 8);
     min-width: 0;
     align-items: center;
-    gap: 0.5rem;
+    gap: calc(var(--spacing) * 2);
     border-radius: 10px;
-    padding: 0 0.625rem;
-    font-size: 0.8125rem;
+    padding: 0 calc(var(--spacing) * 2.5);
+    font-size: var(--text-sm);
     font-weight: 600;
   }
   .switch:hover,
   .switch[aria-expanded='true'] {
     background: var(--accent);
+  }
+  .switch:active {
+    background: var(--pressed);
   }
   .switch:focus-visible {
     outline: 2px solid var(--ring);
@@ -176,18 +179,24 @@
     display: flex;
     width: 100%;
     align-items: center;
-    gap: 0.625rem;
-    padding: 0.375rem 0.5rem;
-    font-size: 0.8125rem;
+    gap: calc(var(--spacing) * 2.5);
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2);
+    font-size: var(--text-sm);
     text-align: left;
+  }
+  .row:hover {
+    background: var(--accent);
   }
   .row.on {
     background: var(--chosen);
   }
+  .row:active {
+    background: var(--pressed);
+  }
   .sign {
     display: flex;
-    height: 1.75rem;
-    width: 1.75rem;
+    height: calc(var(--spacing) * 7);
+    width: calc(var(--spacing) * 7);
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
@@ -201,8 +210,8 @@
   .count {
     border-radius: 999px;
     background: var(--field);
-    padding: 0 0.375rem;
-    font-size: 10.5px;
+    padding: 0 calc(var(--spacing) * 1.5);
+    font-size: var(--text-2xs);
     font-variant-numeric: tabular-nums;
     color: var(--muted-foreground);
   }

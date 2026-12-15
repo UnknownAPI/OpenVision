@@ -127,8 +127,10 @@
     width: min(580px, calc(100vw - 32px));
     margin-left: max(-290px, calc(-50vw + 16px));
     overflow: hidden;
-    font-size: 12px;
-    animation: in var(--motion-menu) var(--ease);
+    font-size: var(--text-xs);
+    transition:
+      opacity var(--motion-menu) var(--ease),
+      translate var(--motion-menu) var(--ease);
   }
   .item {
     display: flex;
@@ -143,8 +145,12 @@
   .item.at {
     background: var(--chosen);
   }
-  @keyframes in {
-    from {
+  .item:active {
+    background: var(--pressed);
+  }
+  /* In by a transition: Escape while it comes takes it away from where it is. */
+  @starting-style {
+    .box {
       opacity: 0;
       translate: 0 -6px;
     }

@@ -147,7 +147,7 @@
 {#snippet said(problem: ExpressionProblem)}
   <button
     type="button"
-    class="text-left text-[11px] text-destructive hover:underline"
+    class="text-left text-2xs text-destructive hover:underline"
     title="{problem.message}{problem.start === null ? '' : '. Click: select the affected text'}"
     data-testid="expression-problem"
     onclick={() => show(problem)}
@@ -205,7 +205,7 @@
           onclick={() => pick(suggestion)}
         >
           <span class="font-mono text-xs">{suggestion.insert}</span>
-          <span class="truncate text-[11px] text-muted-foreground">{suggestion.detail}</span>
+          <span class="truncate text-2xs text-muted-foreground">{suggestion.detail}</span>
         </button>
       {/each}
     </div>
@@ -213,7 +213,7 @@
   {/if}
   </div>
 
-  <div class="flex items-center gap-1.5 text-[11px]" data-testid="expression-status">
+  <div class="flex items-center gap-1.5 text-2xs" data-testid="expression-status">
     {#if check === null}
       <span class="text-muted-foreground">checking…</span>
     {:else}
@@ -238,7 +238,7 @@
 
   <!-- This line is there before the answer is: what stands below does not move
        when it comes, also not under a hand that is about to press it. -->
-  <div class="h-4 overflow-x-auto overflow-y-hidden text-[11px] leading-4 whitespace-nowrap [scrollbar-width:none]" data-testid="expression-about">
+  <div class="h-4 overflow-x-auto overflow-y-hidden text-2xs leading-4 whitespace-nowrap [scrollbar-width:none]" data-testid="expression-about">
     {#if check && check.problems[0]}
       {@render said(check.problems[0])}
     {:else if reads.length > 0}

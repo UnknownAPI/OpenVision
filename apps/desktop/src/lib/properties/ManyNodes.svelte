@@ -41,7 +41,7 @@
 <div data-testid="many-nodes">
   <div class="px-3 py-2">
     <div class="text-sm font-semibold">{views.length} nodes selected</div>
-    <div class="truncate text-[11px] text-muted-foreground" title={views.map((v) => v.nodeId).join(', ')}>{few(views.map((v) => v.title))}</div>
+    <div class="truncate text-2xs text-muted-foreground" title={views.map((v) => v.nodeId).join(', ')}>{few(views.map((v) => v.title))}</div>
   </div>
   {#if all.shared.length > 0}<div class="ov-section">Common properties</div>{/if}
   {#each all.shared as s (s.port)}
@@ -60,19 +60,19 @@
         {/if}
       </div>
       {#if draft !== undefined}
-        <p class="flex items-center gap-1 pl-3.5 text-[11px] text-primary" data-testid="proposed-{s.port}">
+        <p class="flex items-center gap-1 pl-3.5 text-2xs text-primary" data-testid="proposed-{s.port}">
           {changesIn(s.port) === 0 ? 'Already set on all of them' : `changes ${changesIn(s.port)} of ${views.length}`}
           <button class="ml-auto rounded-md px-1 text-muted-foreground hover:bg-accent" onclick={() => drop(s.port)}>Leave unchanged</button>
         </p>
       {/if}
-      {#if s.elsewhere.length > 0 && s.settable.length > 0}<p class="pl-3.5 text-[11px] text-muted-foreground" title={s.elsewhere.join(', ')}>{s.elsewhere.length} read{s.elsewhere.length === 1 ? 's' : ''} it from elsewhere and stay{s.elsewhere.length === 1 ? 's' : ''} as {s.elsewhere.length === 1 ? 'it is' : 'they are'}</p>{/if}
+      {#if s.elsewhere.length > 0 && s.settable.length > 0}<p class="pl-3.5 text-2xs text-muted-foreground" title={s.elsewhere.join(', ')}>{s.elsewhere.length} read{s.elsewhere.length === 1 ? 's' : ''} it from elsewhere and stay{s.elsewhere.length === 1 ? 's' : ''} as {s.elsewhere.length === 1 ? 'it is' : 'they are'}</p>{/if}
     </div>
   {:else}
     <p class="px-3 text-muted-foreground">No common properties.</p>
   {/each}
-  {#if all.others.length > 0}<p class="px-3 pt-2 text-[11px] text-muted-foreground" data-testid="not-shared">Only on some nodes: {few(all.others, 8)}.</p>{/if}
+  {#if all.others.length > 0}<p class="px-3 pt-2 text-2xs text-muted-foreground" data-testid="not-shared">Only on some nodes: {few(all.others, 8)}.</p>{/if}
   {#if Object.keys(drafts).length > 0}
-    <div class="sticky bottom-0 mx-2 mt-2 flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-[11px]" data-testid="many-proposed">
+    <div class="sticky bottom-0 mx-2 mt-2 flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-2xs" data-testid="many-proposed">
       <span class="min-w-0 flex-1">{changes.length} change{changes.length === 1 ? '' : 's'} in {touched.size} node{touched.size === 1 ? '' : 's'}, not made yet</span>
       <Button size="xs" disabled={changes.length === 0} onclick={apply} data-testid="many-apply">Apply</Button>
       <Button size="xs" variant="outline" onclick={() => (drafts = {})} data-testid="many-discard">Discard</Button>

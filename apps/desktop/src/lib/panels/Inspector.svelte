@@ -30,6 +30,16 @@
   const MANY = 9;
 
   const view = $derived(model.graph.nodes.find((node) => node.id === model.selectedNode)?.data ?? null);
+
+  /** The identifier is being changed, in place (F2 or a click on it). */
+  let renaming = $state(false);
+  /** One command: everything that names the node follows (`rename_node`). */
+  async function rename(node: string, to: string) {
+    renaming = false;
+    const name = to.trim();
+    if (name === '' || name === node) return;
+    if (await model.edit({ op: 'rename_node', node, to: name })) model.select([name]);
+  }
   // A registered node is described by the catalog, a structured operation
   // by the definition the backend derived for it.
   const definition = $derived(view ? (model.definitions.get(view.typeId)?.definition ?? model.current?.definitions[view.nodeId] ?? null) : null);
@@ -96,9 +106,25 @@
             <button class="tool" class:on={model.following} aria-pressed={model.following} aria-label="Highlight connected nodes" title="Highlight what this node reads and what reads it (Shift+F)" onclick={() => (model.following = !model.following)} data-testid="follow"><Waypoints class="size-3.5" /></button>
             <button class="tool" aria-expanded={more} aria-label="Node details" title="Details, breakpoints and display" onclick={() => (more = !more)} data-testid="node-more"><Settings2 class="size-3.5" /></button>
           </div>
-          <div class="truncate font-mono text-[11px] text-muted-foreground" title="Identifier of this node">{view.nodeId}{#if model.following && model.reach}<span class="font-sans" data-testid="reach"> · reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}</div>
+          {#if renaming}
+            <input
+              class="ov-field mt-0.5 h-6 w-full font-mono text-2xs"
+              aria-label="New identifier of {view.nodeId}"
+              value={view.nodeId}
+              spellcheck="false"
+              data-testid="rename-node-field"
+              {@attach (field: HTMLInputElement) => (field.focus(), field.select())}
+              onkeydown={(event) => {
+                if (event.key === 'Enter') void rename(view.nodeId, event.currentTarget.value);
+                else if (event.key === 'Escape') (event.stopPropagation(), (renaming = false));
+              }}
+              onblur={(event) => renaming && void rename(view.nodeId, event.currentTarget.value)}
+            />
+          {:else}
+          <div class="truncate font-mono text-2xs text-muted-foreground" title="Identifier of this node"><button class="max-w-full truncate rounded-sm text-left hover:text-foreground" title="Rename this node everywhere it is named (F2)" onclick={() => (renaming = true)} data-testid="rename-node">{view.nodeId}</button>{#if model.following && model.reach}<span class="font-sans" data-testid="reach"> · reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}</div>
+          {/if}
           {#each view.bodies as body, index (index)}
-            <button class="mt-1 mr-1 rounded-md bg-field px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent" title="Show the graph of this subgraph" data-testid="open-subgraph-{body.subgraph}" onclick={() => model.enterSubgraph(body.subgraph, view.nodeId)}>
+            <button class="mt-1 mr-1 rounded-md bg-field px-1.5 py-0.5 font-mono text-2xs hover:bg-accent" title="Show the graph of this subgraph" data-testid="open-subgraph-{body.subgraph}" onclick={() => model.enterSubgraph(body.subgraph, view.nodeId)}>
               {view.bodies.length > 1 ? `${body.role}: ` : 'open '}{body.subgraph}
             </button>
           {/each}
@@ -120,7 +146,7 @@
             <!-- Two lines say what it is for; the rest is read on request. -->
             <button class="mt-1 block w-full text-left text-muted-foreground {more ? '' : 'line-clamp-2'}" aria-expanded={more} title={more ? '' : view.description} onclick={() => (more = !more)} data-testid="node-description">{view.description}</button>
             {#if definition && (definition.capabilities.stateful || !definition.capabilities.deterministic || definition.capabilities.side_effects)}
-              <div class="mt-1 flex flex-wrap gap-1 text-[11px]">
+              <div class="mt-1 flex flex-wrap gap-1 text-2xs">
                 {#if definition.capabilities.side_effects}<span class="rounded-md bg-muted px-1.5 text-warning" title="Running this node changes something outside the workflow">Side effects</span>{/if}
                 {#if definition.capabilities.stateful}<span class="rounded-md bg-muted px-1.5 text-muted-foreground" title="Its result depends on earlier runs">Stateful</span>{/if}
                 {#if !definition.capabilities.deterministic}<span class="rounded-md bg-muted px-1.5 text-muted-foreground" title="The same inputs may give another result">Non-deterministic</span>{/if}
@@ -129,7 +155,7 @@
           {/if}
           {#each files as file (file.path)}
             <button
-              class="mt-1 flex max-w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-[11px] {file.missing ? 'text-destructive' : 'text-muted-foreground'} hover:bg-accent hover:text-foreground"
+              class="mt-1 flex max-w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-2xs {file.missing ? 'text-destructive' : 'text-muted-foreground'} hover:bg-accent hover:text-foreground"
               title={file.missing ? `${file.path} is not there` : `Show ${file.path} in the project`}
               disabled={file.missing || !model.bench.project.all.some((entry) => entry.path === file.path)}
               data-testid="node-file"
@@ -138,7 +164,7 @@
               <File class="size-3 shrink-0" /><span class="truncate">{file.path}</span>
             </button>
           {/each}
-          <div class="mt-2 rounded-lg bg-field px-2 py-1.5 text-[11px] text-muted-foreground" class:hidden={!more && breaks.length === 0} data-opener="node-more">
+          <div class="mt-2 rounded-lg bg-field px-2 py-1.5 text-2xs text-muted-foreground" class:hidden={!more && breaks.length === 0} data-opener="node-more">
             <div class="flex items-center gap-3" title="Pause a debug run (Ctrl+F5) at this node">
               Breakpoint
               {#each ['before', 'after'] as const as when (when)}
@@ -162,21 +188,21 @@
         </div>
 
         {#if trying}
-          <div class="sticky top-0 z-10 mx-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted px-2 py-1 text-[11px]" data-testid="trying">
+          <div class="sticky top-0 z-10 mx-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted px-2 py-1 text-2xs" data-testid="trying">
             <span class="min-w-0 flex-1">Preview: the workflow is unchanged.{model.trying.pending ? ' …' : ''}</span>
+            {#if model.trying.reused.length > 0}<span class="w-full text-muted-foreground" title="Their results from the last run were used as they were: only what the change reaches ran" data-testid="try-reused">Not run again, results reused: <span class="font-mono">{model.trying.reused.join(', ')}</span></span>{/if}
             <Button size="xs" disabled={!model.trying.changed} onclick={() => model.trying.keep()} data-testid="try-keep">Apply</Button>
             <Button size="xs" variant="outline" onclick={() => model.trying.discard()} data-testid="try-discard">Discard</Button>
-            <label class="flex w-full items-center gap-1 text-[11px] text-muted-foreground"><input type="checkbox" class="size-3.5 accent-primary" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />Include downstream nodes</label>
+            <label class="flex w-full items-center gap-1 text-2xs text-muted-foreground"><input type="checkbox" class="size-3.5 accent-primary" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />Include downstream nodes</label>
           </div>
         {/if}
-        {#if model.trying.problem && model.trying.of === view.nodeId}<div class="px-3 py-1 text-[11px] text-destructive" data-testid="try-problem">{model.trying.problem}</div>{/if}
         <BodiesSection {model} {view} />
 
         {#if view.errors.length + view.warnings.length > 0}
           <div class="px-3 py-2" data-testid="inspector-diagnostics">
             {#each [...view.errors, ...view.warnings] as diagnostic, index (index)}
               <div class:text-destructive={diagnostic.severity === 'error'} class:text-warning={diagnostic.severity === 'warning'}>
-                {diagnostic.message} <span class="font-mono text-[11px] opacity-70">[{diagnostic.code}]</span>
+                {diagnostic.message} <span class="font-mono text-2xs opacity-70">[{diagnostic.code}]</span>
               </div>
             {/each}
           </div>
@@ -191,8 +217,8 @@
             <div class="px-3 py-1" data-testid="inspector-type-param-{param.id}">
               <div class="flex items-center gap-1.5">
                 <span class="truncate" title={param.description}>{param.name}</span>
-                {#if param.constraints.length > 0}<span class="text-[11px] text-muted-foreground" title="The type must have these capabilities">{param.constraints.join(', ')}</span>{/if}
-                <span class="ml-auto font-mono text-[11px]" class:text-destructive={param.resolved === null} data-testid="type-param-resolved">{param.resolvedText}</span>
+                {#if param.constraints.length > 0}<span class="text-2xs text-muted-foreground" title="The type must have these capabilities">{param.constraints.join(', ')}</span>{/if}
+                <span class="ml-auto font-mono text-2xs" class:text-destructive={param.resolved === null} data-testid="type-param-resolved">{param.resolvedText}</span>
               </div>
               <div class="mt-1">
                 <TypePicker value={param.explicit} types={model.types} allowNone="Inferred" label="Type for {param.name}" onchange={(type) => model.edit({ op: 'set_type_argument', node: view.nodeId, param: param.id, type })} />
@@ -218,7 +244,7 @@
             <!-- What a person opens or closes holds for the next node as well. -->
             <summary class="cursor-pointer px-3 pt-3 pb-1.5 font-semibold text-muted-foreground" onclick={(event) => model.memory.set('advanced', !(event.currentTarget.parentElement as HTMLDetailsElement).open)}>Advanced ({advanced.length})</summary>
             {#each [...new Set(advanced.map((r) => r.group))] as title (title)}
-              {#if title}<div class="px-3 pt-1.5 pb-1 text-[11px] font-semibold text-muted-foreground">{title}</div>{/if}
+              {#if title}<div class="px-3 pt-1.5 pb-1 text-2xs font-semibold text-muted-foreground">{title}</div>{/if}
               {@render rows(advanced.filter((r) => r.group === title))}
             {/each}
           </details>
@@ -235,12 +261,15 @@
           <div class="ov-section">{model.debug.paused ? 'Paused run (so far)' : 'Last run'}{view.stale && !model.debug.paused ? ' (out of date)' : ''}</div>
           <div class="px-3 pb-2" data-testid="inspector-run">
             <span class:text-success={view.status === 'ok'} class:text-destructive={view.status === 'failed'}>{view.status}</span>
-            {#if view.durationNs !== null}<span class="text-muted-foreground"> · {formatDuration(view.durationNs)}</span>{/if}
+            {#if view.durationNs !== null}<span class="text-muted-foreground"> · <span class="ov-value">{formatDuration(view.durationNs)}</span></span>{/if}
             {#if view.runError}
-              <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-[11px] opacity-70">[{view.runError.code ?? view.runError.kind}]</span></div>
+              <div class="mt-1 text-destructive">{view.runError.message} <span class="font-mono text-2xs opacity-70">[{view.runError.code ?? view.runError.kind}]</span></div>
             {/if}
           </div>
         {/if}
+        <!-- At the bottom edge, over what is there: a preview that fails while a value is in
+             the hand moves nothing beside it. -->
+        {#if model.trying.problem && model.trying.of === view.nodeId}<div class="sticky bottom-0 z-10 mx-2 mt-2 rounded-lg bg-panel px-2 py-1 text-2xs text-destructive shadow-sm" role="status" data-testid="try-problem">{model.trying.problem}</div>{/if}
       {/key}
     {:else if model.selection.length > 1}
       {#key model.selection.join('\n')}<ManyNodes {model} />{/key}
@@ -258,7 +287,7 @@
     height: 1.5rem;
     padding: 0 0.375rem;
     border-radius: var(--radius-md);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     color: var(--muted-foreground);
   }
   .tool:hover:not(:disabled),

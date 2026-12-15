@@ -91,7 +91,7 @@
   }
   .name {
     position: absolute;
-    inset: 0 1.5rem 0 0.5rem;
+    inset: 0 calc(var(--spacing) * 6) 0 calc(var(--spacing) * 2);
     overflow: hidden;
     align-content: center;
     text-overflow: ellipsis;

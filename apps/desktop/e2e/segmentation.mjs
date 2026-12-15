@@ -127,6 +127,25 @@ async function main() {
   check(true, `the four components are drawn as overlays (layers: ${v.layers.map((l) => `${l.key}×${l.overlays}`).join(', ')})`);
   await shot('90-segmentation-blobs');
 
+  console.log('an instance chosen in the image and in the results');
+  // A click on a blob: it is emphasised, its card says which and its values, its row is selected.
+  const blobs = v.layers.find((l) => l.key.includes('blobs') && l.overlays === 4);
+  check(blobs?.at != null, 'a point on a blob is known');
+  await page.mouse('mouseMoved', blobs.at.x, blobs.at.y, { buttons: 0 });
+  await page.mouse('mousePressed', blobs.at.x, blobs.at.y);
+  await page.mouse('mouseReleased', blobs.at.x, blobs.at.y);
+  v = await settled('primary', `v.instance !== null && v.instance.key.includes('blobs')`, 'the blob chosen');
+  check(v.instance.of === 4 && v.instance.facts.length > 0, `the chosen blob is item ${v.instance.item + 1} of 4, with its values (${v.instance.facts.map((f) => `${f.name} ${f.text}`).join(', ')})`);
+  check((await page.evaluate(text(tid('instance-card')))).includes(`Item ${v.instance.item + 1} of 4`), 'the viewer shows its card');
+  const row = (item) => `${tid('inspector-output-blobs')} ${tid(`value-item-${item}`)}`;
+  await page.waitFor(`${q(row(v.instance.item))}?.getAttribute('aria-selected') === 'true'`, 'its row selected in the results');
+  check(true, 'its row in the results is selected with it');
+  const other = (v.instance.item + 1) % 4;
+  await page.click(row(other));
+  v = await settled('primary', `v.instance?.item === ${other}`, 'the blob chosen by its row');
+  check((await page.evaluate(text(tid('instance-card')))).includes(`Item ${other + 1} of 4`), 'a row of the results chooses its blob in the image');
+  await shot('90b-segmentation-instance');
+
   console.log('the label image as a raster overlay');
   await layerOf('label_overlay', 'drawing');
   v = await settled('primary', `v.rasters.drawn.length === 1 && v.rasters.drawn[0].loaded`, 'the label raster drawn');

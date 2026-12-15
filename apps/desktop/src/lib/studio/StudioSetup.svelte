@@ -12,6 +12,8 @@
   import type { StudioModel } from '$lib/state/studio.svelte';
   import type { TypeMap } from '$lib/types';
   import MethodForm from './MethodForm.svelte';
+  import { Input } from '$lib/components/ui/input';
+  import SettingRow from '$lib/properties/SettingRow.svelte';
   import { nextOf, stepsOf, type StepId } from './steps';
 
   let { studio, types, estimate, results }: { studio: StudioModel; types: TypeMap; estimate: () => void; results: () => void } = $props();
@@ -128,19 +130,16 @@
       <summary class="flex items-center gap-2"><span class="font-semibold">Camera and lens settings</span><span class="ml-auto truncate text-muted-foreground">{[view.setup.camera, view.setup.lens].filter(Boolean).join(', ') || 'Not recorded'}</span></summary>
       <div class="flex flex-col gap-0.5 pt-2" data-testid="studio-setup">
         {#each setup as field (field.id)}
-          <label class="ov-row"><span>{field.title}</span><input class="ov-field w-full" value={view.setup[field.id]} onchange={(e) => setSetup({ [field.id]: e.currentTarget.value })} /></label>
+          <SettingRow name={field.title} source={view.setup[field.id] ? 'set' : 'unset'} testid="studio-setup-{field.id}">
+            <Input class="h-6 w-full" aria-label={field.title} placeholder="Not recorded" value={view.setup[field.id]} onchange={(e) => setSetup({ [field.id]: e.currentTarget.value })} />
+          </SettingRow>
         {/each}
-        <label class="ov-row"><span class="text-muted-foreground" title="Pixels combined by the sensor; 0: not recorded">Binning</span><NumberField class="w-full" min={0} whole value={view.setup.binning} onchange={(n) => setSetup({ binning: n })} /></label>
-        <label class="ov-row"
-          ><span class="text-muted-foreground">Working distance</span><NumberField
-            class="w-full"
-            min={0}
-            value={view.setup.working_distance}
-            unit="mm"
-            optional
-            onchange={(n) => setSetup({ working_distance: n })}
-          /></label
-        >
+        <SettingRow name="Binning" description="Pixels combined by the sensor; 0: not recorded" source={view.setup.binning ? 'set' : 'unset'} testid="studio-setup-binning">
+          <NumberField class="w-full" min={0} whole value={view.setup.binning} label="Binning" onchange={(n) => setSetup({ binning: n })} />
+        </SettingRow>
+        <SettingRow name="Working distance" source={view.setup.working_distance != null ? 'set' : 'unset'} testid="studio-setup-working-distance">
+          <NumberField class="w-full" min={0} value={view.setup.working_distance} unit="mm" optional placeholder="Not recorded" label="Working distance" onchange={(n) => setSetup({ working_distance: n })} />
+        </SettingRow>
       </div>
     </details>
   </div>

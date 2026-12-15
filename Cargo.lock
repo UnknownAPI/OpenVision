@@ -2892,6 +2892,7 @@ dependencies = [
  "ov-eval",
  "ov-ext-example",
  "ov-git",
+ "ov-learn",
  "ov-session",
  "ov-std",
  "ov-tasks",

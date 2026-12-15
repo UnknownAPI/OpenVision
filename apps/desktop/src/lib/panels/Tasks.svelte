@@ -58,16 +58,16 @@
       {#if badly(t)}<CircleX class="size-3.5 shrink-0 text-destructive" />{:else if t.status === 'completed'}<CircleCheck class="size-3.5 shrink-0 text-success" />{:else if isOver(t)}<CircleX class="size-3.5 shrink-0 text-muted-foreground" />{:else}<LoaderCircle class="size-3.5 shrink-0 text-primary {t.status === 'queued' || t.status === 'waiting' ? '' : 'animate-spin motion-reduce:animate-none'}" />{/if}
       <button class="min-w-0 flex-1 text-left" aria-expanded={chosen === known.key} onclick={() => (chosen = chosen === known.key ? null : known.key)}>
         <span class="block truncate">{t.title}</span>
-        <span class="block truncate text-[11px] text-muted-foreground">{t.status === 'cancelling' ? 'Stopping' : titled(t.status)}{far(t) ? ` · ${far(t)}` : ''}</span>
+        <span class="block truncate text-2xs text-muted-foreground">{t.status === 'cancelling' ? 'Stopping' : titled(t.status)}{far(t) ? ` · ${far(t)}` : ''}</span>
       </button>
       {#if leads}<Button size="xs" variant="ghost" onclick={() => tasks.go(known)} data-testid="task-go-{t.id}">{leads.to.name}</Button>{/if}
       {#if !isOver(t) && t.status !== 'cancelling'}<Button size="xs" variant="ghost" onclick={() => tasks.stop(known)} data-testid="task-stop-{t.id}">Stop</Button>{/if}
     </div>
     {#if t.progress.of > 0 && !isOver(t)}<progress class="mt-1 block h-1 w-full" max={t.progress.of} value={t.progress.done} aria-label="How far {t.title} is"></progress>{/if}
-    {#if t.failure}<p class="ov-text mt-1 ml-5.5 text-[11px] text-destructive">{t.failure.message}</p>{/if}
-    {#if t.status === 'interrupted'}<p class="ov-text mt-1 ml-5.5 text-[11px] text-muted-foreground">The application ended before this task finished. Completed work is kept{leads ? ' and can be resumed in its studio' : ''}.</p>{/if}
+    {#if t.failure}<p class="ov-text mt-1 ml-5.5 text-2xs text-destructive">{t.failure.message}</p>{/if}
+    {#if t.status === 'interrupted'}<p class="ov-text mt-1 ml-5.5 text-2xs text-muted-foreground">The application ended before this task finished. Completed work is kept{leads ? ' and can be resumed in its studio' : ''}.</p>{/if}
     {#if chosen === known.key}
-      <dl class="mt-1 ml-5.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-[11px]" data-testid="task-details">
+      <dl class="mt-1 ml-5.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-2xs" data-testid="task-details">
         {#each [['Type', t.kind], ['Subject', t.subject], ['Started', when(t.started ?? t.created)], ['Ended', t.ended ? when(t.ended) : null], ['Started by', `${t.by.name || 'not recorded'}${t.by.agent ? ' (program)' : ''}`], ['Runs in', `${t.program.name}, process ${t.program.process}`], ['Backend', t.needs.backend], ['Memory', t.needs.memory_mb ? `${t.needs.memory_mb} MiB expected` : null], ['Error code', t.failure?.code]] as [what, value] (what)}
           {#if value}<dt class="text-muted-foreground">{what}</dt><dd class="truncate" title={value}>{value}</dd>{/if}
         {/each}
@@ -89,19 +89,19 @@
             <ul aria-label="At work" data-testid="tasks-active">{#each tasks.active as t (t.key)}{@render one(t)}{/each}</ul>
           {/if}
           {#if tasks.all.some((t) => isOver(t.task))}
-            <div class="flex items-center gap-2 px-2 pt-2 pb-1 text-[11px] text-muted-foreground">
+            <div class="flex items-center gap-2 px-2 pt-2 pb-1 text-2xs text-muted-foreground">
               <span class="flex-1">Finished</span>
               {#if which === 'failed' || tasks.all.some((t) => badly(t.task))}
                 <button class="rounded-md px-1.5 hover:bg-accent" aria-pressed={which === 'failed'} class:text-primary={which === 'failed'} onclick={() => (which = which === 'all' ? 'failed' : 'all')} data-testid="tasks-failed">Failures only</button>
               {/if}
             </div>
             <ul aria-label="Ended" data-testid="tasks-over">{#each over.slice(0, most) as t (t.key)}{@render one(t)}{/each}</ul>
-            {#if over.length > most}<button class="px-2 py-1 text-[11px] text-muted-foreground underline" onclick={() => (most += PAGE)}>{over.length - most} more</button>{/if}
+            {#if over.length > most}<button class="px-2 py-1 text-2xs text-muted-foreground underline" onclick={() => (most += PAGE)}>{over.length - most} more</button>{/if}
           {:else if tasks.active.length === 0}
             <p class="ov-text p-2 text-muted-foreground">No background tasks. Imports, evaluations, optimizations, trainings, recordings and calibrations are listed here.</p>
           {/if}
         </div>
-        <p class="ov-text shrink-0 border-t px-3 py-1.5 text-[11px] text-muted-foreground">Tasks stop when their application closes{tasks.all.some((t) => t.folder) ? `. Datasets keep their list: ${[...new Set(tasks.all.flatMap((t) => (t.folder ? [fileName(t.folder)] : [])))].join(', ')}` : ''}.</p>
+        <p class="ov-text shrink-0 border-t px-3 py-1.5 text-2xs text-muted-foreground">Tasks stop when their application closes{tasks.all.some((t) => t.folder) ? `. Datasets keep their list: ${[...new Set(tasks.all.flatMap((t) => (t.folder ? [fileName(t.folder)] : [])))].join(', ')}` : ''}.</p>
       </div></Popup>
     {/if}
   </span>

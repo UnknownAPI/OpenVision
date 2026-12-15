@@ -111,7 +111,7 @@
             data-testid="choice-{entry.path}"
           >
             <span class="max-w-[70%] shrink-0 truncate" class:font-semibold={reads.has(entry.path)}>{entry.path.slice(at + 1)}</span>
-            <span class="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{entry.path.slice(0, Math.max(0, at))}</span>
+            <span class="min-w-0 flex-1 truncate text-2xs text-muted-foreground">{entry.path.slice(0, Math.max(0, at))}</span>
             {#if entry.problems?.length}<CircleAlert size={12} class="shrink-0 self-center text-destructive" aria-label="has problems" />{/if}
           </button>
         {:else}

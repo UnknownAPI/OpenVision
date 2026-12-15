@@ -102,6 +102,8 @@ export interface OutputRow {
   /** The last run did not fill this diagnostic output at its level: the
    * value shown is an empty form, not a result. */
   omitted: boolean;
+  /** Another node of the graph reads it, or the workflow publishes it. */
+  connected: boolean;
 }
 
 /** A type parameter of a generic node and what it stands for here. */
@@ -431,6 +433,7 @@ export function projectGraph(
         published: published.has(edgeId(nodeId, port.id)),
         diagnostic: ('diagnostic' in port ? (port.diagnostic as DiagnosticLevel | undefined) : undefined) ?? null,
         omitted: omitted.has(port.id),
+        connected: false,
       };
     });
 
@@ -481,6 +484,8 @@ export function projectGraph(
       },
     });
   }
+  const read = new Set(edges.map((edge) => edgeId(edge.source, edge.sourceHandle)));
+  for (const node of nodes) for (const port of node.data.outputs) port.connected = port.published || read.has(edgeId(node.id, port.id));
   return { nodes, edges };
 }
 

@@ -103,7 +103,7 @@
   }
 </script>
 
-{#if view}<p class="px-3 pt-1 pb-2 text-[11px] leading-snug text-muted-foreground">What the workflow is given when it runs. A run value is used only for runs started here; the default is saved with the workflow.</p>{/if}
+{#if view}<p class="px-3 pt-1 pb-2 text-2xs leading-snug text-muted-foreground">What the workflow is given when it runs. A run value is used only for runs started here; the default is saved with the workflow.</p>{/if}
 <div class="flex items-center gap-1 pr-3">
   {#if view}<span class="flex-1"></span>{:else}<h3 class="ov-section flex-1">Inputs</h3>{/if}
   {#if missing.length > 0}
@@ -133,7 +133,7 @@
 
 <Arranged bind:this={arranged} {parts} shown={seen} side="input" onarrange={arrange} {says} {row} />
 {#if inputs.length === 0 || seen?.size === 0}
-  <p class="px-3 py-1 text-[11px] text-muted-foreground">{inputs.length > 0 ? 'No matching input.' : inside ? 'This subgraph has no inputs.' : 'No inputs. Declare one to run the workflow with different values.'}</p>
+  <p class="px-3 py-1 text-2xs text-muted-foreground">{inputs.length > 0 ? 'No matching input.' : inside ? 'This subgraph has no inputs.' : 'No inputs. Declare one to run the workflow with different values.'}</p>
 {/if}
 
 {#snippet row(id: InterfaceId, arranging: Arranging)}
@@ -147,7 +147,7 @@
     <div class="line" class:wide>
       <button class="name" aria-expanded={opened === id} title={input.description || 'Definition of this input'} onclick={() => (opened = opened === id ? null : id)} data-testid="input-about-{id}">
         <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(input.type, types)}"></span>
-        <span class="truncate">{id}</span>{#if wide && !own && !inside && input.default != null}<span class="text-[11px] text-muted-foreground">default</span>{/if}<span class="sr-only">{formatType(input.type, types)}</span>
+        <span class="truncate">{id}</span>{#if wide && !own && !inside && input.default != null}<span class="text-2xs text-muted-foreground">default</span>{/if}<span class="sr-only">{formatType(input.type, types)}</span>
       </button>
       {#if own && !inside}
         <button class="changed" aria-label="Use the default of {id}" title={input.default == null ? 'Clear the run value' : `Runs with ${formatLiteral(given[id] ?? null)}. Use the default again: ${formatLiteral(input.default)}`} onclick={() => run(id, null)} data-testid="input-reset-{id}"></button>

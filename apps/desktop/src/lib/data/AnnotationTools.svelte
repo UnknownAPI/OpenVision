@@ -81,12 +81,18 @@
 <!-- What the tool can be told stands beside the tools, above them where there is no room. -->
 <div class="flex min-w-0 flex-row-reverse flex-wrap-reverse justify-end gap-1.5">
   {#if annotate.suggestion}
-    <div class="group found" data-testid="assist-found">
-      <span class="px-1.5">
+    <div class="group found" data-testid="assist-found" data-fresh={annotate.fresh}>
+      <span class="px-1.5" class:text-muted-foreground={!annotate.fresh}>
         {annotate.suggestion.found.annotations.length === 0 ? 'No area found' : `${annotate.suggestion.found.annotations.length} proposed`}
-        <span class="text-muted-foreground">{number(annotate.suggestion.found.duration_ms, 3)} ms</span>
+        <span class="text-muted-foreground">{annotate.fresh ? `${number(annotate.suggestion.found.duration_ms, 3)} ms` : 'for the earlier points'}</span>
       </span>
-      <button class="tool word strong" disabled={annotate.suggestion.found.annotations.length === 0} title="Keeps it as a proposal to review (Enter)" onclick={() => annotate.accept()} data-testid="assist-accept">Keep</button>
+      <button
+        class="tool word strong"
+        disabled={annotate.suggestion.found.annotations.length === 0 || !annotate.fresh}
+        title={annotate.fresh ? 'Keeps it as a proposal to review (Enter)' : 'This answers the earlier points; the answer to the new ones is on its way'}
+        onclick={() => annotate.accept()}
+        data-testid="assist-accept">Keep</button
+      >
       {#if annotate.refines}
         <button class="tool word" title="Runs again with the same points, starting from this area" onclick={() => annotate.assist(true)} data-testid="assist-refine">Refine</button>
       {/if}

@@ -8,7 +8,7 @@
 </script>
 
 <AskSheet label="Close OpenVision Studio?" testid="leave-question" leave={() => question.answer(null)}>
-  <h2 class="text-sm font-semibold">Close OpenVision Studio?</h2>
+  <h2 class="text-sm font-semibold">{question.unsaved.length > 0 ? "Save changes before closing?" : "Close OpenVision Studio?"}</h2>
   {#if question.unsaved.length > 0}
     <div>
       <p class="text-muted-foreground">Unsaved changes in</p>
@@ -22,8 +22,8 @@
     </div>
   {/if}
   <div class="flex justify-end gap-1.5">
-    <Button class="mr-auto" size="xs" variant="ghost" onclick={() => question.answer('lose')} data-testid="leave-lose">{question.unsaved.length > 0 ? 'Close without saving' : 'Stop and close'}</Button>
+    <Button class="mr-auto" size="xs" variant="ghost" onclick={() => question.answer('lose')} data-testid="leave-lose">{question.unsaved.length > 0 ? "Don't save" : 'Stop and close'}</Button>
     <Button size="xs" variant="outline" onclick={() => question.answer(null)} data-testid="leave-keep">Cancel</Button>
-    {#if question.unsaved.length > 0}<Button size="xs" onclick={() => question.answer('save')} data-testid="leave-save">{question.unsaved.length > 1 ? 'Save all and close' : 'Save and close'}</Button>{/if}
+    {#if question.unsaved.length > 0}<Button size="xs" onclick={() => question.answer('save')} title={question.unsaved.length > 1 ? 'Saves every workflow, then closes' : 'Saves, then closes'} data-testid="leave-save">{question.unsaved.length > 1 ? 'Save all' : 'Save'}</Button>{/if}
   </div>
 </AskSheet>

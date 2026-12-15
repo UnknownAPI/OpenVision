@@ -10,7 +10,9 @@
 //   of the tensor and its values, computed by hand (y = x · scale + 0.5 for
 //   x = [[1, 2, 3], [4, 5, 6]] and scale (1, 10, 100));
 // - the window is bounded: it shows the element count and never more than
-//   the backend returned.
+//   the backend returned;
+// - a postprocessing value tried after the model reuses the model's output,
+//   and the window says so (M9.25 E83).
 //
 // Windows only (WebView2 remote debugging). Build first:
 //
@@ -44,6 +46,10 @@ const work = mkdtempSync(join(tmpdir(), 'ov-e2e-inference-'));
 const example = join(root, 'examples', 'inference');
 for (const file of ['reference_inference.ovflow.json', 'affine.exmodel.json', 'bias.npy']) cpSync(join(example, file), join(work, file));
 const workflowPath = join(work, 'reference_inference.ovflow.json');
+// A step of postprocessing after the model: its bounds are tried below.
+const flow = JSON.parse(readFileSync(workflowPath, 'utf8'));
+flow.nodes.clip = { type: 'std.tensor.clamp', type_version: 1, inputs: { tensor: { connection: { node: 'y', port: 'tensor' } }, min: { const: 0 }, max: { const: 100 } } };
+writeFileSync(workflowPath, JSON.stringify(flow, null, 2));
 mkdirSync(output, { recursive: true });
 
 const app = spawn(APP, [workflowPath], {
@@ -75,7 +81,7 @@ async function main() {
   };
   const outputText = (port) => page.evaluate(text(tid(`inspector-output-${port}`)));
 
-  await page.waitFor(`document.querySelectorAll('.ov-node').length >= 9`, 'the workflow', 30_000);
+  await page.waitFor(`document.querySelectorAll('.ov-node').length >= 10`, 'the workflow', 30_000);
   await page.click('[title="Run the workflow (F5)"]');
   await page.waitFor(`${text(tid('status-bar'))}.includes('Last run: completed')`, 'the run', 60_000);
 
@@ -100,6 +106,23 @@ async function main() {
   check(JSON.stringify(rows) === JSON.stringify([['0', '1.5', '20.5', '300.5'], ['3', '4.5', '50.5', '600.5']]), `values in rows of the last axis (${JSON.stringify(rows)})`);
   check((await page.evaluate(text(tid('tensor-range')))).includes('of 6'), 'the window says how many elements there are');
   await shot('95-inference-tensor-window');
+
+  console.log('a postprocessing value tried reuses what the model computed');
+  const stored = readFileSync(workflowPath, 'utf8');
+  await select('clip');
+  await page.waitFor(`${q(tid('try-values'))} !== null && !${q(tid('try-values'))}.disabled`, 'try values');
+  await page.click(tid('try-values'));
+  await page.waitFor(`${q(tid('try-max'))} !== null`, 'the bound to try');
+  for (const step of [0.25, 0.5, 0.75]) {
+    await page.evaluate(`(() => { const s = ${q(tid('try-max'))}; s.value = String(Number(s.min) + (Number(s.max) - Number(s.min)) * ${step}); s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await page.pause(150);
+  }
+  await page.waitFor(`['exact', 'downstream'].includes(${q(tid('preview-note'))}?.dataset.level)`, 'the exact preview', 60_000);
+  await page.waitFor(`${text(tid('try-reused'))}.includes('infer')`, 'the model output said to be reused', 30_000);
+  const reused = (await page.evaluate(text(tid('try-reused')))).replace(/\s+/g, ' ').trim();
+  check(reused.includes('infer'), `the model is not run again for a postprocessing value, and the window says so (${reused})`);
+  check(readFileSync(workflowPath, 'utf8') === stored, 'trying changed nothing in the workflow file');
+  await shot('96-inference-reused');
   page.close();
 }
 

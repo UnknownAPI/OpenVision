@@ -24,6 +24,7 @@ ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 ov-ext-example.workspace = true
+ov-learn.workspace = true
 ov-std.workspace = true
 
 [lints]

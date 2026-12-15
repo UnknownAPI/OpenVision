@@ -344,6 +344,99 @@ fn an_extraction_that_would_not_be_equivalent_changes_nothing() {
 }
 
 #[test]
+fn a_node_is_renamed_everywhere_it_is_named() {
+    let mut s = measuring();
+    let before = s.run().unwrap();
+    let place = s.layout().nodes[&node("scale")];
+
+    s.apply(command(
+        json!({"op": "rename_node", "node": "scale", "to": "gain_stage"}),
+    ))
+    .unwrap();
+    assert_eq!(s.diagnostics(), []);
+    let workflow = s.workflow();
+    assert!(!workflow.nodes.contains_key(&node("scale")));
+    // A connection, an expression and an `after` list named it; so did nothing else.
+    assert_eq!(
+        workflow.nodes[&node("offset")].inputs["a"],
+        Binding::Connection {
+            node: node("gain_stage"),
+            port: ov_core::PortId::new("result").unwrap()
+        }
+    );
+    assert_eq!(
+        workflow.nodes[&node("shifted")].inputs["a"],
+        Binding::Expression("$gain_stage.result + gain + @x".into())
+    );
+    assert!(
+        workflow.nodes[&node("gain_stage")]
+            .after
+            .contains(&node("first"))
+    );
+    // It keeps its place on the canvas, and the run is the same.
+    assert_eq!(s.layout().nodes[&node("gain_stage")], place);
+    let after = s.run().unwrap();
+    assert_eq!(float(&after, "shifted"), float(&before, "shifted"));
+
+    // What runs after it, and the outputs it publishes, follow too.
+    s.apply(command(
+        json!({"op": "rename_node", "node": "shifted", "to": "moved"}),
+    ))
+    .unwrap();
+    let workflow = s.workflow();
+    assert!(workflow.nodes[&node("last")].after.contains(&node("moved")));
+    assert_eq!(
+        workflow.outputs[&InterfaceId::new("shifted").unwrap()]
+            .source
+            .node,
+        node("moved")
+    );
+    assert_eq!(s.diagnostics(), []);
+
+    // One undo step each.
+    s.undo().unwrap();
+    assert!(s.workflow().nodes.contains_key(&node("shifted")));
+    s.undo().unwrap();
+    assert!(s.workflow().nodes.contains_key(&node("scale")));
+    assert_eq!(s.layout().nodes[&node("scale")], place);
+
+    let error = s
+        .apply(command(
+            json!({"op": "rename_node", "node": "scale", "to": "offset"}),
+        ))
+        .unwrap_err();
+    assert!(
+        matches!(error, SessionError::Edit(EditError::DuplicateNode(_))),
+        "{error}"
+    );
+    let error = s
+        .apply(command(
+            json!({"op": "rename_node", "node": "nothing", "to": "x"}),
+        ))
+        .unwrap_err();
+    assert!(
+        matches!(error, SessionError::Edit(EditError::UnknownNode(_))),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_node_inside_a_subgraph_is_renamed_there() {
+    let mut s = measuring();
+    s.apply(extract(&["offset", "report"], "prepare")).unwrap();
+    s.apply(command(json!({"op": "within", "subgraph": "prepare",
+        "command": {"op": "rename_node", "node": "offset", "to": "plus_one"}})))
+        .unwrap();
+    assert_eq!(s.diagnostics(), []);
+    let inside = &s.workflow().subgraphs[&sub("prepare")];
+    assert!(inside.nodes.contains_key(&node("plus_one")));
+    assert_eq!(
+        inside.nodes[&node("report")].inputs["value"],
+        Binding::Expression("$plus_one.result * 2.0".into())
+    );
+}
+
+#[test]
 fn a_variable_is_renamed_everywhere_it_is_named() {
     let mut s = measuring();
     s.transact(

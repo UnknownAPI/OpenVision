@@ -206,7 +206,7 @@
     {disabled}
     {placeholder}
   />
-  {#if invalid}<p class="text-[11px] text-destructive" role="alert" data-testid="scalar-problem">{numeric ? `Needs ${whole ? 'a whole number' : 'a number'}${rangeText && rangeText !== 'any number' ? ` ${rangeText}` : ''}. Not applied.` : 'Invalid value. Not applied.'}</p>{/if}
+  {#if invalid}<p class="text-2xs text-destructive" role="alert" data-testid="scalar-problem">{numeric ? `Needs ${whole ? 'a whole number' : 'a number'}${rangeText && rangeText !== 'any number' ? ` ${rangeText}` : ''}. Not applied.` : 'Invalid value. Not applied.'}</p>{/if}
 </div>
 
 <style>

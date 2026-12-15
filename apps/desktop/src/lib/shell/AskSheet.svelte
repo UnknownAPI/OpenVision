@@ -46,7 +46,7 @@
     border: 0;
     background: oklch(0.15 0.01 255 / 0.28);
     color: var(--foreground);
-    animation: in var(--motion-menu) var(--ease);
+    transition: opacity var(--motion-menu) var(--ease);
   }
   .box {
     position: fixed;
@@ -58,13 +58,15 @@
     gap: 8px;
     width: min(400px, calc(100vw - 32px));
     padding: 14px;
-    font-size: 12px;
+    font-size: var(--text-xs);
     outline: none;
     translate: -50% -50%;
-    animation: in var(--motion-menu) var(--ease);
+    transition: opacity var(--motion-menu) var(--ease);
   }
-  @keyframes in {
-    from {
+  /* In by a transition, so that Escape while it comes takes it away from where it is. */
+  @starting-style {
+    .layer,
+    .box {
       opacity: 0;
     }
   }

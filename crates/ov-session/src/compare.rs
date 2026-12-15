@@ -353,6 +353,155 @@ pub struct DocumentChanges {
     /// What may behave differently, by the structure alone. Whether it does,
     /// only running both shows.
     pub impact: Impact,
+    /// The graphs of the open document that differ, as a canvas draws the
+    /// earlier version over the open one.
+    pub graphs: Vec<ComparedGraph>,
+}
+
+/// One graph of two versions drawn over each other: what only the earlier
+/// version has (where it stood there), what only the open one has, and the
+/// nodes both have that are not alike. Nodes are the same by their id.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct ComparedGraph {
+    /// The function; absent: the workflow's own graph.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub function: Option<SubgraphId>,
+    pub added_nodes: Vec<NodeId>,
+    pub changed_nodes: Vec<NodeId>,
+    pub removed_nodes: Vec<RemovedNode>,
+    pub added_connections: Vec<ComparedConnection>,
+    pub removed_connections: Vec<ComparedConnection>,
+}
+
+impl ComparedGraph {
+    fn is_empty(&self) -> bool {
+        self.added_nodes.is_empty()
+            && self.changed_nodes.is_empty()
+            && self.removed_nodes.is_empty()
+            && self.added_connections.is_empty()
+            && self.removed_connections.is_empty()
+    }
+}
+
+/// A node only the earlier version has, and where it stood on its canvas.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct RemovedNode {
+    pub id: NodeId,
+    /// The name of its type (or of the operation), as the catalog says it.
+    pub title: String,
+    pub x: i32,
+    pub y: i32,
+}
+
+/// A connection from an output of one node to an input of another.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct ComparedConnection {
+    pub from_node: NodeId,
+    pub from_port: PortId,
+    pub to_node: NodeId,
+    pub to_port: PortId,
+}
+
+/// The connections of a graph.
+fn connections(nodes: &BTreeMap<NodeId, NodeInstance>) -> BTreeSet<ComparedConnection> {
+    let mut found = BTreeSet::new();
+    for (id, node) in nodes {
+        for (port, binding) in &node.inputs {
+            if let Binding::Connection {
+                node: from,
+                port: out,
+            } = binding
+            {
+                found.insert(ComparedConnection {
+                    from_node: from.clone(),
+                    from_port: out.clone(),
+                    to_node: id.clone(),
+                    to_port: port.clone(),
+                });
+            }
+        }
+    }
+    found
+}
+
+/// What a node is called: its type's name, or the operation's.
+fn title_of(node: &NodeInstance, registry: &Registry) -> String {
+    match node.node_type() {
+        Some(ty) => (registry.node(ty))
+            .map_or_else(|| ty.to_string(), |n| n.definition.display_name.clone()),
+        None => (ov_engine::operations().into_iter())
+            .find(|o| o.id == node.kind.name())
+            .map_or_else(
+                || node.kind.name().to_owned(),
+                |o| o.display_name.to_owned(),
+            ),
+    }
+}
+
+/// Every graph of `after` that differs from the same graph of `before`, for
+/// a canvas that draws both. A removed node stands where `places` had it;
+/// one it had no place for stands in a column left of everything.
+pub fn compare_graphs(
+    (before, places): (&Workflow, &Layout),
+    (after, layout): (&Workflow, &Layout),
+    registry: &Registry,
+) -> Vec<ComparedGraph> {
+    let none = BTreeMap::new();
+    let mut graphs = Vec::new();
+    let functions = std::iter::once(None).chain(after.subgraphs.keys().map(Some));
+    for function in functions {
+        let Some(is) = after.graph_of(function) else {
+            continue;
+        };
+        let was = before.graph_of(function).map_or(&none, |g| g.nodes);
+        let mut graph = ComparedGraph {
+            function: function.cloned(),
+            ..ComparedGraph::default()
+        };
+        for (id, node) in is.nodes {
+            match was.get(id) {
+                None => graph.added_nodes.push(id.clone()),
+                Some(other) if other != node => graph.changed_nodes.push(id.clone()),
+                Some(_) => {}
+            }
+        }
+        let stood = places.nodes_of(function);
+        let all = (stood.into_iter().flat_map(BTreeMap::values)).chain(
+            layout
+                .nodes_of(function)
+                .into_iter()
+                .flat_map(BTreeMap::values),
+        );
+        let left = all.map(|n| n.x).min().unwrap_or(0) - 320;
+        let mut unplaced = 0;
+        for (id, node) in was.iter().filter(|(id, _)| !is.nodes.contains_key(*id)) {
+            let (x, y) = match stood.and_then(|s| s.get(id)) {
+                Some(place) => (place.x, place.y),
+                None => {
+                    unplaced += 1;
+                    (left, 140 * (unplaced - 1))
+                }
+            };
+            let title = title_of(node, registry);
+            graph.removed_nodes.push(RemovedNode {
+                id: id.clone(),
+                title,
+                x,
+                y,
+            });
+        }
+        let (a, b) = (connections(was), connections(is.nodes));
+        graph.removed_connections = a.difference(&b).cloned().collect();
+        graph.added_connections = b.difference(&a).cloned().collect();
+        if !graph.is_empty() {
+            graphs.push(graph);
+        }
+    }
+    graphs
 }
 
 /// The arrangement of `there` for what `here` declares.
@@ -484,7 +633,8 @@ fn restoring(
     })
 }
 
-/// [`compare_workflows`], [`impact`] and what takes each change back.
+/// [`compare_workflows`], [`impact`], [`compare_graphs`] and what takes
+/// each change back.
 pub(crate) fn document_changes(
     (before, places): (&Workflow, &Layout),
     (after, layout): (&Workflow, &Layout),
@@ -505,6 +655,7 @@ pub(crate) fn document_changes(
         same_meaning: compared.same_meaning,
         layout_differs: compared.layout_differs == Some(true),
         impact: impact(before, after, registry),
+        graphs: compare_graphs((before, places), (after, layout), registry),
         changes: (compared.changes.into_iter())
             .map(|change| DocumentChange {
                 restore: restoring(&change, before, after, places),

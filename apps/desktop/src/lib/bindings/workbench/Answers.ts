@@ -17,10 +17,16 @@ import type { CommitFile } from "./CommitFile";
 import type { CommitProposal } from "./CommitProposal";
 import type { Comparison } from "./Comparison";
 import type { ConflictView } from "./ConflictView";
+import type { CreatedProject } from "./CreatedProject";
 import type { Dependencies } from "./Dependencies";
+import type { DownloadOffer } from "./DownloadOffer";
+import type { Downloaded } from "./Downloaded";
+import type { ExperimentList } from "./ExperimentList";
 import type { ExperimentView } from "./ExperimentView";
 import type { History } from "./History";
 import type { ProfileView } from "./ProfileView";
+import type { ProjectIdentity } from "./ProjectIdentity";
+import type { ProjectTemplate } from "./ProjectTemplate";
 import type { PromotionView } from "./PromotionView";
 import type { RanExperiment } from "./RanExperiment";
 import type { RecordingView } from "./RecordingView";
@@ -33,4 +39,4 @@ import type { VersionControl } from "./VersionControl";
 /**
  * The answer of each operation, by its name.
  */
-export type Answers = { plan: PlanDescription, profile: ProfileView, reuse: ReuseView, dependencies: Dependencies, record: RecordingView, recording: RecordingView, events: TracePage, moment: Moment, repeat: Array<ValueDifference>, compare_recordings: Array<ValueDifference>, preview: PreviewView, compare_workflows: Comparison, compare_resources: ResourceComparison, experiment_create: ExperimentView, experiment: ExperimentView, experiment_change: ExperimentView, experiment_run: RanExperiment, experiment_compare: RunComparison, experiment_promotion: PromotionView, experiment_promote: PromotionView, project: ProjectPage, usage: Usage, project_rename: RenamePlan, git_status: VersionControl, git_history: History, git_files: Array<CommitFile>, git_branches: Array<Branch>, git_version: string, git_compare: VersionComparison, git_stage: VersionControl, git_unstage: VersionControl, git_propose: CommitProposal, git_commit: string, git_conflict: ConflictView, git_resolve: Array<string>, learn: LearningPage, learn_about: LearningView, learn_copy: Copied, tasks: TaskList, task: TaskRecord, task_cancel: TaskRecord, };
+export type Answers = { plan: PlanDescription, profile: ProfileView, reuse: ReuseView, dependencies: Dependencies, record: RecordingView, recording: RecordingView, events: TracePage, moment: Moment, repeat: Array<ValueDifference>, compare_recordings: Array<ValueDifference>, preview: PreviewView, compare_workflows: Comparison, compare_resources: ResourceComparison, experiment_create: ExperimentView, experiment: ExperimentView, experiment_change: ExperimentView, experiment_run: RanExperiment, experiment_compare: RunComparison, experiment_promotion: PromotionView, experiment_promote: PromotionView, experiments: ExperimentList, experiment_delete: ExperimentList, project: ProjectPage, usage: Usage, project_rename: RenamePlan, git_status: VersionControl, git_history: History, git_files: Array<CommitFile>, git_branches: Array<Branch>, git_version: string, git_compare: VersionComparison, git_stage: VersionControl, git_unstage: VersionControl, git_propose: CommitProposal, git_commit: string, git_conflict: ConflictView, git_resolve: Array<string>, learn: LearningPage, learn_about: LearningView, learn_copy: Copied, project_identity: ProjectIdentity | null, project_describe: ProjectIdentity, project_templates: Array<ProjectTemplate>, project_create: CreatedProject, downloads: Array<DownloadOffer>, download: Downloaded, tasks: TaskList, task: TaskRecord, task_cancel: TaskRecord, };

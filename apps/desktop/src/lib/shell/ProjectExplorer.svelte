@@ -7,6 +7,7 @@
   import File from '@lucide/svelte/icons/file';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import FolderPlus from '@lucide/svelte/icons/folder-plus';
   import Image from '@lucide/svelte/icons/image';
   import Plus from '@lucide/svelte/icons/plus';
   import Link2 from '@lucide/svelte/icons/link-2';
@@ -18,6 +19,10 @@
   import { tick, untrack } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
+  import { Popup } from '$lib/components/ui/popup';
+  import type { Place } from '$lib/graph/carry.svelte';
+  import type { Item } from '$lib/graph/item';
+  import { join } from './project.svelte';
   import type { Category } from '$lib/bindings/Category';
   import type { ProjectEntry } from '$lib/bindings/ProjectEntry';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -107,6 +112,42 @@
   }
   let planned: ReturnType<typeof setTimeout> | undefined;
 
+  /** What a file is in the hand: the node that reads it where it can become one, else only the file. */
+  const held = (entry: ProjectEntry, item: Item | null): Item | null => item ?? (project.folder === null ? null : { kind: 'sample', id: join(project.folder, entry.path), name: entry.path.split('/').pop() ?? entry.path, definition: null });
+  /** A folder of the project takes a file of the project: it moves there, with what names it. */
+  function folderPlace(into: string): Place {
+    const path = (item: Item) => (item.kind === 'file' || item.kind === 'sample' ? project.inside(item.id) : null);
+    return {
+      does: (item) => {
+        const from = path(item);
+        if (from === null || project.movedTo(from, into) === null) return null;
+        return `Move ${item.name} to ${into === '' ? `the top of ${project.name}` : into.split('/').pop()}`;
+      },
+      take: async (item) => {
+        const from = path(item);
+        return from !== null && (await project.move(from, into));
+      },
+    };
+  }
+
+  // What the project is called, as it is being changed.
+  let about = $state<HTMLElement>();
+  let named = $state('');
+  let described = $state('');
+  let aboutRefused = $state<string | null>(null);
+  $effect(() => {
+    if (!project.aboutOpen) return;
+    untrack(() => {
+      named = project.identity?.name ?? project.name;
+      described = project.identity?.description ?? '';
+      aboutRefused = null;
+    });
+  });
+  async function describe() {
+    aboutRefused = await project.describe(named, described);
+    if (aboutRefused === null) project.aboutOpen = false;
+  }
+
   /** What can be seen, in order: as far as the arrow keys go. */
   function key(event: KeyboardEvent) {
     const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
@@ -132,11 +173,44 @@
   {#if project.folder === null}
     <div class="flex flex-col items-start gap-2 p-4 text-xs text-muted-foreground">
       <p>Open a folder to browse its workflows, models, calibrations, datasets and images.</p>
-      <Button variant="outline" size="sm" onclick={() => project.choose()} data-testid="open-folder"><FolderOpen />Open folder…</Button>
+      <div class="flex gap-1.5">
+        <Button variant="outline" size="sm" onclick={() => project.choose()} data-testid="open-folder"><FolderOpen />Open folder…</Button>
+        <Button variant="ghost" size="sm" onclick={() => project.startNew()} data-testid="new-project-start"><FolderPlus />New project…</Button>
+      </div>
     </div>
   {:else}
-    <div class="flex shrink-0 items-center gap-1 pr-2 pl-4">
-      <button class="min-w-0 flex-1 truncate py-1 text-left text-xs font-semibold" title="{project.folder}: choose another folder" onclick={() => project.choose()} data-testid="project-name">{project.name}</button>
+    <div class="ov-place flex shrink-0 items-center gap-1 rounded-md pr-2 pl-4" use:carry.takes={folderPlace('')}>
+      <button
+        bind:this={about}
+        class="min-w-0 flex-1 truncate py-1 text-left text-xs font-semibold"
+        title="{project.identity?.description ? `${project.identity.description}\n` : ''}{project.folder}"
+        aria-haspopup="dialog"
+        aria-expanded={project.aboutOpen}
+        onclick={() => (project.aboutOpen = !project.aboutOpen)}
+        data-testid="project-name">{project.name}</button
+      >
+      <Popup anchor={about} open={project.aboutOpen} opener="project-name" label="Project" role="dialog" class="ov-menu flex w-72 flex-col gap-1.5 p-2 text-xs" onclose={() => (project.aboutOpen = false)} testid="project-about">
+        <form
+          class="flex flex-col gap-1.5"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void describe();
+          }}
+        >
+          <Input class="h-7 text-xs" aria-label="Name of the project" bind:value={named} oninput={() => (aboutRefused = null)} spellcheck={false} data-testid="project-name-field" />
+          <textarea class="h-16 w-full rounded-md bg-field p-1.5 outline-none focus:ring-1 focus:ring-ring" placeholder="What it is for" aria-label="Description of the project" bind:value={described} data-testid="project-description-field"></textarea>
+          {#if aboutRefused}<p class="ov-text text-destructive" role="alert">{aboutRefused}</p>{:else if project.identityError}<p class="ov-text text-warning">{project.identityError}</p>{/if}
+          <p class="ov-text truncate text-muted-foreground" title={project.folder}>
+            {project.folder}{#if project.identity}<br />Since {project.identity.created.slice(0, 10)}{#if project.identity.template}, from {project.identity.template}{/if}{/if}
+          </p>
+          <div class="flex gap-1">
+            <Button size="xs" type="submit" disabled={named.trim() === ''} data-testid="project-describe">Save</Button>
+            <span class="flex-1"></span>
+            <Button size="xs" variant="ghost" onclick={() => ((project.aboutOpen = false), void project.choose())}>Open folder…</Button>
+            <Button size="xs" variant="ghost" onclick={() => ((project.aboutOpen = false), void project.startNew())}>New project…</Button>
+          </div>
+        </form>
+      </Popup>
       <More testid="project-create" label="New in this folder" icon={Plus} stays>
         <form
           class="flex flex-col gap-1.5 p-1"
@@ -166,6 +240,13 @@
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3 text-xs" use:scrolled={[project.memory, 'project']}>
       {#if project.error}<p class="ov-text px-2 py-1 text-destructive" role="alert">{project.error}</p>{/if}
+      {#if project.moveRefused}
+        {@const refused = project.moveRefused}
+        <div class="ov-text flex items-start gap-1 px-2 py-1 text-destructive" role="alert" data-testid="move-refused">
+          <p class="flex-1">{refused.path.split('/').pop()} stays where it is: {refused.reasons.join(' ')}</p>
+          <button class="text-muted-foreground hover:text-foreground" aria-label="Dismiss" onclick={() => (project.moveRefused = null)}>×</button>
+        </div>
+      {/if}
       <!-- svelte-ignore a11y_interactive_supports_focus -->
       <div role="tree" aria-label="Files of the project" onkeydown={key} bind:this={rows}>
         {@render branch(tree)}
@@ -187,7 +268,7 @@
 {#snippet branch(of: Branch)}
   {#each of.folders as folder (folder.path)}
     {@const isOpen = opened(folder)}
-    <button class="row" style:padding-left="{folder.depth * 14 + 4}px" role="treeitem" aria-selected="false" aria-expanded={isOpen} onclick={() => fold(folder)} data-testid="folder-{folder.path}">
+    <button class="row ov-place" style:padding-left="{folder.depth * 14 + 4}px" role="treeitem" aria-selected="false" aria-expanded={isOpen} onclick={() => fold(folder)} use:carry.takes={folderPlace(folder.path)} data-folder={folder.path} data-testid="folder-{folder.path}">
       <ChevronRight size={13} class="shrink-0 text-muted-foreground transition-[rotate] duration-[var(--motion-press)] {isOpen ? 'rotate-90' : ''}" /><span class="truncate">{folder.name}</span>
     </button>
     {#if isOpen}{@render branch(folder)}{/if}
@@ -208,10 +289,10 @@
       role="treeitem"
       aria-selected={entry.path === here}
       title={[entry.name, entry.path, ...(entry.problems ?? []).map((p) => p.message)].filter(Boolean).join('\n')}
-      onpointerdown={(event) => item && carry.press(event, item, model)}
+      onpointerdown={(event) => { const carried = held(entry, item); if (carried) carry.press(event, carried, model); }}
       onclick={(event) => {
         // The end of a drag is no click.
-        if (event.detail > 0 && item && carry.moved) return;
+        if (event.detail > 0 && carry.moved) return;
         void project.open(entry);
       }}
       data-path={entry.path}

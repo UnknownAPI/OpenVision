@@ -6,6 +6,8 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import CircleMinus from '@lucide/svelte/icons/circle-minus';
   import CircleX from '@lucide/svelte/icons/circle-x';
+  import Fold from '@lucide/svelte/icons/chevrons-down-up';
+  import Unfold from '@lucide/svelte/icons/chevrons-up-down';
   import ImageIcon from '@lucide/svelte/icons/image';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Play from '@lucide/svelte/icons/fast-forward';
@@ -34,16 +36,16 @@
   const handleStyle = (type: Type | null) => `background:${typeColor(type)};width:9px;height:9px;`;
 </script>
 
-{#snippet dot(side: 'in' | 'out', port: string, type: Type | null)}
+{#snippet dot(side: 'in' | 'out', port: string, type: Type | null, folded = false)}
   {#if held}
-    <span class="ov-held-port" class:right={side === 'out'} style={handleStyle(type)} data-held-port={side} data-port={port}></span>
+    <span class="ov-held-port" class:right={side === 'out'} class:folded style={handleStyle(type)} data-held-port={side} data-port={port}></span>
   {:else}
     <Handle
       type={side === 'in' ? 'target' : 'source'}
       position={side === 'in' ? Position.Left : Position.Right}
       id={port}
       style={handleStyle(type)}
-      class="ov-port-{portFeedback(data.nodeId, port, side === 'in' ? 'input' : 'output', owner?.())}"
+      class="ov-port-{portFeedback(data.nodeId, port, side === 'in' ? 'input' : 'output', owner?.())}{folded ? ' folded' : ''}"
     />
   {/if}
 {/snippet}
@@ -62,9 +64,23 @@
   data-status={data.status ?? 'none'}
   data-invalid={invalid}
   data-paused={data.paused ?? 'none'}
+  data-collapsed={data.collapsed}
+  data-differs={data.differs?.how ?? 'none'}
   class:ring-2={!!data.paused}
   class:ring-warning={!!data.paused}
 >
+  {#if !held}
+    <!-- Folded, a node is its name, its state and the ports that are connected; one change of the layout, undone as one. -->
+    <button
+      class="fold nodrag"
+      class:set={data.collapsed}
+      title={data.collapsed ? 'Show all ports' : 'Fold to the name and the connected ports'}
+      aria-label={data.collapsed ? `Unfold ${data.nodeId}` : `Fold ${data.nodeId}`}
+      aria-expanded={!data.collapsed}
+      data-fold={data.nodeId}
+      data-testid="fold-{data.nodeId}"
+    >{#if data.collapsed}<Unfold class="size-3" />{:else}<Fold class="size-3" />{/if}</button>
+  {/if}
   {#if !held}
     {@const set = (data.breakpoints?.length ?? 0) > 0}
     <!-- At the corner, so that nothing in the node moves when it comes. -->
@@ -129,14 +145,27 @@
       </span>
     {/if}
     {#if data.collapsed}
+      <!-- Every port keeps its handle, so that connections still end at the node; only the connected ones are seen. -->
       {#each data.inputs as port (port.id)}
-        {@render dot('in', port.id, port.type)}
+        {@render dot('in', port.id, port.type, port.kind !== 'connection')}
       {/each}
       {#each data.outputs as port (port.id)}
-        {@render dot('out', port.id, port.type)}
+        {@render dot('out', port.id, port.type, !port.connected)}
       {/each}
     {/if}
   </div>
+  {#if data.collapsed}
+    {@const ins = data.inputs.filter((port) => port.kind === 'connection')}
+    {@const outs = data.outputs.filter((port) => port.connected)}
+    {#if ins.length + outs.length > 0}
+      <div class="flex gap-2 px-3 pb-1.5 text-[11px] text-muted-foreground" data-testid="folded-ports">
+        <span class="min-w-0 flex-1 truncate" title={ins.map((port) => port.name).join(', ')}>{ins.map((port) => port.name).join(', ')}</span>
+        <span class="min-w-0 flex-1 truncate text-right" title={outs.map((port) => port.name).join(', ')}>{outs.map((port) => port.name).join(', ')}</span>
+      </div>
+    {:else}
+      <div class="pb-1.5"></div>
+    {/if}
+  {/if}
 
   {#if !data.collapsed}
     <div class="pb-2">
@@ -235,5 +264,41 @@
   .break.set span,
   .break:hover span {
     background: var(--destructive);
+  }
+  .fold {
+    position: absolute;
+    z-index: 1;
+    top: -9px;
+    right: -9px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--card);
+    color: var(--muted-foreground);
+    box-shadow: var(--shadow-small);
+    opacity: 0;
+  }
+  .fold:hover {
+    color: var(--foreground);
+  }
+  .ov-node:hover > .fold,
+  .fold:focus-visible {
+    opacity: 1;
+  }
+  /* A port of a folded node that nothing is connected to: there, not seen. */
+  .ov-node :global(.svelte-flow__handle.folded),
+  .ov-node :global(.ov-held-port.folded) {
+    opacity: 0;
+  }
+  /* What differs from the version the graph is compared with. */
+  .ov-node[data-differs='new'] {
+    outline: 2px solid var(--success);
+    outline-offset: 2px;
+  }
+  .ov-node[data-differs='changed'] {
+    outline: 2px solid var(--warning);
+    outline-offset: 2px;
   }
 </style>

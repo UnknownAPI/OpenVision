@@ -21,7 +21,7 @@ use ov_core::{
 };
 use ov_engine::{
     Budget, EffectPolicy, Graph, NodeInstance, NodeKind, RecordedOutput, Recording,
-    RecordingPolicy, Workflow, content_hash, write_replacing,
+    RecordingPolicy, Workflow, content_hash, recording::RecordedFile, write_replacing,
 };
 use serde::{Deserialize, Serialize};
 
@@ -63,6 +63,12 @@ pub struct ExperimentRun {
     /// Nodes with effects ran, on what the experiment was given to simulate.
     pub simulated_effects: bool,
     pub outputs: BTreeMap<InterfaceId, RecordedOutput>,
+    /// The files the run read (images, models, calibrations), as the
+    /// workflow names them, with their size and hash after the run. Absent
+    /// in runs of experiments written before this was kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<RecordedFile>>", optional))]
+    pub files: Vec<RecordedFile>,
 }
 
 /// How an output of two runs differs.
@@ -329,6 +335,7 @@ impl Experiment {
             duration_ns: recording.duration_ns,
             simulated_effects: self.simulated,
             outputs: recording.outputs.clone(),
+            files: recording.files.clone(),
         };
         self.runs.push(run.clone());
         Ok((run, recording))
@@ -882,6 +889,35 @@ impl Experiment {
             budget: Budget::default(),
             runs: file.runs,
         })
+    }
+
+    /// The copy of the experiment in `path` as a document of its own, to be
+    /// edited like any other: edit commands, undo, runs of the ordinary
+    /// engine. It has no file, so saving it as a workflow cannot replace
+    /// the one the experiment began from, and it is given no resources, so
+    /// nodes with effects act on nothing. [`Experiment::keep_copy`] writes
+    /// it back.
+    pub fn edit_copy(path: &Path, registry: Arc<Registry>) -> std::io::Result<Session> {
+        let experiment = Self::open(path, registry)?;
+        let mut copy = experiment.session;
+        // It runs with the values the experiment's runs have.
+        copy.start_with_values(experiment.inputs, experiment.variables);
+        Ok(copy)
+    }
+
+    /// Writes `copy`, opened with [`Experiment::edit_copy`], back into the
+    /// experiment in `path` in place of its copy, with the values the copy
+    /// runs with. Its base and runs stay as the file has them now; the
+    /// workflow it began from is not touched. `copy` has then nothing unsaved.
+    pub fn keep_copy(path: &Path, copy: &mut Session) -> std::io::Result<()> {
+        let mut experiment = Self::open(path, copy.shared_registry())?;
+        experiment.session.put_workflow(copy.workflow().clone());
+        // The values its runs are given are those the copy runs with.
+        let layout = copy.layout();
+        experiment.set_values(layout.run_inputs.clone(), layout.run_variables.clone());
+        experiment.save(path)?;
+        copy.mark_kept();
+        Ok(())
     }
 }
 

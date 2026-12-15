@@ -250,3 +250,120 @@ export function pickLayers(picked: readonly string[], key: string | null, additi
   if (key === null) return [...picked];
   return picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key];
 }
+
+/**
+ * How the overlays look at once: which layers there are and are drawn, in
+ * which style, which groups are hidden, whether text is drawn and how opaque
+ * everything is. Applying one is a single gesture. Saved ones belong to the
+ * workflow's place in this window (`shell/kept.ts`), never to the workflow
+ * file or its layout.
+ */
+export interface LayerPreset {
+  name: string;
+  layers: Layer[];
+  hiddenGroups: string[];
+  labelsHidden: boolean;
+  opacity: number;
+}
+
+/** What a preset sets, without its name. */
+export type LayerLook = Omit<LayerPreset, 'name'>;
+
+/** The presets every workflow has; they act on the layers there are. */
+export const BUILT_IN_PRESETS = ['Everything', 'Shapes only'] as const;
+export type BuiltInPreset = (typeof BUILT_IN_PRESETS)[number];
+
+/** What a built-in preset makes of `layers`: every layer and group drawn, with text or without. */
+export function builtInLook(name: BuiltInPreset, layers: readonly Layer[]): LayerLook {
+  return {
+    layers: layers.map((layer) => ({ ...layer, visible: true })),
+    hiddenGroups: [],
+    labelsHidden: name === 'Shapes only',
+    opacity: 1,
+  };
+}
+
+/** A copy of what is shown now, under `name`. */
+export function presetOf(name: string, look: LayerLook): LayerPreset {
+  return {
+    name: name.trim(),
+    layers: look.layers.map((layer) => ({ ...layer, style: { ...layer.style } })),
+    hiddenGroups: [...look.hiddenGroups],
+    labelsHidden: look.labelsHidden,
+    opacity: look.opacity,
+  };
+}
+
+const sameLayers = (a: readonly Layer[], b: readonly Layer[]) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The name of the preset (built-in first, then saved) that `look` is exactly, or null. */
+export function matchingPreset(look: LayerLook, saved: readonly LayerPreset[]): string | null {
+  const same = (other: LayerLook) =>
+    sameLayers(look.layers, other.layers) &&
+    look.labelsHidden === other.labelsHidden &&
+    look.opacity === other.opacity &&
+    [...look.hiddenGroups].sort().join('\n') === [...other.hiddenGroups].sort().join('\n');
+  if (look.layers.length > 0) for (const name of BUILT_IN_PRESETS) if (same(builtInLook(name, look.layers))) return name;
+  return saved.find((preset) => same(preset))?.name ?? null;
+}
+
+/** `saved` with `preset` in it: one of the same name is replaced; a built-in name is refused (null). */
+export function savePreset(saved: readonly LayerPreset[], preset: LayerPreset): LayerPreset[] | null {
+  if (preset.name === '' || (BUILT_IN_PRESETS as readonly string[]).includes(preset.name)) return null;
+  const at = saved.findIndex((other) => other.name === preset.name);
+  return at < 0 ? [...saved, preset] : saved.map((other, i) => (i === at ? preset : other));
+}
+
+/** One thing a click can pick: a layer, and the list item its overlay was drawn from (null: the whole value). */
+export interface Candidate {
+  key: string;
+  path: string;
+  item: number | null;
+}
+
+/**
+ * Everything drawn within `tolerance` screen pixels of (px, py), topmost
+ * first, each layer item once. Overlapping instances are all here, so that a
+ * click can offer the others rather than always taking the top one.
+ */
+export function hitSceneItems(
+  scene: readonly SceneLayer[],
+  drawn: (overlay: Overlay) => boolean,
+  map: ToScreen,
+  unit: number,
+  px: number,
+  py: number,
+  tolerance = 5,
+): Candidate[] {
+  const found: Candidate[] = [];
+  const seen = new Set<string>();
+  for (let i = scene.length - 1; i >= 0; i--) {
+    const layer = scene[i]!;
+    if (layer.locked || layer.emphasis) continue;
+    for (let o = layer.overlays.length - 1; o >= 0; o--) {
+      const overlay = layer.overlays[o]!;
+      if (!drawn(overlay)) continue;
+      if (!overlay.shapes.some((shape) => shapeDistance(shape, map, unit, px, py) <= tolerance)) continue;
+      const item = layer.items?.[o] ?? null;
+      const id = `${layer.key}#${item}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      found.push({ key: layer.key, path: layer.path, item });
+    }
+  }
+  return found;
+}
+
+/**
+ * Which of `candidates` a click takes: the first, unless the click repeats
+ * one on the same things (`previous`: what the last click there offered and
+ * took), then the one after the last taken, round again after the last.
+ */
+export function cycle(candidates: readonly Candidate[], previous: { candidates: readonly Candidate[]; taken: number } | null): number {
+  if (candidates.length === 0) return -1;
+  const same =
+    previous !== null &&
+    previous.candidates.length === candidates.length &&
+    previous.candidates.every((c, i) => c.key === candidates[i]!.key && c.item === candidates[i]!.item);
+  return same ? (previous.taken + 1) % candidates.length : 0;
+}

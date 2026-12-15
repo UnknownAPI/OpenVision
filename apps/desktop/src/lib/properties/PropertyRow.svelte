@@ -251,7 +251,7 @@
         {:else}
           <div class="flex items-center"><span class="min-w-0 flex-1 truncate leading-6 text-destructive" title="Required: connect it, or choose another source">required</span>{#if names}<FileChoice {model} node={view.nodeId} {names} label={row.name} />{/if}</div>
         {/if}
-        {#if effective}<div class="truncate px-1 font-mono text-[11px] text-muted-foreground" title={effective.from} data-testid="effective-{row.id}">= {effective.text}</div>{/if}
+        {#if effective}<div class="truncate px-1 font-mono text-2xs text-muted-foreground" title={effective.from} data-testid="effective-{row.id}">= {effective.text}</div>{/if}
         {#if mode !== 'const' && mode !== 'expression' && creatable}
           <Button class="mb-1" variant={inImage ? 'secondary' : 'outline'} size="xs" aria-pressed={inImage} data-testid="draw-in-image-{row.id}" title="Draw a value in the image viewer; it replaces the binding as a constant" onclick={toImage}>
             <Move />{inImage ? 'Drawing in image' : 'Draw in image'}

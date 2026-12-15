@@ -156,7 +156,7 @@
   });
 </script>
 
-<div class="mt-1 rounded border p-1.5 text-[11px]" data-testid="tensor-window">
+<div class="mt-1 rounded border p-1.5 text-2xs" data-testid="tensor-window">
   {#if fixed > 0}
     <div class="mb-1 flex flex-wrap items-center gap-2">
       {#each { length: fixed } as _, axis (axis)}

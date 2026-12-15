@@ -1,7 +1,7 @@
 // The interaction catalogue (docs/ux/interactions.json) stays readable for
 // programs, and docs/ux/interactions.md says the same to people:
 // OV_UPDATE_GENERATED=1 pnpm test interactions writes it anew.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
@@ -17,6 +17,19 @@ it('every interaction of the catalogue says everything it has to', () => {
   const ids = catalogue.interactions.map((entry) => entry.id);
   expect(new Set(ids).size).toBe(ids.length);
   for (const entry of catalogue.interactions) expect(Object.keys(entry), String(entry.id)).toEqual(FIELDS);
+});
+
+it('names as its verification only tests and scenarios that exist', () => {
+  const missing = catalogue.interactions.flatMap((entry) =>
+    [...String(entry.verification).matchAll(/\b((?:e2e|bench|src)\/[\w/.-]+\.(?:mjs|ts))/g)].map((m) => m[1]!).filter((path) => !existsSync(resolve(path))).map((path) => `${entry.id}: ${path}`),
+  );
+  expect(missing).toEqual([]);
+});
+
+it('covers every place of the window and the ways that cross them', () => {
+  const ids = catalogue.interactions.map((entry) => String(entry.id));
+  for (const prefix of ['graph.', 'viewer.', 'annotate.', 'property.', 'dataset.', 'study.', 'train.', 'calibration.', 'studio.', 'debug.', 'experiment.', 'tasks.', 'command.', 'window.'])
+    expect(ids.some((id) => id.startsWith(prefix)), prefix).toBe(true);
 });
 
 it('the catalogue for people is the one for programs', () => {

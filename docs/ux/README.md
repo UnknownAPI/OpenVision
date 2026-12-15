@@ -8,12 +8,14 @@ and afterwards.
 | Document | Content |
 | --- | --- |
 | This page | Principles, rules, questions of a review |
-| [design-system.md](design-system.md) | Tokens there are and tokens planned, motion included |
+| [design-system.md](design-system.md) | Tokens: colour, type, spaces and sizes, numbers, states of every component, contrast, motion |
+| [extensions.md](extensions.md) | How what an extension registers appears in the window, for its authors |
+| [windows.md](windows.md) | Detached views and several monitors: what there is, what Tauri allows, what was not verified |
 | [audit.md](audit.md) | How the interface is arranged today and what follows from it |
 | [concepts.md](concepts.md) | Three arrangements, compared, and a recommendation |
 | [known-problems.md](known-problems.md) | What is wrong today, with the place in the code |
 | [surfaces.md](surfaces.md) | The review of M9.25 by surface: problem, change, what is open |
-| [interactions.md](interactions.md) | The interaction catalogue, made of [interactions.json](interactions.json): graph, viewer, annotation, properties |
+| [interactions.md](interactions.md) | The interaction catalogue, made of [interactions.json](interactions.json): graph, viewer, annotation, properties, datasets, studios, debugging, experiments, tasks, commands |
 
 ## The window
 

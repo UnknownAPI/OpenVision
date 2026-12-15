@@ -4,6 +4,8 @@
 //   running anything;
 // - a value changed and saved: what that means, in words, beside the last
 //   commit; staged, described and committed by a person, and `git log` says so;
+// - a connection taken away and saved, shown in the graph over the last
+//   commit: the connection that was is drawn where it was, the node marked;
 // - a sample a study got wrong, taken from its results by hand over
 //   *Workflow* to *Debug*: the run waits at the first node with the picture of
 //   that sample, and it is said that the workflow has changed since the study;
@@ -145,6 +147,35 @@ await scenario(
     await until('the commit', () => git(file, 'log', '-1', '--format=%s') === 'Fainter marks count');
     check(git(file, 'diff', 'HEAD', '--', 'check.ovflow.json') === '', 'git has the commit, with the file as it is');
     await shot('232-committed');
+
+    console.log('a changed connection, drawn in the graph over what it was');
+    // `mask` no longer feeds `label`: the graph marks the node, and draws the
+    // connection the last commit has where it was.
+    await click('view-project');
+    await page.click(`${tid('node-label')} .truncate`);
+    await page.waitFor(`document.querySelector('[aria-label="Disconnect Mask"]') !== null`, 'the connection of label in its properties', 20_000);
+    const unhooked = await revision();
+    await page.click('[aria-label="Disconnect Mask"]');
+    await until('the connection to go', async () => (await revision()) > unhooked);
+    await page.key('s', { code: 'KeyS', keyCode: 83, modifiers: 2 });
+    await until('it to be saved', async () => !(await changed()));
+    await click('view-versions');
+    await click('look-changed-check.ovflow.json');
+    await click('compare-in-graph');
+    await there('removed-wire-label:mask');
+    check(true, 'the connection the last commit has is drawn on the graph, from mask to label');
+    await page.waitFor(`${q('node-label')}?.dataset.differs === 'changed'`, 'the changed node to be marked', 10_000);
+    check((await text('node-label')).includes('changed'), 'and the node whose input changed is marked as changed');
+    check((await page.evaluate(`${q('node-mask')}.dataset.differs`)) === 'none', 'a node that is as it was is not marked');
+    await shot('232b-compared-in-graph');
+    await page.click('[aria-label="Stop comparing"]');
+    await gone('compared-layer', 10_000);
+    const compared = await revision();
+    await page.click('[aria-label="Undo"]');
+    await until('the connection back', async () => (await revision()) !== compared);
+    await page.key('s', { code: 'KeyS', keyCode: 83, modifiers: 2 });
+    await until('it to be saved again', async () => !(await changed()));
+    check(git(file, 'status', '--porcelain', '--', 'check.ovflow.json') === '', 'undone and saved, the file is as committed');
 
     console.log('a sample the study got wrong, to the debugger');
     await click('open-data');

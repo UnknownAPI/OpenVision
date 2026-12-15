@@ -35,6 +35,7 @@ import type { Patch } from '$lib/bindings/data/Patch';
 import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
+import type { ExpressionAnswer } from '$lib/bindings/ExpressionAnswer';
 import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
 import type { ProfileView } from '$lib/bindings/workbench/ProfileView';
 import type { RecordingView } from '$lib/bindings/workbench/RecordingView';
@@ -102,6 +103,11 @@ export interface DocumentsApi {
   of(path: string): Promise<number | null>;
   /** Without a question: the window has asked. */
   close(id: number): Promise<boolean>;
+  /**
+   * Opens the copy of an experiment as a document of its own, edited like any
+   * other but kept in its experiment file; the one open already is said.
+   */
+  openExperiment(file: string): Promise<number>;
   /** Everything below as this document has it. */
   at(id: number): Backend;
 }
@@ -247,6 +253,12 @@ export interface Backend {
   cancelWindowTask(task: string): Promise<TaskRecord>;
   /** Keeps what is not saved as an experiment in a new file; the document stays as it is. */
   setAside(name: string, to: string): Promise<ExperimentView>;
+  /** The experiment file this document is the copy of; `null` for a workflow. */
+  documentExperiment(): Promise<string | null>;
+  /** Writes this document, the copy of an experiment, back into its experiment file. */
+  keepExperimentCopy(): Promise<DocumentState>;
+  /** Types and computes an expression over the values of the last run; nothing runs. */
+  evaluateExpression(text: string): Promise<ExpressionAnswer>;
   /** The operations on files the command line and agents have too (`ov_workbench`). */
   workbench<O extends WorkbenchOp>(request: WorkbenchAsk<O>): Promise<WorkbenchAnswers[O]>;
   /** Runs the debug run on to `target` and pauses there once; false without a debug run. */

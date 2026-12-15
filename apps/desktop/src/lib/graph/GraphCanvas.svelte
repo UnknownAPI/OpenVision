@@ -32,6 +32,8 @@
   import { inOrder, letGo, onlyOne, type Open } from './wire';
   import type { Surface } from './carry.svelte';
   import { chosenBox, uncoverShift } from './uncover';
+  import ComparisonLayer from './ComparisonLayer.svelte';
+  import { addedEdges, comparedGraph } from './comparison';
 
   let { model, pane = 0 }: { model: AppModel; pane?: number } = $props();
 
@@ -61,11 +63,16 @@
   // current selection.
   function redraw(graph: typeof model.graph) {
     nodes = showNodes(nodes, graph.nodes);
-    edges = showEdges(edges, graph.edges.map((edge) => (apart(model, edge.source, edge.target) ? { ...edge, class: `${edge.class ?? ''} ov-apart` } : edge)));
+    const added = addedEdges(compared);
+    const marked = (edge: (typeof graph.edges)[number]) => (added.has(edge.id) ? { ...edge, class: `${edge.class ?? ''} ov-edge-added` } : edge);
+    edges = showEdges(edges, graph.edges.map((edge) => marked(apart(model, edge.source, edge.target) ? { ...edge, class: `${edge.class ?? ''} ov-apart` } : edge)));
   }
+  /** What differs from the version the graph is compared with, while somebody looks at that. */
+  const compared = $derived(comparedGraph(model.differences, model.scope));
   $effect(() => {
     const graph = model.graph;
     void model.reach;
+    void compared;
     untrack(() => redraw(graph));
   });
 
@@ -237,18 +244,27 @@
   // What was asked for elsewhere comes into sight, if it is not: as large as
   // everything is, and only as far as the hand has not taken the graph.
   $effect(() => {
-    const node = model.sought === null ? undefined : nodes.find((n) => n.id === model.sought);
-    if (!node) return;
+    const id = model.sought;
+    if (id === null || !nodes.some((n) => n.id === id)) return;
     untrack(() => {
       model.sought = null;
-      const box = canvas.getBoundingClientRect();
-      const size = { w: node.measured?.width ?? 200, h: node.measured?.height ?? 80 };
-      const from = flow.flowToScreenPosition(node.position);
-      const to = flow.flowToScreenPosition({ x: node.position.x + size.w, y: node.position.y + size.h });
-      if (from.x >= box.left && from.y >= box.top && to.x <= box.right && to.y <= box.bottom) return;
-      void flow.setCenter(node.position.x + size.w / 2, node.position.y + size.h / 2, { zoom: flow.getZoom(), duration: ms(220) });
+      // A frame later: a graph that has just been opened for it (a problem in
+      // a subgraph, a failed run) has its viewport and its sizes by then.
+      requestAnimationFrame(() => bringIntoView(id));
     });
   });
+  function bringIntoView(id: string) {
+    const node = nodes.find((n) => n.id === id);
+    if (!node || !canvas) return;
+    const box = canvas.getBoundingClientRect();
+    const size = { w: node.measured?.width ?? 200, h: node.measured?.height ?? 80 };
+    const from = flow.flowToScreenPosition(node.position);
+    const to = flow.flowToScreenPosition({ x: node.position.x + size.w, y: node.position.y + size.h });
+    if (from.x >= box.left && from.y >= box.top && to.x <= box.right && to.y <= box.bottom) return;
+    // Larger than the graph at this size: as large as it fits.
+    if (to.x - from.x > box.width || to.y - from.y > box.height) return void flow.fitView({ nodes: [{ id }], duration: ms(220), maxZoom: flow.getZoom(), padding: '8%' });
+    void flow.setCenter(node.position.x + size.w / 2, node.position.y + size.h / 2, { zoom: flow.getZoom(), duration: ms(220) });
+  }
 
   // Svelte Flow calls this from inside one of its effects. Without `untrack`
   // that effect would also depend on `model.selection` and would overwrite a
@@ -341,6 +357,8 @@
     if (mark) return void model.debug.mark([mark]);
     const step = clicked?.closest('[data-debug]')?.getAttribute('data-debug');
     if (step) return void model.debug.command(step as DebugCommand);
+    const fold = clicked?.closest('[data-fold]')?.getAttribute('data-fold');
+    if (fold) return void model.updateLayout({ op: 'set_collapsed', node: fold, collapsed: !(model.current?.positions[fold]?.collapsed ?? false) });
     const control = clicked?.closest('[data-open-subgraph]');
     const subgraph = control?.getAttribute('data-open-subgraph');
     // Opened from the node that runs it, the canvas shows that node's run.
@@ -425,6 +443,7 @@
         <CommentNote {id} {comment} zoom={viewport.zoom} onchange={(next) => void model.setComment(id, next)} onremove={() => void model.setComment(id, null)} />
       {/each}
     </ViewportPortal>
+    <ComparisonLayer {compared} {nodes} {flow} />
     <ProposalLayer {model} />
     <Background />
     <!-- Zooming and fitting are in the bar below the graph; the map comes when asked for. -->

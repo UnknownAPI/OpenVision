@@ -24,7 +24,7 @@
 
 <div class="px-3 py-1.5" data-testid="inspector-order">
   <div class="flex items-center gap-1.5">
-    <span class="text-[11px] font-semibold text-muted-foreground" title="Nodes that must have run before this one, besides those it reads from">
+    <span class="text-2xs font-semibold text-muted-foreground" title="Nodes that must have run before this one, besides those it reads from">
       Runs after
     </span>
     <Select
@@ -57,6 +57,6 @@
       </button>
     </div>
   {:else}
-    <div class="text-[11px] text-muted-foreground">No additional order. Connections already determine it.</div>
+    <div class="text-2xs text-muted-foreground">No additional order. Connections already determine it.</div>
   {/each}
 </div>

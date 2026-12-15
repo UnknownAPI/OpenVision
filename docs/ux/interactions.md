@@ -1497,3 +1497,509 @@ Made from [interactions.json](interactions.json), never edited by hand.
 - **Performance target:** none
 - **Verification:** src/lib/shell/workbench.test.ts
 - **Review:** none
+
+## Make a new, empty dataset in a folder of one's choice
+
+`dataset.create`
+
+- **Workspace:** datasets
+- **Preconditions:** No dataset is open; a name is written
+- **Trigger:** A name in the form of the datasets place, then *Choose empty folder…* and a folder in the dialog of the system
+- **Feedback:** The dialog of the system; nothing in the window until it answers
+- **Transient state:** none
+- **Result:** The dataset opens on *Set up*
+- **Validation:** The button waits for a name; the service refuses a folder that does not suit, and the refusal is shown above the dataset
+- **Commit:** Service: `data_ask` `create`, then the dataset is opened
+- **Completion:** Its name stands in the header
+- **Cancellation:** The dialog is cancelled: nothing is made
+- **Failure:** The error bar of the dataset, with its kind
+- **Undo:** no
+- **Keyboard:** Alt 2, Tab to the field, Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/data.test.ts; e2e/dataset-studio.mjs
+- **Review:** none
+
+## Bring pictures and annotations into the draft, having seen what would come
+
+`dataset.import`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft is shown, not a frozen version; nothing else long runs on the dataset
+- **Trigger:** *Choose folder…* or *Choose file…*, *Preview import*, then *Import*
+- **Feedback:** *Reading the files* and *Importing* with n of m and *Cancel* in the header; a report with counts, the mapping of classes and messages
+- **Transient state:** The preview; changed settings say *Preview again*
+- **Result:** The samples are in the draft and the report says what was imported
+- **Validation:** *Import* waits for a current preview; a frozen version takes nothing; a second long operation is refused with a notice
+- **Commit:** Service: `data_ask` `preview_import`, then `import` as long work
+- **Completion:** The report is marked done and the list is read again
+- **Cancellation:** *Cancel* in the header: *Stopping…* at once
+- **Failure:** The error bar; problems of single files in the report
+- **Undo:** Not determined from the window: the undo of the dataset does what the service recorded
+- **Keyboard:** Tab to the buttons; the dialogs are the system's
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/data.test.ts; e2e/dataset-studio.mjs; e2e/datasets.mjs
+- **Review:** none
+
+## Divide the samples into partitions by shares: at random, stratified or by time
+
+`dataset.partitions.split`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft is shown; partitions that are not locked exist
+- **Trigger:** Method, shares, *Preview split*, then *Apply split* in Set up › Partitions
+- **Feedback:** A table *Preview: nothing has changed* with samples, requested shares and strata; then *Split applied*; *Dividing* in the header
+- **Transient state:** The preview; changed settings say *Preview again*
+- **Result:** Samples are in partitions; groups stay together
+- **Validation:** *Apply split* waits for a current preview; locked partitions are left out; the service refuses impossible shares
+- **Commit:** Service: `data_ask` `preview_split`, then `split` as long work
+- **Completion:** The report is marked done
+- **Cancellation:** *Cancel* in the header while it divides
+- **Failure:** The error bar
+- **Undo:** Not determined for the split; defining, removing and locking partitions are edits with an undo step
+- **Keyboard:** Tab and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** No test presses the split yet; src/lib/data/data.test.ts covers locking and leakage
+- **Review:** none
+
+## Add, rename or remove a class of the annotations
+
+`dataset.classes`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft is shown
+- **Trigger:** A name and a role, *Add*; the chosen class in its editor; *Remove*
+- **Feedback:** The new row is chosen; removing a class in use asks what becomes of its annotations
+- **Transient state:** The question of what becomes of the annotations
+- **Result:** The schema is changed; a renamed class keeps its identifier
+- **Validation:** The identifier is not empty and not taken; a revision that is not the last is refused by the service
+- **Commit:** One edit of the dataset: `set_schema` through `data_ask` `edit`
+- **Completion:** The rows are read again
+- **Cancellation:** Empty the field; *Cancel* in the question
+- **Failure:** The error bar; what is shown stays
+- **Undo:** yes
+- **Keyboard:** Enter in the form; Ctrl Z and Ctrl Y in the dataset
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/data.test.ts; e2e/dataset-studio.mjs
+- **Review:** none
+
+## See only the samples that match words or conditions
+
+`dataset.filter`
+
+- **Workspace:** datasets
+- **Preconditions:** A dataset is open
+- **Trigger:** Words in *Find samples*, or *Filter*, a kind, a value and *Add*
+- **Feedback:** A chip per condition with its cross; the count and the rows follow
+- **Transient state:** The open filter popup
+- **Result:** The list shows what matches; the selection is emptied
+- **Validation:** *Add* waits for a value; the service filters, never the window
+- **Commit:** None to the dataset: a query through `data_ask`
+- **Completion:** The rows are shown; the filter is kept when the dataset is opened again
+- **Cancellation:** The cross of a chip
+- **Failure:** The error bar
+- **Undo:** no
+- **Keyboard:** Enter in the fields; the words are looked for 200 ms after the last key, or at once with Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated; e2e/interaction.mjs measures a dataset of 2000 samples
+- **Verification:** src/lib/data/data.test.ts; e2e/dataset-studio.mjs; e2e/datasets.mjs
+- **Review:** none
+
+## Write the samples in another format, or as data for a training, to a new folder
+
+`dataset.export`
+
+- **Workspace:** datasets
+- **Preconditions:** There are samples; data for a training needs a frozen version
+- **Trigger:** Format and purpose, *Export to new folder…*, a folder
+- **Feedback:** *Writing* or *Preparing* with *Cancel* in the header; a report
+- **Transient state:** none
+- **Result:** Files in the folder
+- **Validation:** The button waits while something else works or nothing is there; data for a training says it needs a version
+- **Commit:** Service: `data_ask` `export` or `prepare_training`
+- **Completion:** The report
+- **Cancellation:** *Cancel* in the header, or the dialog
+- **Failure:** The error bar
+- **Undo:** no
+- **Keyboard:** Tab and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/data.test.ts (training data only of a frozen version); no scenario exports a dataset yet
+- **Review:** none
+
+## Keep the draft as a version that never changes
+
+`dataset.freeze`
+
+- **Workspace:** datasets
+- **Preconditions:** The draft is shown, changed since the last version, nothing else works
+- **Trigger:** *Freeze…*, a description, *Freeze*
+- **Feedback:** A small form in the header; *Freezing a version*
+- **Transient state:** The open form
+- **Result:** A notice names the version and its samples and leads on to *Train a model* and *Evaluate*
+- **Validation:** The button waits for a description; errors of the quality check refuse it unless *Freeze despite errors* is ticked
+- **Commit:** Service: `data_ask` `freeze`
+- **Completion:** The version is in the list of versions
+- **Cancellation:** *Cancel* in the form, or in the header
+- **Failure:** The error bar
+- **Undo:** no
+- **Keyboard:** Enter in the form
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** e2e/dataset-studio.mjs; e2e/training.mjs; e2e/optimization.mjs; src/lib/data/data.test.ts
+- **Review:** none
+
+## Evaluate a workflow or a file of predictions on a frozen version
+
+`study.start`
+
+- **Workspace:** datasets
+- **Preconditions:** A frozen version; a workflow with its inputs given and an output named, or a file
+- **Trigger:** *New study…*, the form, *Evaluate*
+- **Feedback:** A line with samples, runs and criteria; *Evaluating n of m* with *Cancel*
+- **Transient state:** The form
+- **Result:** The study opens on its summary
+- **Validation:** The button names the one thing that is missing (a name, a version, an input)
+- **Commit:** Service: `data_ask` `create_study`, then `run_study`
+- **Completion:** The study is open; a stopped one keeps its results and can go on
+- **Cancellation:** *Cancel* in the header
+- **Failure:** The error bar, kept after the study is read again
+- **Undo:** no
+- **Keyboard:** Enter in the form
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/data/data.test.ts; e2e/dataset-studio.mjs
+- **Review:** none
+
+## Write down a training on a frozen version and start it
+
+`train.start`
+
+- **Workspace:** datasets
+- **Preconditions:** A frozen version with a training partition; a backend that can train
+- **Trigger:** *New training…*, version, task and architecture, *Validate* if wanted, *Train*; or *Save without training* and *Train* later
+- **Feedback:** The experiment opens: its state, epochs with a bar in the list, curves and its log
+- **Transient state:** The definition in the form, not saved
+- **Result:** A training that runs, then ends or fails
+- **Validation:** The buttons wait while something works or without a name; *Training is not available* says why; pictures that would leave the computer are asked for first
+- **Commit:** Service: `train_ask` `create`, then `start`
+- **Completion:** Completed, with its checkpoints
+- **Cancellation:** *Stop* in the experiment or in the tasks
+- **Failure:** The error bar; the failure in the experiment
+- **Undo:** no
+- **Keyboard:** Enter in the form
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/train/train.test.ts; e2e/training.mjs
+- **Review:** none
+
+## Compare trainings side by side
+
+`train.compare`
+
+- **Workspace:** datasets
+- **Preconditions:** At least one training is marked
+- **Trigger:** Tick trainings in the list, *Compare n*
+- **Feedback:** *Comparing*; the comparison, with a warning where the data differ
+- **Transient state:** The marked trainings
+- **Result:** Their numbers side by side; a report can be written
+- **Validation:** The button waits while something works
+- **Commit:** Service: `train_ask` `compare` (and `report`)
+- **Completion:** The comparison is shown
+- **Cancellation:** *Cancel* in the header
+- **Failure:** The error bar
+- **Undo:** no
+- **Keyboard:** Tab, Space and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/train/train.test.ts; e2e/training.mjs
+- **Review:** none
+
+## Make a model of a training and evaluate it on a partition a person chooses
+
+`model.export-evaluate`
+
+- **Workspace:** datasets
+- **Preconditions:** The training has ended
+- **Trigger:** In *Export model*: checkpoint, identifier, version, *Export*; in the model: a partition, *Evaluate*
+- **Feedback:** *Exporting* and *Evaluating* in the header
+- **Transient state:** The fields of the export
+- **Result:** The model is listed with its evidence
+- **Validation:** Partitions for tests are never offered; approving, retiring, deleting and releasing ask first
+- **Commit:** Service: `train_ask` `export` and `evaluate`
+- **Completion:** The model is read again
+- **Cancellation:** *Cancel* in the header
+- **Failure:** The error bar
+- **Undo:** no
+- **Keyboard:** Tab and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/train/train.test.ts; e2e/training.mjs
+- **Review:** none
+
+## Add pictures of the target and find the target in them
+
+`calibration.images`
+
+- **Workspace:** calibration
+- **Preconditions:** A target is defined; nothing else works
+- **Trigger:** *Add images…* or *Add validation images…*, and pictures in the dialog of the system
+- **Feedback:** *Looking for the target n of m* with *Cancel*; problems of single pictures; the first new view is chosen
+- **Transient state:** Working
+- **Result:** The views with what was found in each
+- **Validation:** The buttons wait while something works
+- **Commit:** Service: `studio_run` `add_views`; *Detect in all images* sends `detect`
+- **Completion:** The views are listed
+- **Cancellation:** *Cancel*: *Stopping…* at once
+- **Failure:** The error bar of the studio with its kind; a message with its code per picture
+- **Undo:** Not determined for adding views; changes of features are edits of the studio with Ctrl Z
+- **Keyboard:** Tab and Enter; Ctrl Z, Ctrl Y and Ctrl S in the studio
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/studio/studio.test.ts; e2e/calibration.mjs
+- **Review:** none
+
+## Compute the calibration of the camera and the plane
+
+`calibration.compute`
+
+- **Workspace:** calibration
+- **Preconditions:** A view where the target was found, not only for validation
+- **Trigger:** *Calibrate* in the header or in the steps
+- **Feedback:** *Computing the calibration…* with *Cancel*; then the results: error, error of validation, warnings, plots; a result that is out of date says so
+- **Transient state:** Working
+- **Result:** The calibration is kept in the project of the studio
+- **Validation:** The button waits for a view with the target
+- **Commit:** Service: `studio_run` `estimate`
+- **Completion:** The *Results* tab is shown
+- **Cancellation:** *Cancel*
+- **Failure:** The error bar of the studio; a problem of validation by itself
+- **Undo:** Not determined
+- **Keyboard:** Tab and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/studio/studio.test.ts; e2e/calibration.mjs
+- **Review:** none
+
+## Save a calibration and let the workflow read it
+
+`calibration.use`
+
+- **Workspace:** calibration, workflow
+- **Preconditions:** The calibration is not out of date
+- **Trigger:** *Save calibration…*, a file, then *Use … in workflow*
+- **Feedback:** A notice with the path, then the node that reads it
+- **Transient state:** A question before an existing file is replaced
+- **Result:** A file `.ovcalib.json` and a node of the workflow that reads it
+- **Validation:** Saving waits while the result is out of date; a file is replaced only after a yes
+- **Commit:** Service: `studio_save_calibration`; the node is one edit command of the workflow
+- **Completion:** The notice is shown
+- **Cancellation:** The dialog, or *No* to replacing
+- **Failure:** The error bar of the studio
+- **Undo:** The node: yes, one undo step in the workflow; the file: no
+- **Keyboard:** Tab and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/studio/studio.test.ts; e2e/calibration.mjs
+- **Review:** none
+
+## Run the workflow so that it stops at breakpoints, or at the first node
+
+`debug.start`
+
+- **Workspace:** workflow
+- **Preconditions:** A workflow is open; nothing runs
+- **Trigger:** *Debug* below the graph or Ctrl F5; Shift with the click or Ctrl Shift F5 stops before the first node
+- **Feedback:** The panel below shows *Debug*; the bar below the graph shows the steps; at a stop the node is named, with its values, and the graph shows it, also inside a subgraph
+- **Transient state:** The run and where it stands
+- **Result:** A run that stands or has ended
+- **Validation:** The button waits without a workflow; the keys act in the workflow place
+- **Commit:** Service: `debug_workflow`; its state through `debug_state`
+- **Completion:** The steps go away at the end
+- **Cancellation:** See *debug.stop*
+- **Failure:** Problems of the run in the panel below; a node that failed in the debug view
+- **Undo:** no
+- **Keyboard:** Ctrl F5, Ctrl Shift F5
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/panels/debug.test.ts; e2e/debugging.mjs; e2e/engineering.mjs; e2e/journeys.mjs; e2e/vision-studio.mjs
+- **Review:** none
+
+## Go one node further, into a subgraph or out of it
+
+`debug.step`
+
+- **Workspace:** workflow
+- **Preconditions:** A debug run stands
+- **Trigger:** *Step over* F10, *Step into* F11, *Step out* Shift F11, or the step of a node
+- **Feedback:** The stop goes, the next one is shown; values just computed are marked
+- **Transient state:** Running between two stops
+- **Result:** Standing at the next node
+- **Validation:** The buttons wait for a stop
+- **Commit:** Service: `debug_command` `step_over`, `step_into` or `step_out`
+- **Completion:** The new stop is shown
+- **Cancellation:** *Pause* or stop
+- **Failure:** Problems of the run in the panel below
+- **Undo:** no
+- **Keyboard:** F10, F11, Shift F11
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/panels/debug.test.ts; e2e/debugging.mjs (step over; into and out have no scenario yet)
+- **Review:** none
+
+## Go on to the next breakpoint or to the end
+
+`debug.continue`
+
+- **Workspace:** workflow
+- **Preconditions:** A debug run stands
+- **Trigger:** *Continue* or F8
+- **Feedback:** The stop goes; the next stop or the end of the run is shown
+- **Transient state:** Running
+- **Result:** The next stop, or the results of the run
+- **Validation:** The button waits for a stop
+- **Commit:** Service: `debug_command` `continue`
+- **Completion:** At the end the steps go away
+- **Cancellation:** *Pause* or stop
+- **Failure:** Problems of the run in the panel below
+- **Undo:** no
+- **Keyboard:** F8
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/panels/debug.test.ts; e2e/debugging.mjs; e2e/vision-studio.mjs
+- **Review:** none
+
+## End a run, also one that stands at a breakpoint
+
+`debug.stop`
+
+- **Workspace:** workflow
+- **Preconditions:** A run is in progress
+- **Trigger:** *Cancel* below the graph or Shift F5
+- **Feedback:** *Stopping…* at once, *after the current computation*
+- **Transient state:** Stopping
+- **Result:** The run ends as cancelled and is invalid; the debug state is gone
+- **Validation:** Only while something runs
+- **Commit:** Service: `cancel_run`
+- **Completion:** Run and Debug are back
+- **Cancellation:** none
+- **Failure:** Problems of the run in the panel below
+- **Undo:** no
+- **Keyboard:** Shift F5
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/panels/debug.test.ts; e2e/debugging.mjs; e2e/cancel-and-conflict.mjs
+- **Review:** none
+
+## Run the saved workflow and the experiment with the same inputs and see what differs
+
+`experiment.compare`
+
+- **Workspace:** workflow
+- **Preconditions:** An experiment is open
+- **Trigger:** *Run both* in the experiment
+- **Feedback:** *Running…*; a table of the outputs, saved beside changed, what differs first and strong; what cannot be compared says so; a warning when the inputs differ
+- **Transient state:** Running
+- **Result:** The comparison; nodes with effects are not run
+- **Validation:** The button waits while it runs
+- **Commit:** Service: `workbench_ask` `experiment_run` for both sides, then `experiment_compare`
+- **Completion:** The table is filled
+- **Cancellation:** Not determined: there is no stop for it
+- **Failure:** Problems in the panel below
+- **Undo:** no
+- **Keyboard:** Tab and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/panels/experiment.test.ts; e2e/window.mjs
+- **Review:** none
+
+## Stop looking at an experiment without taking it over
+
+`experiment.close`
+
+- **Workspace:** workflow
+- **Preconditions:** An experiment is open
+- **Trigger:** The cross of the experiment
+- **Feedback:** Its tab goes; the panel below shows the results
+- **Transient state:** none
+- **Result:** The experiment is closed; its file is kept
+- **Validation:** none
+- **Commit:** None: the window only (`ExperimentModel.close`)
+- **Completion:** At once
+- **Cancellation:** none
+- **Failure:** none
+- **Undo:** No; the file opens it again
+- **Keyboard:** Tab and Enter
+- **Reduced motion:** The global reduced-motion rule of app.css: nothing moves, the same feedback
+- **Performance target:** None stated
+- **Verification:** src/lib/panels/experiment.test.ts (touched, no case of its own)
+- **Review:** none
+
+## Stop work that runs in the background
+
+`tasks.stop`
+
+- **Workspace:** everywhere
+- **Preconditions:** The task has not ended and is not stopping
+- **Trigger:** The sign of the tasks in the top bar, or *Background tasks* in the list of everything, then *Stop* in its row
+- **Feedback:** The row says *Stopping*; the list is read again
+- **Transient state:** Stopping
+- **Result:** The task is cancelled and not reported as news
+- **Validation:** Stop is not offered for what ended or stops
+- **Commit:** Service: `window_task_cancel`, or `workbench_ask` `task_cancel` for the work of a dataset
+- **Completion:** The row goes to the finished ones
+- **Cancellation:** none
+- **Failure:** The row in red, with what happened
+- **Undo:** No; interrupted work can be resumed in its place where that is supported
+- **Keyboard:** The list of everything, then Tab to Stop
+- **Reduced motion:** The ring does not turn (`motion-reduce:animate-none`), and the global rule
+- **Performance target:** None stated; read every second while work runs, every five otherwise
+- **Verification:** src/lib/panels/evidence.test.ts; e2e/optimization.mjs
+- **Review:** none
+
+## Find and do anything by its name: a command, a workflow, a file, a node, a lesson
+
+`command.palette`
+
+- **Workspace:** everywhere
+- **Preconditions:** none
+- **Trigger:** Ctrl K or Ctrl P, words (`>` commands, `?` lessons, `@` nodes), Enter or a click
+- **Feedback:** A box with what matches, its group and its keys; *· on* for what is switched on; *No matches.*
+- **Transient state:** The words and the chosen row
+- **Result:** What was chosen is done and remembered among the last twelve
+- **Validation:** Only what can be done here and now is listed
+- **Commit:** What the command does
+- **Completion:** The box closes and the focus is back where it was
+- **Cancellation:** Escape, or a press outside
+- **Failure:** That of the command
+- **Undo:** As the command
+- **Keyboard:** All of it: arrows, Enter, Escape
+- **Reduced motion:** Comes in 120 ms by a transition; with reduced motion at once
+- **Performance target:** None stated
+- **Verification:** e2e/keyboard.mjs; e2e/journeys.mjs; e2e/window.mjs; e2e/wiring.mjs
+- **Review:** none
+
+## Do a command by its keys
+
+`command.key`
+
+- **Workspace:** everywhere
+- **Preconditions:** The command can be done now; in a text field only those that allow it
+- **Trigger:** Its keys, for example F5, Ctrl S, Alt 2, Ctrl J
+- **Feedback:** That of the command; hints name the keys (`withKeys`)
+- **Transient state:** none
+- **Result:** The command is done
+- **Validation:** `heard` and `can` in `shell/commands.ts`; keys a person sets are refused when another command has them
+- **Commit:** What the command does
+- **Completion:** At once
+- **Cancellation:** none
+- **Failure:** That of the command
+- **Undo:** As the command
+- **Keyboard:** It is the keyboard
+- **Reduced motion:** Not applicable
+- **Performance target:** None stated
+- **Verification:** src/lib/shell/keys.test.ts; e2e/keyboard.mjs
+- **Review:** none

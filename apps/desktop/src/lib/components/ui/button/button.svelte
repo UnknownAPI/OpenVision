@@ -7,12 +7,12 @@
 		base: "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-md border border-transparent bg-clip-padding text-xs font-medium aria-invalid:ring-1 active:not-aria-[haspopup]:translate-y-px [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-[color,background-color,border-color,translate,opacity] select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
-				default: "bg-primary text-primary-foreground hover:bg-primary/80",
-				outline: "bg-field hover:bg-secondary hover:text-foreground aria-expanded:bg-secondary aria-expanded:text-foreground",
-				secondary: "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
-				ghost: "hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground",
-				destructive: "bg-destructive/10 hover:bg-destructive/20 dark:bg-destructive/20 text-destructive dark:hover:bg-destructive/30",
-				link: "text-primary underline-offset-4 hover:underline",
+				default: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
+				outline: "bg-field hover:bg-secondary hover:text-foreground active:bg-pressed aria-expanded:bg-secondary aria-expanded:text-foreground",
+				secondary: "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] active:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_12%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+				ghost: "hover:bg-accent hover:text-foreground active:bg-pressed aria-expanded:bg-accent aria-expanded:text-foreground",
+				destructive: "bg-destructive/10 hover:bg-destructive/15 dark:bg-destructive/12 text-destructive dark:hover:bg-destructive/16 active:bg-destructive/20 dark:active:bg-destructive/20",
+				link: "text-primary underline-offset-4 hover:underline active:opacity-80",
 			},
 			size: {
 				default: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",

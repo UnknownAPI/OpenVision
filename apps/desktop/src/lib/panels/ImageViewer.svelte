@@ -44,7 +44,8 @@
   import { drawOverlay, labelAnchor } from '$lib/viewer/draw';
   import { constrainDrawing, constrainHandle, nudge, type Point } from '$lib/viewer/constrain';
   import { fromScreen, hitHandle, partition, runImages, runValues, toScreen } from '$lib/viewer/overlays';
-  import { hitSceneItem, sceneOf, type SceneLayer, pickLayers } from '$lib/viewer/layers';
+  import { cycle, hitSceneItem, hitSceneItems, sceneOf, type Candidate, type SceneLayer, pickLayers } from '$lib/viewer/layers';
+  import { instanceOf, type Instance } from '$lib/viewer/instances';
   import { emphasis, emphasize } from '$lib/state/emphasis.svelte';
   import { carry } from '$lib/graph/carry.svelte';
   import { spaceOf } from '$lib/graph/forms.svelte';
@@ -153,6 +154,17 @@
   // Layers picked by clicks on their overlays; Ctrl or Cmd adds one.
   let pickedLayers = $state.raw<string[]>([]);
   const pickedLayer = $derived(pickedLayers[0] ?? null);
+  /** What the last click offered and took, so that a click again on overlapping instances takes the next. */
+  let lastPick: { candidates: Candidate[]; taken: number } | null = null;
+  /** Several instances under the last click: how many, and which of them is taken. */
+  let choices = $state.raw<{ count: number; at: number; key: string; item: number | null } | null>(null);
+  /** The emphasised instance, when it is drawn here: which item of which value, and its values. */
+  const instance = $derived.by<Instance | null>(() => {
+    const e = emphasis.current;
+    if (e === null || pane !== 'primary' || !drawnScene.some((layer) => layer.key === e.key && !layer.emphasis)) return null;
+    const value = runValues(model.shownResults).find((v) => v.key === e.key);
+    return value ? instanceOf(e.key, value.output.value, e.item, model.types) : null;
+  });
   let pressedAt: { x: number; y: number } | null = null;
   let showLayers = $state(false);
 
@@ -886,11 +898,21 @@
     const info = current.info;
     const raster = source;
     const map = (x: number, y: number) => toScreen(view, info, raster, x, y);
-    const found = hitSceneItem(drawnScene, () => true, map, view.scale, point.x, point.y);
+    // Overlapping instances: a click again on the same ones takes the next of them.
+    const candidates = additive ? [] : hitSceneItems(drawnScene, () => true, map, view.scale, point.x, point.y);
+    const taken = cycle(candidates, lastPick);
+    const chosen = candidates[taken];
+    lastPick = chosen ? { candidates, taken } : null;
+    choices = candidates.length > 1 && chosen ? { count: candidates.length, at: taken, key: chosen.key, item: chosen.item } : null;
+    const found = chosen ? { layer: drawnScene.find((l) => l.key === chosen.key)!, item: chosen.item } : hitSceneItem(drawnScene, () => true, map, view.scale, point.x, point.y);
     const hit = found?.layer ?? null;
     pickedLayers = pickLayers(pickedLayers, hit?.key ?? null, additive);
-    // A click on an item of a list of results emphasises it and its row.
-    if (found && found.item !== null && !additive) emphasize(found.layer.key, found.item);
+    // A click on an item of a list of results emphasises it and its row; a
+    // click that goes round overlapping ones keeps the one it reached.
+    if (found && found.item !== null && !additive) {
+      const already = emphasis.current?.key === found.layer.key && emphasis.current.item === found.item;
+      if (!(already && choices !== null)) emphasize(found.layer.key, found.item);
+    }
     if (hit && !additive && pane === 'primary') {
       const node = model.graph.nodes.find((n) => model.pathOf(n.id) === hit.path);
       if (node) model.focusNode(node.id);
@@ -1664,6 +1686,7 @@
       }),
       picked: pickedLayer,
       pickedAll: [...pickedLayers],
+      instance: instance && { ...instance, facts: instance.facts.map((f) => ({ ...f })), choices: choices && choices.key === instance.key && choices.item === instance.item ? { count: choices.count, at: choices.at } : null },
       wheels: { ...wheels },
       viewLog: viewLog.map((entry) => ({ ...entry })),
       overview: preview ? { width: preview.width, height: preview.height } : null,
@@ -2124,6 +2147,20 @@
         />
       {:else if tool === 'profile' && !line}
         <div class="ov-float px-2.5 py-1 text-[11px] text-muted-foreground">Drag a line across the image</div>
+      {:else if instance}
+        <!-- The instance chosen in the image or in its results table: which one, and its values. -->
+        <div class="ov-float max-w-80 px-2.5 py-1.5 text-[11px]" role="status" aria-label="Selected instance" data-testid="instance-card" data-key={instance.key} data-item={instance.item}>
+          <div class="flex items-center gap-2">
+            <span class="font-medium">Item {instance.item + 1} of {instance.of}</span>
+            <span class="min-w-0 truncate font-mono text-muted-foreground" title={instance.key}>{instance.key}</span>
+            {#if choices && choices.key === instance.key && choices.item === instance.item}<span class="shrink-0 text-muted-foreground" data-testid="instance-choices" title="Several instances overlap here: click again to take the next">{choices.at + 1} of {choices.count} here</span>{/if}
+          </div>
+          <div class="mt-0.5 grid grid-cols-[auto_1fr] gap-x-2 font-mono tabular-nums">
+            {#each instance.facts as fact (fact.name)}
+              <span class="text-muted-foreground">{fact.name}</span><span class="truncate" title={fact.text}>{fact.text}</span>
+            {/each}
+          </div>
+        </div>
       {/if}
       {#if pane === 'primary' && model.trying.comparable && !model.debug.active}
         <div class="ov-float ov-switch" role="group" aria-label="Before or after the change" data-testid="preview-before-after">

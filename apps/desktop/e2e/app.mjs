@@ -76,7 +76,8 @@ export async function scenario(name, port, prepare, steps) {
   }
   /** Closes the window as its own cross does, and waits until it is gone. */
   async function leave() {
-    const gone = new Promise((done) => app.once('exit', done));
+    const ended = app.exitCode !== null || app.signalCode !== null;
+    const gone = ended ? Promise.resolve() : new Promise((done) => app.once('exit', done));
     await page.pause(1000); // what is kept is written a moment after it changed
     page.close();
     spawnSync('taskkill', ['/PID', String(app.pid)]);
@@ -102,6 +103,15 @@ export async function scenario(name, port, prepare, steps) {
         await leave();
         await start(args);
       },
+      /** Asks the window to close, as its own cross does, and does not wait. */
+      knock: () => void spawnSync('taskkill', ['/PID', String(app.pid)]),
+      /** Waits until the application has ended by itself. */
+      closed: (waitMs = 20_000) =>
+        new Promise((done, fail) => {
+          if (app.exitCode !== null || app.signalCode !== null) return done();
+          const late = setTimeout(() => fail(new Error('the window did not close')), waitMs);
+          app.once('exit', () => (clearTimeout(late), done()));
+        }),
       file,
       answer,
       tid,

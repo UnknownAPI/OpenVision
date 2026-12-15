@@ -383,6 +383,16 @@ Errors of tools rather than nodes have codes too:
 - datasets and batches (`dataset-io`, `dataset-format`, `unknown-sample`,
   `dataset-too-large`, `dataset-invalid`; session error kinds `dataset`
   and `batch`): [datasets.md](datasets.md);
+- the expression tried against the last run (`Session::evaluate_expression`,
+  [expressions.md](expressions.md)): `no-run` (nothing ran yet),
+  `expression-unavailable` (the registry cannot check expressions),
+  `expression-evaluation` (checked, but computing it failed: the type is
+  still given), besides the codes of checking (`expression-syntax`,
+  `type-mismatch`, `unknown-…`);
+- experiments ([experiments.md](experiments.md#experiments)):
+  `not-an-experiment`, `path-outside-folder`, `nothing-chosen` when old
+  experiments are deleted; a profile or recording that was stopped ends with
+  `cancelled` and keeps nothing;
 - the MCP server (`invalid-arguments`, `permission-denied`,
   `path-outside-roots`, `unknown-document`, `agent-tool-failed`, …):
   [mcp.md](mcp.md#conventions).
@@ -490,6 +500,8 @@ kind.
 | `preview-not-approximable`, `preview-without-node`, `unknown-node` | a preview that cannot be shown as asked for ([experiments.md](experiments.md#previews)) |
 | `promotion-conflict`, `nothing-chosen`, `unknown-change`, `stale-content`, `no-workflow` | taking an experiment over |
 | `file-exists`, `no-failure`, `unknown-event`, `unknown-run`, `files-missing`, `cannot-repeat`, `not-an-image`, `unknown-function`, `different-formats`, `resource-comparison-panicked` | recordings and other operations on workflow files |
+| `invalid-name`, `invalid-description`, `newer-format`, `unknown-template`, `folder-not-empty` | the identity of a project and new projects from templates ([projects.md](projects.md#identity)) |
+| `unknown-download`, `licence-not-confirmed`, `integrity-mismatch`, `unsupported-source`, `no-downloader`, `download-failed`, `unpack-failed` | fetching an optional pretrained model ([projects.md](projects.md#pretrained-models)) |
 | `unknown-task`, `queue-full`, `over-budget`, `shutting-down`, `task-panicked` | tasks ([tasks.md](tasks.md)) |
 | `training-not-allowed` (MCP) | the server was not started with `--allow-training` |
 | `answer-too-large` (MCP) | more than 200 000 bytes for an agent |

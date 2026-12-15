@@ -196,9 +196,17 @@ impl Rect {
             .with_role(HandleRole::Resize);
         if rotated {
             let edge = self.center.add(u.scale(self.width / 2.0));
+            // One dimension each, on the middle of an edge: a caliper's
+            // search length (width) and search width (height) apart.
+            let back = self.center.sub(u.scale(self.width / 2.0));
+            let side = self.center.add(v.scale(self.height / 2.0));
             overlay = overlay
                 .with_handle("rotate", "Angle and width", edge.x, edge.y)
-                .with_role(HandleRole::Rotate);
+                .with_role(HandleRole::Rotate)
+                .with_handle("width", "Width", back.x, back.y)
+                .with_role(HandleRole::Resize)
+                .with_handle("height", "Height", side.x, side.y)
+                .with_role(HandleRole::Resize);
         }
         overlay
     }
@@ -218,6 +226,8 @@ impl Rect {
                     ("height", Value::Float(2.0 * d.dot(v).abs())),
                 ],
             ),
+            "width" => replaced(value, &[("width", Value::Float(2.0 * d.dot(u).abs()))]),
+            "height" => replaced(value, &[("height", Value::Float(2.0 * d.dot(v).abs()))]),
             "rotate" if d.norm() > 0.0 => replaced(
                 value,
                 &[
@@ -749,6 +759,13 @@ mod tests {
         ));
         assert!(close(number(&turned, "width").unwrap(), 6.0));
         assert_eq!(frame_of(&turned), Some("part"), "the frame is kept");
+        // One edge handle sets one dimension only, in the rectangle's own axes.
+        let longer = registry.move_handle(&turned, "width", 0.0, -5.0).unwrap();
+        assert!(close(number(&longer, "width").unwrap(), 10.0));
+        assert!(close(number(&longer, "height").unwrap(), 2.0));
+        let wider = registry.move_handle(&turned, "height", -4.0, 0.0).unwrap();
+        assert!(close(number(&wider, "height").unwrap(), 8.0));
+        assert!(close(number(&wider, "width").unwrap(), 6.0));
         // In the turned rectangle's axes the corner sets width and height.
         let sized = registry.move_handle(&turned, "corner", -1.0, 5.0).unwrap();
         assert!(close(number(&sized, "width").unwrap(), 10.0));
@@ -802,7 +819,9 @@ mod tests {
             vec![
                 Some(HandleRole::Move),
                 Some(HandleRole::Resize),
-                Some(HandleRole::Rotate)
+                Some(HandleRole::Rotate),
+                Some(HandleRole::Resize),
+                Some(HandleRole::Resize)
             ]
         );
         // Segments and points.

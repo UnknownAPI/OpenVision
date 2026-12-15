@@ -2,7 +2,9 @@
   // Looks for what is wrong with the data: rules of the annotations,
   // images that are there twice, how values are spread, what a label
   // could be guessed from, where annotators differ. It shows evidence and
-  // decides nothing.
+  // decides nothing. Built as the samples are: the filter above says what is
+  // analysed, the list at the left the analyses with what each found, the
+  // middle what the chosen one found, the side its settings.
   import { Select } from '$lib/components/ui/select';
   import type { FieldValue } from '$lib/bindings/data/FieldValue';
   import type { Query } from '$lib/bindings/data/Query';
@@ -10,6 +12,8 @@
   import { Button } from '$lib/components/ui/button';
   import type { DataModel } from '$lib/state/data.svelte';
   import PlotView from '$lib/panels/PlotView.svelte';
+  import { Input } from '$lib/components/ui/input';
+  import DataFilter from './DataFilter.svelte';
   import Facts from './Facts.svelte';
   import Findings from './Findings.svelte';
   import Parameters from './Parameters.svelte';
@@ -69,6 +73,22 @@
   }
   const ready = $derived(part === 'agreement' ? first.trim() !== '' && second.trim() !== '' : part !== 'analyze' || analyzer !== '');
 
+  /** What an analysis found, in a few words, for the list. */
+  function status(id: Part): string {
+    const report = said[id];
+    if (!report) return 'Not run';
+    if (report.of !== overview.revision) return 'Out of date';
+    if (id === 'check' && check) return check.errors + check.warnings === 0 ? 'No findings' : `${check.errors} errors, ${check.warnings} warnings`;
+    if (id === 'quality' && quality) return `${quality.findings.length} findings`;
+    if (id === 'duplicates' && duplicates) return duplicates.group_count === 0 ? 'None found' : `${duplicates.group_count} groups`;
+    if (id === 'associations' && associations) return `${associations.findings.length} findings`;
+    if (id === 'agreement' && agreement) return `${agreement.samples} samples compared`;
+    if (id === 'explore' && explored) return `${explored.unusual.length} outliers`;
+    if (id === 'analyze' && analysis) return analysis.summary;
+    return 'Done';
+  }
+  const hasSettings = $derived(part !== 'check');
+
   function look(samples: string[]): void {
     void data.lead(samples);
   }
@@ -78,38 +98,28 @@
   <button class="font-mono underline" onclick={() => look(list)}>{list.slice(0, 6).join(', ')}{list.length > 6 ? ` and ${list.length - 6} more` : ''}</button>
 {/snippet}
 
-<div class="flex h-full min-h-0" data-testid="data-quality">
-  <nav class="ov-side w-48 gap-0.5 px-2" aria-label="Quality">
-    {#each PARTS as p (p.id)}
-      <button class="rounded-lg px-2.5 py-1.5 text-left {part === p.id ? 'bg-chosen font-medium' : 'hover:bg-accent'}" aria-current={part === p.id} onclick={() => (data.qualityPart = p.id)} data-testid="quality-{p.id}">{p.title}</button>
-    {/each}
-  </nav>
-  <div class="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-    <div class="flex flex-wrap items-center gap-2">
-      {#if part === 'quality'}
-        <label class="flex items-center gap-2">Group by <Select bind:value={by}><option value="">None</option>{#each variables as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</Select></label>
-      {:else if part === 'duplicates'}
-        <label class="flex items-center gap-1"><input type="checkbox" bind:checked={near} />Include near-duplicates</label>
-      {:else if part === 'associations'}
-        <label class="flex items-center gap-2">Predicted variable
-          <Select bind:value={target}>
-            <option value="label">Label</option><option value="acceptance">Inspection outcome</option><option value="partition">Partition</option>
-            {#each overview.header.schema.classes as c (c.id)}<option value="class:{c.id}">Presence of {c.name}</option>{/each}
-          </Select>
-        </label>
-      {:else if part === 'agreement'}
-        <input class="ov-field" bind:value={first} placeholder="First annotator" aria-label="First annotator" data-testid="agreement-first" />
-        <input class="ov-field" bind:value={second} placeholder="Second annotator" aria-label="Second annotator" data-testid="agreement-second" />
-      {:else if part === 'explore'}
-        <label class="flex items-center gap-2">Compare by <Select bind:value={vectors}><option value="picture">Image thumbnail</option><option value="image_values">Brightness, contrast, sharpness</option></Select></label>
-        <label class="flex items-center gap-2">Similar to <input class="ov-field w-32 font-mono" bind:value={similar} placeholder="Sample ID (optional)" /></label>
-      {:else if part === 'analyze'}
-        <Select bind:value={analyzer} onchange={() => (parameters = {})} aria-label="Analysis"><option value="">Select an analysis</option>{#each analyzers as a (a.id)}<option value={a.id}>{a.title}</option>{/each}</Select>
-      {/if}
-      <Button size="xs" disabled={data.busy !== null || data.total === 0 || !ready} onclick={run} data-testid="quality-run">Analyze {data.total} samples</Button>
-      {#if said[part] && said[part].of !== overview.revision}<span class="text-warning" data-testid="quality-earlier">Out of date: the dataset has changed since this analysis.</span>{/if}
-    </div>
-
+<div class="flex h-full min-h-0 flex-col" data-testid="data-quality">
+  <!-- What is analysed: the filter of the samples; and the one thing to do. -->
+  <div class="flex min-h-9 shrink-0 items-center gap-1.5 px-3 pb-1.5" data-testid="quality-filter">
+    <DataFilter {data} />
+    <Button size="xs" disabled={data.busy !== null || data.total === 0 || !ready} onclick={run} data-testid="quality-run">Analyze {data.total} samples</Button>
+  </div>
+  <div class="flex min-h-0 flex-1 border-t">
+    <nav class="ov-side w-52 pt-2" aria-label="Quality">
+      <ul>
+        {#each PARTS as p (p.id)}
+          <li data-chosen={part === p.id}>
+            <button class="flex min-w-0 flex-1 flex-col px-2.5 py-1.5 text-left" aria-current={part === p.id} onclick={() => (data.qualityPart = p.id)} data-testid="quality-{p.id}">
+              <span class:font-medium={part === p.id}>{p.title}</span>
+              <span class="truncate text-[11px] {said[p.id] && said[p.id]!.of !== overview.revision ? 'text-warning' : 'text-muted-foreground'}" data-testid="quality-status-{p.id}">{status(p.id)}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </nav>
+    <div class="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4" data-testid="quality-found">
+    {#if said[part] && said[part].of !== overview.revision}<p class="text-warning" data-testid="quality-earlier">Out of date: the dataset has changed since this analysis.</p>{/if}
+    {#if !said[part]}<p class="ov-text max-w-md text-muted-foreground" data-testid="quality-empty">Not run yet. {hasSettings ? 'Choose its settings at the right, then' : 'Choose which samples above, then'} analyze. It shows evidence and decides nothing.</p>{/if}
     {#if part === 'check' && check}
       <p data-testid="check-counts">{check.errors} errors and {check.warnings} warnings in {check.annotations} annotations of {check.samples} samples.</p>
       {#if check.counts.length > 0}<Facts columns={['Finding', 'Severity', 'Count']} rows={check.counts.map((c) => [words(c.code), c.level, c.count])} />{/if}
@@ -180,15 +190,42 @@
         </div>
       </div>
     {:else if part === 'analyze'}
-      {#if chosen}
-        <p class="text-muted-foreground">{chosen.description} <span class="font-mono">{chosen.extension}</span></p>
-        <div class="max-w-md"><Parameters fields={chosen.parameters} values={parameters} onchange={(id, v) => (parameters = withValue(parameters, id, v))} /></div>
-      {/if}
       {#if analysis}
         <p>{analysis.summary}</p>
         {#each analysis.tables as t, i (i)}<Facts title={t.title} columns={t.columns} rows={t.rows} />{/each}
         <Findings {data} findings={analysis.findings} />
       {/if}
+    {/if}
+    </div>
+    {#if hasSettings}
+      <!-- The settings of the analysis chosen. -->
+      <aside class="flex w-72 shrink-0 flex-col gap-1 overflow-y-auto border-l p-3" aria-label="Settings" data-testid="quality-settings">
+        <h3 class="pb-1 font-semibold">Settings</h3>
+        {#if part === 'quality'}
+          <label class="ov-row"><span>Group by</span><Select bind:value={by} aria-label="Group by"><option value="">None</option>{#each variables as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</Select></label>
+        {:else if part === 'duplicates'}
+          <label class="flex items-center gap-1.5"><input type="checkbox" bind:checked={near} />Include near-duplicates</label>
+        {:else if part === 'associations'}
+          <label class="ov-row"><span>Predicted variable</span>
+            <Select bind:value={target} aria-label="Predicted variable">
+              <option value="label">Label</option><option value="acceptance">Inspection outcome</option><option value="partition">Partition</option>
+              {#each overview.header.schema.classes as c (c.id)}<option value="class:{c.id}">Presence of {c.name}</option>{/each}
+            </Select>
+          </label>
+        {:else if part === 'agreement'}
+          <label class="ov-row"><span>First annotator</span><Input class="h-6 w-full" bind:value={first} placeholder="Name" aria-label="First annotator" data-testid="agreement-first" /></label>
+          <label class="ov-row"><span>Second annotator</span><Input class="h-6 w-full" bind:value={second} placeholder="Name" aria-label="Second annotator" data-testid="agreement-second" /></label>
+        {:else if part === 'explore'}
+          <label class="ov-row"><span>Compare by</span><Select bind:value={vectors} aria-label="Compare by"><option value="picture">Image thumbnail</option><option value="image_values">Brightness, contrast, sharpness</option></Select></label>
+          <label class="ov-row"><span>Similar to</span><Input class="h-6 w-full font-mono" bind:value={similar} placeholder="Sample ID (optional)" aria-label="Similar to" /></label>
+        {:else if part === 'analyze'}
+          <Select class="w-full" bind:value={analyzer} onchange={() => (parameters = {})} aria-label="Analysis"><option value="">Select an analysis</option>{#each analyzers as a (a.id)}<option value={a.id}>{a.title}</option>{/each}</Select>
+          {#if chosen}
+            <p class="ov-text text-muted-foreground">{chosen.description} <span class="font-mono">{chosen.extension}</span></p>
+            <Parameters fields={chosen.parameters} values={parameters} onchange={(id, v) => (parameters = withValue(parameters, id, v))} />
+          {/if}
+        {/if}
+      </aside>
     {/if}
   </div>
 </div>

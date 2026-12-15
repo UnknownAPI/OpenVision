@@ -188,7 +188,12 @@
   $effect(() => {
     const context = sized(top);
     if (!context) return;
+    // An answer to earlier prompts, while newer ones are answered: faint, so that it is not taken for theirs.
+    const stale = !!annotate && annotate.suggestion !== null && !annotate.fresh;
+    context.save();
+    if (stale) context.globalAlpha = 0.35;
     suggested.paint(context, view, size, ratio);
+    context.restore();
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (!image) return;
     const extent = Math.hypot(size.width, size.height);
@@ -204,7 +209,7 @@
       if (look.labels) name(context, overlay, data.className(a.class), a.color);
     }
     for (const a of extra?.drawing.annotations ?? []) {
-      if (a.overlay) drawOverlay(context, a.overlay, map, view.scale, extent, { color: a.color, width: 2, opacity: 1, line: 'dashed', labels: false }, false);
+      if (a.overlay) drawOverlay(context, a.overlay, map, view.scale, extent, { color: a.color, width: 2, opacity: stale ? 0.35 : 1, line: 'dashed', labels: false }, false);
     }
     context.strokeStyle = color;
     context.fillStyle = color;
@@ -213,6 +218,12 @@
       for (const p of annotate.positive) dot(context, p, '#22c55e', '+');
       for (const p of annotate.negative) dot(context, p, '#ef4444', '−');
       if (annotate.corners) box(context, ...annotate.corners);
+      // Given and not answered yet: a dashed ring, at once, before the model has said anything.
+      if (annotate.assisting) {
+        const { positive, negative, corners } = annotate.waiting;
+        for (const p of [...positive, ...negative]) pending(context, p);
+        if (corners) pending(context, [(corners[0][0] + corners[1][0]) / 2, (corners[0][1] + corners[1][1]) / 2]);
+      }
     }
     if (g?.kind === 'frame' || g?.kind === 'drag') {
       context.setLineDash(g.kind === 'frame' || g.box ? [4, 3] : []);
@@ -292,6 +303,18 @@
   function box(context: CanvasRenderingContext2D, a: Point, b: Point): void {
     const [p, q] = [map(...a), map(...b)];
     context.strokeRect(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]));
+  }
+  /** A prompt waiting for its answer: a dashed ring around it. */
+  function pending(context: CanvasRenderingContext2D, p: Point): void {
+    const [x, y] = map(...p);
+    context.save();
+    context.strokeStyle = '#facc15';
+    context.lineWidth = 2;
+    context.setLineDash([3, 3]);
+    context.beginPath();
+    context.arc(x, y, 10, 0, 2 * Math.PI);
+    context.stroke();
+    context.restore();
   }
   function dot(context: CanvasRenderingContext2D, p: Point, fill: string, sign: string): void {
     const [x, y] = map(...p);
@@ -747,6 +770,9 @@
     data-ready={picture.ready}
     data-problem={picture.problem ?? undefined}
     data-clicked={clicked.length}
+    data-prompts={annotate ? annotate.positive.length + annotate.negative.length + (annotate.corners ? 1 : 0) : undefined}
+    data-pending={annotate?.assisting ? 'true' : undefined}
+    aria-busy={annotate?.assisting ? 'true' : undefined}
     onpointerdown={down}
     onpointermove={move}
     onpointerup={() => void up()}

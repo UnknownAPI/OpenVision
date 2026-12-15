@@ -113,6 +113,78 @@ fn every_change_of_the_document_is_said_and_taken_back() {
     assert!(session.changes(Some(&project.folder.join("none"))).is_err());
 }
 
+/// What a canvas draws of two versions over each other: removed nodes where
+/// they stood, and every connection and node that differs, graph by graph.
+#[test]
+fn the_graphs_of_two_versions_are_compared_for_the_canvas() {
+    let mut project = Project::new("graphs");
+    let file = project.folder.join("part.ovflow.json");
+    let session = &mut project.session;
+    let at = |x: f64, y: f64| ov_session::Position { x, y };
+    session.update_layout(ov_session::LayoutUpdate::MoveNodes {
+        positions: [(node("window"), at(300.0, 180.0))].into_iter().collect(),
+    });
+    session.save(Some(&file)).unwrap();
+    assert!(session.changes(None).unwrap().graphs.is_empty());
+
+    let command = |c: serde_json::Value| serde_json::from_value(c).unwrap();
+    for c in [
+        command(json!({"op": "remove_nodes", "nodes": ["window"]})),
+        command(
+            json!({"op": "set_binding", "node": "threshold", "port": "image", "binding": {"connection": {"node": "gray", "port": "image"}}}),
+        ),
+        command(
+            json!({"op": "add_node", "node_type": "example.image.invert", "id": "more", "position": null}),
+        ),
+        command(
+            json!({"op": "within", "subgraph": "halve", "command": {"op": "set_binding", "node": "divide", "port": "b", "binding": {"const": 4.0}}}),
+        ),
+    ] {
+        session.apply(c).unwrap();
+    }
+    let graphs = session.changes(None).unwrap().graphs;
+    assert_eq!(graphs.len(), 2, "{graphs:?}");
+    let own = &graphs[0];
+    assert_eq!(own.function, None);
+    assert_eq!(own.added_nodes, [node("more")]);
+    assert_eq!(own.changed_nodes, [node("threshold")]);
+    let removed = &own.removed_nodes;
+    assert_eq!(removed.len(), 1);
+    assert_eq!(
+        (removed[0].id.as_str(), removed[0].x, removed[0].y),
+        ("window", 300, 180)
+    );
+    assert!(!removed[0].title.is_empty());
+    let wire = |from: &str, to: &str| ov_session::ComparedConnection {
+        from_node: node(from),
+        from_port: port("image"),
+        to_node: node(to),
+        to_port: port("image"),
+    };
+    assert_eq!(
+        own.removed_connections,
+        [wire("model", "threshold"), wire("model", "window")]
+    );
+    assert_eq!(own.added_connections, [wire("gray", "threshold")]);
+    let inner = &graphs[1];
+    assert_eq!(inner.function, Some(function("halve")));
+    assert_eq!(inner.changed_nodes, [node("divide")]);
+    assert!(inner.removed_nodes.is_empty() && inner.removed_connections.is_empty());
+
+    // Compared with another file, the same: it is the earlier version.
+    let other = project.folder.join("other.ovflow.json");
+    std::fs::copy(&file, &other).unwrap();
+    std::fs::copy(
+        project.folder.join("part.ovflow.layout.json"),
+        project.folder.join("other.ovflow.layout.json"),
+    )
+    .unwrap();
+    assert_eq!(
+        project.session.changes(Some(&other)).unwrap().graphs,
+        graphs
+    );
+}
+
 #[test]
 fn what_a_change_may_reach_is_followed_through_the_workflow() {
     let mut project = Project::new("impact");

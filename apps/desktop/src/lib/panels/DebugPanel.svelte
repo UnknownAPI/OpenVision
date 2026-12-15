@@ -9,6 +9,7 @@
   import type { OutputView } from '$lib/bindings/OutputView';
   import type { WatchView } from '$lib/bindings/WatchView';
   import ValueView from '$lib/inspectors/ValueView.svelte';
+  import ExpressionPlayground from './ExpressionPlayground.svelte';
   import Recordings from './Recordings.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
 
@@ -141,6 +142,7 @@
         Click the dot at the corner of a node, or press F9, to set a breakpoint. Debug (Ctrl+F5) pauses there;
         Ctrl+Shift+F5 pauses before the first node.
       </p>
+      <ExpressionPlayground {model} />
       <Recordings {model} />
     {/if}
   </div>

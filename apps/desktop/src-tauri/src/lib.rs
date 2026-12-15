@@ -35,7 +35,9 @@ use ov_session::{
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::http::{Response, StatusCode, header};
 use tauri::{Emitter, Manager, State, WindowEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{
+    DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
+};
 
 /// Name of the URI scheme that serves image previews as binary data.
 const IMAGE_SCHEME: &str = "ovimage";
@@ -1114,14 +1116,23 @@ fn answer_leaving(window: tauri::Window, leaving: State<'_, Leaving>, close: boo
     }
 }
 
+/// How the window calls the copy of an experiment.
+fn experiment_name(file: &Path) -> String {
+    let name = file.file_name().map(|f| f.to_string_lossy().into_owned());
+    format!("the experiment {}", name.unwrap_or_default())
+}
+
 /// What closing the window would lose.
 fn unsaved_work(documents: &[Arc<documents::Document>], calibration: bool) -> Vec<String> {
     let mut unsaved = Vec::new();
     let changed = documents.iter().filter_map(|document| {
         let session = document.session();
-        let name = || match session.path().and_then(Path::file_name) {
-            Some(file) => file.to_string_lossy().into_owned(),
-            None => "a new workflow".to_owned(),
+        let name = || match (document.experiment(), session.path()) {
+            (Some(experiment), _) => experiment_name(experiment),
+            (None, Some(path)) => {
+                (path.file_name()).map_or_else(String::new, |f| f.to_string_lossy().into_owned())
+            }
+            (None, None) => "a new workflow".to_owned(),
         };
         session.has_unsaved_work().then(name)
     });
@@ -1130,6 +1141,42 @@ fn unsaved_work(documents: &[Arc<documents::Document>], calibration: bool) -> Ve
         unsaved.push("the calibration project".to_owned());
     }
     unsaved
+}
+
+/// Saves every workflow with unsaved work to its own file, as the window's
+/// *Save* does; what could not be saved is said, with why. A file another
+/// program changed is not replaced (`externally_modified`), and a new
+/// workflow has no file to go to: both stay open.
+fn save_all(documents: &[Arc<documents::Document>]) -> Vec<String> {
+    let mut left = Vec::new();
+    for document in documents {
+        let mut session = document.session();
+        if !session.has_unsaved_work() {
+            continue;
+        }
+        // The copy of an experiment goes back into its experiment file.
+        if let Some(experiment) = document.experiment() {
+            if let Err(error) = ov_session::Experiment::keep_copy(experiment, &mut session) {
+                left.push(format!("{} ({error})", experiment_name(experiment)));
+            }
+            continue;
+        }
+        let name = match session.path().and_then(Path::file_name) {
+            Some(file) => file.to_string_lossy().into_owned(),
+            None => "a new workflow".to_owned(),
+        };
+        if let Err(error) = session.save(None) {
+            let why = match error {
+                SessionError::NoPath => "it has no file yet".to_owned(),
+                SessionError::ExternallyModified { .. } => {
+                    "another program changed its file".to_owned()
+                }
+                other => other.to_string(),
+            };
+            left.push(format!("{name} ({why})"));
+        }
+    }
+    left
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -1208,24 +1255,64 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             let closing = window.clone();
+            if unsaved.is_empty() {
+                window
+                    .dialog()
+                    .message(format!("{} Close all the same?", why.join(" ")))
+                    .title("OpenVision Studio")
+                    .kind(MessageDialogKind::Warning)
+                    .buttons(MessageDialogButtons::OkCancelCustom(
+                        "Stop and close".into(),
+                        "Keep working".into(),
+                    ))
+                    .show(move |close| {
+                        if close {
+                            let _ = closing.destroy();
+                        }
+                    });
+                return;
+            }
+            // Save, Don't save, Cancel: as the window asks it.
             window
                 .dialog()
-                .message(format!("{} Close all the same?", why.join(" ")))
+                .message(format!("{} Save before closing?", why.join(" ")))
                 .title("OpenVision Studio")
                 .kind(MessageDialogKind::Warning)
-                .buttons(MessageDialogButtons::OkCancelCustom(
-                    if unsaved.is_empty() {
-                        "Stop and close"
-                    } else {
-                        "Close without saving"
-                    }
-                    .into(),
-                    "Keep working".into(),
+                .buttons(MessageDialogButtons::YesNoCancelCustom(
+                    "Save".into(),
+                    "Don't save".into(),
+                    "Cancel".into(),
                 ))
-                .show(move |close| {
-                    if close {
+                .show_with_result(move |answer| {
+                    let save = match answer {
+                        MessageDialogResult::Yes => true,
+                        MessageDialogResult::No => false,
+                        MessageDialogResult::Custom(label) if label == "Save" => true,
+                        MessageDialogResult::Custom(label) if label == "Don't save" => false,
+                        _ => return,
+                    };
+                    if !save {
                         let _ = closing.destroy();
+                        return;
                     }
+                    let mut left = save_all(&closing.state::<AppState>().all());
+                    if closing.state::<studio::StudioState>().unsaved() {
+                        left.push("the calibration project (save it in its studio)".to_owned());
+                    }
+                    if left.is_empty() {
+                        let _ = closing.destroy();
+                        return;
+                    }
+                    // What could not be saved stays open, and is said.
+                    closing
+                        .dialog()
+                        .message(format!(
+                            "Not saved: {}. The window stays open.",
+                            left.join(", ")
+                        ))
+                        .title("OpenVision Studio")
+                        .kind(MessageDialogKind::Warning)
+                        .show(|_| {});
                 });
         })
         .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
@@ -1255,6 +1342,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             documents::add_document,
             documents::document_of,
             documents::close_document,
+            documents::open_experiment_copy,
+            documents::document_experiment,
             get_catalog,
             get_document,
             new_document,
@@ -1319,6 +1408,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             workbench::profile_workflow,
             workbench::record_workflow,
             workbench::set_aside,
+            workbench::keep_experiment_copy,
+            workbench::evaluate_expression,
             learning::demonstrate,
             learning::steps_reached,
             learning::begin_example,
@@ -1395,6 +1486,61 @@ mod tests {
             })
             .unwrap();
         assert_eq!(unsaved_work(&state.all(), false), ["a new workflow"]);
+    }
+
+    /// *Save* of the system's question when the window does not answer: what
+    /// has a file is saved, a file another program changed is not replaced,
+    /// and what cannot be saved is said and stays.
+    #[test]
+    fn closing_with_save_saves_what_it_may_and_says_what_it_did_not() {
+        let example = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../examples/foreground-ratio/foreground_ratio.ovflow.json");
+        let folder = std::env::temp_dir().join(format!("ov-closing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let [mine, theirs] = ["mine", "theirs"].map(|name| {
+            let file = folder.join(format!("{name}.ovflow.json"));
+            std::fs::copy(&example, &file).unwrap();
+            file
+        });
+        let registry = Arc::new(build_registry(&Default::default()).unwrap());
+        let state = AppState::new(registry.clone(), Default::default());
+        for file in [&mine, &theirs] {
+            let mut session = Session::new(registry.clone());
+            session.open(file).unwrap();
+            state.insert(session, None);
+        }
+        state.add();
+        let edit = |document: &Arc<documents::Document>, id: &str| {
+            (document.session())
+                .apply(EditCommand::AddNode {
+                    id: Some(id.parse().unwrap()),
+                    node_type: "std.math.add".parse().unwrap(),
+                    position: None,
+                })
+                .unwrap();
+        };
+        let all = state.all();
+        for document in &all {
+            edit(document, "sum");
+        }
+        let changed = std::fs::read_to_string(&theirs).unwrap() + "\n";
+        std::fs::write(&theirs, &changed).unwrap();
+        let left = save_all(&all);
+        assert_eq!(
+            left,
+            [
+                "theirs.ovflow.json (another program changed its file)",
+                "a new workflow (it has no file yet)"
+            ]
+        );
+        assert!(std::fs::read_to_string(&mine).unwrap().contains("\"sum\""));
+        assert_eq!(std::fs::read_to_string(&theirs).unwrap(), changed);
+        assert_eq!(
+            unsaved_work(&all, false),
+            ["theirs.ovflow.json", "a new workflow"]
+        );
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     /// A state whose session has run the example workflow once.

@@ -108,15 +108,15 @@
       <span class="size-2 shrink-0 rounded-full" style="background:{typeColor(row.type, model.types)}"></span>
       <span class="truncate" title={row.description || row.name}>{row.name}</span>
       {#if row.diagnostic}
-        <span class="rounded-md bg-muted px-1 text-[10px] text-muted-foreground" data-testid="diagnostic-tag" title="A diagnostic output: filled only when a run asks for {row.diagnostic} diagnostics; results do not depend on it.">diagnostic</span>
+        <span class="rounded-md bg-muted px-1 text-2xs text-muted-foreground" data-testid="diagnostic-tag" title="A diagnostic output: filled only when a run asks for {row.diagnostic} diagnostics; results do not depend on it.">diagnostic</span>
       {/if}
       {#if row.omitted}
-        <span class="rounded-md bg-muted px-1 text-[10px] text-muted-foreground" data-testid="omitted-tag" title="The last run asked for fewer diagnostics: this output was not computed.">not computed</span>
+        <span class="rounded-md bg-muted px-1 text-2xs text-muted-foreground" data-testid="omitted-tag" title="The last run asked for fewer diagnostics: this output was not computed.">not computed</span>
       {/if}
     </span>
     <span class="min-w-0 truncate">
       {#if flat}{@render given()}{/if}
-      <span class={flat ? 'sr-only' : 'font-mono text-[11px] text-muted-foreground'} class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
+      <span class={flat ? 'sr-only' : 'font-mono text-2xs text-muted-foreground'} class:italic={!row.resolved} data-testid="port-type" title={typeIdText(row.type)}>{row.typeText}</span>
     </span>
     <div class="does">
       {#if image && path !== null}
@@ -138,12 +138,12 @@
     </div>
   </div>
   {#if !flat}<div class="min-w-0 overflow-hidden pl-3.5">{@render given()}</div>{/if}
-  {#if was}<div class="pl-3.5 font-mono text-[11px] text-muted-foreground" title="Value from the last run" data-testid="was-{row.id}">before: {was}</div>{/if}
-  {#if published}<div class="pl-3.5 font-mono text-[11px] text-primary" title="An output of the workflow">⇢ {published}</div>{/if}
+  {#if was}<div class="pl-3.5 font-mono text-2xs text-muted-foreground" title="Value from the last run" data-testid="was-{row.id}">before: {was}</div>{/if}
+  {#if published}<div class="pl-3.5 font-mono text-2xs text-primary" title="An output of the workflow">⇢ {published}</div>{/if}
   {#if plotOpen && reachable}
     <div class="mt-1 flex flex-col gap-1" data-testid="plot-panel-{row.id}">
       {#if plots.length > 1}
-        <label class="flex items-center gap-1 text-[11px] text-muted-foreground">
+        <label class="flex items-center gap-1 text-2xs text-muted-foreground">
           Plot of
           <Select data-testid="plot-select" value={plotIndex} onchange={(event) => (plotIndex = Number((event.currentTarget as HTMLSelectElement).value))}>
             {#each plots as entry (entry.index)}<option value={entry.index}>{entry.label || 'the value'}</option>{/each}
@@ -152,12 +152,12 @@
         </label>
       {/if}
       {#if plotError}
-        <div class="text-[11px] text-destructive" data-testid="plot-error">{plotError}</div>
+        <div class="text-2xs text-destructive" data-testid="plot-error">{plotError}</div>
       {:else if plot}
         {@const shown = plot}
         <PlotView plot={shown} onfocus={(x, marker) => (model.plotFocus = x === null ? null : focusOverlay(shown, x, marker))} />
       {:else}
-        <div class="text-[11px] text-muted-foreground">Computing the plot…</div>
+        <div class="text-2xs text-muted-foreground">Computing the plot…</div>
       {/if}
     </div>
   {/if}
@@ -171,7 +171,7 @@
   {/if}
   {#if model.resource?.action === 'saved' && model.resource.node === path && model.resource.port === row.id}
     {@const saved = model.resource.info}
-    <div class="mt-0.5 text-[11px] text-muted-foreground" data-testid="resource-saved">
+    <div class="mt-0.5 text-2xs text-muted-foreground" data-testid="resource-saved">
       Saved {fileName(saved.files[0] ?? '')} ({saved.format.format} v{saved.version}{saved.summary.checksum ? `, checksum ${saved.summary.checksum}` : ''}, {saved.files.length} files)
     </div>
   {/if}
@@ -180,7 +180,7 @@
 {#snippet given()}
   <span class={flat ? '' : 'block'} class:opacity-60={view.stale} title={view.stale ? 'From a run of an earlier revision' : typeIdText(row.type)}>
     {#if row.value === null && row.valueText}
-      <span class="font-mono text-xs leading-6" data-testid="inspector-value-text">{row.valueText}</span>
+      <span class="ov-value text-xs leading-6" data-testid="inspector-value-text">{row.valueText}</span>
     {:else if row.value === null}
       <span class="leading-6 text-muted-foreground" title="Run the workflow to compute it">no value yet</span>
     {:else}

@@ -49,6 +49,27 @@ the values of its runs, *Run both*, the outputs of both sides with what differs 
 and *Take over* for the chosen changes that are ready. They go into the open workflow as
 one unsaved step. The Project Explorer opens the file again later.
 
+**The copy in a tab.** *Edit in a tab* (or the command *Edit the experiment in a tab*)
+opens the copy as a document of its own (`Experiment::edit_copy`): an ordinary editing
+session, changed by edit commands with undo, run with the experiment's values and no
+resources, so effects act on nothing. Its tab carries the experiment mark and names the
+file it is kept in. Saving writes the copy and its values back into the experiment
+(`Experiment::keep_copy`); it has no workflow file, so the workflow it began from is never
+written. Its base and runs stay; the experiment shown beside the workflow is read again.
+
+**Files used.** Every run keeps the files it read, with size and content hash
+(`ExperimentRun::files`, from the recording of the run). The window lists them under
+*Files used*, the base's beside the copy's, with those that differ first. A file that is
+not a picture (a model, a calibration) is listed the same way.
+
+**Cleaning up.** `experiments` lists the experiments of a folder (and the folders below
+it) with size and date, oldest first; `experiment_delete` deletes the chosen ones. Every
+path is checked before anything is deleted: it must be a `*.ovexp.json` of format
+`openvision.experiment`, inside the folder, and no link (`not-an-experiment`,
+`path-outside-folder`, `nothing-chosen`, `not-found`). Workflows and recordings are
+never touched. In the window *Clean up…* (or *Clean up experiments…*) lists them, and a
+question names every file before it goes. An agent cannot delete them (no MCP tool).
+
 ## Previews
 
 ```sh
@@ -78,7 +99,8 @@ not and will not.
 
 **Expensive steps before the one being tried** run once: moving a threshold
 after a model does not run the model again, as long as its result fits into the
-cache.
+cache. While values are tried the window names the nodes whose results were reused
+(*Not run again, results reused: …*), from `cache.outcome` of the preview's report.
 
 **In an editor** a new preview cancels the one before, and an answer that is
 late or of another revision is refused (`superseded`). A step that cannot

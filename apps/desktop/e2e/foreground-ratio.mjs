@@ -159,7 +159,33 @@ async function main() {
   await page.waitFor(`${q(tid('error-banner'))} !== null`, 'the run to be refused');
   check(true, 'an invalid workflow is not executed');
   await shot('1-invalid');
+  // Out of sight first: choosing the problem brings its node into view, not only chooses it.
+  const addedId = await page.evaluate(`[...document.querySelectorAll('.svelte-flow__node')].map((n) => n.dataset.id).find((id) => id.startsWith('invert_'))`);
+  const inSight = `(() => {
+    const p = ${q('.svelte-flow__pane')}.getBoundingClientRect();
+    const r = document.querySelector('.svelte-flow__node[data-id="${addedId}"]').getBoundingClientRect();
+    return r.left >= p.left - 1 && r.top >= p.top - 1 && r.right <= p.right + 1 && r.bottom <= p.bottom + 1;
+  })()`;
+  const outOfSight = `(() => {
+    const p = ${q('.svelte-flow__pane')}.getBoundingClientRect();
+    const r = document.querySelector('.svelte-flow__node[data-id="${addedId}"]').getBoundingClientRect();
+    return r.left > p.right || r.right < p.left || r.top > p.bottom || r.bottom < p.top;
+  })()`;
+  for (let i = 0; i < 8 && !(await page.evaluate(outOfSight)); i++) {
+    const spot = await page.evaluate(`(() => {
+      const p = ${q('.svelte-flow__pane')}.getBoundingClientRect();
+      for (let y = p.top + 20; y < p.bottom - 20; y += 24) for (let x = p.left + 20; x < p.left + p.width / 2; x += 24)
+        if (document.elementFromPoint(x, y)?.classList.contains('svelte-flow__pane')) return { x, y };
+      return null;
+    })()`);
+    if (!spot) break;
+    await page.drag(spot, { x: spot.x + 400, y: spot.y }, 10);
+    await page.pause(150);
+  }
+  check(await page.evaluate(outOfSight), 'the node of the problem is out of sight after panning');
   await page.click(tid('problem'));
+  await page.waitFor(inSight, 'the node of the problem to come into view', 10_000);
+  check(true, 'choosing a problem brings its node into the canvas, whole');
   await page.waitFor(`${q(tid('inspector'))}?.dataset.type === 'example.image.invert'`, 'the node of the problem in the inspector');
   const added = `${q('.svelte-flow__node.selected')}?.dataset.id.startsWith('invert_')`;
   await page.waitFor(`${count('.svelte-flow__node.selected')} === 1 && ${added}`, 'the node to be selected on the canvas');

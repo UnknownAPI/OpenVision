@@ -4,7 +4,9 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import FileInput from '@lucide/svelte/icons/file-input';
   import FilePlus from '@lucide/svelte/icons/file-plus';
+  import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import FolderPlus from '@lucide/svelte/icons/folder-plus';
   import FolderTree from '@lucide/svelte/icons/folder-tree';
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
   import LayoutTemplate from '@lucide/svelte/icons/layout-template';
@@ -32,6 +34,7 @@
     { id: 'file.new', label: 'New workflow', icon: FilePlus },
     { id: 'file.open', label: 'Open', icon: FolderOpen },
     { id: 'file.open-folder', label: 'Open folder', icon: FolderTree },
+    { id: 'file.new-project', label: 'New project', icon: FolderPlus, title: 'Creates a project from a template in a new folder' },
     { id: 'file.template', label: 'New from template', icon: LayoutTemplate, title: 'Creates a new workflow from a template file' },
     { id: 'file.save-as', label: 'Save as', icon: SaveAll },
     { id: 'file.show', label: 'Show in the project', icon: ScanSearch },
@@ -53,7 +56,7 @@
   class="ov-tab-name"
   role={tab ? 'tab' : undefined}
   aria-selected={tab ? true : undefined}
-  title={doc?.path ?? 'Not saved yet'}
+  title={model.experimentOf ? `Experiment, kept in ${model.experimentOf}. The workflow it began from does not change.` : (doc?.path ?? 'Not saved yet')}
   aria-haspopup="menu"
   aria-expanded={open}
   bind:this={opener}
@@ -61,7 +64,8 @@
   onclick={() => (open = !open)}
   data-testid="file-menu"
 >
-  <span class="truncate">{fileName(doc?.path ?? null).replace(/\.ovflow\.json$/, '')}</span>{#if folder}<span class="truncate font-normal text-muted-foreground">{folder}</span>{/if}
+  {#if model.experimentOf}<FlaskConical class="size-3.5 shrink-0 text-primary" aria-label="Experiment" data-testid="experiment-tab" />{/if}
+  <span class="truncate">{model.experimentOf ? fileName(model.experimentOf).replace(/\.ovexp\.json$/, '') : fileName(doc?.path ?? null).replace(/\.ovflow\.json$/, '')}</span>{#if folder}<span class="truncate font-normal text-muted-foreground">{folder}</span>{/if}
   {#if model.running}<span class="ov-dot running" title="Running"></span>{:else if doc?.dirty}<span class="ov-dot" title="Not saved"></span>{/if}
   <ChevronDown class="size-3 shrink-0 text-muted-foreground" />
 </button>

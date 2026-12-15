@@ -12,6 +12,7 @@
   import { formatDuration } from '$lib/format';
   import ValueView from '$lib/inspectors/ValueView.svelte';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { stopWork, wasStopped } from '$lib/state/stoppable';
 
   let { model }: { model: AppModel } = $props();
   const EVENTS = 100;
@@ -22,6 +23,10 @@
   let failed = $state(false);
   let at = $state.raw<Answers['moment'] | null>(null);
   let busy = $state(false);
+  /** Stop was asked for, and the recording has not ended yet. */
+  let stopping = $state(false);
+  /** The last recording was stopped: nothing was kept. */
+  let stopped = $state(false);
   /** The event whose moment is shown. */
   let chosen = $state<string | null>(null);
 
@@ -29,11 +34,23 @@
     const to = await model.backend.data.pickTarget('run.ovrecording');
     if (to === null) return;
     busy = true;
+    stopped = false;
+    let recorded = false;
     await model.attempt(async () => {
-      await model.backend.recordWorkflow(to);
+      try {
+        await model.backend.recordWorkflow(to);
+        recorded = true;
+      } catch (error) {
+        if (!wasStopped(error)) throw error;
+        stopped = true;
+      }
     });
-    busy = false;
-    if (!model.error) await open(to);
+    [busy, stopping] = [false, false];
+    if (recorded && !model.error) await open(to);
+  }
+  async function stop(): Promise<void> {
+    stopping = true;
+    if (!(await model.attempt(async () => void (await stopWork(model, 'workflow.record'))))) stopping = false;
   }
   async function choose(): Promise<void> {
     const chosen = await model.backend.pickFolder();
@@ -75,6 +92,8 @@
   <div class="flex flex-wrap items-center gap-1 pb-1">
     <h3 class="mr-2 font-semibold">Recorded runs</h3>
     <Button size="xs" variant="outline" disabled={busy || !model.doc?.valid} title={model.doc?.valid ? 'Run the workflow once and record the execution in a new folder' : 'Fix the problems of the workflow first'} onclick={record} data-testid="record-run">{busy ? 'Recording…' : 'Record a run…'}</Button>
+    {#if busy}<Button size="xs" variant="ghost" disabled={stopping} title="Stops the recorded run; nothing is kept" onclick={stop} data-testid="record-stop">{stopping ? 'Stopping…' : 'Stop'}</Button>{/if}
+    {#if stopped && !busy}<span class="text-muted-foreground" data-testid="record-stopped">Recording stopped. Nothing was kept.</span>{/if}
     <Button size="xs" variant="ghost" onclick={choose} data-testid="open-recording">Open recording…</Button>
   </div>
   {#if kept}

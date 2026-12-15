@@ -8,10 +8,10 @@ use ov_core::{CancellationToken, threads};
 use ov_data::Watch;
 use ov_engine::EffectPolicy;
 use ov_session::{
-    DocumentState, ErrorView, Experiment, Patch, PreviewRequest, PreviewView, RunJob, RunRequest,
-    Session, SessionError,
+    DocumentState, ErrorView, Experiment, ExpressionAnswer, Patch, PreviewRequest, PreviewView,
+    RunJob, RunRequest, Session, SessionError,
 };
-use ov_workbench::{ExperimentView, ProfileView, RecordingView, Request, Workbench};
+use ov_workbench::{Downloads, ExperimentView, ProfileView, RecordingView, Request, Workbench};
 use serde_json::{Value, json};
 use tauri::State;
 
@@ -72,6 +72,30 @@ pub fn set_aside(state: Doc, name: String, to: String) -> CommandResult<Experime
     ExperimentView::of(&experiment).map_err(|e| failed(&e.code, e.message))
 }
 
+/// Writes the document, the copy of an experiment, back into its experiment
+/// file. A document that is no such copy is refused: its workflow file is
+/// saved as any other.
+#[tauri::command(async)]
+pub fn keep_experiment_copy(state: Doc) -> CommandResult<DocumentState> {
+    let Some(file) = state.experiment().map(Path::to_path_buf) else {
+        return Err(failed(
+            "not_an_experiment",
+            "this document is no experiment",
+        ));
+    };
+    let mut session = state.session();
+    let kept = Experiment::keep_copy(&file, &mut session);
+    kept.map_err(|e| failed("io", format!("cannot write `{}`: {e}", file.display())))?;
+    Ok(session.state())
+}
+
+/// Types and computes an expression over the values of the document's last
+/// run. Nothing runs and nothing changes.
+#[tauri::command(async)]
+pub fn evaluate_expression(state: Doc, text: String) -> ExpressionAnswer {
+    state.session().evaluate_expression(&text)
+}
+
 /// Runs the document a few times to see where its time goes. Nodes with
 /// effects do not run: nothing may happen several times for a measurement.
 #[tauri::command(async)]
@@ -90,7 +114,10 @@ pub fn profile_workflow(state: Doc, tasks: State<'_, WindowTasks>) -> CommandRes
         file.as_deref(),
         json!({"timings": true}),
         &cancel,
-        |running| Ok(running.watch(|watch| ProfileView::of(prepared, WARMUP, NODES, watch))),
+        |running| {
+            let measured = running.watch(|watch| ProfileView::of(prepared, WARMUP, NODES, watch));
+            measured.map_err(|e| failed(&e.code, e.message))
+        },
     )
 }
 
@@ -115,7 +142,7 @@ pub fn record_workflow(
         file.as_deref(),
         json!({"recording": &to}),
         &cancel,
-        |_| keep(&state, job, &to),
+        |_| keep(&state, job, &to, &cancel),
     )
 }
 
@@ -130,7 +157,12 @@ fn named(session: &Session) -> (String, Option<PathBuf>) {
     (name, file)
 }
 
-fn keep(state: &Document, job: RunJob, to: &str) -> CommandResult<RecordingView> {
+fn keep(
+    state: &Document,
+    job: RunJob,
+    to: &str,
+    cancel: &CancellationToken,
+) -> CommandResult<RecordingView> {
     let mut outcome = threads::urgent(|| job.execute());
     let recording = outcome.recording();
     // The run is shown like any other; one that a later run overtook is kept
@@ -142,6 +174,13 @@ fn keep(state: &Document, job: RunJob, to: &str) -> CommandResult<RecordingView>
     let Some(recording) = recording else {
         return Err(failed("internal", "the run was not recorded"));
     };
+    // A run that was stopped is no evidence of anything: nothing is kept.
+    if cancel.is_cancelled() {
+        return Err(failed(
+            "cancelled",
+            "the recording was stopped; nothing was kept",
+        ));
+    }
     let saved = recording.save(Path::new(to));
     saved.map_err(|e| failed("io", format!("cannot write `{to}`: {e}")))?;
     Ok(RecordingView::of(&recording))
@@ -156,6 +195,15 @@ pub fn workbench_ask(state: State<'_, DataState>, request: Request) -> CommandRe
         cancel: &cancel,
         progress: &|_, _| {},
     };
-    let answer = Workbench::new(state.registry()).ask(request, &watch);
+    let mut bench = Workbench::new(state.registry());
+    // The models offered for fetching come from another manifest where one is
+    // named (the scenarios of the window serve theirs from a local folder).
+    if let Some(file) = std::env::var_os("OV_PRETRAINED_MANIFEST") {
+        let text = std::fs::read_to_string(&file)
+            .map_err(|e| failed("io", format!("cannot read OV_PRETRAINED_MANIFEST: {e}")))?;
+        let offered = Downloads::from_json(&text).map_err(|e| failed(&e.code, e.message))?;
+        bench = bench.offering(offered);
+    }
+    let answer = bench.ask(request, &watch);
     answer.map_err(|e| failed(&e.code, e.message))
 }

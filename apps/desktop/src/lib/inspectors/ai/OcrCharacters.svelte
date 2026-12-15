@@ -12,7 +12,7 @@
   const text = $derived(items.map((i) => str(i, 'text')).join(''));
 </script>
 
-<div class="text-[11px]" data-testid="ai-ocr-text">text: <span class="font-mono">{text}</span>{#if len > items.length} …{/if}</div>
+<div class="text-2xs" data-testid="ai-ocr-text">text: <span class="font-mono">{text}</span>{#if len > items.length} …{/if}</div>
 <ResultTable
   {items}
   {len}

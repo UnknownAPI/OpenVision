@@ -65,7 +65,11 @@ changes?: Array<number>, } | { "op": "experiment_promote", experiment: string, c
 /**
  * The content hash of the workflow the promotion was looked at for.
  */
-expected_content_hash: string, } | { "op": "project", folder: string, query?: ProjectQuery, } | { "op": "usage", folder: string, 
+expected_content_hash: string, } | { "op": "experiments", folder: string, } | { "op": "experiment_delete", folder: string, 
+/**
+ * Experiment files, from the folder with `/`.
+ */
+paths: Array<string>, } | { "op": "project", folder: string, query?: ProjectQuery, } | { "op": "usage", folder: string, 
 /**
  * From the folder, with `/`.
  */
@@ -110,4 +114,20 @@ decided: { [key in string]: Whose }, } | { "op": "learn", text?: string,
 /**
  * Only guides, tutorials, examples, concepts, nodes or problems.
  */
-kind?: LearningKind, } | { "op": "learn_about", id: string, } | { "op": "learn_copy", id: string, folder: string, } | { "op": "tasks", folder: string, status?: TaskStatus, } | { "op": "task", folder: string, task: string, } | { "op": "task_cancel", folder: string, task: string, };
+kind?: LearningKind, } | { "op": "learn_about", id: string, } | { "op": "learn_copy", id: string, folder: string, } | { "op": "project_identity", folder: string, } | { "op": "project_describe", folder: string, 
+/**
+ * Stays as it is when not given.
+ */
+name?: string, description?: string, } | { "op": "project_templates", } | { "op": "project_create", template: string, 
+/**
+ * A folder that does not exist yet, or an empty one.
+ */
+folder: string, name: string, description?: string, } | { "op": "downloads", } | { "op": "download", id: string, 
+/**
+ * The folder the files go to.
+ */
+folder: string, 
+/**
+ * The licence as the offer states it and the person was shown it.
+ */
+licence: string, } | { "op": "tasks", folder: string, status?: TaskStatus, } | { "op": "task", folder: string, task: string, } | { "op": "task_cancel", folder: string, task: string, };

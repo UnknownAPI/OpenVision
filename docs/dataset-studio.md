@@ -152,6 +152,11 @@ how it was moved and what was assumed.
 
 ## Proposals
 
+The *Proposals* page is built as *Samples*: the filter of the samples above
+(what the proposals are for), the ways to propose at the left (with a workflow,
+from a sample, many reviewed at once; each says what is set), what a preview
+found in the middle, and the settings of the way chosen at the side.
+
 Any workflow can propose. Rules say what becomes of its outputs: annotations
 of a class, the class they name, or a metadata value. *Preview proposals* stores
 nothing. Stored proposals name the workflow with its checksum, the models and
@@ -164,7 +169,10 @@ the score, and are no ground truth before a person accepted them.
   a segmentation model, [inference.md](inference.md#prompts)). *Refine* asks
   again, starting from the area found, if the workflow has an input for a
   mask. Points given while it computes are asked together afterwards, and an
-  answer for a sample that was left is dropped. No model comes with
+  answer for a sample that was left is dropped. A point or a box is drawn the
+  moment it is given, with a dashed ring while its answer is on its way; an
+  answer to earlier points is drawn faint and cannot be kept until the answer
+  to the newest ones is there. No model comes with
   OpenVision; a workflow for MobileSAM is in
   `fixtures/pretrained/workflows`. Two assistants stay loaded until every
   dataset is closed or a file they name changes.
@@ -203,6 +211,11 @@ pictures that look alike on both sides of a border, and says **what it did not
 look at**. Finding nothing proves nothing.
 
 ## Quality
+
+Built as *Samples* too: the filter above says what is analysed, the analyses
+are listed at the left with what each found (or that it was not run, or is out
+of date), the middle shows what the chosen one found, and its settings stand
+at the side.
 
 - **Checks** of every annotation and value, which can be switched off or
   weighted by rule.

@@ -239,7 +239,8 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
       }
       const opener = await evaluate(`(() => {
         const element = document.querySelector(${JSON.stringify(selector)});
-        if (!element || element.getClientRects().length > 0) return null;
+        // A list that is going away (.ov-popup.hidden, docs/ux/design-system.md#motion) is closed, though still seen for a moment.
+        if (!element || (element.getClientRects().length > 0 && !element.closest('.ov-popup.hidden'))) return null;
         const id = element.closest('[data-opener]')?.dataset.opener;
         if (!id) return null;
         // One that stands in a list that is closed: the button that opens it.

@@ -118,6 +118,16 @@ application on Windows by the end-to-end scenarios named below:
   so they cannot change a workflow. `layers.test.ts` (components) and, in
   the built app, `vision-studio.mjs` (grouping, style, lock, multi-pick,
   revision unchanged).
+- **Presets.** One choice in the *Preset* line of the layer list sets every
+  layer at once: *Everything* (every layer and group drawn, with text),
+  *Shapes only* (the same without text), or a preset saved for this workflow
+  with *+* (its layers, their visibility and style, the hidden groups, text
+  and opacity, e.g. *Inspection*). The line names the preset the overlays look
+  like now, *Custom* otherwise; a saved one can be deleted. Saved presets are
+  kept with the workflow's place in this window (`openvision.places`,
+  `shell/kept.ts`), never in the workflow file or its layout.
+  `viewer/presets.test.ts`, `panels/layers.test.ts`; in the built app
+  `rasters.mjs`.
 - **Styles from the workflow.** A drawing made with `std.draw` (or an
   extension's composite overlay) carries a colour and a label: the colour
   replaces the layer's (checked against the same list the backend
@@ -129,6 +139,21 @@ application on Windows by the end-to-end scenarios named below:
   drawn thicker, its row is marked in the layer list, and the node that
   produced it is selected when it is in the graph shown. Only overlays drawn
   over the shown image can be picked.
+- **Instances.** A click on an item of a list drawn over the image (a blob, a
+  detection, a component: `OutputView.overlay_items`) emphasises it, selects
+  its row in the results (`inspectors/ValueView.svelte` for any list, the AI
+  result tables) and shows a card with which item of how many it is and its
+  values. Where several overlap, a click again at the same place takes the
+  next of them, topmost first, and the card says *2 of 3 here*. A row chosen
+  in the results is emphasised in the image the same way
+  (`viewer/instances.ts`, `panels/instances.test.ts`; in the built app
+  `segmentation.mjs`).
+- **Calipers.** A rotated rectangle (the search region of a caliper) has a
+  handle for its position (centre), its size (corner), its angle (with the
+  width, on the middle of the far edge), and one each for its width alone
+  (the near edge) and its height alone (the long edge). They snap with Shift
+  as every handle does, show the dimensions beside the hand while dragged, and
+  a drag is one edit and one undo step (`measurement.mjs`).
 - **Overlays of other frames.** A layer's overlays of another frame than the
   image's (a measurement in the part frame) are drawn through the placement
   the run found for that frame (`placements_for`: a fixture, a transform)
@@ -143,7 +168,7 @@ The same histograms and profiles are offered to agents as the MCP tools
 Not implemented yet (Milestone 5 roadmap rows): minimap, coordinates in
 frames other than the image's, display look-up tables and contrast,
 more than two panes; for layers: grouping, locking, purposes (debug,
-diagnostic, operator …), presets, filters, styles that come from the
+diagnostic, operator …), filters, styles that come from the
 workflow, a choice among several fitting placements for run overlays.
 
 ## Coordinates

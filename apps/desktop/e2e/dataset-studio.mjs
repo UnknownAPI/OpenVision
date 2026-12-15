@@ -357,13 +357,19 @@ async function main() {
   await click('data-select-all');
   await has('data-selected', '6 selected');
   await tab('assist');
+  // Built as the samples are: the filter above, the ways at the left, what was found in the middle, settings at the side.
+  check(await page.evaluate(`${q('assist-filter')}?.querySelector('[data-testid="data-filter"]') != null && ${q('assist-way-generate')} !== null && ${q('assist-empty')} !== null`), 'the proposals have the filter above, the ways at the left and an empty middle');
+  check((await text('assist-scope')).includes('6 selected'), 'they say which samples they are for');
   answer(file('find.ovflow.json'));
   await click('workflow-pick');
   await has('workflow-name', 'Bright things');
+  await has('assist-way-generate', 'Bright things');
+  check(true, 'the way at the left names the workflow chosen');
   await become('blobs', 'annotations', 'dirt');
   const before = info().revision;
   await click('propose-try');
   await has('proposal-counts', '4 annotations on 3 of 6 samples');
+  check(await page.evaluate(`${q('assist-found-list')}?.querySelector('[data-testid="proposal-counts"]') != null && ${q('assist-empty')} === null`), 'the preview stands in the middle');
   check(info().revision === before, 'trying a workflow stores nothing');
   await changing('the proposals', () => click('propose-store'));
   const proposed = drawn('plate_2', 'dirt');
@@ -388,8 +394,20 @@ async function main() {
   await become('mask', 'annotations', 'print');
   await click('class-print');
   await click('tool-assist-box');
+  // What the picture says from the moment the box is let go: the box, and that it waits for its answer.
+  await page.evaluate(`(() => {
+    const canvas = ${q('data-canvas')};
+    window.__ovPending = [];
+    new MutationObserver(() => window.__ovPending.push({ pending: canvas.dataset.pending ?? null, prompts: canvas.dataset.prompts ?? null, found: ${q('assist-found')} !== null }))
+      .observe(canvas, { attributes: true, attributeFilter: ['data-pending', 'data-prompts'] });
+  })()`);
   await drag([100, 20], [140, 60]);
   await there('assist-accept');
+  const seen = await page.evaluate('window.__ovPending');
+  const waiting = seen.find((s) => s.pending === 'true');
+  check(waiting && waiting.prompts === '1' && !waiting.found, `the box is shown waiting before the answer (${JSON.stringify(seen)})`);
+  await page.waitFor(`${q('data-canvas')}.dataset.pending === undefined && ${q('assist-found')}?.dataset.fresh === 'true'`, 'the answer to this box');
+  check(true, 'the answer shown is the one to this box, and it no longer waits');
   check(drawn('plate_5', 'print').length === 0, 'what is found in the box is only shown');
   await changing('keeping it', () => click('assist-accept'));
   check(drawn('plate_5', 'print')[0]?.geometry.type === 'std.mask', 'what is kept is stored as an area');
@@ -402,6 +420,18 @@ async function main() {
   await open(id('plate_4'));
   await click(`annotation-${drawn('plate_4', 'dirt')[0].id}`);
   await changing('reviewing', () => click('review-accepted'));
+
+  console.log('quality');
+  await tab('quality');
+  check(await page.evaluate(`${q('quality-filter')}?.querySelector('[data-testid="data-filter"]') != null`), 'the analyses have the filter of the samples above');
+  await click('quality-check');
+  await click('quality-run');
+  await there('check-counts');
+  await page.waitFor(`!['Not run', ''].includes(${q('quality-status-check')}?.innerText ?? '')`, 'the checks listed with what they found');
+  check(await page.evaluate(`${q('quality-found')}?.querySelector('[data-testid="check-counts"]') != null && ${q('quality-settings')} === null`), 'what the checks found stands in the middle; they need no settings');
+  await click('quality-duplicates');
+  await there('quality-settings');
+  check(true, 'an analysis with settings shows them at the side');
 
   console.log('a version');
   await click('data-freeze');

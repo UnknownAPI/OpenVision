@@ -5,6 +5,8 @@
   import type { Plot } from '$lib/bindings/Plot';
   import type { About } from '$lib/bindings/About';
   import { Button } from '$lib/components/ui/button';
+  import { Input } from '$lib/components/ui/input';
+  import SettingRow from '$lib/properties/SettingRow.svelte';
   import { Section } from '$lib/components/ui/section';
   import { titled } from '$lib/data/show';
   import PlotView from '$lib/panels/PlotView.svelte';
@@ -61,16 +63,20 @@
 
   <div class="flex flex-col gap-2 p-2 pt-0">
   <Section title="Save calibration">
-    <label class="ov-row"><span>Name</span><input class="ov-field w-full" bind:value={about.name} data-testid="studio-about-name" /></label>
-    <label class="ov-row" title="Height of the measured surface above the target plane, towards the camera. Requires a plane calibrated with a camera."><span>Part height</span><input class="ov-field w-full" placeholder="On the target plane, or e.g. 5 mm" bind:value={about.height} data-testid="studio-about-height" /></label>
+    <SettingRow name="Name" source={about.name.trim() ? 'set' : 'unset'}><Input class="h-6 w-full" aria-label="Name" bind:value={about.name} data-testid="studio-about-name" /></SettingRow>
+    <SettingRow name="Part height" description="Height of the measured surface above the target plane, towards the camera. Requires a plane calibrated with a camera." source={about.height.trim() ? 'set' : 'default'} fallback="on the target plane">
+      <Input class="h-6 w-full" aria-label="Part height" placeholder="On the target plane, or e.g. 5 mm" bind:value={about.height} data-testid="studio-about-height" />
+    </SettingRow>
     {#if about.height.trim() !== ''}
-      <label class="ov-row" title="Standard uncertainty of the height. It contributes to every length. Enter 0 mm only if the height is exact."><span>Height uncertainty (1σ)</span><input class="ov-field w-full" placeholder="0.05 mm" bind:value={about.height_uncertainty} data-testid="studio-about-height-uncertainty" /></label>
+      <SettingRow name="Height uncertainty (1σ)" description="Standard uncertainty of the height. It contributes to every length. Enter 0 mm only if the height is exact." source={about.height_uncertainty.trim() ? 'set' : 'unset'}>
+        <Input class="h-6 w-full" aria-label="Height uncertainty (1σ)" placeholder="0.05 mm" bind:value={about.height_uncertainty} data-testid="studio-about-height-uncertainty" />
+      </SettingRow>
     {/if}
     <details>
       <summary class="py-1 text-muted-foreground">Author, date and notes{about.author || about.created || about.notes ? ' (set)' : ''}</summary>
-      <label class="ov-row"><span>Author</span><input class="ov-field w-full" bind:value={about.author} /></label>
+      <SettingRow name="Author" source={about.author.trim() ? 'set' : 'unset'}><Input class="h-6 w-full" aria-label="Author" bind:value={about.author} /></SettingRow>
       <label class="ov-row"><span>Date</span><DateField class="w-full" bind:value={about.created} /></label>
-      <label class="ov-row"><span>Notes</span><input class="ov-field w-full" bind:value={about.notes} /></label>
+      <SettingRow name="Notes" source={about.notes.trim() ? 'set' : 'unset'}><Input class="h-6 w-full" aria-label="Notes" bind:value={about.notes} /></SettingRow>
     </details>
     <div class="mt-1 flex flex-wrap gap-2">
       <Button size="xs" disabled={fit.stale} onclick={save} data-testid="studio-save-calibration">Save calibration…</Button>

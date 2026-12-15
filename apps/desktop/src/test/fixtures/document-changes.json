@@ -104,6 +104,38 @@
       }
     }
   ],
+  "graphs": [
+    {
+      "added_connections": [],
+      "added_nodes": [],
+      "changed_nodes": [
+        "compare",
+        "threshold"
+      ],
+      "removed_connections": [
+        {
+          "from_node": "gray",
+          "from_port": "image",
+          "to_node": "invert",
+          "to_port": "image"
+        },
+        {
+          "from_node": "invert",
+          "from_port": "image",
+          "to_node": "threshold",
+          "to_port": "image"
+        }
+      ],
+      "removed_nodes": [
+        {
+          "id": "invert",
+          "title": "Invert",
+          "x": 560,
+          "y": 0
+        }
+      ]
+    }
+  ],
   "impact": {
     "functions": [],
     "nodes": [

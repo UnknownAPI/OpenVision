@@ -15,14 +15,23 @@
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Lock from '@lucide/svelte/icons/lock';
   import LockOpen from '@lucide/svelte/icons/lock-open';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import Type from '@lucide/svelte/icons/type';
   import X from '@lucide/svelte/icons/x';
+  import { Input } from '$lib/components/ui/input';
   import type { LineStyle } from '$lib/bindings/LineStyle';
   import type { AppModel } from '$lib/state/app.svelte';
-  import { filterLayers, groupsOf } from '$lib/viewer/layers';
+  import { BUILT_IN_PRESETS, filterLayers, groupsOf } from '$lib/viewer/layers';
 
   let { model, picked = [] }: { model: AppModel; picked?: readonly string[] } = $props();
   let filter = $state('');
+  /** The name of a preset being saved; null while none is. */
+  let naming = $state<string | null>(null);
+  const saved = $derived(model.overlayPresets.some((preset) => preset.name === model.overlayPreset));
+  function save(): void {
+    if (naming !== null && model.saveOverlayPreset(naming)) naming = null;
+  }
   /** The layer whose details are open. */
   let open = $state<string | null>(null);
   // Listed top first, as they are stacked on the image.
@@ -63,6 +72,59 @@
       data-testid="layers-hide-all">{#if model.overlaysHidden}<EyeOff class="size-3.5" />{:else}<Eye class="size-3.5" />{/if}</button
     >
   </div>
+  {#if model.layers.length > 0 || model.overlayPresets.length > 0}
+    <!-- Presets: how every layer looks, set in one gesture. Saved ones belong to this workflow in this window, not to its file. -->
+    <div class="flex h-7 items-center gap-1 pl-1" data-testid="overlay-presets">
+      {#if naming === null}
+        <span class="w-12 shrink-0 text-muted-foreground">Preset</span>
+        <Select
+          class="h-6 min-w-0 flex-1"
+          value={model.overlayPreset ?? ''}
+          onchange={(e) => model.applyOverlayPreset(e.currentTarget.value)}
+          aria-label="Overlay preset"
+          title="Shows the layers as a preset says, in one step"
+          data-testid="overlay-preset"
+        >
+          <option value="" hidden>Custom</option>
+          {#each BUILT_IN_PRESETS as name (name)}
+            <option value={name} title={name === 'Everything' ? 'Every layer and group, with text' : 'Every layer and group, without text'}>{name}</option>
+          {/each}
+          {#each model.overlayPresets as preset (preset.name)}
+            <option value={preset.name} data-detail="{preset.layers.length} {preset.layers.length === 1 ? 'layer' : 'layers'}">{preset.name}</option>
+          {/each}
+        </Select>
+        {#if saved && model.overlayPreset !== null}
+          <button class="tool" onclick={() => model.deleteOverlayPreset(model.overlayPreset!)} aria-label="Delete preset {model.overlayPreset}" title="Delete this preset" data-testid="overlay-preset-delete"
+            ><Trash2 class="size-3" /></button
+          >
+        {/if}
+        <button class="tool" onclick={() => (naming = '')} aria-label="Save as preset" title="Saves how the layers look now as a preset of this workflow" data-testid="overlay-preset-save"
+          ><Plus class="size-3.5" /></button
+        >
+      {:else}
+        <!-- svelte-ignore a11y_autofocus -->
+        <Input
+          class="h-6 min-w-0 flex-1"
+          placeholder="Preset name, e.g. Inspection"
+          bind:value={naming}
+          autofocus
+          aria-label="Name of the new preset"
+          data-testid="overlay-preset-name"
+          onkeydown={(e) => {
+            if (e.key === 'Enter') save();
+            else if (e.key === 'Escape') {
+              e.stopPropagation();
+              naming = null;
+            }
+          }}
+        />
+        <button class="tool px-1.5" disabled={naming.trim() === '' || (BUILT_IN_PRESETS as readonly string[]).includes(naming.trim())} onclick={save} aria-label="Save preset" title="Save" data-testid="overlay-preset-confirm"
+          >Save</button
+        >
+        <button class="tool" onclick={() => (naming = null)} aria-label="Cancel" title="Cancel"><X class="size-3" /></button>
+      {/if}
+    </div>
+  {/if}
   {#if model.layers.length > 3}
     <input class="my-1 h-6 w-full rounded-md bg-field px-2" placeholder="Find a layer" bind:value={filter} aria-label="Filter layers" data-testid="layers-filter" />
   {/if}

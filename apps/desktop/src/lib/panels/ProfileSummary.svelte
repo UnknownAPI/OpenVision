@@ -6,10 +6,15 @@
   import { Button } from '$lib/components/ui/button';
   import { formatBytes, formatDuration } from '$lib/format';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { stopWork, wasStopped } from '$lib/state/stoppable';
 
   let { model }: { model: AppModel } = $props();
   let measured = $state.raw<{ view: ProfileView; revision: number } | null>(null);
   let busy = $state(false);
+  /** Stop was asked for, and the profile has not ended yet. */
+  let stopping = $state(false);
+  /** The last profile was stopped: nothing was measured. */
+  let stopped = $state(false);
 
   const p = $derived(measured?.view.profile ?? null);
   const parts = $derived(
@@ -19,15 +24,27 @@
   async function measure(): Promise<void> {
     const revision = model.doc?.revision ?? 0;
     busy = true;
+    stopped = false;
     await model.attempt(async () => {
-      measured = { view: await model.backend.profileWorkflow(), revision };
+      try {
+        measured = { view: await model.backend.profileWorkflow(), revision };
+      } catch (error) {
+        if (!wasStopped(error)) throw error;
+        stopped = true;
+      }
     });
-    busy = false;
+    [busy, stopping] = [false, false];
+  }
+  async function stop(): Promise<void> {
+    stopping = true;
+    if (!(await model.attempt(async () => void (await stopWork(model, 'workflow.profile'))))) stopping = false;
   }
 </script>
 
 <div class="flex flex-wrap items-center gap-2 px-2 pb-1 text-xs">
   <Button size="xs" variant="outline" disabled={busy || !model.doc?.valid || model.running} title="Profiles several runs to identify the slowest nodes" onclick={measure} data-testid="profile-measure">{busy ? 'Measuring…' : 'Profile workflow'}</Button>
+  {#if busy}<Button size="xs" variant="ghost" disabled={stopping} title="Stops the profile; nothing is measured" onclick={stop} data-testid="profile-stop">{stopping ? 'Stopping…' : 'Stop'}</Button>{/if}
+  {#if stopped && !busy}<span class="text-muted-foreground" data-testid="profile-stopped">Profile stopped. Nothing was measured.</span>{/if}
   <label class="flex items-center gap-1" title="Only changed nodes are computed again. Nodes with side effects always run."><input type="checkbox" class="accent-primary" bind:checked={model.reuse} data-testid="reuse" />Incremental execution: reuse unchanged results</label>
   {#if measured && p}
     <span data-testid="profile-total">{formatDuration(p.total_ns)}, of which {formatDuration(p.engine_ns)} between the nodes</span>
@@ -44,7 +61,7 @@
         {#each measured.view.most_work as s (s.path)}
           <button class="flex h-6 w-full items-center gap-2 rounded-md px-1 text-left hover:bg-accent" title="Show in graph" onclick={() => model.focusNode(s.path.split(/[/[]/)[0] ?? s.path)} data-testid="profile-work-{s.path}">
             <span class="min-w-0 flex-1 truncate font-mono">{s.path}</span><span class="h-1.5 w-24 shrink-0 rounded-full bg-field"><span class="block h-1.5 rounded-full {s.on_critical_path ? 'bg-primary' : 'bg-muted-foreground/50'}" style="width:{s.share * 100}%"></span></span><span class="w-9 text-right tabular-nums">{Math.round(s.share * 100)} %</span>
-            <span class="w-40 text-[11px] text-muted-foreground">{s.on_critical_path ? 'Extends the run' : 'Slows concurrent nodes'}</span>
+            <span class="w-40 text-2xs text-muted-foreground">{s.on_critical_path ? 'Extends the run' : 'Slows concurrent nodes'}</span>
           </button>
         {/each}
       </div>

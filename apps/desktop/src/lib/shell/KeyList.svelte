@@ -71,7 +71,7 @@
   </header>
   <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
     {#each groups as [group, commands] (group)}
-      <h3 class="px-2 pt-2 pb-1 text-[11px] text-muted-foreground">{group}</h3>
+      <h3 class="px-2 pt-2 pb-1 text-2xs text-muted-foreground">{group}</h3>
       {#each commands as command (command.id)}
         <div class="line" class:on={waits?.id === command.id} data-testid="keys-{command.id}">
           <span class="min-w-0 flex-1 truncate">{command.name}</span>
@@ -83,7 +83,7 @@
           </button>
         </div>
         {#if waits?.id === command.id}
-          <div class="flex flex-wrap items-center gap-1.5 px-2 pb-2 text-[11px]" role="status" data-testid="keys-answer">
+          <div class="flex flex-wrap items-center gap-1.5 px-2 pb-2 text-2xs" role="status" data-testid="keys-answer">
             <span class="min-w-40 flex-1 {wrong || holder ? 'text-warning' : 'text-muted-foreground'}">
               {#if wrong}{wrong}{:else if holder}{shown(pressed!)} is “{holder.name}”, which would have {keys.of(holder).length > 1 ? 'Its other shortcut is kept' : 'No shortcut'}.{:else if pressed}Nothing else has it.{:else}Escape leaves it as it was.{/if}
             </span>
@@ -95,7 +95,7 @@
     {:else}
       <p class="px-2 py-3 text-muted-foreground">No matches.</p>
     {/each}
-    <p class="px-2 pt-3 text-[11px] text-muted-foreground">Delete, Escape, the arrow keys and the image tool shortcuts depend on the active editor and cannot be changed.</p>
+    <p class="px-2 pt-3 text-2xs text-muted-foreground">Delete, Escape, the arrow keys and the image tool shortcuts depend on the active editor and cannot be changed.</p>
   </div>
 </div>
 
@@ -110,9 +110,11 @@
     width: min(520px, calc(100vw - 32px));
     max-height: min(640px, calc(100vh - 110px));
     margin-left: max(-260px, calc(-50vw + 16px));
-    font-size: 12px;
+    font-size: var(--text-xs);
     outline: none;
-    animation: in var(--motion-menu) var(--ease);
+    transition:
+      opacity var(--motion-menu) var(--ease),
+      translate var(--motion-menu) var(--ease);
   }
   .line {
     display: flex;
@@ -134,7 +136,7 @@
     padding: 0 8px;
     border-radius: var(--radius-md);
     background: var(--field);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     white-space: pre;
   }
   .none {
@@ -148,8 +150,15 @@
   .again:hover {
     color: var(--foreground);
   }
-  @keyframes in {
-    from {
+  .has:hover {
+    background: var(--accent);
+  }
+  .has:active,
+  .again:active {
+    background: var(--pressed);
+  }
+  @starting-style {
+    .box {
       opacity: 0;
       translate: 0 -6px;
     }

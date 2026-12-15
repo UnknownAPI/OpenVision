@@ -46,12 +46,12 @@
       <span class="flex-1 text-center font-semibold" aria-live="polite">{new Date(month.y, month.m, 1).toLocaleDateString('en', { month: 'long', year: 'numeric' })}</span>
       <button type="button" class="ov-quiet" aria-label="Month after" onclick={() => turn(1)}><ChevronRight class="size-3.5" /></button>
     </div>
-    <div class="grid grid-cols-7 text-center text-[11px]">
+    <div class="grid grid-cols-7 text-center text-2xs">
       {#each ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as d (d)}<span class="py-1 text-muted-foreground">{d}</span>{/each}
       {#each days as d, i (i)}
         {#if d === null}<span></span>{:else}
           {@const day = iso(month.y, month.m, d)}
-          <button type="button" class="h-7 rounded-md hover:bg-accent {day === value ? 'bg-primary! text-primary-foreground' : ''} {day === iso(today.getFullYear(), today.getMonth(), today.getDate()) ? 'font-bold' : ''}" aria-pressed={day === value} onclick={() => ((value = day), (month = null))}>{d}</button>
+          <button type="button" class="h-7 rounded-md hover:bg-accent active:bg-pressed {day === value ? 'bg-primary! text-primary-foreground' : ''} {day === iso(today.getFullYear(), today.getMonth(), today.getDate()) ? 'font-bold' : ''}" aria-pressed={day === value} onclick={() => ((value = day), (month = null))}>{d}</button>
         {/if}
       {/each}
     </div>

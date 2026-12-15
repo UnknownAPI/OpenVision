@@ -148,6 +148,23 @@ pub struct ExpressionCheck {
     pub nodes: Vec<NodeId>,
 }
 
+/// An expression typed against the values of the last run
+/// ([`Session::evaluate_expression`]): its type and value, or a problem
+/// with a stable code. Nothing runs and nothing changes.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ExpressionAnswer {
+    pub expression: String,
+    /// The revision of the document the values were computed from; absent
+    /// when there was no run (`no-run`).
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub revision: Option<u64>,
+    /// The type of the expression, if it type-checks.
+    pub ty: Option<Type>,
+    pub value: Option<ValueSummary>,
+    pub problem: Option<ExpressionProblem>,
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct CatalogNode {
@@ -848,6 +865,9 @@ pub struct RunJob {
     record: Option<(Workflow, Arc<Registry>, RecordingPolicy)>,
 }
 
+/// What a run was given: its inputs and configuration variables.
+type Given = (Vec<(InterfaceId, Value)>, Vec<(VariableId, Value)>);
+
 /// The raw result of [`RunJob::execute`], to be handed back to
 /// [`Session::finish_run`].
 pub struct RunOutcome {
@@ -857,6 +877,8 @@ pub struct RunOutcome {
     sequence: u64,
     report: ExecutionReport,
     outputs: Vec<(NodeId, PortId, Value)>,
+    /// What the run was given: inputs and configuration variables.
+    given: Given,
     recording: Option<Recording>,
 }
 
@@ -891,6 +913,12 @@ impl RunJob {
             };
             Recording::of(&run, policy)
         });
+        let given = (
+            self.inputs.into_iter().collect(),
+            (self.options.variables.iter())
+                .map(|(id, value)| (id.clone(), value.clone()))
+                .collect(),
+        );
         RunOutcome {
             document: self.document,
             revision: self.revision,
@@ -898,6 +926,7 @@ impl RunJob {
             sequence: self.sequence,
             report,
             outputs: collector.0,
+            given,
             recording,
         }
     }
@@ -979,6 +1008,9 @@ pub struct Session {
     /// bounded by [`MAX_RASTER_OVERLAYS`] and [`MAX_RASTER_BYTES`].
     raster_budget: (usize, usize),
     last_run: Option<RunView>,
+    /// What the last run made and was given, for expressions typed against
+    /// it ([`Session::evaluate_expression`]). Released with its results.
+    last_values: Option<ov_engine::FrameValues>,
     /// Values of the last run that can be saved as files (a resource format
     /// is registered for their type), by node and port. Released with the
     /// run's other results.
@@ -1048,6 +1080,7 @@ impl Session {
             pause_images: Vec::new(),
             raster_budget: (0, 0),
             last_run: None,
+            last_values: None,
             exportable: BTreeMap::new(),
             plottable: BTreeMap::new(),
             mappings: BTreeMap::new(),
@@ -1091,6 +1124,26 @@ impl Session {
         session.workflow = workflow;
         session.origin = folder;
         session
+    }
+
+    /// The values runs of this copy are given, as part of what it was
+    /// opened with: nothing is unsaved because of them.
+    pub(crate) fn start_with_values(
+        &mut self,
+        inputs: BTreeMap<InterfaceId, Literal>,
+        variables: BTreeMap<VariableId, Literal>,
+    ) {
+        self.layout.run_inputs = inputs;
+        self.layout.run_variables = variables;
+        self.layout_baseline = self.layout.pruned_for(&self.workflow);
+        self.inputs_revision += 1;
+    }
+
+    /// What is shown is kept somewhere other than a workflow file (the copy
+    /// of an experiment): nothing is unsaved any more.
+    pub(crate) fn mark_kept(&mut self) {
+        self.baseline = self.workflow.clone();
+        self.layout_baseline = self.layout.pruned_for(&self.workflow);
     }
 
     /// Puts another workflow in place of the document's, in a copy.
@@ -1482,6 +1535,7 @@ impl Session {
         // Pinned images belong to the document's work: they go with it.
         self.images.clear_all();
         self.last_run = None;
+        self.last_values = None;
         self.exportable.clear();
         self.plottable.clear();
         self.mappings.clear();
@@ -1877,6 +1931,21 @@ impl Session {
             if let Some((from, to)) = effect.renamed_input {
                 if let Some(value) = self.layout.run_inputs.get(&from).cloned() {
                     self.layout.run_inputs.insert(to, value);
+                }
+            }
+            // A renamed node keeps its place and its groups; the old entries
+            // stay for an undo.
+            if let Some((subgraph, from, to)) = &effect.renamed_node {
+                let nodes = self.layout.nodes_mut(subgraph.as_ref());
+                if let Some(place) = nodes.get(from).copied() {
+                    nodes.insert(to.clone(), place);
+                }
+                if subgraph.is_none() {
+                    for group in self.layout.groups.values_mut() {
+                        if group.nodes.contains(from) {
+                            group.nodes.insert(to.clone());
+                        }
+                    }
                 }
             }
             let Some((subgraph, node, position)) = effect.added else {
@@ -2306,6 +2375,12 @@ impl Session {
         self.exportable.clear();
         self.plottable.clear();
         self.mappings.clear();
+        let (inputs, variables) = outcome.given;
+        self.last_values = Some(ov_engine::FrameValues {
+            outputs: outcome.outputs.clone(),
+            variables,
+            inputs,
+        });
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
             let mut view = self.output_view(port.clone(), &value);
@@ -2925,6 +3000,57 @@ impl Session {
 
     pub fn last_run(&self) -> Option<&RunView> {
         self.last_run.as_ref()
+    }
+
+    /// Types and computes `text` with the expression language over what the
+    /// last run made and was given: `$node.port`, inputs and configuration
+    /// variables. Only those values can be read; nothing runs and the
+    /// document stays as it is.
+    pub fn evaluate_expression(&self, text: &str) -> ExpressionAnswer {
+        let text = text.trim();
+        let mut answer = ExpressionAnswer {
+            expression: text.to_owned(),
+            revision: None,
+            ty: None,
+            value: None,
+            problem: None,
+        };
+        let (Some(values), Some(run)) = (&self.last_values, &self.last_run) else {
+            answer.problem = Some(ExpressionProblem {
+                code: "no-run".to_owned(),
+                message: "there are no values yet: run the workflow first".to_owned(),
+                start: None,
+                end: None,
+                line: None,
+                column: None,
+            });
+            return answer;
+        };
+        answer.revision = Some(run.revision);
+        // Inputs that were not given had their defaults.
+        let mut values = values.clone();
+        for (id, declaration) in &self.workflow.inputs {
+            if values.inputs.iter().any(|(given, _)| given == id) {
+                continue;
+            }
+            let default = (declaration.default.as_ref()).and_then(|literal| {
+                (self.registry.value_from_literal(literal, &declaration.ty)).ok()
+            });
+            if let Some(value) = default {
+                values.inputs.push((id.clone(), value));
+            }
+        }
+        let evaluated = ov_engine::evaluate_over(text, &values, &self.registry);
+        answer.ty = evaluated.ty;
+        match evaluated.value {
+            Ok(value) => answer.value = Some(value.summary()),
+            Err(problem) => {
+                let mut diagnostic = Diagnostic::error(problem.code, problem.message);
+                diagnostic.location.span = problem.span;
+                answer.problem = Some(expression_problem(&diagnostic, text));
+            }
+        }
+        answer
     }
 
     /// A path as the document's files are found: relative to the workflow's

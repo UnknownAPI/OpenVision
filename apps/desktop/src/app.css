@@ -28,13 +28,13 @@
   --accent: oklch(0.2 0.02 255 / 0.07);
   --accent-foreground: oklch(0.24 0.01 255);
   --chosen: oklch(0.55 0.13 255 / 0.12);
-  --destructive: oklch(0.52 0.19 25);
+  --destructive: oklch(0.5 0.19 25);
   --border: oklch(0.2 0.02 255 / 0.07);
   --input: oklch(0.2 0.02 255 / 0.2);
   --field: oklch(0.2 0.02 255 / 0.055);
   --ring: oklch(0.5 0.145 255);
   --success: oklch(0.48 0.12 152);
-  --warning: oklch(0.53 0.12 65);
+  --warning: oklch(0.5 0.115 65);
   --panel: oklch(1 0 0);
   --dots: oklch(0.2 0.02 255 / 0.13);
   --shadow-small: 0 0 0 1px oklch(0.2 0.02 255 / 0.05), 0 1px 2px oklch(0.2 0.02 255 / 0.08);
@@ -49,10 +49,26 @@
   --plot-6: #008a17;
   --plot-7: #6a4ce2;
   --plot-8: #ec4647;
+  /* What is held down under the pointer (`accent` is what the pointer is over). */
+  --pressed: oklch(0.2 0.02 255 / 0.13);
+  --primary-hover: oklch(0.46 0.14 255);
+  --primary-pressed: oklch(0.42 0.13 255);
   /* The step every height and space is a multiple of (Tailwind's `--spacing`). */
   --spacing: 0.25rem;
+  /* Sizes, as numbers of steps (docs/ux/design-system.md#sizes): a height is
+     `calc(var(--spacing) * var(--size-row))`, or the utility of the same step (`h-7`). */
+  --size-icon-xs: 3;
+  --size-icon-sm: 3.5;
+  --size-icon: 4;
+  --size-control-xs: 6;
+  --size-field: 6.5;
+  --size-row: 7;
+  --size-control: 8;
+  --size-control-lg: 9;
   --motion-press: 80ms;
   --motion-menu: 120ms;
+  /* Going away is quicker than coming. */
+  --motion-exit: 90ms;
   --motion-panel: 180ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -74,7 +90,7 @@
   --accent: oklch(0.95 0.01 255 / 0.08);
   --accent-foreground: oklch(0.96 0.003 255);
   --chosen: oklch(0.7 0.12 250 / 0.17);
-  --destructive: oklch(0.72 0.16 25);
+  --destructive: oklch(0.75 0.15 25);
   --border: oklch(0.95 0.01 255 / 0.07);
   --input: oklch(0.95 0.01 255 / 0.2);
   --field: oklch(0.95 0.01 255 / 0.07);
@@ -93,6 +109,22 @@
   --plot-6: #0aac23;
   --plot-7: #9887ef;
   --plot-8: #eb6263;
+  --pressed: oklch(0.95 0.01 255 / 0.14);
+  --primary-hover: oklch(0.76 0.11 250);
+  --primary-pressed: oklch(0.68 0.12 250);
+}
+
+/* Type (docs/ux/design-system.md#type): four sizes and nothing smaller. `text-2xs`
+   takes the line height of what is around it, as a size written by hand did. */
+@theme {
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-xs--line-height: calc(16 / 12);
+  --text-sm: 13px;
+  --text-sm--line-height: calc(18 / 13);
+  --text-base: 16px;
+  --text-base--line-height: calc(22 / 16);
+  --leading-body: 1.35;
 }
 
 @theme inline {
@@ -119,6 +151,9 @@
   --color-panel: var(--panel);
   --color-field: var(--field);
   --color-chosen: var(--chosen);
+  --color-pressed: var(--pressed);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
@@ -139,8 +174,8 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
-    font-size: 12px;
-    line-height: 1.35;
+    font-size: var(--text-xs);
+    line-height: var(--leading-body);
     user-select: none;
     -webkit-user-select: none;
   }
@@ -239,18 +274,18 @@
     outline-offset: 1px;
   }
   .ov-field {
-    height: 1.625rem;
+    height: calc(var(--spacing) * var(--size-field));
     min-width: 0;
     border: 0;
     border-radius: var(--radius-md);
     background: var(--field);
     color: var(--foreground);
-    padding: 0 0.5rem;
-    font-size: 12px;
+    padding: 0 --spacing(2);
+    font-size: var(--text-xs);
     transition: background var(--motion-press) var(--ease);
   }
   textarea.ov-field {
-    padding-block: 0.3125rem;
+    padding-block: --spacing(1.25);
     line-height: 1.4;
     resize: vertical;
   }
@@ -278,7 +313,7 @@
   /* Opens a list. */
   .ov-choice {
     appearance: none;
-    padding-right: 1.5rem;
+    padding-right: --spacing(6);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%238b9099' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.75 3 3 3-3'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.4rem center;
@@ -287,6 +322,9 @@
   .ov-field.ov-choice:hover:not(:disabled, :focus),
   .ov-field.ov-choice[data-open] {
     background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+  .ov-field.ov-choice:active:not(:disabled) {
+    background-color: color-mix(in oklab, var(--foreground) 15%, transparent);
   }
   /* Nothing to choose: only what it is. */
   select.ov-choice[data-single] {
@@ -311,20 +349,39 @@
     background: var(--popover);
     color: var(--foreground);
     box-shadow: var(--shadow-sheet);
-    font: 400 12px/1.35 var(--font-sans);
+    font: 400 var(--text-xs) / var(--leading-body) var(--font-sans);
     text-align: left;
     white-space: normal;
-    animation: ov-opens var(--motion-menu) var(--ease);
     transform-origin: top;
+    /* Transitions, not keyframes: closed while it opens, it goes back from where
+       it is, and nothing waits in a queue (docs/ux/design-system.md#motion). */
+    transition:
+      opacity var(--motion-menu) var(--ease),
+      scale var(--motion-menu) var(--ease),
+      translate var(--motion-menu) var(--ease),
+      display var(--motion-menu) allow-discrete,
+      overlay var(--motion-menu) allow-discrete;
+  }
+  @starting-style {
+    .ov-popup {
+      opacity: 0;
+      scale: 0.97;
+      translate: 0 -3px;
+    }
+  }
+  /* Closed but kept (`open` false): it goes as it came, and takes no press meanwhile. */
+  .ov-popup.hidden {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 -3px;
+    pointer-events: none;
+    transition-duration: var(--motion-exit);
   }
   .ov-popup[data-side='above'] {
     transform-origin: bottom;
   }
-  @keyframes ov-opens {
-    from {
-      opacity: 0;
-      transform: scale(0.97) translateY(-3px);
-    }
+  .ov-popup[data-side='above'].hidden {
+    translate: 0 3px;
   }
   .ov-options {
     display: flex;
@@ -336,8 +393,8 @@
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.5rem 0.65rem;
+    gap: --spacing(1.5);
+    padding: --spacing(2) --spacing(2.5);
     border-bottom: 1px solid var(--border);
     color: var(--muted-foreground);
   }
@@ -352,30 +409,33 @@
     min-height: 0;
     max-height: 20rem;
     overflow-y: auto;
-    padding: 0.25rem;
+    padding: --spacing(1);
     outline: none !important;
   }
   .ov-list .group {
-    padding: 0.5rem 0.5rem 0.2rem;
+    padding: --spacing(2) --spacing(2) --spacing(1);
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .ov-list .none {
-    padding: 0.5rem;
+    padding: --spacing(2);
     color: var(--muted-foreground);
   }
   .ov-list [role='option'] {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    min-height: 1.75rem;
-    padding: 0.25rem 0.6rem 0.25rem 0.4rem;
+    gap: --spacing(1.5);
+    min-height: calc(var(--spacing) * var(--size-row));
+    padding: --spacing(1) --spacing(2.5) --spacing(1) --spacing(1.5);
     border-radius: var(--radius-md);
     outline: none !important;
     cursor: default;
   }
   .ov-list [role='option'][data-here] {
     background: var(--accent);
+  }
+  .ov-list [role='option']:active:not([aria-disabled]) {
+    background: var(--pressed);
   }
   .ov-list [role='option'][aria-disabled] {
     opacity: 0.5;
@@ -386,11 +446,11 @@
   .ov-list small {
     display: block;
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .ov-list .detail {
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .ov-tip {
     position: fixed;
@@ -398,13 +458,13 @@
     inset: auto;
     max-width: 19rem;
     margin: 0;
-    padding: 0.3rem 0.5rem;
+    padding: --spacing(1.25) --spacing(2);
     border: 0;
     border-radius: var(--radius-md);
     background: var(--foreground);
     color: var(--background);
     box-shadow: var(--shadow-small);
-    font: 400 11px/1.4 var(--font-sans);
+    font: 400 var(--text-2xs) / 1.4 var(--font-sans);
     white-space: pre-line;
     overflow-wrap: anywhere;
     pointer-events: none;
@@ -417,16 +477,23 @@
     flex-shrink: 0;
     place-items: center;
     box-sizing: border-box;
-    width: 0.9375rem;
-    height: 0.9375rem;
+    width: --spacing(3.75);
+    height: --spacing(3.75);
     margin: 0;
     border-radius: 0.3125rem;
     background: var(--field);
-    box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+    box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--muted-foreground) 70%, transparent);
     transition: background var(--motion-press) var(--ease), box-shadow var(--motion-press) var(--ease);
   }
   input[type='radio'] {
     border-radius: 999px;
+  }
+  :is(input[type='checkbox'], input[type='radio']):not(:checked, :disabled):hover {
+    background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+  :is(input[type='checkbox'], input[type='radio']):not(:disabled):active {
+    box-shadow: inset 0 0 0 1.25px var(--muted-foreground);
+    filter: brightness(0.92);
   }
   input:is([type='checkbox'], [type='radio']):is(:checked, [type='checkbox']:indeterminate) {
     --on: var(--primary);
@@ -465,8 +532,8 @@
   }
   input[type='checkbox'].ov-toggle {
     place-items: center start;
-    width: 1.75rem;
-    height: 1rem;
+    width: --spacing(7);
+    height: --spacing(4);
     padding: 2px;
     border-radius: 999px;
   }
@@ -485,7 +552,7 @@
 
   .ov-slider {
     appearance: none;
-    height: 1rem;
+    height: --spacing(4);
     min-width: 0;
     background: transparent;
     cursor: pointer;
@@ -521,23 +588,23 @@
   }
   .ov-number > input {
     width: 100%;
-    padding-left: 1.125rem;
+    padding-left: --spacing(4.5);
     font-variant-numeric: tabular-nums;
   }
   .ov-number > .unit {
     position: absolute;
-    right: 0.5rem;
+    right: --spacing(2);
     color: var(--muted-foreground);
     pointer-events: none;
   }
   .ov-number:has(> .unit) > input {
-    padding-right: 1.75rem;
+    padding-right: --spacing(7);
   }
   .ov-number > .grip {
     position: absolute;
     z-index: 1;
     inset: 0 auto 0 0;
-    width: 1.125rem;
+    width: --spacing(4.5);
     cursor: ew-resize;
     touch-action: none;
   }
@@ -564,15 +631,20 @@
   .ov-quiet {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.1875rem 0.375rem;
+    gap: --spacing(1);
+    padding: --spacing(0.75) --spacing(1.5);
     border-radius: var(--radius-md);
     color: var(--muted-foreground);
-    font-size: 11px;
+    transition: background var(--motion-press) var(--ease), color var(--motion-press) var(--ease);
+    font-size: var(--text-2xs);
   }
   .ov-quiet:hover:not(:disabled),
   .ov-quiet[aria-expanded='true'] {
     background: var(--accent);
+    color: var(--foreground);
+  }
+  .ov-quiet:active:not(:disabled) {
+    background: var(--pressed);
     color: var(--foreground);
   }
   .ov-quiet:disabled {
@@ -610,8 +682,8 @@ details[open] > summary:not(.ov-plain)::before {
   display: grid;
   grid-template-columns: minmax(min(6.5rem, 38%), min(9rem, 38%)) minmax(0, 1fr);
   align-items: center;
-  gap: 0.25rem 0.75rem;
-  min-height: 1.75rem;
+  gap: --spacing(1) --spacing(3);
+  min-height: calc(var(--spacing) * var(--size-row));
 }
 .ov-row > :first-child {
   color: var(--muted-foreground);
@@ -714,7 +786,7 @@ details[open] > summary:not(.ov-plain)::before {
 }
 .ov-property > .about {
   padding: 0.125rem 0 0.375rem 0.875rem;
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--muted-foreground);
 }
 .ov-property > .about[hidden],
@@ -817,18 +889,21 @@ details[open] > summary:not(.ov-plain)::before {
 }
 /* A part of a page that belongs together; folded, it is one line. */
 .ov-part {
-  padding: 0.75rem;
+  padding: --spacing(3);
   border-radius: var(--radius-lg);
   background: var(--field);
 }
 .ov-part > summary {
-  margin: -0.75rem;
-  padding: 0.5rem 0.75rem;
+  margin: calc(var(--spacing) * -3);
+  padding: --spacing(2) --spacing(3);
   border-radius: inherit;
   cursor: pointer;
 }
 .ov-part > summary:hover {
   background: var(--accent);
+}
+.ov-part > summary:active {
+  background: var(--pressed);
 }
 .ov-part[open] > summary {
   margin-bottom: 0;
@@ -844,7 +919,7 @@ details[open] > summary:not(.ov-plain)::before {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 0 0.5rem;
+  padding: 0 --spacing(2);
 }
 .ov-side li {
   display: flex;
@@ -854,16 +929,22 @@ details[open] > summary:not(.ov-plain)::before {
 .ov-side li:has(> button):hover {
   background: var(--accent);
 }
+.ov-side li:has(> button:active) {
+  background: var(--pressed);
+}
 .ov-side li[data-chosen="true"] {
   background: var(--chosen);
 }
 :is(.ov-menu, .ov-menu > .contents) > button {
-  padding: 0.3rem 0.5rem;
+  padding: --spacing(1.25) --spacing(2);
   border-radius: var(--radius-md);
   text-align: left;
 }
 :is(.ov-menu, .ov-menu > .contents) > button:hover:not(:disabled) {
   background: var(--accent);
+}
+:is(.ov-menu, .ov-menu > .contents) > button:active:not(:disabled) {
+  background: var(--pressed);
 }
 :is(.ov-menu, .ov-menu > .contents) > button:disabled {
   opacity: 0.5;
@@ -877,8 +958,8 @@ details[open] > summary:not(.ov-plain)::before {
   background: var(--field);
 }
 .ov-pick > button {
-  height: 1.625rem;
-  padding: 0 0.6rem;
+  height: calc(var(--spacing) * var(--size-field));
+  padding: 0 --spacing(2.5);
   border-radius: var(--radius-md);
   color: var(--muted-foreground);
   white-space: nowrap;
@@ -886,6 +967,9 @@ details[open] > summary:not(.ov-plain)::before {
 }
 .ov-pick > button:hover {
   color: var(--foreground);
+}
+.ov-pick > button:active:not(:disabled, [aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--pressed);
 }
 .ov-pick > button:is([aria-selected="true"], [aria-pressed="true"]) {
   background: var(--panel);
@@ -901,9 +985,9 @@ details[open] > summary:not(.ov-plain)::before {
 .ov-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  height: 1.5rem;
-  padding: 0 0.5rem;
+  gap: --spacing(1);
+  height: calc(var(--spacing) * var(--size-control-xs));
+  padding: 0 --spacing(2);
   border-radius: 999px;
   background: var(--field);
   transition: background var(--motion-press) var(--ease);
@@ -911,16 +995,34 @@ details[open] > summary:not(.ov-plain)::before {
 button.ov-chip:hover:not(:disabled) {
   background: var(--accent);
 }
+button.ov-chip:active:not(:disabled) {
+  background: var(--pressed);
+}
 .ov-chip[aria-pressed="true"] {
   background: color-mix(in oklab, var(--primary) 16%, transparent);
   color: color-mix(in oklab, var(--primary) 75%, var(--foreground));
+}
+/* A value a person reads or compares: a number, a measure, an identifier. Geist Mono
+   with figures of equal width, so that values one under the other line up; a unit
+   follows after a space and may be quieter (docs/ux/design-system.md#numbers). */
+.ov-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ov-value > .unit {
+  color: var(--muted-foreground);
+}
+/* What is not there (no value, not computed, undefined) is said in words, never as 0. */
+.ov-missing {
+  color: var(--muted-foreground);
+  font-style: italic;
 }
 .ov-key {
   padding: 0 5px;
   border-radius: 5px;
   background: var(--field);
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   line-height: 17px;
   white-space: nowrap;
 }
@@ -1063,8 +1165,8 @@ progress::-webkit-progress-value {
 .ov-modified {
   position: relative;
   flex: none;
-  width: 0.875rem;
-  height: 0.875rem;
+  width: --spacing(3.5);
+  height: --spacing(3.5);
 }
 .ov-modified::before {
   content: '';
@@ -1083,8 +1185,8 @@ progress::-webkit-progress-value {
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 0.75rem;
+  gap: --spacing(2);
+  padding: --spacing(2.5) --spacing(3);
   border-radius: var(--radius-lg);
   background: var(--popover);
   box-shadow: var(--shadow-small);

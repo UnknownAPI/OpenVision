@@ -44,6 +44,70 @@ that have one. OpenVision copies nothing by itself.
 **New** in the Project Explorer (the plus beside the name) makes a workflow or a dataset in the
 folder, under a name that is not taken.
 
+**Moving by dragging.** A file of the Project Explorer dragged onto a folder (or onto the name
+of the project, for its top) moves there exactly as *Rename or move* does: one
+`project_rename`, everything that names it changed with it, all or nothing. The hand says
+where it goes before it is let go; what is refused (a reference that cannot change, a file
+that is there, an open workflow with unsaved changes) leaves the file where it is and says
+why. By the keyboard: F2 and a name with its folder (`images/part.png`). Nothing leaves the
+project: a name with `..`, a drive or a leading `/` is refused (`invalid-name`).
+
+## Identity
+
+What a project is called stands in `openvision.project.json` at the root of its folder:
+
+```json
+{
+  "format": "openvision.project",
+  "format_version": 1,
+  "name": "Station A",
+  "description": "Brackets after pressing",
+  "created": "2026-12-15T10:00:00.000Z",
+  "template": "openvision.example.part-check"
+}
+```
+
+It is semantic and versioned like a workflow file: a newer `format_version` is refused
+(`newer-format`) and never overwritten, it is written whole (`ov_engine::write_replacing`),
+and it holds nothing of a machine or a window, so it can be committed. `template` says what
+the project was made from. The file is the project's title, not one of its files: the index
+leaves it out. Opening a folder writes nothing into it: until a person names the project (or
+it was made from a template) it is called after its folder;
+the name of the Project Explorer and the window title are the project's name, and a press
+on that name changes name and description.
+
+Operations: `project_identity` (null when there is none), `project_describe` (creates or
+changes; only what is given), both of `ov_workbench`.
+
+## Templates
+
+`project_templates` lists what a new project can be made from: an empty project, and every
+example of the learning content (`LearningKind::Example`) that brings all its files along;
+an example that needs a download (`obtain`) is no template. `project_create` copies its files
+into a folder that does not exist yet or is empty (`folder-not-empty` otherwise) and writes
+the identity with the template's id; when it fails nothing is left. The files are ordinary:
+the workflow, its pictures, its tests and dataset, editable like any other, and `ov test`
+runs on them. Templates come from extensions in the same way as the rest of the learning
+content. In the window: *New project…* (file menu, command palette, Project Explorer) asks
+for a template and a name, then for the folder the project's own folder is made in.
+
+## Pretrained models
+
+The optional pretrained models of `fixtures/pretrained/manifest.json` (built into
+`ov-workbench`) can be fetched from the window: Resources, *More*, *Download pretrained
+model…*. Nothing is fetched by itself. A person chooses one model and is shown its licence
+(with notes), its source, its size and the SHA-256 of every file before *Download*; the
+request repeats the licence that was shown (`licence-not-confirmed` otherwise). Every file is
+checked against its pinned size and SHA-256 before it is kept; one that differs is deleted
+and the download refused (`integrity-mismatch`). An archive is unpacked with the installed
+`tar` (as `fetch.mjs` does) and its model checked against `model_sha256`. Files come through
+the installed `curl` (https or http only; `file://` sources are read directly), so OpenVision
+links no network library. The models go to `pretrained/<id>` in the project.
+
+Operations: `downloads` (the offers; fetches nothing) and `download`. `OV_PRETRAINED_MANIFEST`
+names another manifest for the window; the end-to-end scenario `window.mjs` serves its own
+from a local folder, so no test downloads from the internet.
+
 ## Comparing two workflows
 
 `ov compare` compares by meaning, not by text: nodes, ports, values,
@@ -78,6 +142,8 @@ equal values; the checksums do.
 ## Interfaces
 
 `ProjectIndex` (with `plan_rename` and `rename`), `compare_workflows`, `impact` and
-`Session::changes` in `ov-session`; the operations `project`, `project_rename`, `usage`, `compare_workflows` and `dependencies` of
+`Session::changes` in `ov-session`; the operations `project`, `project_rename`, `usage`,
+`project_identity`, `project_describe`, `project_templates`, `project_create`, `downloads`,
+`download`, `compare_workflows` and `dependencies` of
 `ov_workbench` for the command line and MCP
 ([mcp.md](mcp.md#work-on-workflow-files)).

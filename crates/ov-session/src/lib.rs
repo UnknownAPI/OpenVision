@@ -44,8 +44,9 @@ pub use batch::{
 pub use carry::{Assumption, Carry, PictureSpace, carry_shape};
 pub use clipboard::Fragment;
 pub use compare::{
-    Change, ChangeKind, ChangedPart, DocumentChange, DocumentChanges, Impact, WorkflowComparison,
-    compare_workflows, impact,
+    Change, ChangeKind, ChangedPart, ComparedConnection, ComparedGraph, DocumentChange,
+    DocumentChanges, Impact, RemovedNode, WorkflowComparison, compare_graphs, compare_workflows,
+    impact,
 };
 pub use dataset::{
     Acceptance, DATASET_FORMAT, DATASET_FORMAT_VERSION, DATASET_SUFFIX, Dataset, DatasetEdit,
@@ -88,14 +89,14 @@ pub use preview::{
     PreviewJob, PreviewLevel, PreviewOutcome, PreviewRequest, PreviewView, Reduction,
 };
 pub use project::{
-    Category, ProjectEntry, ProjectIndex, ProjectPage, ProjectProblem, ProjectQuery, Reference,
-    Refreshed,
+    Category, PROJECT_FILE, PROJECT_FORMAT, ProjectEntry, ProjectIndex, ProjectPage,
+    ProjectProblem, ProjectQuery, Reference, Refreshed,
 };
 pub use recompute::{RecomputeBlocker, RecomputePolicy, recompute_policy};
 pub use rename::{RenamePlan, Renaming};
 pub use session::{
     Catalog, CatalogCapability, CatalogFunction, CatalogNode, CatalogOperation,
-    CatalogResourceFormat, DiskStatus, DocumentState, ErrorView, ExpressionCheck,
+    CatalogResourceFormat, DiskStatus, DocumentState, ErrorView, ExpressionAnswer, ExpressionCheck,
     ExpressionProblem, ExpressionTarget, ItemImage, ItemPlacement, LayoutUpdate, OutputView,
     PauseView, PausedGraph, PausedVariable, PlacementCandidate, PlacementRef, PortDirection,
     PortRef, ResourcePinState, ResourceReference, ResourceUse, RunJob, RunOutcome, RunProgressView,

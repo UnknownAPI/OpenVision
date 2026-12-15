@@ -20,6 +20,10 @@ use crate::compare::resource_paths;
 pub const MAX_FILES: usize = 50_000;
 /// A larger JSON file is listed but not read for references.
 const MAX_JSON: u64 = 32 << 20;
+/// The file at the root of a project that says what it is called.
+pub const PROJECT_FILE: &str = "openvision.project.json";
+/// The format of [`PROJECT_FILE`].
+pub const PROJECT_FORMAT: &str = "openvision.project";
 
 /// What a file is to a person.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -413,6 +417,8 @@ fn read(
         ov_engine::WORKFLOW_FORMAT => Category::Workflow,
         // It belongs to its workflow and is nothing by itself.
         crate::layout::LAYOUT_FORMAT => return None,
+        // What the project is called: its title, not one of its files.
+        PROJECT_FORMAT => return None,
         crate::dataset::DATASET_FORMAT | "openvision.dataset-store" => Category::Dataset,
         "openvision.test" => Category::Test,
         "openvision.study" | "openvision.optimization" | "openvision.training-experiment" => {

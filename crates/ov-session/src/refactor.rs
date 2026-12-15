@@ -555,6 +555,53 @@ pub(crate) fn rename_variable(
     Ok(())
 }
 
+/// Gives a node another identifier and updates everything in its graph that
+/// names it: connections, expressions, `after` lists and published outputs.
+pub(crate) fn rename_node(graph: GraphMut<'_>, id: &NodeId, to: &NodeId) -> Result<(), EditError> {
+    if !graph.nodes.contains_key(id) {
+        return Err(EditError::UnknownNode(id.clone()));
+    }
+    if id == to {
+        return Ok(());
+    }
+    if graph.nodes.contains_key(to) {
+        return Err(EditError::DuplicateNode(to.clone()));
+    }
+    if let Some(instance) = graph.nodes.remove(id) {
+        graph.nodes.insert(to.clone(), instance);
+    }
+    each_binding(graph.nodes, graph.variables, &mut |binding| match binding {
+        Binding::Connection { node, .. } if node == id => *node = to.clone(),
+        Binding::Expression(text) => {
+            let rewritten = rewrite_expression(text, |reference| match reference {
+                ExpressionReference::Output { node, port } if node == id.as_str() => {
+                    Some(ExpressionReference::Output {
+                        node: to.to_string(),
+                        port: port.clone(),
+                    })
+                }
+                _ => None,
+            });
+            // Text that does not parse names nothing and is left alone.
+            if let Some(rewritten) = rewritten {
+                *text = rewritten;
+            }
+        }
+        _ => {}
+    });
+    for instance in graph.nodes.values_mut() {
+        if instance.after.remove(id) {
+            instance.after.insert(to.clone());
+        }
+    }
+    for output in graph.outputs.values_mut() {
+        if &output.source.node == id {
+            output.source.node = to.clone();
+        }
+    }
+    Ok(())
+}
+
 /// Gives an input (or, with `output`, an output) of the workflow or of a
 /// subgraph another identifier and updates everything in the workflow that
 /// names it. Refused where the nodes that run the subgraph would get other

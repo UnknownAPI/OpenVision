@@ -61,7 +61,14 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
 fn tool_for(request: &Request) -> Option<(&'static str, Permission)> {
     use ov_eval::service::Needs;
     Some(match (request, request.needs()) {
-        (Request::ExperimentPromote { .. } | Request::GitCommit { .. }, _) => return None,
+        (
+            Request::ExperimentPromote { .. }
+            | Request::ExperimentDelete { .. }
+            | Request::GitCommit { .. }
+            // Fetching a model is a person's decision after seeing its licence.
+            | Request::Download { .. },
+            _,
+        ) => return None,
         (_, Needs::Read) => ("workbench_ask", Permission::Read),
         (_, Needs::Run) => ("workbench_run", Permission::Run),
         (_, Needs::Write) => ("workbench_write", Permission::Write),

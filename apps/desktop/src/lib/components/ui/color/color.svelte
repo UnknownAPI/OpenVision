@@ -113,7 +113,7 @@
 </script>
 
 {#snippet row(title: string, colors: readonly { color: string; name: string }[])}
-  <p class="mt-3 mb-1.5 text-[11px] text-muted-foreground">{title}</p>
+  <p class="mt-3 mb-1.5 text-2xs text-muted-foreground">{title}</p>
   <div class="flex flex-wrap gap-1.5">
     {#each colors as c (c.color + c.name)}<button type="button" class="one" style:--color={c.color} aria-label={c.name} title={c.name} onclick={() => take(c.color)} data-testid="color-{c.color}">{#if c.color === was}<Check class="size-3" />{/if}</button>{/each}
   </div>
@@ -177,7 +177,7 @@
   }
   .area {
     position: relative;
-    height: 8.5rem;
+    height: calc(var(--spacing) * 34);
     border-radius: var(--radius-md);
     background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(var(--hue) 100% 50%));
     cursor: crosshair;
@@ -185,8 +185,8 @@
   }
   .hue {
     position: relative;
-    height: 0.625rem;
-    margin-top: 0.75rem;
+    height: calc(var(--spacing) * 2.5);
+    margin-top: calc(var(--spacing) * 3);
     border-radius: 999px;
     background: linear-gradient(to right, #f00, #ff0 16.7%, #0f0 33.3%, #0ff 50%, #00f 66.7%, #f0f 83.3%, #f00);
     cursor: ew-resize;
@@ -194,8 +194,8 @@
   }
   .knob {
     position: absolute;
-    width: 0.875rem;
-    height: 0.875rem;
+    width: calc(var(--spacing) * 3.5);
+    height: calc(var(--spacing) * 3.5);
     border: 2px solid #fff;
     border-radius: 999px;
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.4);
@@ -205,8 +205,8 @@
   .one {
     display: grid;
     place-items: center;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: calc(var(--spacing) * 5);
+    height: calc(var(--spacing) * 5);
     border-radius: 999px;
     background: var(--color);
     color: #fff;
@@ -218,5 +218,8 @@
   }
   .one:hover {
     transform: scale(1.15);
+  }
+  .one:active {
+    transform: scale(1.02);
   }
 </style>

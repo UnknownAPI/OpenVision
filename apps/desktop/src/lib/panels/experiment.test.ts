@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { AppModel } from '$lib/state/app.svelte';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import answers from '../../test/fixtures/workbench-answers.json';
+import { Workbench } from '$lib/shell/workbench.svelte';
 import BottomPanel from './BottomPanel.svelte';
 
 async function ready() {
@@ -58,5 +59,79 @@ describe('an experiment', () => {
     await waitFor(() => expect(backend.callsTo('applyPatch')).toEqual([[backend.files.experiment_promotion!.patch]]));
     await fireEvent.click(screen.getByLabelText('Close the experiment'));
     expect(model.bottomTab).toBe('results');
+  });
+});
+
+describe('an experiment in the window', () => {
+  async function opened() {
+    const backend = new FakeBackend();
+    backend.files = { ...backend.files, ...(answers as object) };
+    backend.doc = { ...fixtures.document(), path: 'C:/sets/part.ovflow.json' };
+    const bench = new Workbench(backend);
+    await bench.start();
+    const model = bench.active;
+    await model.experiment.open('C:/sets/stricter.ovexp.json');
+    return { bench, model, backend };
+  }
+
+  it('opens its copy in a tab of its own, marked, and keeps it in the experiment file', async () => {
+    const { bench, model, backend } = await opened();
+    render(BottomPanel, { model });
+    await fireEvent.click(screen.getByTestId('experiment-edit'));
+    await waitFor(() => expect(bench.documents).toHaveLength(2));
+    const copy = bench.active;
+    expect(copy).not.toBe(model);
+    expect(copy.experimentOf).toBe('C:/sets/stricter.ovexp.json');
+    // Edited like any document, then saved: into the experiment, never as a workflow.
+    await copy.edit({ op: 'set_metadata', name: 'tried', description: '' });
+    expect(copy.doc?.dirty).toBe(true);
+    await copy.save();
+    expect(copy.doc?.dirty).toBe(false);
+    expect(backend.callsTo('keepExperimentCopy')).toEqual([['C:/sets/stricter.ovexp.json']]);
+    expect(backend.callsTo('saveDocument')).toEqual([]);
+    // The experiment is read again where it is shown.
+    expect(asked(backend).filter((r) => r.op === 'experiment').length).toBeGreaterThan(1);
+    // Asked again, the tab that is there is shown.
+    bench.show(model);
+    await model.experiment.edit();
+    expect(bench.documents).toHaveLength(2);
+    expect(bench.active).toBe(copy);
+  });
+
+  it('shows the files its runs read, those that differ first', async () => {
+    const { model } = await opened();
+    render(BottomPanel, { model });
+    await waitFor(() => screen.getByTestId('experiment-files'));
+    const rows = screen.getAllByTestId('experiment-file');
+    expect(rows.length).toBe(model.experiment.files.length);
+    expect(rows[0]!.textContent).toContain(model.experiment.files[0]!.path);
+    expect(model.experiment.files[0]!.base?.bytes).toBeGreaterThan(0);
+  });
+
+  it('lists old experiments and deletes the chosen ones after naming them', async () => {
+    const { model, backend } = await opened();
+    backend.files = {
+      ...backend.files,
+      experiments: { experiments: [{ path: 'old.ovexp.json', name: 'old', bytes: 2048, modified: 1_700_000_000 }, { path: 'stricter.ovexp.json', name: 'stricter', bytes: 4096, modified: 1_800_000_000 }], bytes: 6144, deleted: [] },
+      experiment_delete: { experiments: [{ path: 'stricter.ovexp.json', name: 'stricter', bytes: 4096, modified: 1_800_000_000 }], bytes: 4096, deleted: ['old.ovexp.json'] },
+    };
+    render(BottomPanel, { model });
+    await fireEvent.click(screen.getByTestId('experiment-older'));
+    await waitFor(() => screen.getByTestId('experiment-cleanup'));
+    expect(asked(backend).at(-1)).toEqual({ op: 'experiments', folder: 'C:/sets' });
+    expect(screen.getAllByTestId('experiment-entry').map((e) => e.textContent)).toEqual([expect.stringContaining('old.ovexp.json'), expect.stringContaining('stricter.ovexp.json')]);
+    expect(screen.getByTestId<HTMLButtonElement>('experiment-delete').disabled).toBe(true);
+    await fireEvent.click(screen.getByLabelText('Choose old.ovexp.json'));
+    await fireEvent.click(screen.getByTestId('experiment-delete'));
+    // Nothing goes before the question named it.
+    expect(asked(backend).some((r) => r.op === 'experiment_delete')).toBe(false);
+    expect(screen.getAllByTestId('experiment-confirm-file').map((e) => e.textContent)).toEqual(['old.ovexp.json']);
+    expect(screen.getByTestId('experiment-confirm').textContent).toContain('cannot be undone');
+    await fireEvent.click(screen.getByTestId('experiment-delete-confirm'));
+    await waitFor(() => expect(asked(backend).at(-1)).toEqual({ op: 'experiment_delete', folder: 'C:/sets', paths: ['old.ovexp.json'] }));
+    await waitFor(() => expect(screen.getAllByTestId('experiment-entry')).toHaveLength(1));
+    expect(model.notice).toContain('old.ovexp.json');
+    // The experiment that is open was not deleted and stays open.
+    expect(model.experiment.view).not.toBeNull();
   });
 });
