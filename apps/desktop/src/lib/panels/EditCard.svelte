@@ -54,7 +54,7 @@
   >
 {/snippet}
 
-<div class="ov-float pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-2.5 py-1 text-[11px]" data-testid="edit-card">
+<div class="ov-float pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-2.5 py-1 text-2xs" data-testid="edit-card">
   <span class="min-w-0 truncate" data-testid="overlay-editing"
     ><span class="text-muted-foreground">editing</span> <span class="font-medium">{label}</span>{#if error}: <span class="text-destructive" role="status">{error}</span>{/if}</span
   >

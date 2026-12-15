@@ -40,7 +40,7 @@
   const number = (event: Event) => Number((event.currentTarget as HTMLInputElement).value);
 </script>
 
-<div class="px-2 py-1.5 text-[11px]" data-testid="overlay-layers">
+<div class="px-2 py-1.5 text-2xs" data-testid="overlay-layers">
   <div class="flex h-6 items-center gap-1">
     <span class="mr-auto pl-1 text-xs font-semibold">Overlays</span>
     <Slider

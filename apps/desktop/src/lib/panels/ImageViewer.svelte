@@ -2069,7 +2069,7 @@
     <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
     {#if linkStatus}
       <div
-        class="pointer-events-auto absolute left-1 top-1 z-10 flex max-w-[95%] items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[11px] {linkStatus.exact ? 'text-muted-foreground' : 'text-warning'}"
+        class="pointer-events-auto absolute left-1 top-1 z-10 flex max-w-[95%] items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-2xs {linkStatus.exact ? 'text-muted-foreground' : 'text-warning'}"
         data-testid="link-status"
         data-code={linkStatus.code ?? ''}
         title={linkStatus.text}
@@ -2085,7 +2085,7 @@
         {/if}
         {#if linkChoices.length > 1}
           <Select
-            class="shrink-0 rounded rounded-md bg-field px-1 text-[11px]"
+            class="shrink-0 rounded rounded-md bg-field px-1 text-2xs"
             aria-label="Relate images through"
             data-testid="link-through"
             value={chosenLink}
@@ -2102,7 +2102,7 @@
     {/if}
       <!-- Under the hand, so that it never takes the pointer away, and out of its way. -->
       {#if (sample || rasterSample) && !hand}
-        <div class="pointer-events-none absolute right-2 z-10 flex max-w-[calc(100%-1rem)] gap-x-3 rounded-lg bg-popover/90 px-2 font-mono text-[11px] leading-5 shadow-sm {high ? 'bottom-12' : linkStatus || (cardHigh && editTarget) ? 'top-11' : 'top-2'}" data-testid="readout">
+        <div class="pointer-events-none absolute right-2 z-10 flex max-w-[calc(100%-1rem)] gap-x-3 rounded-lg bg-popover/90 px-2 font-mono text-2xs leading-5 shadow-sm {high ? 'bottom-12' : linkStatus || (cardHigh && editTarget) ? 'top-11' : 'top-2'}" data-testid="readout">
           {#if rasterSample}
             <span class="truncate" data-testid="raster-value" title="Exact value of the raster overlay under the pointer">{rasterSample.key.split(':')[0]}: {rasterSample.text ?? '…'}</span>
           {/if}
@@ -2118,7 +2118,7 @@
     {#if live && hand}
       {@const left = hand.x > size.width - 170}
       <div
-        class="pointer-events-none absolute z-20 rounded-md bg-foreground px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-background tabular-nums"
+        class="pointer-events-none absolute z-20 rounded-md bg-foreground px-1.5 py-0.5 font-mono text-2xs whitespace-nowrap text-background tabular-nums"
         style:left={left ? null : `${hand.x + 16}px`}
         style:right={left ? `${size.width - hand.x + 14}px` : null}
         style:top="{hand.y > size.height - 48 ? hand.y - 32 : hand.y + 18}px"
@@ -2146,10 +2146,10 @@
           ondone={() => model.editInImage(null)}
         />
       {:else if tool === 'profile' && !line}
-        <div class="ov-float px-2.5 py-1 text-[11px] text-muted-foreground">Drag a line across the image</div>
+        <div class="ov-float px-2.5 py-1 text-2xs text-muted-foreground">Drag a line across the image</div>
       {:else if instance}
         <!-- The instance chosen in the image or in its results table: which one, and its values. -->
-        <div class="ov-float max-w-80 px-2.5 py-1.5 text-[11px]" role="status" aria-label="Selected instance" data-testid="instance-card" data-key={instance.key} data-item={instance.item}>
+        <div class="ov-float max-w-80 px-2.5 py-1.5 text-2xs" role="status" aria-label="Selected instance" data-testid="instance-card" data-key={instance.key} data-item={instance.item}>
           <div class="flex items-center gap-2">
             <span class="font-medium">Item {instance.item + 1} of {instance.of}</span>
             <span class="min-w-0 truncate font-mono text-muted-foreground" title={instance.key}>{instance.key}</span>
@@ -2218,7 +2218,7 @@
        rest shows under the pointer. Neither the picture nor its tools move for what is said. -->
   <div class="relative shrink-0 {narrow ? 'h-10' : 'h-5'}" class:hidden={!current}>
   <div
-    class="absolute inset-x-0 bottom-0 z-10 flex {narrow ? 'h-10 flex-wrap content-start' : 'h-5'} items-center gap-x-3 overflow-hidden border-t bg-panel px-2 font-mono text-[11px] leading-5 text-muted-foreground hover:h-auto hover:flex-wrap [&>*]:max-w-full [&>*]:min-w-0 [&>*]:truncate [&>:first-child]:-order-2 [&>:first-child]:shrink-0 [&>.text-destructive]:-order-1 [&>.text-destructive]:shrink-0 [&>.text-warning]:-order-1 [&>.text-warning]:shrink-0"
+    class="absolute inset-x-0 bottom-0 z-10 flex {narrow ? 'h-10 flex-wrap content-start' : 'h-5'} items-center gap-x-3 overflow-hidden border-t bg-panel px-2 font-mono text-2xs leading-5 text-muted-foreground hover:h-auto hover:flex-wrap [&>*]:max-w-full [&>*]:min-w-0 [&>*]:truncate [&>:first-child]:-order-2 [&>:first-child]:shrink-0 [&>.text-destructive]:-order-1 [&>.text-destructive]:shrink-0 [&>.text-warning]:-order-1 [&>.text-warning]:shrink-0"
     data-testid="image-info"
   >
     {#if current}
@@ -2261,7 +2261,7 @@
     display: flex;
     gap: 2px;
     padding: 3px;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     pointer-events: auto;
   }
   .ov-switch button {

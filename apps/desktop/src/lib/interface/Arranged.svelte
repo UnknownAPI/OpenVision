@@ -275,7 +275,7 @@
               <ChevronRight class="size-3 shrink-0 {seen ? 'rotate-90' : ''}" /><span class="truncate">{part.title}</span>
             </button>
             {#if !seen || part.advanced}
-              <span class="truncate text-[11px] font-normal {said?.warning ? 'text-warning' : 'text-muted-foreground'}">{[...(part.advanced ? ['advanced'] : []), ...(seen ? [] : [`${part.members.length}`, ...(said?.text ? [said.text] : [])])].join(' · ')}</span>
+              <span class="truncate text-2xs font-normal {said?.warning ? 'text-warning' : 'text-muted-foreground'}">{[...(part.advanced ? ['advanced'] : []), ...(seen ? [] : [`${part.members.length}`, ...(said?.text ? [said.text] : [])])].join(' · ')}</span>
             {/if}
             <span class="keep ml-auto">
               <More testid="{side}-group-more-{part.title}" label="Change the group {part.title}">
@@ -341,7 +341,7 @@
     min-height: 1.75rem;
     margin-top: 0.25rem;
     padding: 0 0.75rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     font-weight: 600;
   }
   .item:hover > .grip + .head {

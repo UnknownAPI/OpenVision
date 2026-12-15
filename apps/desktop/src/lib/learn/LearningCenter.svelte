@@ -115,8 +115,8 @@
     <button class="card" onclick={() => learn.open(f.id)} data-testid="learn-{f.id}">
       <span class="block font-medium">{f.title}</span>
       <span class="summary">{f.summary}</span>
-      {#if detail}<span class="mt-1 block text-[11px] text-muted-foreground">{detail}</span>{/if}
-      {#if f.where_}<span class="mt-1 block truncate text-[11px] text-primary">{f.where_}</span>{/if}
+      {#if detail}<span class="mt-1 block text-2xs text-muted-foreground">{detail}</span>{/if}
+      {#if f.where_}<span class="mt-1 block truncate text-2xs text-primary">{f.where_}</span>{/if}
     </button>
   </li>
 {/snippet}
@@ -125,9 +125,9 @@
     {#each all as f (f.id)}
       <li>
         <button class="row" onclick={() => learn.open(f.id)} data-testid="learn-{f.id}">
-          <span class="flex items-baseline gap-2"><span class="font-medium">{f.title}</span>{#if kind}<span class="text-[11px] text-muted-foreground">{KIND_NAMES[f.kind]}</span>{/if}</span>
+          <span class="flex items-baseline gap-2"><span class="font-medium">{f.title}</span>{#if kind}<span class="text-2xs text-muted-foreground">{KIND_NAMES[f.kind]}</span>{/if}</span>
           <span class="summary">{f.summary}</span>
-          {#if f.where_}<span class="block truncate text-[11px] text-primary">{f.where_}</span>{/if}
+          {#if f.where_}<span class="block truncate text-2xs text-primary">{f.where_}</span>{/if}
         </button>
       </li>
     {/each}
@@ -161,7 +161,7 @@
         </li>
       {/each}
     </ul>
-    <p class="mt-auto px-2 pt-4 text-[11px] text-muted-foreground">Everything here is part of this installation and works without a network connection.</p>
+    <p class="mt-auto px-2 pt-4 text-2xs text-muted-foreground">Everything here is part of this installation and works without a network connection.</p>
   </nav>
 
   <div class="reading" bind:this={reading}>
@@ -249,7 +249,7 @@
     display: flex;
     height: 100%;
     min-height: 0;
-    font-size: 12px;
+    font-size: var(--text-xs);
     container-type: inline-size;
   }
   .nav {
@@ -277,7 +277,7 @@
     height: 2.5rem;
     margin-top: 1.25rem;
     padding: 0 0.75rem;
-    font-size: 13px;
+    font-size: var(--text-sm);
   }
   .section {
     display: flex;
@@ -359,18 +359,18 @@
     color: var(--foreground);
   }
   .title {
-    font-size: 22px;
+    font-size: var(--text-base);
     font-weight: 600;
     letter-spacing: -0.01em;
   }
   .lead {
     margin-top: 0.25rem;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-sm);
   }
   .head {
     margin: 1.5rem 0 0.5rem;
-    font-size: 13px;
+    font-size: var(--text-sm);
     font-weight: 600;
   }
   .cards {

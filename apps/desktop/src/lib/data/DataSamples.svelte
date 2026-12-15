@@ -147,7 +147,7 @@
           {#if data.selectedCount > 0}<Button variant="ghost" size="xs" title="Escape" onclick={() => data.clearSelection()}>Select none</Button>{/if}
         </div>
         {#if table}
-          <div class="flex h-6 shrink-0 items-center gap-2 border-b px-2 text-[11px] text-muted-foreground" data-testid="data-columns">
+          <div class="flex h-6 shrink-0 items-center gap-2 border-b px-2 text-2xs text-muted-foreground" data-testid="data-columns">
             {@render column('id', 'id', 'w-16')}
             {@render column('name', 'name', 'w-40')}
             {@render column('partition', 'partition', 'w-20')}
@@ -192,7 +192,7 @@
                   data-sample={row?.id}
                 >
                   {#if row}
-                    <span class="w-16 shrink-0 truncate font-mono text-[11px] text-muted-foreground">{row.id}</span>
+                    <span class="w-16 shrink-0 truncate font-mono text-2xs text-muted-foreground">{row.id}</span>
                     <span class="w-40 shrink-0 truncate">{row.name}</span>
                     <span class="w-20 shrink-0 truncate">{row.partition ?? '—'}</span>
                     <span class="w-40 shrink-0 truncate">{labels(row).join(', ') || '—'}</span>
@@ -219,8 +219,8 @@
                 >
                   {#if row}
                     <div class="min-h-0 w-full flex-1 overflow-hidden rounded-md"><DataThumb {data} {row} /></div>
-                    <span class="w-full shrink-0 truncate px-0.5 text-[11px] leading-4" title="{row.name} ({row.id})">{row.name}</span>
-                    <span class="flex w-full shrink-0 items-center gap-1 px-0.5 text-[11px] leading-4 text-muted-foreground">
+                    <span class="w-full shrink-0 truncate px-0.5 text-2xs leading-4" title="{row.name} ({row.id})">{row.name}</span>
+                    <span class="flex w-full shrink-0 items-center gap-1 px-0.5 text-2xs leading-4 text-muted-foreground">
                       {#each colours(row) as c (c)}<i class="size-1.5 shrink-0 rounded-full" style:background={c}></i>{/each}
                       <span class="truncate">{[row.partition, ...labels(row)].filter(Boolean).join(' · ') || 'not annotated'}</span>
                     </span>

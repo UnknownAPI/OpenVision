@@ -72,7 +72,7 @@
   <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Zoom to selection" aria-label="Zoom to selection" data-testid="fit-selection" onclick={fit}><Scan /></button>
   {#if model.selection.length === 1}
     <button type="button" class="{button} w-7 {model.following ? 'bg-[var(--chosen)] text-foreground' : 'text-muted-foreground hover:text-foreground'}" title="Highlight upstream and downstream nodes (Shift+F)" aria-label="Highlight connected nodes" aria-pressed={model.following} data-testid="follow" onclick={() => (model.following = !model.following)}><Waypoints /></button>
-    {#if model.reach}<span class="px-1 text-[11px] text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
+    {#if model.reach}<span class="px-1 text-2xs text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
   {/if}
   {#if !model.reach}
   <input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[56rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />

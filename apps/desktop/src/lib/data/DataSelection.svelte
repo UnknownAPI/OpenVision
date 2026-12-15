@@ -110,8 +110,8 @@
     <div class="flex items-center gap-1 px-3 pt-3 pb-1">
       <div class="min-w-0 flex-1">
         <div class="truncate text-sm font-semibold" title={row?.name}>{row ? row.name : `${many} samples`}</div>
-        {#if row}<div class="truncate text-[11px] text-muted-foreground"><span class="font-mono">{row.id}</span> · {row.width} × {row.height}{row.images > 1 ? `, ${row.images} images` : ''}{row.linked ? ', linked file' : ''}</div>
-        {:else if data.draft}<div class="text-[11px] text-muted-foreground">Changes apply to all selected samples and are undone in one step.</div>{/if}
+        {#if row}<div class="truncate text-2xs text-muted-foreground"><span class="font-mono">{row.id}</span> · {row.width} × {row.height}{row.images > 1 ? `, ${row.images} images` : ''}{row.linked ? ', linked file' : ''}</div>
+        {:else if data.draft}<div class="text-2xs text-muted-foreground">Changes apply to all selected samples and are undone in one step.</div>{/if}
       </div>
       {#if row}<Button size="xs" variant="ghost" title="Run the workflow with this image" onclick={() => void look(data.app.bench, sampleItem(data.app.bench, row).picture!, 'run', data.app)} data-testid="data-run"><Play />Run</Button>{/if}
       {#if row && place !== null}<Button size="xs" variant="outline" onclick={() => annotate(place)} data-testid="data-annotate"><Pencil />Annotate</Button>{/if}

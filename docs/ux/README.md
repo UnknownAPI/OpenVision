@@ -15,6 +15,7 @@ and afterwards.
 | [concepts.md](concepts.md) | Three arrangements, compared, and a recommendation |
 | [known-problems.md](known-problems.md) | What is wrong today, with the place in the code |
 | [surfaces.md](surfaces.md) | The review of M9.25 by surface: problem, change, what is open |
+| [playground.md](playground.md) | The interaction playground for developers: one behaviour at a time, two variants side by side |
 | [interactions.md](interactions.md) | The interaction catalogue, made of [interactions.json](interactions.json): graph, viewer, annotation, properties, datasets, studios, debugging, experiments, tasks, commands |
 
 ## The window

@@ -211,7 +211,7 @@
   const axisLabel = (axis: { label: string; unit?: string | null } | undefined) => (axis ? `${axis.label}${axis.unit ? ` (${axis.unit})` : ''}` : '');
 </script>
 
-<figure class="group/plot m-0 flex min-w-0 flex-col gap-1 text-[11px]" data-testid="plot" bind:clientWidth={room}>
+<figure class="group/plot m-0 flex min-w-0 flex-col gap-1 text-2xs" data-testid="plot" bind:clientWidth={room}>
   <figcaption class="flex h-5 items-center gap-1 font-medium" style="max-width:{WIDTH}px" data-testid="plot-title">
     <span class="truncate" title={plot.title}>{plot.title}</span>
     {#if zoom}
@@ -254,7 +254,7 @@
     {/if}
     {#each marks.filter((m) => m.x >= xr.min && m.x <= xr.max) as m, i (i)}
       <line x1={sx(m.x)} x2={sx(m.x)} y1={M.top} y2={M.top + H} stroke="currentColor" stroke-dasharray="2 3" opacity="0.45" />
-      <text x={sx(m.x) + (sx(m.x) > M.left + W * 0.7 ? -4 : 4)} y={M.top + 9} text-anchor={sx(m.x) > M.left + W * 0.7 ? 'end' : 'start'} class="fill-current text-[10px]" opacity="0.7" data-testid="plot-mark">{m.label}</text>
+      <text x={sx(m.x) + (sx(m.x) > M.left + W * 0.7 ? -4 : 4)} y={M.top + 9} text-anchor={sx(m.x) > M.left + W * 0.7 ? 'end' : 'start'} class="fill-current text-2xs" opacity="0.7" data-testid="plot-mark">{m.label}</text>
     {/each}
     <text x={M.left + W / 2} y={HEIGHT - 2} text-anchor="middle" fill="currentColor" data-testid="plot-x-axis">{axisLabel(plot.x_axis)}</text>
     {#each plot.levels ?? [] as level, i (i)}

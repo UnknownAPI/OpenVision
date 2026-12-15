@@ -127,7 +127,7 @@
           <li data-chosen={way === w.id}>
             <button class="flex min-w-0 flex-1 flex-col px-2.5 py-1.5 text-left" aria-current={way === w.id} onclick={() => (way = w.id)} data-testid="assist-way-{w.id}">
               <span class:font-medium={way === w.id}>{w.title}</span>
-              <span class="truncate text-[11px] text-muted-foreground">{now}</span>
+              <span class="truncate text-2xs text-muted-foreground">{now}</span>
             </button>
           </li>
         {/each}

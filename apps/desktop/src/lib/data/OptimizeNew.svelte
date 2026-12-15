@@ -106,7 +106,7 @@
         <div class="grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 {p ? 'bg-muted' : ''}" data-testid="vary-{key}">
           <label class="flex min-w-0 items-center gap-2" title="{a.description}\n{key}">
             <input type="checkbox" checked={p !== undefined} disabled={usualValues(a) === null} onchange={(e) => optimize.vary(a, e.currentTarget.checked)} />
-            <span class="truncate">{a.name}</span><span class="truncate text-[11px] text-muted-foreground">{key}</span>
+            <span class="truncate">{a.name}</span><span class="truncate text-2xs text-muted-foreground">{key}</span>
           </label>
           <div class="flex items-center gap-1.5">
             {#if p && 'minimum' in p.values}

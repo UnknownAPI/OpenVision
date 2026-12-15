@@ -205,7 +205,7 @@
     background: var(--popover);
     box-shadow: var(--shadow-sheet);
     pointer-events: auto;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     white-space: nowrap;
   }
   .found {

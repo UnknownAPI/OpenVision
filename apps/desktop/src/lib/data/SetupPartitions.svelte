@@ -84,14 +84,14 @@
 <div class="flex max-w-3xl flex-col gap-3" data-testid="setup-partitions-view">
   <Section title="Partitions" summary="{header.partitions.length} partitions">
     <table class="w-full text-left">
-      <thead class="text-[11px] text-muted-foreground"><tr><th class="py-1 font-normal">Name</th><th class="px-2 font-normal">Purpose</th><th class="px-2 font-normal">Used for</th><th></th></tr></thead>
+      <thead class="text-2xs text-muted-foreground"><tr><th class="py-1 font-normal">Name</th><th class="px-2 font-normal">Purpose</th><th class="px-2 font-normal">Used for</th><th></th></tr></thead>
       <tbody>
         {#each header.partitions as p (p.id)}
           <tr class="group border-t" data-testid="partition-{p.id}" data-locked={p.locked ?? false}>
             <td class="py-1" title={p.id}>
               <span class="flex items-center gap-1.5">{p.name}
                 {#if p.locks?.length || p.locked}
-                  <span class="flex items-center gap-1 rounded-md bg-muted px-1.5 text-[11px] {p.locked ? '' : 'text-warning'}" title={(p.locks ?? []).map((l) => `${l.at.slice(0, 16)} ${l.by}: ${l.locked ? 'locked' : 'unlocked'}, ${l.reason}`).join('\n')}><Lock class="size-3" />{p.locked ? 'Locked' : 'Was locked'}</span>
+                  <span class="flex items-center gap-1 rounded-md bg-muted px-1.5 text-2xs {p.locked ? '' : 'text-warning'}" title={(p.locks ?? []).map((l) => `${l.at.slice(0, 16)} ${l.by}: ${l.locked ? 'locked' : 'unlocked'}, ${l.reason}`).join('\n')}><Lock class="size-3" />{p.locked ? 'Locked' : 'Was locked'}</span>
                 {/if}
               </span>
             </td>

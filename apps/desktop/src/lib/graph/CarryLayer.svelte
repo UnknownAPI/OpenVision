@@ -75,7 +75,7 @@
     border-radius: 10px;
     background: var(--popover);
     box-shadow: var(--shadow-sheet);
-    font-size: 12px;
+    font-size: var(--text-xs);
     transition: opacity var(--motion-press) var(--ease);
   }
   .gone,
@@ -116,7 +116,7 @@
     border-radius: 8px;
     background: var(--foreground);
     color: var(--background);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     width: max-content;
   }
   /* Under the file, not under the node that is not seen yet. */

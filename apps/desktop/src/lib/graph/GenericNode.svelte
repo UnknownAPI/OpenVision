@@ -102,13 +102,13 @@
   {/if}
   <div class="relative flex items-center gap-1.5 px-3 pt-2 pb-0.5">
     {#if data.paused}
-      <span class="shrink-0 text-[11px] text-warning" title="The debug run waits {data.paused} this node" data-testid="paused-marker">
+      <span class="shrink-0 text-2xs text-warning" title="The debug run waits {data.paused} this node" data-testid="paused-marker">
         waits {data.paused}
       </span>
     {/if}
     <div class="min-w-0 flex-1">
       <div class="truncate text-xs font-semibold" title={data.description}>{data.title}</div>
-      <div class="truncate font-mono text-[11px] text-muted-foreground">{data.nodeId}</div>
+      <div class="truncate font-mono text-2xs text-muted-foreground">{data.nodeId}</div>
     </div>
     {#each data.bodies.length === 1 ? data.bodies : [] as body (body.subgraph)}
       <button
@@ -127,20 +127,20 @@
     {:else if data.warnings.length > 0}
       <span title={data.warnings.map((d) => d.message).join('\n')}><TriangleAlert class="size-3.5 text-warning" /></span>
     {/if}
-    {#if data.differs}<span class="shrink-0 text-[11px] text-primary" title="Differs from the compared workflow" data-testid="differs">{data.differs.how}</span>{/if}
+    {#if data.differs}<span class="shrink-0 text-2xs text-primary" title="Differs from the compared workflow" data-testid="differs">{data.differs.how}</span>{/if}
     {#if data.iterations !== null}
-      <span class="font-mono text-[11px] text-muted-foreground" title="{data.iterations} iterations in the last run" data-testid="iterations">×{data.iterations}</span>
+      <span class="font-mono text-2xs text-muted-foreground" title="{data.iterations} iterations in the last run" data-testid="iterations">×{data.iterations}</span>
     {/if}
     {#if data.status === 'ok'}
-      <span class="flex items-center gap-1 font-mono text-[11px] text-success" title="Executed successfully">
+      <span class="flex items-center gap-1 font-mono text-2xs text-success" title="Executed successfully">
         <CircleCheck class="size-3.5" />{data.durationNs === null ? '' : formatDuration(data.durationNs)}
       </span>
     {:else if data.status === 'failed'}
-      <span class="flex items-center gap-1 font-mono text-[11px] text-destructive" title={data.runError?.message ?? 'Failed'}>
+      <span class="flex items-center gap-1 font-mono text-2xs text-destructive" title={data.runError?.message ?? 'Failed'}>
         <CircleX class="size-3.5" />failed
       </span>
     {:else if data.status === 'skipped'}
-      <span class="flex items-center gap-1 font-mono text-[11px] text-muted-foreground" title="Not executed: a dependency did not succeed">
+      <span class="flex items-center gap-1 font-mono text-2xs text-muted-foreground" title="Not executed: a dependency did not succeed">
         <CircleMinus class="size-3.5" />skipped
       </span>
     {/if}
@@ -158,7 +158,7 @@
     {@const ins = data.inputs.filter((port) => port.kind === 'connection')}
     {@const outs = data.outputs.filter((port) => port.connected)}
     {#if ins.length + outs.length > 0}
-      <div class="flex gap-2 px-3 pb-1.5 text-[11px] text-muted-foreground" data-testid="folded-ports">
+      <div class="flex gap-2 px-3 pb-1.5 text-2xs text-muted-foreground" data-testid="folded-ports">
         <span class="min-w-0 flex-1 truncate" title={ins.map((port) => port.name).join(', ')}>{ins.map((port) => port.name).join(', ')}</span>
         <span class="min-w-0 flex-1 truncate text-right" title={outs.map((port) => port.name).join(', ')}>{outs.map((port) => port.name).join(', ')}</span>
       </div>
@@ -177,7 +177,7 @@
         >
           {@render dot('in', port.id, port.type)}
           <span class="truncate" class:text-destructive={port.hasError} class:text-primary={!port.hasError && data.differs?.at.includes(port.id)}>{port.name}</span>
-          <span class="ml-auto max-w-28 truncate font-mono text-[11px] text-muted-foreground">
+          <span class="ml-auto max-w-28 truncate font-mono text-2xs text-muted-foreground">
             {#if port.kind === 'const' || port.kind === 'default'}
               <span class:italic={port.kind === 'default'}>{port.detail}</span>
             {:else if port.kind === 'input'}
@@ -200,10 +200,10 @@
           title="{port.name}: {port.typeText}{port.description ? ' — ' + port.description : ''}"
           data-testid="output-{port.id}"
         >
-          <span class="mr-auto max-w-28 truncate font-mono text-[11px] text-muted-foreground">
+          <span class="mr-auto max-w-28 truncate font-mono text-2xs text-muted-foreground">
             {#if port.hasImage}<ImageIcon class="inline size-3" />{:else}{port.valueText}{/if}
           </span>
-          {#if port.published}<span class="text-[11px] text-primary" title="Published workflow output">⇢</span>{/if}
+          {#if port.published}<span class="text-2xs text-primary" title="Published workflow output">⇢</span>{/if}
           <span class="truncate">{port.name}</span>
           {@render dot('out', port.id, port.type)}
         </div>
@@ -214,7 +214,7 @@
       <div class="border-t py-0.5" data-testid="bodies">
         {#each data.bodies as body, index (index)}
           <button
-            class="nodrag flex h-5 w-full items-center gap-1.5 px-2.5 text-left text-[11px] hover:bg-accent"
+            class="nodrag flex h-5 w-full items-center gap-1.5 px-2.5 text-left text-2xs hover:bg-accent"
             title="Open subgraph {body.subgraph}"
             aria-label="Open subgraph {body.subgraph} ({body.role})"
             data-open-subgraph={body.subgraph}
@@ -230,7 +230,7 @@
       </div>
     {/if}
     {#if data.runError}
-      <div class="ov-text rounded-b-lg bg-destructive/10 px-3 py-1.5 text-[11px] text-destructive">
+      <div class="ov-text rounded-b-lg bg-destructive/10 px-3 py-1.5 text-2xs text-destructive">
         {data.runError.message}
       </div>
     {/if}

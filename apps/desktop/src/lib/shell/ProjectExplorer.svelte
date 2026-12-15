@@ -220,7 +220,7 @@
           }}
         >
           <Input class="h-7 text-xs" placeholder="Name or folder/name" aria-label="Name of the new file" bind:value={made} oninput={() => (refused = null)} spellcheck={false} data-testid="create-name" />
-          {#if refused}<p class="ov-text text-[11px] text-destructive" role="alert" data-testid="create-refused">{refused}</p>{/if}
+          {#if refused}<p class="ov-text text-2xs text-destructive" role="alert" data-testid="create-refused">{refused}</p>{/if}
           <div class="flex gap-1">
             <Button size="xs" type="submit" disabled={made.trim() === ''} data-testid="create-workflow">Workflow</Button>
             <Button size="xs" variant="outline" disabled={made.trim() === ''} onclick={() => create('dataset')} data-testid="create-dataset">Dataset</Button>
@@ -308,7 +308,7 @@
   </div>
   {#if project.usage?.path === entry.path}
     {@const { used_by: users, may_concern: concerned } = project.usage.usage}
-    <div class="ov-text mb-1 pr-2 text-[11px] text-muted-foreground" style:padding-left="{depth * 14 + 24}px" data-testid="file-users">
+    <div class="ov-text mb-1 pr-2 text-2xs text-muted-foreground" style:padding-left="{depth * 14 + 24}px" data-testid="file-users">
       {#each entry.problems ?? [] as problem, i (i)}<p class="text-destructive">{problem.message}</p>{/each}
       {#each entry.references.filter((r) => r.missing) as missing (missing.path + missing.from)}<p class="text-destructive">{missing.from} names {missing.path}, which is not there.</p>{/each}
       {#each entry.references.filter((r) => r.outside && !r.missing) as away (away.path + away.from)}<p class="text-warning">{away.from} names {away.path} by its full path or outside the folder: elsewhere it is not found.</p>{/each}
@@ -322,7 +322,7 @@
           }}
         >
           <input
-            class="h-7 w-full rounded-md bg-field px-1.5 font-mono text-[11px] text-foreground outline-none focus:ring-1 focus:ring-ring"
+            class="h-7 w-full rounded-md bg-field px-1.5 font-mono text-2xs text-foreground outline-none focus:ring-1 focus:ring-ring"
             aria-label="New name of {name}"
             spellcheck="false"
             use:ready

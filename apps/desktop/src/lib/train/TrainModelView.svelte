@@ -47,7 +47,7 @@
   </header>
   <p>
     {titled(model.task)}{model.variant ? `, ${model.variant}` : ''}, {size(model.bytes)}. Exported from <button class="underline" onclick={() => train.open(model.from.experiment)}>{model.from.experiment}</button>, {model.from.checkpoint}{model.from.epoch === null ? '' : ` (epoch ${model.from.epoch})`}, initialized with {model.from.initialization}, trained on {model.from.dataset.name} {model.from.dataset.version}.
-    <span class="text-muted-foreground" title={model.sha256}>Checksum <span class="font-mono text-[11px] select-all">{model.sha256.slice(0, 19)}</span>…</span>
+    <span class="text-muted-foreground" title={model.sha256}>Checksum <span class="font-mono text-2xs select-all">{model.sha256.slice(0, 19)}</span>…</span>
   </p>
 
   <section data-testid="model-proof">

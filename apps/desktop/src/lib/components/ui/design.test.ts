@@ -46,32 +46,8 @@ function block(sheet: string, start: string): string {
 describe('type', () => {
   // Files that still write a size of their own, each with why. Nothing may be added to
   // this list; a file leaves it when its sizes are those of the scale.
-  const NOT_YET: Record<string, string> = {
-    // Owned by other parts of the work, to be moved to the scale with them.
-    'lib/graph/': 'graph canvas: a node far away says its name in 32 px, nodes keep their size in pixels',
-    'lib/data/': 'dataset studio',
-    'lib/studio/': 'calibration and vision studios',
-    'lib/train/': 'training studio',
-    'lib/versions/': 'versions and changes of a project',
-    'lib/learn/': 'pages of the learning centre: reading sizes of their own (13 to 22 px)',
-    'lib/interface/': 'arrangement pages',
-    'lib/panels/ExperimentPanel.svelte': 'experiments',
-    'lib/panels/WorkflowPanel.svelte': 'workflow panel: a count in 18 px',
-    'lib/panels/DatasetPanel.svelte': 'dataset panel',
-    'lib/panels/DebugPanel.svelte': 'debugger',
-    'lib/panels/Changes.svelte': 'changes of a workflow',
-    'lib/panels/Recordings.svelte': 'recordings',
-    'lib/panels/ImageViewer.svelte': 'the picture',
-    'lib/panels/ImageAnalysis.svelte': 'the picture',
-    'lib/panels/ViewerTools.svelte': 'the picture',
-    'lib/panels/MeasurePanel.svelte': 'the picture',
-    'lib/panels/OverlayLayers.svelte': 'the picture',
-    'lib/panels/EditCard.svelte': 'the picture',
-    'lib/panels/MoreTools.svelte': 'the picture',
-    'lib/panels/PlotView.svelte': 'plots: marks drawn in SVG',
-    'lib/panels/NodeTile.svelte': 'node library tiles',
-    'lib/shell/ProjectExplorer.svelte': 'project files',
-  };
+  // Every file is on the scale; a file that cannot be is named here with its reason.
+  const NOT_YET: Record<string, string> = {};
   const excepted = (file: string) => Object.keys(NOT_YET).some((key) => file.startsWith(key));
   const ARBITRARY = /\btext-\[\d*\.?\d+(px|rem|em)\]/g;
   const OFF_SCALE = /\btext-(lg|xl|[2-9]xl)\b/g;

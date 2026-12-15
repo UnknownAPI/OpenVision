@@ -77,7 +77,7 @@
     border-radius: var(--radius-lg);
     background: color-mix(in oklch, var(--destructive) 6%, transparent);
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     pointer-events: none;
   }
   .head {
@@ -88,7 +88,7 @@
   }
   .title {
     overflow: hidden;
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 600;
     text-decoration: line-through;
     text-overflow: ellipsis;

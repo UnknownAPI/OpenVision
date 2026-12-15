@@ -57,7 +57,7 @@
       {:else}
         <li class="p-2 text-muted-foreground">No studies yet. A study requires a frozen version and a workflow.</li>
       {/each}
-      {#if optimize.list.optimizations.length > 0}<li class="px-2 pt-3 pb-1 text-[11px] font-semibold text-muted-foreground">Optimizations</li>{/if}
+      {#if optimize.list.optimizations.length > 0}<li class="px-2 pt-3 pb-1 text-2xs font-semibold text-muted-foreground">Optimizations</li>{/if}
       {#each optimize.list.optimizations as o (o.id)}
         <li class="group/row flex items-center rounded-lg pr-1 {evaluate.part === 'search' && optimize.id === o.id ? 'bg-chosen' : 'hover:bg-accent'}">
           <button

@@ -92,7 +92,7 @@
   </ViewportPortal>
 {/if}
 <div class="ov-float menu nowheel" style:left="{place.x}px" style:top="{place.y}px" role="dialog" aria-label={title} bind:this={box} data-testid="wire-menu">
-  <p class="ov-text px-3 pt-2 pb-1 text-[11px] text-muted-foreground" data-testid="wire-title">{title}</p>
+  <p class="ov-text px-3 pt-2 pb-1 text-2xs text-muted-foreground" data-testid="wire-title">{title}</p>
   <input
     class="field"
     placeholder={open.ports.length > 0 ? 'Which port' : 'Find a node'}
@@ -113,7 +113,7 @@
       <button class="row" class:at={i === at} id="wire-{i}" role="option" aria-selected={i === at} tabindex="-1" title={choice.about} onpointermove={() => (at = i)} onclick={() => choose(choice)} data-testid="wire-{choice.id}">
         <span class="size-2 shrink-0 rounded-full" style:background={typeColor(choice.type)}></span>
         <span class="min-w-0 flex-1 truncate">{choice.name}</span>
-        <span class="max-w-[45%] truncate text-[11px] text-muted-foreground">{choice.hint}</span>
+        <span class="max-w-[45%] truncate text-2xs text-muted-foreground">{choice.hint}</span>
       </button>
     {:else}
       <p class="ov-text px-1.5 py-2 text-muted-foreground" role="status" data-testid="wire-nothing">
@@ -129,7 +129,7 @@
     z-index: 20;
     width: 264px;
     overflow: hidden;
-    font-size: 12px;
+    font-size: var(--text-xs);
     animation: in var(--motion-menu) var(--ease);
   }
   .field {

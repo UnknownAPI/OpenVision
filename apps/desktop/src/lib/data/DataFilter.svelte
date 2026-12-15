@@ -255,7 +255,7 @@
     </Select>
     {#if data.draft && header.views.length > 0}
       <details>
-        <summary class="cursor-pointer text-[11px] text-muted-foreground" data-testid="data-views-manage">Manage saved views</summary>
+        <summary class="cursor-pointer text-2xs text-muted-foreground" data-testid="data-views-manage">Manage saved views</summary>
         {#each header.views as v (v.id)}
           <div class="mt-1 flex items-center gap-1">
             <input class="ov-field min-w-0 flex-1" value={v.name} aria-label="Name of view {v.name}" onchange={(e) => rename(v, e.currentTarget)} data-testid="data-view-rename-{v.id}" />

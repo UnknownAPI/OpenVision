@@ -26,11 +26,11 @@
         {#each answer.sentences as sentence, i (i)}<li class="break-words">{sentence}</li>{/each}
       </ul>
     {/if}
-    {#if reach && reach.outputs.length > 0}<p class="text-[11px] text-muted-foreground">Affected outputs: {reach.outputs.join(', ')}. Run the workflow to see the effect.</p>{/if}
+    {#if reach && reach.outputs.length > 0}<p class="text-2xs text-muted-foreground">Affected outputs: {reach.outputs.join(', ')}. Run the workflow to see the effect.</p>{/if}
     {#if answer.problem}<p class="text-muted-foreground">Compared as text: {answer.problem}</p>{/if}
     {#if answer.text}
       <pre class="lines" data-testid="lines">{#each lines.slice(0, MOST) as line, i (i)}<span class={kind(line)}>{line || ' '}</span>{/each}</pre>
-      {#if answer.cut || lines.length > MOST}<p class="text-[11px] text-muted-foreground">Only the first changes are shown.</p>{/if}
+      {#if answer.cut || lines.length > MOST}<p class="text-2xs text-muted-foreground">Only the first changes are shown.</p>{/if}
     {:else if answer.sentences.length === 0 && !answer.problem}
       <p class="text-muted-foreground">No semantic changes.</p>
     {/if}
@@ -46,7 +46,7 @@
     border-radius: var(--radius-md);
     background: var(--field);
     padding: 0.375rem;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.45;
     user-select: text;
   }

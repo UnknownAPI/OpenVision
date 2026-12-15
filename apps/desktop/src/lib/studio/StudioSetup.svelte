@@ -56,7 +56,7 @@
 {#snippet head(id: StepId)}
   {@const step = steps.find((x) => x.id === id)!}
   <summary class="flex items-center gap-2" onclick={(e) => { e.preventDefault(); folds[id] = !opened(id); }} data-testid="studio-step-{id}" data-state={step.state}>
-    <span class="flex size-4.5 shrink-0 items-center justify-center rounded-full text-[11px] {step.state === 'done' ? 'bg-success/15 text-success' : step.state === 'doubt' ? 'bg-warning/15 text-warning' : 'bg-field text-muted-foreground'}">
+    <span class="flex size-4.5 shrink-0 items-center justify-center rounded-full text-2xs {step.state === 'done' ? 'bg-success/15 text-success' : step.state === 'doubt' ? 'bg-warning/15 text-warning' : 'bg-field text-muted-foreground'}">
       {#if step.state === 'done'}<Check class="size-3" aria-label="done" />{:else if step.state === 'doubt'}<TriangleAlert class="size-3" aria-label="Review" />{:else}{steps.indexOf(step) + 1}{/if}
     </span>
     <span class="shrink-0 font-semibold">{step.title}</span>

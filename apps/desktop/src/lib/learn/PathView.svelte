@@ -56,7 +56,7 @@
     place-items: center;
     border-radius: 999px;
     background: var(--field);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     font-variant-numeric: tabular-nums;
   }
   .sign.done {

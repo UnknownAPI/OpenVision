@@ -82,7 +82,7 @@
     height: auto;
     margin: 0 auto;
     overflow: visible;
-    font-size: 10px;
+    font-size: var(--text-2xs);
     font-family: var(--font-sans);
   }
   figcaption {

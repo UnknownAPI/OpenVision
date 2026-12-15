@@ -41,9 +41,9 @@
 {#snippet row(entry: Found, kind: boolean)}
   <li>
     <button class="row" onclick={() => learn.open(entry.id)} data-testid="learn-{entry.id}">
-      <span class="flex items-baseline gap-2"><span class="min-w-0 flex-1 truncate font-medium">{entry.title}</span>{#if kind}<span class="shrink-0 text-[11px] text-muted-foreground">{named(entry.kind)}</span>{/if}</span>
+      <span class="flex items-baseline gap-2"><span class="min-w-0 flex-1 truncate font-medium">{entry.title}</span>{#if kind}<span class="shrink-0 text-2xs text-muted-foreground">{named(entry.kind)}</span>{/if}</span>
       <span class="summary">{entry.summary}</span>
-      {#if entry.where_}<span class="block truncate text-[11px] text-primary">{entry.where_}</span>{/if}
+      {#if entry.where_}<span class="block truncate text-2xs text-primary">{entry.where_}</span>{/if}
     </button>
   </li>
 {/snippet}
@@ -125,7 +125,7 @@
   }
   .head {
     padding: 0.625rem 0.5rem 0.125rem;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     font-weight: 600;
   }
 </style>

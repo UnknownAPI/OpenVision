@@ -16,7 +16,7 @@
 <div class="relative">
   <pre
     bind:this={box}
-    class="ov-text max-h-72 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap select-text"
+    class="ov-text max-h-72 overflow-auto rounded-md bg-muted p-2 font-mono text-2xs whitespace-pre-wrap select-text"
     onscroll={() => box && (follows = box.scrollHeight - box.scrollTop - box.clientHeight < 24)}>{lines.join('\n') || 'No entries yet.'}</pre>
   {#if !follows}
     <button class="ov-float absolute right-3 bottom-3 px-2 py-1 hover:text-primary" onclick={() => box && (box.scrollTop = box.scrollHeight)}>Scroll to end</button>

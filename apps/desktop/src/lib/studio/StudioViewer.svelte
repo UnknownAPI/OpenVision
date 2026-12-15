@@ -268,7 +268,7 @@
       </div>
     {/if}
   </div>
-  <div class="flex shrink-0 items-center gap-3 border-t bg-panel px-2 py-1 text-[11px]">
+  <div class="flex shrink-0 items-center gap-3 border-t bg-panel px-2 py-1 text-2xs">
     <span class="truncate text-muted-foreground">{hint}</span>
     {#if studio.readout}
       <span class="ml-auto shrink-0 font-mono" class:text-muted-foreground={!studio.readout.ok} data-testid="studio-readout">{studio.readout.text}</span>

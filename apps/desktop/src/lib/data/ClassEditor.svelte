@@ -227,5 +227,5 @@
     </div>
   </details>
 
-  <p class="ov-text text-[11px] text-muted-foreground">Identifier <code>{cls.id}</code>. Annotations and models refer to it; it does not change with the name.</p>
+  <p class="ov-text text-2xs text-muted-foreground">Identifier <code>{cls.id}</code>. Annotations and models refer to it; it does not change with the name.</p>
 </div>

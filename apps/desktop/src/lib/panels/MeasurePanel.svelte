@@ -35,7 +35,7 @@
   );
 </script>
 
-<div class="bg-panel px-2 py-1.5 text-[11px]" data-testid="measurements">
+<div class="bg-panel px-2 py-1.5 text-2xs" data-testid="measurements">
   <div class="flex flex-wrap items-center gap-1">
     <span class="font-medium">Measure</span>
     <Select class="min-w-24 max-w-40" aria-label="Measurement shape" value={tool.kind} onchange={(e) => (tool.kind = e.currentTarget.value as typeof tool.kind)}>

@@ -269,7 +269,7 @@
         {#if here}
           <dl class="flex flex-wrap gap-x-6 gap-y-1 tabular-nums" data-testid="threshold-here">
             {#each [['Threshold', number(here.threshold)], ['False accept', metric(here.false_acceptance.metric)], ['False reject', metric(here.false_rejection.metric)], ['Precision', metric(here.precision.metric)], ['Recall', metric(here.recall.metric)], ...(here.cost ? [['Cost per part', metric(here.cost)]] : [])] as [what, value] (what)}
-              <div><dt class="text-[11px] text-muted-foreground">{what}</dt><dd class="text-sm font-medium">{value}</dd></div>
+              <div><dt class="text-2xs text-muted-foreground">{what}</dt><dd class="text-sm font-medium">{value}</dd></div>
             {/each}
           </dl>
         {/if}

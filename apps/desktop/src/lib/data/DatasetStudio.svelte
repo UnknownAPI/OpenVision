@@ -137,7 +137,7 @@
   {/if}
   {#if data.error}
     <div class="ov-text flex shrink-0 items-start gap-2 border-b border-destructive/40 bg-destructive/10 px-3 py-1 text-destructive" role="alert" data-testid="data-error">
-      <span class="min-w-0 flex-1">{data.error.message} <span class="font-mono text-[11px] opacity-70">[{data.error.kind}]</span></span>
+      <span class="min-w-0 flex-1">{data.error.message} <span class="font-mono text-2xs opacity-70">[{data.error.kind}]</span></span>
       <button aria-label="Dismiss" onclick={() => (data.error = null)}><X class="size-3.5" /></button>
     </div>
   {/if}

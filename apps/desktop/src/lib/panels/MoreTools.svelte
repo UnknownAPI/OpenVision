@@ -28,7 +28,7 @@
     {@const on = item.on?.(bench)}
     <button type="button" role={on === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={on} class="ov-place flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-accent disabled:opacity-50" disabled={!can(bench, item)} onclick={() => run(item.id)} data-testid="more-{item.id}">
       <span class="flex-1 truncate">{item.name}</span>
-      {#if on !== undefined}<span class="text-[11px] {on ? 'text-primary' : 'text-muted-foreground'}">{on ? 'On' : 'Off'}</span>{/if}
+      {#if on !== undefined}<span class="text-2xs {on ? 'text-primary' : 'text-muted-foreground'}">{on ? 'On' : 'Off'}</span>{/if}
       {#if shownKeys(bench.shell, item)}<span class="ov-key">{shownKeys(bench.shell, item)}</span>{/if}
     </button>
   {/each}

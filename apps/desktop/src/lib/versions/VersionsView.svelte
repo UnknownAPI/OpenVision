@@ -64,7 +64,7 @@
       >
         <span class="w-3 shrink-0 text-center font-mono {TONES[state]}" aria-hidden="true">{SIGNS[state][0]}</span>
         <span class="truncate" class:line-through={state === 'deleted'}>{name(f.path)}</span><span class="sr-only">{SIGNS[state][1]}</span>
-        <span class="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{folder(f.path)}</span>
+        <span class="min-w-0 flex-1 truncate text-2xs text-muted-foreground">{folder(f.path)}</span>
       </button>
       <button class="act" title={staged ? 'Unstage' : 'Stage for the next commit'} aria-label="{staged ? 'Unstage' : 'Stage'} {name(f.path)}" onclick={() => versions.stage([f], !staged)} data-testid="{staged ? 'unstage' : 'stage'}-{f.path}">
         {#if staged}<Minus class="size-3.5" />{:else}<Plus class="size-3.5" />{/if}
@@ -90,7 +90,7 @@
         <GitBranch class="size-3.5 shrink-0 text-muted-foreground" />
         <button class="min-w-0 truncate text-left font-semibold" title="{status.root}. Show branches" aria-expanded={versions.branches !== null} onclick={() => (versions.branches ? (versions.branches = null) : versions.loadBranches())} data-testid="branch">{status.branch ?? `${status.head?.slice(0, 7)} (detached)`}</button>
         {#if status.upstream && (status.ahead || status.behind)}
-          <span class="shrink-0 text-[11px] text-muted-foreground" title="Compared with {status.upstream} as it was last fetched" data-testid="ahead">{[status.ahead && `${status.ahead} ahead`, status.behind && `${status.behind} behind`].filter(Boolean).join(', ')}</span>
+          <span class="shrink-0 text-2xs text-muted-foreground" title="Compared with {status.upstream} as it was last fetched" data-testid="ahead">{[status.ahead && `${status.ahead} ahead`, status.behind && `${status.behind} behind`].filter(Boolean).join(', ')}</span>
         {/if}
       {:else}<span class="min-w-0 truncate font-semibold">{bench.project.name}</span>{/if}
       <Button class="ml-auto" variant="ghost" size="icon-sm" title="Refresh" aria-label="Refresh" onclick={() => versions.load()}><RefreshCw class={versions.loading ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
@@ -105,7 +105,7 @@
       {#if versions.branches}
         <ul class="px-3 pb-2" aria-label="Branches" data-testid="branches">
           {#each versions.branches as b (b.name)}
-            <li class="flex items-baseline gap-2 px-1 py-0.5" title="{b.subject} ({when(b.date)})"><span class="truncate" class:font-semibold={b.current}>{b.name}</span><span class="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{b.current ? 'current' : b.subject}</span></li>
+            <li class="flex items-baseline gap-2 px-1 py-0.5" title="{b.subject} ({when(b.date)})"><span class="truncate" class:font-semibold={b.current}>{b.name}</span><span class="min-w-0 flex-1 truncate text-2xs text-muted-foreground">{b.current ? 'current' : b.subject}</span></li>
           {/each}
         </ul>
       {/if}
@@ -143,9 +143,9 @@
             <input class="ov-field w-full" aria-label="Commit message" placeholder="Commit message" bind:value={versions.subject} oninput={() => (versions.written = true)} data-testid="commit-subject" />
             <textarea class="ov-field min-h-14 w-full resize-y" rows={Math.min(8, Math.max(2, versions.body.split('\n').length))} aria-label="Commit description" placeholder="Description (optional)" bind:value={versions.body} oninput={() => (versions.written = true)} data-testid="commit-body"></textarea>
             {#if status.staged_elsewhere.length > 0}
-              <p class="ov-text text-[11px] text-warning" data-testid="staged-elsewhere">The commit also includes files staged outside this folder: {status.staged_elsewhere.join(', ')}</p>
+              <p class="ov-text text-2xs text-warning" data-testid="staged-elsewhere">The commit also includes files staged outside this folder: {status.staged_elsewhere.join(', ')}</p>
             {/if}
-            {#if doubtful.length > 0}<p class="ov-text text-[11px] text-warning">Files with problems: {doubtful.map((f) => name(f.path)).join(', ')}</p>{/if}
+            {#if doubtful.length > 0}<p class="ov-text text-2xs text-warning">Files with problems: {doubtful.map((f) => name(f.path)).join(', ')}</p>{/if}
             <div class="flex items-center gap-2">
               <Button size="xs" type="submit" disabled={versions.committing || versions.subject.trim() === '' || versions.conflicted.length > 0} title={versions.conflicted.length > 0 ? 'Resolve the merge conflicts first' : versions.subject.trim() === '' ? 'Enter a commit message' : undefined} data-testid="commit">{versions.committing ? 'Committing…' : `Commit${status.branch ? ` to ${status.branch}` : ''}`}</Button>
               {#if versions.written}<button type="button" class="all" title="Replace the message with one generated from the staged changes" onclick={() => versions.propose()} data-testid="propose">Regenerate message</button>{/if}
@@ -157,7 +157,7 @@
           <h3>Changes</h3>{#if versions.changed.length > 0}<span class="count">{versions.changed.length}</span>{/if}
           {#if versions.changed.length > 1}<button class="all ml-auto" onclick={() => versions.stage(versions.changed, true)} data-testid="stage-all">Stage all</button>{/if}
         </div>
-        {#if versions.unsaved.length > 0}<p class="ov-text px-4 pb-1 text-[11px] text-warning" data-testid="versions-unsaved">Unsaved changes are not listed: {versions.unsaved.join(', ')}</p>{/if}
+        {#if versions.unsaved.length > 0}<p class="ov-text px-4 pb-1 text-2xs text-warning" data-testid="versions-unsaved">Unsaved changes are not listed: {versions.unsaved.join(', ')}</p>{/if}
         <ul class="px-2" data-testid="changed">
           {#each versions.changed as f (f.path)}{@render file(f, false)}{/each}
         </ul>
@@ -166,7 +166,7 @@
         <details class="mt-2" bind:open={versions.past} data-testid="history">
           <summary class="flex items-center gap-1 px-3 py-1 font-semibold">History</summary>
           {#if versions.of}
-            <p class="flex items-center gap-1 px-4 pb-1 text-[11px] text-muted-foreground"><span class="min-w-0 truncate">Commits of {versions.of}</span><button aria-label="Show all commits" title="Show all commits" onclick={() => versions.history(null)} data-testid="history-of-all"><X class="size-3" /></button></p>
+            <p class="flex items-center gap-1 px-4 pb-1 text-2xs text-muted-foreground"><span class="min-w-0 truncate">Commits of {versions.of}</span><button aria-label="Show all commits" title="Show all commits" onclick={() => versions.history(null)} data-testid="history-of-all"><X class="size-3" /></button></p>
           {:else if here}
             <p class="px-4 pb-1"><button class="all" onclick={() => versions.history(here)} data-testid="history-of-this">Show only commits of {name(here)}</button></p>
           {/if}
@@ -175,7 +175,7 @@
               <li>
                 <button class="block w-full rounded-md px-1.5 py-1 text-left hover:bg-accent" aria-expanded={versions.commit?.id === c.id} onclick={() => versions.open(c.id)} data-testid="commit-{c.id}">
                   <span class="block truncate">{c.subject}</span>
-                  <span class="block truncate text-[11px] text-muted-foreground"><span class="font-mono">{c.id.slice(0, 7)}</span> {c.author}, {when(c.date)}</span>
+                  <span class="block truncate text-2xs text-muted-foreground"><span class="font-mono">{c.id.slice(0, 7)}</span> {c.author}, {when(c.date)}</span>
                 </button>
                 {#if versions.commit?.id === c.id}
                   <div class="ov-text pb-1.5 pl-3">
@@ -249,12 +249,12 @@
   .count {
     margin-left: 0.375rem;
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     font-variant-numeric: tabular-nums;
   }
   .all {
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     font-weight: 400;
   }
   .all:hover {

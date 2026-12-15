@@ -47,26 +47,26 @@
     </div>
     <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3 overflow-auto px-3 pb-2">
       <div>
-        <div class="pb-1 text-[11px] text-muted-foreground">Changes</div>
+        <div class="pb-1 text-2xs text-muted-foreground">Changes</div>
         {#each judged as { change, ...how }, i (i)}
           <label class="flex items-start gap-2 rounded-md px-1 py-1 hover:bg-accent" data-state={how.state} data-testid="experiment-change">
             <input type="checkbox" class="mt-0.5 size-3.5 accent-primary" disabled={how.state !== 'ready'} checked={tried.chosen.includes(i)} onchange={(e) => tried.choose(i, e.currentTarget.checked)} />
             <span class="min-w-0 flex-1">
               <span class="block truncate font-mono">{change.function ? `${change.function} / ` : ''}{change.id}{change.port ? `.${change.port}` : ''}</span>
-              <span class="block text-[11px] text-muted-foreground">{partName(change.part)} {change.kind === 'changed' ? '' : change.kind}{how.state === 'done' ? ' · the workflow has it already' : ''}</span>
+              <span class="block text-2xs text-muted-foreground">{partName(change.part)} {change.kind === 'changed' ? '' : change.kind}{how.state === 'done' ? ' · the workflow has it already' : ''}</span>
               {#each sides(change) as side (side.name)}
-                <span class="ov-text block text-[11px] break-words">{#if side.name}<span class="text-muted-foreground">{side.name}</span>{' '}{/if}<span class="text-muted-foreground line-through">{side.before}</span> {side.after}</span>
+                <span class="ov-text block text-2xs break-words">{#if side.name}<span class="text-muted-foreground">{side.name}</span>{' '}{/if}<span class="text-muted-foreground line-through">{side.before}</span> {side.after}</span>
               {/each}
-              {#if how.state === 'conflict'}<span class="block text-[11px] text-warning">The workflow has also changed since this experiment was created.</span>{/if}
+              {#if how.state === 'conflict'}<span class="block text-2xs text-warning">The workflow has also changed since this experiment was created.</span>{/if}
             </span>
           </label>
         {:else}<p class="text-muted-foreground">No changes yet. Edit the experiment in a tab to change it.</p>{/each}
-        {#if tried.promotion?.problem}<p class="ov-text py-1 text-[11px] text-warning">{tried.promotion.problem.message}</p>{/if}
+        {#if tried.promotion?.problem}<p class="ov-text py-1 text-2xs text-warning">{tried.promotion.problem.message}</p>{/if}
       </div>
       <div>
         {#if outputs.length > 0}
           <table class="w-full" data-testid="experiment-outputs">
-            <thead><tr class="text-left text-[11px] text-muted-foreground"><th class="pb-1 font-normal">Output</th><th class="pb-1 font-normal">Original</th><th class="pb-1 font-normal">Changed</th></tr></thead>
+            <thead><tr class="text-left text-2xs text-muted-foreground"><th class="pb-1 font-normal">Output</th><th class="pb-1 font-normal">Original</th><th class="pb-1 font-normal">Changed</th></tr></thead>
             <tbody>
               {#each outputs as id (id)}
                 <tr class="h-7" class:text-muted-foreground={tried.comparison !== null && !differing.has(id)} data-differs={differing.has(id)} data-testid="experiment-output-{id}">
@@ -77,14 +77,14 @@
               {/each}
             </tbody>
           </table>
-          {#if tried.comparison && !tried.comparison.same_configuration}<p class="pt-1 text-[11px] text-warning">The two runs used different input values.</p>{/if}
-          <p class="ov-text pt-1 text-[11px] text-muted-foreground">A single run is not evidence. Use an evaluation study to compare them on a dataset.</p>
+          {#if tried.comparison && !tried.comparison.same_configuration}<p class="pt-1 text-2xs text-warning">The two runs used different input values.</p>{/if}
+          <p class="ov-text pt-1 text-2xs text-muted-foreground">A single run is not evidence. Use an evaluation study to compare them on a dataset.</p>
         {:else}<p class="text-muted-foreground">Run both to compare their results.</p>{/if}
         {#if tried.files.length > 0}
           <details class="mt-2" open={tried.files.some((f) => f.differs)} data-testid="experiment-files">
-            <summary class="cursor-pointer text-[11px] text-muted-foreground">Files used: {tried.files.length}{tried.files.some((f) => f.differs) ? ', some differ between the runs' : ''}</summary>
+            <summary class="cursor-pointer text-2xs text-muted-foreground">Files used: {tried.files.length}{tried.files.some((f) => f.differs) ? ', some differ between the runs' : ''}</summary>
             <table class="mt-1 w-full">
-              <thead><tr class="text-left text-[11px] text-muted-foreground"><th class="pb-1 font-normal">File</th><th class="pb-1 font-normal">Original</th><th class="pb-1 font-normal">Changed</th></tr></thead>
+              <thead><tr class="text-left text-2xs text-muted-foreground"><th class="pb-1 font-normal">File</th><th class="pb-1 font-normal">Original</th><th class="pb-1 font-normal">Changed</th></tr></thead>
               <tbody>
                 {#each tried.files as file (file.path)}
                   <tr class="h-6" data-differs={file.differs} data-testid="experiment-file">

@@ -126,7 +126,7 @@
         {#each annotate.sample!.images! as image, i (image.role)}<option value={i === 0 ? '' : image.role}>{image.role}</option>{/each}
       </Select>
     {/if}
-    <span class="ml-auto min-w-0 truncate pl-4 text-[11px] text-muted-foreground" data-testid="annotate-hint">
+    <span class="ml-auto min-w-0 truncate pl-4 text-2xs text-muted-foreground" data-testid="annotate-hint">
       {#if annotate.locked}This cannot be changed here: {data.draft ? 'Its partition is locked.' : 'Frozen versions are read-only.'}{:else}{hint}{/if}
     </span>
   </div>
@@ -153,7 +153,7 @@
         <h3 class="ov-section">Annotations</h3>
         {#each placed as c, nth (c.id)}
           <div class="mx-1.5 flex h-7 items-center gap-1.5 rounded-md px-1.5 {annotate.cls === c.id ? 'bg-primary/15' : 'hover:bg-accent'}">
-            <kbd class="w-3 shrink-0 text-center text-[10px] text-muted-foreground" title="Shortcut for this class">{nth < 9 ? nth + 1 : ''}</kbd>
+            <kbd class="w-3 shrink-0 text-center text-2xs text-muted-foreground" title="Shortcut for this class">{nth < 9 ? nth + 1 : ''}</kbd>
             <span class="size-2.5 shrink-0 rounded-full" style:background={c.color ?? 'transparent'}></span>
             <button class="min-w-0 flex-1 truncate text-left" aria-pressed={annotate.cls === c.id} title={c.description} onclick={() => choose(c.id)} data-testid="class-{c.id}">{c.name}</button>
             <span class="text-muted-foreground tabular-nums">{counts.get(c.id) ?? ''}</span>
@@ -217,7 +217,7 @@
           {#if annotate.beside}
             <div class="relative min-w-0 flex-1 border-l">
               <AnnotationCanvas {data} shown={annotate.beside.shown} look={annotate.linked ? annotate : annotate.other} testid="data-canvas-beside" label="Sample {annotate.beside.id}" />
-              <label class="ov-float absolute bottom-2 left-2 flex items-center gap-1.5 px-2 py-1 text-[11px]" title={annotate.linkable ? 'Both images have the same size' : 'The images differ in size, so positions do not correspond'}>
+              <label class="ov-float absolute bottom-2 left-2 flex items-center gap-1.5 px-2 py-1 text-2xs" title={annotate.linkable ? 'Both images have the same size' : 'The images differ in size, so positions do not correspond'}>
                 <input type="checkbox" disabled={!annotate.linkable} checked={annotate.linked} onchange={(e) => (annotate.link = e.currentTarget.checked)} />Link views
               </label>
             </div>

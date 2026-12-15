@@ -80,7 +80,7 @@
       {#if paused.problem}<div class="mb-2 text-warning" data-testid="debug-problem">Paused because the condition could not be evaluated: {paused.problem}</div>{/if}
       {#snippet watched(w: WatchView)}
         {#if w.value !== undefined}<ValueView value={w.value} types={model.types} />{:else}<span class="text-muted-foreground">{w.problem ?? 'no value'}</span>{/if}
-        {#if w.depth < paused.frames.length}<span class="text-[11px] text-muted-foreground">around</span>{/if}
+        {#if w.depth < paused.frames.length}<span class="text-2xs text-muted-foreground">around</span>{/if}
       {/snippet}
       <form
         class="mb-2 flex items-center gap-2"
@@ -160,7 +160,7 @@
         <Button class="ml-auto" variant="ghost" size="icon-sm" title="Remove breakpoint" aria-label="Remove breakpoint" onclick={() => debug.toggle(breakpoint.node, breakpoint.when, breakpoint.subgraph ?? null)}><X /></Button>
       </div>
       <details class="mb-1 pl-3" open={breakpoint.condition !== undefined || breakpoint.iteration !== undefined}>
-        <summary class="cursor-pointer text-[11px] text-muted-foreground">{breakpoint.condition || breakpoint.iteration !== undefined ? 'Conditional' : 'Every time'}</summary>
+        <summary class="cursor-pointer text-2xs text-muted-foreground">{breakpoint.condition || breakpoint.iteration !== undefined ? 'Conditional' : 'Every time'}</summary>
         <input class="ov-field mb-1 w-full font-mono" value={breakpoint.condition ?? ''} placeholder="Condition, e.g. $count.count > 3" aria-label="Condition at {breakpoint.node}" onchange={(e) => debug.limit(breakpoint, e.currentTarget.value, String(breakpoint.iteration ?? ''))} data-testid="breakpoint-condition-{breakpoint.node}" />
         <label class="flex items-center gap-2 text-muted-foreground">Iteration <input class="ov-field w-16" value={breakpoint.iteration ?? ''} placeholder="any" onchange={(e) => debug.limit(breakpoint, breakpoint.condition ?? '', e.currentTarget.value)} data-testid="breakpoint-iteration-{breakpoint.node}" /></label>
       </details>

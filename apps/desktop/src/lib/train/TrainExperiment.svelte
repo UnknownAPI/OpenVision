@@ -77,7 +77,7 @@
   </p>
 
   {#if s.failure}
-    <p class="ov-text border border-destructive/40 bg-destructive/10 p-2 text-destructive rounded-md" data-testid="experiment-failure">While {words(s.failure.during)}: {s.failure.message} <span class="font-mono text-[11px]">[{s.failure.code}]</span></p>
+    <p class="ov-text border border-destructive/40 bg-destructive/10 p-2 text-destructive rounded-md" data-testid="experiment-failure">While {words(s.failure.during)}: {s.failure.message} <span class="font-mono text-2xs">[{s.failure.code}]</span></p>
   {/if}
   {#if train.transfer}
     {@const t = train.transfer}

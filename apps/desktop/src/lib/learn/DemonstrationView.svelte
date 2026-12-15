@@ -68,7 +68,7 @@
       <output class="min-w-12 shrink-0 text-right whitespace-nowrap tabular-nums">{value}{demo.unit ? ` ${demo.unit}` : ''}</output>
     </label>
     {#if shown}
-      <dl class="mt-1 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[11px]" data-testid="demonstration-values">
+      <dl class="mt-1 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-2xs" data-testid="demonstration-values">
         {#each Object.entries(shown.values) as [name, said] (name)}<dt class="text-muted-foreground">{name}</dt><dd class="tabular-nums">{said}</dd>{/each}
       </dl>
     {/if}

@@ -82,7 +82,7 @@
     height: 28px;
     padding: 0 4px 0 12px;
     border-radius: 8px;
-    font-size: 12px;
+    font-size: var(--text-xs);
     cursor: grab;
     touch-action: pan-y;
     user-select: none;

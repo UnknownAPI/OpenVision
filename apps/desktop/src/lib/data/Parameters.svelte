@@ -82,7 +82,7 @@
     {:else}
       <span class="block">
         <Input class="h-6 w-full" aria-label={f.name} aria-invalid={wrong === f.id} {disabled} value={field(now)} placeholder={standard(f) ?? 'default'} onchange={(e) => set(f, e.currentTarget.value)} data-testid="parameter-{f.id}" />
-        {#if wrong === f.id}<span class="text-[11px] text-destructive" role="alert">Invalid {f.kind}. Not applied.</span>{/if}
+        {#if wrong === f.id}<span class="text-2xs text-destructive" role="alert">Invalid {f.kind}. Not applied.</span>{/if}
       </span>
     {/if}
   </SettingRow>

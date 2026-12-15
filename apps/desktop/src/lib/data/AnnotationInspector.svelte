@@ -76,7 +76,7 @@
 
 <div class="h-full overflow-y-auto" data-testid="annotation-inspector">
   {#if aside.item && offered}
-    <div class="flex items-center gap-1.5 p-2 text-[11px]">
+    <div class="flex items-center gap-1.5 p-2 text-2xs">
       <span class="min-w-0 flex-1">{offered}</span>
       <Button size="xs" onclick={proposeAside} data-testid="propose-aside">Propose</Button>
       <Button size="xs" variant="ghost" onclick={() => (aside.item = null)}>No</Button>

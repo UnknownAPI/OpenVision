@@ -173,7 +173,7 @@
         <p class="ov-text p-3 text-center text-muted-foreground">No samples yet. Import a folder or image files.</p>
       {:else}
       <table class="w-full" aria-rowcount={data.samples.length + 1}>
-        <thead class="sticky top-0 z-10 bg-panel text-left text-[11px] text-muted-foreground">
+        <thead class="sticky top-0 z-10 bg-panel text-left text-2xs text-muted-foreground">
           <tr>
             <th class="w-12 px-1 font-normal"></th>
             <th class="px-2 font-normal">Sample</th>
@@ -201,7 +201,7 @@
                 >
                   {sample.name}
                 </button>
-                <span class="font-mono text-[11px] text-muted-foreground">{sample.id}</span>
+                <span class="font-mono text-2xs text-muted-foreground">{sample.id}</span>
                 {#if data.missing.has(sample.id)}<span class="text-destructive">missing</span>{/if}
                 {#if data.changed.has(sample.id)}<span class="text-warning">changed</span>{/if}
               </td>

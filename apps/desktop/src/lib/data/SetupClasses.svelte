@@ -98,8 +98,8 @@
           <li>
             <button class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left {data.classShown === c.id ? 'bg-chosen' : 'hover:bg-accent'}" aria-current={data.classShown === c.id} onclick={() => (data.classShown = c.id)} data-testid="class-row-{c.id}">
               <span class="size-3 shrink-0 rounded-sm" style:background={c.color ?? 'var(--muted)'}></span>
-              <span class="min-w-0 flex-1"><span class="block truncate" class:text-muted-foreground={c.retired}>{c.name}</span><small class="block truncate text-[11px] text-muted-foreground">{roleName(c.role)}{c.retired ? ' · Deprecated' : ''}</small></span>
-              {#if count}<span class="text-[11px] text-muted-foreground tabular-nums" title="{count} samples">{count}</span>{/if}
+              <span class="min-w-0 flex-1"><span class="block truncate" class:text-muted-foreground={c.retired}>{c.name}</span><small class="block truncate text-2xs text-muted-foreground">{roleName(c.role)}{c.retired ? ' · Deprecated' : ''}</small></span>
+              {#if count}<span class="text-2xs text-muted-foreground tabular-nums" title="{count} samples">{count}</span>{/if}
             </button>
           </li>
         {:else}<li class="px-2 py-1 text-muted-foreground">No class matches “{wanted}”.</li>{/each}

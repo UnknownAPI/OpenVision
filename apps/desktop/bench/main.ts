@@ -14,6 +14,15 @@ import type { Answers } from '../src/lib/bindings/data/Answers';
 
 Object.assign(globalThis, { process: { cwd: () => '.', env: {} } });
 const what = new URLSearchParams(location.search);
+// The playground (playground.html) asks for reduced motion per frame: what the
+// system would say, for this page only.
+if (what.get('motion') === 'still') {
+  const asked = window.matchMedia.bind(window);
+  window.matchMedia = (query: string) => (query.includes('prefers-reduced-motion') ? ({ ...asked(query), matches: true, media: query } as MediaQueryList) : asked(query));
+  const still = document.createElement('style');
+  still.textContent = '*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}';
+  document.head.append(still);
+}
 const target = document.getElementById('app')!;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const state = { thumbnails: 0, pages: 0, late: 0 };
@@ -60,6 +69,7 @@ if (what.get('page') === 'nothing') {
   const model = new AppModel(backend);
   // As the application starts: with what was open before, if anything was.
   await model.bench.start();
+  if (what.get('density') === 'comfortable') model.shell.density = 'comfortable';
   if (what.get('page') === 'window') {
     // The whole window as it is at work, to look at it (shell.mjs).
     if (what.get('inputs')) {

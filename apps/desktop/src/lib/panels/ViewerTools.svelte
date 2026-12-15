@@ -134,7 +134,7 @@
   }
   .percent {
     min-width: 42px;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     font-variant-numeric: tabular-nums;
   }
 </style>

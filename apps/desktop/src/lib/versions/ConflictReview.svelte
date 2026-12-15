@@ -32,7 +32,7 @@
       {@const [theirs, ours] = conflict.view.conflicts[c.id] ?? ['', '']}
       <fieldset class="mb-2 rounded-lg bg-field p-2" data-testid="conflict-{c.id}">
         <legend class="sr-only">{theirs}</legend>
-        <p class="pb-1 text-[11px] text-muted-foreground">{c.why}</p>
+        <p class="pb-1 text-2xs text-muted-foreground">{c.why}</p>
         {#each SIDES as [whose, name] (whose)}
           <label class="flex items-start gap-1.5 py-0.5">
             <input class="mt-0.5 accent-primary" type="radio" name={c.id} value={whose} bind:group={versions.decided[c.id]} data-testid="{whose}-{c.id}" />
@@ -52,6 +52,6 @@
       {/if}
     {/each}
     <Button class="mt-3" size="xs" disabled={open > 0} onclick={() => versions.resolve()} data-testid="resolve">{open > 0 ? `${open} conflict${open === 1 ? '' : 's'} left` : 'Save merged workflow'}</Button>
-    <p class="pt-1 text-[11px] text-muted-foreground">The merged workflow opens for review. Run and check it before staging; a valid workflow is not necessarily correct.</p>
+    <p class="pt-1 text-2xs text-muted-foreground">The merged workflow opens for review. Run and check it before staging; a valid workflow is not necessarily correct.</p>
   </div>
 {/if}

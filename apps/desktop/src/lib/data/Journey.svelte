@@ -87,6 +87,6 @@
         </li>
       {/each}
     </ol>
-    <p class="px-2 pt-1 text-[11px] text-muted-foreground" data-testid="journey-done">{done} of {journey.steps.length} are done. The order is only a recommendation.</p>
+    <p class="px-2 pt-1 text-2xs text-muted-foreground" data-testid="journey-done">{done} of {journey.steps.length} are done. The order is only a recommendation.</p>
   </More>
 {/if}

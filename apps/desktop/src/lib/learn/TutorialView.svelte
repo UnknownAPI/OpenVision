@@ -18,7 +18,7 @@
   <p>{tutorial.objective}</p>
   <p class="text-muted-foreground">{tutorial.needs.join(' ')} About {tutorial.minutes} minutes, {tutorial.steps.length} steps.</p>
   <Button size="xs" onclick={() => learn.begin(view, true)} data-testid="tutorial-begin">Begin</Button>
-  <p class="text-[11px] text-muted-foreground">Opens a separate workflow. Your open documents are not changed.</p>
+  <p class="text-2xs text-muted-foreground">Opens a separate workflow. Your open documents are not changed.</p>
 {:else}
   {#if over}
     <div class="rounded-lg bg-field p-2" role="status" data-testid="tutorial-over">
@@ -78,7 +78,7 @@
     width: 1rem;
     height: 1.125rem;
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     font-variant-numeric: tabular-nums;
   }
 </style>

@@ -71,15 +71,15 @@
     {/if}
   </summary>
   {#if refused !== null}
-    <p class="ov-text px-3 py-1 text-[11px] text-destructive" role="alert">{refused}</p>
+    <p class="ov-text px-3 py-1 text-2xs text-destructive" role="alert">{refused}</p>
   {:else if found}
     {#each found.changes as change (`${change.function ?? ''}/${change.part}/${change.id}/${change.port ?? ''}`)}
       <div class="ov-row group flex items-start gap-1 px-3 py-1 hover:bg-accent" data-testid="change">
         <button class="min-w-0 flex-1 text-left" title="Show it" onclick={() => lead(change)}>
           <span class="block truncate font-mono text-xs">{#if change.function && change.part !== 'description'}<span class="text-muted-foreground">{change.function} / </span>{/if}{about(change)}</span>
-          <span class="block text-[11px] text-muted-foreground">{partName(change.part)} {verb[change.kind]}</span>
+          <span class="block text-2xs text-muted-foreground">{partName(change.part)} {verb[change.kind]}</span>
           {#each sides(change) as side (side.name)}
-            <span class="ov-text block text-[11px] break-words">{#if side.name}<span class="text-muted-foreground">{side.name}</span>{" "}{/if}<span class="text-muted-foreground line-through">{side.before}</span> <span aria-label="now">{side.after}</span></span>
+            <span class="ov-text block text-2xs break-words">{#if side.name}<span class="text-muted-foreground">{side.name}</span>{" "}{/if}<span class="text-muted-foreground line-through">{side.before}</span> <span aria-label="now">{side.after}</span></span>
           {/each}
         </button>
         {#if change.restore}
@@ -87,16 +87,16 @@
         {/if}
       </div>
     {:else}
-      <p class="px-3 py-1 text-[11px] text-muted-foreground">{found.layout_differs ? 'Layout changes only.' : 'Nothing.'}</p>
+      <p class="px-3 py-1 text-2xs text-muted-foreground">{found.layout_differs ? 'Layout changes only.' : 'Nothing.'}</p>
     {/each}
     {#if other !== null && found.changes.length > 1 && found.changes.every((c) => c.restore)}
-      <button class="mx-3 my-1 text-[11px] underline decoration-dotted underline-offset-2 hover:text-foreground" title="Applied as one undoable change and not saved until you save" onclick={() => model.edit(found.changes.flatMap((c) => c.restore ?? []), { unscoped: true })} data-testid="changes-all-back">Revert all changes</button>
+      <button class="mx-3 my-1 text-2xs underline decoration-dotted underline-offset-2 hover:text-foreground" title="Applied as one undoable change and not saved until you save" onclick={() => model.edit(found.changes.flatMap((c) => c.restore ?? []), { unscoped: true })} data-testid="changes-all-back">Revert all changes</button>
     {/if}
     {#if found.changes.length > 0 && other === null && model.doc?.path != null}
-      <button class="mx-3 my-1 text-[11px] underline decoration-dotted underline-offset-2 hover:text-foreground" title="Moves the changes to a separate file to compare with the saved workflow and apply later. The saved workflow is shown again." onclick={() => model.experiment.setAside()} data-testid="set-aside">Move to experiment</button>
+      <button class="mx-3 my-1 text-2xs underline decoration-dotted underline-offset-2 hover:text-foreground" title="Moves the changes to a separate file to compare with the saved workflow and apply later. The saved workflow is shown again." onclick={() => model.experiment.setAside()} data-testid="set-aside">Move to experiment</button>
     {/if}
     {#if found.changes.length > 0}
-      <p class="ov-text px-3 py-1 text-[11px] text-muted-foreground" data-testid="changes-reach">
+      <p class="ov-text px-3 py-1 text-2xs text-muted-foreground" data-testid="changes-reach">
         {#if found.same_meaning}
           Nothing that a run depends on.
         {:else}

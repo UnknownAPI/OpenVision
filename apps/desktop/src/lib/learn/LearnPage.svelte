@@ -209,7 +209,7 @@
     margin-top: 0.5rem;
   }
   .page.full {
-    font-size: 13px;
+    font-size: var(--text-sm);
     line-height: 1.6;
   }
   .page.full > :global(* + *) {
@@ -217,25 +217,25 @@
   }
   .eyebrow {
     color: var(--muted-foreground);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.02em;
   }
   h2 {
-    font-size: 15px;
+    font-size: var(--text-base);
     font-weight: 600;
     line-height: 1.3;
   }
   .full h2 {
     margin-top: 0.125rem;
-    font-size: 22px;
+    font-size: var(--text-base);
     letter-spacing: -0.01em;
   }
   .lead {
     color: var(--muted-foreground);
   }
   .full .lead {
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
   h3 {
     padding-top: 0.5rem;
@@ -243,7 +243,7 @@
   }
   .full h3 {
     padding-top: 1rem;
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
   .link {
     padding: 0.0625rem 0;
@@ -306,7 +306,7 @@
     padding: 0.125rem 0.5rem;
     border-radius: var(--radius-md);
     background: var(--field);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .box {
     padding: 0.625rem 0.75rem;
@@ -323,10 +323,10 @@
     background: var(--chosen);
   }
   .small {
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   code {
-    font-size: 11px;
+    font-size: var(--text-2xs);
     color: var(--muted-foreground);
   }
 </style>

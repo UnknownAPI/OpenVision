@@ -55,7 +55,7 @@
   <div class="flex items-center gap-2">
     <Button size="xs" variant="outline" onclick={() => choice.pick()} data-testid="workflow-pick">Choose workflow…</Button>
     {#if choice.path}<span class="truncate font-medium" title={choice.path} data-testid="workflow-name">{face?.name || fileName(choice.path)}</span>{/if}
-    {#if face?.uses_model}<span class="rounded-md bg-muted px-1.5 text-[11px] text-muted-foreground">Uses a model</span>{/if}
+    {#if face?.uses_model}<span class="rounded-md bg-muted px-1.5 text-2xs text-muted-foreground">Uses a model</span>{/if}
   </div>
   {#if face}
     {#each face.problems as p, i (i)}<p class="text-destructive" role="alert">{p}</p>{/each}

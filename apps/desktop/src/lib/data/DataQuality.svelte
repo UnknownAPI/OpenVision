@@ -111,7 +111,7 @@
           <li data-chosen={part === p.id}>
             <button class="flex min-w-0 flex-1 flex-col px-2.5 py-1.5 text-left" aria-current={part === p.id} onclick={() => (data.qualityPart = p.id)} data-testid="quality-{p.id}">
               <span class:font-medium={part === p.id}>{p.title}</span>
-              <span class="truncate text-[11px] {said[p.id] && said[p.id]!.of !== overview.revision ? 'text-warning' : 'text-muted-foreground'}" data-testid="quality-status-{p.id}">{status(p.id)}</span>
+              <span class="truncate text-2xs {said[p.id] && said[p.id]!.of !== overview.revision ? 'text-warning' : 'text-muted-foreground'}" data-testid="quality-status-{p.id}">{status(p.id)}</span>
             </button>
           </li>
         {/each}

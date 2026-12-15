@@ -46,12 +46,12 @@
     {/each}
     {#if model.scope !== null}
       {#if model.nestedRun}
-        <span class="ml-2 flex items-center gap-1 text-[11px]" data-testid="run-context">
+        <span class="ml-2 flex items-center gap-1 text-2xs" data-testid="run-context">
           <span class="text-muted-foreground">Results of</span>
           <span class="font-mono">{shownNode}</span>
           {#if siblings.length > 1}
             <Select
-              class="h-4 rounded-md bg-field px-1 font-mono text-[11px]"
+              class="h-4 rounded-md bg-field px-1 font-mono text-2xs"
               title="Which run of this node the canvas shows"
               data-testid="run-select"
               value={shownIndex}
@@ -69,7 +69,7 @@
           </span>
         </span>
       {:else}
-        <span class="ml-2 text-[11px] text-muted-foreground" data-testid="run-context-none">
+        <span class="ml-2 text-2xs text-muted-foreground" data-testid="run-context-none">
           No run shown. Open the subgraph from a node that ran it, or pick a run under Timings.
         </span>
       {/if}

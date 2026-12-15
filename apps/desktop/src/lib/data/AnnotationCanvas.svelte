@@ -797,7 +797,7 @@
   ></canvas>
   {#if picture.problem}<span class="ov-float ov-text pointer-events-none absolute top-2 left-2 max-w-[80%] px-2 py-1 text-xs text-destructive" role="alert" data-testid="picture-problem">{picture.problem}</span>{/if}
   {#if pointer && image}
-    <span class="ov-float pointer-events-none absolute top-2 right-2 px-2 py-0.5 font-mono text-[11px] tabular-nums">{pointer[0].toFixed(1)}, {pointer[1].toFixed(1)}</span>
+    <span class="ov-float pointer-events-none absolute top-2 right-2 px-2 py-0.5 font-mono text-2xs tabular-nums">{pointer[0].toFixed(1)}, {pointer[1].toFixed(1)}</span>
     {#if live}
       {@const [x, y] = map(...pointer)}
       <span class="live" class:bad={crossing || spoiled || refused !== null} data-testid="annotate-live" style:left="{Math.min(x + 16, size.width - 160)}px" style:top="{y + 46 > size.height ? y - 34 : y + 18}px">{live}</span>
@@ -813,7 +813,7 @@
     padding: 1px 6px;
     background: var(--foreground);
     color: var(--background);
-    font: 11px var(--font-mono);
+    font: var(--text-2xs) var(--font-mono);
     white-space: nowrap;
   }
   .live.bad {

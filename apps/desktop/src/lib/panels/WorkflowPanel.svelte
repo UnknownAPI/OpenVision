@@ -53,8 +53,8 @@
       <div class="grid grid-cols-3 gap-1.5 px-3 pt-2 pb-1" data-testid="interface-summary">
         {#each [['inputs', 'Inputs', Object.keys(workflow.inputs).length], ['variables', 'Variables', Object.keys(workflow.variables).length], ['outputs', 'Outputs', Object.keys(workflow.outputs).length]] as const as [id, name, count] (id)}
           <button class="card" title="Open {name.toLowerCase()}" onclick={() => model.shell.show(id)} data-testid="summary-{id}">
-            <span class="text-lg leading-none font-semibold tabular-nums">{count}</span>
-            <span class="flex items-center gap-1 text-[11px] text-muted-foreground">{name}<ArrowRight class="size-3" /></span>
+            <span class="text-base leading-none font-semibold tabular-nums">{count}</span>
+            <span class="flex items-center gap-1 text-2xs text-muted-foreground">{name}<ArrowRight class="size-3" /></span>
           </button>
         {/each}
       </div>
@@ -67,10 +67,10 @@
           onclick={() => model.focusNode(node.id)}
         >
           <span class="truncate font-mono text-xs" class:text-destructive={node.data.errors.length > 0 || !node.data.known}>{node.id}</span>
-          <span class="ml-auto truncate text-[11px] text-muted-foreground">{node.data.title}</span>
+          <span class="ml-auto truncate text-2xs text-muted-foreground">{node.data.title}</span>
         </button>
       {:else}
-        <div class="px-3 py-1 text-[11px] text-muted-foreground">Drag a node from the library onto the canvas.</div>
+        <div class="px-3 py-1 text-2xs text-muted-foreground">Drag a node from the library onto the canvas.</div>
       {/each}
 
       {#if model.doc?.dirty || model.comparedWith !== null}<Changes {model} />{/if}
