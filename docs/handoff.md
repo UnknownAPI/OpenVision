@@ -73,7 +73,15 @@ Last updated: 2026-12-15 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   graph no longer draws over the top bar; **places can be contributed** (`contributePlace`).
   New real-app evidence comes from `e2e/sizes.mjs` (four sizes, scales 1 and 2, light and dark;
   in both CI jobs) and from `interaction.mjs` measuring the library drag on 1000 nodes and during a
-  run; **neither has run yet**. Checked locally by 694 component tests and `pnpm check:window`.
+  run. Later the same day (`175ef78` to `e25a2b0`): Ctrl F finds a node; `e2e/keyboard.mjs` goes
+  through the window without the pointer; what the recorded pictures of `04d02a4` showed was
+  corrected (notices over the breadcrumbs, notices moving the studios, a stale count of a running
+  optimization, a failed picture preview that said nothing, graph text in the gaps between sheets);
+  scenarios that looked for a dot in the Save button now look at the tab's "Not saved"; the
+  popups check stopped at its own start button; a panel resize stored the viewport at every
+  frame (the late frames at 1000 nodes), now once. Recorded run on `04d02a4`: 18 of 20 passed
+  (picture, window). **The scenarios sizes, keyboard and the changed ones have not run yet.**
+  Checked locally by 699 component tests and `pnpm check:window`.
   **Before it** (2026-12-15, after `6783dbd`): the window has fewer islands, as the user asked. One
   bar at the top on the window's ground holds the **place switch** (Workflow, Datasets, Calibrate,
   Learning Center; Alt 1 to 4), the document tabs (the active name opens the file menu), Save and
