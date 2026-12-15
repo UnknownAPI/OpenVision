@@ -72,6 +72,10 @@ await scenario(
     await page.evaluate(`document.querySelector('${wide}').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
     await page.pause(100);
     check(Math.abs((await box(panel)).w - before.w) < 1, 'a double click gives the usual width back');
+    // The properties are those of what is chosen: a node first.
+    await page.click('.svelte-flow__node[data-id="load"]');
+    await settled();
+    check(await seen('aside[aria-label="Properties"]'), 'a node chosen, its properties come');
     for (const [key, code, keyCode, more, what] of [['b', 'KeyB', 66, 8, 'aside[aria-label="Properties"]'], ['i', 'KeyI', 73, 0, tid('image-viewer')], ['j', 'KeyJ', 74, 0, tid('tab-results')]]) {
       const was = await seen(what);
       await ctrl(key, code, keyCode, more);

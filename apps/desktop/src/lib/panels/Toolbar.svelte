@@ -105,12 +105,12 @@
     </div>
   {/if}
   <span class={sep}></span>
+  <GraphTools {model} />
+  <span class={sep}></span>
   {#if several}
     <!-- Several nodes chosen: what can be done with them, in place of the tools of the view. -->
     <SelectionTools {model} />
   {:else}
-    <GraphTools {model} />
-    <span class={sep}></span>
     <Button variant="ghost" size="icon-sm" class="@max-[42rem]:hidden" title={withKeys(model.shell, 'view.zoom-out', 'Zoom out')} aria-label="Zoom out" onclick={() => zoomGraph(model, 1 / 1.2)} data-testid="zoom-out"><Minus /></Button>
     <Button variant="ghost" size="icon-sm" class="@max-[42rem]:hidden" title={withKeys(model.shell, 'view.zoom-in', 'Zoom in')} aria-label="Zoom in" onclick={() => zoomGraph(model, 1.2)} data-testid="zoom-in"><Plus /></Button>
     <Button variant="ghost" size="icon-sm" title={withKeys(model.shell, 'view.fit', 'Show the whole graph')} aria-label="Show the whole graph" onclick={() => void flow()?.fitView({ duration: glide(200), padding: '8%' })} data-testid="fit-view"><Maximize /></Button>
@@ -122,5 +122,5 @@
   {#if !shell.inspector}
     <Button variant="ghost" size="icon-sm" title={withKeys(model.shell, 'view.inspector', 'Show the properties again')} aria-label="Show the properties" onclick={() => (shell.inspector = true)} data-testid="show-inspector"><PanelRight /></Button>
   {/if}
-  <MoreTools {model} class="@min-[42rem]:hidden" ids={['edit.undo', 'edit.redo', 'view.zoom-in', 'view.zoom-out', 'view.minimap', 'view.inspector', 'view.pin-inspector']} />
+  <MoreTools {model} class={several ? '' : '@min-[42rem]:hidden'} ids={['edit.undo', 'edit.redo', 'view.zoom-in', 'view.zoom-out', 'view.fit', 'view.minimap', 'view.inspector', 'view.pin-inspector']} />
 </div>

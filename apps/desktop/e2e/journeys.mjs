@@ -157,8 +157,13 @@ await scenario(
     await click('study-tab-results');
     const row = `result-${made.missed}`;
     await there(row);
-    await hand.go(await middle(row), 300);
+    const from = await middle(row);
+    await hand.go(from, 300);
     await hand.press();
+    // Picked up, the places it can go to open by themselves.
+    await hand.go({ x: from.x + 40, y: from.y - 30 }, 250);
+    await page.waitFor(`(${q('open-workflow')}?.getClientRects().length ?? 0) > 0`, 'the places to open by themselves', 5000);
+    check(true, 'picked up, the places it can go to are shown');
     await hand.go(await middle('open-workflow'), 700);
     await gone('dataset-studio', 5000);
     await there('debug-run');

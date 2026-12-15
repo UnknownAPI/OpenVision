@@ -97,13 +97,14 @@ describe('what follows the selection', () => {
     render(App, { model });
     const bar = screen.getByTestId('toolbar');
     const run = screen.getByText('Run');
-    expect(screen.getByLabelText('Find node')).toBeTruthy();
+    expect(screen.getByTestId('zoom-in')).toBeTruthy();
     model.select(['threshold', 'invert']);
     await tick();
     expect(bar.dataset.several).toBe('true');
     expect(screen.getByTestId('selection-count').textContent).toContain('2 selected');
-    expect(screen.queryByLabelText('Find node')).toBeNull();
-    // Run, Debug, Live and the state stay, in the same element.
+    expect(screen.queryByTestId('zoom-in')).toBeNull();
+    // Run, Debug, Live, the state, finding and notes stay, in the same element.
+    expect(screen.getByLabelText('Find node')).toBeTruthy();
     expect(screen.getByText('Run')).toBe(run);
     expect(screen.getByTestId('debug-run')).toBeTruthy();
     expect(screen.getByTestId('auto-run')).toBeTruthy();
@@ -112,7 +113,7 @@ describe('what follows the selection', () => {
     await tick();
     expect(model.selection).toEqual([]);
     expect(screen.getByTestId('toolbar').dataset.several).toBe('false');
-    expect(screen.getByLabelText('Find node')).toBeTruthy();
+    expect(screen.getByTestId('zoom-in')).toBeTruthy();
   });
 
   it('runs again on every change while Live is on, and says so', async () => {
