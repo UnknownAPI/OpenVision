@@ -206,13 +206,17 @@ async function starts(command, argv, where, { cwd, extraEnv = {}, window }) {
 }
 
 // What separates a transformed ELF library from its upstream file, beyond a
-// changed search path: patchelf (linuxdeploy's own) may move tables and add
-// segments, so the files are compared by section, not byte for byte. Every
-// section of the upstream file must be in the transformed one with the same
-// contents, except .dynstr, which may only be extended (the new search path
-// appended), and .dynamic, whose entries must be the same but the search path
-// and the string table's place and size. Section headers and the section-name
-// table may differ (patchelf adds sections).
+// changed search path. linuxdeploy's patchelf moves tables, rebuilds the
+// dynamic string table and adds sections, so the files are compared by
+// meaning, not byte for byte:
+// - every other section of the upstream file is in the transformed one, by
+//   name, with the same bytes (code, data, relocations, hash tables …);
+// - the dynamic symbols are the same: name, binding, type, visibility,
+//   section (by name), value and size, in the same order;
+// - the version requirements and definitions name the same versions;
+// - the dynamic entries are the same, but the search path and the addresses
+//   of the tables patchelf may move (whose contents are compared above).
+// Section headers and the section-name table may differ.
 function elfDifferences(upstreamFile, transformedFile) {
   const parse = (file) => {
     const b = readFileSync(file);
@@ -222,50 +226,86 @@ function elfDifferences(upstreamFile, transformedFile) {
     const shnum = b.readUInt16LE(0x3c);
     const shstrndx = b.readUInt16LE(0x3e);
     const headers = [];
-    for (let i = 0; i < shnum; i++) {
-      const o = shoff + i * shentsize;
+    for (let k = 0; k < shnum; k++) {
+      const o = shoff + k * shentsize;
       headers.push({ nameOff: b.readUInt32LE(o), type: b.readUInt32LE(o + 4), offset: Number(b.readBigUInt64LE(o + 0x18)), size: Number(b.readBigUInt64LE(o + 0x20)) });
     }
     const names = headers[shstrndx];
-    const name = (off) => {
-      const start = names.offset + off;
-      return b.toString('latin1', start, b.indexOf(0, start));
-    };
+    const cstr = (buf, off) => buf.toString('latin1', off, buf.indexOf(0, off));
+    const indexName = headers.map((h) => cstr(b, names.offset + h.nameOff));
     const sections = new Map();
-    for (const h of headers) if (h.type !== 0) sections.set(name(h.nameOff), h.type === 8 ? Buffer.alloc(0) : b.subarray(h.offset, h.offset + h.size));
-    return sections;
-  };
-  const up = parse(upstreamFile);
-  const tr = parse(transformedFile);
-  const out = [];
-  for (const [name, bytes] of up) {
-    if (name === '.shstrtab' || name === '.dynamic') continue;
-    const other = tr.get(name);
-    if (!other) out.push(`${name} missing`);
-    else if (name === '.dynstr') {
-      if (!other.subarray(0, bytes.length).equals(bytes)) out.push('.dynstr changed, not only extended');
-    } else if (!other.equals(bytes)) out.push(`${name} differs`);
-  }
-  // Dynamic entries: (tag, value) pairs, strings read from .dynstr.
-  const entries = (sections) => {
+    headers.forEach((h, k) => {
+      if (h.type !== 0) sections.set(indexName[k], h.type === 8 ? Buffer.alloc(0) : b.subarray(h.offset, h.offset + h.size));
+    });
+    const dynstr = sections.get('.dynstr');
+    const str = (off) => cstr(dynstr, off);
+    const symbols = [];
+    const dynsym = sections.get('.dynsym') ?? Buffer.alloc(0);
+    for (let o = 0; o + 24 <= dynsym.length; o += 24) {
+      const shndx = dynsym.readUInt16LE(o + 6);
+      const where = shndx === 0 ? 'UND' : shndx >= 0xff00 ? `special:${shndx}` : indexName[shndx];
+      symbols.push(`${str(dynsym.readUInt32LE(o))}|${dynsym[o + 4]}|${dynsym[o + 5]}|${where}|${dynsym.readBigUInt64LE(o + 8)}|${dynsym.readBigUInt64LE(o + 16)}`);
+    }
+    const versions = [];
+    const need = sections.get('.gnu.version_r');
+    for (let o = 0, guard = 0; need && o < need.length && guard < 10000; guard++) {
+      const [cnt, file, aux, next] = [need.readUInt16LE(o + 2), need.readUInt32LE(o + 4), need.readUInt32LE(o + 8), need.readUInt32LE(o + 12)];
+      for (let a = o + aux, n = 0; n < cnt; n++) {
+        versions.push(`need ${str(file)} ${str(need.readUInt32LE(a + 8))} ${need.readUInt16LE(a + 4)} ${need.readUInt16LE(a + 6)}`);
+        a += need.readUInt32LE(a + 12);
+      }
+      if (!next) break;
+      o += next;
+    }
+    const def = sections.get('.gnu.version_d');
+    for (let o = 0, guard = 0; def && o < def.length && guard < 10000; guard++) {
+      const [flags, ndx, cnt, aux, next] = [def.readUInt16LE(o + 2), def.readUInt16LE(o + 4), def.readUInt16LE(o + 6), def.readUInt32LE(o + 12), def.readUInt32LE(o + 16)];
+      for (let a = o + aux, n = 0; n < cnt; n++) {
+        versions.push(`def ${ndx} ${flags} ${str(def.readUInt32LE(a))}`);
+        const step = def.readUInt32LE(a + 4);
+        if (!step) break;
+        a += step;
+      }
+      if (!next) break;
+      o += next;
+    }
+    const dynamic = [];
     const d = sections.get('.dynamic');
-    const strings = sections.get('.dynstr');
-    const list = [];
     for (let o = 0; o + 16 <= d.length; o += 16) {
       const tag = Number(d.readBigInt64LE(o));
       const value = d.readBigUInt64LE(o + 8);
       if (tag === 0) break;
       // DT_NEEDED, DT_SONAME, DT_RPATH, DT_RUNPATH name strings.
-      const text = [1, 14, 15, 29].includes(tag) ? strings.toString('latin1', Number(value), strings.indexOf(0, Number(value))) : String(value);
-      list.push([tag, text]);
+      dynamic.push([tag, [1, 14, 15, 29].includes(tag) ? str(Number(value)) : String(value)]);
     }
-    return list;
+    return { sections, symbols, versions, dynamic };
   };
-  // DT_RPATH, DT_RUNPATH, DT_STRTAB, DT_STRSZ may change.
-  const kept = (list) => list.filter(([tag]) => ![15, 29, 5, 10].includes(tag)).map(([t, v]) => `${t}=${v}`);
-  const a = kept(entries(up));
-  const b = kept(entries(tr));
-  if (a.join('|') !== b.join('|')) out.push(`dynamic entries differ: upstream [${a.filter((x) => !b.includes(x)).join(', ')}], AppImage [${b.filter((x) => !a.includes(x)).join(', ')}]`);
+  const up = parse(upstreamFile);
+  const tr = parse(transformedFile);
+  const out = [];
+  const semantic = new Set(['.shstrtab', '.dynamic', '.dynstr', '.dynsym']);
+  for (const [name, bytes] of up.sections) {
+    if (semantic.has(name)) continue;
+    const other = tr.sections.get(name);
+    if (!other) out.push(`${name} missing`);
+    else if (!other.equals(bytes)) out.push(`${name} differs`);
+  }
+  const listDiff = (what, a, b) => {
+    if (a.join('\n') === b.join('\n')) return;
+    const k = a.findIndex((x, n) => x !== b[n]);
+    out.push(`${what} differ (${a.length} and ${b.length}; first at ${k}: ${a[k]} / ${b[k]})`);
+  };
+  listDiff('dynamic symbols', up.symbols, tr.symbols);
+  listDiff('symbol versions', up.versions, tr.versions);
+  // DT_RPATH, DT_RUNPATH, and the addresses and sizes of the tables patchelf
+  // may move: DT_HASH, DT_STRTAB, DT_SYMTAB, DT_STRSZ, DT_GNU_HASH, DT_VERSYM,
+  // DT_VERDEF, DT_VERNEED.
+  const moved = new Set([15, 29, 4, 5, 6, 10, 0x6ffffef5, 0x6ffffff0, 0x6ffffffc, 0x6ffffffe]);
+  const kept = (list) => list.filter(([tag]) => !moved.has(tag)).map(([t, v]) => `${t}=${v}`);
+  listDiff('dynamic entries', kept(up.dynamic), kept(tr.dynamic));
+  const tags = (list) => list.map(([t]) => t).sort((x, y) => x - y).join(',');
+  const withoutPath = (list) => list.filter(([t]) => t !== 15 && t !== 29);
+  if (tags(withoutPath(up.dynamic)) !== tags(withoutPath(tr.dynamic))) out.push('the dynamic sections hold different kinds of entries');
   return out;
 }
 
@@ -365,7 +405,7 @@ if (windows) {
     check(
       diff.length === 0,
       'AppImage: its library is the upstream library with only its search path changed',
-      diff.length ? diff.join('; ').slice(0, 400) : `every section of the upstream library unchanged, .dynstr extended, dynamic entries equal but the search path "${rpath}"`,
+      diff.length ? diff.join('; ').slice(0, 600) : `every other section byte for byte, the dynamic symbols and versions by name, the dynamic entries equal but the search path "${rpath}" and moved table addresses`,
     );
   }
   await starts(appimage, [], 'AppImage', { cwd: extracted, extraEnv: { ...x, APPIMAGE_EXTRACT_AND_RUN: '1' }, window });
