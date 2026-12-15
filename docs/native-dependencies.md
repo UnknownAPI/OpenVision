@@ -102,12 +102,15 @@ of the build.
 
 | Platform | Core-only | With OpenCV |
 | --- | --- | --- |
-| Windows | Tauri bundle (NSIS/MSI) as today | **planned**: the same bundle from a build with `--features opencv`, plus the C++ runtime (above) and the licence notices (below) |
-| Linux | Tauri bundle (deb/AppImage) | **planned**: the `x64-linux` manifest builds statically and the CLI's runtime dependencies are the system's only (measured above); the desktop application compiles with OpenCV in CI, but no bundle has been built or run |
-| macOS | Tauri bundle (app/dmg) | **planned**: `arm64-osx` builds statically, runtime dependencies are part of macOS (measured above); the desktop application compiles with OpenCV in CI, no bundle built or run; Intel (`x64-osx`) untried |
+| Windows | Tauri bundle (NSIS/MSI) | the same bundle from a build with `--features opencv,onnx` and the licence notices (below); the C++ runtime only in the portable folder |
+| Linux | Tauri bundle (deb/rpm/AppImage) | the `x64-linux` manifest builds statically and the CLI's runtime dependencies are the system's only (measured above) |
+| macOS | Tauri bundle (app/dmg) | `arm64-osx` builds statically, runtime dependencies are part of macOS (measured above); Intel (`x64-osx`) untried |
 
-A release is offered in two variants per platform, core-only and with
-OpenCV, with the same version number. Which variant a user runs is visible
+`.github/workflows/release.yml` builds both columns on every platform, the
+OpenCV one together with ONNX Runtime as the `full` variant, and
+smoke-tests the contents of each bundle ([releasing.md](releasing.md)); the
+applications are driven only on Windows. A release is offered in two variants
+per platform with the same version number. Which variant a user runs is visible
 in the catalog (the capability `opencv`, available or not) and in the
 extension's description.
 
@@ -116,9 +119,11 @@ extension's description.
 A build with OpenCV contains, statically linked: OpenCV (Apache-2.0, with
 BSD-style notices for bundled code: SoftFloat, KAZE/AKAZE and others,
 collected by vcpkg in `share/opencv4/copyright`), quirc (ISC), zlib (zlib
-licence) and the `opencv` crate (MIT). **Planned**: the package copies
-these `copyright` files from the install tree into a `THIRD-PARTY-NOTICES`
-file next to the application; a core-only package does not carry them.
+licence) and the `opencv` crate (MIT). A full release package carries
+these `copyright` files from the install tree in `licences/opencv/` and
+combined in `licences/THIRD-PARTY-NOTICES.txt`
+(`native/release/release.mjs stage`); a core-only package does not carry
+them.
 Crate licences are listed in [development.md](development.md).
 
 ## Optional modules and contrib

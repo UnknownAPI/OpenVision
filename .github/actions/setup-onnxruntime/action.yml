@@ -1,0 +1,25 @@
+# The optional ONNX Runtime (ADR 0048, docs/onnxruntime.md): the official
+# archive pinned and checksummed in native/onnxruntime/manifest.json, cached
+# by the manifest's hash and unpacked under native/onnxruntime/dist. Nothing
+# native is linked: `. native/onnxruntime/env.sh` points ORT_DYLIB_PATH at the
+# library for runs. Shared by ci.yml and release.yml.
+name: Set up ONNX Runtime
+description: The pinned, checksum-verified ONNX Runtime archive of this platform, cached
+runs:
+  using: composite
+  steps:
+    - name: Cached ONNX Runtime archive
+      id: ort-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: native/onnxruntime/dist/archives
+        key: onnxruntime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/onnxruntime/manifest.json') }}
+    - name: Fetch and verify the pinned ONNX Runtime
+      shell: bash
+      run: bash native/onnxruntime/fetch.sh
+    - name: Keep the archive
+      if: steps.ort-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: native/onnxruntime/dist/archives
+        key: ${{ steps.ort-cache.outputs.cache-primary-key }}
