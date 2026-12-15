@@ -50,7 +50,7 @@
     <input
       class="h-full w-14 bg-transparent @max-[34rem]:w-4 @max-[34rem]:placeholder:text-transparent @max-[34rem]:focus:w-24 outline-none transition-[width] focus:w-32 [&:not(:placeholder-shown)]:w-32"
       placeholder="Find"
-      title="Find a node by name (Enter for the next match)"
+      title="Find a node by name (Ctrl F; Enter for the next match)"
       aria-label="Find node"
       data-testid="find-node"
       spellcheck="false"

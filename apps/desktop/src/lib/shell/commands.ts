@@ -11,6 +11,8 @@ import type { ShellModel } from './shell.svelte';
 import type { Workbench } from './workbench.svelte';
 import { sideViews } from './views';
 
+/** The field that finds a node by name, in the bar below the graph. */
+const findField = () => (typeof document === 'undefined' ? null : document.querySelector<HTMLInputElement>('[data-testid="find-node"]'));
 const atWork = (bench: Workbench) => placeOf(bench.active) === 'workflow';
 const doc = (bench: Workbench) => bench.active.doc;
 const textSelected = () => (globalThis.getSelection?.()?.toString() ?? '') !== '';
@@ -47,6 +49,19 @@ const builtin: Command[] = [
   { id: 'edit.select-all', name: 'Select all nodes', group: 'Edit', keys: ['Ctrl+A'], ready: (b) => (b.active.graph.nodes.length ?? 0) > 0 && !textSelected(), run: (b) => b.active.select(b.active.graph.nodes.map((n) => n.id)) },
   { id: 'edit.paste', name: 'Paste nodes', group: 'Edit', keys: ['Ctrl+V'], ready: (b) => b.clipboard !== null, run: (b) => b.active.paste() },
 
+  {
+    id: 'graph.find',
+    name: 'Find a node',
+    group: 'Graph',
+    also: 'search name node',
+    keys: ['Ctrl+F'],
+    ready: (b) => atWork(b),
+    run: () => {
+      const field = findField();
+      field?.focus();
+      field?.select();
+    },
+  },
   { id: 'graph.follow', name: 'Highlight nodes connected to the selection', group: 'Graph', also: 'focus dependencies upstream downstream impact highlight', keys: ['Shift+F'], on: (b) => b.active.following, ready: (b) => b.active.following || b.active.selectedNode !== null, run: (b) => (b.active.following = !b.active.following) },
   { id: 'graph.tidy', name: 'Auto-layout graph', group: 'Graph', also: 'automatic layout arrange tidy', ready: (b) => b.active.graph.nodes.length > 1 && carry.surfaceOf(b.active)?.tidy !== undefined, run: (b) => carry.surfaceOf(b.active)?.tidy?.() },
 

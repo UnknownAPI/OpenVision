@@ -756,6 +756,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/sizes.mjs
+      - name: End-to-end the window by the keyboard alone (places, finding, running, run values, list of everything)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/keyboard.mjs
       - name: End-to-end placing a node (from the library to the graph, by hand and by keyboard)
         if: runner.os == 'Windows' && !cancelled()
         env:

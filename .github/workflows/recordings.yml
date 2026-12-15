@@ -14,7 +14,7 @@ on:
         default: '10'
   push:
     branches: ['claude/m9.25-*']
-    paths: ['.github/workflows/recordings.yml', 'apps/desktop/prototypes/**', 'apps/desktop/e2e/film.mjs', 'apps/desktop/e2e/window.mjs', 'apps/desktop/e2e/sizes.mjs', 'apps/desktop/e2e/placing.mjs', 'apps/desktop/e2e/picture.mjs', 'apps/desktop/e2e/hand.mjs', 'apps/desktop/e2e/inspection.mjs', 'apps/desktop/e2e/encode.sh', 'apps/desktop/bench/*.mjs']
+    paths: ['.github/workflows/recordings.yml', 'apps/desktop/prototypes/**', 'apps/desktop/e2e/film.mjs', 'apps/desktop/e2e/window.mjs', 'apps/desktop/e2e/sizes.mjs', 'apps/desktop/e2e/keyboard.mjs', 'apps/desktop/e2e/keyboard.mjs', 'apps/desktop/e2e/placing.mjs', 'apps/desktop/e2e/picture.mjs', 'apps/desktop/e2e/hand.mjs', 'apps/desktop/e2e/inspection.mjs', 'apps/desktop/e2e/encode.sh', 'apps/desktop/bench/*.mjs']
 
 permissions:
   contents: read
@@ -58,7 +58,7 @@ jobs:
           OV_E2E_RECORD: ${{ github.workspace }}/frames
         run: |
           mkdir -p frames; failed=""
-          for name in foreground-ratio graph-editing dimensional-inspection large-image roi-editing picture compare dataset-studio datasets training calibration optimization debugging engineering window sizes placing wiring journeys interaction; do
+          for name in foreground-ratio graph-editing dimensional-inspection large-image roi-editing picture compare dataset-studio datasets training calibration optimization debugging engineering window sizes keyboard placing wiring journeys interaction; do
             echo "::group::$name"
             timeout 900 node "apps/desktop/e2e/$name.mjs" || failed="$failed $name"
             echo "::endgroup::"

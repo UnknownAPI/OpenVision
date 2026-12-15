@@ -183,6 +183,18 @@ describe('the graph from the keyboard', () => {
     expect(press('-')).toBe('view.zoom-out');
     expect(press('0')).toBe('view.fit');
   });
+
+  it('finds a node from the keyboard and shows its properties', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    await fireEvent.keyDown(window, { key: 'f', code: 'KeyF', ctrlKey: true });
+    const field = screen.getByTestId('find-node') as HTMLInputElement;
+    expect(document.activeElement).toBe(field);
+    await fireEvent.input(field, { target: { value: 'threshold' } });
+    await fireEvent.submit(field.form!);
+    await waitFor(() => expect(model.selection).toEqual(['threshold']));
+    await waitFor(() => expect(screen.getByRole('complementary', { name: 'Properties' })).toBeTruthy());
+  });
 });
 
 describe('the Live switch', () => {
