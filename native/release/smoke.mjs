@@ -1,25 +1,38 @@
 #!/usr/bin/env node
 // Smoke test of the release packages that native/release/release.mjs
-// collected (docs/releasing.md), outside the developer environment: each is
-// unpacked (or installed) into a temporary folder, and `ov` runs from there
-// with an environment that names no ONNX Runtime and has no Rust, Node or
-// repository on PATH.
+// collected (docs/releasing.md), outside the developer environment.
 //
-//   node native/release/smoke.mjs --variant standard|full --version <version> --out <dir>
+//   node native/release/smoke.mjs --variant standard|full --version <version> --out <dir> [--stage <dir>]
 //
-// The CLI archive: `ov --version` is the version; `ov backends` finds ONNX
-// Runtime beside `ov` (full) or has none (standard); an example suite of the
-// core passes, and for the full variant the ONNX Runtime and OpenCV suites
-// too; on Linux, `ldd` finds every library. The application bundles: unpacked
-// (Windows: NSIS installed silently, MSI extracted; macOS: the disk image
-// mounted; Linux: deb and AppImage extracted), the executable is there and,
-// for the full variant, the runtime library lies beside it and matches its
-// digest. The application itself is not started here (no display on Linux
-// and macOS runners); native/onnxruntime/smoke.mjs does that on Windows.
+// Every package is unpacked or installed into a temporary folder, and the `ov`
+// it carries runs from there with an environment that names no ONNX Runtime
+// and has only the system on PATH (no Rust, Node, repository or vcpkg tree):
+// the CLI archive, the Windows NSIS installation and MSI, the application in
+// the macOS disk image, and the Linux deb, rpm and AppImage. For each:
+//
+// - `ov --version` is the version of the sources;
+// - discovery: `ov backends` loads ONNX Runtime from beside that `ov` (full)
+//   or has none (standard);
+// - core suites pass; full: ONNX Runtime inference suites, an OpenCV suite and
+//   a workflow that segments with a model and measures with OpenCV pass;
+//   standard: an OpenCV workflow is refused with an answer (exit 1 or 2), not
+//   a crash;
+// - full: the runtime library lies beside the executable with a matching
+//   digest record (the AppImage: see below).
+//
+// The installed application is started (Windows: from the NSIS installation,
+// its window must open; Linux: deb and AppImage under Xvfb, the window must
+// open; macOS: from the disk image, it must still run after 20 s).
+//
+// The AppImage: linuxdeploy rewrites the search path of each library it packs.
+// The upstream library (verified against manifest.json when it was staged,
+// --stage <dir>/upstream.json) given the AppImage library's search path with
+// patchelf must be byte for byte the library in the AppImage; and the
+// AppImage's own `ov` runs inference with that transformed library.
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,8 +47,9 @@ const option = (name, fallback) => {
 const variant = option('--variant');
 const version = option('--version');
 const out = resolve(option('--out', join(root, 'target', 'release-out')));
+const stage = resolve(option('--stage', join(root, 'target', 'release-stage')));
 if (!['standard', 'full'].includes(variant) || !version) {
-  console.error('usage: smoke.mjs --variant standard|full --version <version> --out <dir>');
+  console.error('usage: smoke.mjs --variant standard|full --version <version> --out <dir> [--stage <dir>]');
   process.exit(2);
 }
 const full = variant === 'full';
@@ -45,7 +59,6 @@ const windows = os === 'windows';
 const exe = windows ? '.exe' : '';
 const suffix = `${version}-${os}-${arch}-${variant}`;
 const runtime = { windows: 'onnxruntime.dll', linux: 'libonnxruntime.so', macos: 'libonnxruntime.dylib' }[os];
-// The version of the programs: a development build's name carries more.
 const cargoVersion = /^\s*version\s*=\s*"([^"]+)"/m.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8').split('[workspace.package]')[1] ?? '')?.[1];
 
 let passed = 0;
@@ -56,22 +69,14 @@ function check(ok, what, detail = '') {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ` (${detail})` : ''}`);
 }
 const run = (cmd, argv, opts = {}) => spawnSync(cmd, argv, { encoding: 'utf8', maxBuffer: 1 << 26, ...opts });
-const last = (r) => `${r.stderr || ''}${r.stdout || ''}`.trim().split('\n').pop()?.slice(0, 200) ?? '';
-const digestMatches = (library) => {
-  if (!existsSync(library) || !existsSync(`${library}.sha256`)) return false;
-  const actual = `sha256:${createHash('sha256').update(readFileSync(library)).digest('hex')}`;
-  return readFileSync(`${library}.sha256`, 'utf8').trim() === actual;
-};
-function runtimeBeside(dir, where, { digest = true } = {}) {
-  const library = join(dir, runtime);
-  if (!full) check(!existsSync(library), `${where}: no ONNX Runtime in the standard variant`);
-  else if (digest) check(digestMatches(library), `${where}: ${runtime} beside the executable, matching its digest`, existsSync(library) ? (existsSync(`${library}.sha256`) ? 'the digest differs' : 'no .sha256') : 'missing');
-  else check(existsSync(library) && !existsSync(`${library}.sha256`), `${where}: ${runtime} beside the executable, without a digest record`, existsSync(library) ? 'a .sha256 is there' : 'missing');
-}
+const last = (r) => `${r.error?.message ?? ''}${r.stderr || ''}${r.stdout || ''}`.trim().split('\n').pop()?.slice(0, 200) ?? '';
+const sha256 = (file) => `sha256:${createHash('sha256').update(readFileSync(file)).digest('hex')}`;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const work = mkdtempSync(join(tmpdir(), 'ov-release-smoke-'));
 const examples = join(work, 'examples');
-for (const dir of ['foreground-ratio', 'onnx-inference', 'opencv-edges']) cpSync(join(root, 'examples', dir), join(examples, dir), { recursive: true });
+for (const dir of ['foreground-ratio', 'dimensional-inspection', 'onnx-inference', 'opencv-edges', 'hybrid-ai'])
+  cpSync(join(root, 'examples', dir), join(examples, dir), { recursive: true });
 
 // A clean environment: what the system gives a user, nothing more.
 const keep = windows
@@ -79,65 +84,96 @@ const keep = windows
   : ['HOME', 'USER', 'TMPDIR'];
 const env = Object.fromEntries(keep.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
 env.PATH = windows ? `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}` : '/usr/bin:/bin';
-const untar = (archive, dest) => (windows ? run(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-x', '-f', archive, '-C', dest]) : run('tar', ['-xzf', archive, '-C', dest]));
+const fresh = (name) => {
+  const dir = join(work, name);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+};
 
-// 1. The command-line interface.
-{
-  const archive = join(out, `openvision-cli-${suffix}${windows ? '.zip' : '.tar.gz'}`);
-  check(existsSync(archive), 'the CLI archive exists', archive);
-  const dest = join(work, 'cli');
-  mkdirSync(dest, { recursive: true });
-  const r = untar(archive, dest);
-  check(r.status === 0, 'the CLI archive unpacks', last(r));
-  const dir = join(dest, `openvision-cli-${suffix}`);
-  const ov = (argv) => run(join(dir, `ov${exe}`), argv, { cwd: work, env });
+// What a package's own `ov` must do, run from where the package put it.
+function exercise(dir, where, { digest = true } = {}) {
+  const ovPath = join(dir, `ov${exe}`);
+  if (!existsSync(ovPath)) return check(false, `${where}: ov beside the application`, ovPath);
+  const ov = (argv) => run(ovPath, argv, { cwd: work, env });
   let o = ov(['--version']);
-  check(o.status === 0 && o.stdout.trim() === `ov ${cargoVersion}`, 'ov --version', o.stdout.trim() || last(o));
+  check(o.status === 0 && o.stdout.trim() === `ov ${cargoVersion}`, `${where}: ov --version`, o.stdout.trim() || last(o));
   o = ov(['backends', '--json']);
   let onnx = null;
   try {
     onnx = JSON.parse(o.stdout).backends.find((b) => b.id === 'openvision.onnx');
   } catch {
-    check(false, 'ov backends --json prints JSON', last(o));
+    check(false, `${where}: ov backends --json prints JSON`, last(o));
   }
+  const library = join(dir, runtime);
+  const detail = String(onnx?.availability?.detail ?? '');
   if (full) {
-    check(onnx?.availability?.state === 'available', 'ov backends: ONNX Runtime is available', `${onnx?.availability?.state}: ${onnx?.availability?.detail}`);
-    check(String(onnx?.availability?.detail ?? '').includes(join(dir, runtime)), 'ONNX Runtime is loaded from beside ov', String(onnx?.availability?.detail ?? '').slice(0, 200));
+    check(onnx?.availability?.state === 'available' && detail.includes(library), `${where}: ONNX Runtime discovered beside ov and loaded`, `${onnx?.availability?.state}: ${detail.slice(0, 200)}`);
+    if (digest) {
+      const record = existsSync(`${library}.sha256`) ? readFileSync(`${library}.sha256`, 'utf8').trim() : null;
+      check(existsSync(library) && record === sha256(library), `${where}: ${runtime} matches its digest record`, !existsSync(library) ? 'missing' : record ? 'the digest differs' : 'no .sha256');
+    }
   } else {
-    check(onnx?.availability?.state !== 'available', 'ov backends: no ONNX Runtime in the standard variant', String(onnx?.availability?.state));
+    check(onnx?.availability?.state !== 'available' && !existsSync(library), `${where}: no ONNX Runtime (standard)`, String(onnx?.availability?.state));
   }
-  runtimeBeside(dir, 'CLI archive');
-  const suites = ['foreground-ratio/foreground_ratio'];
-  if (full) suites.push('onnx-inference/classify_brightness', 'onnx-inference/onnx_inference', 'opencv-edges/opencv_edges');
+  const suites = ['foreground-ratio/foreground_ratio', 'dimensional-inspection/dimensional_inspection'];
+  if (full) suites.push('onnx-inference/onnx_inference', 'onnx-inference/classify_brightness', 'opencv-edges/opencv_edges', 'hybrid-ai/segment_and_measure');
   for (const suite of suites) {
     o = ov(['test', join(examples, `${suite}.ovtest.json`)]);
-    check(o.status === 0, `ov test ${suite}`, last(o));
+    check(o.status === 0, `${where}: ov test ${suite}`, last(o));
+  }
+  if (!full) {
+    o = ov(['test', join(examples, 'opencv-edges', 'opencv_edges.ovtest.json')]);
+    check(o.status === 1 || o.status === 2, `${where}: an OpenCV workflow is refused with an answer`, `exit ${o.status}${o.signal ? `, ${o.signal}` : ''}`);
   }
   if (os === 'linux') {
-    o = run('ldd', [join(dir, 'ov')]);
-    check(o.status === 0 && !o.stdout.includes('not found'), 'ldd: every library of ov is found', o.stdout.split('\n').filter((l) => l.includes('not found')).join('; '));
+    o = run('ldd', [ovPath]);
+    check(o.status === 0 && !o.stdout.includes('not found'), `${where}: ldd finds every library of ov`, o.stdout.split('\n').filter((l) => l.includes('not found')).join('; '));
   }
 }
 
-// 2. The application bundles.
+// Starts an application and waits for its window (or, without a way to see
+// windows, checks that it still runs).
+async function starts(command, argv, where, { cwd, extraEnv = {}, window }) {
+  const app = spawn(command, argv, { cwd: cwd ?? work, env: { ...env, ...extraEnv }, stdio: 'ignore' });
+  let seen = '';
+  for (let waited = 0; waited < 60_000 && app.exitCode === null && !seen; waited += 2000) {
+    await sleep(2000);
+    if (window) seen = window(app.pid);
+    else if (waited >= 20_000) seen = 'running after 20 s';
+  }
+  check(app.exitCode === null && Boolean(seen), `${where}: the application starts${window ? ' and opens its window' : ' and keeps running'}`, app.exitCode === null ? seen || 'no window within 60 s' : `exited with ${app.exitCode}`);
+  app.kill();
+  await sleep(1500);
+}
+
+// 1. The CLI archive.
+{
+  const archive = join(out, `openvision-cli-${suffix}${windows ? '.zip' : '.tar.gz'}`);
+  const dest = fresh('cli');
+  const r = windows ? run(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-x', '-f', archive, '-C', dest]) : run('tar', ['-xzf', archive, '-C', dest]);
+  check(r.status === 0, 'the CLI archive unpacks', last(r));
+  exercise(join(dest, `openvision-cli-${suffix}`), 'CLI archive');
+}
+
+// 2. The application packages.
 const bundle = (ext) => join(out, `openvision-studio-${suffix}${ext}`);
 if (windows) {
-  const setup = bundle('-setup.exe');
-  const nsis = join(work, 'nsis');
+  const nsis = fresh('nsis');
   // /D must come last and unquoted.
-  const r = run(setup, ['/S', `/D=${nsis}`]);
-  check(r.status === 0, 'the NSIS installer installs silently', last(r));
-  check(existsSync(join(nsis, 'openvision-studio.exe')), 'NSIS: openvision-studio.exe installed');
-  runtimeBeside(nsis, 'NSIS');
+  const r = run(bundle('-setup.exe'), ['/S', `/D=${nsis}`]);
+  check(r.status === 0 && existsSync(join(nsis, 'openvision-studio.exe')), 'NSIS: installs silently, openvision-studio.exe installed', last(r));
+  exercise(nsis, 'NSIS installation');
+  await starts(join(nsis, 'openvision-studio.exe'), [], 'NSIS installation', {
+    extraEnv: { WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview') },
+    window: (pid) => run('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue).MainWindowTitle`]).stdout.trim() === 'OpenVision Studio' && 'window "OpenVision Studio"',
+  });
   if (existsSync(join(nsis, 'uninstall.exe'))) run(join(nsis, 'uninstall.exe'), ['/S']);
-  const msi = join(work, 'msi');
-  // Waited for through PowerShell: msiexec itself can return before an
-  // administrative installation ends.
+  // An administrative installation extracts the MSI; waited for through
+  // PowerShell, as msiexec itself can return before it ends.
+  const msi = fresh('msi');
   const m = run('powershell', ['-NoProfile', '-Command', `$p = Start-Process msiexec -ArgumentList '/a', '"${bundle('.msi')}"', '/qn', 'TARGETDIR="${msi}"' -Wait -PassThru; exit $p.ExitCode`]);
-  check(m.status === 0, 'the MSI extracts', last(m));
   const found = (function find(dir) {
-    if (!existsSync(dir)) return null;
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
+    for (const e of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
       if (e.isFile() && e.name === 'openvision-studio.exe') return dir;
       if (e.isDirectory()) {
         const f = find(join(dir, e.name));
@@ -146,41 +182,70 @@ if (windows) {
     }
     return null;
   })(msi);
-  check(Boolean(found), 'MSI: openvision-studio.exe in the package');
-  if (found) runtimeBeside(found, 'MSI');
+  check(m.status === 0 && Boolean(found), 'MSI: extracts, with openvision-studio.exe', last(m));
+  if (found) exercise(found, 'MSI');
 } else if (os === 'macos') {
   const mount = join(work, 'dmg');
   const r = run('hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', mount, bundle('.dmg')]);
-  check(r.status === 0, 'the disk image mounts', last(r));
   const app = existsSync(mount) ? readdirSync(mount).find((f) => f.endsWith('.app')) : undefined;
   const macos = app ? join(mount, app, 'Contents', 'MacOS') : '';
-  check(Boolean(app) && existsSync(join(macos, 'openvision-studio')), 'disk image: the application with its executable', app ?? 'no .app');
-  if (app) runtimeBeside(macos, 'disk image');
-  if (app && full) check(existsSync(join(mount, app, 'Contents', 'Resources', 'licences', 'THIRD-PARTY-NOTICES.txt')), 'disk image: third-party notices in Resources/licences');
+  check(r.status === 0 && Boolean(app) && existsSync(join(macos, 'openvision-studio')), 'disk image: mounts, with the application', last(r) || app);
+  if (app) {
+    exercise(macos, 'disk image');
+    if (full) check(existsSync(join(mount, app, 'Contents', 'Resources', 'licences', 'THIRD-PARTY-NOTICES.txt')), 'disk image: third-party notices in Resources/licences');
+    await starts(join(macos, 'openvision-studio'), [], 'disk image', {});
+  }
   run('hdiutil', ['detach', mount]);
 } else {
-  const deb = join(work, 'deb');
+  // A display for the applications: Xvfb, and xwininfo to see their windows.
+  const display = ':93';
+  const xvfb = spawn('Xvfb', [display, '-screen', '0', '1600x1000x24'], { stdio: 'ignore' });
+  await sleep(2000);
+  const window = () => (run('xwininfo', ['-display', display, '-root', '-tree']).stdout ?? '').includes('"OpenVision Studio"') && 'window "OpenVision Studio"';
+  const x = { DISPLAY: display, WEBKIT_DISABLE_DMABUF_RENDERER: '1' };
+
+  const deb = fresh('deb');
   let r = run('dpkg-deb', ['-x', bundle('.deb'), deb]);
-  check(r.status === 0, 'the deb package extracts', last(r));
-  check(existsSync(join(deb, 'usr', 'bin', 'openvision-studio')), 'deb: /usr/bin/openvision-studio');
-  runtimeBeside(join(deb, 'usr', 'bin'), 'deb');
+  const debBin = join(deb, 'usr', 'bin');
+  check(r.status === 0 && existsSync(join(debBin, 'openvision-studio')), 'deb: extracts, with /usr/bin/openvision-studio', last(r));
+  exercise(debBin, 'deb');
   if (full) check(existsSync(join(deb, 'usr', 'share', 'doc', 'openvision-studio', 'licences', 'THIRD-PARTY-NOTICES.txt')), 'deb: third-party notices');
+  await starts(join(debBin, 'openvision-studio'), [], 'deb', { extraEnv: x, window });
+
+  const rpm = fresh('rpm');
+  r = run('bash', ['-c', 'rpm2cpio "$1" | cpio -idm --quiet', 'rpm', bundle('.rpm')], { cwd: rpm });
+  check(r.status === 0 && existsSync(join(rpm, 'usr', 'bin', 'openvision-studio')), 'rpm: extracts, with /usr/bin/openvision-studio', last(r));
+  exercise(join(rpm, 'usr', 'bin'), 'rpm');
+
   const appimage = bundle('.AppImage');
   chmodSync(appimage, 0o755);
-  const extracted = join(work, 'appimage');
-  mkdirSync(extracted, { recursive: true });
+  const extracted = fresh('appimage');
   r = run(appimage, ['--appimage-extract'], { cwd: extracted, env: { ...env, APPIMAGE_EXTRACT_AND_RUN: '1' } });
-  check(r.status === 0, 'the AppImage extracts', last(r));
   const usrBin = join(extracted, 'squashfs-root', 'usr', 'bin');
-  check(existsSync(join(usrBin, 'openvision-studio')), 'AppImage: usr/bin/openvision-studio');
-  // linuxdeploy rewrites the library's search path: no digest record there.
-  runtimeBeside(usrBin, 'AppImage', { digest: false });
-  const rpm = run('rpm', ['-qlp', bundle('.rpm')]);
-  if (rpm.error) console.log(`skip the rpm package is not listed (no rpm tool on this system)`);
-  else {
-    check(rpm.status === 0 && rpm.stdout.includes('/usr/bin/openvision-studio'), 'rpm: /usr/bin/openvision-studio', last(rpm));
-    check(full === rpm.stdout.includes(`/usr/bin/${runtime}`), `rpm: ${runtime} ${full ? 'beside' : 'not beside'} the executable`);
+  check(r.status === 0 && existsSync(join(usrBin, 'openvision-studio')), 'AppImage: extracts, with usr/bin/openvision-studio', last(r));
+  // linuxdeploy rewrites the search path of each library it packs: the
+  // library there carries no digest record, and its integrity is shown
+  // against the upstream library instead.
+  exercise(usrBin, 'AppImage', { digest: false });
+  if (full) {
+    const library = join(usrBin, runtime);
+    const upstream = JSON.parse(readFileSync(join(stage, 'upstream.json'), 'utf8'));
+    const staged = join(stage, 'runtime', runtime);
+    check(sha256(staged) === upstream.libraries[runtime], 'AppImage: the upstream library is the one recorded from the verified archive', `${upstream.archive}, ${upstream.archive_sha256}`);
+    check(!existsSync(`${library}.sha256`), 'AppImage: no digest record beside the transformed library');
+    const rpath = run('patchelf', ['--print-rpath', library]).stdout?.trim() ?? '';
+    const replay = join(work, 'replay', runtime);
+    mkdirSync(dirname(replay), { recursive: true });
+    copyFileSync(staged, replay);
+    const p = run('patchelf', ['--set-rpath', rpath, replay]);
+    check(
+      p.status === 0 && sha256(replay) === sha256(library),
+      'AppImage: its library is the upstream library with only its search path changed',
+      `search path "${rpath}"; upstream ${upstream.libraries[runtime].slice(0, 19)}…, AppImage ${sha256(library).slice(0, 19)}…, upstream given that path ${sha256(replay).slice(0, 19)}…`,
+    );
   }
+  await starts(appimage, [], 'AppImage', { cwd: extracted, extraEnv: { ...x, APPIMAGE_EXTRACT_AND_RUN: '1' }, window });
+  xvfb.kill();
 }
 
 try {

@@ -2,18 +2,20 @@
 // Prepares and collects the release packages of one platform and variant
 // (docs/releasing.md, .github/workflows/release.yml).
 //
-//   node native/release/release.mjs stage   --variant full --stage <dir>
+//   node native/release/release.mjs stage   --variant standard|full --stage <dir>
 //   node native/release/release.mjs collect --variant standard|full --version <v> --stage <dir> --out <dir> [--portable <folder>]
 //
-// stage (full variant only, before `pnpm tauri build`): copies the pinned ONNX
-// Runtime library of this platform (fetched by native/onnxruntime/fetch.sh)
-// with a `<library>.sha256` digest that ov-onnx checks before loading it, its
-// licence and notices, and the copyright files vcpkg installed with the
-// statically linked OpenCV (OV_OPENCV_ROOT), into <dir>. It writes
-// <dir>/tauri.release.json, a Tauri configuration merged with `--config`
-// that puts the library beside the application's executable in every bundle
-// (ov-onnx looks there, and nowhere on the system's library path) and the
-// notices into the bundle.
+// stage (after `cargo build --release -p ov-cli`, before `pnpm tauri build`):
+// copies `ov` as a sidecar of the application, so that every bundle installs
+// the CLI beside the application's executable. For the full variant also the
+// pinned ONNX Runtime library of this platform, after checking the archive it
+// came from against native/onnxruntime/manifest.json once more, with a
+// `<library>.sha256` digest that ov-onnx checks before loading it
+// (upstream.json records both digests), its licence and notices, and the
+// copyright files vcpkg installed with the statically linked OpenCV
+// (OV_OPENCV_ROOT). It writes <dir>/tauri.release.json, a Tauri configuration
+// merged with `--config` that puts all this beside the executable in every
+// bundle (ov-onnx looks there, and nowhere on the system's library path).
 //
 // collect (after the build): copies the Tauri bundles of target/release/bundle
 // to <out> under names that state version, OS, architecture and variant, and
@@ -62,10 +64,23 @@ else if (command === 'collect') collect();
 else fail('usage: release.mjs stage|collect --variant standard|full ...');
 
 function stage() {
-  if (variant !== 'full') fail('only the full variant has anything to stage');
   const dir = resolve(option('--stage', join(root, 'target', 'release-stage')));
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
+
+  // `ov` as a sidecar: Tauri takes <name>-<target triple> and installs it as
+  // <name> beside the application's executable.
+  const triple = /host: (\S+)/.exec(spawnSync('rustc', ['-vV'], { encoding: 'utf8' }).stdout ?? '')?.[1];
+  if (!triple) fail('rustc -vV names no host triple');
+  const cli = join(root, 'target', 'release', `ov${exe}`);
+  if (!existsSync(cli)) fail(`${cli} is missing: cargo build --release -p ov-cli first`);
+  copy(cli, join(dir, 'bin', `ov-${triple}${exe}`));
+  const bundle = { externalBin: [posix(join(dir, 'bin', 'ov'))] };
+  if (variant === 'standard') {
+    writeFileSync(join(dir, 'tauri.release.json'), `${JSON.stringify({ bundle }, null, 2)}\n`);
+    console.log(join(dir, 'tauri.release.json'));
+    return;
+  }
 
   // ONNX Runtime: the library ov-onnx loads (and, on Windows, the provider
   // library beside it), each with the digest ov-onnx checks.
@@ -75,6 +90,10 @@ function stage() {
   if (!archive) fail(`no pinned ONNX Runtime for ${platform}`);
   const unpacked = join(root, 'native', 'onnxruntime', 'dist', platform, archive.file.replace(/\.(zip|tgz)$/, ''));
   if (!existsSync(join(unpacked, archive.library))) fail(`${unpacked} is missing: run native/onnxruntime/fetch.sh first`);
+  // The archive once more against the pinned digest (fetch.sh checked it when
+  // it unpacked it), and what is taken from it recorded.
+  const archiveFile = join(root, 'native', 'onnxruntime', 'dist', 'archives', archive.file);
+  if (!existsSync(archiveFile) || sha256(archiveFile) !== `sha256:${archive.sha256}`) fail(`${archiveFile} does not match the SHA-256 of manifest.json`);
   const libDir = join(unpacked, 'lib');
   const libraries = windows ? readdirSync(libDir).filter((f) => /\.dll$/i.test(f)) : [basename(archive.library)];
   const runtime = [];
@@ -112,9 +131,22 @@ function stage() {
   );
   const licences = listFiles(join(dir, 'licences'));
 
+  writeFileSync(
+    join(dir, 'upstream.json'),
+    `${JSON.stringify(
+      {
+        archive: archive.file,
+        archive_sha256: `sha256:${archive.sha256}`,
+        archive_verified: 'against native/onnxruntime/manifest.json',
+        libraries: Object.fromEntries(libraries.map((l) => [l, sha256(join(dir, 'runtime', l))])),
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
   // Where each bundle puts them: the library beside the executable.
   const src = (rel) => posix(join(dir, rel));
-  const bundle = {};
   if (windows) {
     // Resources go to the installation folder, which holds the executable.
     bundle.resources = Object.fromEntries([

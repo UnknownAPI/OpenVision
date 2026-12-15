@@ -39,22 +39,44 @@ Every file name states version, OS, architecture and variant:
 | `openvision-<v>-<os>-x64-full-portable.zip` / `.tar.gz` | Windows and Linux, full only: the portable folder of `native/onnxruntime/package.mjs` (application, `ov`, runtime; on Windows the Visual C++ runtime app-local) |
 | `openvision-<v>-SHA256SUMS.txt` | the SHA-256 of every other file (`sha256sum -c`) |
 
-Where the full variant puts the runtime library, beside the executable:
+Every application bundle also installs `ov` beside the application's
+executable (a Tauri sidecar), so an installation has the CLI and, in the full
+variant, the CLI uses the same runtime library as the application.
+
+Where the full variant puts the runtime library, beside the executables:
 Windows installers in the installation folder (Tauri resources); the macOS
 application in `Contents/MacOS` (`bundle.macOS.files`), notices in
 `Contents/Resources/licences`; deb, rpm and AppImage in `/usr/bin` next to
-`openvision-studio`, notices in `/usr/share/doc/openvision-studio/licences`.
-The AppImage carries the library without its `.sha256` record: linuxdeploy
-rewrites the search path of every library it packs, so the bytes differ from
-the digest taken before. The image is read-only and listed in the checksum
-file as a whole.
+`openvision-studio` and `ov`, notices in
+`/usr/share/doc/openvision-studio/licences`.
 `native/release/release.mjs stage` writes this as a Tauri configuration that
 the build merges with `--config`; `tauri.conf.json` itself is unchanged.
 
-Not done: code signing and notarisation (Windows SmartScreen and macOS
-Gatekeeper warn; the CLI README says how to clear macOS's quarantine), an
-updater, and the Visual C++ runtime in the Windows installers and CLI archive
-(only the portable folder carries it; most Windows systems have it).
+## Integrity
+
+- **Upstream.** `native/onnxruntime/fetch.sh` checks the ONNX Runtime archive
+  against the size and SHA-256 pinned in `manifest.json`; `release.mjs
+  stage` checks it once more before taking the library from it and records
+  the library's digest (`upstream.json` in the stage folder). OpenCV is built
+  from the vcpkg baseline pinned in `native/opencv/vcpkg.json`.
+- **In the packages.** Beside the library, `<library>.sha256` holds that
+  digest; `ov-onnx` refuses a library that does not match it. This holds for
+  the Windows installers, the macOS application, deb, rpm, the CLI archives and
+  the portable folders.
+- **The AppImage is transformed.** linuxdeploy rewrites the search path
+  (`RUNPATH`) of every library it packs, so the library in the AppImage is
+  not the upstream file, and it carries no `.sha256` record (a record of the
+  upstream digest would refuse it; one of the transformed file would vouch for
+  nothing upstream). Instead the smoke test proves the transformation: the
+  upstream library, given the AppImage library's search path with `patchelf`,
+  is byte for byte the library in the AppImage; and the AppImage's own `ov`
+  runs inference with it. The AppImage file as a whole is in the checksum
+  file.
+- **The release files.** Each build job records the SHA-256 of exactly the
+  files it smoke-tested; the release job checks the downloaded files against
+  those records before it writes `openvision-<v>-SHA256SUMS.txt`, and after
+  creating or updating the draft it downloads the draft's files again and
+  checks them against that file (`sha256sum -c --strict`).
 
 ## How a release is made
 
@@ -79,31 +101,63 @@ same builds and smoke tests without a release.
 
 ## Smoke tests
 
-On each runner, after the build:
+On each runner, after the build, every package is used the way a person would
+get it, with an environment that names no ONNX Runtime and has only the
+system on PATH (no Rust, Node, repository or vcpkg tree):
 
-- `native/release/smoke.mjs`: the CLI archive unpacked into a temporary folder
-  and run with an environment that names no ONNX Runtime and has only the
-  system on PATH: `ov --version` is the workspace version; `ov backends`
-  finds ONNX Runtime beside `ov` (full) or none (standard); the
-  `foreground-ratio` suite passes, and for full also the ONNX Runtime
-  (`onnx_inference`, `classify_brightness`) and OpenCV (`opencv_edges`)
-  suites; on Linux `ldd` resolves every library. The application bundles
-  unpacked — Windows: NSIS installed silently into a temporary folder, MSI
-  extracted; macOS: the disk image mounted; Linux: deb and AppImage
-  extracted, the rpm listed — hold the executable and, full, the runtime
-  library beside it with a matching digest (the AppImage: present, without a
-  record), none in standard.
-- Full, Windows and Linux: `native/onnxruntime/package.mjs` and
-  `smoke.mjs` (docs/onnxruntime.md, "A portable package"): discovery, three
-  ONNX suites, a tampered library refused, and on Windows the packaged
-  release application started and opening its window. Driving it to run
-  inference is reported as skipped there (`OV_SMOKE_APP=window`): a release
-  build opens its debugging endpoint only through
-  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, which hosted runners do not honour.
-  Run `smoke.mjs` without the variable on a Windows desktop for that check.
+| Package | How it is opened | Started |
+| --- | --- | --- |
+| CLI archive | unpacked | — |
+| Windows NSIS | installed silently into a temporary folder, uninstalled after | yes: the window "OpenVision Studio" must open |
+| Windows MSI | administrative installation (extracted) | no |
+| macOS disk image | mounted read-only | yes: must still run after 20 s (no window check) |
+| deb, rpm | extracted (`dpkg-deb`, `rpm2cpio`) | deb: yes, under Xvfb, the window must open |
+| AppImage | `--appimage-extract` | yes, under Xvfb, the window must open |
 
-The applications are not started on Linux and macOS (no display on the
-runners), so a bundle there is checked for its contents, not driven.
+The `ov` of each package then runs from where the package put it
+(`native/release/smoke.mjs`):
+
+- `ov --version` is the version of the sources;
+- **discovery**: `ov backends` loads ONNX Runtime from beside that `ov`
+  (full) or has none (standard);
+- **ONNX Runtime inference** (full): the `onnx_inference` and
+  `classify_brightness` suites, with their expected outputs;
+- **OpenCV** (full): the `opencv_edges` suite (Canny edges), and
+  `hybrid-ai/segment_and_measure` (a model segments, OpenCV measures);
+- core suites (`foreground_ratio`, `dimensional_inspection`) in both
+  variants; in standard, an OpenCV workflow is refused with an answer (exit 1
+  or 2), not a crash; standard jobs never fetch ONNX Runtime or build
+  OpenCV, so nothing optional is on those runners;
+- the runtime library matches its digest record (the AppImage: see
+  Integrity); on Linux `ldd` resolves every library of `ov`.
+
+For the full variant on Windows and Linux also `native/onnxruntime/package.mjs`
+and `smoke.mjs` (docs/onnxruntime.md, "A portable package"): discovery, three
+ONNX suites, a tampered library refused, and the packaged application started.
+
+## Verification limits
+
+- **Inference inside the application's own window** is not driven in CI.
+  On Windows a release build opens its debugging endpoint only through
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, which hosted runners do not honour
+  (`OV_SMOKE_APP=window` reports that check of the portable smoke test as
+  skipped); on Linux and macOS nothing drives the web view. What is proven is
+  the packaged runtime: the installed `ov`, beside the installed
+  application and library, running inference and OpenCV, and the installed
+  application starting (and, on Windows and Linux, opening its window). On a
+  Windows desktop `node native/onnxruntime/smoke.mjs` without the variable
+  drives the packaged application through inference.
+- macOS: the application is checked to keep running, not for its window.
+- The MSI and rpm are extracted, not installed with `msiexec /i` or `rpm -i`.
+- **Unsigned.** Nothing is code-signed or notarised: Windows SmartScreen and
+  macOS Gatekeeper warn, and macOS quarantines a downloaded file (the CLI
+  README says how to clear it). There is no updater.
+- **Not built:** Intel macOS (no Intel macOS ONNX Runtime archive is pinned),
+  Windows arm64 and Linux aarch64.
+- Linux packages need Ubuntu 24.04's glibc or newer.
+- The Visual C++ runtime is in the portable Windows folder only; the
+  installers and the CLI archive need it installed (most Windows systems
+  have it; the runners do, so its absence is not tested).
 
 ## Shared setup
 
@@ -130,11 +184,11 @@ after `native/onnxruntime/fetch.sh` and with `OV_OPENCV_ROOT` set for the
 full variant):
 
 ```sh
+cargo build --release -p ov-cli --features opencv,onnx
 node native/release/release.mjs stage --variant full --stage target/release-stage
 (cd apps/desktop && pnpm tauri build --features opencv,onnx --config ../../target/release-stage/tauri.release.json)
-cargo build --release -p ov-cli --features opencv,onnx
 node native/release/release.mjs collect --variant full --version 0.1.0 --stage target/release-stage --out target/release-out
-node native/release/smoke.mjs --variant full --version 0.1.0 --out target/release-out
+node native/release/smoke.mjs --variant full --version 0.1.0 --out target/release-out --stage target/release-stage
 ```
 
 On Windows the smoke test installs the NSIS package into a temporary folder

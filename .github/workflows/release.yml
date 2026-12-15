@@ -116,8 +116,10 @@ jobs:
       # The same setup as ci.yml, from the shared actions.
       - uses: ./.github/actions/setup-desktop
         with:
-          # patchelf for the AppImage, rpm to list the rpm in the smoke test.
-          linux-packages: patchelf rpm
+          # patchelf for the AppImage and the check of its library, rpm
+          # (rpm2cpio) to unpack the rpm, Xvfb and xwininfo to start the
+          # applications in the smoke test.
+          linux-packages: patchelf rpm xvfb x11-utils
       - uses: dtolnay/rust-toolchain@stable
       - if: matrix.variant == 'full'
         uses: ./.github/actions/setup-opencv
@@ -127,23 +129,30 @@ jobs:
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
 
-      # The ONNX Runtime library (with its digest) and the notices, and the
+      # The CLI first: every bundle carries it beside the application
+      # (a Tauri sidecar). For the full variant the ONNX Runtime library (its
+      # archive verified once more, with its digest) and the notices; the
       # Tauri configuration that puts them into every bundle.
-      - name: Stage the native runtime and notices
-        if: matrix.variant == 'full'
-        run: node native/release/release.mjs stage --variant full --stage "$RUNNER_TEMP/release-stage"
-      - name: Build the application bundles and the CLI (release)
+      - name: Build the CLI (release)
         run: |
           features=()
-          config=()
           if [ "$VARIANT" = full ]; then
             . native/opencv/env.sh
             features=(--features opencv,onnx)
-            config=(--config "$RUNNER_TEMP/release-stage/tauri.release.json")
+          fi
+          cargo build --release --locked -p ov-cli "${features[@]}"
+      - name: Stage the CLI, the native runtime and notices
+        run: node native/release/release.mjs stage --variant "$VARIANT" --stage "$RUNNER_TEMP/release-stage"
+      - name: Build the application bundles (release)
+        run: |
+          features=()
+          if [ "$VARIANT" = full ]; then
+            . native/opencv/env.sh
+            features=(--features opencv,onnx)
           fi
           # beforeBuildCommand runs `pnpm build`: the frontend is built first.
-          (cd apps/desktop && pnpm tauri build "${features[@]}" "${config[@]}")
-          cargo build --release --locked -p ov-cli "${features[@]}"
+          cd apps/desktop
+          pnpm tauri build "${features[@]}" --config "$RUNNER_TEMP/release-stage/tauri.release.json"
 
       # The portable folder of ADR 0048, checked by its own smoke test. On
       # Windows the packaged release application is started and must open its
@@ -164,7 +173,15 @@ jobs:
             ${PORTABLE:+--portable "$PORTABLE"}
           ls -l "$RUNNER_TEMP/release-out"
       - name: Smoke test of the packages
-        run: node native/release/smoke.mjs --variant "$VARIANT" --version "$VERSION" --out "$RUNNER_TEMP/release-out"
+        run: node native/release/smoke.mjs --variant "$VARIANT" --version "$VERSION" --out "$RUNNER_TEMP/release-out" --stage "$RUNNER_TEMP/release-stage"
+      # The digests of exactly the files that were tested, checked again after
+      # the transfer to the release job.
+      - name: Digests of the tested packages
+        working-directory: ${{ runner.temp }}/release-out
+        run: |
+          sha256sum -- * > "../tested-$PLATFORM-$VARIANT.sha256"
+          mv "../tested-$PLATFORM-$VARIANT.sha256" .
+          cat "tested-$PLATFORM-$VARIANT.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: openvision-${{ matrix.platform.os }}-${{ matrix.platform.arch }}-${{ matrix.variant }}
@@ -191,9 +208,14 @@ jobs:
           pattern: openvision-*
           path: assets
           merge-multiple: true
-      - name: SHA-256 checksums
+      - name: The packages are the ones tested, and their checksums
         working-directory: assets
         run: |
+          # Each build job's digests of what it smoke-tested.
+          ls tested-*.sha256
+          [ "$(ls tested-*.sha256 | wc -l)" -eq 6 ] || { echo "::error::expected the digests of six builds"; exit 1; }
+          cat tested-*.sha256 | sha256sum -c --strict -
+          rm tested-*.sha256
           sha256sum -- * > "../openvision-$VERSION-SHA256SUMS.txt"
           mv "../openvision-$VERSION-SHA256SUMS.txt" .
           cat "openvision-$VERSION-SHA256SUMS.txt"
@@ -227,4 +249,9 @@ jobs:
             gh release create "$TAG" assets/* --draft "${prerelease[@]}" \
               --title "OpenVision $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
           fi
+          # What the draft holds, downloaded again and checked.
+          mkdir check
+          gh release download "$TAG" --dir check
+          (cd check && sha256sum -c --strict "openvision-$VERSION-SHA256SUMS.txt")
+          [ "$(ls check | wc -l)" -eq "$(ls assets | wc -l)" ] || { echo "::error::the draft holds other files than were built"; ls check; exit 1; }
           echo "Draft release $TAG: $(gh release view "$TAG" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
