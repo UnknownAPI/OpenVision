@@ -11,6 +11,7 @@
   import GenericNode from './GenericNode.svelte';
   import { becomesNode } from './item';
   import { heldView } from './projection';
+  import { still } from '$lib/shell/motion';
 
   let { model }: { model: AppModel } = $props();
 
@@ -38,7 +39,7 @@
     {#if carry.item && (carry.item.reader || !node)}
       <div class="file" class:gone={!plain} style:left="{carry.grip}px" style:scale={1 / carry.zoom} data-testid="carried-file"><Sign size={13} class="shrink-0" /><span class="truncate">{carry.item.name}</span></div>
     {/if}
-    {#if node}<div class="face" class:lifted={carry.phase === 'held'} class:gone={plain} bind:this={carry.inner}><GenericNode data={view} selected={false} held /></div>{/if}
+    {#if node}<div class="face" class:lifted={carry.phase === 'held'} class:calm={still()} class:gone={plain} style:--grip="{carry.grip}px" bind:this={carry.inner}><GenericNode data={view} selected={false} held /></div>{/if}
     {#if says}<div class="says" data-testid="carried-says" class:refused={carry.refused !== null} class:plain style:left={plain ? `${carry.grip}px` : null} style:scale={1 / carry.zoom}>{says}</div>{/if}
   </div>
 {/if}
@@ -84,6 +85,22 @@
   }
   .lifted {
     box-shadow: var(--shadow-sheet);
+  }
+  /* Taken from the library, the row becomes the node: it unfolds from its head, where the hand holds it. */
+  .lifted:not(.calm) {
+    transform-origin: var(--grip, 24px) 12px;
+    animation: unfold 140ms var(--ease) both;
+  }
+  @keyframes unfold {
+    from {
+      transform: scale(0.82, 0.32);
+      opacity: 0.55;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lifted {
+      animation: none !important;
+    }
   }
   .away .face {
     opacity: 0.85;
