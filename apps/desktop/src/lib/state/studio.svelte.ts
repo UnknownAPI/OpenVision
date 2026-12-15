@@ -68,6 +68,8 @@ export class StudioModel {
 
   /** Whether the studio takes the window in place of the graph. */
   open = $state(false);
+  /** The part of the studio shown, kept while one works elsewhere. */
+  tab = $state<'setup' | 'results' | 'measure' | 'files'>('setup');
   view = $state.raw<StudioView | null>(null);
   methods = $state.raw<Method[]>([]);
   error = $state.raw<BackendError | null>(null);

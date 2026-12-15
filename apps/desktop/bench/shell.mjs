@@ -205,9 +205,9 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   // Opened and closed in quick succession: it turns round, and ends where it was sent last.
   const toggled = await page.evaluate(`(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const model = window.model;
-    const one = [model.graph.nodes[0].id];
-    const shell = { set inspector(on) { model.select(on ? one : []); } };
+    // Put away and called back by the person, with a node chosen.
+    window.model.focusNode(window.model.graph.nodes[0].id);
+    const shell = window.model.shell;
     shell.inspector = false;
     let leaving = 1;
     // Until it is seen on its way: a page without a window is not drawn at an even pace.
@@ -222,9 +222,9 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   check(toggled.leaving > 0 && toggled.leaving < 1 && toggled.n === 1 && toggled.after === '1', `a panel that leaves can be called back on its way (${JSON.stringify(toggled)})`);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'dark' }] });
   // Gone with the second picture of the screen: nothing moved in between.
-  await page.evaluate(`(async () => { window.model.select([]); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); })()`);
+  await page.evaluate(`(async () => { window.model.shell.inspector = false; for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); })()`);
   check(!(await there('aside[aria-label="Properties"]')), 'without movement, where a person wants none');
-  await page.evaluate(`window.model.focusNode(window.model.graph.nodes[0].id)`);
+  await page.evaluate(`window.model.shell.inspector = true`);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 
   // Everything by name.

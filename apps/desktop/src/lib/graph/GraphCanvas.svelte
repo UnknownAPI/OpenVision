@@ -30,6 +30,7 @@
   import WireMenu from './WireMenu.svelte';
   import { inOrder, letGo, onlyOne, type Open } from './wire';
   import type { Surface } from './carry.svelte';
+  import { chosenBox, uncoverShift } from './uncover';
 
   let { model, pane = 0 }: { model: AppModel; pane?: number } = $props();
 
@@ -183,23 +184,11 @@
     let was: DOMRect | null = null;
     const watch = new ResizeObserver(() => {
       const now = canvas.getBoundingClientRect();
-      const [x, y] = was === null ? [0, 0] : [now.left - was.left, now.top - was.top];
-      const narrower = was !== null && now.right < was.right - 0.5;
+      const before = was;
+      const [x, y] = before === null ? [0, 0] : [now.left - before.left, now.top - before.top];
       was = now;
       if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) viewport = { ...viewport, x: viewport.x - x, y: viewport.y - y };
-      // The properties that came with a choice cover what was chosen: it moves
-      // just far enough to be seen, the rest stays where it was.
-      if (narrower) {
-        const chosen = untrack(() => nodes.filter((n) => n.selected));
-        const right = Math.max(...chosen.map((n) => n.position.x + (n.measured?.width ?? 200)));
-        const left = Math.min(...chosen.map((n) => n.position.x));
-        if (chosen.length > 0) {
-          const over = viewport.x + right * viewport.zoom - (now.width - 24);
-          const room = viewport.x + left * viewport.zoom - 24;
-          const by = Math.min(over, room);
-          if (over > 0 && by > 0) viewport = { ...viewport, x: viewport.x - by };
-        }
-      }
+      if (before !== null) uncover(before, now);
       saw(now);
     });
     watch.observe(canvas);
@@ -209,6 +198,22 @@
       untrack(() => saw(at));
     };
   });
+
+  /**
+   * A panel that came (the properties with a choice, the panel below) covers
+   * what is chosen: the graph moves just far enough for it to be seen, once,
+   * on the side that was taken. Never while the hand is at work on the graph,
+   * never back when the panel goes, and nothing for what was not chosen.
+   */
+  function uncover(before: DOMRect, now: DOMRect) {
+    if (pressing || carry.phase !== 'idle') return;
+    const chosen = untrack(() => nodes.filter((n) => n.selected));
+    if (chosen.length === 0) return;
+    const { dx, dy } = uncoverShift(chosenBox(chosen, viewport), before, now);
+    if (dx !== 0 || dy !== 0) viewport = { ...viewport, x: viewport.x + dx, y: viewport.y + dy };
+  }
+  /** Whether a button is held on the graph: a drag, a wire, a frame or a pan in progress. */
+  let pressing = false;
 
   // Selection made elsewhere (problems list, timings table).
   $effect(() => {
@@ -330,12 +335,15 @@
   }
 </script>
 
+<svelte:window onpointerupcapture={() => (pressing = false)} onpointercancelcapture={() => (pressing = false)} />
+
 <!-- The click handler only routes clicks on buttons inside nodes; those buttons are reachable by keyboard themselves. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class="relative h-full w-full outline-none"
   tabindex="-1"
   bind:this={canvas}
+  onpointerdowncapture={() => (pressing = true)}
   data-pane={pane}
   data-revision={model.doc?.revision}
   data-opens={opens}

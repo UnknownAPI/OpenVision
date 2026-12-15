@@ -338,8 +338,10 @@ export class AppModel {
   /** Runs a little after the last of a burst of changes (dragging, typing). */
   #scheduleAutoRun(): void {
     if (this.#autoTimer !== null) clearTimeout(this.#autoTimer);
+    this.autoPending = true;
     this.#autoTimer = setTimeout(() => {
       this.#autoTimer = null;
+      this.autoPending = false;
       const doc = this.doc;
       if (!this.autoRun || !doc?.valid || !doc.recompute.automatic) return;
       // A new run would end the debug run the person is stepping through.
@@ -365,6 +367,7 @@ export class AppModel {
   dispose(): void {
     this.#end();
     if (this.#autoTimer !== null) clearTimeout(this.#autoTimer);
+    this.autoPending = false;
     this.autoRun = false;
   }
 
@@ -501,6 +504,8 @@ export class AppModel {
    * workflow with state, effects or host resources.
    */
   autoRun = $state(false);
+  /** A change is waiting for the run Live will start in a moment. */
+  autoPending = $state(false);
   /** Why the document is not recomputed automatically; empty when it may be. */
   autoRunBlockers = $derived(this.doc?.recompute.blockers ?? []);
   #autoTimer: ReturnType<typeof setTimeout> | null = null;

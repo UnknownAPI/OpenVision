@@ -10,6 +10,7 @@
   import Scan from '@lucide/svelte/icons/scan';
   import Waypoints from '@lucide/svelte/icons/waypoints';
   import X from '@lucide/svelte/icons/x';
+  import { Popup } from '$lib/components/ui/popup';
   import { carry } from './carry.svelte';
   import { glide } from '$lib/shell/motion';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -30,6 +31,8 @@
   function fit() {
     void flow()?.fitView({ nodes: model.selection.map((id) => ({ id })), duration: glide(200), maxZoom: 1.5, padding: '12%' });
   }
+  let arranging = $state(false);
+  let ways = $state<HTMLElement>();
   const WAYS = [
     ['left', 'Align left edges', AlignLeft],
     ['top', 'Align top edges', AlignTop],
@@ -51,9 +54,20 @@
 >
   <span class="shrink-0 px-2 font-medium" data-testid="selection-count">{model.selection.length} selected</span>
   {#if model.selection.length > 1}
-    {#each WAYS as [how, title, Icon] (how)}
-      <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" {title} aria-label={title} data-testid="arrange-{how}" onclick={() => onarrange(how)}><Icon /></button>
-    {/each}
+    <!-- Wide: the six ways in a row. Narrow: one button that lists them with their names. -->
+    <span class="contents @max-[52rem]:hidden">
+      {#each WAYS as [how, title, Icon] (how)}
+        <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" {title} aria-label={title} data-testid="arrange-{how}" onclick={() => onarrange(how)}><Icon /></button>
+      {/each}
+    </span>
+    <span class="contents @min-[52rem]:hidden">
+      <button type="button" bind:this={ways} class="{button} gap-1 px-2 text-muted-foreground hover:text-foreground" aria-haspopup="menu" aria-expanded={arranging} title="Align or distribute the selected nodes" data-testid="arrange-menu" onclick={() => (arranging = !arranging)}><AlignLeft />Arrange</button>
+    </span>
+    <Popup anchor={ways} open={arranging} opener="arrange-menu" role="menu" label="Arrange" side="above" class="ov-menu w-64 p-1.5" onclose={() => (arranging = false)}>
+      {#each WAYS as [how, title, Icon] (how)}
+        <button type="button" role="menuitem" class="ov-place flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-accent [&_svg]:size-3.5" data-testid="arrange-menu-{how}" onclick={() => ((arranging = false), onarrange(how))}><Icon />{title}</button>
+      {/each}
+    </Popup>
   {/if}
   <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Zoom to selection" aria-label="Zoom to selection" data-testid="fit-selection" onclick={fit}><Scan /></button>
   {#if model.selection.length === 1}
@@ -61,7 +75,7 @@
     {#if model.reach}<span class="px-1 text-[11px] text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
   {/if}
   {#if !model.reach}
-  <input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
+  <input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[44rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
   <button type="submit" class="{button} px-2" title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)" data-testid="group-selection">Group</button>
   {/if}
   <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Clear the selection (Escape)" aria-label="Clear the selection" data-testid="clear-selection" onclick={() => model.select([])}><X /></button>

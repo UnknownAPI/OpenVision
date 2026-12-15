@@ -45,7 +45,7 @@ describe('recomputation', () => {
     render(Tools, { model: m });
     const toggle = screen.getByTestId('auto-run') as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
-    expect(toggle.dataset.state).toBe('blocked');
+    expect(toggle.dataset.state).toBe('unavailable');
     expect(toggle.getAttribute('title')).toContain('acts outside the workflow');
     m.autoRun = true;
     await m.updateLayout({ op: 'set_run_input', id: 'threshold', value: 90 });

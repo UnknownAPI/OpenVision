@@ -92,21 +92,27 @@ describe('what follows the selection', () => {
     await waitFor(() => expect(screen.queryByLabelText('Properties')).toBeNull());
   });
 
-  it('turns the bar below the graph into the tools for several nodes, and back', async () => {
+  it('gives the tools of the view in the bar below the graph to several nodes, and keeps running where it was', async () => {
     const { model } = await ready();
     render(App, { model });
     const bar = screen.getByTestId('toolbar');
-    expect(screen.getByText('Run')).toBeTruthy();
+    const run = screen.getByText('Run');
+    expect(screen.getByLabelText('Find node')).toBeTruthy();
     model.select(['threshold', 'invert']);
     await tick();
     expect(bar.dataset.several).toBe('true');
     expect(screen.getByTestId('selection-count').textContent).toContain('2 selected');
-    expect(screen.queryByText('Run')).toBeNull();
+    expect(screen.queryByLabelText('Find node')).toBeNull();
+    // Run, Debug, Live and the state stay, in the same element.
+    expect(screen.getByText('Run')).toBe(run);
+    expect(screen.getByTestId('debug-run')).toBeTruthy();
+    expect(screen.getByTestId('auto-run')).toBeTruthy();
+    expect(screen.getByTestId('lower-toggle')).toBeTruthy();
     await fireEvent.click(screen.getByTestId('clear-selection'));
     await tick();
     expect(model.selection).toEqual([]);
     expect(screen.getByTestId('toolbar').dataset.several).toBe('false');
-    expect(screen.getByText('Run')).toBeTruthy();
+    expect(screen.getByLabelText('Find node')).toBeTruthy();
   });
 
   it('runs again on every change while Live is on, and says so', async () => {
@@ -130,5 +136,89 @@ describe('the graph from the keyboard', () => {
     expect(press('+', { shiftKey: true })).toBe('view.zoom-in');
     expect(press('-')).toBe('view.zoom-out');
     expect(press('0')).toBe('view.fit');
+  });
+});
+
+describe('the Live switch', () => {
+  it('shows what the runs of the document are doing, as the model knows it', async () => {
+    const { model, backend } = await ready();
+    render(App, { model });
+    const live = () => screen.getByTestId('auto-run');
+    expect(live().dataset.state).toBe('off');
+    await fireEvent.click(live());
+    let open!: () => void;
+    backend.runGate = new Promise((resolve) => (open = resolve));
+    await model.updateLayout({ op: 'set_run_input', id: 'threshold', value: 90 });
+    // A change waits a moment for the next one, then runs.
+    await waitFor(() => expect(live().dataset.state).toBe('pending'));
+    await waitFor(() => expect(live().dataset.state).toBe('running'));
+    expect(live().title).toContain('running');
+    model.stopping = true;
+    await tick();
+    expect(live().dataset.state).toBe('cancelling');
+    model.stopping = false;
+    open();
+    await waitFor(() => expect(live().dataset.state).toBe('idle'));
+    // Off, it says off whatever the runs do.
+    await fireEvent.click(live());
+    expect(live().dataset.state).toBe('off');
+  });
+});
+
+describe('the properties, put away or pinned', () => {
+  it('stay away when put away, and come back from the bar below the graph', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    model.focusNode('threshold');
+    await waitFor(() => expect(screen.getByLabelText('Properties')).toBeTruthy());
+    await fireEvent.click(screen.getByTestId('hide-inspector'));
+    await waitFor(() => expect(screen.queryByLabelText('Properties')).toBeNull());
+    model.focusNode('invert');
+    await tick();
+    expect(screen.queryByLabelText('Properties')).toBeNull();
+    await fireEvent.click(screen.getByTestId('show-inspector'));
+    await waitFor(() => expect(screen.getByLabelText('Properties')).toBeTruthy());
+  });
+
+  it('stay while nothing is chosen when pinned', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    model.focusNode('threshold');
+    await waitFor(() => expect(screen.getByLabelText('Properties')).toBeTruthy());
+    await fireEvent.click(screen.getByTestId('pin-inspector'));
+    model.select([]);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByLabelText('Properties')).toBeTruthy();
+    expect(screen.getByTestId('inspector').textContent).toContain('Select a node');
+    model.bench.shell.pinned = false;
+  });
+
+  it('do not go and come when one choice follows another at once', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    model.focusNode('threshold');
+    await waitFor(() => expect(screen.getByLabelText('Properties')).toBeTruthy());
+    const aside = screen.getByLabelText('Properties');
+    model.select([]);
+    await tick();
+    model.focusNode('invert');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByLabelText('Properties')).toBe(aside);
+  });
+});
+
+describe('keys of the places', () => {
+  it('hear Option and a digit on a Mac, where it types a sign, and never in a text field', async () => {
+    const { model } = await ready();
+    const { heard } = await import('./commands');
+    model.bench.learn.center = true;
+    const mac = new KeyboardEvent('keydown', { key: '¡', code: 'Digit1', altKey: true });
+    expect(heard(model.bench, mac)?.id).toBe('go.workflow');
+    const field = document.createElement('input');
+    document.body.append(field);
+    const typed = new KeyboardEvent('keydown', { key: '¡', code: 'Digit1', altKey: true });
+    Object.defineProperty(typed, 'target', { value: field });
+    expect(heard(model.bench, typed)).toBeNull();
+    field.remove();
   });
 });

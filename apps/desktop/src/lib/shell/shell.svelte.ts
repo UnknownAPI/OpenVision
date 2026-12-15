@@ -15,6 +15,7 @@ interface Window {
   lastSide: string;
   kept: string[];
   inspector: boolean;
+  pinned: boolean;
   viewer: boolean;
   lower: boolean;
   sideWidth: number;
@@ -32,6 +33,7 @@ const checks = {
   lastSide: id,
   kept: list(id, 40),
   inspector: flag,
+  pinned: flag,
   viewer: flag,
   lower: flag,
   sideWidth: between(SIDE.min, SIDE.max),
@@ -48,6 +50,7 @@ export const USUAL: Window = {
   lastSide: 'workflow',
   kept: ['workflow', 'nodes', 'project'],
   inspector: true,
+  pinned: false,
   viewer: true,
   lower: false,
   sideWidth: SIDE.usual,
@@ -77,7 +80,10 @@ export class ShellModel {
   lastSide = $state('workflow');
   /** The subjects that stand in its row, in order; the others are in its list. */
   kept = $state.raw<string[]>([]);
+  /** The properties may come: false while the person has put them away. */
   #inspector = $state(true);
+  /** The properties stay while nothing is chosen; else they come and go with the choice. */
+  pinned = $state(false);
   viewer = $state(true);
   /** Problems, results and the like, below the graph. */
   lower = $state(false);
@@ -109,6 +115,7 @@ export class ShellModel {
     this.lastSide = was.lastSide;
     this.kept = was.kept;
     this.#inspector = was.inspector;
+    this.pinned = was.pinned;
     this.viewer = was.viewer;
     this.lower = was.lower;
     this.sideWidth = was.sideWidth;
@@ -130,8 +137,8 @@ export class ShellModel {
   }
 
   #now(): Omit<Window, 'memory'> {
-    const { side, lastSide, kept, inspector, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, appearance, density } = this;
-    return { side, lastSide, kept, inspector, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, appearance, density };
+    const { side, lastSide, kept, inspector, pinned, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, appearance, density } = this;
+    return { side, lastSide, kept, inspector, pinned, viewer, lower, sideWidth, inspectorWidth, viewerShare, splitShare, lowerHeight, appearance, density };
   }
   #write(): void {
     write(KEY, VERSION, { ...this.#now(), memory: this.memory.all() });
@@ -143,6 +150,15 @@ export class ShellModel {
   set inspector(shown: boolean) {
     this.#inspector = shown;
     if (shown) this.#latest = 'inspector';
+  }
+
+  /**
+   * Whether the properties are shown: put away by the person, never; pinned,
+   * always; else while something is chosen (`chosen`, which lingers a moment
+   * so that a quick change of choice does not make them go and come).
+   */
+  properties(chosen: boolean): boolean {
+    return this.#inspector && (this.pinned || chosen);
   }
 
   wishes(split: boolean): Wishes {

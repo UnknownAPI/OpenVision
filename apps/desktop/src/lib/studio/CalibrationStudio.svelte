@@ -31,7 +31,7 @@
   const view = $derived(studio.view);
 
   type Tab = 'setup' | 'results' | 'measure' | 'files';
-  let tab = $state<Tab>('setup');
+  // Which part is shown belongs to the studio, so that it is there again after work elsewhere.
   const tabs: { id: Tab; title: string }[] = [
     { id: 'setup', title: 'Steps' },
     { id: 'results', title: 'Results' },
@@ -47,7 +47,7 @@
   ]);
 
   async function estimate(): Promise<void> {
-    if (await studio.run('Computing the calibration', { type: 'estimate' })) tab = 'results';
+    if (await studio.run('Computing the calibration', { type: 'estimate' })) studio.tab = 'results';
   }
   function keydown(event: KeyboardEvent): void {
     const at = event.target;
@@ -152,16 +152,16 @@
           {#each tabs as t (t.id)}
             <button
               role="tab"
-              aria-selected={tab === t.id}
-              onclick={() => (tab = t.id)}
+              aria-selected={studio.tab === t.id}
+              onclick={() => (studio.tab = t.id)}
               data-testid="studio-tab-{t.id}">{t.title}</button
             >
           {/each}
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
-          {#if tab === 'setup'}<StudioSetup {studio} types={model.types} {estimate} results={() => (tab = 'results')} />
-          {:else if tab === 'results'}<StudioResults {studio} />
-          {:else if tab === 'measure'}<StudioMeasure {studio} />
+          {#if studio.tab === 'setup'}<StudioSetup {studio} types={model.types} {estimate} results={() => (studio.tab = 'results')} />
+          {:else if studio.tab === 'results'}<StudioResults {studio} />
+          {:else if studio.tab === 'measure'}<StudioMeasure {studio} />
           {:else}<StudioFiles {studio} />{/if}
         </div>
       </div>

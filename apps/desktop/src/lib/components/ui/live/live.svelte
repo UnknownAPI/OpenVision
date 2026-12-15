@@ -1,14 +1,22 @@
+<script lang="ts" module>
+  /** What a switch that follows every change is doing, as its owner knows it. */
+  export type LiveState = 'idle' | 'pending' | 'running' | 'cancelling' | 'failed';
+</script>
+
 <script lang="ts">
   // Whether something follows every change by itself: the workflow that runs
-  // again after an edit, the picture that shows the newest result. One switch
-  // with a light in it: off it is a ring, on it glows, and while it works the
-  // ring turns. When it cannot follow, it says why and lets nothing be pressed.
+  // again after an edit. One switch with a light in it. Its look is what the
+  // owner says happens, never an animation of its own: off it is a ring; on and
+  // waiting, a steady light; a change waiting to run, a light half lit; running
+  // or stopping, the ring turns (in the warning colour while it stops); after a
+  // run that failed, the light is red. When it cannot follow, it says why and
+  // cannot be pressed. Without movement where a person wants none.
   import { still } from '$lib/shell/motion';
 
   let {
     on,
     onchange,
-    busy = false,
+    state = 'idle',
     blocked = '',
     label = 'Live',
     title = '',
@@ -16,8 +24,8 @@
   }: {
     on: boolean;
     onchange: (on: boolean) => void;
-    /** It is working on the newest change now. */
-    busy?: boolean;
+    /** What it is doing while on. */
+    state?: LiveState;
     /** Why it cannot follow; empty when it can. */
     blocked?: string;
     label?: string;
@@ -27,25 +35,32 @@
   } = $props();
 
   const calm = $derived(still());
+  const SAYS: Record<LiveState, string> = {
+    idle: 'on, runs after the next change',
+    pending: 'on, a run is about to start',
+    running: 'on, running',
+    cancelling: 'on, stopping the run',
+    failed: 'on, the last run failed',
+  };
+  const now = $derived(blocked ? 'unavailable' : on ? state : 'off');
+  const says = $derived(blocked ? `unavailable: ${blocked}` : on ? SAYS[state] : 'off');
 </script>
 
 <button
   type="button"
   role="switch"
   aria-checked={on}
-  aria-label={label}
   class="live"
-  class:on
-  class:busy={on && busy}
+  class:on={on && !blocked}
   class:calm
   disabled={blocked !== ''}
-  title={blocked ? `${label}: off — ${blocked}` : `${title || label}${on ? ' (on)' : ' (off)'}`}
+  title="{title || label}: {says}"
   data-testid={testid}
-  data-state={blocked ? 'blocked' : on ? (busy ? 'working' : 'on') : 'off'}
+  data-state={now}
   onclick={() => onchange(!on)}
 >
   <span class="light" aria-hidden="true"><span class="core"></span></span>
-  <span class="word @max-[34rem]:sr-only">{label}</span>
+  <span class="word @max-[34rem]:sr-only">{label}</span><span class="sr-only">, {says}</span>
 </button>
 
 <style>
@@ -70,11 +85,11 @@
     color: var(--foreground);
   }
   .live.on {
-    background: color-mix(in oklab, var(--primary) 16%, transparent);
+    background: color-mix(in oklab, var(--primary) 14%, transparent);
     color: var(--foreground);
   }
   .live.on:hover {
-    background: color-mix(in oklab, var(--primary) 24%, transparent);
+    background: color-mix(in oklab, var(--primary) 22%, transparent);
   }
   .live:disabled {
     opacity: 0.5;
@@ -84,6 +99,7 @@
     outline-offset: 1px;
   }
   .light {
+    --tone: var(--primary);
     position: relative;
     display: flex;
     height: 0.875rem;
@@ -105,36 +121,39 @@
     transform: scale(0.4);
     transition:
       transform var(--motion-press) var(--ease),
-      background var(--motion-press) var(--ease);
+      background var(--motion-press) var(--ease),
+      opacity var(--motion-press) var(--ease);
   }
   .on .light {
-    border-color: var(--primary);
+    border-color: var(--tone);
     opacity: 1;
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 22%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--tone) 20%, transparent);
   }
   .on .core {
-    background: var(--primary);
+    background: var(--tone);
     transform: scale(1);
   }
-  .on:not(.calm):not(.busy) .light {
-    animation: glow 2.4s ease-in-out infinite;
+  /* A change is waiting for its run: half lit. */
+  [data-state='pending'] .core {
+    opacity: 0.45;
+    transform: scale(0.7);
   }
-  /* Working: the ring turns, the light stays. */
-  .busy .light {
-    border-color: color-mix(in oklab, var(--primary) 30%, transparent);
-    border-top-color: var(--primary);
+  /* Working: the ring turns while the run does, and only then. */
+  [data-state='running'] .light,
+  [data-state='cancelling'] .light {
+    border-color: color-mix(in oklab, var(--tone) 30%, transparent);
+    border-top-color: var(--tone);
   }
-  .busy:not(.calm) .light {
-    animation: turn 0.8s linear infinite;
+  [data-state='cancelling'] .light,
+  [data-state='cancelling'] .core {
+    --tone: var(--warning);
   }
-  @keyframes glow {
-    0%,
-    100% {
-      box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 18%, transparent);
-    }
-    50% {
-      box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 8%, transparent);
-    }
+  [data-state='failed'] .light {
+    --tone: var(--destructive);
+  }
+  .live:not(.calm)[data-state='running'] .light,
+  .live:not(.calm)[data-state='cancelling'] .light {
+    animation: turn 0.9s linear infinite;
   }
   @keyframes turn {
     to {

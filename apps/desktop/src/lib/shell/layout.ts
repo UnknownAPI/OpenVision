@@ -31,6 +31,8 @@ export const EDGE = 10;
 export const GAP = 10;
 const TOOLS = 44;
 /** The bar along the top of the window, on its ground; the sheets begin below it. */
+/** How long the properties stay after the last thing chosen was let go, in ms. */
+export const LINGER = 250;
 export const BAR = { y: 4, h: 36 };
 const TOP = BAR.y + BAR.h + 4;
 export const SIDE = { min: 220, max: 480, usual: 264 };

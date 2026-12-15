@@ -10,7 +10,9 @@ const own = record(list(text(40), 4), 400);
 
 /** The key as a command names it: `Ctrl+Shift+S`. */
 export function keysOf(event: KeyboardEvent): string {
-  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  // With Option on a Mac a digit types a sign (Option 1 is ¡): the key is the digit all the same.
+  const digit = event.altKey && /^Digit\d$/.test(event.code ?? '') ? event.code.slice(5) : null;
+  const key = digit ?? (event.key.length === 1 ? event.key.toUpperCase() : event.key);
   return [event.ctrlKey || event.metaKey ? 'Ctrl+' : '', event.altKey ? 'Alt+' : '', event.shiftKey ? 'Shift+' : '', key].join('');
 }
 

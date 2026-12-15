@@ -20,7 +20,12 @@ and afterwards.
 The graph is the ground and fills what the sheets leave. Three things are always
 in the same place: the bar at the top (`TopBar.svelte`, on the ground, not a
 sheet), the panel on the left and the bar below the graph. The properties come
-with a chosen node and leave when none is chosen; nothing turns them on or off.
+with a chosen node and leave a quarter of a second after nothing is chosen (a
+choice made again at once keeps them). Their header pins them (they stay with
+nothing chosen) or puts them away until the bar below the graph or Ctrl Shift B
+calls them back. When a panel that comes covers what is chosen, the graph moves
+once, just far enough, on the side that was taken (`graph/uncover.ts`); never
+during a press, a drag, a wire or a carry, and never back.
 Where something new goes:
 
 | What it is | Where |
@@ -35,9 +40,14 @@ Where something new goes:
 | Something that follows every change by itself | the `Live` switch (`components/ui/live`), the same wherever it appears |
 | Anything that can be done | `commands` in `extensibility/registry.ts`: it is then found by Ctrl K and has its key |
 
-The bar below the graph keeps one line: when the graph is narrow, what has a key
-or a gesture besides (zoom, the map, undo) goes first, then the words beside the
-icons (container queries on its width). The two switches (`components/ui/switcher`)
+The bar below the graph keeps one line and starts at the left edge of the graph,
+so that Run does not move when what follows it changes. Run, Debug, Live, undo and
+the state are always there; with several nodes chosen, the tools of the view (find,
+note, zoom, map) give way to the arrangement tools. When the graph is narrow, zoom,
+the map and undo go first, then the words beside the icons (container queries on its
+width), and the *More tools* menu at its end has what went. Live shows what the model
+says the runs do: off, unavailable with the reason, on and waiting, a change about to
+run, running and stopping (the ring turns only then), and a last run that failed. The two switches (`components/ui/switcher`)
 open a grouped list: arrows, a letter for the first item it begins, Enter. While
 something is carried that belongs in another place, the place list opens by
 itself so that it can be put there.

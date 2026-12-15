@@ -10,6 +10,7 @@
   import File from '@lucide/svelte/icons/file';
   import Search from '@lucide/svelte/icons/search';
   import Settings2 from '@lucide/svelte/icons/settings-2';
+  import Waypoints from '@lucide/svelte/icons/waypoints';
   import { Button } from '$lib/components/ui/button';
   import TypePicker from '$lib/editors/TypePicker.svelte';
   import { formatDuration } from '$lib/format';
@@ -92,9 +93,10 @@
               <button class="tool" title="Change values and preview the result before applying them to the workflow" disabled={model.debug.active} onclick={() => model.trying.begin(view.nodeId)} data-testid="try-values">Try values</button>
             {/if}
             {#if view.known && view.bodies.length === 0}<button class="tool" aria-label="Explain {view.title}" title="Explain this node (F1)" onclick={() => model.bench.learn.open(`node:${view.typeId}`)} data-testid="node-explain"><CircleQuestionMark class="size-3.5" /></button>{/if}
+            <button class="tool" class:on={model.following} aria-pressed={model.following} aria-label="Highlight connected nodes" title="Highlight what this node reads and what reads it (Shift+F)" onclick={() => (model.following = !model.following)} data-testid="follow"><Waypoints class="size-3.5" /></button>
             <button class="tool" aria-expanded={more} aria-label="Node details" title="Details, breakpoints and display" onclick={() => (more = !more)} data-testid="node-more"><Settings2 class="size-3.5" /></button>
           </div>
-          <div class="truncate font-mono text-[11px] text-muted-foreground" title="Identifier of this node">{view.nodeId}</div>
+          <div class="truncate font-mono text-[11px] text-muted-foreground" title="Identifier of this node">{view.nodeId}{#if model.following && model.reach}<span class="font-sans" data-testid="reach"> · reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}</div>
           {#each view.bodies as body, index (index)}
             <button class="mt-1 mr-1 rounded-md bg-field px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent" title="Show the graph of this subgraph" data-testid="open-subgraph-{body.subgraph}" onclick={() => model.enterSubgraph(body.subgraph, view.nodeId)}>
               {view.bodies.length > 1 ? `${body.role}: ` : 'open '}{body.subgraph}
@@ -260,7 +262,8 @@
     color: var(--muted-foreground);
   }
   .tool:hover:not(:disabled),
-  .tool[aria-expanded='true'] {
+  .tool[aria-expanded='true'],
+  .tool.on {
     background: var(--accent);
     color: var(--foreground);
   }

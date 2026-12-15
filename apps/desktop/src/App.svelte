@@ -27,7 +27,8 @@
   import TopBar from '$lib/shell/TopBar.svelte';
   import Sidebar from '$lib/shell/Sidebar.svelte';
   import { heard, withKeys } from '$lib/shell/commands';
-  import { arrange, GAP, INSPECTOR, LOWER, SIDE, VIEWER, type Box } from '$lib/shell/layout';
+  import { arrange, GAP, INSPECTOR, LINGER, LOWER, SIDE, VIEWER, type Box } from '$lib/shell/layout';
+  import Pin from '@lucide/svelte/icons/pin';
   import { sheet } from '$lib/shell/motion';
   import { Button } from '$lib/components/ui/button';
   import type { AppModel } from '$lib/state/app.svelte';
@@ -42,8 +43,16 @@
   let wide = $state(1440);
   let high = $state(900);
   let ratio = $state(1);
-  // The properties are there while something is chosen, and give their room back when nothing is.
-  const at = $derived(arrange(wide, high, { ...shell.wishes(bench.panes.length === 2), inspector: model.selection.length > 0 }, ratio));
+  // The properties are there while something is chosen, and give their room back when nothing
+  // is. A choice taken back and made again at once (a click on the canvas, then on a node) keeps
+  // them: they leave only when nothing has been chosen for a moment.
+  let chosen = $state(false);
+  $effect(() => {
+    if (model.selection.length > 0) return void (chosen = true);
+    const later = setTimeout(() => (chosen = false), LINGER);
+    return () => clearTimeout(later);
+  });
+  const at = $derived(arrange(wide, high, { ...shell.wishes(bench.panes.length === 2), inspector: shell.properties(chosen) }, ratio));
   const place = (box: Box) => `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`;
 
   $effect(() => {
@@ -175,7 +184,12 @@
         <div class="ov-sheet absolute z-10 overflow-hidden" style={place(at.lower)} transition:sheet={{ y: 24 }}><BottomPanel {model} /></div>
       {/if}
       {#if at.shown.inspector}
-        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden pt-1" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>
+        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>
+          <div class="flex h-8 shrink-0 items-center gap-0.5 pr-1.5 pl-3 text-[11px] text-muted-foreground">
+            <span class="flex-1">Properties</span>
+            <Button variant="ghost" size="icon-xs" class={shell.pinned ? 'text-primary' : ''} aria-pressed={shell.pinned} aria-label="Keep the properties open" title={shell.pinned ? 'Pinned: they stay while nothing is selected. Click to let them follow the selection' : 'Keep the properties open while nothing is selected'} onclick={() => (shell.pinned = !shell.pinned)} data-testid="pin-inspector"><Pin /></Button>
+            <Button variant="ghost" size="icon-xs" aria-label="Put the properties away" title={withKeys(shell, 'view.inspector', 'Put the properties away until you call them back')} onclick={() => (shell.inspector = false)} data-testid="hide-inspector"><X /></Button>
+          </div>
           <div class="min-h-0 flex-1"><Inspector {model} /></div>
         </aside>
       {/if}
@@ -194,7 +208,7 @@
     {#if at.shown.inspector}
       <Grip label="Width of the properties" axis="x" direction={-1} place="left:{at.inspector.x - GAP}px;top:{at.inspector.y}px;height:{at.inspector.h}px" value={at.inspector.w} min={INSPECTOR.min} max={at.most.inspector} usual={INSPECTOR.usual} onchange={(w) => (shell.inspectorWidth = w)} />
     {/if}
-    <div class="pointer-events-none absolute z-10 flex justify-center @container" style={place(at.tools)}><Toolbar {model} side={at.shown.side} /></div>
+    <div class="pointer-events-none absolute z-10 flex justify-start @container" style={place(at.tools)}><Toolbar {model} side={at.shown.side} /></div>
   {/if}
   {#if shell.palette}<CommandPalette {bench} />{/if}
   {#if shell.keyList}<KeyList {bench} />{/if}
