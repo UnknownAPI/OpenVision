@@ -112,7 +112,15 @@ the window asks for its progress.
   two pictures at 60 per second. The backend answers with the whole document;
   an answer with only what changed would be the next step, if a measurement on a
   desk computer asks for it.
-- A graph of 1000 nodes takes half a second to open.
+- Resizing a panel beside 1000 nodes had 9 to 47 late frames in three recorded runs
+  (CI, `6783dbd`, `27e978a`, `04d02a4`), with about 670 ms of scripts. Cause, found
+  with the profiler in the bench page: the viewport that keeps the graph still was
+  stored at every frame, and every answer was the whole document. Since `7641de4` it
+  is stored once when the panel stops; to be measured again in CI.
+- Between those three runs the 95th percentiles of the same phases differ by up to
+  a factor of two in both directions, also in phases nothing touched (the image
+  viewer): one run says nothing about a regression of a few milliseconds.
+- A graph of 1000 nodes takes between 0.8 and 1.1 s to open.
 - Above 150 nodes what is outside the view is not in the page, so the browser's
   own search does not find it; the editor's does.
 
