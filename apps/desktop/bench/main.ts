@@ -152,6 +152,7 @@ if (what.get('page') === 'nothing') {
     backend.doc = { ...doc, workflow: { ...doc.workflow, nodes: many, outputs: {} }, layout: { ...doc.layout, viewport: { x: 60, y: 60, zoom: 0.6 }, nodes: Object.fromEntries(Object.keys(many).map((k, i) => [k, { ...doc.layout.nodes[id], x: (i % 25) * 260, y: Math.floor(i / 25) * 160 }])) } } as typeof doc;
     await model.init();
     mount(App, { target, props: { model } });
+    Object.assign(window, { model, backend });
   }
 }
 document.documentElement.dataset.ready = 'true';

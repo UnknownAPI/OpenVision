@@ -186,12 +186,22 @@
       const before = was;
       const [x, y] = before === null ? [0, 0] : [now.left - before.left, now.top - before.top];
       was = now;
-      if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) viewport = { ...viewport, x: viewport.x - x, y: viewport.y - y };
+      if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) {
+        viewport = { ...viewport, x: viewport.x - x, y: viewport.y - y };
+        // Stored once the panel has stopped, not at every frame of it.
+        if (following !== null) clearTimeout(following);
+        following = setTimeout(() => {
+          following = null;
+          viewportMoved(untrack(() => viewport));
+        }, FOLLOWED_MS);
+      }
       if (before !== null) uncover(before, now);
       saw(now);
     });
     watch.observe(canvas);
     return () => {
+      if (following !== null) clearTimeout(following);
+      following = null;
       watch.disconnect();
       const at = was ?? canvas.getBoundingClientRect();
       untrack(() => saw(at));
@@ -211,6 +221,9 @@
     const { dx, dy } = uncoverShift(chosenBox(chosen, viewport), before, now);
     if (dx !== 0 || dy !== 0) viewport = { ...viewport, x: viewport.x + dx, y: viewport.y + dy };
   }
+  /** While a panel beside the graph moves, the graph is kept still and stored only when it stops. */
+  let following: ReturnType<typeof setTimeout> | null = null;
+  const FOLLOWED_MS = 250;
   /** Whether a button is held on the graph: a drag, a wire, a frame or a pan in progress. */
   let pressing = false;
 
@@ -308,6 +321,8 @@
   function viewportMoved(next: Viewport) {
     // The end of a movement is told a moment later: the graph may have gone.
     if (!canvas) return;
+    // The graph kept still while a panel beside it moves: stored when it stops.
+    if (following !== null) return void saw();
     saw();
     const stored = model.current?.viewport;
     const same =

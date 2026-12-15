@@ -146,6 +146,8 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await page.drag(start, { x: start.x + 80, y: start.y }, 8, async () => (while80 = [(await box(tid('node-library'))).w, (await node()).x]));
   check(Math.abs(while80[0] - library.w - 80) < 1.5, 'the width is under the hand while it is moved, not after');
   check(Math.abs(while80[1] - still.x) < 1.5, 'and the graph is not moved by it');
+  const stored = () => page.evaluate(`window.backend.calls.filter(([name, command]) => name === 'updateLayout' && command?.op === 'set_viewport').length`);
+  const storedBefore = await stored();
   const followed = await page.evaluate(`(async () => {
     const grip = document.querySelector('[aria-label="Width of the panel"]');
     const sheet = document.querySelector('aside[aria-label="Panel"]');
@@ -167,6 +169,9 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
     return Math.max(...apart);
   })()`);
   check(followed < 1.5, `in every picture the edge is where the hand is (${followed.toFixed(2)} pixels at most)`);
+  await page.pause(400);
+  const storedNow = (await stored()) - storedBefore;
+  check(storedNow <= 1, `the graph kept still is stored once when the panel stops, not in every picture (${storedNow})`);
   const at80 = (await box(tid('node-library'))).w;
   await page.key('ArrowLeft', { keyCode: 37 });
   await page.pause(80);
