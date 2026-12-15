@@ -2,6 +2,7 @@
 // everything (`CommandPalette`) read it here. A contribution registers its own
 // in the same registry and is then in all three.
 import { commands, type Command } from '$lib/extensibility/registry';
+import { leaveAll, placeOf } from './places';
 import { carry } from '$lib/graph/carry.svelte';
 import { GIVEN } from './arrangements.svelte';
 import { keysOf, shown } from './keys.svelte';
@@ -10,7 +11,7 @@ import type { ShellModel } from './shell.svelte';
 import type { Workbench } from './workbench.svelte';
 import { sideViews } from './views';
 
-const atWork = (bench: Workbench) => !bench.studio.open && !bench.data.open && !bench.learn.center;
+const atWork = (bench: Workbench) => placeOf(bench.active) === 'workflow';
 const doc = (bench: Workbench) => bench.active.doc;
 const textSelected = () => (globalThis.getSelection?.()?.toString() ?? '') !== '';
 
@@ -87,10 +88,10 @@ const builtin: Command[] = [
   { id: 'go.problem-before', name: 'Previous problem', group: 'Go', also: 'error warning diagnostic', keys: ['Shift+F4'], typing: true, ready: (b) => b.active.problems.length > 0, run: (b) => b.active.nextProblem(-1) },
   { id: 'go.tasks', name: 'Background tasks', group: 'Go', also: 'task center progress jobs running', anywhere: true, run: (b) => b.tasks.show() },
   { id: 'go.explain', name: 'Explain the selected node', group: 'Go', also: 'help documentation learn', keys: ['F1'], typing: true, anywhere: true, run: (b) => b.learn.here() },
-  { id: 'go.learn', name: 'Learning Center', group: 'Go', also: 'help documentation guides examples tutorial algorithms learn', keys: ['Alt+4'], anywhere: true, ready: (b) => !b.learn.center, run: (b) => b.learn.enter() },
-  { id: 'go.workflow', name: 'Return to the workflow', group: 'Go', keys: ['Alt+1'], anywhere: true, ready: (b) => !atWork(b), run: (b) => (b.learn.exit(), b.studio.leave(), b.data.leave()) },
-  { id: 'go.datasets', name: 'Datasets', group: 'Go', also: 'studio annotate evaluate train optimize', keys: ['Alt+2'], anywhere: true, ready: (b) => !b.data.open || b.learn.center, run: (b) => (b.learn.exit(), b.studio.leave(), b.data.enter()) },
-  { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', keys: ['Alt+3'], anywhere: true, ready: (b) => !b.studio.open || b.learn.center, run: (b) => (b.learn.exit(), b.data.leave(), b.studio.enter()) },
+  { id: 'go.learn', name: 'Learning Center', group: 'Go', also: 'help documentation guides examples tutorial algorithms learn', keys: ['Alt+4'], anywhere: true, ready: (b) => !b.learn.center, run: (b) => ((b.elsewhere = null), b.learn.enter()) },
+  { id: 'go.workflow', name: 'Return to the workflow', group: 'Go', keys: ['Alt+1'], anywhere: true, ready: (b) => !atWork(b), run: (b) => leaveAll(b) },
+  { id: 'go.datasets', name: 'Datasets', group: 'Go', also: 'studio annotate evaluate train optimize', keys: ['Alt+2'], anywhere: true, ready: (b) => !b.data.open || b.learn.center, run: (b) => (leaveAll(b), b.data.enter()) },
+  { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', keys: ['Alt+3'], anywhere: true, ready: (b) => !b.studio.open || b.learn.center, run: (b) => (leaveAll(b), b.studio.enter()) },
 ];
 for (const command of builtin) commands.register(command.id, command);
 

@@ -30,7 +30,7 @@ Where something new goes:
 
 | What it is | Where |
 | --- | --- |
-| Another place to work (workflow, datasets, calibration, learning) | the place switch at the top left (`PlaceSwitch.svelte`, Alt 1 to 4); it stands there in every place |
+| Another place to work (workflow, datasets, calibration, learning) | the place switch at the top left (`PlaceSwitch.svelte`, Alt 1 to 4); it stands there in every place. An extension adds one with `contributePlace` (`shell/places.ts`): it is listed after the four, gets a command `go.<id>` with its keys, fills the window below the top bar, and the other places keep what they show |
 | Another workflow | a tab in the top bar; the name of the active one opens its file menu |
 | A subject one works from (inputs, files, versions, a list) | one entry in `sideViews()` or a contribution to the area `left`, with its group, hint and count; the panel's own switch lists them (Ctrl 1 to 9) |
 | What concerns the selected thing | the properties on the right, in a section |

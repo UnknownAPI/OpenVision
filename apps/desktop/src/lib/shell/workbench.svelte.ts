@@ -75,6 +75,8 @@ export class Workbench {
   readonly learn: LearnModel;
   /** The folder one works in, and its files. */
   readonly project: ProjectModel = new ProjectModel(this);
+  /** A contributed place that is shown (`places` of the registry), when none of the others is. */
+  elsewhere = $state<string | null>(null);
 
   #systemDark = $state(SYSTEM_DARK?.matches ?? true);
   /** The theme that is shown. */

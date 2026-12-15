@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import App from '../../App.svelte';
 import { FakeBackend } from '../../test/fake-backend';
 import { AppModel } from '$lib/state/app.svelte';
+import { contributePlace } from '$lib/shell/places';
+import InspectionPlace from '../../test/InspectionPlace.svelte';
 
 async function ready() {
   const backend = new FakeBackend();
@@ -49,6 +51,33 @@ describe('the bar at the top', () => {
     expect(document.activeElement?.getAttribute('data-item')).toBe('learn');
     await fireEvent.click(document.activeElement as HTMLElement);
     await waitFor(() => expect(model.bench.learn.center).toBe(true));
+  });
+
+  it('takes in a place that is contributed, beside its own, and keeps the others as they were', async () => {
+    const { model } = await ready();
+    const away = contributePlace({ id: 'acme.line', name: 'Production line', hint: 'Stations of the line', keys: ['Alt+5'], component: InspectionPlace as never });
+    try {
+      render(App, { model });
+      model.bench.shell.side = 'outputs';
+      await fireEvent.click(place());
+      await fireEvent.click(await screen.findByTestId('open-acme.line'));
+      await waitFor(() => expect(place().dataset.value).toBe('acme.line'));
+      expect(screen.getByTestId('contributed-body').textContent).toContain('Inspections of');
+      expect(screen.getByRole('region', { name: 'Production line' })).toBeTruthy();
+      expect(screen.queryByTestId('toolbar')).toBeNull();
+      // Its keys go there and the workflow's back, where it was left.
+      await fireEvent.keyDown(window, { key: '1', code: 'Digit1', altKey: true });
+      await waitFor(() => expect(place().dataset.value).toBe('workflow'));
+      expect(model.bench.shell.side).toBe('outputs');
+      await fireEvent.keyDown(window, { key: '5', code: 'Digit5', altKey: true });
+      await waitFor(() => expect(screen.getByTestId('contributed-body')).toBeTruthy());
+      // Another place leaves it; it is not shown under that one.
+      await fireEvent.keyDown(window, { key: '2', code: 'Digit2', altKey: true });
+      await waitFor(() => expect(place().dataset.value).toBe('datasets'));
+      expect(screen.queryByTestId('contributed-body')).toBeNull();
+    } finally {
+      away();
+    }
   });
 
   it('holds the open workflow as a tab whose name opens the file menu', async () => {

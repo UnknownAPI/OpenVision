@@ -32,6 +32,8 @@
   import { sheet } from '$lib/shell/motion';
   import { Button } from '$lib/components/ui/button';
   import type { AppModel } from '$lib/state/app.svelte';
+  import { contributed } from '$lib/shell/places';
+  import type { Component } from 'svelte';
 
   let { model: first }: { model: AppModel } = $props();
 
@@ -39,6 +41,8 @@
   const shell = $derived(bench.shell);
   /** The document the panels show: the one of the place one works in. */
   const model = $derived(bench.active);
+  /** A contributed place that is shown, if any. */
+  const elsewhere = $derived(contributed(bench));
 
   let wide = $state(1440);
   let high = $state(900);
@@ -134,6 +138,13 @@
   {#if bench.learn.center}
     <div class="flex h-full flex-col gap-2 px-2.5 pt-[44px] pb-2.5">
       <div class="min-h-0 flex-1"><LearningCenter {model} /></div>
+    </div>
+  {:else if !bench.studio.open && !bench.data.open && elsewhere}
+    <!-- A place contributed through the registry: the whole window below the bar. -->
+    {@const Place = elsewhere.component as Component<{ model: AppModel }>}
+    <div class="flex h-full flex-col gap-2 px-2.5 pt-[44px] pb-2.5">
+      {@render notices(model)}
+      <div class="ov-sheet flex min-h-0 flex-1 flex-col overflow-hidden" role="region" aria-label={elsewhere.name} data-testid="place-{elsewhere.id}"><Place {model} /></div>
     </div>
   {:else if bench.studio.open || bench.data.open}
     <div class="flex h-full flex-col gap-2 px-2.5 pt-[44px] pb-2.5">

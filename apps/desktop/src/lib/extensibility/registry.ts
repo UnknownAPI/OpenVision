@@ -72,6 +72,23 @@ export interface PanelContribution {
 }
 
 /**
+ * A place of its own beside the workflow, the datasets, calibration and the
+ * Learning Center: it is in the place switch at the top of the window and in
+ * the list of everything, and the others keep what they show while it is open.
+ */
+export interface PlaceContribution {
+  id: string;
+  name: string;
+  /** What one does there, in one line. */
+  hint?: string;
+  icon?: Component<{ size?: number; strokeWidth?: number }>;
+  /** Keys that go there, as the list of keys writes them (`Alt+5`). */
+  keys?: string[];
+  /** Fills the window below the top bar; it is given `model`, the document of the window. */
+  component: Component<{ model: never }>;
+}
+
+/**
  * Something a person can do in the window. It is in the list of everything
  * (Ctrl K), and its keys work, as soon as it is registered.
  */
@@ -134,3 +151,4 @@ export interface TaskResult {
 }
 export const taskResults = new Registry<string, TaskResult>();
 export const panels = new Registry<string, PanelContribution>();
+export const places = new Registry<string, PlaceContribution>();
