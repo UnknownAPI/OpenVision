@@ -745,6 +745,7 @@
     data-x={view.x}
     data-y={view.y}
     data-ready={picture.ready}
+    data-problem={picture.problem ?? undefined}
     data-clicked={clicked.length}
     onpointerdown={down}
     onpointermove={move}
@@ -768,6 +769,7 @@
       rest();
     }}
   ></canvas>
+  {#if picture.problem}<span class="ov-float ov-text pointer-events-none absolute top-2 left-2 max-w-[80%] px-2 py-1 text-xs text-destructive" role="alert" data-testid="picture-problem">{picture.problem}</span>{/if}
   {#if pointer && image}
     <span class="ov-float pointer-events-none absolute top-2 right-2 px-2 py-0.5 font-mono text-[11px] tabular-nums">{pointer[0].toFixed(1)}, {pointer[1].toFixed(1)}</span>
     {#if live}

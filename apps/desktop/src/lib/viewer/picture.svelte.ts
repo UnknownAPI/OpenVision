@@ -23,8 +23,13 @@ function surfaceOf(p: Preview): HTMLCanvasElement | null {
   return c;
 }
 
+/** How often a picture that could not be fetched is asked for again. */
+const RETRIES = 2;
+
 export class Picture {
   info = $state.raw<ImageInfo | null>(null);
+  /** Why the picture shown could not be fetched, after it was asked for again; null while it can be. */
+  problem = $state<string | null>(null);
   #overview = $state.raw<{ handle: number; surface: HTMLCanvasElement | null } | null>(null);
   #tiles = $state(0);
   readonly #cache = new TileCache(64 * 1024 * 1024);
@@ -54,13 +59,23 @@ export class Picture {
       return;
     }
     if (before?.width !== info.width || before.height !== info.height) this.#overview = null;
+    this.problem = null;
+    this.#fetch(info, 0);
+  }
+
+  /** The overview of `info`; asked for again twice, then the reason is said. */
+  #fetch(info: ImageInfo, tried: number): void {
     this.#source.fetchPreview(info.handle, OVERVIEW_DIMENSION).then(
       (p) => {
         if (this.info?.handle !== info.handle) return;
         this.#overview = { handle: info.handle, surface: surfaceOf(p) };
         this.#cache.retain(new Set([info.handle]));
       },
-      () => {},
+      (error: unknown) => {
+        if (this.info?.handle !== info.handle) return;
+        if (tried < RETRIES) setTimeout(() => this.info?.handle === info.handle && this.#fetch(info, tried + 1), 150 * (tried + 1));
+        else this.problem = `The picture could not be loaded: ${error instanceof Error ? error.message : String(error)}`;
+      },
     );
   }
 

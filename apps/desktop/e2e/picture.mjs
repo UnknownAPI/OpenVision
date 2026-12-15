@@ -214,7 +214,15 @@ await scenario(
       await page.mouse('mouseReleased', x, y, { clickCount });
     }
     const canvas = () => page.evaluate(`(() => { const c = ${q('data-canvas')}, r = c.getBoundingClientRect(); return { left: r.left, top: r.top, scale: +c.dataset.scale, x: +c.dataset.x, y: +c.dataset.y, clicked: +c.dataset.clicked }; })()`);
-    const ready = () => page.waitFor(`${q('data-canvas')}?.dataset.ready === 'true'`, 'the picture of the sample', 30_000);
+    const ready = async () => {
+      try {
+        await page.waitFor(`${q('data-canvas')}?.dataset.ready === 'true'`, 'the picture of the sample', 30_000);
+      } catch (error) {
+        // What the canvas says about it, if anything: the failure stays a failure.
+        const said = await page.evaluate(`${q('data-canvas')}?.dataset.problem ?? 'the canvas says no problem'`);
+        throw new Error(`${error.message} (${said})`);
+      }
+    };
     await ready();
     await page.pause(300);
     const on = async ([u, w]) => {
