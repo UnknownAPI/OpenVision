@@ -6,7 +6,9 @@
 // - a run by F5 whose results are those of `ov run`;
 // - the inputs view by Ctrl 2, the run value of an input reached by Tab and
 //   typed, and a run whose results are those of `ov run` with that value;
-// - the list of everything by Ctrl K, a command found by name and done.
+// - the list of everything by Ctrl K, a command found by name and done;
+// - a focus reached by Tab is drawn; the window follows the system's theme
+//   once asked to; with reduced motion nothing has a transition.
 //
 // Windows only. Build first: pnpm tauri build --debug --no-bundle,
 // cargo build -p ov-cli. Then: node e2e/keyboard.mjs
@@ -99,5 +101,37 @@ await scenario(
     await page.waitFor(`${q('place')}?.dataset.value === 'workflow'`, 'the workflow', 10_000);
     check(await page.evaluate(`document.body.innerText.includes(${JSON.stringify(String(after).slice(0, 6))})`), 'back in the workflow its last results are still there');
     await shot('322-keyboard-back');
+
+    console.log('where the focus is, seen');
+    await page.evaluate(`document.activeElement?.blur?.()`);
+    await press('Tab', 'Tab', 9);
+    await press('Tab', 'Tab', 9);
+    const ring = await page.evaluate(`(() => { const e = document.activeElement; if (!e || e === document.body) return null; const s = getComputedStyle(e); return { who: e.dataset.testid || e.getAttribute('aria-label') || e.tagName, outline: s.outlineStyle + ' ' + s.outlineWidth, visible: e.matches(':focus-visible') }; })()`);
+    check(ring && ring.visible && ring.outline.startsWith('solid') && ring.outline !== 'solid 0px', `a focus reached by Tab is drawn (${JSON.stringify(ring)})`);
+
+    console.log('the system theme');
+    const command = async (name) => {
+      await ctrl('k', 'KeyK', 75);
+      await there('palette-query');
+      await page.send('Input.insertText', { text: name });
+      await page.pause(150);
+      await press('Enter', 'Enter', 13, 0, '\r');
+      await gone('palette-query');
+    };
+    // A theme of its own first, so that following the system is a choice that is made here.
+    await command('Toggle light and dark theme');
+    await command('Use system theme');
+    const dark = () => page.evaluate(`document.documentElement.classList.contains('dark')`);
+    for (const value of ['dark', 'light', 'dark']) {
+      await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+      await page.waitFor(`document.documentElement.classList.contains('dark') === ${value === 'dark'}`, `the window to follow the system to ${value}`, 5_000);
+      check((await dark()) === (value === 'dark'), `the system set to ${value}: the window is ${value}`);
+    }
+
+    console.log('less movement');
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    const moving = await page.evaluate(`[...document.querySelectorAll('button, [data-fade], .ov-node')].slice(0, 200).map((e) => getComputedStyle(e).transitionDuration).filter((d) => d.split(',').some((t) => parseFloat(t) > 0)).length`);
+    check(moving === 0, `with reduced motion nothing has a transition (${moving} that do)`);
+    await page.send('Emulation.setEmulatedMedia', { features: [] });
   },
 );
