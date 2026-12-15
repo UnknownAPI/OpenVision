@@ -4,4 +4,4 @@
   let { model }: { model: AppModel } = $props();
 </script>
 
-<p data-testid="contributed-body">Inspections of {model.doc?.name ?? 'nothing'}</p>
+<p data-testid="contributed-body">Inspections of {model.doc?.path ?? 'an unsaved workflow'}</p>

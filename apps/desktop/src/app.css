@@ -944,8 +944,10 @@ button.ov-chip:hover:not(:disabled) {
   --spacing: 0.25rem;
 }
 
-/* The graph is the ground: it goes on under the sheets around its pane, while
-   its place, its controls and what is dropped on it keep to the pane. */
+/* The graph is the ground: it goes on under the sheets around its pane, up to
+   their edges (App.svelte clips it one gap beyond the pane, so that it shows
+   neither between two other sheets nor under the top bar), while its place,
+   its controls and what is dropped on it keep to the pane. */
 .ov-ground .svelte-flow {
   overflow: visible !important;
   container: graph / size;
