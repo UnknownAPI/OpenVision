@@ -62,9 +62,11 @@ const digestMatches = (library) => {
   const actual = `sha256:${createHash('sha256').update(readFileSync(library)).digest('hex')}`;
   return readFileSync(`${library}.sha256`, 'utf8').trim() === actual;
 };
-function runtimeBeside(dir, where) {
-  if (full) check(digestMatches(join(dir, runtime)), `${where}: ${runtime} beside the executable, matching its digest`);
-  else check(!existsSync(join(dir, runtime)), `${where}: no ONNX Runtime in the standard variant`);
+function runtimeBeside(dir, where, { digest = true } = {}) {
+  const library = join(dir, runtime);
+  if (!full) check(!existsSync(library), `${where}: no ONNX Runtime in the standard variant`);
+  else if (digest) check(digestMatches(library), `${where}: ${runtime} beside the executable, matching its digest`, existsSync(library) ? (existsSync(`${library}.sha256`) ? 'the digest differs' : 'no .sha256') : 'missing');
+  else check(existsSync(library) && !existsSync(`${library}.sha256`), `${where}: ${runtime} beside the executable, without a digest record`, existsSync(library) ? 'a .sha256 is there' : 'missing');
 }
 
 const work = mkdtempSync(join(tmpdir(), 'ov-release-smoke-'));
@@ -171,7 +173,8 @@ if (windows) {
   check(r.status === 0, 'the AppImage extracts', last(r));
   const usrBin = join(extracted, 'squashfs-root', 'usr', 'bin');
   check(existsSync(join(usrBin, 'openvision-studio')), 'AppImage: usr/bin/openvision-studio');
-  runtimeBeside(usrBin, 'AppImage');
+  // linuxdeploy rewrites the library's search path: no digest record there.
+  runtimeBeside(usrBin, 'AppImage', { digest: false });
   const rpm = run('rpm', ['-qlp', bundle('.rpm')]);
   if (rpm.error) console.log(`skip the rpm package is not listed (no rpm tool on this system)`);
   else {

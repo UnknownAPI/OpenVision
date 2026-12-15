@@ -135,7 +135,11 @@ function stage() {
       ...runtime.map((f) => [`/usr/bin/${f}`, src(`runtime/${f}`)]),
       ...licences.map((f) => [`/usr/share/doc/openvision-studio/licences/${f}`, src(`licences/${f}`)]),
     ]);
-    bundle.linux = { deb: { files }, rpm: { files }, appimage: { files } };
+    // linuxdeploy rewrites the search path of every library in the AppImage,
+    // so the library there cannot match a digest taken before; the image is
+    // read-only and checksummed as a whole, and carries no record.
+    const appimage = Object.fromEntries(Object.entries(files).filter(([to]) => !to.endsWith('.sha256')));
+    bundle.linux = { deb: { files }, rpm: { files }, appimage: { files: appimage } };
   }
   writeFileSync(join(dir, 'tauri.release.json'), `${JSON.stringify({ bundle }, null, 2)}\n`);
   writeFileSync(join(dir, 'runtime.json'), `${JSON.stringify({ platform, runtime }, null, 2)}\n`);

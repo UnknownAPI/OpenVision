@@ -44,6 +44,10 @@ Windows installers in the installation folder (Tauri resources); the macOS
 application in `Contents/MacOS` (`bundle.macOS.files`), notices in
 `Contents/Resources/licences`; deb, rpm and AppImage in `/usr/bin` next to
 `openvision-studio`, notices in `/usr/share/doc/openvision-studio/licences`.
+The AppImage carries the library without its `.sha256` record: linuxdeploy
+rewrites the search path of every library it packs, so the bytes differ from
+the digest taken before. The image is read-only and listed in the checksum
+file as a whole.
 `native/release/release.mjs stage` writes this as a Tauri configuration that
 the build merges with `--config`; `tauri.conf.json` itself is unchanged.
 
@@ -87,7 +91,8 @@ On each runner, after the build:
   unpacked — Windows: NSIS installed silently into a temporary folder, MSI
   extracted; macOS: the disk image mounted; Linux: deb and AppImage
   extracted, the rpm listed — hold the executable and, full, the runtime
-  library beside it with a matching digest (none in standard).
+  library beside it with a matching digest (the AppImage: present, without a
+  record), none in standard.
 - Full, Windows and Linux: `native/onnxruntime/package.mjs` and
   `smoke.mjs` (docs/onnxruntime.md, "A portable package"): discovery, three
   ONNX suites, a tampered library refused, and on Windows the packaged
