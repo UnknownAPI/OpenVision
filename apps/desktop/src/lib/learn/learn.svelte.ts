@@ -12,6 +12,27 @@ import type { AppModel } from '$lib/state/app.svelte';
 import type { Workbench } from '$lib/shell/workbench.svelte';
 
 const RECENT = 'learn.recent';
+/** The steps of a path that were looked at, by path. */
+const VIEWED = 'learn.path.';
+
+/** The parts of the Learning Center, and what each one lists. */
+export const SECTIONS = [
+  { id: 'paths', name: 'Learning paths', kinds: ['path'], about: 'Ordered steps towards one goal.' },
+  { id: 'methods', name: 'Choosing a method', kinds: ['comparison'], about: 'Which algorithm suits which situation.' },
+  { id: 'algorithms', name: 'Algorithms', kinds: ['node'], about: 'What each node does, its parameters and its limits.' },
+  { id: 'concepts', name: 'Concepts and guides', kinds: ['concept', 'guide'], about: 'The terms of machine vision, and how the application is used.' },
+  { id: 'demonstrations', name: 'Demonstrations', kinds: ['demonstration'], about: 'One parameter to change, computed by OpenVision nodes.' },
+  { id: 'examples', name: 'Examples and tutorials', kinds: ['example', 'tutorial'], about: 'Complete workflows to open, run and study.' },
+  { id: 'problems', name: 'Troubleshooting', kinds: ['problem'], about: 'What an error or a missing result means, and what to do.' },
+] as const satisfies readonly { id: string; name: string; kinds: readonly LearningKind[]; about: string }[];
+export type SectionId = (typeof SECTIONS)[number]['id'] | 'home';
+export const sectionOf = (kind: LearningKind): SectionId => SECTIONS.find((s) => (s.kinds as readonly LearningKind[]).includes(kind))?.id ?? 'home';
+/** Where the Learning Center stood, to go back to. */
+export interface LearnStand {
+  section: SectionId;
+  page: string | null;
+  query: string;
+}
 const START = 'learn.start';
 /** The tutorial one does, the folder it is done in, the step one is at. */
 const AT = 'learn.tutorial';
@@ -44,6 +65,16 @@ export class LearnModel {
   recent = $state.raw<Found[]>([]);
   /** The card on an empty graph. */
   start = $state(true);
+  /** The Learning Center fills the window. */
+  center = $state(false);
+  /** The part of it one is in, when no page is open. */
+  section = $state<SectionId>('home');
+  /** Every node, for the list of algorithms; asked for once. */
+  nodes = $state.raw<Found[] | null>(null);
+  /** The learning paths with their steps; asked for once. */
+  paths = $state.raw<LearningView[]>([]);
+  /** Which steps of each path were looked at. */
+  viewed = $state.raw<Record<string, string[]>>({});
   readonly #bench: Workbench;
   #before: string[] = [];
   #asked = 0;
@@ -107,6 +138,7 @@ export class LearnModel {
   /** Shows the panel, with what it showed last. */
   show(): void {
     const { bench } = this;
+    if (this.center) return;
     if (bench.studio.open || bench.data.open) this.beside = true;
     else bench.shell.show('learn');
   }
@@ -114,6 +146,7 @@ export class LearnModel {
   /** Opens an entry, `node:` and a node type, or `code:` and a code. */
   async open(id: string, back = true): Promise<void> {
     const mine = ++this.#seen;
+    if (this.center && back) this.#bench.way.leaving();
     this.show();
     try {
       const page = await this.#bench.backend.workbench({ op: 'learn_about', id });
@@ -122,6 +155,7 @@ export class LearnModel {
       this.page = page;
       this.problem = null;
       this.#remember(page);
+      this.#mark(page.id);
     } catch (e) {
       if (mine === this.#seen) this.problem = toBackendError(e).message;
     }
@@ -134,6 +168,7 @@ export class LearnModel {
     else this.list();
   }
   list(): void {
+    if (this.center && this.page) this.#bench.way.leaving();
     this.#seen += 1;
     this.#before = [];
     this.page = null;
@@ -153,6 +188,92 @@ export class LearnModel {
     const node = active.graph.nodes.find((n) => n.id === active.selectedNode);
     if (node?.data.known && node.data.bodies.length === 0) void this.open(`node:${node.data.typeId}`);
     else this.show();
+  }
+
+  // ---- The Learning Center -------------------------------------------------
+
+  /** Opens the Learning Center, with the page the panel shows. */
+  enter(): void {
+    if (this.center) return;
+    this.#bench.way.leaving();
+    this.center = true;
+    this.beside = false;
+    void this.loadPaths();
+  }
+  /** Back to where one worked. */
+  exit(): void {
+    if (!this.center) return;
+    this.#bench.way.leaving();
+    this.center = false;
+  }
+  /** A part of the Learning Center, without a page. */
+  go(section: SectionId): void {
+    if (this.section === section && !this.page && !this.query) return;
+    this.#bench.way.leaving();
+    this.#seen += 1;
+    this.page = null;
+    this.problem = null;
+    this.section = section;
+    this.query = '';
+    this.kind = null;
+    void this.search();
+    if (section === 'algorithms') void this.loadNodes();
+  }
+  stand(): LearnStand | null {
+    return this.center ? { section: this.section, page: this.page?.id ?? null, query: this.query } : null;
+  }
+  /** Shows what `stand` said; `null`: the Learning Center is put away. */
+  restore(stand: LearnStand | null): void {
+    this.center = stand !== null;
+    if (!stand) return;
+    this.section = stand.section;
+    this.query = stand.query;
+    void this.search();
+    if (stand.page) void this.open(stand.page, false);
+    else this.list();
+  }
+
+  async loadNodes(): Promise<void> {
+    if (this.nodes) return;
+    const answer = await this.#bench.backend.workbench({ op: 'learn', kind: 'node' }).catch(() => null);
+    this.nodes = answer?.found ?? [];
+  }
+  async loadPaths(): Promise<void> {
+    if (this.paths.length > 0) return;
+    const list = await this.#bench.backend.workbench({ op: 'learn', kind: 'path' }).catch(() => null);
+    const all = await Promise.all((list?.found ?? []).map((f) => this.#bench.backend.workbench({ op: 'learn_about', id: f.id }).catch(() => null)));
+    this.paths = all.filter((p): p is LearningView => p !== null);
+    // Kept as the numbers of the steps, which stay short.
+    const kept = (p: LearningView) => this.#bench.shell.memory.get(VIEWED + p.id, '').split(',').filter(Boolean).map(Number);
+    const ids = (p: LearningView) => kept(p).flatMap((i) => p.entry?.path?.steps[i]?.entry ?? []);
+    this.viewed = Object.fromEntries(this.paths.map((p) => [p.id, ids(p)]));
+    if (this.page) this.#mark(this.page.id);
+  }
+  /** A step of a path that is looked at is marked as viewed there. */
+  #mark(id: string): void {
+    for (const path of this.paths) {
+      const steps = path.entry?.path?.steps ?? [];
+      const was = this.viewed[path.id] ?? [];
+      if (!steps.some((s) => s.entry === id) || was.includes(id)) continue;
+      const now = [...was, id];
+      this.viewed = { ...this.viewed, [path.id]: now };
+      const numbers = steps.flatMap((s, i) => (now.includes(s.entry) ? [i] : []));
+      this.#bench.shell.memory.set(VIEWED + path.id, numbers.join(',').slice(0, 400));
+    }
+  }
+  /** How far one is along a path: steps viewed, of all. */
+  progress(path: LearningView): [number, number] {
+    const steps = path.entry?.path?.steps ?? [];
+    const seen = this.viewed[path.id] ?? [];
+    return [steps.filter((s) => seen.includes(s.entry)).length, steps.length];
+  }
+  /** The path a page is a step of, with the steps before and after it. */
+  along(id: string): { path: LearningView; at: number } | null {
+    for (const path of this.paths) {
+      const at = path.entry?.path?.steps.findIndex((s) => s.entry === id) ?? -1;
+      if (at >= 0) return { path, at };
+    }
+    return null;
   }
 
   // ---- What is said where one works -----------------------------------------
@@ -187,6 +308,7 @@ export class LearnModel {
       const model = copied.open ? await this.#bench.open(copied.open) : null;
       if (!model) return;
       this.beside = false;
+      this.center = false;
       this.#bench.shell.show('learn');
       if (view.entry?.tutorial) this.#to({ id: view.id, folder: copied.folder, at: 0, skipped: [] });
     } catch (e) {

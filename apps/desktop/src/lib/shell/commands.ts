@@ -9,7 +9,7 @@ import type { ShellModel } from './shell.svelte';
 import type { Workbench } from './workbench.svelte';
 import { sideViews } from './views';
 
-const atWork = (bench: Workbench) => !bench.studio.open && !bench.data.open;
+const atWork = (bench: Workbench) => !bench.studio.open && !bench.data.open && !bench.learn.center;
 const doc = (bench: Workbench) => bench.active.doc;
 const textSelected = () => (globalThis.getSelection?.()?.toString() ?? '') !== '';
 
@@ -69,10 +69,10 @@ const builtin: Command[] = [
   { id: 'go.problem-before', name: 'Previous problem', group: 'Go', also: 'error warning diagnostic', keys: ['Shift+F4'], typing: true, ready: (b) => b.active.problems.length > 0, run: (b) => b.active.nextProblem(-1) },
   { id: 'go.tasks', name: 'Background tasks', group: 'Go', also: 'task center progress jobs running', anywhere: true, run: (b) => b.tasks.show() },
   { id: 'go.explain', name: 'Explain the selected node', group: 'Go', also: 'help documentation learn', keys: ['F1'], typing: true, anywhere: true, run: (b) => b.learn.here() },
-  { id: 'go.learn', name: 'Learn', group: 'Go', also: 'help documentation guides examples tutorial', anywhere: true, run: (b) => (b.learn.list(), b.learn.show()) },
-  { id: 'go.workflow', name: 'Return to the workflow', group: 'Go', anywhere: true, ready: (b) => !atWork(b), run: (b) => (b.studio.leave(), b.data.leave()) },
-  { id: 'go.datasets', name: 'Datasets', group: 'Go', also: 'studio annotate evaluate train optimize', anywhere: true, ready: (b) => !b.data.open, run: (b) => (b.studio.leave(), b.data.enter()) },
-  { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', anywhere: true, ready: (b) => !b.studio.open, run: (b) => (b.data.leave(), b.studio.enter()) },
+  { id: 'go.learn', name: 'Learning Center', group: 'Go', also: 'help documentation guides examples tutorial algorithms learn', anywhere: true, ready: (b) => !b.learn.center, run: (b) => b.learn.enter() },
+  { id: 'go.workflow', name: 'Return to the workflow', group: 'Go', anywhere: true, ready: (b) => !atWork(b), run: (b) => (b.learn.exit(), b.studio.leave(), b.data.leave()) },
+  { id: 'go.datasets', name: 'Datasets', group: 'Go', also: 'studio annotate evaluate train optimize', anywhere: true, ready: (b) => !b.data.open || b.learn.center, run: (b) => (b.learn.exit(), b.studio.leave(), b.data.enter()) },
+  { id: 'go.calibrate', name: 'Calibration', group: 'Go', also: 'studio camera', anywhere: true, ready: (b) => !b.studio.open || b.learn.center, run: (b) => (b.learn.exit(), b.data.leave(), b.studio.enter()) },
 ];
 for (const command of builtin) commands.register(command.id, command);
 

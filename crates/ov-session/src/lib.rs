@@ -71,7 +71,9 @@ pub use layout::{
     CanvasComment, LAYOUT_FORMAT, LAYOUT_FORMAT_VERSION, Layout, LayoutLoad, MAX_COMMENT_TEXT,
     MAX_GROUP_LABEL, NodeGroup, NodeLayout, Viewport, layout_path,
 };
-pub use learn::{Copied, Demonstrated, Found, LearningPage, LearningView, NodeHelp, Reached};
+pub use learn::{
+    Copied, Demonstrated, Found, LearningPage, LearningView, NodeDemonstration, NodeHelp, Reached,
+};
 /// The debugger of `ov-engine`, as a frontend drives it through a session.
 pub use ov_engine::{
     BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, DebugSettings, Overwrite,

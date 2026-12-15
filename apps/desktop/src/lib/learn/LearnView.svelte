@@ -2,7 +2,11 @@
   // Everything that explains something, found by words: guides, concepts,
   // nodes, problems, examples, tutorials. One page is open at a time.
   import { Select } from '$lib/components/ui/select';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Search from '@lucide/svelte/icons/search';
+  import X from '@lucide/svelte/icons/x';
+  import { Button } from '$lib/components/ui/button';
   import type { Found } from '$lib/bindings/Found';
   import type { LearningKind } from '$lib/bindings/LearningKind';
   import { scrolled } from '$lib/shell/kept';
@@ -13,16 +17,19 @@
   const learn = $derived(model.bench.learn);
 
   const KINDS: [LearningKind, string, string][] = [
+    ['path', 'Learning paths', 'Learning path'],
     ['tutorial', 'Tutorials', 'Tutorial'],
+    ['comparison', 'Choosing a method', 'Method choice'],
     ['guide', 'Guides', 'Guide'],
+    ['demonstration', 'Demonstrations', 'Demonstration'],
     ['example', 'Examples', 'Example'],
     ['concept', 'Concepts', 'Concept'],
-    ['problem', 'Problems', 'Problem'],
-    ['node', 'Nodes', 'Node'],
+    ['problem', 'Troubleshooting', 'Troubleshooting'],
+    ['node', 'Algorithms', 'Algorithm'],
   ];
   const named = (kind: LearningKind) => KINDS.find(([k]) => k === kind)![2];
   const plain = $derived(learn.query.trim() === '' && learn.kind === null);
-  let folded = $state<Record<string, boolean>>({ concept: true, problem: true });
+  let folded = $state<Record<string, boolean>>({ concept: true, problem: true, demonstration: true, comparison: true });
 
   // Nothing is asked for before the panel is looked at once.
   const shown = $derived(model.shell.side === 'learn' || learn.beside);
@@ -43,9 +50,15 @@
 
 <section class="flex h-full min-h-0 flex-col text-xs" aria-label="Learn" data-testid="learn">
   {#if learn.page}
-    <LearnPage {model} view={learn.page} />
+    <header class="flex shrink-0 items-center gap-1 px-2 pb-1">
+      <Button variant="ghost" size="icon-xs" aria-label="Back" title="Back" onclick={() => learn.back()} data-testid="learn-back"><ArrowLeft /></Button>
+      <button class="min-w-0 flex-1 truncate text-left text-muted-foreground hover:underline" onclick={() => learn.list()} data-testid="learn-all">All topics</button>
+      <Button variant="ghost" size="icon-xs" aria-label="Open in the Learning Center" title="Open in the Learning Center" onclick={() => learn.enter()} data-testid="learn-expand"><Maximize2 /></Button>
+      {#if learn.beside}<Button variant="ghost" size="icon-xs" aria-label="Close" title="Close" onclick={() => (learn.beside = false)}><X /></Button>{/if}
+    </header>
+    <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-6">{#key learn.page.id}<LearnPage {model} view={learn.page} />{/key}</div>
   {:else}
-    <div class="shrink-0 px-3 pt-1 pb-2">
+    <div class="flex shrink-0 items-center gap-1 px-3 pt-1 pb-2">
       <label class="flex h-7 items-center gap-1.5 rounded-md bg-field px-2 focus-within:outline-2 focus-within:outline-ring">
         <Search class="size-3.5 shrink-0 text-muted-foreground" />
         <input class="min-w-0 flex-1 bg-transparent outline-none" placeholder="Search topics, nodes and error codes" aria-label="Search the Learning Center" spellcheck="false" bind:value={learn.query} oninput={() => learn.search()} data-testid="learn-query" />
@@ -56,6 +69,7 @@
           </Select>
         {/if}
       </label>
+      <Button variant="ghost" size="icon-xs" aria-label="Open the Learning Center" title="Open the Learning Center" onclick={() => learn.enter()} data-testid="learn-expand"><Maximize2 /></Button>
     </div>
     <div class="ov-text min-h-0 flex-1 overflow-y-auto px-1.5 pb-4" use:scrolled={[model.shell.memory, 'learn']}>
       {#if learn.problem}<p class="px-2 text-destructive" role="alert">{learn.problem}</p>{/if}

@@ -57,6 +57,7 @@ export async function look(bench: Workbench, picture: Pictured, how: 'run' | 'de
   if (!asked || !inputs) return false;
   const model = here ?? (inputs.workflow ? await bench.open(inputs.workflow) : bench.active);
   if (!model?.doc) return false;
+  bench.learn.exit();
   bench.studio.leave();
   bench.data.leave();
   if (model.running) {

@@ -99,6 +99,58 @@ pub fn disc() -> Image {
     image(pixels(on, 22.0))
 }
 
+/// A surface that gets darker to the right, with one large stain and three
+/// specks.
+pub fn stained() -> Image {
+    const SPECKS: Specks = &[
+        (105.0, 120.0, 30.0),
+        (215.0, 60.0, 5.0),
+        (265.0, 180.0, 4.0),
+        (200.0, 195.0, 3.5),
+    ];
+    let on = |x: f64, y: f64| {
+        let dark = |s: &(f64, f64, f64)| disc_at(x, y, *s);
+        let dirt = SPECKS.iter().map(dark).fold(0.0, f64::max);
+        190.0 - 60.0 * x / 320.0 - 38.0 * dirt
+    };
+    image(pixels(on, 4.0))
+}
+
+/// A wide bar and a thin line, with noise.
+pub fn lines() -> Image {
+    let on = |x: f64, _: f64| {
+        let bar = inside((x - 95.0).abs() - 25.0);
+        let thin = inside((x - 225.0).abs() - 2.5);
+        60.0 + 100.0 * bar.max(thin)
+    };
+    image(pixels(on, 18.0))
+}
+
+/// Three angles with a hole: one clear, one partly covered, one of low
+/// contrast; and another part.
+pub fn brackets() -> Image {
+    // Where a point lies on an angle at (x, y) turned by `degrees`.
+    let angle = |x: f64, y: f64, (cx, cy, degrees): (f64, f64, f64)| {
+        let (s, c) = f64::to_radians(degrees).sin_cos();
+        let (u, v) = ((x - cx) * c + (y - cy) * s, (y - cy) * c - (x - cx) * s);
+        let bar = |cu: f64, cv: f64, w: f64, h: f64| {
+            inside((u - cu).abs() - w) * inside((v - cv).abs() - h)
+        };
+        let solid = bar(0.0, -18.0, 28.0, 10.0).max(bar(-18.0, 0.0, 10.0, 28.0));
+        solid * (1.0 - disc_at(u, v, (-18.0, -18.0, 5.0)))
+    };
+    let on = |x: f64, y: f64| {
+        let covered = inside((x - 262.0).abs() - 16.0) * inside((y - 62.0).abs() - 34.0);
+        let other = disc_at(x, y, (245.0, 180.0, 26.0))
+            .max(inside((x - 275.0).abs() - 22.0) * inside((y - 180.0).abs() - 8.0));
+        let clear = angle(x, y, (70.0, 70.0, 0.0)).max(other);
+        let hidden = angle(x, y, (235.0, 72.0, 25.0)) * (1.0 - covered);
+        let weak = angle(x, y, (90.0, 175.0, -20.0));
+        50.0 + 140.0 * clear.max(hidden) + 45.0 * weak + 70.0 * covered
+    };
+    image(pixels(on, 5.0))
+}
+
 /// As a file that `std.image.load` reads.
 fn pgm(data: &[u8]) -> Vec<u8> {
     let mut file = format!("P5\n{W} {H}\n255\n").into_bytes();

@@ -101,9 +101,12 @@ fn everything_that_is_named_exists() {
                 wrong.push(format!("{}: no input {}", e.id, p.port));
             }
         }
-        for id in &e.related {
+        for id in e.related.iter().map(String::as_str).chain(e.leads()) {
             let is = match id.strip_prefix("node:") {
-                Some(n) => registry.node(&NodeTypeId::new(n).unwrap()).is_some(),
+                Some(n) => {
+                    let n = NodeTypeId::new(n).unwrap();
+                    registry.node(&n).is_some() || registry.unavailable_node(&n).is_some()
+                }
                 None => registry.learning_entry(id).is_some(),
             };
             if !is {
@@ -173,6 +176,29 @@ fn the_demonstrations_show_what_they_say() {
         edges(0.5),
         edges(20.0)
     );
+    let found = |s| of("openvision.demo.smoothing", s, "edges found (4 are real)");
+    assert!(
+        found(0.0) > 4.0 && found(1.5) == 4.0 && found(10.0) < 4.0,
+        "{} {} {}",
+        found(0.0),
+        found(1.5),
+        found(10.0)
+    );
+    let brackets = |s| {
+        of(
+            "openvision.demo.score",
+            s,
+            "matches (3 brackets are visible)",
+        )
+    };
+    assert!(
+        brackets(0.5) == 3.0 && brackets(0.95) == 2.0,
+        "{} {}",
+        brackets(0.5),
+        brackets(0.95)
+    );
+    let defects = |s| of("openvision.demo.background", s, "defects");
+    assert_eq!(defects(149.0), 4.0);
     let regions = |a| of("openvision.demo.area", a, "regions");
     assert!(regions(0.0) > regions(20.0) && regions(20.0) > regions(400.0));
 }
@@ -209,6 +235,31 @@ fn every_example_opens_and_runs_as_it_is_copied() {
         opened += 1;
     }
     assert!(opened >= 6);
+}
+
+/// A path leads somewhere, a comparison compares, and what a page names is
+/// shown under its title. Notes on a node are part of the node's page.
+#[test]
+fn paths_comparisons_and_notes_lead_to_pages() {
+    let registry = registry();
+    let count = |kind| {
+        let of = registry.learning().filter(|(c, _)| c.entry.kind == kind);
+        of.count()
+    };
+    assert!(count(LearningKind::Path) >= 7 && count(LearningKind::Comparison) >= 7);
+    let path = learn::about(&registry, "openvision.path.measure").unwrap();
+    let steps = path.entry.as_ref().unwrap().path.as_ref().unwrap();
+    for step in &steps.steps {
+        assert!(path.leads.contains_key(&step.entry), "{}", step.entry);
+    }
+    let note = learn::about(&registry, "openvision.node.surface").unwrap();
+    assert_eq!(note.id, "node:std.inspect.surface");
+    assert!(note.node.is_some() && !note.demonstrations.is_empty() && !note.paths.is_empty());
+    // Every number of a figure was checked when it was registered.
+    let figures = registry
+        .learning()
+        .filter(|(c, _)| c.entry.figure.is_some());
+    assert!(figures.count() >= 25);
 }
 
 /// The tutorial, done with the commands the window sends: after every step

@@ -5,6 +5,7 @@ import { command, heard } from '$lib/shell/commands';
 import { AppModel } from '$lib/state/app.svelte';
 import { FakeBackend } from '../../test/fake-backend';
 import LearnView from './LearnView.svelte';
+import LearningCenter from './LearningCenter.svelte';
 import Start from './Start.svelte';
 
 beforeAll(registerBuiltins);
@@ -21,7 +22,7 @@ const asked = (op: string) => backend.callsTo('workbench').filter(([r]) => (r as
 
 describe('looking for an explanation', () => {
   it('lists what there is, finds by words, and goes back to the list', async () => {
-    void command('go.learn').run(model.bench);
+    learn().show();
     render(LearnView, { model });
     await waitFor(() => expect(screen.getByTestId('learn-openvision.tutorial.first')).toBeTruthy());
     // Long lists are folded until they are asked for.
@@ -32,7 +33,7 @@ describe('looking for an explanation', () => {
     await waitFor(() => screen.getByTestId('learn-openvision.example.part-check'));
     await fireEvent.click(screen.getByTestId('learn-openvision.example.part-check'));
     await waitFor(() => expect(screen.getByTestId('learn-page').textContent).toContain('Synthetic'));
-    expect(screen.getByTestId('learn-page').textContent).toContain('Nothing here is fit for production');
+    expect(screen.getByTestId('learn-page').textContent).toContain('Not suitable for production');
     await fireEvent.click(screen.getByTestId('learn-back'));
     expect(learn().page).toBeNull();
     expect(learn().recent[0]!.id).toBe('openvision.example.part-check');
@@ -46,7 +47,7 @@ describe('looking for an explanation', () => {
     void command('go.explain').run(model.bench);
     render(LearnView, { model });
     await waitFor(() => expect(learn().page?.node?.definition.id).toBe('std.image.threshold'));
-    await waitFor(() => expect(screen.getByTestId('note-threshold').textContent).toContain('More:'));
+    await waitFor(() => expect(screen.getByTestId('note-threshold').textContent).toContain('Higher'));
     expect(model.shell.side).toBe('learn');
   });
 
@@ -133,4 +134,59 @@ it('where to begin is said on an empty graph only, until it is put away', async 
   await rerender({ model: blank });
   await fireEvent.click(screen.getByTestId('start-dismiss'));
   expect(screen.queryByTestId('start')).toBeNull();
+});
+
+describe('the Learning Center', () => {
+  it('opens over the work, goes through its parts and pages, and back to where one was', async () => {
+    void command('go.learn').run(model.bench);
+    expect(learn().center).toBe(true);
+    render(LearningCenter, { model });
+    // Home: the paths, with how many steps each has.
+    await waitFor(() => expect(screen.getByTestId('learn-openvision.path.measure').textContent).toContain('steps'));
+    await fireEvent.click(screen.getByTestId('learn-section-methods'));
+    await fireEvent.click(await screen.findByTestId('learn-openvision.comparison.defects'));
+    // A comparison is a table with a row per method; what this build lacks says so.
+    const table = await screen.findByTestId('comparison');
+    expect(table.querySelectorAll('tbody tr').length).toBeGreaterThan(3);
+    await fireEvent.click(screen.getByTestId('learn-back'));
+    await waitFor(() => expect(learn().page).toBeNull());
+    expect(learn().section).toBe('methods');
+    await fireEvent.click(screen.getByTestId('learn-close'));
+    expect(learn().center).toBe(false);
+  });
+
+  it('follows a path step by step and counts the steps that were viewed', async () => {
+    learn().enter();
+    render(LearningCenter, { model });
+    await waitFor(() => expect(learn().paths.length).toBeGreaterThan(0));
+    await learn().open('openvision.path.measure');
+    await waitFor(() => expect(screen.getByTestId('path-progress').textContent).toContain('0 of'));
+    await fireEvent.click(screen.getByTestId('path-step-1'));
+    await waitFor(() => expect(learn().page?.id).toBe('openvision.concept.caliper'));
+    // The page says which path it belongs to, and what comes next.
+    expect(screen.getByTestId('learn-along').textContent).toContain('Step 1 of');
+    expect(screen.getByTestId('learn-figure').querySelector('desc')?.textContent).toContain('caliper');
+    await learn().open('openvision.path.measure');
+    await waitFor(() => expect(screen.getByTestId('path-progress').textContent).toContain('1 of'));
+    // Kept as short numbers in the memory of the window.
+    expect(model.shell.memory.get('learn.path.openvision.path.measure', '')).toBe('0');
+  });
+
+  it('documents a node with its parameters, defaults and guidance, and finds it by a parameter', async () => {
+    learn().enter();
+    render(LearningCenter, { model });
+    await learn().open('node:std.inspect.surface');
+    const page = await screen.findByTestId('learn-page');
+    expect(screen.getByTestId('param-tolerance').textContent).toContain('Default');
+    expect(page.textContent).toContain('Common mistakes');
+    expect(page.textContent).toContain('Alternatives');
+    // No node can be added from the Learning Center: the graph is not shown.
+    expect(screen.queryByTestId('learn-add')).toBeNull();
+  });
+
+  it('is left for the workflow when a document is shown', async () => {
+    learn().enter();
+    model.bench.show(model);
+    expect(learn().center).toBe(false);
+  });
 });

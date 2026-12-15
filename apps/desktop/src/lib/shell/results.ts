@@ -9,6 +9,7 @@ import type { Workbench } from './workbench.svelte';
 async function dataset(bench: Workbench, { folder, task }: KnownTask, tab: DataTab): Promise<boolean> {
   const at = folder ?? task.subject;
   if (!at) return false;
+  bench.learn.exit();
   bench.studio.leave();
   await bench.data.enter();
   if (bench.data.path !== at && !(await bench.data.openAt(at))) return false;
@@ -17,6 +18,7 @@ async function dataset(bench: Workbench, { folder, task }: KnownTask, tab: DataT
 }
 /** The workflow a task was about, with the panel below. */
 async function workflow(bench: Workbench, { task }: KnownTask, tab: string): Promise<void> {
+  bench.learn.exit();
   bench.studio.leave();
   bench.data.leave();
   if (task.subject) await bench.open(task.subject);
@@ -57,6 +59,7 @@ taskResults.register('calibration', {
   name: 'Open the calibration',
   partial: true,
   open: (bench) => {
+    bench.learn.exit();
     bench.data.leave();
     return bench.studio.enter();
   },

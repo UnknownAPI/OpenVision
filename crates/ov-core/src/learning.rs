@@ -33,6 +33,12 @@ pub enum LearningKind {
     Node,
     /// What is behind a code of a diagnostic, an error or a status.
     Problem,
+    /// Entries to read and do one after the other, towards something.
+    Path,
+    /// Several ways to the same thing, and what speaks for each.
+    Comparison,
+    /// One value to change, and what comes out of it.
+    Demonstration,
 }
 
 /// One thing to read, try or do.
@@ -47,9 +53,36 @@ pub struct LearningEntry {
     pub title: String,
     /// One sentence.
     pub summary: String,
+    /// What it belongs to, for lists: `Localization`. Nodes have their
+    /// category.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional))]
+    pub topic: String,
     /// Paragraphs of plain text.
     #[serde(default)]
     pub text: Vec<String>,
+    /// A drawing of the principle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub figure: Option<Figure>,
+    /// How it works, step by step.
+    #[serde(default)]
+    pub method: Vec<String>,
+    /// When it is the right choice, and when it is not.
+    #[serde(default)]
+    pub suited: Vec<String>,
+    #[serde(default)]
+    pub unsuited: Vec<String>,
+    #[serde(default)]
+    pub mistakes: Vec<Mistake>,
+    /// What decides how exact a result is, and what decides how long it takes.
+    #[serde(default)]
+    pub accuracy: Vec<String>,
+    #[serde(default)]
+    pub cost: Vec<String>,
+    /// What to take instead.
+    #[serde(default)]
+    pub alternatives: Vec<Alternative>,
     /// Other words people look for it by.
     #[serde(default)]
     pub also: Vec<String>,
@@ -74,6 +107,12 @@ pub struct LearningEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub tutorial: Option<Tutorial>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub path: Option<LearningPath>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub comparison: Option<Comparison>,
 }
 
 impl LearningEntry {
@@ -84,7 +123,16 @@ impl LearningEntry {
             kind,
             title: title.into(),
             summary: summary.into(),
+            topic: String::new(),
             text: Vec::new(),
+            figure: None,
+            method: Vec::new(),
+            suited: Vec::new(),
+            unsuited: Vec::new(),
+            mistakes: Vec::new(),
+            accuracy: Vec::new(),
+            cost: Vec::new(),
+            alternatives: Vec::new(),
             also: Vec::new(),
             nodes: Vec::new(),
             parameters: Vec::new(),
@@ -93,7 +141,226 @@ impl LearningEntry {
             example: None,
             demonstration: None,
             tutorial: None,
+            path: None,
+            comparison: None,
         }
+    }
+
+    /// The entries and nodes its alternatives, steps and options name.
+    pub fn leads(&self) -> impl Iterator<Item = &str> {
+        let steps = self.path.iter().flat_map(|p| &p.steps);
+        let options = self.comparison.iter().flat_map(|c| &c.options);
+        (self.alternatives.iter().map(|a| a.entry.as_str()))
+            .chain(steps.map(|s| s.entry.as_str()))
+            .chain(options.map(|o| o.entry.as_str()))
+    }
+}
+
+/// What often goes wrong, and what to do about it.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mistake {
+    pub what: String,
+    pub instead: String,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Alternative {
+    /// An entry, or `node:` and a node type.
+    pub entry: String,
+    /// When it is the better choice.
+    pub when: String,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LearningPath {
+    /// What one can do at the end.
+    pub outcome: String,
+    pub steps: Vec<LearningStep>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LearningStep {
+    /// An entry, or `node:` and a node type.
+    pub entry: String,
+    /// What it is for on this way.
+    pub why: String,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Comparison {
+    /// What one has to decide.
+    pub question: String,
+    pub options: Vec<ComparedOption>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComparedOption {
+    pub name: String,
+    /// An entry, or `node:` and a node type. A build may not have the node.
+    pub entry: String,
+    /// What speaks for it, what it needs, where it ends.
+    pub choose: String,
+    pub needs: String,
+    pub limits: String,
+}
+
+/// The most shapes of one drawing.
+pub const MAX_FIGURE_SHAPES: usize = 400;
+
+/// A drawing as data: shapes in the colours of whoever shows it. It carries
+/// nothing that would be interpreted.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Figure {
+    pub width: f64,
+    pub height: f64,
+    /// What it shows, for who cannot see it.
+    pub describes: String,
+    /// What to notice.
+    #[serde(default)]
+    pub caption: String,
+    /// The later ones over the earlier ones; x to the right, y down.
+    pub shapes: Vec<FigureShape>,
+}
+
+/// What a shape stands for; the colour follows from the theme.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FigureTone {
+    #[default]
+    Line,
+    /// Axes, guides, what is only there for orientation.
+    Faint,
+    /// A part or its surface.
+    Part,
+    /// What is measured or searched.
+    Accent,
+    /// Something to be told apart from `Accent`.
+    Second,
+    Good,
+    Bad,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FigureAlign {
+    Start,
+    #[default]
+    Middle,
+    End,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "draw", rename_all = "snake_case", deny_unknown_fields)]
+pub enum FigureShape {
+    /// Through points, straight or smooth; `filled` closes it.
+    Line {
+        points: Vec<[f64; 2]>,
+        #[serde(default)]
+        tone: FigureTone,
+        #[serde(default)]
+        smooth: bool,
+        #[serde(default)]
+        dashed: bool,
+        #[serde(default)]
+        filled: bool,
+        /// An arrow at its end.
+        #[serde(default)]
+        arrow: bool,
+    },
+    /// A rectangle around a point, turned by degrees (clockwise as seen).
+    Box {
+        at: [f64; 2],
+        size: [f64; 2],
+        #[serde(default)]
+        angle: f64,
+        #[serde(default)]
+        tone: FigureTone,
+        #[serde(default)]
+        dashed: bool,
+        #[serde(default)]
+        filled: bool,
+    },
+    Disc {
+        at: [f64; 2],
+        radius: f64,
+        #[serde(default)]
+        tone: FigureTone,
+        #[serde(default)]
+        dashed: bool,
+        #[serde(default)]
+        filled: bool,
+    },
+    /// Arrows at both ends and a text in the middle.
+    Measure {
+        from: [f64; 2],
+        to: [f64; 2],
+        text: String,
+        #[serde(default)]
+        tone: FigureTone,
+    },
+    Text {
+        at: [f64; 2],
+        text: String,
+        #[serde(default)]
+        tone: FigureTone,
+        #[serde(default)]
+        align: FigureAlign,
+    },
+    /// Gray values of pixels, row by row from the upper left corner.
+    Pixels {
+        at: [f64; 2],
+        cell: f64,
+        rows: Vec<Vec<u8>>,
+    },
+}
+
+impl Figure {
+    fn problem(&self) -> Option<String> {
+        let size = |n: f64| n.is_finite() && (1.0..=2000.0).contains(&n);
+        if !size(self.width) || !size(self.height) {
+            return Some("a drawing is 1 to 2000 units wide and high".into());
+        }
+        if self.describes.trim().is_empty() {
+            return Some("a drawing says in words what it shows".into());
+        }
+        if self.shapes.is_empty() || self.shapes.len() > MAX_FIGURE_SHAPES {
+            return Some(format!("a drawing has 1 to {MAX_FIGURE_SHAPES} shapes"));
+        }
+        let near = |p: &[f64; 2]| p.iter().all(|n| n.is_finite() && n.abs() <= 10_000.0);
+        let fine = self.shapes.iter().all(|s| match s {
+            FigureShape::Line { points, .. } => {
+                (2..=1000).contains(&points.len()) && points.iter().all(near)
+            }
+            FigureShape::Box {
+                at, size: s, angle, ..
+            } => near(at) && near(s) && s.iter().all(|n| *n >= 0.0) && angle.is_finite(),
+            FigureShape::Disc { at, radius, .. } => {
+                near(at) && near(&[*radius, 0.0]) && *radius >= 0.0
+            }
+            FigureShape::Measure { from, to, .. } => near(from) && near(to),
+            FigureShape::Text { at, .. } => near(at),
+            FigureShape::Pixels { at, cell, rows } => {
+                near(at) && size(*cell) && rows.len() <= 64 && rows.iter().all(|r| r.len() <= 64)
+            }
+        });
+        (!fine).then(|| "a shape of its drawing has no proper place".into())
     }
 }
 
@@ -346,6 +613,15 @@ impl LearningContribution {
             if !range || d.from >= d.to || d.step <= 0.0 || !(d.from..=d.to).contains(&d.start) {
                 return Some("its range is not one".into());
             }
+        }
+        if let Some(problem) = e.figure.as_ref().and_then(Figure::problem) {
+            return Some(problem);
+        }
+        if e.path.as_ref().is_some_and(|p| p.steps.is_empty()) {
+            return Some("a learning path has steps".into());
+        }
+        if e.comparison.as_ref().is_some_and(|c| c.options.len() < 2) {
+            return Some("a comparison has at least two options".into());
         }
         match &e.tutorial {
             Some(t) if !self.files.iter().any(|f| f.path == t.open) => {

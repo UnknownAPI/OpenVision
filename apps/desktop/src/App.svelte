@@ -9,6 +9,7 @@
   import DatasetStudio from '$lib/data/DatasetStudio.svelte';
   import CalibrationStudio from '$lib/studio/CalibrationStudio.svelte';
   import LearnView from '$lib/learn/LearnView.svelte';
+  import LearningCenter from '$lib/learn/LearningCenter.svelte';
   import Toolbar from '$lib/panels/Toolbar.svelte';
   import Tasks from '$lib/panels/Tasks.svelte';
   import ArrangementList from '$lib/shell/ArrangementList.svelte';
@@ -121,7 +122,15 @@
 <!-- Every sheet has its place by itself. One that comes or goes slides over the
      graph, which has its new size at once and shows the same as before. -->
 <div class="relative isolate h-full overflow-clip bg-background" bind:clientWidth={() => wide, (now) => (wide = now || 1440)} bind:clientHeight={() => high, (now) => (high = now || 900)}>
-  {#if bench.studio.open || bench.data.open}
+  {#if bench.learn.center}
+    <div class="flex h-full flex-col gap-2 p-2.5">
+      <div class="flex shrink-0 items-center gap-2">
+        <nav class="ov-sheet flex items-center gap-0.5 !rounded-xl p-[3px]" aria-label="Places"><Places {model} /></nav>
+        <div class="ml-auto text-xs text-muted-foreground"><Tasks {model} below /></div>
+      </div>
+      <div class="min-h-0 flex-1"><LearningCenter {model} /></div>
+    </div>
+  {:else if bench.studio.open || bench.data.open}
     <div class="flex h-full flex-col gap-2 p-2.5">
       <div class="flex shrink-0 items-center gap-2">
         <nav class="ov-sheet flex items-center gap-0.5 !rounded-xl p-[3px]" aria-label="Places"><Places {model} /></nav>

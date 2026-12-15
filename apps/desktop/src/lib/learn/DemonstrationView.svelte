@@ -61,11 +61,11 @@
   {#if unavailable}
     <p class="text-muted-foreground">Not available here: {unavailable}</p>
   {:else}
-    <canvas bind:this={after} class="w-full rounded-md" aria-label="The result"></canvas>
+    <canvas bind:this={after} class="mx-auto block w-full max-w-[30rem] rounded-md" aria-label="The result"></canvas>
     <label class="mt-2 flex items-center gap-2">
       <span class="shrink-0">{demo.name}</span>
       <Slider class="min-w-0 flex-1 accent-primary" min={demo.from} max={demo.to} step={demo.step} bind:value oninput={show} data-testid="demonstration-value" />
-      <output class="w-12 shrink-0 text-right tabular-nums">{value}{demo.unit ? ` ${demo.unit}` : ''}</output>
+      <output class="min-w-12 shrink-0 text-right whitespace-nowrap tabular-nums">{value}{demo.unit ? ` ${demo.unit}` : ''}</output>
     </label>
     {#if shown}
       <dl class="mt-1 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[11px]" data-testid="demonstration-values">
@@ -74,6 +74,6 @@
     {/if}
     {#if problem}<p class="mt-1 text-destructive" role="alert">{problem}</p>{/if}
     <p class="mt-1">{demo.look}</p>
-    <details class="mt-1 text-muted-foreground"><summary>Input image</summary><canvas bind:this={before} class="mt-1 w-full rounded-md" aria-label="Input image"></canvas>Synthetic image. The result is computed by OpenVision nodes.</details>
+    <details class="mt-1 text-muted-foreground"><summary>Input image</summary><canvas bind:this={before} class="mx-auto mt-1 block w-full max-w-[30rem] rounded-md" aria-label="Input image"></canvas>Synthetic image. The result is computed by OpenVision nodes.</details>
   {/if}
 </div>

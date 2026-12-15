@@ -29,7 +29,10 @@ pub use calibration::ExampleCalibrationExtension;
 pub use datasets::ExampleDataExtension;
 pub use journal::Journal;
 
-use ov_core::learning::{LearningContribution, LearningEntry, LearningKind, ParameterNote};
+use ov_core::learning::{
+    Alternative, Figure, FigureAlign, FigureShape, FigureTone, LearningContribution, LearningEntry,
+    LearningKind, Mistake, ParameterNote,
+};
 use ov_core::{
     EnumVariant, ExecContext, Extension, ExtensionCapability, ExtensionId, ExtensionManifest,
     Image, InputDefinition, Literal, NodeDefinition, NodeError, NodeTypeId, OutputDefinition,
@@ -126,6 +129,16 @@ impl Extension for ExampleExtension {
                 mind: "Positions found after it belong to the flipped picture, not to the part."
                     .into(),
             }],
+            mistakes: vec![Mistake {
+                what: "Flipping the image and keeping regions drawn on the unflipped one.".into(),
+                instead: "Draw regions on the flipped image, or flip before anything is placed."
+                    .into(),
+            }],
+            alternatives: vec![Alternative {
+                entry: "node:example.image.invert".into(),
+                when: "Dark and bright are to be exchanged, not left and right.".into(),
+            }],
+            figure: Some(flip_figure()),
             related: vec!["node:example.image.invert".into()],
             ..LearningEntry::new(
                 "example.flip",
@@ -214,6 +227,54 @@ fn flip(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let output = Image::from_vec(input.width(), input.height(), input.format(), data)
         .map_err(|e| NodeError::internal(e.to_string()))?;
     ctx.set_output("image", output)
+}
+
+/// A drawing with its page, as data: the window draws it in its own colours.
+fn flip_figure() -> Figure {
+    let arrow = |from: [f64; 2], to: [f64; 2]| FigureShape::Line {
+        points: vec![from, to],
+        tone: FigureTone::Accent,
+        smooth: false,
+        dashed: false,
+        filled: false,
+        arrow: true,
+    };
+    let part = |x: f64, flip: f64| FigureShape::Line {
+        points: [
+            [0.0, 0.0],
+            [40.0, 0.0],
+            [40.0, 14.0],
+            [14.0, 14.0],
+            [14.0, 50.0],
+            [0.0, 50.0],
+        ]
+        .map(|[u, v]| [x + flip * u, 20.0 + v])
+        .to_vec(),
+        tone: FigureTone::Part,
+        smooth: false,
+        dashed: false,
+        filled: true,
+        arrow: false,
+    };
+    let label = |x: f64, text: &str| FigureShape::Text {
+        at: [x, 90.0],
+        text: text.into(),
+        tone: FigureTone::Line,
+        align: FigureAlign::Middle,
+    };
+    Figure {
+        width: 240.0,
+        height: 96.0,
+        describes: "An angle, and the same angle mirrored about the vertical axis.".into(),
+        caption: "Horizontal flipping exchanges left and right.".into(),
+        shapes: vec![
+            part(40.0, 1.0),
+            arrow([100.0, 45.0], [140.0, 45.0]),
+            part(200.0, -1.0),
+            label(60.0, "Image"),
+            label(180.0, "Flipped"),
+        ],
+    }
 }
 
 #[cfg(test)]

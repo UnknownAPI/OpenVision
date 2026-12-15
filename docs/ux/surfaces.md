@@ -22,7 +22,7 @@ changes of this table yet.
 | Annotation | letters of the tools did nothing after a button was pressed (found by CI) | they hold in the whole view | component | to be read in CI |
 | Calibration and measurement studios | method options without default | rows with default and reset | page, component | |
 | Keys | *none*, *No keys* | *Assign*, *Remove shortcut* | page | |
-| Learning Center | conversational titles | names of the subject | page, component | concepts and node texts not revised |
+| Learning Center | conversational titles; long pages in a narrow panel; no way through a subject; nodes explained by one catalog paragraph | a place of its own with sections, paths, method comparisons, figures, parameter reference; the panel keeps F1 help | page, component | catalog descriptions of nodes still to be revised |
 | Dataset and batch panel | samples, runs and results in one row of controls | samples at the left, *Batch run* beside them: what is missing, counts, expected and found | page, component | |
 | Debugger, recordings, timings | lists without headings; identifiers of types | call stack, computed values and breakpoints apart; a recording as events and values; types by name; *Expand all* | page, component | |
 | Outputs of a node | their buttons did not answer the mouse after they moved into the line that can be dragged (found by CI) | a press on a control is not the beginning of a drag | page with a real pointer, component | to be read in CI |

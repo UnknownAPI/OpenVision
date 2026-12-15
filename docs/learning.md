@@ -8,16 +8,25 @@ the window, with `ov learn` and through MCP.
 
 | Kind | |
 | --- | --- |
-| Guide | How something is done. A guide may have a demonstration. |
+| Path | Ordered steps towards one goal, each saying why it comes. |
+| Comparison | One question and several methods: when to choose each, what it needs, where it ends. |
+| Guide | How something is done. |
 | Tutorial | Something one does, step by step, in a workflow of one's own. |
 | Example | Files that open and run as they are, in a copy. |
-| Concept | A word of the trade and what it is for. |
-| Node | What the inputs of a node do, beyond their descriptions. Every node has a page: its definition comes from the catalog. |
-| Problem | What a code of a diagnostic means, why it happens, what helps. |
+| Concept | A term of the trade, what it is for and how it fails. |
+| Node | How an algorithm works, when it suits, its parameters, common mistakes, accuracy, computation time and alternatives. Every node has a page: its definition comes from the catalog. |
+| Problem | What a code of a diagnostic means, why it happens, what to do. |
+| Demonstration | One value to change on a drawn image, computed by OpenVision nodes. |
 
-Parameter notes say what more and less of something does and where it stops
+An entry may have a **figure**: shapes as data in the tones of the theme,
+described for those who cannot see it ([ADR 0085](adr/0085-learning-center.md)).
+The figures of `ov-learn` are computed from what they show (`src/figures.rs`).
+
+Parameter notes say what a higher and a lower value does and where it stops
 being useful. They recommend no number: which one is right depends on the
-pictures.
+images. Texts claim no accuracy or speed that was not measured; where a number
+is given, it is arithmetic (an angle error over a distance, an overlap of two
+boxes), not a performance figure.
 
 **Examples** say what stands behind them (synthetic, real images, trained model,
 illustrative, independently validated), their licence and where their pictures
@@ -41,8 +50,17 @@ them.
 
 ## In the window
 
-*Learn* is one of the subjects of the panel on the left. Nothing is read for it
-before it is looked at. It is reached from where a question comes up:
+The **Learning Center** is a place like the studios: *Learn* among the places,
+*Learning Center* in the command palette, or the expand button of the panel. It
+has a navigation by section (learning paths, choosing a method, algorithms,
+concepts and guides, demonstrations, examples and tutorials, troubleshooting),
+search, the page, and an outline of the page in wide windows. Paths show which
+of their steps were viewed; a page that is a step shows its path and the next
+step. Alt+Left goes back through its pages.
+
+*Learn* is also one of the subjects of the panel on the left, for help beside
+the work. Nothing is read for it before it is looked at. It is reached from where
+a question comes up:
 
 - **F1** explains the chosen node, also from its properties;
 - the name of a property opens what it does, with more, less and what to mind;
@@ -71,8 +89,10 @@ extension is loaded. Texts are shown as plain text: nothing in them is
 carried out or opened. Several extensions may say something about the same node.
 
 `crates/ov-cli/tests/learning.rs` checks the content against the program: that
-nodes, inputs, codes and related entries exist, that every demonstration runs over
+nodes, inputs, codes, related entries, alternatives, path steps and compared
+options exist (or are missing from this build only), that every demonstration runs over
 its range, that every example opens and runs from its copy, and that the
 tutorial can be done as it says.
 
-Decisions: [ADR 0082](adr/0082-learning-as-contributions.md).
+Decisions: [ADR 0082](adr/0082-learning-as-contributions.md),
+[ADR 0085](adr/0085-learning-center.md).

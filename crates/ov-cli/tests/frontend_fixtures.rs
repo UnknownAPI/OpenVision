@@ -1397,13 +1397,18 @@ fn learning_answers_are_up_to_date() {
         "openvision.tutorial.first",
         "openvision.demo.area",
         "openvision.example.part-check",
+        "openvision.path.measure",
+        "openvision.comparison.defects",
+        "openvision.concept.caliper",
         "node:std.image.threshold",
+        "node:std.inspect.surface",
         "code:image-not-found",
     ]
     .map(|id| (id, page(id)))
     .into();
     let answers = serde_json::json!({
         "list": ov_session::learn::find(&registry, "", None),
+        "nodes": ov_session::learn::find(&registry, "", Some(ov_core::learning::LearningKind::Node)),
         "pages": pages,
     });
     let mut stale = Vec::new();

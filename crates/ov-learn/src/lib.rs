@@ -1,8 +1,9 @@
 //! What explains OpenVision in OpenVision. The texts are in `content/`; the
-//! pictures of demonstrations and of the tutorial are drawn here, the same
+//! drawings and the pictures of demonstrations and of the tutorial are drawn here, the same
 //! ones each time. An ordinary extension: another one contributes in the same
 //! way ([`ov_core::Registrar::register_learning`]).
 
+mod figures;
 mod pictures;
 
 use ov_core::learning::{LearningContribution, LearningEntry};
@@ -14,7 +15,7 @@ pub const EXTENSION_ID: &str = "openvision.learn";
 
 pub struct LearnExtension;
 
-const TEXTS: [(&str, &str); 7] = [
+const TEXTS: [(&str, &str); 9] = [
     ("guides", include_str!("../content/guides.json")),
     ("tutorial", include_str!("../content/tutorial.json")),
     (
@@ -23,7 +24,9 @@ const TEXTS: [(&str, &str); 7] = [
     ),
     ("examples", include_str!("../content/examples.json")),
     ("concepts", include_str!("../content/concepts.json")),
-    ("nodes", include_str!("../content/nodes.json")),
+    ("algorithms", include_str!("../content/algorithms.json")),
+    ("comparisons", include_str!("../content/comparisons.json")),
+    ("paths", include_str!("../content/paths.json")),
     ("problems", include_str!("../content/problems.json")),
 ];
 
@@ -131,8 +134,9 @@ pub fn contributions() -> Result<Vec<LearningContribution>, String> {
     for (name, text) in TEXTS {
         let entries: Vec<LearningEntry> =
             serde_json::from_str(text).map_err(|e| format!("{name}: {e}"))?;
-        for entry in entries {
+        for mut entry in entries {
             let id = entry.id.clone();
+            entry.figure = figures::of(&id);
             let mut one = LearningContribution::new(entry);
             for (path, bytes) in files_of(&id) {
                 one = one.with_file(*path, *bytes);
@@ -140,6 +144,9 @@ pub fn contributions() -> Result<Vec<LearningContribution>, String> {
             one = match id.as_str() {
                 "openvision.demo.contrast" => one.with_picture(pictures::steps),
                 "openvision.demo.arc" => one.with_picture(pictures::disc),
+                "openvision.demo.background" => one.with_picture(pictures::stained),
+                "openvision.demo.smoothing" => one.with_picture(pictures::lines),
+                "openvision.demo.score" => one.with_picture(pictures::brackets),
                 id if id.starts_with("openvision.demo.") => one.with_picture(pictures::worn),
                 "openvision.tutorial.first" => one
                     .with_file("first_inspection.ovflow.json", EMPTY.as_bytes())
@@ -161,9 +168,10 @@ impl Extension for LearnExtension {
             version: Version::new(0, 1, 0),
             sdk_version: SDK_VERSION,
             license: "Apache-2.0".into(),
-            description: "Guides, concepts, notes on nodes and parameters, problems and their \
-                          reasons, demonstrations, examples and a first tutorial."
-                .into(),
+            description:
+                "Learning paths, guides, concepts, algorithms and their parameters, comparisons \
+                          of methods, problems, demonstrations, examples and a first tutorial."
+                    .into(),
         }
     }
 

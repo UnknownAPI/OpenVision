@@ -2,6 +2,7 @@
 import type { ExtensionId } from "./ExtensionId";
 import type { Found } from "./Found";
 import type { LearningEntry } from "./LearningEntry";
+import type { NodeDemonstration } from "./NodeDemonstration";
 import type { NodeHelp } from "./NodeHelp";
 
 /**
@@ -23,4 +24,17 @@ unavailable?: string, related: Array<Found>,
 /**
  * Examples and tutorials that use the node.
  */
-used_in: Array<Found>, };
+used_in: Array<Found>, 
+/**
+ * What its alternatives, steps and options name. What this build does
+ * not have is missing.
+ */
+leads: { [key in string]: Found }, 
+/**
+ * Demonstrations of the node.
+ */
+demonstrations: Array<NodeDemonstration>, 
+/**
+ * Learning paths it is a step of.
+ */
+paths: Array<Found>, };

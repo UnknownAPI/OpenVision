@@ -105,6 +105,7 @@ export class ProjectModel {
       const error = bench.active.error;
       if (error) return error.message;
     } else {
+      bench.learn.exit();
       bench.studio.leave();
       await bench.data.enter();
       if (!(await bench.data.createIn(join(folder, path), clean.split('/').pop()!))) {
@@ -243,6 +244,7 @@ export class ProjectModel {
     if (entry.category === 'workflow') await bench.open(file);
     else if (entry.format === 'openvision.experiment') await this.#openExperiment(file);
     else if (entry.category === 'dataset' && entry.format !== undefined) {
+      bench.learn.exit();
       bench.studio.leave();
       await bench.data.enter();
       await bench.data.openAt(file);

@@ -491,7 +491,7 @@ export class FakeBackend implements Backend {
   /** Answers of the operations on files, of a profile and of a recording. */
   files: Partial<WorkbenchAnswers> = { tasks: { tasks: [], active: 0, waiting: 0 } };
   profileWorkflow = () => this.#answer('profileWorkflow', [], () => this.files.profile!);
-  learning = learning as unknown as { list: LearningPage; pages: Record<string, LearningView> };
+  learning = learning as unknown as { list: LearningPage; nodes: LearningPage; pages: Record<string, LearningView> };
   /** Steps of a tutorial that hold, and what the document must be for them in a test. */
   reached: () => boolean[] = () => [];
   stepsReached = (id: string, shown: string | null) => this.#answer('stepsReached', [id, shown], () => this.reached());
@@ -513,7 +513,8 @@ export class FakeBackend implements Backend {
       const asked = request as unknown as WorkbenchRequest;
       if (asked.op === 'learn') {
         const words = (asked.text ?? '').toLowerCase();
-        const all = this.learning.list.found.filter((f) => `${f.title} ${f.summary}`.toLowerCase().includes(words) && (!asked.kind || f.kind === asked.kind));
+        const among = asked.kind === 'node' ? this.learning.nodes.found : this.learning.list.found;
+        const all = among.filter((f) => `${f.title} ${f.summary}`.toLowerCase().includes(words) && (!asked.kind || f.kind === asked.kind));
         return { found: all, total: all.length } as unknown as WorkbenchAnswers[O];
       }
       if (asked.op === 'learn_about') {

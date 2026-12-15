@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use ov_core::learning::{Goal, LearningEntry, LearningKind, ParameterNote};
+use ov_core::learning::{Demonstration, Goal, LearningEntry, LearningKind, ParameterNote};
 use ov_core::{
     ExtensionId, Image, InterfaceId, Literal, NodeDefinition, NodeTypeId, Registry, Value,
 };
@@ -32,6 +32,14 @@ pub struct Found {
     pub kind: LearningKind,
     pub title: String,
     pub summary: String,
+    /// What it belongs to: the topic of an entry, the category of a node.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional))]
+    pub topic: String,
+    /// A node of which more is said than its definition says.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub explained: bool,
     /// Where it was found, when not in its title: a parameter, a code.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -82,6 +90,26 @@ pub struct LearningView {
     pub related: Vec<Found>,
     /// Examples and tutorials that use the node.
     pub used_in: Vec<Found>,
+    /// What its alternatives, steps and options name. What this build does
+    /// not have is missing.
+    pub leads: BTreeMap<String, Found>,
+    /// Demonstrations of the node.
+    pub demonstrations: Vec<NodeDemonstration>,
+    /// Learning paths it is a step of.
+    pub paths: Vec<Found>,
+}
+
+/// A demonstration that is shown on the page of a node.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct NodeDemonstration {
+    pub id: String,
+    pub title: String,
+    pub demonstration: Demonstration,
+    /// Why it cannot be shown here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub unavailable: Option<String>,
 }
 
 /// An example in a folder of its own.
@@ -135,18 +163,76 @@ impl LearnError {
 
 const NODE: &str = "node:";
 
-/// Whether every word is the beginning of one in `text`; better the earlier it stands.
-fn hit(text: &str, words: &[String]) -> Option<usize> {
+/// Where `word` is the beginning of a word of `text`.
+fn hit(text: &str, word: &str) -> Option<usize> {
     let text = text.to_lowercase();
-    let mut at = 0;
-    for word in words {
-        let found = text.match_indices(word.as_str()).find(|(i, _)| {
-            let before = text[..*i].chars().next_back();
-            before.is_none_or(|c| !c.is_alphanumeric())
-        });
-        at += found?.0;
+    let mut all = text.match_indices(word);
+    let begins = |i: usize| {
+        let before = text[..i].chars().next_back();
+        before.is_none_or(|c| !c.is_alphanumeric())
+    };
+    all.find(|(i, _)| begins(*i)).map(|(i, _)| i)
+}
+
+/// What is searched, the weight of finding something there (less is better)
+/// and what is said about the place, if the title does not show it.
+struct Field {
+    weight: usize,
+    text: String,
+    place: Option<String>,
+}
+
+impl Field {
+    fn new(weight: usize, text: impl Into<String>) -> Self {
+        Self {
+            weight,
+            text: text.into(),
+            place: None,
+        }
     }
-    Some(at)
+    fn named(weight: usize, text: &str) -> Self {
+        Self {
+            place: Some(text.to_owned()),
+            ..Self::new(weight, text)
+        }
+    }
+}
+
+/// How well something fits: every word is found somewhere, each where it
+/// weighs least. The place is the one of the first word that has one.
+fn fits(fields: &[Field], words: &[String]) -> Option<(usize, usize, Option<String>)> {
+    let (mut weight, mut at, mut place) = (0, 0, None);
+    for word in words {
+        let found = fields
+            .iter()
+            .filter_map(|f| hit(&f.text, word).map(|i| (f, i)));
+        let (field, i) = found.min_by_key(|(f, i)| (f.weight, *i))?;
+        weight += field.weight;
+        at += i;
+        place = place.or_else(|| field.place.clone());
+    }
+    Some((weight, at, place))
+}
+
+/// Everything an entry says beside its title, the other words for it and codes.
+fn said(e: &LearningEntry) -> String {
+    let mut all = e.text.clone();
+    for part in [&e.method, &e.suited, &e.unsuited, &e.accuracy, &e.cost] {
+        all.extend(part.iter().cloned());
+    }
+    for m in &e.mistakes {
+        all.extend([m.what.clone(), m.instead.clone()]);
+    }
+    for p in &e.parameters {
+        all.extend([p.controls.clone(), p.mind.clone()]);
+    }
+    if let Some(c) = &e.comparison {
+        all.push(c.question.clone());
+        for o in &c.options {
+            all.extend([o.name.clone(), o.choose.clone(), o.limits.clone()]);
+        }
+    }
+    all.join(" ")
 }
 
 fn of_entry(e: &LearningEntry) -> Found {
@@ -155,6 +241,8 @@ fn of_entry(e: &LearningEntry) -> Found {
         kind: e.kind,
         title: e.title.clone(),
         summary: e.summary.clone(),
+        topic: e.topic.clone(),
+        explained: false,
         where_: None,
     }
 }
@@ -166,68 +254,77 @@ fn of_node(d: &NodeDefinition) -> Found {
         kind: LearningKind::Node,
         title: d.display_name.clone(),
         summary: first.unwrap_or_default().trim_end_matches(';').to_owned(),
+        topic: d.category.clone(),
+        explained: false,
         where_: None,
     }
+}
+
+/// Notes on a node are read where the node is, if this build has it.
+fn with_node(registry: &Registry, e: &LearningEntry) -> Option<NodeTypeId> {
+    let here = |n: &&NodeTypeId| registry.node(n).is_some();
+    (e.kind == LearningKind::Node)
+        .then(|| e.nodes.iter().find(here).cloned())
+        .flatten()
 }
 
 /// Finds entries and nodes by words, of one kind if `kind` says which;
 /// without words, all entries that are no notes on a node.
 pub fn find(registry: &Registry, text: &str, kind: Option<LearningKind>) -> LearningPage {
     let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
-    let mut all: Vec<((u8, usize, String), Found)> = Vec::new();
-    let mut add = |rank: Option<(u8, usize, Option<String>)>, found: Found| {
-        if let Some((rank, at, place)) = rank {
-            let key = (rank, at, found.title.to_lowercase());
-            all.push((
-                key,
-                Found {
-                    where_: place,
-                    ..found
-                },
-            ));
+    let mut all: Vec<((usize, usize, String), Found)> = Vec::new();
+    let mut add = |fields: &[Field], found: Found| {
+        if let Some((weight, at, place)) = fits(fields, &words) {
+            let key = (weight, at, found.title.to_lowercase());
+            let where_ = place;
+            all.push((key, Found { where_, ..found }));
         }
     };
     let wanted = |k: LearningKind| kind.is_none_or(|kind| kind == k);
     for (c, _) in registry.learning() {
         let e = &c.entry;
-        // Notes on a node are read where the node is.
-        if !wanted(e.kind) || (e.kind == LearningKind::Node && words.is_empty()) {
+        let note = e.kind == LearningKind::Node;
+        if !wanted(e.kind) || (note && (words.is_empty() || with_node(registry, e).is_some())) {
             continue;
         }
-        let whole = || format!("{} {}", e.summary, e.text.join(" "));
-        let code = || e.codes.iter().find(|c| hit(c, &words).is_some());
-        let rank = if words.is_empty() {
-            Some((0, 0, None))
-        } else if let Some(at) = hit(&e.title, &words) {
-            Some((0, at, None))
-        } else if let Some(code) = code() {
-            Some((0, 0, Some(code.clone())))
-        } else if let Some(at) = hit(&e.also.join(" "), &words) {
-            Some((1, at, None))
-        } else {
-            hit(&whole(), &words).map(|at| (3, at, None))
-        };
-        add(rank, of_entry(e));
+        let mut fields = vec![
+            Field::new(0, e.title.as_str()),
+            Field::new(1, e.also.join(" ")),
+            Field::new(3, format!("{} {}", e.summary, e.topic)),
+            Field::new(4, said(e)),
+        ];
+        fields.extend(e.codes.iter().map(|c| Field::named(0, c)));
+        add(&fields, of_entry(e));
     }
     if wanted(LearningKind::Node) && (!words.is_empty() || kind.is_some()) {
         for node in registry.nodes() {
             let d = &node.definition;
-            let name = format!("{} {}", d.display_name, d.id);
-            let port = || {
-                let port = d
-                    .inputs
-                    .iter()
-                    .find(|p| hit(&p.display_name, &words).is_some());
-                port.map(|p| (2, 0, Some(p.display_name.clone())))
-            };
-            let rank = match hit(&name, &words) {
-                Some(at) => Some((1, at, None)),
-                None => port().or_else(|| {
-                    let text = format!("{} {}", d.category, d.description);
-                    hit(&text, &words).map(|at| (4, at, None))
-                }),
-            };
-            add(rank, of_node(d));
+            let mut fields = vec![
+                Field::new(1, format!("{} {}", d.display_name, d.id)),
+                Field::new(5, format!("{} {}", d.category, d.description)),
+            ];
+            let ports = d.inputs.iter().map(|p| &p.display_name);
+            fields.extend(ports.map(|name| Field::named(2, name)));
+            let mut explained = None;
+            for (c, _) in registry.learning() {
+                let e = &c.entry;
+                if e.kind == LearningKind::Node && e.nodes.contains(&d.id) {
+                    explained = explained.or(Some(e.summary.clone()));
+                    fields.push(Field::new(2, e.also.join(" ")));
+                    fields.push(Field::new(4, format!("{} {}", e.summary, said(e))));
+                }
+            }
+            let found = of_node(d);
+            let summary = explained.clone().unwrap_or(found.summary.clone());
+            let explained = explained.is_some();
+            add(
+                &fields,
+                Found {
+                    explained,
+                    summary,
+                    ..found
+                },
+            );
         }
     }
     all.sort_by(|a, b| a.0.cmp(&b.0));
@@ -277,6 +374,9 @@ pub fn about(registry: &Registry, id: &str) -> Result<LearningView, LearnError> 
             unavailable: None,
             related: Vec::new(),
             used_in: Vec::new(),
+            leads: BTreeMap::new(),
+            demonstrations: Vec::new(),
+            paths: paths_with(registry, id),
             node: Some(NodeHelp {
                 definition: node.definition.clone(),
                 extension: node.extension.clone(),
@@ -307,6 +407,13 @@ pub fn about(registry: &Registry, id: &str) -> Result<LearningView, LearnError> 
                 } else {
                     view.related.push(of_entry(e));
                 }
+            } else if let Some(d) = e.demonstration.as_ref().filter(|_| names) {
+                view.demonstrations.push(NodeDemonstration {
+                    id: e.id.clone(),
+                    title: e.title.clone(),
+                    demonstration: d.clone(),
+                    unavailable: cannot_show(registry, c),
+                });
             } else if in_steps() || uses() {
                 view.used_in.push(of_entry(e));
             } else if names {
@@ -316,14 +423,29 @@ pub fn about(registry: &Registry, id: &str) -> Result<LearningView, LearnError> 
         if let Some(e) = &view.entry {
             let more = listed(registry, &e.related);
             view.related.extend(more);
+            view.leads = leads(registry, e);
         }
+        // What is on the page already is not linked as well.
+        let said = |f: &Found| {
+            view.demonstrations.iter().any(|d| d.id == f.id)
+                || view.paths.iter().any(|p| p.id == f.id)
+                || view.leads.contains_key(&f.id)
+        };
+        let related = std::mem::take(&mut view.related);
+        view.related = related.into_iter().filter(|f| !said(f)).collect();
         once(&mut view.related);
         return Ok(view);
     }
     let (c, by) = registry.learning_entry(id).ok_or_else(unknown)?;
+    if let Some(node) = with_node(registry, &c.entry) {
+        return about(registry, &format!("{NODE}{node}"));
+    }
     let nodes = c.entry.nodes.iter().filter_map(|n| registry.node(n));
     let mut related: Vec<Found> = nodes.map(|n| of_node(&n.definition)).collect();
     related.extend(listed(registry, &c.entry.related));
+    let leads = leads(registry, &c.entry);
+    let paths = paths_with(registry, id);
+    related.retain(|f| !leads.contains_key(&f.id) && paths.iter().all(|p| p.id != f.id));
     once(&mut related);
     Ok(LearningView {
         id: id.to_owned(),
@@ -338,7 +460,28 @@ pub fn about(registry: &Registry, id: &str) -> Result<LearningView, LearnError> 
         unavailable: cannot_show(registry, c),
         related,
         used_in: Vec::new(),
+        leads,
+        demonstrations: Vec::new(),
+        paths,
     })
+}
+
+/// What alternatives, steps and options of an entry name, as far as it is here.
+fn leads(registry: &Registry, entry: &LearningEntry) -> BTreeMap<String, Found> {
+    let ids: Vec<String> = entry.leads().map(str::to_owned).collect();
+    let found = listed(registry, &ids).into_iter();
+    found.map(|f| (f.id.clone(), f)).collect()
+}
+
+/// The learning paths that go through `id`. The page of a node is also the
+/// page of the notes on it.
+fn paths_with(registry: &Registry, id: &str) -> Vec<Found> {
+    let entries = registry.learning().map(|(c, _)| &c.entry);
+    let through = |e: &&LearningEntry| {
+        let mut steps = e.path.iter().flat_map(|p| &p.steps);
+        steps.any(|s| s.entry == id)
+    };
+    entries.filter(through).map(of_entry).collect()
 }
 
 /// Each thing once, where it stands first.
@@ -353,7 +496,11 @@ fn listed(registry: &Registry, ids: &[String]) -> Vec<Found> {
             let node = registry.node(&NodeTypeId::new(node).ok()?)?;
             Some(of_node(&node.definition))
         }
-        None => registry.learning_entry(id).map(|(c, _)| of_entry(&c.entry)),
+        None => {
+            let (c, _) = registry.learning_entry(id)?;
+            let node = with_node(registry, &c.entry).and_then(|n| registry.node(&n));
+            Some(node.map_or_else(|| of_entry(&c.entry), |n| of_node(&n.definition)))
+        }
     };
     ids.iter().filter_map(one).collect()
 }

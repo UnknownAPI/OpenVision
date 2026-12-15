@@ -169,6 +169,7 @@ export class Workbench {
     else this.panes = this.panes.map((other, i) => (i === this.focus ? model : other)) as typeof this.panes;
     this.studio.leave();
     this.data.leave();
+    this.learn.center = false;
   }
 
   /** The next one, or the one before. */

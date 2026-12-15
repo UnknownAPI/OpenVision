@@ -252,7 +252,7 @@ port for that other one. Refused with `duplicate-interface` when `to` exists, an
 one node have to publish the same outputs.
 
 Changing an identifier is a breaking
-change for whoever supplies the variable from outside (`ov run --var`, `--input`). To
+change for whoever supplies the variable from outside (`ov run`). To
 change what is displayed, set `name` with `set_variable`.
 
 ## Files changed by other programs

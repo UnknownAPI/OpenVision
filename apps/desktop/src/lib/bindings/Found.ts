@@ -10,6 +10,14 @@ export type Found = {
  */
 id: string, kind: LearningKind, title: string, summary: string, 
 /**
+ * What it belongs to: the topic of an entry, the category of a node.
+ */
+topic?: string, 
+/**
+ * A node of which more is said than its definition says.
+ */
+explained?: boolean, 
+/**
  * Where it was found, when not in its title: a parameter, a code.
  */
 where_?: string, };

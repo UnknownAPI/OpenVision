@@ -39,7 +39,7 @@
       .map((e) => ({ id: `file ${e.path}`, name: e.path.split('/').pop()!, also: `${e.path} ${e.name ?? ''} ${e.category}`, group: e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')) : bench.project.name, run: () => bench.project.open(e) })),
   );
   const model = $derived(bench.active);
-  const atWork = $derived(!bench.studio.open && !bench.data.open);
+  const atWork = $derived(!bench.studio.open && !bench.data.open && !bench.learn.center);
   const nodes = $derived<Entry[]>(atWork ? model.graph.nodes.map((n) => ({ id: `node ${n.id}`, name: n.id, also: n.data.title, group: 'In this graph', run: () => model.focusNode(n.id) })) : []);
   const kinds = $derived<Entry[]>(atWork ? (model.catalog?.nodes ?? []).map(({ definition: d }) => ({ id: `add ${d.id}`, name: `Add ${d.display_name}`, also: `${d.id} ${d.category ?? ''}`, group: 'Node', run: () => carry.add({ kind: 'node', id: d.id, name: d.display_name, definition: d }, model) })) : []);
 
