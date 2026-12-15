@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import { fixtures } from '../../test/fake-backend';
-import { edgeId, parseEdgeId, projectGraph } from './projection';
+import { edgeId, heldView, parseEdgeId, projectGraph } from './projection';
 
 function definitions(nodes: CatalogNode[] = fixtures.catalog().nodes) {
   return new Map(nodes.map((node) => [node.definition.id, node]));
@@ -228,5 +228,14 @@ describe('edge ids', () => {
   it('round-trip, including node ids that contain dots and dashes', () => {
     expect(parseEdgeId(edgeId('a.b-c_2', 'port_1'))).toEqual({ node: 'a.b-c_2', port: 'port_1' });
     expect(parseEdgeId('nocolon')).toBeNull();
+  });
+});
+
+describe('a node in the hand', () => {
+  it('is drawn from its definition alone, as it will stand in the graph', () => {
+    const definition = fixtures.catalog().nodes.find((n) => n.definition.inputs.length > 0)!.definition;
+    const view = heldView('n1', 'Held', definition, new Map());
+    expect(view.inputs.map((i) => i.id)).toEqual(definition.inputs.map((i) => i.id));
+    expect(view.inputs.some((i) => i.kind === 'unbound')).toBe(false);
   });
 });

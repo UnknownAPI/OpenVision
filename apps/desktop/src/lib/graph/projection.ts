@@ -509,6 +509,7 @@ export function heldView(id: NodeId, name: string, definition: NodeDefinition | 
     subgraphs: {},
     layout: { nodes: {}, viewport: { x: 0, y: 0, zoom: 1 } },
     diagnostics: [],
+    interface: {},
   } as unknown as DocumentState;
   const view = projectGraph(alone, new Map(), null, types).nodes[0]!.data;
   return { ...view, inputs: view.inputs.map((input) => (input.kind === 'unbound' ? { ...input, kind: 'connection' } : input)) };

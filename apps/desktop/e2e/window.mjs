@@ -93,8 +93,9 @@ await scenario(
     check(await seen(tid('workflow-panel')), 'Ctrl 1 the workflow');
     await click('file-menu');
     check(await seen('[aria-label="Save as"]'), 'the file menu is open');
+    check((await focus()) === 'New workflow', 'opened, the focus is on its first command');
     await page.key('ArrowDown', { keyCode: 40 });
-    check((await focus()) === 'New workflow', 'the arrow keys go through it');
+    check((await focus()) === 'Open', 'the arrow keys go through it');
     await page.key('Escape', { keyCode: 27 });
     await page.pause(100);
     check(!(await seen('[aria-label="Save as"]')) && (await focus()) === 'file-menu', 'Escape closes it and the focus is back');
