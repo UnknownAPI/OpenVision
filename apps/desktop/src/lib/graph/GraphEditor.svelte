@@ -19,8 +19,9 @@
 
 <SvelteFlowProvider>
 <div class="relative flex h-full w-full flex-col">
+  <!-- At the top of the graph, one below the other: where it is, then what the window has to say. -->
+  <div class="@container pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-start gap-2 p-2" data-testid="graph-top">
   {#if model.scope !== null}
-  <div class="@container pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start gap-1.5 p-2">
   <!-- Where the canvas is, inside a subgraph: the way back to the workflow. -->
   <nav class="ov-sheet pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-0.5 !rounded-xl p-[3px] text-xs" aria-label="Graph shown" data-testid="breadcrumbs">
     <button
@@ -74,10 +75,10 @@
       {/if}
     {/if}
   </nav>
-  </div>
   {/if}
+  {#if notices}<div class="pointer-events-none flex flex-col gap-2 self-stretch">{@render notices(model)}</div>{/if}
+  </div>
   <div class="relative min-h-0 flex-1">
-    {#if notices}<div class="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-col gap-2">{@render notices(model)}</div>{/if}
     <GraphCanvas {model} {pane} />
     {#if pane === 0}<Start {model} />{/if}
   </div>

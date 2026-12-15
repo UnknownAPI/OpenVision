@@ -98,7 +98,7 @@ await scenario(
   async ({ page, file, answer, q, tid, text, click, check, shot, there, gone, has, until }) => {
     const hand = handOf(page);
     const middle = (id) => page.evaluate(`(() => { const r = ${q(id)}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-    const changed = () => page.evaluate(`document.querySelector('[aria-label="Save"] .bg-primary') !== null`);
+    const changed = () => page.evaluate(`document.querySelector('[data-testid="file-menu"] .ov-dot[title="Not saved"]') !== null`);
 
     console.log('a node explained');
     await there('node-mask');

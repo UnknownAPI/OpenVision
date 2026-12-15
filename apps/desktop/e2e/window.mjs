@@ -46,7 +46,7 @@ await scenario(
     const still = async (a, b, what) => {
       check(Math.abs(a.x - b.x) < 1.5 && Math.abs(a.y - b.y) < 1.5, `${what} (moved ${(b.x - a.x).toFixed(1)}, ${(b.y - a.y).toFixed(1)})`);
     };
-    const changed = () => page.evaluate(`document.querySelector('[aria-label="Save"] .bg-primary') !== null`);
+    const changed = () => page.evaluate(`document.querySelector('[data-testid="file-menu"] .ov-dot[title="Not saved"]') !== null`);
     const settled = () => page.pause(350);
     const wide = '[aria-label="Width of the panel"]';
     const panel = 'aside[aria-label="Panel"]';

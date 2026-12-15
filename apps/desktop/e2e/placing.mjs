@@ -170,7 +170,7 @@ await scenario(
     await shot('p7-what-can-follow');
 
     await page.key('s', { code: 'KeyS', keyCode: 83, modifiers: 2 });
-    await page.waitFor(`document.querySelector('[aria-label="Save"] .bg-primary') === null`, 'the save', 10_000);
+    await page.waitFor(`document.querySelector('[data-testid="file-menu"] .ov-dot[title="Not saved"]') === null`, 'the save', 10_000);
     await page.pause(500);
     const saved = JSON.parse(readFileSync(file('foreground_ratio.ovflow.json'), 'utf8'));
     check(saved.nodes[by]?.inputs?.image?.connection?.node === 'gray', 'the file has the node and its connection');

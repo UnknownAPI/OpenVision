@@ -84,13 +84,14 @@ await inBrowser(join(here, 'dist'), 9384, async (page, site) => {
       else if (after.back !== String(i)) await wrong(`${what} does not give the focus back (${after.back})`);
     }
     // Tab, as far as a page usually goes.
-    await page.evaluate(`(() => { const e = document.createElement('button'); e.id = 'before-all'; document.body.prepend(e); e.focus(); })()`);
+    await page.evaluate(`(() => { document.getElementById('before-all')?.remove(); const e = document.createElement('button'); e.id = 'before-all'; e.textContent = 'Start of the check'; document.body.prepend(e); e.focus(); })()`);
     const told = new Set();
     for (let n = 0; n < 160; n++) {
       await press('Tab');
       const at = await page.evaluate(`(() => {
         const e = document.activeElement;
-        if (!e || e === document.body) return null;
+        // Round once: back at the button the check began from, which is not of the page.
+        if (!e || e === document.body || e.id === 'before-all') return null;
         const r = e.getBoundingClientRect();
         const look = (x) => [null, '::after'].map((part) => { const s = getComputedStyle(x, part); return [s.outlineStyle === 'none' ? '' : s.outlineWidth + s.outlineColor, s.boxShadow, s.backgroundColor, s.borderColor, s.opacity].join('|'); }).join();
         const around = [e, e.parentElement, e.parentElement?.parentElement].filter(Boolean);
