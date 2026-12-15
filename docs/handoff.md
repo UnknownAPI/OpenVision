@@ -58,7 +58,23 @@ Last updated: 2026-12-15 (M8.5 merged with PR #10 as `969cf89`; M9 accepted and 
   test of the thread budget counted threads other tests of the process had taken and has a process
   of its own now (`crates/ov-core/tests/threads.rs`). The steps after those have **not run yet**.
   Next: what surfaces.md has open.
-  **Newest** (2026-12-15, after `6783dbd`): the window has fewer islands, as the user asked. One
+  **Newest** (2026-12-15, `f36ae69` to `3774080`): the user asked to validate the real application
+  before more redesign. The recorded run of the **built application** in graphical CI on `27e978a`
+  (Recordings 49512665268) passed 16 of 19 scenarios; the three failures (graph-editing lost the note
+  tool with several nodes chosen, journeys measured a place before its list opened, window toggled
+  properties with nothing chosen) are corrected in `383d8d9` and are to be read again. Since then:
+  properties linger 250 ms, can be **pinned or put away** (Ctrl Shift B), and move the graph only
+  when they cover the choice, only on the side that shrank, never during a press, drag, wire or
+  carry and never back (`graph/uncover.ts`); the bottom bar keeps Run, Debug, Live, undo, status,
+  find and note in place and only zoom/fit/map give way to the arrange tools; what folds away is in
+  **More tools**; **Live** shows unavailable, off, idle, pending, running, cancelling and failed from
+  the model's state; Option and a digit work on a Mac; the calibration tab survives place switches;
+  the node in the hand **unfolds from its head** and says its name when the graph is far away; the
+  graph no longer draws over the top bar; **places can be contributed** (`contributePlace`).
+  New real-app evidence comes from `e2e/sizes.mjs` (four sizes, scales 1 and 2, light and dark;
+  in both CI jobs) and from `interaction.mjs` measuring the library drag on 1000 nodes and during a
+  run; **neither has run yet**. Checked locally by 694 component tests and `pnpm check:window`.
+  **Before it** (2026-12-15, after `6783dbd`): the window has fewer islands, as the user asked. One
   bar at the top on the window's ground holds the **place switch** (Workflow, Datasets, Calibrate,
   Learning Center; Alt 1 to 4), the document tabs (the active name opens the file menu), Save and
   the tasks; it is the same in every place. The panel's view row became a **switch** with groups,
