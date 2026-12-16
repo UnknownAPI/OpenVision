@@ -1390,10 +1390,10 @@ impl Session {
     /// The ports a connection starting at the given port could end at
     /// without making the node at its receiving end invalid.
     ///
-    /// Each candidate is tried on a copy of the workflow with the real
-    /// compiler, so the answer accounts for implicit conversions, generic
+    /// Each candidate is judged as the real compiler judges it on a copy of
+    /// the workflow, so the answer accounts for implicit conversions, generic
     /// inference, capability constraints and cycles exactly as validation
-    /// will. Frontends use it for feedback while a connection is dragged;
+    /// will; pairs alike are compiled once ([`crate::candidates`]). Frontends use it for feedback while a connection is dragged;
     /// they do not judge compatibility themselves.
     pub fn connection_candidates(
         &self,

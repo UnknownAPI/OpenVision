@@ -249,10 +249,19 @@ When a connection is dragged from a port, the editor asks the backend which
 ports it may end at (`connection_candidates`). The backend tries each one
 with the compiler on a copy of the workflow, so implicit conversions, generic
 inference, capability constraints and cycles are judged exactly as validation
-judges them. Candidates are outlined, the others are dimmed and refuse the
-drop. Until the answer arrives nothing is ruled out; a port whose source type
-is still unknown (an unresolved generic node) is not ruled out either. The
-connection is validated again when it is made.
+judges them. In a graph whose nodes depend on each other through connections
+only, cycles are read from the connections once and pairs alike in everything
+the verdict depends on are compiled once (`ov_session::candidates`; tests
+compare the answer with trying every pair): 1000 nodes take about 20 ms instead
+of 8 s. The window works the answer out on a copy of the workflow, so the
+connection sent on letting go never waits behind it. Candidates are outlined,
+the others are dimmed and refuse the drop. Until the answer arrives nothing is
+ruled out; a port whose source type is still unknown (an unresolved generic
+node) is not ruled out either. The connection is validated again when it is
+made. `bench/connecting.mjs` drives the canvas at 50, 150, 151, 500 and 1000
+nodes (on both sides of the 150 nodes above which only what is in view is
+drawn): a new connection, undo, redo, panning its ends out of view and back,
+zooming and disconnecting.
 
 ### Extension points
 
