@@ -9,8 +9,8 @@ Last updated: 2026-12-16 (M9.25 stabilized, waiting for acceptance on `claude/m9
 
 - **Acceptance ledger** ([m9.25-acceptance-review.md](m9.25-acceptance-review.md)), reviewed row by
   row against `11a2733` with a Kinds column (I implementation, T tests, D desktop in graphical CI,
-  P performance, H a person): 141 verified, 119 implemented and partly verified, 1 partly
-  implemented (P149: Desktop and ONNX Runtime on macOS got no runner; P150 closed with this
+  P performance, H a person): 142 verified, 119 implemented and partly verified, 0 partly
+  implemented (P149 closed by CI run 49915231407 on `ae996ed`, all 18 jobs; P150 with this
   handoff), 7 blocked (P3, P4, P10: owner's decisions; P5, P135, P146, E120: people), 2 proposed
   for deferral (E68, E105). None of the blocked or deferred rows is approved by the review.
 - **Fixed in this phase**: connections in large graphs (candidates were quadratic and held the
@@ -22,9 +22,9 @@ Last updated: 2026-12-16 (M9.25 stabilized, waiting for acceptance on `claude/m9
   (`data_show` turns) and lets go of every other; Task Center states tested one by one, and (found by
   `engineering.mjs` on `1801d74`) the Task Center no longer shows a look that a newer one overtook,
   nor the previous look while it opens: a stopped recording was seen as still stopping.
-- **CI on `11a2733`** (run 49904175201): every job on Windows and Linux passed, Desktop with all
-  37 scenarios and the ONNX desktop scenarios; macOS headless, OpenCV and training passed; macOS
-  Desktop and ONNX Runtime were never taken by a runner, rerun requested.
+- **CI on `ae996ed`** (run 49915231407): all 18 jobs passed on Windows, Linux and macOS, Desktop
+  with all 37 scenarios and the ONNX desktop scenarios (two macOS jobs that got no runner at first
+  passed when rerun on the same commit).
 - **Performance**: six repeated `interaction.mjs` runs on `0b30a88` all passed; the table with
   median, p95, p99, late frames and run ranges is in
   [interaction-performance.md](interaction-performance.md#six-runs-of-one-commit). Only dragging from
