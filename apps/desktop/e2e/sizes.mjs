@@ -106,7 +106,7 @@ await scenario(
           } else check(true, `${at}: there is room for the zoom in the bar`);
 
           // Two nodes chosen.
-          const run = await box('[title^="Run the workflow"]');
+          const run = await box('[data-testid="toolbar"] [title^="Run the workflow"]');
           await page.click(node('gray'));
           const other = await box(node('invert'));
           // Ctrl+click adds a node to the choice (docs/desktop.md); Shift drags a frame.
@@ -120,7 +120,7 @@ await scenario(
           await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...ctrlKey, modifiers: 0 });
           await page.waitFor(`${q('toolbar')}?.dataset.several === 'true'`, 'two nodes chosen', 5000);
           await settled();
-          const still = await box('[title^="Run the workflow"]');
+          const still = await box('[data-testid="toolbar"] [title^="Run the workflow"]');
           check(still && Math.abs(still.x - run.x) < 1 && Math.abs(still.y - run.y) < 1, `${at}: with two nodes chosen Run stays where it was`);
           check((await box(tid('toolbar-status'))) !== null && (await box(tid('zoom-in'))) === null, `${at}: the tools for them come in place of the zoom`);
           check((await tidy('[data-testid="toolbar"]')) === '', `${at}: the bar is still in order (${await tidy('[data-testid="toolbar"]')})`);

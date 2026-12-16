@@ -339,6 +339,57 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   }
   check(crossed.length === 0, `with two nodes chosen the bar is in order from 1600 to 620 px ${crossed.join('; ')}`);
   check(moved.length === 0, `with two nodes chosen Run stays where it was from 1600 to 620 px ${moved.join('; ')}`);
+  // Where the label field has given way, Group asks for the name: a group can
+  // be named at every width.
+  const tightAt = () => page.evaluate(`Number(document.querySelector('[data-testid="selection-tools"]')?.dataset.tight ?? -1)`);
+  // The widest window at which the field has gone (step 8), and one where Group went into the menu too (9 and on).
+  const widths = [];
+  for (let w = 900; w >= 620 && widths.length < 2; w -= 10) {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: 760, deviceScaleFactor: 1, mobile: false });
+    await go();
+    await page.evaluate(`window.model.select(Object.keys(window.model.current.nodes).slice(0, 2))`);
+    await page.pause(200);
+    const t = await tightAt();
+    if (process.env.OV_SHOW_BAR) console.log(w, t, await page.evaluate(`Math.round(document.querySelector('[data-testid="toolbar"]').parentElement.getBoundingClientRect().width)`));
+    if ((widths.length === 0 && t === 8) || (widths.length === 1 && t >= 9)) widths.push([w, t]);
+  }
+  check(widths.length === 2, `the steps 8 and 9 are reached between 900 and 620 px (${JSON.stringify(widths)})`);
+  for (const [w, level] of widths) {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: 760, deviceScaleFactor: 1, mobile: false });
+    await go();
+    await page.evaluate(`window.model.select(Object.keys(window.model.current.nodes).slice(0, 2))`);
+    await page.pause(300);
+    const tight = await tightAt();
+    const groups = () => page.evaluate(`Object.values(window.model.current.groups).map((g) => g.label)`);
+    if (tight < 8) {
+      check(false, `at ${w} px the label field has given way (step ${tight})`);
+      continue;
+    }
+    if (tight >= 9) {
+      await page.click(tid('arrange-menu'));
+      await page.pause(150);
+      await page.click(tid('arrange-menu-group'));
+    } else await page.click(tid('group-selection'));
+    await page.pause(200);
+    const focused = await page.evaluate(`document.activeElement?.dataset.testid`);
+    check(focused === 'group-label-asked', `at ${w} px (step ${tight}, ${level} expected or more) Group asks for the name, in a field that has the focus (${focused})`);
+    await page.send('Input.insertText', { text: 'Feeder' });
+    await page.key('Enter', { keyCode: 13, text: '\r' });
+    await page.pause(300);
+    check((await groups()).includes('Feeder'), `at ${w} px the group has the name given (${JSON.stringify(await groups())})`);
+    await page.evaluate(`window.model.select(Object.keys(window.model.current.nodes).slice(2, 4))`);
+    await page.pause(300);
+    const before = (await groups()).length;
+    if ((await tightAt()) >= 9) {
+      await page.click(tid('arrange-menu'));
+      await page.pause(150);
+      await page.click(tid('arrange-menu-group'));
+    } else await page.click(tid('group-selection'));
+    await page.pause(200);
+    await page.key('Escape', { keyCode: 27 });
+    await page.pause(200);
+    check((await groups()).length === before && (await page.evaluate(`document.activeElement?.dataset.testid`)) !== 'group-label-asked', `at ${w} px Escape asks no more and makes no group`);
+  }
   for (const [w, h] of [[1100, 700], [960, 600], [1920, 1080]]) {
     await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await page.pause(500);

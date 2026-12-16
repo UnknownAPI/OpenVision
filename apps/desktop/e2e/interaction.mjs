@@ -212,7 +212,8 @@ await scenario(
     })()`);
 
     /** Moving about in the graph that is shown: the canvas, the zoom, a node. */
-    async function graphPhases(name) {
+    /** `wire`: the graph is a chain of additions (`chain`), whose inputs `b` hold constants a wire can replace. */
+    async function graphPhases(name, { wire = true } = {}) {
       const area = await canvas();
       // Between two rows of nodes, where the pointer meets only the canvas.
       const free = await page.evaluate(`(() => {
@@ -255,7 +256,8 @@ await scenario(
       // A wire from one node to a later one (no cycle), onto an input that holds a constant.
       const chain = (await nodesInside()).map((id) => [id, Number(id.slice(1))]).sort((a, b) => a[1] - b[1]);
       const tail = chain[0];
-      const head = chain.find(([, i]) => i > tail[1] + 1);
+      const head = wire ? chain.find(([, i]) => i > tail[1] + 1) : undefined;
+      if (wire) check(head !== undefined, `${name}: two nodes of the chain in view to wire`);
       if (head) {
         const ends = await page.evaluate(`(() => {
           const c = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
@@ -431,7 +433,7 @@ await scenario(
     console.log('while something computes');
     await open('busy.ovflow.json', `document.querySelectorAll('.ov-node').length === 41`);
     await page.pause(500);
-    await graphPhases('idle, 41 nodes');
+    await graphPhases('idle, 41 nodes', { wire: false });
     await page.click('[title="Run the workflow (F5)"]');
     await there('run-cancel');
     const computing = () => page.evaluate(`${q('run-cancel')} !== null`);

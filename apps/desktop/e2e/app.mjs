@@ -69,7 +69,7 @@ export async function scenario(name, port, prepare, steps) {
     return (listed.stdout ?? '').split(/\r?\n/).filter((line) => line.toLowerCase().includes(folder)).map((line) => line.split(' ')[0]);
   };
   /** Page ids of windows that ended. */
-  const ended = [];
+  const endedPages = [];
   async function start(args) {
     if (app !== null) {
       // Ready for a new window: the old one's browser processes have ended.
@@ -95,8 +95,8 @@ export async function scenario(name, port, prepare, steps) {
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     app.stderr.on('data', (chunk) => (said = (said + chunk).slice(-4000)));
-    const again = ended.length > 0;
-    const connected = await connect(port, { not: ended });
+    const again = endedPages.length > 0;
+    const connected = await connect(port, { not: endedPages });
     if (again) {
       // One window, the new one: nothing of the old is left to be reached.
       const pages = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');
@@ -110,7 +110,7 @@ export async function scenario(name, port, prepare, steps) {
     const ended = app.exitCode !== null || app.signalCode !== null;
     const gone = ended ? Promise.resolve() : new Promise((done) => app.once('exit', done));
     await page.pause(1000); // what is kept is written a moment after it changed
-    ended.push(page.target);
+    endedPages.push(page.target);
     page.close();
     spawnSync('taskkill', ['/PID', String(app.pid)]);
     const late = setTimeout(() => app.kill(), 15_000);

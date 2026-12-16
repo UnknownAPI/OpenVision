@@ -75,10 +75,11 @@ the map and undo go first, then the words beside the icons (container queries on
 width), and the *More tools* menu at its end has what went. With several nodes chosen
 the width of the graph does not say whether everything fits, because the state and the
 find field vary in length: the selection tools measure themselves and give way one step
-at a time (the count's word, Group's word, zoom to the selection, Undo and Redo, Add
-comment, Debug and the state's words, then the group's label field, Group into the
-arrange menu, and last Clear the selection into it too, which Escape also does: what a
-person types stays longest), each to a menu, never out of reach. Nothing before Run
+at a time (the six ways to arrange into their menu, the count's word, Group's word,
+zoom to the selection, Undo and Redo, Add comment, Debug and the state's words, then
+the group's label field, after which Group asks for the name, Group into the arrange
+menu, and last Clear the selection into it too, which Escape also does: what a person
+types stays longest), each to a menu, never out of reach. Nothing before Run
 gives way, so Run stays where it was when a second node is chosen; `bench/shell.mjs`
 scans 620 to 1600 px for both. Live shows what the model
 says the runs do: off, unavailable with the reason, on and waiting, a change about to
