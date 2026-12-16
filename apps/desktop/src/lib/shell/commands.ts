@@ -58,8 +58,15 @@ const builtin: Command[] = [
     group: 'Edit',
     also: 'identifier id name',
     keys: ['F2'],
+    // Also from the field that found the node; no other text field gives F2 up.
+    typing: true,
     // The files of the project rename their own row with F2.
-    ready: (b) => b.active.selection.length === 1 && !(typeof document !== 'undefined' && document.activeElement?.closest('[data-testid="project-explorer"]')),
+    ready: (b) => {
+      if (b.active.selection.length !== 1 || typeof document === 'undefined') return b.active.selection.length === 1;
+      const at = document.activeElement;
+      if (at?.closest('[data-testid="project-explorer"]')) return false;
+      return !isTextField(at) || (at as HTMLElement).dataset.testid === 'find-node';
+    },
     run: (b) => {
       b.shell.inspector = true;
       void tick().then(() => document.querySelector<HTMLButtonElement>('[data-testid="rename-node"]')?.click());

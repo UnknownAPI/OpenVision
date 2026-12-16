@@ -241,6 +241,14 @@ await scenario(
       // Three pixels of the window: a press is a drag after the first of them.
       check(near(moved.x - before.x, 90 / zoom, 3 / zoom) && near(moved.y - before.y, 45 / zoom, 3 / zoom), `${name}: the node is where it was dropped (${((moved.x - before.x) * zoom).toFixed(1)}, ${((moved.y - before.y) * zoom).toFixed(1)})`);
       await page.click('[aria-label="Undo"]').catch(() => undefined);
+      // The node back where it was before anything else is aimed at: on a large
+      // graph the undo takes a moment, and a press aimed at a port meanwhile
+      // lands beside it.
+      for (let i = 0; i < 100; i++) {
+        const back = await place(node);
+        if (back && near(back.x, before.x, 0.5) && near(back.y, before.y, 0.5)) break;
+        await page.pause(100);
+      }
       await page.pause(200);
 
       // A wire from one node to a later one (no cycle), onto an input that holds a constant.
@@ -255,12 +263,13 @@ await scenario(
         const wires = () => page.evaluate(`document.querySelectorAll('.svelte-flow__edge').length`);
         const before = await wires();
         await measure(`${name}: draw a wire`, () => stroke(ends[0], { x: ends[1].x - ends[0].x, y: ends[1].y - ends[0].y }));
+        const start = await page.evaluate(`(() => { const e = document.elementFromPoint(${ends[0].x}, ${ends[0].y}); return e ? e.tagName + '.' + String(e.className).slice(0, 60) + ' ' + (e.dataset.nodeid ?? '') : 'nothing'; })()`);
         const under = await page.evaluate(`(() => { const e = document.elementFromPoint(${ends[1].x}, ${ends[1].y}); return e ? e.tagName + '.' + String(e.className).slice(0, 60) + ' ' + (e.dataset.handleid ?? '') + ' ' + (e.dataset.nodeid ?? '') : 'nothing'; })()`);
         try {
           await page.waitFor(`document.querySelectorAll('.svelte-flow__edge').length > ${before}`, `${name}: the wire`, 10_000);
         } catch (error) {
           // What the window says, for whoever reads the log: where the hand let go, and what it showed.
-          console.log(`      no wire: ${tail[0]} -> ${head[0]}.b; under the end: ${under}; edges ${before} -> ${await wires()}; ${await page.evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"], [data-testid="notice"]')].map((e) => e.innerText).join(' | ')`)}`);
+          console.log(`      no wire: ${tail[0]} -> ${head[0]}.b; under the start: ${start}; under the end: ${under}; edges ${before} -> ${await wires()}; ${await page.evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"], [data-testid="notice"]')].map((e) => e.innerText).join(' | ')`)}`);
           throw error;
         }
         check(true, `${name}: the wire from ${tail[0]} to ${head[0]}.b is drawn`);

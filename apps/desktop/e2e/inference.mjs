@@ -82,6 +82,12 @@ async function main() {
   const outputText = (port) => page.evaluate(text(tid(`inspector-output-${port}`)));
 
   await page.waitFor(`document.querySelectorAll('.ov-node').length >= 10`, 'the workflow', 30_000);
+  // Incremental execution (Timings): the run keeps its results, and what is
+  // tried later takes the model's output from there.
+  await page.click(tid('tab-timings'));
+  await page.waitFor(`${q(tid('reuse'))} !== null`, 'incremental execution');
+  await page.click(tid('reuse'));
+  await page.waitFor(`${q(tid('reuse'))}.checked`, 'incremental execution on');
   await page.click('[title="Run the workflow (F5)"]');
   await page.waitFor(`${text(tid('status-bar'))}.includes('Last run: completed')`, 'the run', 60_000);
 
@@ -117,7 +123,8 @@ async function main() {
     await page.evaluate(`(() => { const s = ${q(tid('try-max'))}; s.value = String(Number(s.min) + (Number(s.max) - Number(s.min)) * ${step}); s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await page.pause(150);
   }
-  await page.waitFor(`['exact', 'downstream'].includes(${q(tid('preview-note'))}?.dataset.level)`, 'the exact preview', 60_000);
+  // A tensor, not a picture: the properties say which answer is shown.
+  await page.waitFor(`['exact', 'downstream'].includes(${q(tid('trying'))}?.dataset.level)`, 'the exact preview', 60_000);
   await page.waitFor(`${text(tid('try-reused'))}.includes('infer')`, 'the model output said to be reused', 30_000);
   const reused = (await page.evaluate(text(tid('try-reused')))).replace(/\s+/g, ' ').trim();
   check(reused.includes('infer'), `the model is not run again for a postprocessing value, and the window says so (${reused})`);

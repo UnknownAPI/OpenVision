@@ -48,7 +48,7 @@
   <label class="flex h-[30px] items-center gap-1.5 rounded-[10px] px-2.5 focus-within:bg-field hover:bg-accent">
     <Search class="size-3.5 shrink-0 text-muted-foreground" />
     <input
-      class="h-full w-14 bg-transparent @max-[34rem]:w-4 @max-[34rem]:placeholder:text-transparent @max-[34rem]:focus:w-24 outline-none transition-[width] focus:w-32 [&:not(:placeholder-shown)]:w-32"
+      class="h-full w-14 bg-transparent @max-[34rem]:w-4 @max-[34rem]:placeholder:text-transparent @max-[34rem]:focus:w-24 @max-[60rem]:group-data-[several=true]/bar:w-4 @max-[60rem]:group-data-[several=true]/bar:placeholder:text-transparent @max-[60rem]:group-data-[several=true]/bar:focus:w-24 outline-none transition-[width] focus:w-32 [&:not(:placeholder-shown)]:w-32"
       placeholder="Find"
       title="Find a node by name (Ctrl F; Enter for the next match)"
       aria-label="Find node"

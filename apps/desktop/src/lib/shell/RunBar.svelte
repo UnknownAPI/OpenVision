@@ -28,7 +28,7 @@
     title="{withKeys(model.shell, 'debug.start', 'Debug: run to the first breakpoint')}; with Shift, pause before the first node"
     disabled={!doc}
     onclick={(e: MouseEvent) => model.debug.start(e.shiftKey)}
-    data-testid="debug-run"><Bug /><span class="@max-[34rem]:sr-only">Debug</span></Button
+    data-testid="debug-run"><Bug /><span class="@max-[34rem]:sr-only @max-[60rem]:group-data-[several=true]/bar:sr-only">Debug</span></Button
   ></span>
 {/if}
 <LiveRun {model} />

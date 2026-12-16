@@ -33,6 +33,26 @@ describe('renaming a node', () => {
     expect(screen.queryByTestId('rename-node-field')).toBeNull();
   });
 
+  it('F2 is heard in the field that found the node, and in no other text field', async () => {
+    await ready();
+    const find = await screen.findByTestId('find-node');
+    find.focus();
+    await fireEvent.keyDown(find, { key: 'F2', code: 'F2' });
+    await tick();
+    await tick();
+    expect(await screen.findByTestId('rename-node-field')).toBeTruthy();
+    await fireEvent.keyDown(screen.getByTestId('rename-node-field'), { key: 'Escape' });
+    await tick();
+    const other = document.createElement('input');
+    document.body.append(other);
+    other.focus();
+    await fireEvent.keyDown(other, { key: 'F2', code: 'F2' });
+    await tick();
+    await tick();
+    expect(screen.queryByTestId('rename-node-field')).toBeNull();
+    other.remove();
+  });
+
   it('Escape leaves it as it was and sends nothing', async () => {
     const { backend } = await ready();
     await fireEvent.click(screen.getByTestId('rename-node'));

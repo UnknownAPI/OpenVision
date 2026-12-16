@@ -3,7 +3,6 @@
 // frame or in two side by side to compare a change with what was there (theme,
 // density, reduced motion or another build of the page). Built only from bench/,
 // never part of the application.
-import './app.css';
 
 /** A behaviour, the page that shows it and what to do there. */
 export type Behaviour = { id: string; name: string; page: string; try: string };

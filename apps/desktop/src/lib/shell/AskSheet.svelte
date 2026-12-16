@@ -23,8 +23,23 @@
     event.preventDefault();
     all[(at + (event.shiftKey ? -1 : 1) + all.length) % all.length]?.focus();
   }
+  // A button that is disabled while it works drops the focus to the page;
+  // the question is still the only thing there is to answer.
+  function lost(event: KeyboardEvent) {
+    const at = document.activeElement;
+    if (at && at !== document.body) return;
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      leave();
+    } else if (event.key === 'Tab') {
+      // Back into the question, not to the window behind it.
+      event.preventDefault();
+      box.focus();
+    }
+  }
 </script>
 
+<svelte:window onkeydown={lost} />
 <div popover="manual" class="layer" bind:this={layer}>
 <div class="absolute inset-0" role="presentation" onpointerdown={leave}></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

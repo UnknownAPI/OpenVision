@@ -194,7 +194,7 @@
         </div>
 
         {#if trying}
-          <div class="sticky top-0 z-10 mx-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted px-2 py-1 text-2xs" data-testid="trying">
+          <div class="sticky top-0 z-10 mx-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted px-2 py-1 text-2xs" data-testid="trying" data-level={model.trying.pending ? '' : (model.trying.shown?.level ?? '')}>
             <span class="min-w-0 flex-1">Preview: the workflow is unchanged.{model.trying.pending ? ' …' : ''}</span>
             {#if model.trying.reused.length > 0}<span class="w-full text-muted-foreground" title="Their results from the last run were used as they were: only what the change reaches ran" data-testid="try-reused">Not run again, results reused: <span class="font-mono">{model.trying.reused.join(', ')}</span></span>{/if}
             <Button size="xs" disabled={!model.trying.changed} onclick={() => model.trying.keep()} data-testid="try-keep">Apply</Button>

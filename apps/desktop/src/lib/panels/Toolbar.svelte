@@ -84,7 +84,7 @@
   </button>
 {/snippet}
 
-<div class="ov-sheet pointer-events-auto relative z-10 flex h-11 max-w-full min-w-0 items-center gap-0.5 px-1.5" role="toolbar" aria-label={several ? 'Workflow and selected nodes' : 'Workflow'} data-testid="toolbar" data-several={several}>
+<div class="group/bar ov-sheet pointer-events-auto relative z-10 flex h-11 max-w-full min-w-0 items-center gap-0.5 px-1.5" role="toolbar" aria-label={several ? 'Workflow and selected nodes' : 'Workflow'} data-testid="toolbar" data-several={several}>
   <!-- Run, debug, Live, undo and the state stay where they are whatever is chosen. -->
   {#if !side}
     <Button variant="ghost" size="icon-sm" title="Show the panel" aria-label="Show the panel" onclick={() => shell.callSide()} data-testid="show-panel"><PanelLeft /></Button>

@@ -294,7 +294,9 @@ await scenario(
     await there('profile-stopped', 120_000);
     check(true, `stopped, the profile says so: ${await text('profile-stopped')}`);
     const stoppedTask = async (title) => {
-      await click('tasks-open');
+      // A task the person stopped is no news: the bar shows no button for it,
+      // the Task Center is opened by its command.
+      await palette('background tasks');
       await there('tasks');
       const found = await page.evaluate(`[...document.querySelectorAll('[data-testid^="task-"][data-status]')].filter((t) => t.innerText.includes(${JSON.stringify(title)})).map((t) => t.dataset.status)`);
       await page.key('Escape', { keyCode: 27 });

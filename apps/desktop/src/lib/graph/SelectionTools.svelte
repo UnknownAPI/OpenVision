@@ -61,7 +61,7 @@
       {/each}
     </span>
     <span class="contents @min-[52rem]:hidden">
-      <button type="button" bind:this={ways} class="{button} gap-1 px-2 text-muted-foreground hover:text-foreground" aria-haspopup="menu" aria-expanded={arranging} title="Align or distribute the selected nodes" data-testid="arrange-menu" onclick={() => (arranging = !arranging)}><AlignLeft />Arrange</button>
+      <button type="button" bind:this={ways} class="{button} gap-1 px-2 text-muted-foreground hover:text-foreground" aria-haspopup="menu" aria-expanded={arranging} title="Align or distribute the selected nodes" data-testid="arrange-menu" aria-label="Arrange" onclick={() => (arranging = !arranging)}><AlignLeft /><span class="@max-[60rem]:sr-only">Arrange</span></button>
     </span>
     <Popup anchor={ways} open={arranging} opener="arrange-menu" role="menu" label="Arrange" side="above" class="ov-menu w-64 p-1.5" onclose={() => (arranging = false)}>
       {#each WAYS as [how, title, Icon] (how)}
@@ -75,7 +75,7 @@
     {#if model.reach}<span class="px-1 text-2xs text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
   {/if}
   {#if !model.reach}
-  <input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[56rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
+  <input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[44rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />
   <button type="submit" class="{button} px-2" title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)" data-testid="group-selection">Group</button>
   {/if}
   <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Clear the selection (Escape)" aria-label="Clear the selection" data-testid="clear-selection" onclick={() => model.select([])}><X /></button>

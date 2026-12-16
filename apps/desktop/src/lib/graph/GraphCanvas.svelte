@@ -316,7 +316,15 @@
   }
 
   async function moved(dragged: Node[]) {
-    const positions = Object.fromEntries(dragged.map((node) => [node.id, { ...node.position }]));
+    // A drag begins at the press (nodeDragThreshold 0), so a click ends one
+    // too: what did not move is not sent, and a click is no change.
+    const stored = new Map(model.graph.nodes.map((node) => [node.id, node.position]));
+    const away = dragged.filter((node) => {
+      const at = stored.get(node.id);
+      return !at || Math.abs(node.position.x - at.x) > 0.01 || Math.abs(node.position.y - at.y) > 0.01;
+    });
+    if (away.length === 0) return;
+    const positions = Object.fromEntries(away.map((node) => [node.id, { ...node.position }]));
     await model.updateLayout({ op: 'move_nodes', positions });
     // Where the document has them, also when it did not change: a movement
     // that was refused, or one that rounds to the place it came from.
@@ -422,6 +430,7 @@
     }}
     onbeforedelete={remove}
     onnodedragstop={({ nodes: dragged }) => void moved(dragged)}
+    nodeDragThreshold={0}
     onselectionchange={({ nodes: selected }) => selectionChanged(selected)}
     onmoveend={(_event, next) => viewportMoved(next)}
   >
