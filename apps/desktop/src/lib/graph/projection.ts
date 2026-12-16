@@ -80,6 +80,12 @@ export interface InputRow {
   advanced: boolean;
   /** The heading it stands under; empty: none of its own. */
   group: string;
+  /**
+   * False while the input does not matter: its definition says it applies
+   * only while another input has certain constant values, and that input
+   * has none of them. Editors then leave it out, unless it is set or wrong.
+   */
+  applies: boolean;
   /** For a number: the values the input accepts, as the definition declares. */
   range: NumberRange | null;
 }
@@ -352,6 +358,16 @@ export function projectGraph(
           default: null,
         }));
 
+    // Whether a conditional input matters: the other input's constant, or
+    // its default, is one of the values; a connected one may be any.
+    const matters = (port: (typeof inputPorts)[number]): boolean => {
+      const when = 'applies_when' in port ? port.applies_when : undefined;
+      if (!when) return true;
+      const other = bindings[when.input];
+      const known = !other ? inputPorts.find((p) => p.id === when.input)?.default : 'const' in other ? other.const : undefined;
+      if (known === undefined || known === null) return true;
+      return when.is.some((value) => JSON.stringify(value) === JSON.stringify(known));
+    };
     const inputs: InputRow[] = inputPorts.map((port) => {
       const binding = bindings[port.id];
       const type = resolved?.inputs[port.id] ?? port.type;
@@ -398,6 +414,7 @@ export function projectGraph(
         variable: binding && 'variable' in binding ? binding.variable : null,
         hasError: portHasError(port.id),
         group: 'group' in port ? (port.group ?? '') : '',
+        applies: matters(port),
         advanced: 'advanced' in port ? port.advanced === true : false,
         range: 'range' in port ? (port.range ?? null) : null,
       };

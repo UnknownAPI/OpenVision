@@ -64,9 +64,15 @@
   /** Something a person sets, rather than what another node gives. */
   const setting = (row: InputRow) => row.kind !== 'connection' && row.type !== null && isConcrete(row.type) && isSerializable(row.type, model.types);
 
+  // A setting that does not matter now (applies_when) is left out, unless it
+  // is set or wrong; a search finds every input.
+  // Shown on request, for this node only.
+  let everythingOf = $state<string | null>(null);
+  const relevant = (row: InputRow) => everythingOf === view?.nodeId || row.applies || (row.kind !== 'default' && row.kind !== 'unbound') || row.hasError;
+  const unused = $derived((view?.inputs ?? []).filter((r) => !relevant(r)).length);
   const groups = $derived.by(() => {
-    const rows = view?.inputs ?? [];
-    if (words.length > 0) return [{ title: 'Found', rows: rows.filter(found) }];
+    if (words.length > 0) return [{ title: 'Found', rows: (view?.inputs ?? []).filter(found) }];
+    const rows = (view?.inputs ?? []).filter(relevant);
     const first = rows.filter((r) => pins.includes(r.id));
     const open = rows.filter((r) => !r.advanced && !pins.includes(r.id));
     const plain = open.filter((r) => r.group === '');
@@ -81,7 +87,7 @@
       ...titles.map((title) => ({ title, rows: open.filter((r) => r.group === title) })),
     ].filter((g) => g.rows.length > 0);
   });
-  const advanced = $derived(words.length > 0 ? [] : (view?.inputs ?? []).filter((r) => r.advanced && !pins.includes(r.id)));
+  const advanced = $derived(words.length > 0 ? [] : (view?.inputs ?? []).filter((r) => r.advanced && !pins.includes(r.id) && relevant(r)));
   const breaks = $derived(view?.breakpoints ?? []);
   let more = $state(false);
 </script>
@@ -228,11 +234,14 @@
           </details>
         {/if}
 
-        {#if view.inputs.length >= MANY}
+        {#if view.inputs.length >= MANY || unused > 0}
           <label class="ov-field mx-3 mt-2 flex items-center gap-1.5 text-muted-foreground focus-within:outline-2 focus-within:outline-ring">
             <Search class="size-3.5 shrink-0" />
             <input class="min-w-0 flex-1 bg-transparent text-foreground outline-none" placeholder="Find a property" aria-label="Find a property" bind:value={wanted} onkeydown={(e) => { if (e.key === 'Escape' && wanted !== '') { e.stopPropagation(); wanted = ''; } }} data-testid="find-property" />
           </label>
+        {/if}
+        {#if unused > 0 && words.length === 0}
+          <button class="mx-3 mt-1 text-left text-2xs text-muted-foreground hover:text-foreground" title="Settings that matter only for other values of this node's inputs" onclick={() => (everythingOf = view.nodeId)} data-testid="show-unused-inputs">{unused} setting{unused === 1 ? '' : 's'} not used with these values. Show</button>
         {/if}
         {#each groups as group (group.title)}
           <div class="ov-section">{group.title}</div>

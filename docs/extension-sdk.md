@@ -272,6 +272,15 @@ value is the node's to check, with the same code. Both are in the catalog,
 so editors and agents see them. `example.contrast_map` (input `reach`) uses
 both. Since SDK 0.4.
 
+`applies_when(input, values)` says that a setting matters only while another
+input of the node has one of some constant values: RANSAC's seed while the
+method is RANSAC (`std` fit tools), the contrast map's `ceiling` while `limit`
+is on (`example.contrast_map`). Editors leave it out until then, show it
+whenever it is set or wrong, count what they left out and find it in a
+search. It changes nothing in a run: the input keeps its value. Registration
+refuses a condition on an input the node does not have, on the input itself,
+with no values or with values the other input cannot hold.
+
 ### Inputs that name a file
 
 `InputDefinition::naming_file(&[".png", ".bmp"])` says that a text input names

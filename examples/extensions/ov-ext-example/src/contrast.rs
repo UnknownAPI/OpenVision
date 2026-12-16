@@ -103,6 +103,25 @@ pub fn contrast(image: &Image, reach: usize) -> Result<Image, NodeError> {
     )
 }
 
+/// The field with every value above `ceiling` set to it.
+pub fn limited(field: &Image, ceiling: f32) -> Result<Image, NodeError> {
+    let data = field
+        .data()
+        .chunks_exact(4)
+        .flat_map(|b| {
+            f32::from_le_bytes([b[0], b[1], b[2], b[3]])
+                .min(ceiling)
+                .to_le_bytes()
+        })
+        .collect();
+    Ok(
+        Image::from_vec(field.width(), field.height(), PixelFormat::Gray32F, data)
+            .map_err(|e| NodeError::internal(e.to_string()))?
+            .with_spatial(field.spatial().clone())
+            .derived_from(field),
+    )
+}
+
 fn contrast_map(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
     let image: Image = ctx.input("image")?;
     let reach: i64 = ctx.input("reach")?;
@@ -114,7 +133,13 @@ fn contrast_map(ctx: &mut ExecContext<'_>) -> Result<(), NodeError> {
             NodeError::invalid_input(format!("reach must be between 1 and 8, not {reach}"))
                 .with_code("value-out-of-range")
         })?;
-    let field = contrast(&image, reach)?;
+    let mut field = contrast(&image, reach)?;
+    // A ceiling only while `limit` is on: the input says so (`applies_when`),
+    // and editors show it only then.
+    if ctx.input::<bool>("limit")? {
+        let ceiling: f64 = ctx.input("ceiling")?;
+        field = limited(&field, ceiling as f32)?;
+    }
     // A diagnostic output (ADR 0045): computed only when the run asks for
     // full diagnostics; the map never depends on it.
     let histogram = if ctx.diagnostics() >= DiagnosticLevel::Full {
@@ -203,6 +228,23 @@ pub(crate) fn register(r: &mut Registrar) {
                      adjacent ones, more for gradual edges.",
                 ),
         )
+        .with_input(
+            InputDefinition::new(PortId::from_static("limit"), "Limit", core_types::BOOL)
+                .with_default(Literal::Bool(false))
+                .in_group("Display")
+                .advanced()
+                .with_description("Cut strong edges off at a ceiling, to see weak ones."),
+        )
+        .with_input(
+            InputDefinition::new(PortId::from_static("ceiling"), "Ceiling", core_types::FLOAT)
+                .with_default(Literal::Float(64.0))
+                .with_range(Some(1.0), Some(255.0))
+                .in_group("Display")
+                .advanced()
+                // Shown only while Limit is on: the SDK's conditional setting.
+                .applies_when(PortId::from_static("limit"), vec![Literal::Bool(true)])
+                .with_description("Largest contrast drawn; stronger edges are drawn at it."),
+        )
         .with_output(OutputDefinition::new(
             PortId::from_static("map"),
             "Map",
@@ -278,6 +320,29 @@ mod tests {
         registry
     }
 
+    /// The ceiling applies only while Limit is on, and cuts the field there.
+    #[test]
+    fn the_ceiling_is_a_setting_of_limit() {
+        let registry = registry();
+        let definition = &registry
+            .node(&NodeTypeId::from_static("example.contrast_map"))
+            .unwrap()
+            .definition;
+        let ceiling = definition
+            .inputs
+            .iter()
+            .find(|i| i.id.as_str() == "ceiling")
+            .unwrap();
+        let applies = ceiling.applies_when.as_ref().unwrap();
+        assert_eq!(applies.input.as_str(), "limit");
+        assert_eq!(applies.is, vec![Literal::Bool(true)]);
+        assert!(definition.inputs.iter().any(|i| i.id == applies.input));
+        let image = Image::from_vec(3, 1, PixelFormat::Gray8, vec![0, 0, 200]).unwrap();
+        let cut = limited(&contrast(&image, 1).unwrap(), 64.0).unwrap();
+        assert_eq!(cut.float_at(1, 0), Some(64.0));
+        assert_eq!(cut.float_at(0, 0), Some(0.0));
+    }
+
     #[test]
     fn a_contrast_map_is_drawn_as_a_field_raster_and_renders() {
         let image = Image::from_vec(3, 1, PixelFormat::Gray8, vec![0, 0, 200]).unwrap();
@@ -325,6 +390,8 @@ mod tests {
             let inputs = vec![
                 (PortId::from_static("image"), Value::Image(image.clone())),
                 (PortId::from_static("reach"), Value::Int(1)),
+                (PortId::from_static("limit"), Value::Bool(false)),
+                (PortId::from_static("ceiling"), Value::Float(64.0)),
             ];
             let mut outputs = Vec::new();
             let cancel = CancellationToken::new();

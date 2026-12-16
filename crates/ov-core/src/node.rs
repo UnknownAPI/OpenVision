@@ -55,6 +55,24 @@ pub struct InputDefinition {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
     pub files: Vec<String>,
+    /// The input matters only while another input of the node has one of
+    /// some constant values (RANSAC's seed while the method is RANSAC).
+    /// Editors show it only then, and always when it is set or wrong. It
+    /// changes nothing when the node runs: the input keeps its value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub applies_when: Option<AppliesWhen>,
+}
+
+/// When an input matters (see [`InputDefinition::applies_when`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AppliesWhen {
+    /// Another input of the same node.
+    pub input: PortId,
+    /// The constant values of that input for which this one matters. A
+    /// connected input, whose value is known only in a run, counts as any.
+    pub is: Vec<Literal>,
 }
 
 /// The values a numeric input accepts, bounds included. Either bound may be
@@ -96,7 +114,15 @@ impl InputDefinition {
             advanced: false,
             range: None,
             files: Vec::new(),
+            applies_when: None,
         }
+    }
+
+    /// Says that the input matters only while `input` is one of `is` (see
+    /// [`InputDefinition::applies_when`]).
+    pub fn applies_when(mut self, input: PortId, is: Vec<Literal>) -> Self {
+        self.applies_when = Some(AppliesWhen { input, is });
+        self
     }
 
     /// Shows the input under a heading (see [`InputDefinition::group`]).

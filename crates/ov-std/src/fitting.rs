@@ -1043,6 +1043,7 @@ fn variant(id: &'static str, name: &str, description: &str) -> EnumVariant {
 /// The fit's own inputs (method, inlier distance, iterations, seed,
 /// minimum inliers), shared with the find tools.
 pub(crate) fn fit_inputs(definition: NodeDefinition, distance: f64) -> NodeDefinition {
+    let ransac = PortId::from_static("method");
     definition
         .with_input(
             input("method", "Method", METHOD).with_default(Literal::String("ransac".into())),
@@ -1063,12 +1064,14 @@ pub(crate) fn fit_inputs(definition: NodeDefinition, distance: f64) -> NodeDefin
             input("max_iterations", "Maximum Iterations", core_types::INT)
                 .with_default(Literal::Int(500))
                 .with_description("RANSAC samples drawn.")
+                .applies_when(ransac.clone(), vec![Literal::String("ransac".into())])
                 .advanced(),
         )
         .with_input(
             input("seed", "Seed", core_types::INT)
                 .with_default(Literal::Int(1))
                 .with_description("RANSAC's random seed: the same seed, the same fit.")
+                .applies_when(ransac, vec![Literal::String("ransac".into())])
                 .advanced(),
         )
 }

@@ -1460,6 +1460,39 @@ impl Registry {
                     .map_err(|e| invalid(format!("default of input `{}`: {e}", input.id)))?;
             }
         }
+        // A conditional setting depends on another input of the node, by
+        // values that input can hold.
+        for input in &definition.inputs {
+            let Some(applies) = &input.applies_when else {
+                continue;
+            };
+            let Some(other) = definition
+                .inputs
+                .iter()
+                .find(|i| i.id == applies.input && i.id != input.id)
+            else {
+                return Err(invalid(format!(
+                    "input `{}` applies when `{}`, which is not another input of the node",
+                    input.id, applies.input
+                )));
+            };
+            if applies.is.is_empty() {
+                return Err(invalid(format!(
+                    "input `{}` applies when `{}` has one of no values",
+                    input.id, applies.input
+                )));
+            }
+            if other.ty.is_concrete() {
+                for value in &applies.is {
+                    self.value_from_literal(value, &other.ty).map_err(|e| {
+                        invalid(format!(
+                            "input `{}` applies when `{}` is a value it cannot hold: {e}",
+                            input.id, applies.input
+                        ))
+                    })?;
+                }
+            }
+        }
         seen.clear();
         for output in &definition.outputs {
             if !seen.insert(&output.id) {
@@ -2355,6 +2388,36 @@ mod tests {
                 .is_none()
         );
         assert_eq!(registry.extensions().count(), 1);
+    }
+
+    #[test]
+    fn a_conditional_input_names_another_input_and_values_it_can_hold() {
+        let with = |applies: InputDefinition| {
+            let mut registry = Registry::with_core().unwrap();
+            registry.load(&ext(
+                node(core_types::BOOL, Some(Literal::Bool(false))).with_input(applies)
+            ))
+        };
+        let setting =
+            || InputDefinition::new(PortId::from_static("level"), "Level", core_types::FLOAT);
+        assert!(
+            with(setting().applies_when(PortId::from_static("in"), vec![Literal::Bool(true)]))
+                .is_ok()
+        );
+        for wrong in [
+            setting().applies_when(PortId::from_static("nowhere"), vec![Literal::Bool(true)]),
+            setting().applies_when(PortId::from_static("level"), vec![Literal::Float(1.0)]),
+            setting().applies_when(PortId::from_static("in"), vec![]),
+            setting().applies_when(
+                PortId::from_static("in"),
+                vec![Literal::String("yes".into())],
+            ),
+        ] {
+            assert!(matches!(
+                with(wrong).unwrap_err(),
+                RegistryError::InvalidNode { .. }
+            ));
+        }
     }
 
     #[test]

@@ -127,8 +127,11 @@ describe('Inspector', () => {
     model.focusNode('contrast');
     const advanced = (await screen.findByTestId('advanced-inputs')) as HTMLDetailsElement;
     expect(advanced.open).toBe(false);
-    expect(advanced.textContent).toContain('Advanced (1)');
+    // Reach and Limit; Ceiling matters only while Limit is on (applies_when).
+    expect(advanced.textContent).toContain('Advanced (2)');
     expect(within(advanced).getByTestId('inspector-input-reach')).toBeTruthy();
+    expect(within(advanced).getByTestId('inspector-input-limit')).toBeTruthy();
+    expect(within(advanced).queryByTestId('inspector-input-ceiling')).toBeNull();
     // The image is an ordinary input, outside the advanced section.
     expect(within(advanced).queryByTestId('inspector-input-image')).toBeNull();
   });

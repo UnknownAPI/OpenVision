@@ -71,8 +71,9 @@ pub use mask::{MAX_MASK_SIDE, Mask, MaskError, MaskOp, Span};
 pub use memo::Memo;
 pub use memory::{Copies, CopyKind, MemoryKind, MemoryReport, MemoryUse};
 pub use node::{
-    Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node, NodeDefinition,
-    NodeError, NodeErrorKind, NodeFactory, NumberRange, OutputDefinition, stateless,
+    AppliesWhen, Capabilities, DiagnosticLevel, ErrorFrame, ExecContext, InputDefinition, Node,
+    NodeDefinition, NodeError, NodeErrorKind, NodeFactory, NumberRange, OutputDefinition,
+    stateless,
 };
 pub use overlay::{
     AreaFn, ComposeFn, Composition, CreateFn, DrawFn, FromAreaFn, Gesture, Handle, HandleRole,

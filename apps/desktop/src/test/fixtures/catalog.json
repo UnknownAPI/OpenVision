@@ -1730,6 +1730,34 @@
               "min": 1.0
             },
             "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Cut strong edges off at a ceiling, to see weak ones.",
+            "display_name": "Limit",
+            "group": "Display",
+            "id": "limit",
+            "type": "core.bool"
+          },
+          {
+            "advanced": true,
+            "applies_when": {
+              "input": "limit",
+              "is": [
+                true
+              ]
+            },
+            "default": 64.0,
+            "description": "Largest contrast drawn; stronger edges are drawn at it.",
+            "display_name": "Ceiling",
+            "group": "Display",
+            "id": "ceiling",
+            "range": {
+              "max": 255.0,
+              "min": 1.0
+            },
+            "type": "core.float"
           }
         ],
         "outputs": [
@@ -6713,6 +6741,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -6721,6 +6755,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -7072,6 +7112,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -7080,6 +7126,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -7396,6 +7448,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -7404,6 +7462,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -7720,6 +7784,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -7728,6 +7798,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -7970,6 +8046,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -7978,6 +8060,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -8142,6 +8230,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -8150,6 +8244,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -8314,6 +8414,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -8322,6 +8428,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",

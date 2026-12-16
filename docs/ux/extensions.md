@@ -32,6 +32,7 @@ there is no code for a kind of node).
 | `default` | the value until a person changes it; a changed value has a blue point that goes back to it |
 | `group` | rows of one group stand under a heading (*Acceptance limits*) |
 | `advanced()` | folded under *Advanced* |
+| `applies_when(input, values)` | left out while the other input has none of the values, unless set or wrong; counted and found by search |
 | `with_range(min, max)` | the limits of the number field; a constant outside is an error of the workflow (`value-out-of-range`) before running |
 | `naming_file(&[".png"])` | the property offers the project's files of those endings and takes one that is dropped; a file dropped on the graph becomes the node that reads it |
 
