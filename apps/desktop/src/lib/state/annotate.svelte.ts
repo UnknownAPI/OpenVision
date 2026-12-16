@@ -310,7 +310,10 @@ export class AnnotateModel {
     await this.#data.guard(() => this.refresh());
   }
 
+  /** The sample asked for last beside the first: a late answer for another is dropped. */
+  #besideAsked = 0;
   async compare(id: string | null): Promise<void> {
+    const turn = ++this.#besideAsked;
     if (id === null || this.#data.path === null) {
       this.beside = null;
       return;
@@ -321,7 +324,7 @@ export class AnnotateModel {
         this.#data.ask({ op: 'sample', sample: id }),
         this.#data.api.show(path, this.#data.version, { of: 'sample', sample: id }, [...this.hidden], 'beside'),
       ]);
-      this.beside = { id, sample, shown };
+      if (turn === this.#besideAsked) this.beside = { id, sample, shown };
     });
   }
 

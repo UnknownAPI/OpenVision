@@ -226,6 +226,28 @@ describe('one change after the other', () => {
   });
 });
 
+describe('pictures asked for quickly', () => {
+  it('shows beside the first the sample asked for last, whichever answer ends last', async () => {
+    await opened();
+    const data = backend.data;
+    const show = data.show.bind(data);
+    // The answer for the first sample is held back until the second one is there.
+    let release: () => void = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    vi.spyOn(data, 'show').mockImplementation(async (...args) => {
+      const answer = await show(...args);
+      if (args[4] === 'beside' && (args[2] as { sample?: string }).sample === 's000001') await held;
+      return answer;
+    });
+    const first = model.data.annotate.compare('s000001');
+    await model.data.annotate.compare('s000002');
+    expect(model.data.annotate.beside?.id).toBe('s000002');
+    release();
+    await first;
+    expect(model.data.annotate.beside?.id).toBe('s000002');
+  });
+});
+
 describe('annotating', () => {
   async function annotating(): Promise<HTMLElement> {
     await opened();

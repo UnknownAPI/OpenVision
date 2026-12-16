@@ -133,6 +133,31 @@ describe('work in the background', () => {
     await waitFor(() => expect(screen.getByTestId('task-k0009').dataset.status).toBe('cancelled'));
   });
 
+  it('follows a task through each state it is in, and offers Stop only while stopping can be asked', async () => {
+    render(Tasks, { model });
+    const row = () => screen.getByTestId('task-k0011');
+    const shows = async (status: string, stop: boolean) => {
+      await model.tasks.load();
+      await waitFor(() => expect(row().dataset.status).toBe(status));
+      expect(screen.queryByTestId('task-stop-k0011') !== null).toBe(stop);
+    };
+    backend.windowWork = [task({ id: 'k0011', status: 'running' })];
+    model.tasks.show();
+    await shows('running', true);
+    backend.windowWork = [task({ id: 'k0011', status: 'cancelling' })];
+    await shows('cancelling', false);
+    backend.windowWork = [task({ id: 'k0011', status: 'cancelled' })];
+    await shows('cancelled', false);
+    // Others end as they end.
+    for (const status of ['completed', 'failed'] as const) {
+      backend.windowWork = [task({ id: 'k0011', status: 'running' })];
+      await shows('running', true);
+      backend.windowWork = [task({ id: 'k0011', status, ...(status === 'failed' ? { failure: { code: 'no-samples', message: 'there are none' } } : {}) })];
+      await shows(status, false);
+    }
+    expect(row().textContent).toContain('there are none');
+  });
+
   it('goes to the search of the dataset a task belongs to, also from elsewhere', async () => {
     await model.data.openAt('C:/sets/plates');
     model.data.leave();

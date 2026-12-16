@@ -102,6 +102,8 @@ async function pixels(path: string, query: string): Promise<ArrayBuffer> {
 }
 
 const regionQuery = (r: RegionRequest) => `x=${r.x}&y=${r.y}&w=${r.width}&h=${r.height}&level=${r.level}`;
+/** How many pictures the window asked the dataset views for (`data_show`'s `turn`). */
+let shownTurn = 0;
 
 const studio: StudioApi = {
   methods: () => ask<Method[]>('studio_methods'),
@@ -138,7 +140,8 @@ const data: DataApi = {
   find: (folder) => ask('data_find', { folder }),
   close: (path) => ask<void>('data_close', { path }),
   thumbnail: (path, version, sample, side) => ask<ArrayBuffer>('data_thumbnail', { path, version, sample, side }),
-  show: (path, version, of, hidden, pane) => ask<ShownSample>('data_show', { path, version, of, hidden, pane }),
+  // The order of asking: a view keeps the picture asked for last, whichever answer ends last.
+  show: (path, version, of, hidden, pane) => ask<ShownSample>('data_show', { path, version, of, hidden, pane, turn: ++shownTurn }),
   fetchPreview: async (handle, max) => decodePreview(await pixels(`data/${handle}`, `max=${max}`)),
   fetchRegion: async (handle, region) => decodeRegion(await pixels(`data/${handle}`, regionQuery(region))),
   async pickFile(name, extensions) {

@@ -50,6 +50,11 @@ struct Pane {
     /// What the image is of, and the image.
     image: Option<(String, ImageInfo)>,
     areas: Option<ImageInfo>,
+    /// The order in which the window asked for what is shown.
+    turn: u64,
+    /// Pictures of requests that ended after a later one: the window may
+    /// still load them, so they are let go with the next picture shown.
+    late: Vec<ImageHandle>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -199,7 +204,11 @@ pub fn data_find(state: State<'_, DataState>, folder: String) -> Vec<DatasetEntr
 
 #[tauri::command(async)]
 pub fn data_close(state: State<'_, DataState>, path: String) {
-    state.desk.close(Path::new(&path));
+    data_close_state(&state, &path);
+}
+
+fn data_close_state(state: &DataState, path: &str) {
+    state.desk.close(Path::new(path));
     let mut images = lock(&state.images);
     images.store.clear();
     images.views.clear();
@@ -239,8 +248,9 @@ pub fn data_show(
     of: DrawRequest,
     hidden: BTreeSet<String>,
     pane: String,
+    turn: u64,
 ) -> Answer<ShownSample> {
-    show(&state, &path, version.as_deref(), &of, &hidden, pane)
+    show(&state, &path, version.as_deref(), &of, &hidden, pane, turn)
 }
 
 fn show(
@@ -250,6 +260,7 @@ fn show(
     of: &DrawRequest,
     hidden: &BTreeSet<String>,
     pane: String,
+    turn: u64,
 ) -> Answer<ShownSample> {
     let (desk, place) = (&state.desk, Path::new(path));
     let drawing = desk.draw(place, version, of).map_err(view)?;
@@ -294,6 +305,38 @@ fn show(
     };
     let read = read.transpose().map_err(view)?;
     let mut images = lock(&state.images);
+    // The window shows the answer it asked for last, whichever ends last:
+    // an earlier request ending after a later one replaces nothing.
+    if images
+        .views
+        .get(&pane)
+        .is_some_and(|shown| shown.turn > turn)
+    {
+        let image = match (known, read) {
+            (Some(info), _) => info,
+            (None, Some(pixels)) => images.store.insert(pixels),
+            (None, None) => {
+                return Err(view(DataError::new(
+                    "internal",
+                    "there is no picture to show",
+                )));
+            }
+        };
+        let areas = areas.map(|a| images.store.insert(a));
+        let late = [Some(image.handle), areas.as_ref().map(|a| a.handle)];
+        if let Some(shown) = images.views.get_mut(&pane) {
+            shown.late.extend(
+                late.into_iter()
+                    .flatten()
+                    .filter(|h| shown.image.as_ref().is_none_or(|(_, i)| i.handle != *h)),
+            );
+        }
+        return Ok(ShownSample {
+            image,
+            areas,
+            drawing,
+        });
+    }
     let before = images.views.remove(&pane).unwrap_or_default();
     if let Some(covered) = before.areas {
         images.store.remove(covered.handle);
@@ -317,9 +360,16 @@ fn show(
         }
     };
     let areas = areas.map(|a| images.store.insert(a));
+    for handle in before.late {
+        if handle != image.handle {
+            images.store.remove(handle);
+        }
+    }
     let entry = Pane {
         image: Some((picture, image.clone())),
         areas: areas.clone(),
+        turn,
+        late: Vec::new(),
     };
     images.views.insert(pane, entry);
     Ok(ShownSample {
@@ -361,10 +411,13 @@ mod tests {
         );
 
         let of = serde_json::from_value(json!({"of": "sample", "sample": "s000001"})).unwrap();
-        let look = |hidden: &[&str]| {
+        let turns = std::sync::atomic::AtomicU64::new(0);
+        let ask = || turns.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let look_at = |hidden: &[&str], turn: u64| {
             let hidden = hidden.iter().map(ToString::to_string).collect();
-            show(&state, &path, None, &of, &hidden, "main".into()).unwrap()
+            show(&state, &path, None, &of, &hidden, "main".into(), turn).unwrap()
         };
+        let look = |hidden: &[&str]| look_at(hidden, ask());
         let first = look(&[]);
         assert_eq!((first.image.width, first.image.height), (4, 2));
         assert!(first.areas.is_none());
@@ -385,14 +438,137 @@ mod tests {
         // click): whatever order they end in, both handles still answer.
         for _ in 0..20 {
             lock(&state.images).views.clear();
+            let (first, second) = (ask(), ask());
             let [a, b] = std::thread::scope(|s| {
-                let one = s.spawn(|| look(&[]));
-                let two = s.spawn(|| look(&[]));
+                let one = s.spawn(|| look_at(&[], first));
+                let two = s.spawn(|| look_at(&[], second));
                 [one.join().unwrap(), two.join().unwrap()]
             });
             assert!(state.image(a.image.handle).is_some());
             assert!(state.image(b.image.handle).is_some());
         }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// What the window keeps of pictures: one per view and nothing more,
+    /// however fast samples are switched or requests overlap; and a view
+    /// closed and opened again shows its picture with a handle that answers.
+    #[test]
+    fn pictures_are_let_go_exactly_when_nothing_shows_them() {
+        let root = std::env::temp_dir().join(format!("ov-data-images-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("in")).unwrap();
+        for (i, byte) in b"abcd".iter().copied().enumerate() {
+            let mut pgm = b"P5\n4 2\n255\n".to_vec();
+            pgm.extend([byte; 8]);
+            std::fs::write(root.join(format!("in/{i}.pgm")), pgm).unwrap();
+        }
+        let path = root.join("set").to_string_lossy().into_owned();
+        let state = DataState::new(
+            Arc::new(crate::build_registry(&Installed::default()).unwrap()),
+            RunHost::default(),
+            Installed::default(),
+        );
+        let request = |v: Value| {
+            let request = serde_json::from_value(v).unwrap();
+            let place = Path::new(&path);
+            let ask = |by: &Author, w: &Watch<'_>| state.desk.ask(place, None, request, by, w);
+            work(&state, "Ada".into(), Some(1), ask).unwrap()
+        };
+        request(json!({"op": "create", "name": "Set"}));
+        request(json!({"op": "import", "source": root.join("in").to_string_lossy()}));
+        let turns = std::sync::atomic::AtomicU64::new(0);
+        let ask = || turns.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let look_at = |sample: usize, pane: &str, turn: u64| {
+            let of = serde_json::from_value(
+                json!({"of": "sample", "sample": format!("s{:06}", sample + 1)}),
+            )
+            .unwrap();
+            show(
+                &state,
+                &path,
+                None,
+                &of,
+                &BTreeSet::new(),
+                pane.into(),
+                turn,
+            )
+            .unwrap()
+        };
+        let look = |sample: usize, pane: &str| look_at(sample, pane, ask());
+        let kept = || lock(&state.images).store.len();
+        let value = |shown: &ShownSample| state.image(shown.image.handle).map(|i| i.row(0)[0]);
+
+        // Switching quickly: the picture before is let go, the one shown answers.
+        let mut before: Option<ShownSample> = None;
+        for round in 0..40 {
+            let sample = round % 4;
+            let now = look(sample, "main");
+            assert_eq!(value(&now), Some(b"abcd"[sample]), "round {round}");
+            if let Some(before) = &before {
+                if before.image.handle != now.image.handle {
+                    assert!(
+                        state.image(before.image.handle).is_none(),
+                        "round {round}: the picture before is kept"
+                    );
+                }
+            }
+            assert_eq!(kept(), 1, "round {round}");
+            before = Some(now);
+        }
+
+        // Two views: each keeps its own.
+        let other = look(2, "side");
+        assert_eq!(kept(), 2);
+        assert_eq!(value(&other), Some(b'c'));
+
+        // Requests for different samples overlapping in one view, ending in
+        // either order: the one asked last is what the view shows. The
+        // earlier one, if it ended last, can still be loaded until the next
+        // picture is shown; if it ended first it was replaced as usual.
+        for round in 0..20 {
+            let (first, second) = (ask(), ask());
+            let [a, b] = std::thread::scope(|s| {
+                let one = s.spawn(|| look_at(0, "main", first));
+                let two = s.spawn(|| look_at(1, "main", second));
+                [one.join().unwrap(), two.join().unwrap()]
+            });
+            assert_eq!(
+                value(&b),
+                Some(b'b'),
+                "round {round}: the answer asked for last"
+            );
+            assert!(
+                matches!(value(&a), None | Some(b'a')),
+                "round {round}: an earlier answer is let go or right"
+            );
+            assert!(kept() <= 3, "round {round}: main, a late answer and side");
+            let shown = lock(&state.images)
+                .views
+                .get("main")
+                .and_then(|p| p.image.as_ref().map(|(_, i)| i.handle));
+            assert_eq!(
+                shown,
+                Some(b.image.handle),
+                "round {round}: the view shows the last asked"
+            );
+            let next = look(2, "main");
+            assert!(
+                value(&a).is_none() && value(&b).is_none(),
+                "round {round}: let go with the next picture"
+            );
+            assert_eq!(value(&next), Some(b'c'));
+            assert_eq!(kept(), 2, "round {round}: main and side, nothing more");
+        }
+        assert_eq!(value(&other), Some(b'c'), "the other view is not touched");
+
+        // Closed: nothing is kept. Opened again: a picture that answers.
+        data_close_state(&state, &path);
+        assert_eq!(kept(), 0);
+        assert!(state.image(other.image.handle).is_none());
+        let again = look(3, "main");
+        assert_eq!(value(&again), Some(b'd'));
+        assert_eq!(kept(), 1);
         std::fs::remove_dir_all(&root).unwrap();
     }
 }
