@@ -41,11 +41,11 @@
 <div class="fixed inset-0 z-50" role="presentation" onpointerdown={close}></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="ov-float box" role="dialog" aria-label="Window layouts" tabindex="-1" bind:this={box} onkeydown={key} data-testid="arrangements">
-  <h2 class="px-2 pt-1 pb-1.5 font-semibold">Layouts</h2>
+  <h2 class="ov-title px-2 pt-1 pb-1.5">Layouts</h2>
   {#each GIVEN as { name, what } (name)}
     <button class="take" data-take onclick={() => all.take(name)} data-testid="arrangement-{name}"><span class="w-28 shrink-0 truncate text-left">{name}</span><span class="truncate text-2xs text-muted-foreground">{what}</span></button>
   {/each}
-  {#if all.names.length > 0}<h3 class="px-2 pt-3 pb-1 text-2xs text-muted-foreground">Custom</h3>{/if}
+  {#if all.names.length > 0}<h3 class="ov-group px-2 pt-3 pb-1">Custom</h3>{/if}
   {#each all.names as own (own)}
     <div class="line">
       {#if renamed === own}

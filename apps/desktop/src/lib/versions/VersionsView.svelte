@@ -116,7 +116,7 @@
           </p>
         {/if}
         {#if versions.conflicted.length > 0}
-          <div class="head"><h3>Merge conflicts</h3><span class="count">{versions.conflicted.length}</span></div>
+          <div class="head"><h3 class="ov-heading">Merge conflicts</h3><span class="count">{versions.conflicted.length}</span></div>
           <ul class="px-2" data-testid="conflicted">
             {#each versions.conflicted as f (f.path)}
               <li class="row">
@@ -129,7 +129,7 @@
         {/if}
 
         {#if versions.staged.length > 0}
-          <div class="head"><h3>Staged changes</h3><span class="count">{versions.staged.length}</span><button class="all ml-auto" onclick={() => versions.stage(versions.staged, false)}>Unstage all</button></div>
+          <div class="head"><h3 class="ov-heading">Staged changes</h3><span class="count">{versions.staged.length}</span><button class="all ml-auto" onclick={() => versions.stage(versions.staged, false)}>Unstage all</button></div>
           <ul class="px-2" data-testid="staged">
             {#each versions.staged as f (f.path)}{@render file(f, true)}{/each}
           </ul>
@@ -154,7 +154,7 @@
         {/if}
 
         <div class="head">
-          <h3>Changes</h3>{#if versions.changed.length > 0}<span class="count">{versions.changed.length}</span>{/if}
+          <h3 class="ov-heading">Changes</h3>{#if versions.changed.length > 0}<span class="count">{versions.changed.length}</span>{/if}
           {#if versions.changed.length > 1}<button class="all ml-auto" onclick={() => versions.stage(versions.changed, true)} data-testid="stage-all">Stage all</button>{/if}
         </div>
         {#if versions.unsaved.length > 0}<p class="ov-text px-4 pb-1 text-2xs text-warning" data-testid="versions-unsaved">Unsaved changes are not listed: {versions.unsaved.join(', ')}</p>{/if}

@@ -36,7 +36,7 @@
 
 <div class="flex max-w-5xl flex-col gap-4" data-testid="model">
   <header class="flex flex-wrap items-center gap-2">
-    <h2 class="text-sm font-semibold">{model.model} {model.version}</h2>
+    <h2 class="ov-title">{model.model} {model.version}</h2>
     <span class="font-mono text-muted-foreground">{model.id}</span>
     <span class="ov-key" data-testid="model-stage">{model.stage}</span>
     <span class="ml-auto flex gap-1">
@@ -51,7 +51,7 @@
   </p>
 
   <section data-testid="model-proof">
-    <h3 class="pb-1 font-semibold">Runtime verification</h3>
+    <h3 class="ov-heading pb-1">Runtime verification</h3>
     {#if v}
       <p class:text-destructive={!v.passed}>{v.passed ? 'Passed' : 'Failed'}: {v.runtime} on {v.provider ?? 'CPU'}, {v.pictures} prepared images and {v.from_files} through the complete workflow{v.milliseconds === null ? '' : `; ${number(v.milliseconds)} ms each on this computer`}.</p>
       <Facts columns={['Output', 'Maximum difference', 'Tolerance', 'Value range']} rows={Object.entries(v.outputs).map(([k, o]) => [k, number(o.largest), o.allowed === null ? '—' : number(o.allowed), number(o.scale)])} />
@@ -70,7 +70,7 @@
   {/if}
 
   <section class="flex flex-col gap-2" data-testid="model-evidence">
-    <h3 class="font-semibold">Evaluations</h3>
+    <h3 class="ov-heading">Evaluations</h3>
     {#each model.evidence as e (e.study)}
       <p>
         <button class="underline" onclick={() => look(e.study)} data-testid="evidence-{e.study}">{e.study}</button>: {e.samples} samples of {e.version} ({Object.entries(e.partitions).map(([k, n]) => `${n} ${k}`).join(', ')}), {e.model_only ? 'Model only' : 'Complete inspection'}.
@@ -85,7 +85,7 @@
   </section>
 
   <section class="flex flex-col gap-2 ov-part">
-    <h3 class="font-semibold">Release</h3>
+    <h3 class="ov-heading">Release</h3>
     {#each model.history as h, i (i)}<p class="text-muted-foreground">{h.at.slice(0, 16).replace('T', ' ')} {h.stage} by {h.by.name}{h.note ? `: ${h.note}` : ''}</p>{/each}
     <div class="flex items-center gap-2">
       <input class="ov-field flex-1" bind:value={note} placeholder="Reason" aria-label="Reason" data-testid="model-note" />

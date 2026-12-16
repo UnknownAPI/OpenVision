@@ -139,7 +139,7 @@
         {@const p = found.proposal}
         <div class="flex flex-col gap-2" data-testid="proposal" data-stored={found.stored}>
           <div class="flex items-center gap-2">
-            <h3 class="font-semibold">{found.stored ? 'Proposals created' : 'Preview'}</h3>
+            <h3 class="ov-heading">{found.stored ? 'Proposals created' : 'Preview'}</h3>
             {#if !found.stored}<span class="text-muted-foreground">Not stored</span>{/if}
             {#if !found.stored}
               <Button class="ml-auto" size="xs" disabled={p.annotations + p.values === 0 || data.busy !== null} onclick={() => found?.again()} data-testid="propose-store">Create proposals</Button>

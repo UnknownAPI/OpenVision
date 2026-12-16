@@ -18,7 +18,7 @@
 </script>
 
 <AskSheet label="Transfer shape" testid="shape-question" leave={() => question.answer(null)}>
-  <h2 class="text-sm font-semibold">{question.choices.length > 0 ? 'Confirm transfer' : 'Shape cannot be transferred'}</h2>
+  <h2 class="ov-title">{question.choices.length > 0 ? 'Confirm transfer' : 'Shape cannot be transferred'}</h2>
   <p class="ov-text"><b class="font-medium">{question.name}</b> was drawn on {question.form.from}, and {question.onto} {question.choices.length > 0 ? 'is of another picture' : 'does not take it'}.</p>
   <p class="ov-text text-muted-foreground" data-testid="shape-problem">{problem}</p>
   {#each question.choices as choice (choice)}

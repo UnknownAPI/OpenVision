@@ -32,7 +32,7 @@
       <Button size="xs" onclick={() => (train.view = 'new')} data-testid="train-new">New training…</Button>
       <Button size="xs" variant="ghost" onclick={() => train.repeat()} title="Creates an experiment from a configuration file" data-testid="train-repeat">From a file…</Button>
     </div>
-    <h3 class="flex items-center gap-1 px-2 pt-2 pb-1 text-2xs font-medium text-muted-foreground">
+    <h3 class="ov-group flex items-center gap-1 px-2 pt-2 pb-1">
       Experiments
       {#if train.marked.size > 0}
         <span class="ml-auto flex gap-1 font-normal">
@@ -55,7 +55,7 @@
         </li>
       {:else}<li class="p-2 text-muted-foreground">No experiments yet. An experiment requires a frozen version with a training partition.</li>{/each}
     </ul>
-    <h3 class="px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground">Models</h3>
+    <h3 class="ov-group px-2 pt-3 pb-1">Models</h3>
     <ul data-testid="train-models">
       {#each [...train.models].reverse() as m (m.id)}
         <li data-chosen={train.view === 'model' && train.model?.id === m.id}>
@@ -66,7 +66,7 @@
         </li>
       {:else}<li class="p-2 text-muted-foreground">No models yet. Export one from an experiment.</li>{/each}
     </ul>
-    <h3 class="flex items-center px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground">
+    <h3 class="ov-group flex items-center px-2 pt-3 pb-1">
       Active learning
       <Button class="ml-auto" size="xs" variant="ghost" onclick={() => (train.view = 'select')} data-testid="select-new">Choose…</Button>
     </h3>
@@ -80,7 +80,7 @@
         </li>
       {/each}
     </ul>
-    <h3 class="px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground">Compute environment</h3>
+    <h3 class="ov-group px-2 pt-3 pb-1">Compute environment</h3>
     <ul>
       {#each train.backends as b (b.id)}
         <li data-chosen={train.view === 'computer' && train.environments[b.id] !== undefined}>

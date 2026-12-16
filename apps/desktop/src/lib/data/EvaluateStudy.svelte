@@ -138,7 +138,7 @@
 <div class="flex min-h-full flex-col gap-3 p-4" class:h-full={tab === 'results'} data-testid="study" data-study={record.id} data-status={record.status}>
   <header>
     <div class="flex items-center gap-2">
-      <h2 class="text-sm font-semibold">{record.definition.name}</h2>
+      <h2 class="ov-title">{record.definition.name}</h2>
       {#if record.status === 'completed' && record.definition.predictions.from === 'workflow'}<Button class="ml-auto" size="xs" variant="outline" onclick={improve} data-testid="study-improve">Optimize parameters…</Button>{/if}
     </div>
     {#if record.definition.objective}<p>{record.definition.objective}</p>{/if}

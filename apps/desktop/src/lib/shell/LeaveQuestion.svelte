@@ -8,7 +8,7 @@
 </script>
 
 <AskSheet label="Close OpenVision Studio?" testid="leave-question" leave={() => question.answer(null)}>
-  <h2 class="text-sm font-semibold">{question.unsaved.length > 0 ? "Save changes before closing?" : "Close OpenVision Studio?"}</h2>
+  <h2 class="ov-title">{question.unsaved.length > 0 ? "Save changes before closing?" : "Close OpenVision Studio?"}</h2>
   {#if question.unsaved.length > 0}
     <div>
       <p class="text-muted-foreground">Unsaved changes in</p>

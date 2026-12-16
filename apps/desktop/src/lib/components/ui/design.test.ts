@@ -53,6 +53,24 @@ describe('type', () => {
   const OFF_SCALE = /\btext-(lg|xl|[2-9]xl)\b/g;
   const LITERAL = /font(-size)?\s*:[^;]*\b\d*\.?\d+(px|rem|em)\b/g;
 
+  it('writes every heading at one of four levels, the same in every place', () => {
+    const LEVELS = ['ov-title', 'ov-section', 'ov-heading', 'ov-group'];
+    const found: string[] = [];
+    let seen = 0;
+    for (const path of files(SRC)) {
+      const file = name(path);
+      // Learning pages read as pages, with sizes of their own (13 to 16 px).
+      if (file.startsWith('lib/learn/') || !file.endsWith('.svelte')) continue;
+      for (const m of markup(readFileSync(path, 'utf8')).matchAll(/<h[1-6]\b[^>]*>/g)) {
+        seen += 1;
+        const classes = /class="([^"]*)"/.exec(m[0])?.[1] ?? '';
+        if (!LEVELS.some((level) => classes.split(/\s+/).includes(level))) found.push(`${file}: ${m[0].slice(0, 60)}`);
+      }
+    }
+    expect(seen).toBeGreaterThan(50);
+    expect(found).toEqual([]);
+  });
+
   it('has four sizes as tokens, none smaller than 11 px', () => {
     const theme = block(css, '@theme {');
     const sizes = Object.fromEntries([...theme.matchAll(/--text-([\w]+):\s*([\d.]+)px;/g)].map((m) => [m[1], Number(m[2])]));

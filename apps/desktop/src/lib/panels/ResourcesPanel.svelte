@@ -141,7 +141,7 @@
         <button onclick={() => (fetching = true)} title="Optional pretrained models: licence, size, source and SHA-256 are shown before anything is fetched" data-testid="resources-pretrained">Download pretrained model…</button>
       </More>
     </div>
-    <h3 class="flex items-center px-2 pb-1 text-2xs font-medium text-muted-foreground">
+    <h3 class="ov-group flex items-center px-2 pb-1">
       Used by this workflow
       <button class="ml-1 rounded-md p-1 hover:bg-accent hover:text-foreground" onclick={() => r.refresh()} aria-label="Verify files again" title="Verify files again" data-testid="resources-refresh"><RefreshCw class="size-3" /></button>
       {#if stale}<span data-testid="resources-stale">checking…</span>{/if}
@@ -164,7 +164,7 @@
       {/each}
     </ul>
     {#if project.folder !== null}
-      <h3 class="px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground">In the project</h3>
+      <h3 class="ov-group px-2 pt-3 pb-1">In the project</h3>
       {#if files.length > 8}<input class="ov-field mx-2 mb-1" type="search" bind:value={wanted} placeholder="Find" aria-label="Find a resource" />{/if}
       <ul data-testid="resource-files">
         {#each found as entry (entry.path)}
@@ -194,7 +194,7 @@
   {#if shown}
     <section class="min-w-0 flex-1 overflow-y-auto px-4 pb-4" class:hidden={making} aria-label="One resource" data-testid="resource-shown">
       <header class="flex flex-wrap items-center gap-2 pb-2">
-        <h2 class="text-sm font-semibold">{shown.summary.name ?? nameOf(main ?? '')}</h2>
+        <h2 class="ov-title">{shown.summary.name ?? nameOf(main ?? '')}</h2>
         {#if shown.summary.details.version}<span class="ov-key">{shown.summary.details.version}</span>{/if}
         <span class="ml-auto flex items-center gap-1">
           {#if !used && shown.format.loader}<Button size="xs" onclick={() => model.useResourceFile(main).then(() => r.refresh())} data-testid="resource-shown-use">Use in this workflow</Button>{/if}

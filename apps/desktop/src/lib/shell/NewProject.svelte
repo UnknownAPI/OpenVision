@@ -27,7 +27,7 @@
 </script>
 
 <AskSheet label="New project" testid="new-project" leave={() => (project.starting = null)}>
-  <h2 class="text-sm font-semibold">New project</h2>
+  <h2 class="ov-title">New project</h2>
   <form
     class="flex flex-col gap-2"
     onsubmit={(event) => {

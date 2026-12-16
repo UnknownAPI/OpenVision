@@ -21,7 +21,7 @@
 
 <div class="flex flex-col gap-3" data-testid="queue">
   <header class="flex flex-wrap items-center gap-2">
-    <h2 class="text-sm font-semibold">{s.request.name || s.selector?.name || 'At random'}</h2>
+    <h2 class="ov-title">{s.request.name || s.selector?.name || 'At random'}</h2>
     <span class="font-mono">{s.id}</span>
     <span data-testid="queue-open">{queue.open} of {s.chosen.length} to review</span>
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={open} data-testid="queue-only-open" />only those</label>

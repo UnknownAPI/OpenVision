@@ -26,14 +26,14 @@
 
 <div class="flex max-w-3xl flex-col gap-6" data-testid="setup-fields-view">
   <section class="flex max-w-xl flex-col gap-1">
-    <h2 class="pb-1 text-sm font-semibold">Dataset</h2>
+    <h2 class="ov-title pb-1">Dataset</h2>
     {#each ABOUT as [part, title, hint] (part)}
       <label class="ov-row"><span>{title}</span><input class="ov-field" disabled={!data.draft} value={header[part]} placeholder={hint} onchange={(e) => data.edit({ edit: 'describe', [part]: e.currentTarget.value.trim() })} data-testid="about-{part}" /></label>
     {/each}
   </section>
   <section class="flex flex-col gap-2">
     <div>
-      <h2 class="text-sm font-semibold">Sample metadata</h2>
+      <h2 class="ov-title">Sample metadata</h2>
       <p class="text-muted-foreground">Fields recorded with every sample, for example the camera or the production line. Samples can be filtered, grouped and divided by them.</p>
     </div>
     <FieldList what="field" testid="field" disabled={!data.draft} fields={header.fields} onchange={store} onremove={remove} />

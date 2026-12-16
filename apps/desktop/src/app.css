@@ -797,8 +797,20 @@ details[open] > summary:not(.ov-plain)::before {
   grid-template-columns: 5.5rem minmax(0, 1fr);
   column-gap: 0.5rem;
 }
+/* Four levels of heading, the same in every place (P22): the title of a view or
+   a question, a section of a panel, a heading inside a section, the label of a
+   group in a list. Learning pages keep their reading sizes (lib/learn). */
+.ov-title {
+  @apply text-sm font-semibold;
+}
 .ov-section {
   @apply px-3 pt-3 pb-1.5 text-xs font-semibold;
+}
+.ov-heading {
+  @apply text-xs font-semibold;
+}
+.ov-group {
+  @apply text-2xs font-medium text-muted-foreground;
 }
 
 /* Ports stay easy to grab when the graph is zoomed out: the hit area is

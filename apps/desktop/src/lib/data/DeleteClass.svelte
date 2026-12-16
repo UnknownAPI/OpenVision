@@ -14,7 +14,7 @@
 </script>
 
 <AskSheet label="Delete the class {cls.name}?" testid="class-delete" leave={() => answer(null)}>
-  <h2 class="text-sm font-semibold">Delete the class “{cls.name}”?</h2>
+  <h2 class="ov-title">Delete the class “{cls.name}”?</h2>
   {#if used === 0}
     <p class="text-muted-foreground">No annotation uses it. You can undo this.</p>
   {:else}

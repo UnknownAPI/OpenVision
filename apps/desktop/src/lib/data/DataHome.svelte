@@ -18,13 +18,13 @@
         void data.create(name.trim(), license.trim());
       }}
     >
-      <h2 class="font-semibold">New dataset</h2>
+      <h2 class="ov-title">New dataset</h2>
       <label class="flex flex-col gap-0.5">Name <input class="ov-field" bind:value={name} data-testid="data-new-name" /></label>
       <label class="flex flex-col gap-0.5">Image license <input class="ov-field" bind:value={license} placeholder="internal, CC BY 4.0, …" /></label>
       <Button class="self-start" size="xs" type="submit" disabled={name.trim() === ''} data-testid="data-create">Choose empty folder…</Button>
     </form>
     <div class="flex flex-col gap-2 border p-4 rounded-lg">
-      <h2 class="font-semibold">Open</h2>
+      <h2 class="ov-title">Open</h2>
       <Button class="self-start" variant="outline" size="xs" onclick={() => data.openDialog()} data-testid="data-open">Choose a folder…</Button>
       {#each data.found as d (d.path)}
         <button class="border px-2 py-1 text-left hover:bg-accent rounded-md" onclick={() => data.openAt(d.path)} data-testid="data-found">
@@ -32,7 +32,7 @@
         </button>
       {/each}
       {#if data.recent.length > 0}
-        <h3 class="mt-2 text-muted-foreground">Recent</h3>
+        <h3 class="ov-group mt-2">Recent</h3>
         {#each data.recent as path (path)}
           <button class="truncate text-left hover:underline" title={path} onclick={() => data.openAt(path)}>{fileName(path)} <span class="text-muted-foreground">{path}</span></button>
         {/each}

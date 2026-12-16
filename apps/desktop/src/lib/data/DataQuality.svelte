@@ -182,9 +182,9 @@
           <p class="text-muted-foreground">Projection of {explored.dimensions} dimensions ({explored.projection}), showing {percent(explored.shown_variance, 1)} of the variance. Distances on this map are approximate.</p>
         </div>
         <div class="flex flex-col gap-2">
-          {#if explored.similar.length > 0}<div><h3 class="font-medium">Most similar {said.explore?.found.like}</h3>{@render samples(explored.similar.map((s) => s.sample))}</div>{/if}
-          <div><h3 class="font-medium">Outliers</h3>{@render samples(explored.unusual.map((s) => s.sample))}</div>
-          {#if explored.diverse.length > 0}<div><h3 class="font-medium">Ten most representative</h3>{@render samples(explored.diverse)}</div>{/if}
+          {#if explored.similar.length > 0}<div><h3 class="ov-heading">Most similar {said.explore?.found.like}</h3>{@render samples(explored.similar.map((s) => s.sample))}</div>{/if}
+          <div><h3 class="ov-heading">Outliers</h3>{@render samples(explored.unusual.map((s) => s.sample))}</div>
+          {#if explored.diverse.length > 0}<div><h3 class="ov-heading">Ten most representative</h3>{@render samples(explored.diverse)}</div>{/if}
           {#if explored.doubtful.length > 0}<Facts title="Label differs from similar samples" columns={['Sample', 'Label', 'Neighbours', 'Share']} rows={explored.doubtful.map((d) => [d.sample, d.label, d.neighbours, number(d.share, 2)])} />{/if}
           {#each explored.notes as n, i (i)}<p class="text-muted-foreground">{n}</p>{/each}
         </div>
@@ -200,7 +200,7 @@
     {#if hasSettings}
       <!-- The settings of the analysis chosen. -->
       <aside class="flex w-72 shrink-0 flex-col gap-1 overflow-y-auto border-l p-3" aria-label="Settings" data-testid="quality-settings">
-        <h3 class="pb-1 font-semibold">Settings</h3>
+        <h3 class="ov-heading pb-1">Settings</h3>
         {#if part === 'quality'}
           <label class="ov-row"><span>Group by</span><Select bind:value={by} aria-label="Group by"><option value="">None</option>{#each variables as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</Select></label>
         {:else if part === 'duplicates'}

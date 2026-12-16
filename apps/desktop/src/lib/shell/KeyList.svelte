@@ -65,13 +65,13 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="ov-float box" role="dialog" aria-label="Keyboard shortcuts" tabindex="-1" bind:this={box} onkeydowncapture={key} data-testid="keys">
   <header class="flex items-center gap-2 px-3 pt-3 pb-2">
-    <h2 class="text-sm font-semibold">Keyboard shortcuts</h2>
+    <h2 class="ov-title">Keyboard shortcuts</h2>
     <input class="h-7 min-w-0 flex-1 rounded-md bg-field px-2" placeholder="Search by command or shortcut" aria-label="Find a command" bind:this={field} bind:value={query} onfocus={() => wait(null)} data-testid="keys-query" />
     {#if keys.any}<Button size="xs" variant="outline" onclick={() => keys.usualForAll()} data-testid="keys-usual">Reset all</Button>{/if}
   </header>
   <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
     {#each groups as [group, commands] (group)}
-      <h3 class="px-2 pt-2 pb-1 text-2xs text-muted-foreground">{group}</h3>
+      <h3 class="ov-group px-2 pt-2 pb-1">{group}</h3>
       {#each commands as command (command.id)}
         <div class="line" class:on={waits?.id === command.id} data-testid="keys-{command.id}">
           <span class="min-w-0 flex-1 truncate">{command.name}</span>

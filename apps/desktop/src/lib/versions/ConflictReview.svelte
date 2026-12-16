@@ -45,7 +45,7 @@
     {/each}
     {#each alone as [title, all] (title)}
       {#if all.length > 0}
-        <h3 class="pt-1 font-semibold">{title}</h3>
+        <h3 class="ov-heading pt-1">{title}</h3>
         <ul class="text-muted-foreground">
           {#each all as sentence, i (i)}<li>{sentence}</li>{/each}
         </ul>

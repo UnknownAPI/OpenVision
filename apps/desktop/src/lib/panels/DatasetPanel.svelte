@@ -273,7 +273,7 @@
     </div>
     <aside class="m-1 mt-0 w-[min(16rem,42%)] shrink-0 overflow-y-auto rounded-lg bg-field p-2" aria-label="Batch run" data-testid="batch">
       <div class="flex items-center gap-2 pb-1">
-        <h3 class="flex-1 font-semibold">Batch run</h3>
+        <h3 class="ov-heading flex-1">Batch run</h3>
         {#if data.batchRunning}
           <span class="text-muted-foreground tabular-nums" data-testid="batch-progress">{data.progress?.results.length ?? 0} of {data.progress?.total ?? 0}</span>
           <Button variant="outline" size="xs" disabled={data.stopping} title={data.stopping ? 'Stopping after the current computation' : undefined} onclick={() => data.cancelBatch()} data-testid="batch-cancel">{data.stopping ? 'Stopping…' : 'Cancel'}</Button>

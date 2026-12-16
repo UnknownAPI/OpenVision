@@ -38,9 +38,18 @@ application (`@fontsource-variable`), nothing is fetched. Four sizes, as Tailwin
 Weights: 400 for text, 500 for a button and a label that is pressed, 600 for a title and
 what is chosen. A size is written as one of these, in classes (`text-2xs`) and in style
 sheets (`var(--text-2xs)`); `design.test.ts` refuses `text-[11px]`, `text-lg` and
-`font-size: 13px` everywhere but in a listed set of files that are still to be moved to the
-scale (the graph canvas, the studios, experiments, versions, the learning pages, the
-picture). A file leaves the list when its sizes are those of the scale; none is added.
+`font-size: 13px` in every file; the list of exceptions is empty, and a file is added to
+it only with its reason.
+
+Headings have four levels, the same in every place (`app.css`; `design.test.ts` refuses a
+heading without one of them, outside the learning pages, which read as pages):
+
+| Class | Look | For |
+| --- | --- | --- |
+| `ov-title` | 13 px, 600 | the title of a view, a sheet or a question |
+| `ov-section` | 12 px, 600, with the panel's padding | a section of a panel |
+| `ov-heading` | 12 px, 600 | a heading inside a section or a card |
+| `ov-group` | 11 px, 500, muted | the label of a group of rows in a list or a menu |
 
 ### Spaces and sizes
 

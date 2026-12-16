@@ -82,7 +82,7 @@
 
 <div class="flex flex-col gap-3 p-4" data-testid="optimization" data-optimization={record.id} data-status={view.status}>
   <header>
-    <h2 class="text-sm font-semibold">{definition.name}</h2>
+    <h2 class="ov-title">{definition.name}</h2>
     <p class="text-muted-foreground">{record.id} · {record.samples} samples of {definition.evaluation.version} · {record.strategy.name} · {record.by.name}, {record.created.slice(0, 16).replace('T', ' ')} · {number(view.state.seconds, 3)} s</p>
     {#each [...record.warnings, ...view.state.notes] as w, i (i)}<p class="text-warning">{w}</p>{/each}
     <div class="mt-1 flex items-center gap-2">
@@ -127,7 +127,7 @@
   {#if optimize.trial}
     {@const t = optimize.trial.trial}
     <section class="flex flex-col gap-2 ov-part" data-testid="trial">
-      <h3 class="font-semibold">Trial {t.number}{t.baseline ? ' (baseline)' : ''}</h3>
+      <h3 class="ov-heading">Trial {t.number}{t.baseline ? ' (baseline)' : ''}</h3>
       <ul>{#each t.requirements as r, i (i)}<li class={r.verdict === 'pass' ? '' : 'text-destructive'}>{r.reason}</li>{/each}</ul>
       {#if optimize.trial.summary}
         <details><summary class="cursor-pointer">All metrics</summary><Facts columns={['Metric', 'Value', 'Interval']} rows={(optimize.trial.summary.levels[0]?.metrics ?? []).map((m) => [m.name, metric(m.value, m.unit), interval(m.interval)])} /></details>

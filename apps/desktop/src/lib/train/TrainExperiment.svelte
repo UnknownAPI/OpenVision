@@ -57,7 +57,7 @@
 
 <div class="flex max-w-5xl flex-col gap-4" data-testid="experiment">
   <header class="flex flex-wrap items-center gap-2">
-    <h2 class="text-sm font-semibold">{e.definition.name}</h2>
+    <h2 class="ov-title">{e.definition.name}</h2>
     <span class="font-mono text-muted-foreground">{e.id}</span>
     <span class="ov-key" class:text-destructive={s.status === 'failed'} data-testid="experiment-status">{words(s.status)}</span>
     <span class="ml-auto flex flex-wrap gap-1">
@@ -116,7 +116,7 @@
 
   {#if s.checkpoints.length > 0}
     <section data-testid="experiment-checkpoints">
-      <h3 class="pb-1 font-semibold">Checkpoints{s.outcome?.selected_by ? `, best by ${words(s.outcome.selected_by)}` : ''}</h3>
+      <h3 class="ov-heading pb-1">Checkpoints{s.outcome?.selected_by ? `, best by ${words(s.outcome.selected_by)}` : ''}</h3>
       <table class="text-left tabular-nums">
         <tbody>
           {#each s.checkpoints as c (c.file)}

@@ -31,7 +31,7 @@
   </details>
 {:else}
   <section class="ov-part" aria-label={title} data-testid={testid}>
-    <div class="mb-1.5 flex items-center gap-2"><h3 class="font-semibold">{title}</h3><span class="ml-auto truncate {looks}">{summary}</span></div>
+    <div class="mb-1.5 flex items-center gap-2"><h3 class="ov-heading">{title}</h3><span class="ml-auto truncate {looks}">{summary}</span></div>
     {@render inside()}
   </section>
 {/if}

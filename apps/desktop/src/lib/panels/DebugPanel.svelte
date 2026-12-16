@@ -102,7 +102,7 @@
       {/each}
       {#if paused.frames.length > 0}
         <div class="mb-2" data-testid="debug-frames">
-          <h3 class="font-semibold">Call stack</h3>
+          <h3 class="ov-heading">Call stack</h3>
           {#each paused.frames as frame, index (index)}
             <div class="font-mono" style="padding-left: {index * 10}px">
               {frame.node} → {frame.subgraph}{frame.label ? ` (${frame.label})` : ''}{frame.iteration !== undefined
@@ -112,14 +112,14 @@
           {/each}
         </div>
       {/if}
-      <h3 class="pb-0.5 font-semibold">Computed values</h3>
+      <h3 class="ov-heading pb-0.5">Computed values</h3>
       {#if outputs.length === 0}
         <div class="text-muted-foreground">No values yet.</div>
       {:else}
         {@render values(paused.node_outputs, 0)}
       {/if}
       {#if paused.variables.length > 0}
-        <h3 class="mt-2 pb-0.5 font-semibold">Variables</h3>
+        <h3 class="ov-heading mt-2 pb-0.5">Variables</h3>
         {#each paused.variables as variable (variable.variable)}
           <div class="flex gap-2"><span class="font-mono">{variable.variable}</span><ValueView value={variable.value} types={model.types} /></div>
         {/each}
@@ -148,7 +148,7 @@
   </div>
   <aside class="m-1 mt-0 w-[min(16rem,42%)] shrink-0 overflow-auto rounded-lg bg-field p-2" aria-label="Breakpoints" data-testid="debug-breakpoints">
     <div class="mb-1 flex h-6 items-center">
-      <h3 class="font-semibold">Breakpoints</h3>
+      <h3 class="ov-heading">Breakpoints</h3>
       {#if debug.breakpoints.length > 0}
         <Button class="ml-auto" variant="ghost" size="xs" onclick={() => debug.clearAll()}>Remove all</Button>
       {/if}
@@ -167,7 +167,7 @@
     {:else}
       <p class="text-muted-foreground">No breakpoints.</p>
     {/each}
-    <h3 class="mt-2 pb-0.5 font-semibold">Pause on</h3>
+    <h3 class="ov-heading mt-2 pb-0.5">Pause on</h3>
     {#each [['failure', 'Node failure'], ['rejection', 'Rejected part']] as const as [event, text] (event)}
       <label class="flex h-6 items-center gap-2"><input type="checkbox" checked={debug.events.includes(event)} onchange={(e) => debug.pauseOn(event, e.currentTarget.checked)} data-testid="pause-on-{event}" />{text}</label>
     {/each}

@@ -12,7 +12,7 @@
   {#each train.backends.filter((b) => train.environments[b.id]) as b (b.id)}
     {@const found = train.environments[b.id]!}
     <section class="flex flex-col gap-2 ov-part">
-      <h3 class="font-semibold">{b.name} {b.version}</h3>
+      <h3 class="ov-heading">{b.name} {b.version}</h3>
       <p class="ov-text">{b.description}</p>
       <p class="ov-text text-muted-foreground">License: {b.licence}</p>
       {#each b.limitations as l (l)}<p class="ov-text text-muted-foreground">{l}</p>{/each}

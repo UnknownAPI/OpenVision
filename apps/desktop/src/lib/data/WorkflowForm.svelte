@@ -90,7 +90,7 @@
       </details>
     {/if}
     {#if outputs}
-      <h4 class="mt-2 font-semibold" title="What each workflow output is stored as">Output mapping</h4>
+      <h4 class="ov-heading mt-2" title="What each workflow output is stored as">Output mapping</h4>
       {#each face.outputs as output (output.id)}
         {@const now = choice.becomes[output.id]}
         <div class="ov-row" title="{output.description || output.id}\n{formatType(output.type, types)}" data-testid="workflow-output-{output.id}">

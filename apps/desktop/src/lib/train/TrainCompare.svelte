@@ -19,7 +19,7 @@
 
 <div class="flex max-w-5xl flex-col gap-4" data-testid="comparison">
   <header class="flex items-center gap-2">
-    <h2 class="text-sm font-semibold">{names.join(', ')}</h2>
+    <h2 class="ov-title">{names.join(', ')}</h2>
     <Button class="ml-auto" size="xs" variant="outline" onclick={() => data.train.report(names)}>Export report…</Button>
   </header>
   {#if !comparison.same_data}<p class="text-warning" data-testid="comparison-other-data">These experiments used different validation data, so their metrics are not comparable. Evaluate the models on the same partition instead.</p>{/if}

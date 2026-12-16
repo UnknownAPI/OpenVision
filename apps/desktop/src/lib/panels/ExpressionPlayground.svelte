@@ -29,7 +29,7 @@
 </script>
 
 <section class="mt-3" aria-label="Expression" data-testid="expression-playground">
-  <h3 class="pb-1 font-semibold">Expression</h3>
+  <h3 class="ov-heading pb-1">Expression</h3>
   <form
     class="flex items-center gap-2"
     onsubmit={(event) => {

@@ -57,7 +57,7 @@
 
 <AskSheet label="Download a pretrained model" testid="pretrained" leave={() => !busy && close()}>
   {#if done && chosen}
-    <h2 class="text-sm font-semibold">Downloaded and verified</h2>
+    <h2 class="ov-title">Downloaded and verified</h2>
     <p class="ov-text" data-testid="pretrained-done">
       {chosen.name}: {done.fetched.length} {done.fetched.length === 1 ? 'file' : 'files'} fetched{done.kept.length ? `, ${done.kept.length} already there` : ''}; every file matches its pinned SHA-256.
     </p>
@@ -68,7 +68,7 @@
     </div>
   {:else if chosen}
     {@const offer = chosen}
-    <h2 class="text-sm font-semibold">Download {offer.name}?</h2>
+    <h2 class="ov-title">Download {offer.name}?</h2>
     <dl class="ov-text grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" data-testid="pretrained-confirm">
       <dt class="text-muted-foreground">Licence</dt>
       <dd data-testid="pretrained-licence">{offer.licence}{#if offer.licence_notes}<span class="block text-muted-foreground">{offer.licence_notes}</span>{/if}</dd>
@@ -97,7 +97,7 @@
       <Button size="xs" disabled={busy || target(offer) === null} onclick={() => fetchIt(offer)} data-testid="pretrained-download">{busy ? 'Downloading and checking…' : 'Download'}</Button>
     </div>
   {:else}
-    <h2 class="text-sm font-semibold">Pretrained models</h2>
+    <h2 class="ov-title">Pretrained models</h2>
     <p class="ov-text text-muted-foreground">Optional models for trying and verifying. Nothing is fetched until you confirm one.</p>
     {#if offers === null}<p class="text-muted-foreground">Loading…</p>{/if}
     {#if refused}<p class="ov-text text-destructive" role="alert">{refused}</p>{/if}

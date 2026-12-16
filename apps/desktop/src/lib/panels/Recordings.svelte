@@ -90,7 +90,7 @@
 
 <section class="@container mt-3" aria-label="Recorded runs" data-testid="recordings">
   <div class="flex flex-wrap items-center gap-1 pb-1">
-    <h3 class="mr-2 font-semibold">Recorded runs</h3>
+    <h3 class="ov-heading mr-2">Recorded runs</h3>
     <Button size="xs" variant="outline" disabled={busy || !model.doc?.valid} title={model.doc?.valid ? 'Run the workflow once and record the execution in a new folder' : 'Fix the problems of the workflow first'} onclick={record} data-testid="record-run">{busy ? 'Recording…' : 'Record a run…'}</Button>
     {#if busy}<Button size="xs" variant="ghost" disabled={stopping} title="Stops the recorded run; nothing is kept" onclick={stop} data-testid="record-stop">{stopping ? 'Stopping…' : 'Stop'}</Button>{/if}
     {#if stopped && !busy}<span class="text-muted-foreground" data-testid="record-stopped">Recording stopped. Nothing was kept.</span>{/if}
