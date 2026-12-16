@@ -124,6 +124,15 @@ describe('work in the background', () => {
     expect([model.bottomTab, model.tasks.open]).toEqual(['debug', false]);
   });
 
+  it('opened, lists what is true now: a task begun and stopped since the last look too', async () => {
+    backend.windowWork = [];
+    await model.tasks.load();
+    render(Tasks, { model });
+    backend.windowWork = [task({ id: 'k0009', status: 'cancelled', title: 'Where the time of heavy goes' })];
+    model.tasks.show();
+    await waitFor(() => expect(screen.getByTestId('task-k0009').dataset.status).toBe('cancelled'));
+  });
+
   it('goes to the search of the dataset a task belongs to, also from elsewhere', async () => {
     await model.data.openAt('C:/sets/plates');
     model.data.leave();

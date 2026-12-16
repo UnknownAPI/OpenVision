@@ -300,12 +300,17 @@ fn show(
     }
     let image = match (known, read) {
         (Some(info), _) => info,
-        (None, Some(pixels)) => {
-            if let Some((_, old)) = before.image {
+        (None, Some(pixels)) => match before.image {
+            // Another request showed the same picture while this one read it
+            // (a click and a double click): its handle stays, so that the
+            // canvas loading it is not left with a released one.
+            Some((of, old)) if of == picture => old,
+            Some((_, old)) => {
                 images.store.remove(old.handle);
+                images.store.insert(pixels)
             }
-            images.store.insert(pixels)
-        }
+            None => images.store.insert(pixels),
+        },
         (None, None) => {
             let e = DataError::new("internal", "there is no picture to show");
             return Err(view(e));
@@ -376,6 +381,18 @@ mod tests {
         assert!(look(&["dirt"]).areas.is_none());
         assert!(state.image(first.image.handle).is_some());
         assert!(lock(&state.tasks).is_empty());
+        // Two requests for the same picture at once (a click and a double
+        // click): whatever order they end in, both handles still answer.
+        for _ in 0..20 {
+            lock(&state.images).views.clear();
+            let [a, b] = std::thread::scope(|s| {
+                let one = s.spawn(|| look(&[]));
+                let two = s.spawn(|| look(&[]));
+                [one.join().unwrap(), two.join().unwrap()]
+            });
+            assert!(state.image(a.image.handle).is_some());
+            assert!(state.image(b.image.handle).is_some());
+        }
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

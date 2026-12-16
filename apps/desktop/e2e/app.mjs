@@ -57,7 +57,19 @@ export async function scenario(name, port, prepare, steps) {
   let app = null;
   let said = '';
   let failed = false;
+  /** Whether a web view still answers on the debugging port. */
+  const listening = async () => {
+    try {
+      await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1000) });
+      return true;
+    } catch {
+      return false;
+    }
+  };
   async function start(args) {
+    // The web view of a window that ended lingers a moment on the port; a new
+    // window started meanwhile would be reached through the old one.
+    for (let i = 0; i < 150 && (await listening()); i++) await new Promise((done) => setTimeout(done, 100));
     app = spawn(APP, args, {
       env: {
         ...process.env,

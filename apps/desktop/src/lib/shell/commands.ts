@@ -87,6 +87,20 @@ const builtin: Command[] = [
       field?.select();
     },
   },
+  {
+    id: 'graph.comment',
+    name: 'Add a comment',
+    group: 'Graph',
+    also: 'note text layout',
+    ready: (b) => atWork(b) && carry.surfaceOf(b.active) !== null,
+    run: (b) => {
+      // A note in the middle of the visible part of the canvas.
+      const here = carry.surfaceOf(b.active);
+      if (!here) return;
+      const bounds = here.element.getBoundingClientRect();
+      void b.active.addComment(here.flow.screenToFlowPosition({ x: bounds.left + bounds.width / 2 - 110, y: bounds.top + bounds.height / 2 - 40 }));
+    },
+  },
   { id: 'graph.follow', name: 'Highlight nodes connected to the selection', group: 'Graph', also: 'focus dependencies upstream downstream impact highlight', keys: ['Shift+F'], on: (b) => b.active.following, ready: (b) => b.active.following || b.active.selectedNode !== null, run: (b) => (b.active.following = !b.active.following) },
   { id: 'graph.tidy', name: 'Auto-layout graph', group: 'Graph', also: 'automatic layout arrange tidy', ready: (b) => b.active.graph.nodes.length > 1 && carry.surfaceOf(b.active)?.tidy !== undefined, run: (b) => carry.surfaceOf(b.active)?.tidy?.() },
 

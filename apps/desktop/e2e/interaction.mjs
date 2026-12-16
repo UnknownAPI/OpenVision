@@ -168,13 +168,14 @@ await scenario(
       return p;
     }
     /** Presses, moves in small steps at the pace of a mouse, releases. */
-    async function stroke(from, by, steps = 60, buttons = 1) {
+    async function stroke(from, by, steps = 60, buttons = 1, beforeRelease = null) {
       await page.mouse('mouseMoved', from.x, from.y, { buttons: 0 });
       await page.mouse('mousePressed', from.x, from.y);
       for (let i = 1; i <= steps; i++) {
         await page.mouse('mouseMoved', from.x + (by.x * i) / steps, from.y + (by.y * i) / steps, { buttons });
         await page.pause(4);
       }
+      if (beforeRelease) await beforeRelease();
       await page.mouse('mouseReleased', from.x + by.x, from.y + by.y);
       await page.pause(50);
     }
@@ -262,14 +263,22 @@ await scenario(
         })()`);
         const wires = () => page.evaluate(`document.querySelectorAll('.svelte-flow__edge').length`);
         const before = await wires();
-        await measure(`${name}: draw a wire`, () => stroke(ends[0], { x: ends[1].x - ends[0].x, y: ends[1].y - ends[0].y }));
+        // What the hand held just before letting go, for the log if no wire comes.
+        let held = '';
+        const look = async () =>
+          (held = await page.evaluate(`(() => {
+            const line = document.querySelector('.svelte-flow__connectionline path, .svelte-flow__connection-path');
+            const e = document.elementFromPoint(${ends[1].x}, ${ends[1].y});
+            return 'a wire in the hand: ' + (line ? 'yes' : 'no') + '; the port under it: ' + (e ? String(e.className.baseVal ?? e.className) : 'nothing');
+          })()`));
+        await measure(`${name}: draw a wire`, () => stroke(ends[0], { x: ends[1].x - ends[0].x, y: ends[1].y - ends[0].y }, 60, 1, look));
         const start = await page.evaluate(`(() => { const e = document.elementFromPoint(${ends[0].x}, ${ends[0].y}); return e ? e.tagName + '.' + String(e.className).slice(0, 60) + ' ' + (e.dataset.nodeid ?? '') : 'nothing'; })()`);
         const under = await page.evaluate(`(() => { const e = document.elementFromPoint(${ends[1].x}, ${ends[1].y}); return e ? e.tagName + '.' + String(e.className).slice(0, 60) + ' ' + (e.dataset.handleid ?? '') + ' ' + (e.dataset.nodeid ?? '') : 'nothing'; })()`);
         try {
           await page.waitFor(`document.querySelectorAll('.svelte-flow__edge').length > ${before}`, `${name}: the wire`, 10_000);
         } catch (error) {
           // What the window says, for whoever reads the log: where the hand let go, and what it showed.
-          console.log(`      no wire: ${tail[0]} -> ${head[0]}.b; under the start: ${start}; under the end: ${under}; edges ${before} -> ${await wires()}; ${await page.evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"], [data-testid="notice"]')].map((e) => e.innerText).join(' | ')`)}`);
+          console.log(`      no wire: ${tail[0]} -> ${head[0]}.b; before letting go: ${held}; under the start: ${start}; under the end: ${under}; edges ${before} -> ${await wires()}; ${await page.evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"], [data-testid="notice"]')].map((e) => e.innerText).join(' | ')`)}`);
           throw error;
         }
         check(true, `${name}: the wire from ${tail[0]} to ${head[0]}.b is drawn`);

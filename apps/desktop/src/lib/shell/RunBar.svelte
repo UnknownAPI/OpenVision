@@ -22,7 +22,7 @@
   </Button>
 {:else}
   <span class="ov-place flex" use:carry.takes={run}><Button size="sm" title={withKeys(model.shell, 'run.run', 'Run the workflow')} disabled={!doc} onclick={() => model.runWorkflow()}><Play />Run</Button></span>
-  <span class="ov-place flex" use:carry.takes={debug}><Button
+  <span class="ov-place flex group-data-[tightest=true]/bar:hidden" use:carry.takes={debug}><Button
     variant="ghost"
     size="sm"
     title="{withKeys(model.shell, 'debug.start', 'Debug: run to the first breakpoint')}; with Shift, pause before the first node"

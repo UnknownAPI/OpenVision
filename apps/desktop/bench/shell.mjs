@@ -305,6 +305,31 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   await page.click('[aria-label="Validate"]');
   await page.pause(200);
   check(!(await there('[aria-label="Validate"]')), 'an entry of the file menu is chosen, and the menu closes');
+  // With several nodes chosen the bar holds more; what precedes the tools
+  // varies, so they are measured and give way: nothing lies over anything at
+  // any width the window can have (960 px and up), with room below.
+  const crossing = `(() => {
+    const bar = document.querySelector('[data-testid="toolbar"]');
+    const items = [...bar.querySelectorAll('button, [role="switch"], input')].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden').map((e) => [e.getAttribute('aria-label') || e.dataset.testid, e.getBoundingClientRect()]);
+    const outer = bar.getBoundingClientRect();
+    for (const [n, r] of items) if (r.left < outer.left - 1 || r.right > outer.right + 1) return n + ' goes past the bar';
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const [a, r] = items[i], [b, s] = items[j];
+      const inside = (p, c) => p.left <= c.left && p.right >= c.right;
+      if (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && !inside(r, s) && !inside(s, r)) return a + ' lies over ' + b;
+    }
+    return '';
+  })()`;
+  const crossed = [];
+  for (let w = 1600; w >= 620; w -= 20) {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: 760, deviceScaleFactor: 1, mobile: false });
+    await go();
+    await page.evaluate(`window.model.select(Object.keys(window.model.current.nodes).slice(0, 2))`);
+    await page.pause(300);
+    const wrong = await page.evaluate(crossing);
+    if (wrong) crossed.push(`${w}: ${wrong}`);
+  }
+  check(crossed.length === 0, `with two nodes chosen the bar is in order from 1600 to 620 px ${crossed.join('; ')}`);
   for (const [w, h] of [[1100, 700], [960, 600], [1920, 1080]]) {
     await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await page.pause(500);

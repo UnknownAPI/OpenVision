@@ -47,12 +47,12 @@
   const paused = $derived(debug.paused);
   const several = $derived(model.selection.length > 1);
   const flow = () => carry.surfaceOf(model)?.flow;
-  const sep = 'mx-1 h-4 w-px shrink-0 bg-border';
+  const sep = 'mx-1 h-4 w-px shrink-0 bg-border group-data-[tightest=true]/bar:mx-0.5';
 </script>
 
 {#snippet status()}
   <button
-    class="mx-1 flex h-[30px] max-w-[16rem] min-w-[4.5rem] items-center gap-1.5 rounded-[10px] bg-field px-3 text-xs hover:bg-accent"
+    class="mx-1 flex h-[30px] max-w-[16rem] min-w-[4.5rem] items-center gap-1.5 overflow-hidden group-data-[tightest=true]/bar:max-w-[30px] group-data-[tightest=true]/bar:min-w-[30px] group-data-[tightest=true]/bar:px-2 rounded-[10px] bg-field px-3 text-xs hover:bg-accent"
     title={shell.lower ? 'Hide the bottom panel' : 'Problems, results, timings, debugging, dataset and resources'}
     aria-expanded={shell.lower}
     onclick={() => (shell.lower = !shell.lower)}
@@ -87,13 +87,13 @@
 <div class="group/bar ov-sheet pointer-events-auto relative z-10 flex h-11 max-w-full min-w-0 items-center gap-0.5 px-1.5" role="toolbar" aria-label={several ? 'Workflow and selected nodes' : 'Workflow'} data-testid="toolbar" data-several={several}>
   <!-- Run, debug, Live, undo and the state stay where they are whatever is chosen. -->
   {#if !side}
-    <Button variant="ghost" size="icon-sm" title="Show the panel" aria-label="Show the panel" onclick={() => shell.callSide()} data-testid="show-panel"><PanelLeft /></Button>
+    <Button variant="ghost" size="icon-sm" class="group-data-[tightest=true]/bar:hidden" title="Show the panel" aria-label="Show the panel" onclick={() => shell.callSide()} data-testid="show-panel"><PanelLeft /></Button>
   {/if}
   <RunBar {model} />
   <span class={sep}></span>
   <!-- What has a key and a gesture besides goes first when the graph is narrow; the menu at the end has it then. -->
-  <Button variant="ghost" size="icon-sm" class="@max-[30rem]:hidden" title={withKeys(model.shell, 'edit.undo', 'Undo')} aria-label="Undo" disabled={!doc?.can_undo} onclick={() => model.undo()}><Undo2 /></Button>
-  <Button variant="ghost" size="icon-sm" class="@max-[30rem]:hidden" title={withKeys(model.shell, 'edit.redo', 'Redo')} aria-label="Redo" disabled={!doc?.can_redo} onclick={() => model.redo()}><Redo2 /></Button>
+  <Button variant="ghost" size="icon-sm" class="@max-[30rem]:hidden group-data-[tight=true]/bar:hidden" title={withKeys(model.shell, 'edit.undo', 'Undo')} aria-label="Undo" disabled={!doc?.can_undo} onclick={() => model.undo()}><Undo2 /></Button>
+  <Button variant="ghost" size="icon-sm" class="@max-[30rem]:hidden group-data-[tight=true]/bar:hidden" title={withKeys(model.shell, 'edit.redo', 'Redo')} aria-label="Redo" disabled={!doc?.can_redo} onclick={() => model.redo()}><Redo2 /></Button>
   {@render status()}
   {#if debug.active}
     <div class="flex shrink-0 items-center" data-testid="debug-controls">
@@ -122,5 +122,5 @@
   {#if !shell.inspector}
     <Button variant="ghost" size="icon-sm" title={withKeys(model.shell, 'view.inspector', 'Show the properties again')} aria-label="Show the properties" onclick={() => (shell.inspector = true)} data-testid="show-inspector"><PanelRight /></Button>
   {/if}
-  <MoreTools {model} class={several ? '' : '@min-[42rem]:hidden'} ids={['edit.undo', 'edit.redo', 'view.zoom-in', 'view.zoom-out', 'view.fit', 'view.minimap', 'view.inspector', 'view.pin-inspector']} />
+  <MoreTools {model} class={several ? '' : '@min-[42rem]:hidden'} ids={[...(several ? ['debug.start', 'graph.comment', ...(side ? [] : ['view.side'])] : []), 'edit.undo', 'edit.redo', 'view.zoom-in', 'view.zoom-out', 'view.fit', 'view.minimap', 'view.inspector', 'view.pin-inspector']} />
 </div>

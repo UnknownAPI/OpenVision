@@ -86,7 +86,11 @@ export class TasksModel {
 
   show(on = true): void {
     this.open = on;
-    if (on) this.news = [];
+    if (!on) return;
+    this.news = [];
+    // What is shown is what is true now, not what the last look found: a task
+    // begun and stopped between two looks is listed too.
+    void this.load();
   }
 
   /** Asks a task to stop, in whichever program it runs. */
