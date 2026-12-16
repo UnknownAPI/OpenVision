@@ -3,33 +3,34 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-16 (M9.25 being finished on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
+Last updated: 2026-12-16 (M9.25 stabilized, waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.25 now (2026-12-16)
+## M9.25 now (2026-12-16, final stabilization)
 
-- **Acceptance ledger** ([m9.25-acceptance-review.md](m9.25-acceptance-review.md)), six classes,
-  kept as work is done: 121 verified, 138 implemented and partly verified, 2 partly implemented
-  (P149 CI, P150 documentation, both closed only at the final commit), 7 blocked (P3, P4, P10:
-  owner's decisions; P5, P135, P146, E120: people), 2 proposed for deferral (E68, E105: M11).
-  Partly verified rows mostly wait for a green graphical CI run or for a person's judgement.
-- **Built on 2026-12-15/16**: the work of five workstreams, `rename_node`, an interaction
-  playground, every file on the type scale, conditional settings in the SDK (`applies_when`), an
-  Extensions view, where each kind of work lives (docs/ux/README.md), four heading levels, and the
-  fixes for what CI found on `bf1f454` (`d65acdc`) and `d65acdc` (`aed34f3`: a sample's picture
-  requested twice released its own handle; the Task Center showed a list up to 5 s old; the bar
-  with several nodes now measures itself and gives way in steps; a reopened window waited for the
-  old web view to leave the debugging port).
-- **CI**: on `d65acdc` four desktop scenarios still failed (engineering, window, sizes,
-  interaction), all addressed in `aed34f3` except the cause of the 500/1000-node wire in
-  `interaction.mjs`, which now logs what the hand held before letting go. macOS jobs were
-  cancelled for want of runners. The run on `aed34f3` is being read.
-- **Performance**: Recordings with `repeat=interaction times=6` is still to be dispatched, only when
-  no recording runs on the branch (it cancels one in progress); `perf.mjs` in the session's
-  scratchpad compares runs (median, p95, p99, late frames, spread).
+- **Acceptance ledger** ([m9.25-acceptance-review.md](m9.25-acceptance-review.md)), reviewed row by
+  row against `11a2733` with a Kinds column (I implementation, T tests, D desktop in graphical CI,
+  P performance, H a person): 141 verified, 119 implemented and partly verified, 1 partly
+  implemented (P149: Desktop and ONNX Runtime on macOS got no runner; P150 closed with this
+  handoff), 7 blocked (P3, P4, P10: owner's decisions; P5, P135, P146, E120: people), 2 proposed
+  for deferral (E68, E105). None of the blocked or deferred rows is approved by the review.
+- **Fixed in this phase**: connections in large graphs (candidates were quadratic and held the
+  session lock: `ov_session::candidates`, off the lock; 1000 nodes 8.08 s to 19 ms; tests in
+  `crates/ov-session/tests/large_graphs.rs` and `bench/connecting.mjs` at 50 to 1000 nodes); a
+  reopened window waits for the old web view's processes (the 1006 error was the scenario asking a
+  page of a window that had ended); the bar with several nodes gives way in ten measured steps and a
+  group can be named at every width; a dataset view keeps the picture asked for last
+  (`data_show` turns) and lets go of every other; Task Center states tested one by one.
+- **CI on `11a2733`** (run 49904175201): every job on Windows and Linux passed, Desktop with all
+  37 scenarios and the ONNX desktop scenarios; macOS headless, OpenCV and training passed; macOS
+  Desktop and ONNX Runtime were never taken by a runner, rerun requested.
+- **Performance**: six repeated `interaction.mjs` runs on `0b30a88` all passed; the table with
+  median, p95, p99, late frames and run ranges is in
+  [interaction-performance.md](interaction-performance.md#six-runs-of-one-commit). Only dragging from
+  the library over 1000 nodes has late frames (2 to 3) in every run. CI runner without GPU.
 - **Release (PR #13, `44d1046`)**: all six configurations passed in run 49567840993. Nothing
   published or merged.
-- **Next**: read CI on `aed34f3`, fix what it finds; the repeated performance measurements; the final
-  report. Do not merge either PR, publish a release or begin M9.5 without the owner's approval.
+- **Next**: the owner's acceptance of M9.25, or the decisions on the blocked and deferred rows. Do
+  not merge either PR, publish a release or begin M9.5 without the owner's approval.
 
 ## Branches
 
