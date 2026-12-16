@@ -104,6 +104,74 @@ control phase: turns of the wheel over a place where nobody does anything with t
 A workflow that computes does not slow the window: it runs in another thread and
 the window asks for its progress.
 
+### Six runs of one commit
+
+Recordings run 49896986015 on `0b30a88` (CI runner, debug application, production
+frontend) ran `interaction.mjs` six times; all six passed. Per phase: the median of
+the six runs' 50th percentiles, the median of their 95th percentiles with the lowest
+and highest run, the median of their 99th percentiles, and late frames (above 50 ms)
+as median with lowest and highest run. Latency in ms from the input event to the
+frame after it; "open" and "switch" are the time until the window shows the result.
+Choosing a node (`select`, `add to the choice`) is a click, not a movement: it is
+timed by the scenario from the press until the properties show the node, or the bar
+has the tools for several, and includes the DevTools round trips; the table gives the
+median of the six runs' medians and of their slowest click. Every run is counted;
+none is left out. Raw files: `repeated/interaction-1.json` to `-6.json` of that run.
+
+| Phase | Runs | p50 | p95 (lowest–highest run) | p99 | Late frames (lowest–highest) |
+| --- | --- | --- | --- | --- | --- |
+| control: turns of the wheel nobody uses | 6 | 21.5 | 22.4 (22.2–23.1) | 23.2 | 0 (0–0) |
+| 50 nodes: open | 6 | 11.5 ms (11–13) | | | |
+| 50 nodes: pan | 6 | 10.2 | 12.1 (11.6–12.3) | 17 | 0 (0–0) |
+| 50 nodes: zoom | 6 | 21.8 | 23 (22.7–23.1) | 24.8 | 0 (0–0) |
+| 50 nodes: drag a node | 6 | 10.3 | 12 (11.9–12.3) | 53.1 | 0 (0–0) |
+| 50 nodes: draw a wire | 6 | 10.5 | 17.1 (13–23.7) | 34.8 | 0 (0–0) |
+| 50 nodes: select (press to shown) | 6 | 19.3 (15.4–23.9) | max 21.7 (19.5–24.9) | | |
+| 50 nodes: add to the choice (press to shown) | 6 | 26.2 (25–28.7) | max 26.2 (25–28.7) | | |
+| 100 nodes: open | 6 | 213.5 ms (204–242) | | | |
+| 100 nodes: pan | 6 | 10.3 | 12.3 (12–12.4) | 18.5 | 0 (0–0) |
+| 100 nodes: zoom | 6 | 37.6 | 39.3 (38.9–54.5) | 40.9 | 0 (0–0) |
+| 100 nodes: drag a node | 6 | 10.5 | 12.1 (11.6–12.5) | 18.5 | 0 (0–0) |
+| 100 nodes: draw a wire | 6 | 11.1 | 24 (14–25.4) | 47.4 | 0 (0–1) |
+| 100 nodes: select (press to shown) | 6 | 20.9 (15.3–23.2) | max 22.6 (19.8–24.1) | | |
+| 100 nodes: add to the choice (press to shown) | 6 | 23.4 (20.6–25.5) | max 23.4 (20.6–25.5) | | |
+| 500 nodes: open | 6 | 613.5 ms (586–633) | | | |
+| 500 nodes: pan | 6 | 10.4 | 12.8 (12.3–13.1) | 18.6 | 0 (0–0) |
+| 500 nodes: zoom | 6 | 37.8 | 48.2 (46.8–63.4) | 50.4 | 0 (0–0) |
+| 500 nodes: drag a node | 6 | 10.4 | 12.1 (11.8–12.4) | 20.4 | 0 (0–1) |
+| 500 nodes: draw a wire | 6 | 10.5 | 13.1 (12.5–14) | 31.9 | 0 (0–0) |
+| 500 nodes: select (press to shown) | 6 | 24.1 (21.6–26) | max 24.9 (22.1–26.6) | | |
+| 500 nodes: add to the choice (press to shown) | 6 | 18.7 (14.7–24.6) | max 18.7 (14.7–24.6) | | |
+| 1000 nodes: open | 6 | 941.5 ms (919–1007) | | | |
+| 1000 nodes: pan | 6 | 10.4 | 12.7 (11.9–14.4) | 27.2 | 0 (0–0) |
+| 1000 nodes: zoom | 6 | 37.9 | 48 (47.2–49.9) | 49.1 | 0 (0–0) |
+| 1000 nodes: drag a node | 6 | 10.5 | 12.7 (11.9–14.2) | 25.6 | 0 (0–1) |
+| 1000 nodes: draw a wire | 6 | 10.6 | 12.3 (12.1–13.2) | 28.2 | 0 (0–0) |
+| 1000 nodes: select (press to shown) | 6 | 27.5 (26.5–32.1) | max 28.8 (27.2–36) | | |
+| 1000 nodes: add to the choice (press to shown) | 6 | 21 (14.8–27.9) | max 21 (14.8–27.9) | | |
+| 1000 nodes: resize a panel | 6 | 24.5 | 34.2 (27.7–35.9) | 40.5 | 0 (0–1) |
+| 50 nodes: drag a node from the library | 6 | 10.3 | 12 (11.5–12.3) | 46.6 | 1 (0–1) |
+| 1000 nodes: drag a node from the library | 6 | 10.6 | 19.1 (16.8–20.2) | 76.4 | 2 (2–3) |
+| image of 12 MP: zoom | 6 | 37.6 | 39 (38.8–39.5) | 39.5 | 0 (0–0) |
+| image of 12 MP: pan | 6 | 10.4 | 11.7 (11.4–11.9) | 14.6 | 0 (0–0) |
+| image of 12 MP: move a region | 6 | 10.1 | 11.6 (11.3–11.8) | 31.6 | 0 (0–0) |
+| idle, 41 nodes: pan | 6 | 10.4 | 11.8 (11.4–12.3) | 16.8 | 0 (0–0) |
+| idle, 41 nodes: zoom | 6 | 37.4 | 38.9 (38.3–54.8) | 40.2 | 0 (0–0) |
+| idle, 41 nodes: drag a node | 6 | 10.6 | 11.6 (11.5–12) | 15.1 | 0 (0–0) |
+| computing, 41 nodes: zoom | 6 | 37.4 | 50.1 (39.5–57.2) | 50.4 | 0 (0–0) |
+| computing, 41 nodes: drag a node | 6 | 10.5 | 12.1 (11.7–12.5) | 30.7 | 0 (0–0) |
+| computing, 41 nodes: drag a node from the library | 6 | 10.4 | 12.9 (11.9–13.4) | 45.3 | 1 (0–3) |
+| switch to the dataset | 6 | 216 ms (203–239) | | | |
+| 2000 samples: scroll | 6 | 43.5 | 53 (49.9–56) | 56.8 | 0.5 (0–1) |
+| paint a mask | 6 | 10.5 | 11.4 (11–12.2) | 18.4 | 0 (0–0) |
+
+Between runs of the same commit the 95th percentile of one phase varies by up to a
+factor of 1.4 (zoom at 500 nodes: 46.8 to 63.4 ms); differences smaller than that
+between two commits say nothing. Turns of the wheel cost the same at 50 and 1000
+nodes as over a place that does nothing with them, plus one frame for the zoom
+itself. Dragging a node from the library over 1000 nodes has 2 to 3 late frames in
+every run; this is the one phase with late frames in every run.
+
 ### What is not good enough
 
 - **On a desk computer nothing of this is measured**: all of it is a CI machine
