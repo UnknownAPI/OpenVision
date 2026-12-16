@@ -77,9 +77,12 @@ jobs:
           name="${REPEAT:-inspection}"; bad=0; mkdir -p repeated
           case "$name" in *[!a-z-]*) echo "not the name of a scenario"; exit 1;; esac
           for i in $(seq 1 "${TIMES:-10}"); do
+            rm -f "apps/desktop/e2e/output/$name.json"
             if timeout 600 node "apps/desktop/e2e/$name.mjs" > "repeated/$name-$i.log" 2>&1; then echo "$i passed"; else
               bad=$((bad + 1)); echo "$i FAILED"; tail -n 25 "repeated/$name-$i.log"; cp "apps/desktop/e2e/output/$name-failed.png" "repeated/$name-$i.png" || true
             fi
+            # What a run measured (interaction.mjs), each run kept: compared across runs, none chosen.
+            cp "apps/desktop/e2e/output/$name.json" "repeated/$name-$i.json" 2>/dev/null || true
           done
           echo "$name: $bad of ${TIMES:-10} did not pass" | tee repeated/README.txt
       - uses: actions/upload-artifact@v4
