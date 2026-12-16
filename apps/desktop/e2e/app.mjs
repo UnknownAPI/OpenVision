@@ -109,7 +109,8 @@ export async function scenario(name, port, prepare, steps) {
   async function leave() {
     const ended = app.exitCode !== null || app.signalCode !== null;
     const gone = ended ? Promise.resolve() : new Promise((done) => app.once('exit', done));
-    await page.pause(1000); // what is kept is written a moment after it changed
+    // A window that closed itself has no page left to ask anything.
+    if (!ended) await page.pause(1000); // what is kept is written a moment after it changed
     endedPages.push(page.target);
     page.close();
     spawnSync('taskkill', ['/PID', String(app.pid)]);

@@ -257,7 +257,6 @@ await scenario(
       const chain = (await nodesInside()).map((id) => [id, Number(id.slice(1))]).sort((a, b) => a[1] - b[1]);
       const tail = chain[0];
       const head = wire ? chain.find(([, i]) => i > tail[1] + 1) : undefined;
-      if (wire) check(head !== undefined, `${name}: two nodes of the chain in view to wire`);
       if (head) {
         const ends = await page.evaluate(`(() => {
           const c = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
@@ -289,7 +288,7 @@ await scenario(
         await page.click('[aria-label="Undo"]').catch(() => undefined);
         await page.pause(200);
         check((await wires()) === before, `${name}: and undone`);
-      } else check(false, `${name}: two nodes to wire are in view`);
+      } else if (wire) check(false, `${name}: two nodes to wire are in view`);
     }
 
     // The same turns where nobody does anything with them: what is left of a

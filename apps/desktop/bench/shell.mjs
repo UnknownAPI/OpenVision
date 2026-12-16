@@ -326,13 +326,19 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
   for (let w = 1600; w >= 620; w -= 20) {
     await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: 760, deviceScaleFactor: 1, mobile: false });
     await go();
+    await page.evaluate(`window.model.select([])`);
+    await page.pause(300);
+    const none = await page.evaluate(runAt);
     await page.evaluate(`window.model.select(Object.keys(window.model.current.nodes).slice(0, 1))`);
     await page.pause(300);
     const one = await page.evaluate(runAt);
     await page.evaluate(`window.model.select(Object.keys(window.model.current.nodes).slice(0, 2))`);
     await page.pause(300);
     const two = await page.evaluate(runAt);
-    if (!one || !two || Math.abs(one[0] - two[0]) >= 1 || Math.abs(one[1] - two[1]) >= 1) moved.push(`${w}: ${JSON.stringify(one)} -> ${JSON.stringify(two)}`);
+    // From one node to two the bar alone changes, at every width; from none to one the
+    // side panel gives way to the properties below the window's least width (960 px).
+    const same = (a, b) => Math.abs(a[0] - b[0]) < 1 && Math.abs(a[1] - b[1]) < 1;
+    if (!none || !one || !two || !same(one, two) || (w >= 960 && !same(none, two))) moved.push(`${w}: ${JSON.stringify(none)}, one ${JSON.stringify(one)}, two ${JSON.stringify(two)}`);
     const wrong = await page.evaluate(crossing);
     if (wrong) crossed.push(`${w}: ${wrong}`);
     if (wrong && process.env.OV_SHOW_BAR) console.log(w, await page.evaluate(`[...document.querySelector('[data-testid="toolbar"]').querySelectorAll('*')].filter((e) => e.parentElement?.closest('[data-testid="toolbar"]') && e.getClientRects().length && (e.matches('button,input,span[class*="h-4"],[data-testid]'))).map((e) => (e.getAttribute('aria-label') || e.dataset.testid || 'sep') + ':' + Math.round(e.getBoundingClientRect().width)).join(' ') + ' | bar ' + document.querySelector('[data-testid="toolbar"]').getBoundingClientRect().width`));

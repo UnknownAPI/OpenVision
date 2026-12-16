@@ -114,7 +114,13 @@ async function main() {
   await page.waitFor(`${count('.svelte-flow__node.selected')} === 2`, 'two selected nodes');
   check(true, 'Ctrl+click adds a node to the selection');
   const thresholdBefore = await position('threshold');
-  await page.click(tid('arrange-left'));
+  // The six ways stand in the bar where there is room, otherwise in the Arrange menu (SelectionTools.svelte).
+  if (await page.evaluate(`${q(tid('arrange-left'))} !== null`)) await page.click(tid('arrange-left'));
+  else {
+    await page.click(tid('arrange-menu'));
+    await page.waitFor(`${q(tid('arrange-menu-left'))}?.checkVisibility() === true`, 'the Arrange menu');
+    await page.click(tid('arrange-menu-left'));
+  }
   const left = Math.min(moved.x, thresholdBefore.x);
   await waitPosition('gray', (p) => p.x === left, 'gray aligned');
   await waitPosition('threshold', (p) => p.x === left, 'threshold aligned');
