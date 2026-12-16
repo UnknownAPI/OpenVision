@@ -265,8 +265,10 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     let { x, y } = await settledCentre(selector);
     let hit = await hitAt(selector, x, y);
     if (!hit.ok && hit.inCanvas && selector !== '[data-testid="fit-view"]') {
-      // A node outside the visible part of the canvas: show the whole graph.
-      await click('[data-testid="fit-view"]');
+      // A node outside the visible part of the canvas: show the whole graph, by its
+      // button, or by its key where the bar has other tools in its place (several chosen).
+      if (await evaluate(`document.querySelector('[data-testid="fit-view"]')?.checkVisibility() === true`)) await click('[data-testid="fit-view"]');
+      else await key('0', { code: 'Digit0', keyCode: 48, modifiers: 2 });
       await pause(300);
       ({ x, y } = await centre(selector));
       hit = await hitAt(selector, x, y);
