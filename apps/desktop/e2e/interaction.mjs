@@ -306,15 +306,38 @@ await scenario(
       await graphPhases(`${n} nodes`);
       const three = (await nodesInside()).slice(0, 3);
       check(three.length === 3, `${n} nodes: three of them are in view`);
+      // A click is not a movement: what is measured is the time from the press until
+      // the window shows the choice, as the scenario sees it (with the round trips of
+      // the DevTools protocol, a few milliseconds).
+      const shown = [];
       await measure(`${n} nodes: select`, async () => {
         for (const id of three) {
           const at = await place(id);
           await page.mouse('mouseMoved', at.screen.x, at.screen.y, { buttons: 0 });
+          const t = performance.now();
           await page.mouse('mousePressed', at.screen.x, at.screen.y);
           await page.mouse('mouseReleased', at.screen.x, at.screen.y);
           await page.waitFor(`${q('inspector')}.innerText.includes(${JSON.stringify(id)})`, `the inspector of ${id}`);
+          shown.push(performance.now() - t);
         }
       });
+      phases[`${n} nodes: select`].shown_ms = spread(shown);
+      // Two more added to the choice with Ctrl, as a hand does: until the bar has the tools for several.
+      const added = [];
+      await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17, modifiers: 2 });
+      for (const [k, id] of three.slice(0, 2).entries()) {
+        const at = await place(id);
+        await page.mouse('mouseMoved', at.screen.x, at.screen.y, { buttons: 0, modifiers: 2 });
+        const t = performance.now();
+        await page.mouse('mousePressed', at.screen.x, at.screen.y, { modifiers: 2 });
+        await page.mouse('mouseReleased', at.screen.x, at.screen.y, { modifiers: 2 });
+        await page.waitFor(`document.querySelectorAll('.svelte-flow__node.selected').length === ${k + 2} && ${q('toolbar')}?.dataset.several === 'true'`, `${k + 2} nodes chosen`);
+        added.push(performance.now() - t);
+      }
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17 });
+      phases[`${n} nodes: add to the choice`] = { shown_ms: spread(added) };
+      console.log(`      ${n} nodes: select shown after ${phases[`${n} nodes: select`].shown_ms.p50} / ${phases[`${n} nodes: select`].shown_ms.max} ms; two added with Ctrl, shown after ${added.map((v) => round(v)).join(', ')} ms`);
+      await page.key('Escape', { keyCode: 27 });
       // Every node is there for who searches, drawn or not.
       await page.evaluate(`(() => { const f = ${q('find-node')}; f.value = 'n${n - 1}'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
       await page.waitFor(`Number(${q('find-count')}?.innerText) >= 1`, `n${n - 1} to be found`);
