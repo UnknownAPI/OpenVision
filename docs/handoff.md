@@ -19,7 +19,9 @@ Last updated: 2026-12-16 (M9.25 stabilized, waiting for acceptance on `claude/m9
   reopened window waits for the old web view's processes (the 1006 error was the scenario asking a
   page of a window that had ended); the bar with several nodes gives way in ten measured steps and a
   group can be named at every width; a dataset view keeps the picture asked for last
-  (`data_show` turns) and lets go of every other; Task Center states tested one by one.
+  (`data_show` turns) and lets go of every other; Task Center states tested one by one, and (found by
+  `engineering.mjs` on `1801d74`) the Task Center no longer shows a look that a newer one overtook,
+  nor the previous look while it opens: a stopped recording was seen as still stopping.
 - **CI on `11a2733`** (run 49904175201): every job on Windows and Linux passed, Desktop with all
   37 scenarios and the ONNX desktop scenarios; macOS headless, OpenCV and training passed; macOS
   Desktop and ONNX Runtime were never taken by a runner, rerun requested.

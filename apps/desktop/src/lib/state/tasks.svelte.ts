@@ -36,6 +36,9 @@ export class TasksModel {
   readonly #folders = new Set<string>();
   #running = new Set<string>();
   #timer: ReturnType<typeof setTimeout> | null = null;
+  /** Looks asked and the newest one shown: an answer overtaken by a newer one is old. */
+  #asked = 0;
+  #shown = 0;
   /** The bar and the bar of a studio follow in turn. */
   #followers = 0;
 
@@ -62,6 +65,7 @@ export class TasksModel {
   }
 
   async load(): Promise<void> {
+    const turn = ++this.#asked;
     const { backend, data } = this.#app;
     if (data.path !== null) this.#folders.add(data.path);
     const of = async (folder: string | null): Promise<KnownTask[]> => {
@@ -74,6 +78,9 @@ export class TasksModel {
       }
     };
     const found = (await Promise.all([null, ...this.#folders].map(of))).flat();
+    // A look asked earlier that answers later says what was, not what is.
+    if (turn < this.#shown) return;
+    this.#shown = turn;
     const began = ({ task }: KnownTask) => task.started ?? task.created;
     found.sort((a, b) => (began(a) < began(b) ? 1 : began(a) > began(b) ? -1 : 0));
     const now = new Set(found.filter((t) => !isOver(t.task)).map((t) => t.key));
@@ -84,13 +91,17 @@ export class TasksModel {
     if (JSON.stringify(found) !== JSON.stringify(this.all)) this.all = found;
   }
 
-  show(on = true): void {
-    this.open = on;
-    if (!on) return;
+  async show(on = true): Promise<void> {
+    if (!on) {
+      this.open = false;
+      return;
+    }
     this.news = [];
     // What is shown is what is true now, not what the last look found: a task
-    // begun and stopped between two looks is listed too.
-    void this.load();
+    // begun and stopped between two looks is listed too, and one that ended
+    // is not shown as it was a moment before.
+    await this.load();
+    this.open = true;
   }
 
   /** Asks a task to stop, in whichever program it runs. */

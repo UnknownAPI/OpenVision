@@ -1,4 +1,5 @@
 // What a run left behind: a profile, a recording, work in the background.
+import { tick } from 'svelte';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answers } from '$lib/bindings/workbench/Answers';
@@ -101,7 +102,7 @@ describe('work in the background', () => {
     render(Tasks, { model });
     await waitFor(() => expect(text('tasks-open')).toBe('Search o0001, 4 of 16'));
     await fireEvent.click(screen.getByTestId('tasks-open'));
-    expect(text('task-k0001')).toContain('4 of 16');
+    await waitFor(() => expect(text('task-k0001')).toContain('4 of 16'));
     expect(screen.queryByTestId('task-stop-k0000')).toBeNull();
     await fireEvent.click(screen.getByTestId('task-stop-k0001'));
     await waitFor(() => expect(backend.callsTo('workbench')).toContainEqual([{ op: 'task_cancel', folder: 'C:/sets/plates', task: 'k0001' }]));
@@ -119,6 +120,7 @@ describe('work in the background', () => {
     expect(model.bottomTab).not.toBe('debug');
     await fireEvent.click(screen.getByTestId('tasks-open'));
     expect(model.tasks.news).toEqual([]);
+    await waitFor(() => expect(screen.queryByTestId('task-go-k0007')).not.toBeNull());
     await fireEvent.click(screen.getByTestId('task-go-k0007'));
     await waitFor(() => expect(model.recordingWanted).toBe('C:/runs/a'));
     expect([model.bottomTab, model.tasks.open]).toEqual(['debug', false]);
@@ -131,6 +133,31 @@ describe('work in the background', () => {
     backend.windowWork = [task({ id: 'k0009', status: 'cancelled', title: 'Where the time of heavy goes' })];
     model.tasks.show();
     await waitFor(() => expect(screen.getByTestId('task-k0009').dataset.status).toBe('cancelled'));
+  });
+
+  it('opened, never shows first what the last look found: a stopped task is not seen stopping', async () => {
+    backend.windowWork = [task({ id: 'k0010', status: 'cancelling' })];
+    await model.tasks.load();
+    render(Tasks, { model });
+    backend.windowWork = [task({ id: 'k0010', status: 'cancelled' })];
+    await model.tasks.show();
+    await tick();
+    expect(screen.getByTestId('task-k0010').dataset.status).toBe('cancelled');
+  });
+
+  it('keeps the newer of two looks that cross: one asked while the task stopped and answered late is not shown', async () => {
+    render(Tasks, { model });
+    let answer!: (tasks: TaskRecord[]) => void;
+    vi.spyOn(model.backend, 'windowTasks').mockReturnValueOnce(new Promise((done) => (answer = done)));
+    const early = model.tasks.load();
+    backend.windowWork = [task({ id: 'k0012', status: 'cancelled' })];
+    await model.tasks.show();
+    await waitFor(() => expect(screen.getByTestId('task-k0012').dataset.status).toBe('cancelled'));
+    answer([task({ id: 'k0012', status: 'cancelling' })]);
+    await early;
+    await tick();
+    expect(screen.getByTestId('task-k0012').dataset.status).toBe('cancelled');
+    expect(model.tasks.all.map((t) => t.task.status)).toEqual(['cancelled']);
   });
 
   it('follows a task through each state it is in, and offers Stop only while stopping can be asked', async () => {
