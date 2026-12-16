@@ -24,12 +24,12 @@
   <Button bind:ref={button} variant="ghost" size="icon-sm" aria-label="More tools" title="More tools" aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)} data-testid="more-tools"><Ellipsis /></Button>
 </span>
 <Popup anchor={button ?? undefined} {open} opener="more-tools" role="menu" label="More tools" side="above" align="end" class="ov-menu w-60 p-1.5" onclose={() => (open = false)}>
-  {#each items as item (item.id)}
+  {#if open}{#each items as item (item.id)}
     {@const on = item.on?.(bench)}
     <button type="button" role={on === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={on} class="ov-place flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-accent disabled:opacity-50" disabled={!can(bench, item)} onclick={() => run(item.id)} data-testid="more-{item.id}">
       <span class="flex-1 truncate">{item.name}</span>
       {#if on !== undefined}<span class="text-2xs {on ? 'text-primary' : 'text-muted-foreground'}">{on ? 'On' : 'Off'}</span>{/if}
       {#if shownKeys(bench.shell, item)}<span class="ov-key">{shownKeys(bench.shell, item)}</span>{/if}
     </button>
-  {/each}
+  {/each}{/if}
 </Popup>

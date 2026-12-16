@@ -263,6 +263,8 @@ await scenario(
         })()`);
         const wires = () => page.evaluate(`document.querySelectorAll('.svelte-flow__edge').length`);
         const before = await wires();
+        const graphState = () => page.evaluate(`(() => { const g = document.querySelector('[data-revision]'); return 'revision ' + g?.dataset.revision + ', edges given to the canvas ' + g?.dataset.edges; })()`);
+        const stateBefore = await graphState();
         // What the hand held just before letting go, for the log if no wire comes.
         let held = '';
         const look = async () =>
@@ -278,7 +280,7 @@ await scenario(
           await page.waitFor(`document.querySelectorAll('.svelte-flow__edge').length > ${before}`, `${name}: the wire`, 10_000);
         } catch (error) {
           // What the window says, for whoever reads the log: where the hand let go, and what it showed.
-          console.log(`      no wire: ${tail[0]} -> ${head[0]}.b; before letting go: ${held}; under the start: ${start}; under the end: ${under}; edges ${before} -> ${await wires()}; ${await page.evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"], [data-testid="notice"]')].map((e) => e.innerText).join(' | ')`)}`);
+          console.log(`      no wire: ${tail[0]} -> ${head[0]}.b; before letting go: ${held}; under the start: ${start}; under the end: ${under}; edges ${before} -> ${await wires()}; ${stateBefore} -> ${await graphState()}; ${await page.evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"], [data-testid="notice"]')].map((e) => e.innerText).join(' | ')`)}`);
           throw error;
         }
         check(true, `${name}: the wire from ${tail[0]} to ${head[0]}.b is drawn`);

@@ -75,9 +75,9 @@ the map and undo go first, then the words beside the icons (container queries on
 width), and the *More tools* menu at its end has what went. With several nodes chosen
 the width of the graph does not say whether everything fits, because the state and the
 find field vary in length: the selection tools measure themselves and give way one step
-at a time (the label field, the count's word, Group's word, zoom to the selection, Undo
-and Redo, Group into the arrange menu, Add comment and Debug, the state's words), each
-to the menu, never out of reach; `bench/shell.mjs` scans 620 to 1600 px. Live shows what the model
+at a time (the count's word, Group's word, zoom to the selection, Undo and Redo, Add
+comment, Debug and the state's words, then the group's label field, and last Group into
+the arrange menu: what a person types stays longest), each to a menu, never out of reach; `bench/shell.mjs` scans 620 to 1600 px. Live shows what the model
 says the runs do: off, unavailable with the reason, on and waiting, a change about to
 run, running and stopping (the ring turns only then), and a last run that failed. The two switches (`components/ui/switcher`)
 open a grouped list: arrows, a letter for the first item it begins, Enter. While

@@ -69,7 +69,12 @@ export async function scenario(name, port, prepare, steps) {
   async function start(args) {
     // The web view of a window that ended lingers a moment on the port; a new
     // window started meanwhile would be reached through the old one.
-    for (let i = 0; i < 150 && (await listening()); i++) await new Promise((done) => setTimeout(done, 100));
+    if (app !== null) {
+      const since = Date.now();
+      while (Date.now() - since < 30_000 && (await listening())) await new Promise((done) => setTimeout(done, 100));
+      const waited = Date.now() - since;
+      if (waited > 200) console.log(`      (the old web view answered for ${waited} ms after its window ended${(await listening()) ? ', and still does' : ''})`);
+    }
     app = spawn(APP, args, {
       env: {
         ...process.env,

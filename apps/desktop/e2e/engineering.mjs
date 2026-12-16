@@ -298,7 +298,10 @@ await scenario(
       // the Task Center is opened by its command.
       await palette('background tasks');
       await there('tasks');
-      const found = await page.evaluate(`[...document.querySelectorAll('[data-testid^="task-"][data-status]')].filter((t) => t.innerText.includes(${JSON.stringify(title)})).map((t) => t.dataset.status)`);
+      // Opening asks for the list again; it is there a moment later.
+      const rows = `[...document.querySelectorAll('[data-testid^="task-"][data-status]')].filter((t) => t.innerText.includes(${JSON.stringify(title)}))`;
+      await page.waitFor(`${rows}.length > 0`, `${title} in the Task Center`, 5000).catch(() => undefined);
+      const found = await page.evaluate(`${rows}.map((t) => t.dataset.status)`);
       await page.key('Escape', { keyCode: 27 });
       return found;
     };

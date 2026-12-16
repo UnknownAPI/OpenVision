@@ -48,11 +48,11 @@
   // What precedes the tools in the bar (the state of the run, the find field)
   // changes in length, so no width of the graph says whether they fit: they
   // are measured, and give way one step at a time while they do not. 1: the
-  // label of a group; 2: the count says the number only; 3: Group is its icon;
-  // 4: zoom to the selection goes; 5: Undo and Redo leave the bar (they
-  // are in its menu at the end while several nodes are chosen); 6: Group
-  // goes into the menu of the ways to arrange; 7: Add comment leaves the bar
-  // for its menu; 8: so does Debug, and the state of the run is its icon.
+  // count says the number only; 2: Group is its icon; 3: zoom to the selection
+  // goes; 4: Undo and Redo leave the bar (they are in its menu at the end while
+  // several nodes are chosen); 5: so does Add comment; 6: and Debug, and the
+  // state of the run is its icon; 7: the label of a group; 8: Group goes into
+  // the menu of the ways to arrange. What a person types stays longest.
   const MOST = 8;
   let tight = $state(0);
   let form = $state<HTMLFormElement>();
@@ -68,9 +68,9 @@
   $effect(() => {
     const bar = form?.closest<HTMLElement>('[role="toolbar"]');
     if (!bar) return;
-    bar.dataset.tight = tight >= 5 ? 'true' : 'false';
-    bar.dataset.tighter = tight >= 7 ? 'true' : 'false';
-    bar.dataset.tightest = tight >= 8 ? 'true' : 'false';
+    bar.dataset.tight = tight >= 4 ? 'true' : 'false';
+    bar.dataset.tighter = tight >= 5 ? 'true' : 'false';
+    bar.dataset.tightest = tight >= 6 ? 'true' : 'false';
     return () => void ((bar.dataset.tight = 'false'), (bar.dataset.tighter = 'false'), (bar.dataset.tightest = 'false'));
   });
   $effect(() => {
@@ -108,19 +108,19 @@
   }}
   data-testid="selection-tools"
 >
-  <span class="shrink-0 px-2 font-medium" title="{model.selection.length} selected" data-testid="selection-count">{model.selection.length}{tight < 2 ? ' selected' : ''}</span>
-  {#if model.selection.length > 1 || tight >= 6}
+  <span class="shrink-0 px-2 font-medium" title="{model.selection.length} selected" data-testid="selection-count">{model.selection.length}{tight < 1 ? ' selected' : ''}</span>
+  {#if model.selection.length > 1 || tight >= 8}
     <!-- Wide: the six ways in a row. Narrow: one button that lists them with their names. -->
-    {#if tight < 6 && model.selection.length > 1}<span class="contents @max-[52rem]:hidden">
+    {#if tight < 8 && model.selection.length > 1}<span class="contents @max-[52rem]:hidden">
       {#each WAYS as [how, title, Icon] (how)}
         <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" {title} aria-label={title} data-testid="arrange-{how}" onclick={() => onarrange(how)}><Icon /></button>
       {/each}
     </span>{/if}
-    <span class="contents {tight >= 6 ? '' : '@min-[52rem]:hidden'}">
-      <button type="button" bind:this={ways} class="{button} gap-1 px-2 text-muted-foreground hover:text-foreground" aria-haspopup="menu" aria-expanded={arranging} title={tight >= 6 ? "Group, align or distribute the selected nodes" : "Align or distribute the selected nodes"} data-testid="arrange-menu" aria-label={tight >= 6 ? "Group and arrange" : "Arrange"} onclick={() => (arranging = !arranging)}><AlignLeft /><span class="@max-[60rem]:sr-only">Arrange</span></button>
+    <span class="contents {tight >= 8 ? '' : '@min-[52rem]:hidden'}">
+      <button type="button" bind:this={ways} class="{button} gap-1 px-2 text-muted-foreground hover:text-foreground" aria-haspopup="menu" aria-expanded={arranging} title={tight >= 8 ? "Group, align or distribute the selected nodes" : "Align or distribute the selected nodes"} data-testid="arrange-menu" aria-label={tight >= 8 ? "Group and arrange" : "Arrange"} onclick={() => (arranging = !arranging)}><AlignLeft /><span class="@max-[60rem]:sr-only">Arrange</span></button>
     </span>
     <Popup anchor={ways} open={arranging} opener="arrange-menu" role="menu" label="Arrange" side="above" class="ov-menu w-64 p-1.5" onclose={() => (arranging = false)}>
-      {#if tight >= 6}
+      {#if tight >= 8}
         <button type="button" role="menuitem" class="ov-place flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-accent [&_svg]:size-3.5" data-testid="arrange-menu-group" onclick={() => ((arranging = false), void group())}><Group />Group</button>
         {#if model.selection.length > 1}<div class="my-1 h-px bg-border" role="separator"></div>{/if}
       {/if}
@@ -129,14 +129,14 @@
       {/each}
     </Popup>
   {/if}
-  {#if tight < 4}<button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Zoom to selection" aria-label="Zoom to selection" data-testid="fit-selection" onclick={fit}><Scan /></button>{/if}
+  {#if tight < 3}<button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Zoom to selection" aria-label="Zoom to selection" data-testid="fit-selection" onclick={fit}><Scan /></button>{/if}
   {#if model.selection.length === 1}
     <button type="button" class="{button} w-7 {model.following ? 'bg-[var(--chosen)] text-foreground' : 'text-muted-foreground hover:text-foreground'}" title="Highlight upstream and downstream nodes (Shift+F)" aria-label="Highlight connected nodes" aria-pressed={model.following} data-testid="follow" onclick={() => (model.following = !model.following)}><Waypoints /></button>
     {#if model.reach}<span class="px-1 text-2xs text-muted-foreground" data-testid="reach">reads {model.reach.reads.size}, read by {model.reach.readBy.size}</span>{/if}
   {/if}
-  {#if !model.reach && tight < 6}
- {#if tight < 1}<input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[44rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />{/if}
-  <button type="submit" class="{button} px-2" title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)" aria-label="Group" data-testid="group-selection">{#if tight < 3}Group{:else}<Group />{/if}</button>
+  {#if !model.reach && tight < 8}
+ {#if tight < 7}<input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[44rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />{/if}
+  <button type="submit" class="{button} px-2" title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)" aria-label="Group" data-testid="group-selection">{#if tight < 2}Group{:else}<Group />{/if}</button>
   {/if}
   <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Clear the selection (Escape)" aria-label="Clear the selection" data-testid="clear-selection" onclick={() => model.select([])}><X /></button>
 </form>

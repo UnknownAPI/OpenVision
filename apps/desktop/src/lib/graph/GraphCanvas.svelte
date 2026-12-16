@@ -386,6 +386,7 @@
   onpointerdowncapture={() => (pressing = true)}
   data-pane={pane}
   data-revision={model.doc?.revision}
+  data-edges={edges.length}
   data-opens={opens}
   data-far={viewport.zoom < FAR}
   onkeyup={keyup}
