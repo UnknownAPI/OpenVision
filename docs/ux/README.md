@@ -43,6 +43,30 @@ Where something new goes:
 | Something that follows every change by itself | the `Live` switch (`components/ui/live`), the same wherever it appears |
 | Anything that can be done | `commands` in `extensibility/registry.ts`: it is then found by Ctrl K and has its key |
 
+The experiences the specification names (section 17), grouped by what a person
+sets out to do rather than one place each:
+
+| Experience | Where it lives | Reached in a scenario |
+| --- | --- | --- |
+| Workflow engineering | place *Workflow* (Alt 1): graph, properties, bar below the graph | `graph-editing.mjs`, `placing.mjs`, `wiring.mjs` |
+| Dataset management | place *Datasets* (Alt 2), tab *Samples*; *Setup* for classes, partitions, versions, import, export | `dataset-studio.mjs`, `datasets.mjs` |
+| Annotation | place *Datasets*, tab *Annotate* | `dataset-studio.mjs`, `picture.mjs` |
+| Model management | panel below the graph, *Resources*: the Model Manager, pretrained models | `onnx.mjs`, `window.mjs` |
+| Training | place *Datasets*, tab *Train* | `training.mjs` |
+| Calibration | place *Calibrate* (Alt 3) | `vision-studio.mjs` |
+| Scientific validation | place *Datasets*, tab *Evaluate*: studies on locked partitions | `dataset-studio.mjs` |
+| Measurement System Analysis | tab *Evaluate*, a measurement study: readings, gauge R&R | `dataset-studio.mjs` |
+| Robustness experiments | tab *Evaluate*, a study's *Robustness* section (perturbations) | component tests (`data.test.ts`) |
+| Optimization | tab *Evaluate*, a search | `optimization.mjs` |
+| Profiling | panel below the graph, *Timings*: profile, incremental execution | `engineering.mjs`, `inference.mjs` |
+| Extensions | left panel, *Extensions*: versions, licences, optional capabilities; their nodes in the library, their pages in *Help* | component tests (`extensions-view.test.ts`) |
+
+Closely related work shares a place: everything about data, studies, searches and
+training is one place with tabs, because it is one way from samples to a released
+model; a model and a profile belong to the workflow they serve, so they live below
+its graph. An extension adds a place only for a way of working of its own
+(`contributePlace`).
+
 The bar below the graph keeps one line and starts at the left edge of the graph,
 so that Run does not move when what follows it changes. Run, Debug, Live, undo and
 the state are always there; with several nodes chosen, the tools of the view (find,

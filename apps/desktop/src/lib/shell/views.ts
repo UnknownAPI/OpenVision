@@ -14,6 +14,7 @@ import { panels } from '$lib/extensibility/registry';
 import VersionsView from '$lib/versions/VersionsView.svelte';
 import LearnView from '$lib/learn/LearnView.svelte';
 import NodeLibrary from '$lib/panels/NodeLibrary.svelte';
+import ExtensionsView from '$lib/panels/ExtensionsView.svelte';
 import InputsView from '$lib/panels/InputsView.svelte';
 import OutputsView from '$lib/panels/OutputsView.svelte';
 import VariablesView from '$lib/panels/VariablesView.svelte';
@@ -51,6 +52,7 @@ export function sideViews(): View[] {
     { id: 'project', name: 'Project files', icon: FolderTree, component: ProjectExplorer, shared: true, group: 'Project', hint: 'Workflows, datasets, models and images of the folder' },
     { id: 'versions', name: 'Versions', icon: GitBranch, component: VersionsView, shared: true, group: 'Project', hint: 'Changes, commits and comparison by meaning' },
     { id: 'learn', name: 'Help', icon: GraduationCap, component: LearnView, shared: true, group: 'Help', hint: 'The chosen node explained, guides and problems' },
+    { id: 'extensions', name: 'Extensions', icon: Puzzle, component: ExtensionsView, shared: true, group: 'Build', hint: 'What is installed: versions, licences, optional capabilities', count: (model) => model.catalog?.extensions.length ?? null },
     ...panels
       .entries()
       .filter(([, panel]) => panel.area === 'left')
