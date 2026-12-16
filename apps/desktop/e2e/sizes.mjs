@@ -109,6 +109,7 @@ await scenario(
           const run = await box('[data-testid="toolbar"] [title^="Run the workflow"]');
           const graphLeft = async () => (await box('[data-pane="0"] .svelte-flow'))?.x;
           const leftBefore = await graphLeft();
+          const showBefore = await box(tid('show-panel'));
           await page.click(node('gray'));
           const other = await box(node('invert'));
           // Ctrl+click adds a node to the choice (docs/desktop.md); Shift drags a frame.
@@ -128,7 +129,9 @@ await scenario(
           const leftAfter = await graphLeft();
           const below = width < 960;
           if (below && leftAfter !== leftBefore) console.log(`      (${at}: below the least width of the window the side panel gave way to the properties: the graph moved by ${(leftAfter - leftBefore).toFixed(0)} px)`);
-          const shift = below ? leftAfter - leftBefore : 0;
+          // With the panel gone, Show the panel stands before Run (Toolbar.svelte, 2 px apart).
+          const showAfter = await box(tid('show-panel'));
+          const shift = below ? leftAfter - leftBefore + (showAfter && !showBefore ? showAfter.w + 2 : 0) : 0;
           check(still && Math.abs(still.x - run.x - shift) < 1 && Math.abs(still.y - run.y) < 1, `${at}: with two nodes chosen Run stays where it was${below ? ' in the graph' : ''} (${JSON.stringify(run && [run.x, run.y])} -> ${JSON.stringify(still && [still.x, still.y])})`);
           check((await box(tid('toolbar-status'))) !== null && (await box(tid('zoom-in'))) === null, `${at}: the tools for them come in place of the zoom`);
           check((await tidy('[data-testid="toolbar"]')) === '', `${at}: the bar is still in order (${await tidy('[data-testid="toolbar"]')})`);
