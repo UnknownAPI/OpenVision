@@ -72,7 +72,12 @@ so that Run does not move when what follows it changes. Run, Debug, Live, undo a
 the state are always there; with several nodes chosen, the tools of the view (find,
 note, zoom, map) give way to the arrangement tools. When the graph is narrow, zoom,
 the map and undo go first, then the words beside the icons (container queries on its
-width), and the *More tools* menu at its end has what went. Live shows what the model
+width), and the *More tools* menu at its end has what went. With several nodes chosen
+the width of the graph does not say whether everything fits, because the state and the
+find field vary in length: the selection tools measure themselves and give way one step
+at a time (the label field, the count's word, Group's word, zoom to the selection, Undo
+and Redo, Group into the arrange menu, Add comment and Debug, the state's words), each
+to the menu, never out of reach; `bench/shell.mjs` scans 620 to 1600 px. Live shows what the model
 says the runs do: off, unavailable with the reason, on and waiting, a change about to
 run, running and stopping (the ring turns only then), and a last run that failed. The two switches (`components/ui/switcher`)
 open a grouped list: arrows, a letter for the first item it begins, Enter. While
