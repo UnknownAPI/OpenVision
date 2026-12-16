@@ -2,30 +2,70 @@
   "format": "openvision.layout",
   "format_version": 4,
   "viewport": {
-    "x": -606.0,
-    "y": 268.0,
-    "zoom": 0.779
+    "x": 40,
+    "y": 40,
+    "zoom": 0.6
   },
   "nodes": {
-    "care": {
-      "x": 320,
-      "y": 850
+    "load": {
+      "x": 0,
+      "y": 0
     },
-    "defect_area": {
-      "x": 640,
-      "y": 170
-    },
-    "defect_outlines": {
-      "x": 1016,
-      "y": -158
-    },
-    "filled": {
-      "x": 320,
+    "small": {
+      "x": 0,
       "y": 170
     },
     "gray": {
       "x": 0,
       "y": 340
+    },
+    "otsu": {
+      "x": 320,
+      "y": 0
+    },
+    "filled": {
+      "x": 320,
+      "y": 170
+    },
+    "labels": {
+      "x": 320,
+      "y": 340
+    },
+    "parts": {
+      "x": 320,
+      "y": 510
+    },
+    "part_mask": {
+      "x": 320,
+      "y": 680
+    },
+    "care": {
+      "x": 320,
+      "y": 850
+    },
+    "surface": {
+      "x": 640,
+      "y": 0
+    },
+    "defect_area": {
+      "x": 640,
+      "y": 170
+    },
+    "outcome": {
+      "x": 640,
+      "y": 340
+    },
+    "reason": {
+      "x": 640,
+      "y": 510
+    },
+    "defect_outlines": {
+      "x": 960,
+      "y": 0
+    },
+    "part_outlines": {
+      "x": 960,
+      "y": 170
     },
     "gt": {
       "x": 1280,
@@ -35,60 +75,40 @@
       "x": 1280,
       "y": 170
     },
-    "gt_pred": {
-      "x": 1280,
-      "y": 510
-    },
     "gt_tp": {
       "x": 1280,
       "y": 340
     },
+    "gt_pred": {
+      "x": 1280,
+      "y": 510
+    },
     "gt_true": {
       "x": 1280,
       "y": 680
-    },
-    "labels": {
-      "x": 320,
-      "y": 340
-    },
-    "load": {
-      "x": 0,
-      "y": 0
-    },
-    "otsu": {
-      "x": 320,
-      "y": 0
-    },
-    "outcome": {
-      "x": 640,
-      "y": 340
-    },
-    "part_mask": {
-      "x": 320,
-      "y": 680
-    },
-    "part_outlines": {
-      "x": 960,
-      "y": 170
-    },
-    "parts": {
-      "x": 320,
-      "y": 510
-    },
-    "reason": {
-      "x": 640,
-      "y": 510
-    },
-    "small": {
-      "x": 0,
-      "y": 170
-    },
-    "surface": {
-      "x": 640,
-      "y": 0
     }
   },
   "groups": {
+    "g_seg": {
+      "label": "Parts and care region",
+      "nodes": [
+        "otsu",
+        "filled",
+        "labels",
+        "parts",
+        "part_mask",
+        "care"
+      ],
+      "color": "#22c55e"
+    },
+    "g_surface": {
+      "label": "Surface against local background",
+      "nodes": [
+        "surface",
+        "defect_area"
+      ],
+      "color": "#f59e0b"
+    },
     "g_rule": {
       "label": "Rules",
       "nodes": [
@@ -96,58 +116,38 @@
         "reason"
       ],
       "color": "#ef4444"
-    },
-    "g_seg": {
-      "label": "Parts and care region",
-      "nodes": [
-        "care",
-        "filled",
-        "labels",
-        "otsu",
-        "part_mask",
-        "parts"
-      ],
-      "color": "#22c55e"
-    },
-    "g_surface": {
-      "label": "Surface against local background",
-      "nodes": [
-        "defect_area",
-        "surface"
-      ],
-      "color": "#f59e0b"
     }
   },
   "subgraphs": {
     "load_truth": {
       "viewport": {
-        "x": 40.0,
-        "y": 40.0,
+        "x": 40,
+        "y": 40,
         "zoom": 0.8
       },
       "nodes": {
-        "binary": {
+        "mask": {
           "x": 0,
-          "y": 510
+          "y": 0
         },
         "gray": {
           "x": 0,
           "y": 170
         },
-        "mask": {
-          "x": 0,
-          "y": 0
-        },
         "small": {
           "x": 0,
           "y": 340
+        },
+        "binary": {
+          "x": 0,
+          "y": 510
         }
       }
     },
     "no_truth": {
       "viewport": {
-        "x": 40.0,
-        "y": 40.0,
+        "x": 40,
+        "y": 40,
         "zoom": 0.8
       },
       "nodes": {
