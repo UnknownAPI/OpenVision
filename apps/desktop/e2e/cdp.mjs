@@ -7,14 +7,18 @@ import { record } from './film.mjs';
 
 let films = 0;
 
-/** `application: false` for a page that is not the application's window. */
-export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONNECT_MS ?? 20_000), application = true } = {}) {
+/**
+ * `application: false` for a page that is not the application's window.
+ * `not`: ids of pages of an earlier window, which are never taken for the
+ * new one (the page of a window that ended can still be listed).
+ */
+export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONNECT_MS ?? 20_000), application = true, not = [] } = {}) {
   const deadline = Date.now() + timeoutMs;
   let target;
   while (!target) {
     try {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-      target = targets.find((t) => t.type === 'page');
+      target = targets.find((t) => t.type === 'page' && !not.includes(t.id));
     } catch {
       // The web view is not listening yet.
     }
@@ -364,7 +368,7 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     return centre(selector);
   }
 
-  const page = { send, next, on, evaluate, waitFor, centre: find, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
+  const page = { target: target.id, send, next, on, evaluate, waitFor, centre: find, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
   if (application && process.env.OV_E2E_RECORD) {
     films += 1;
     await record(page, join(process.env.OV_E2E_RECORD, `${basename(process.argv[1] ?? 'page', '.mjs')}${films > 1 ? `-${films}` : ''}`));

@@ -1413,78 +1413,20 @@ impl Session {
         port: &PortId,
         direction: PortDirection,
     ) -> Vec<PortRef> {
-        let Some(graph) = self.workflow.graph_of(subgraph) else {
-            return Vec::new();
-        };
-        let baseline = compile(&self.workflow, &self.registry).diagnostics;
-        let mut pairs: Vec<(PortRef, PortRef)> = Vec::new();
-        for (other, instance) in graph.nodes {
-            if other == node {
-                continue;
-            }
-            let Some(definition) = edit::definition_of(
-                instance,
-                &self.workflow.subgraphs,
-                graph.variables,
-                &self.registry,
-            ) else {
-                continue;
-            };
-            let here = PortRef {
-                node: node.clone(),
-                port: port.clone(),
-            };
-            match direction {
-                PortDirection::Output => {
-                    for input in &definition.inputs {
-                        let there = PortRef {
-                            node: other.clone(),
-                            port: input.id.clone(),
-                        };
-                        pairs.push((here.clone(), there));
-                    }
-                }
-                PortDirection::Input => {
-                    for output in &definition.outputs {
-                        let there = PortRef {
-                            node: other.clone(),
-                            port: output.id.clone(),
-                        };
-                        pairs.push((there, here.clone()));
-                    }
-                }
-            }
-        }
+        crate::candidates::candidates(
+            &self.workflow,
+            &self.registry,
+            subgraph,
+            node,
+            port,
+            direction,
+        )
+    }
 
-        let mut candidates = Vec::new();
-        for (from, to) in pairs {
-            let mut trial = self.workflow.clone();
-            let command = EditCommand::Connect {
-                from_node: from.node.clone(),
-                from_port: from.port.clone(),
-                to_node: to.node.clone(),
-                to_port: to.port.clone(),
-            };
-            if edit::apply(&mut trial, &self.registry, scoped(subgraph, command)).is_err() {
-                continue;
-            }
-            let introduced_problem = compile(&trial, &self.registry)
-                .diagnostics
-                .iter()
-                .filter(|diagnostic| diagnostic.is_error() && !baseline.contains(diagnostic))
-                .filter(|diagnostic| diagnostic.location.subgraph.as_ref() == subgraph)
-                .any(|diagnostic| {
-                    diagnostic.code == "cycle"
-                        || diagnostic.location.node.as_ref() == Some(&to.node)
-                });
-            if !introduced_problem {
-                candidates.push(match direction {
-                    PortDirection::Output => to,
-                    PortDirection::Input => from,
-                });
-            }
-        }
-        candidates
+    /// A copy of the workflow to ask [`Session::connection_candidates_in`]
+    /// with, so that the session can be edited while the answer is worked out.
+    pub fn candidate_query(&self) -> crate::candidates::CandidateQuery {
+        crate::candidates::CandidateQuery::new(self.workflow.clone(), Arc::clone(&self.registry))
     }
 
     /// A full snapshot for a frontend.

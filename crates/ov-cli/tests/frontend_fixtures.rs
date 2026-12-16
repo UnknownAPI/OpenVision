@@ -178,6 +178,62 @@ fn frontend_fixtures_match_the_backend() {
     changes["with"] = Value::from("foreground_ratio.ovflow.json");
     check("document-changes.json", &json(&changes), &mut stale);
 
+    // A chain of additions as interaction.mjs builds it, before and after the
+    // connection it draws (n0.result into n2.b): the page that checks wiring
+    // in large graphs repeats these nodes, and answers with what the session
+    // answered here.
+    let chain_path = dir.join("chain.ovflow.json");
+    let chain_nodes: serde_json::Map<String, Value> = (0..4)
+        .map(|i| {
+            let a = if i == 0 {
+                serde_json::json!({"const": 1.0})
+            } else {
+                serde_json::json!({"connection": {"node": format!("n{}", i - 1), "port": "result"}})
+            };
+            (format!("n{i}"), serde_json::json!({"type": "std.math.add", "type_version": 1, "inputs": {"a": a, "b": {"const": 1.0}}}))
+        })
+        .collect();
+    let chain = serde_json::json!({"format": "openvision.workflow", "format_version": 5, "name": "Chain",
+        "outputs": {"sum": {"type": "core.float", "source": {"node": "n3", "port": "result"}}}, "nodes": chain_nodes});
+    std::fs::write(&chain_path, chain.to_string()).unwrap();
+    let mut chained = self::session();
+    chained.open(&chain_path).unwrap();
+    let mut before = serde_json::to_value(chained.state()).unwrap();
+    before["path"] = Value::from("chain.ovflow.json");
+    check("chain-document.json", &json(&before), &mut stale);
+    // Where a connection from each port of the chain may end.
+    let mut asked = serde_json::Map::new();
+    for i in 0..4 {
+        let id = ov_core::NodeId::new(format!("n{i}")).unwrap();
+        for (port, direction, name) in [
+            ("result", ov_session::PortDirection::Output, "output"),
+            ("a", ov_session::PortDirection::Input, "input"),
+            ("b", ov_session::PortDirection::Input, "input"),
+        ] {
+            let port = ov_core::PortId::new(port).unwrap();
+            let found = chained.connection_candidates(&id, &port, direction);
+            asked.insert(
+                format!("{id}.{port} {name}"),
+                serde_json::to_value(found).unwrap(),
+            );
+        }
+    }
+    check(
+        "chain-candidates.json",
+        &json(&Value::Object(asked)),
+        &mut stale,
+    );
+    let revision = chained.state().revision;
+    chained
+        .transact(
+            Some(revision),
+            vec![serde_json::from_value(serde_json::json!({"op": "connect", "from_node": "n0", "from_port": "result", "to_node": "n2", "to_port": "b"})).unwrap()],
+        )
+        .unwrap();
+    let mut after = serde_json::to_value(chained.state()).unwrap();
+    after["path"] = Value::from("chain.ovflow.json");
+    check("chain-connected.json", &json(&after), &mut stale);
+
     let run = session.run().unwrap();
     check("run.json", &json(&run), &mut stale);
 

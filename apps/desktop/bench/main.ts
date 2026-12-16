@@ -46,6 +46,8 @@ if (what.get('page') === 'nothing') {
   backend.folderPath = 'C:/work/calibration';
   // As it is started without a file.
   if (what.get('empty')) backend.doc = fixtures.emptyDocument();
+  // A chain of additions of the given size, wired as the session wires it.
+  if (what.get('chain')) (await import('./chain')).chain(backend, Number(what.get('chain')));
   if (what.get('picture')) {
     await (await import('./picture')).picture(backend);
     installTestInterface(window);

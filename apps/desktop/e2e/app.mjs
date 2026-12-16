@@ -5,7 +5,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect } from './cdp.mjs';
 
@@ -57,23 +57,31 @@ export async function scenario(name, port, prepare, steps) {
   let app = null;
   let said = '';
   let failed = false;
-  /** Whether a web view still answers on the debugging port. */
-  const listening = async () => {
-    try {
-      await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1000) });
-      return true;
-    } catch {
-      return false;
-    }
+  /**
+   * The processes of the web view's browser that use this scenario's
+   * profile. WebView2 lets them end after the application; a window started
+   * while they live is served by them, with the old page still listed.
+   */
+  const browsers = () => {
+    // The unique name of the scenario's folder: a short (8.3) form of the path before it is not compared.
+    const folder = `${basename(work)}\\webview`.toLowerCase();
+    const listed = spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], { encoding: 'utf8' });
+    return (listed.stdout ?? '').split(/\r?\n/).filter((line) => line.toLowerCase().includes(folder)).map((line) => line.split(' ')[0]);
   };
+  /** Page ids of windows that ended. */
+  const ended = [];
   async function start(args) {
-    // The web view of a window that ended lingers a moment on the port; a new
-    // window started meanwhile would be reached through the old one.
     if (app !== null) {
+      // Ready for a new window: the old one's browser processes have ended.
       const since = Date.now();
-      while (Date.now() - since < 30_000 && (await listening())) await new Promise((done) => setTimeout(done, 100));
+      let left = browsers();
+      while (left.length > 0 && Date.now() - since < 60_000) {
+        await new Promise((done) => setTimeout(done, 100));
+        left = browsers();
+      }
       const waited = Date.now() - since;
-      if (waited > 200) console.log(`      (the old web view answered for ${waited} ms after its window ended${(await listening()) ? ', and still does' : ''})`);
+      if (left.length > 0) throw new Error(`the web view of the window that ended still runs after ${waited} ms (processes ${left.join(', ')})`);
+      if (waited > 500) console.log(`      (the web view of the window that ended ran on for ${waited} ms)`);
     }
     app = spawn(APP, args, {
       env: {
@@ -87,7 +95,13 @@ export async function scenario(name, port, prepare, steps) {
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     app.stderr.on('data', (chunk) => (said = (said + chunk).slice(-4000)));
-    const connected = await connect(port);
+    const again = ended.length > 0;
+    const connected = await connect(port, { not: ended });
+    if (again) {
+      // One window, the new one: nothing of the old is left to be reached.
+      const pages = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');
+      if (pages.length !== 1 || pages[0].id !== connected.target) throw new Error(`opened again: ${pages.length} pages answer (${pages.map((t) => t.url).join(', ')})`);
+    }
     // The steps hold on to the page they were given.
     page = page ? Object.assign(page, connected) : connected;
   }
@@ -96,6 +110,7 @@ export async function scenario(name, port, prepare, steps) {
     const ended = app.exitCode !== null || app.signalCode !== null;
     const gone = ended ? Promise.resolve() : new Promise((done) => app.once('exit', done));
     await page.pause(1000); // what is kept is written a moment after it changed
+    ended.push(page.target);
     page.close();
     spawnSync('taskkill', ['/PID', String(app.pid)]);
     const late = setTimeout(() => app.kill(), 15_000);

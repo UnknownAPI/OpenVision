@@ -321,15 +321,24 @@ await inBrowser(join(here, 'dist'), 9379, async (page, site) => {
     return '';
   })()`;
   const crossed = [];
+  const moved = [];
+  const runAt = `(() => { const r = document.querySelector('[data-testid="toolbar"] [title^="Run the workflow"]')?.getBoundingClientRect(); return r ? [r.x, r.y] : null; })()`;
   for (let w = 1600; w >= 620; w -= 20) {
     await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: 760, deviceScaleFactor: 1, mobile: false });
     await go();
+    await page.evaluate(`window.model.select(Object.keys(window.model.current.nodes).slice(0, 1))`);
+    await page.pause(300);
+    const one = await page.evaluate(runAt);
     await page.evaluate(`window.model.select(Object.keys(window.model.current.nodes).slice(0, 2))`);
     await page.pause(300);
+    const two = await page.evaluate(runAt);
+    if (!one || !two || Math.abs(one[0] - two[0]) >= 1 || Math.abs(one[1] - two[1]) >= 1) moved.push(`${w}: ${JSON.stringify(one)} -> ${JSON.stringify(two)}`);
     const wrong = await page.evaluate(crossing);
     if (wrong) crossed.push(`${w}: ${wrong}`);
+    if (wrong && process.env.OV_SHOW_BAR) console.log(w, await page.evaluate(`[...document.querySelector('[data-testid="toolbar"]').querySelectorAll('*')].filter((e) => e.parentElement?.closest('[data-testid="toolbar"]') && e.getClientRects().length && (e.matches('button,input,span[class*="h-4"],[data-testid]'))).map((e) => (e.getAttribute('aria-label') || e.dataset.testid || 'sep') + ':' + Math.round(e.getBoundingClientRect().width)).join(' ') + ' | bar ' + document.querySelector('[data-testid="toolbar"]').getBoundingClientRect().width`));
   }
   check(crossed.length === 0, `with two nodes chosen the bar is in order from 1600 to 620 px ${crossed.join('; ')}`);
+  check(moved.length === 0, `with two nodes chosen Run stays where it was from 1600 to 620 px ${moved.join('; ')}`);
   for (const [w, h] of [[1100, 700], [960, 600], [1920, 1080]]) {
     await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await page.pause(500);

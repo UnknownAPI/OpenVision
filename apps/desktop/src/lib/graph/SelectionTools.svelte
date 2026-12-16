@@ -52,8 +52,9 @@
   // goes; 4: Undo and Redo leave the bar (they are in its menu at the end while
   // several nodes are chosen); 5: so does Add comment; 6: and Debug, and the
   // state of the run is its icon; 7: the label of a group; 8: Group goes into
-  // the menu of the ways to arrange. What a person types stays longest.
-  const MOST = 8;
+  // the menu of the ways to arrange; 9: so does Clear the selection (Escape
+  // clears it as well). What a person types stays longest.
+  const MOST = 9;
   let tight = $state(0);
   let form = $state<HTMLFormElement>();
   const over = () => !!form && form.scrollWidth > form.clientWidth + 1;
@@ -122,6 +123,9 @@
     <Popup anchor={ways} open={arranging} opener="arrange-menu" role="menu" label="Arrange" side="above" class="ov-menu w-64 p-1.5" onclose={() => (arranging = false)}>
       {#if tight >= 8}
         <button type="button" role="menuitem" class="ov-place flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-accent [&_svg]:size-3.5" data-testid="arrange-menu-group" onclick={() => ((arranging = false), void group())}><Group />Group</button>
+        {#if tight >= 9}
+          <button type="button" role="menuitem" class="ov-place flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-accent [&_svg]:size-3.5" data-testid="arrange-menu-clear" onclick={() => ((arranging = false), model.select([]))}><X />Clear the selection</button>
+        {/if}
         {#if model.selection.length > 1}<div class="my-1 h-px bg-border" role="separator"></div>{/if}
       {/if}
       {#each model.selection.length > 1 ? WAYS : [] as [how, title, Icon] (how)}
@@ -138,5 +142,5 @@
  {#if tight < 7}<input class="h-7 w-28 min-w-10 shrink rounded-md bg-field px-2 @max-[44rem]:hidden" placeholder="Group label" aria-label="Group label" spellcheck="false" bind:value={label} />{/if}
   <button type="submit" class="{button} px-2" title="Frame the {model.selection.length} selected node(s) as a group (layout only: the workflow does not change)" aria-label="Group" data-testid="group-selection">{#if tight < 2}Group{:else}<Group />{/if}</button>
   {/if}
-  <button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Clear the selection (Escape)" aria-label="Clear the selection" data-testid="clear-selection" onclick={() => model.select([])}><X /></button>
+  {#if tight < 9}<button type="button" class="{button} w-7 text-muted-foreground hover:text-foreground" title="Clear the selection (Escape)" aria-label="Clear the selection" data-testid="clear-selection" onclick={() => model.select([])}><X /></button>{/if}
 </form>

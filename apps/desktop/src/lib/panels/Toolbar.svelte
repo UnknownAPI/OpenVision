@@ -87,7 +87,7 @@
 <div class="group/bar ov-sheet pointer-events-auto relative z-10 flex h-11 max-w-full min-w-0 items-center gap-0.5 px-1.5" role="toolbar" aria-label={several ? 'Workflow and selected nodes' : 'Workflow'} data-testid="toolbar" data-several={several}>
   <!-- Run, debug, Live, undo and the state stay where they are whatever is chosen. -->
   {#if !side}
-    <Button variant="ghost" size="icon-sm" class="group-data-[tightest=true]/bar:hidden" title="Show the panel" aria-label="Show the panel" onclick={() => shell.callSide()} data-testid="show-panel"><PanelLeft /></Button>
+    <Button variant="ghost" size="icon-sm" title="Show the panel" aria-label="Show the panel" onclick={() => shell.callSide()} data-testid="show-panel"><PanelLeft /></Button>
   {/if}
   <RunBar {model} />
   <span class={sep}></span>
@@ -122,5 +122,5 @@
   {#if !shell.inspector}
     <Button variant="ghost" size="icon-sm" title={withKeys(model.shell, 'view.inspector', 'Show the properties again')} aria-label="Show the properties" onclick={() => (shell.inspector = true)} data-testid="show-inspector"><PanelRight /></Button>
   {/if}
-  <MoreTools {model} class={several ? '' : '@min-[42rem]:hidden'} ids={[...(several ? ['debug.start', 'graph.comment', ...(side ? [] : ['view.side'])] : []), 'edit.undo', 'edit.redo', 'view.zoom-in', 'view.zoom-out', 'view.fit', 'view.minimap', 'view.inspector', 'view.pin-inspector']} />
+  <MoreTools {model} class={several ? '' : '@min-[42rem]:hidden'} ids={[...(several ? ['debug.start', 'graph.comment'] : []), 'edit.undo', 'edit.redo', 'view.zoom-in', 'view.zoom-out', 'view.fit', 'view.minimap', 'view.inspector', 'view.pin-inspector']} />
 </div>

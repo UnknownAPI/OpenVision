@@ -238,9 +238,10 @@ fn connection_candidates(
     port: PortId,
     direction: PortDirection,
 ) -> Vec<PortRef> {
-    state
-        .session()
-        .connection_candidates_in(subgraph.as_ref(), &node, &port, direction)
+    // Worked out on a copy: an edit sent meanwhile (the connection itself,
+    // when the hand is quick) does not wait for the answer.
+    let query = state.session().candidate_query();
+    query.candidates(subgraph.as_ref(), &node, &port, direction)
 }
 
 #[tauri::command(async)]

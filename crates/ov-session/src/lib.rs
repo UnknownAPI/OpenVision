@@ -10,6 +10,7 @@
 pub mod analysis;
 pub mod arrange;
 pub mod batch;
+pub mod candidates;
 pub mod carry;
 pub mod clipboard;
 pub mod compare;
