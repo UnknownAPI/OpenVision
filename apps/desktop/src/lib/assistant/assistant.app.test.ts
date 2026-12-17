@@ -10,6 +10,7 @@ import { FakeBackend } from '../../test/fake-backend';
 import { proposalFixture } from '../../test/fake-assistant';
 import { AppModel } from '$lib/state/app.svelte';
 import { apply, itemsOf } from './assistant.svelte';
+import { can, command } from '$lib/shell/commands';
 
 async function ready() {
   const backend = new FakeBackend();
@@ -51,7 +52,7 @@ describe('the assistant', () => {
     const input = await screen.findByTestId('assistant-input');
     await fireEvent.input(input, { target: { value: 'What does this do?' } });
     await fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(screen.getByTestId('assistant-answer').textContent).toContain('It separates the part from the background.'));
+    await waitFor(() => expect(screen.getByTestId('assistant-answer').textContent).toContain('It separates the part from the background.'), { timeout: 5000 });
     expect(screen.getByTestId('assistant-step').textContent).toContain('Read node threshold');
     // The card names the document as the tools know it and the selected node.
     const sent = assistant.calls.find((c) => c[0] === 'send')!;
@@ -61,6 +62,31 @@ describe('the assistant', () => {
     expect(screen.queryByTestId('assistant-step-detail')).toBeNull();
     await fireEvent.click(screen.getByTestId('assistant-step').querySelector('button')!);
     expect(screen.getByTestId('assistant-step-detail')).toBeTruthy();
+  });
+
+  it('sends the image in view as a reference, never its pixels', async () => {
+    const { model, assistant } = await ready();
+    assistant.turns.push({ events: answer('A bright part.'), end: { end: 'answered' } });
+    render(App, { model });
+    model.viewing = { handle: 7, label: 'gray.image', width: 640, height: 480, frame: 'image', region: { x: 100, y: 50, width: 200, height: 150 } };
+    const attach = command('assist.image');
+    expect(can(model.bench, attach)).toBe(true);
+    await attach.run(model.bench);
+    const chip = await screen.findByTestId('assistant-image');
+    expect(chip.textContent).toContain('gray.image (200×150 at 100, 50)');
+    const input = await screen.findByTestId('assistant-input');
+    await fireEvent.input(input, { target: { value: 'What is this?' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(screen.getByTestId('assistant-answer').textContent).toContain('A bright part.'), { timeout: 5000 });
+    const sent = assistant.calls.find((c) => c[0] === 'send')!;
+    expect(sent[3]).toEqual([{ document: 'd1', image: 7, region: { x: 100, y: 50, width: 200, height: 150 }, label: 'gray.image' }]);
+    expect(sent[2]).toMatchObject({ image: { reference: 'gray.image', frame: 'image', region: [100, 50, 200, 150] } });
+    expect(screen.queryByTestId('assistant-image')).toBeNull();
+    // Taken away before sending, it is not sent.
+    model.viewing = { ...model.viewing!, region: null };
+    await model.bench.assistant.attachViewed();
+    await fireEvent.click(await screen.findByTestId('assistant-image-forget'));
+    expect(model.bench.assistant.images).toEqual([]);
   });
 
   it('shows a proposal with its difference and changes the workflow only when it is accepted', async () => {

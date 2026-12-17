@@ -8,6 +8,7 @@ import type { AssistantApi } from '$lib/backend/assistant';
 import type { ApprovalRequest } from '$lib/bindings/assistant/ApprovalRequest';
 import type { AssistantEvent } from '$lib/bindings/assistant/AssistantEvent';
 import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
+import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
 import type { Entry } from '$lib/bindings/assistant/Entry';
 import type { Evidence } from '$lib/bindings/assistant/Evidence';
 import type { HostState } from '$lib/bindings/assistant/HostState';
@@ -18,6 +19,17 @@ import type { ProviderView } from '$lib/bindings/assistant/ProviderView';
 import type { TransferKind } from '$lib/bindings/assistant/TransferKind';
 import type { TurnEnd } from '$lib/bindings/assistant/TurnEnd';
 
+/** The image the viewer shows, and the part of it in view (`null`: all of it). */
+export interface ViewedImage {
+  handle: number;
+  /** What the person sees it as: `node.port`, or a pinned image's name. */
+  label: string;
+  width: number;
+  height: number;
+  frame: string | null;
+  region: { x: number; y: number; width: number; height: number } | null;
+}
+
 /** What the model needs of the window. */
 export interface AssistantHost {
   readonly backend: { assistant: AssistantApi };
@@ -25,6 +37,7 @@ export interface AssistantHost {
     id: number | null;
     doc: { path: string | null } | null;
     selection: string[];
+    viewing: ViewedImage | null;
     refresh(): Promise<boolean>;
   };
   readonly project: { folder: string | null };
@@ -59,6 +72,18 @@ const PACE = 120;
 
 const dir = (path: string) => path.replace(/[\\/][^\\/]*$/, '');
 
+/** How an attached image is named to the person. */
+export const nameOf = (i: ViewedImage): string =>
+  i.region === null ? i.label : `${i.label} (${i.region.width}×${i.region.height} at ${i.region.x}, ${i.region.y})`;
+
+const refOf = (i: ViewedImage): NonNullable<ContextCard['image']> => ({
+  reference: i.label,
+  width: i.width,
+  height: i.height,
+  frame: i.frame,
+  region: i.region === null ? null : [i.region.x, i.region.y, i.region.width, i.region.height],
+});
+
 export class AssistantModel {
   readonly #host: AssistantHost;
   open = $state(false);
@@ -73,6 +98,8 @@ export class AssistantModel {
   draft = $state('');
   /** Nodes the next message is about. */
   references = $state.raw<string[]>([]);
+  /** Images the next message is about: the backend reads their pixels. */
+  images = $state.raw<ViewedImage[]>([]);
   conversations = $state.raw<Listed[]>([]);
   /** The folder of the conversation. */
   root = $state<string | null>(null);
@@ -193,7 +220,7 @@ export class AssistantModel {
       place: 'workflow',
       workflow: document === null ? null : { document, path: null, revision: 0, content_hash: '', errors: 0, warnings: 0 },
       selection,
-      image: null,
+      image: this.images.length === 0 ? null : refOf(this.images[0]!),
       dataset: null,
       tasks: [],
     };
@@ -207,13 +234,28 @@ export class AssistantModel {
     if (!(await this.#ensure())) return;
     const document = await this.#document();
     const card = this.#card(document);
-    const references = card.selection ?? [];
-    const sent = await this.#guard(() => this.#api.send(message, card, []));
+    const images: ImageAttachment[] = document === null ? [] : this.images.map((i) => ({ document, image: i.handle, region: i.region, label: i.label }));
+    const references = [...(card.selection ?? []), ...this.images.map(nameOf)];
+    const sent = await this.#guard(() => this.#api.send(message, card, images));
     if (sent === null) return;
     if (text === this.draft) this.draft = '';
     this.references = [];
+    this.images = [];
     this.live = [{ kind: 'user', text: message, references }];
     this.#follow();
+  }
+
+  /** Adds what the viewer shows to the next message, and opens the assistant. */
+  async attachViewed(): Promise<void> {
+    const shown = this.#host.active.viewing;
+    if (shown === null) return;
+    const same = (i: ViewedImage) => i.handle === shown.handle && JSON.stringify(i.region) === JSON.stringify(shown.region);
+    if (!this.images.some(same)) this.images = [...this.images, shown];
+    await this.show();
+  }
+
+  forgetImage(image: ViewedImage): void {
+    this.images = this.images.filter((i) => i !== image);
   }
 
   /** "Explain this node", from where the node is. */

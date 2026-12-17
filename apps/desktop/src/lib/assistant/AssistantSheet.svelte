@@ -10,11 +10,12 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import SquarePen from '@lucide/svelte/icons/square-pen';
   import History from '@lucide/svelte/icons/history';
+  import ImageIcon from '@lucide/svelte/icons/image';
   import { tick } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import { Select } from '$lib/components/ui/select';
   import type { Mode } from '$lib/bindings/assistant/Mode';
-  import { KINDS, MODES, type AssistantModel, type Item } from './assistant.svelte';
+  import { KINDS, MODES, nameOf, type AssistantModel, type Item } from './assistant.svelte';
   import AssistantSetup from './AssistantSetup.svelte';
   import ProposalCard from './ProposalCard.svelte';
 
@@ -157,10 +158,19 @@
     {#if assistant.error}<p class="ov-text mx-3 mt-1 text-2xs text-destructive" role="alert" data-testid="assistant-failure">{assistant.error}</p>{/if}
 
     <div class="shrink-0 px-3 pt-1 pb-2">
-      {#if about.length}
+      {#if about.length || assistant.images.length}
         <div class="mb-1 flex flex-wrap gap-1 text-2xs" aria-label="About">
           {#each about as node (node)}<span class="rounded bg-secondary px-1.5 py-0.5 font-mono" data-testid="assistant-reference">{node}</span>{/each}
+          {#each assistant.images as image (nameOf(image))}
+            <span class="inline-flex items-center gap-0.5 rounded bg-secondary py-0.5 pr-0.5 pl-1.5" data-testid="assistant-image">
+              <ImageIcon class="size-3" aria-hidden="true" />{nameOf(image)}
+              <Button variant="ghost" size="icon-xs" class="size-4" aria-label={`Do not send ${nameOf(image)}`} title="Do not send this image" onclick={() => assistant.forgetImage(image)} data-testid="assistant-image-forget"><X class="size-3" /></Button>
+            </span>
+          {/each}
         </div>
+        {#if assistant.images.length && assistant.state?.image_input !== true}
+          <p class="mb-1 text-2xs text-muted-foreground" data-testid="assistant-no-images">{assistant.state?.image_input === false ? 'This model does not take images: they will not be sent.' : 'It is not known whether this model takes images: they will not be sent.'}</p>
+        {/if}
       {/if}
       <textarea
         class="ov-field h-16 w-full resize-none text-xs"

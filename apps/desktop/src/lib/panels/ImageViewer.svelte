@@ -450,6 +450,24 @@
     if (pane === 'primary') model.imageView = part;
     else beside = part;
   }
+  // What the assistant may be asked about: the image shown and the part in view.
+  $effect(() => {
+    if (pane !== 'primary') return;
+    const shown = current;
+    if (shown === null || source === null) {
+      model.viewing = null;
+      return;
+    }
+    const rect = visibleSource(view, size, source);
+    const all = rect === null || (rect.x0 === 0 && rect.y0 === 0 && rect.x1 === source.width && rect.y1 === source.height);
+    const region = all ? null : { x: rect.x0, y: rect.y0, width: rect.x1 - rect.x0, height: rect.y1 - rect.y0 };
+    const next = { handle: shown.info.handle, label: shown.pinned ? shown.node : `${shown.node}.${shown.port}`, width: source.width, height: source.height, frame: shown.info.frame, region };
+    if (JSON.stringify(next) !== JSON.stringify(untrack(() => model.viewing))) model.viewing = next;
+  });
+  $effect(() => () => {
+    if (pane === 'primary') model.viewing = null;
+  });
+
   /** The whole picture, above the tools that float over its foot. */
   const FOOT = 44;
   const whole = (image: { width: number; height: number }) => fit(size, image, 8, FOOT);

@@ -12,7 +12,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ov_agent::{AgentService, Config, Permission, ToolError};
-use ov_assistant::assistant::Attachment;
 use ov_assistant::context::ContextCard;
 use ov_assistant::conversation::{Conversation, ConversationStore, Listed};
 use ov_assistant::credentials::{CredentialStore, PlatformStore, Secret};
@@ -392,9 +391,9 @@ pub fn assistant_send(
     state: State<'_, AssistantState>,
     text: String,
     card: ContextCard,
-    attachments: Vec<Attachment>,
+    images: Vec<ov_assistant::ImageAttachment>,
 ) -> CommandResult<()> {
-    state.host()?.send(text, card, attachments).map_err(view)
+    state.host()?.send(text, card, images).map_err(view)
 }
 
 /// Continues the turn after an approval or a consent.

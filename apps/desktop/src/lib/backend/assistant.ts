@@ -2,7 +2,7 @@
 // adapter of `ov_assistant::Host`). The window keeps no conversation model of
 // its own: it reads the host's state and the events of the turn in progress.
 
-import type { Attachment } from '$lib/bindings/assistant/Attachment';
+import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
 import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
 import type { Conversation } from '$lib/bindings/assistant/Conversation';
 import type { HostState } from '$lib/bindings/assistant/HostState';
@@ -25,7 +25,8 @@ export interface AssistantApi {
   start(root: string, mode: Mode, conversation: string | null): Promise<HostState>;
   /** Makes the open document `document` known to the tools; their name for it. */
   attach(document: number): Promise<string>;
-  send(text: string, card: ContextCard, attachments: Attachment[]): Promise<void>;
+  /** `images` are references: the backend reads their pixels. */
+  send(text: string, card: ContextCard, images: ImageAttachment[]): Promise<void>;
   /** Continues the turn after an approval was decided or consent given. */
   proceed(): Promise<void>;
   /** The events of the turn after the number `after`. */

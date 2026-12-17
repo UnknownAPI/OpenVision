@@ -33,6 +33,13 @@ Anthropic and Gemini adapters are phase 6 and do not exist yet.
   difference the compare view shows, `Session::patch_changes`), the check on a copy,
   and Accept / Reject. Accepting is one revision and one undo step of the person's
   document; a proposal whose document changed is refused as `stale-revision`.
+- *Ask about the image in view* (palette) attaches the image the picture shows and,
+  when zoomed, the part in view. The window sends only a reference (document, image
+  handle, region, name); the backend reads the pixels as `get_image` does (at most
+  1024 pixels on the longer side, with the mapping to source pixels and frame) and
+  sends them only to a model known to take images, after consent for a remote one.
+  An attachment that names no image of the document is refused before anything is
+  sent.
 - An operation that needs approval waits with *Allow once* / *Refuse*; the first
   transfer of each kind to a remote model waits for consent. Both continue the turn.
 - Each piece of work, from a message until it is answered, the waits for the

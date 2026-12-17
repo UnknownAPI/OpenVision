@@ -336,6 +336,14 @@ impl AgentService {
         }
     }
 
+    /// An image of an open document as `get_image` gives it, for the person
+    /// who attaches it to a message: the same reading and mapping, without
+    /// counting as a call of an agent's task.
+    pub fn image_for_person(&mut self, arguments: Value) -> Result<ToolOutput, ToolError> {
+        let args = args_of(arguments)?;
+        self.get_image(&args)
+    }
+
     /// Calls a tool. `cancel` stops a run, test suite or benchmark.
     pub fn call(
         &mut self,

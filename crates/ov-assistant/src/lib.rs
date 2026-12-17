@@ -24,7 +24,7 @@ pub mod provider;
 pub mod transfer;
 
 pub use assistant::{Assistant, AssistantEvent, TurnEnd};
-pub use host::{Activity, Host, HostState, Progress};
+pub use host::{Activity, Host, HostState, ImageAttachment, ImageRegion, Progress};
 pub use mode::Mode;
 pub use proposal::Proposal;
 pub use provider::{
@@ -50,7 +50,7 @@ mod bindings {
         crate::budget::Spent::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::host::Progress::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::host::HostState::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
-        crate::assistant::Attachment::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::host::ImageAttachment::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::host::ProviderView::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::conversation::Listed::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
     }

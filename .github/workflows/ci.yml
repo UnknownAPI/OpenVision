@@ -606,6 +606,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/journeys.mjs
+      - name: End-to-end assistant (scripted fixture provider; no model is asked)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/assistant.mjs
       - name: End-to-end interaction (graphs, images, masks, lists, while computing)
         if: runner.os == 'Windows' && !cancelled()
         env:

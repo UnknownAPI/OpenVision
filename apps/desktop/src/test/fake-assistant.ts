@@ -4,6 +4,7 @@
 import type { AssistantApi } from '$lib/backend/assistant';
 import type { AssistantEvent } from '$lib/bindings/assistant/AssistantEvent';
 import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
+import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
 import type { Entry } from '$lib/bindings/assistant/Entry';
 import type { HostState } from '$lib/bindings/assistant/HostState';
 import type { Mode } from '$lib/bindings/assistant/Mode';
@@ -78,8 +79,8 @@ export class FakeAssistant implements AssistantApi {
     this.calls.push(['attach', document]);
     return 'd1';
   };
-  send = async (text: string, card: ContextCard) => {
-    this.calls.push(['send', text, card]);
+  send = async (text: string, card: ContextCard, images: ImageAttachment[] = []) => {
+    this.calls.push(['send', text, card, images]);
     const turn = this.turns.shift() ?? { events: [], end: { end: 'answered' } as TurnEnd };
     this.#entries.push({ kind: 'user', text });
     this.#begin(turn);

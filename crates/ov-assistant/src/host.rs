@@ -53,6 +53,32 @@ struct Log {
     end: Option<TurnEnd>,
 }
 
+/// An image the person points at in the window: one an open document holds
+/// (by its handle), whole or a part. The window sends only this; the pixels
+/// are read here, as `get_image` reads them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct ImageAttachment {
+    pub document: String,
+    pub image: u64,
+    pub region: Option<ImageRegion>,
+    /// What the person sees it as: the node and port, or the sample.
+    pub label: String,
+}
+
+/// A part of an image in its source pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct ImageRegion {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The longest side of an attached image, in pixels.
+const ATTACHED_DIMENSION: u32 = 1024;
+
 /// How the work of a host is seen elsewhere. The desktop shows one piece of
 /// work, from a message until it is answered, the waits for the person's
 /// decisions included, as one task of its Task Center. Called on the turn's
@@ -159,8 +185,12 @@ impl Host {
         &self,
         text: String,
         mut card: ContextCard,
-        attachments: Vec<Attachment>,
+        images: Vec<ImageAttachment>,
     ) -> Result<(), ToolError> {
+        let attachments = images
+            .iter()
+            .map(|i| self.attachment(i))
+            .collect::<Result<Vec<_>, _>>()?;
         // What the card says of the workflow comes from the document itself.
         if let Some(w) = card.workflow.as_mut() {
             let brief = self.idle()?.service().brief(&w.document).ok_or_else(|| {
@@ -178,6 +208,39 @@ impl Host {
         let title = title_of(&text);
         self.begin(Some(title), move |a, cancel, sink| {
             a.turn(&text, &card, attachments, cancel, sink)
+        })
+    }
+
+    /// The pixels of an image the person attached, with what they show.
+    fn attachment(&self, image: &ImageAttachment) -> Result<Attachment, ToolError> {
+        let mut args = serde_json::json!({
+            "document": image.document,
+            "image": image.image,
+            "max_dimension": ATTACHED_DIMENSION,
+        });
+        if let Some(r) = image.region {
+            args["region"] = serde_json::to_value(r).unwrap_or_default();
+        }
+        let read = self.idle()?.service().image_for_person(args)?;
+        let png = read
+            .images
+            .into_iter()
+            .next()
+            .ok_or_else(|| ToolError::new("unreadable-image", "the image gave no picture"))?;
+        let mapping = &read.json["mapping"];
+        let part = image.region.map_or_else(String::new, |r| {
+            format!(
+                ", the part at ({}, {}) of {}×{}",
+                r.x, r.y, r.width, r.height
+            )
+        });
+        Ok(Attachment {
+            reference: format!(
+                "{} (image {} of {}{part}; mapping {})",
+                image.label, image.image, image.document, mapping
+            ),
+            media_type: "image/png".into(),
+            data_base64: png.base64,
         })
     }
 

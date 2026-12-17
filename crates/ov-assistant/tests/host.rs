@@ -274,3 +274,96 @@ fn stopping_work_that_waits_for_the_person_ends_it() {
     let tokens = seen.tokens.lock().unwrap();
     assert!(!tokens[1].is_cancelled());
 }
+
+#[test]
+fn an_attached_image_is_read_from_the_document_and_reaches_the_model_with_its_mapping() {
+    let root = project("image");
+    for f in [
+        "foreground_ratio.ovflow.json",
+        "foreground_ratio.ovflow.layout.json",
+        "sample.ppm",
+    ] {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/foreground-ratio")
+            .join(f);
+        std::fs::copy(from, root.join(f)).unwrap();
+    }
+    let mut s = ov_session::Session::new(ov_agent::registry().unwrap());
+    s.open(&root.join("foreground_ratio.ovflow.json")).unwrap();
+    let run = s.run().unwrap();
+    let image = run
+        .node_outputs
+        .values()
+        .flatten()
+        .find_map(|o| o.image.clone())
+        .expect("an image of the run");
+    let session = Arc::new(Mutex::new(s));
+    let provider = Arc::new(MockProvider::new(
+        "http://127.0.0.1:9/v1",
+        script(r#"[{"text": "Seen."}]"#).unwrap(),
+    ));
+    let mut model = provider.model.clone();
+    model.capabilities.image_input = Some(true);
+    let config = Config::new(std::slice::from_ref(&root), Permission::Read).unwrap();
+    let service = AgentService::new(ov_agent::registry().unwrap(), config);
+    let h = Host::new(
+        Assistant::new(service, provider.clone(), model, Mode::ReadAndExplain, "i1"),
+        &root,
+    );
+    let document = h.adopt(session).unwrap();
+    let attached = ov_assistant::ImageAttachment {
+        document: document.clone(),
+        image: image.handle.0,
+        region: Some(ov_assistant::ImageRegion {
+            x: 2,
+            y: 1,
+            width: 2,
+            height: 3,
+        }),
+        label: "gray.image".into(),
+    };
+    h.send(
+        "What is in this part?".into(),
+        ContextCard::default(),
+        vec![attached.clone()],
+    )
+    .unwrap();
+    let (end, _) = wait(&h);
+    assert_eq!(end, TurnEnd::Answered);
+    let requests = provider.requests.lock().unwrap();
+    let parts = &requests[0].messages.last().unwrap().parts;
+    let said: String = parts
+        .iter()
+        .filter_map(|p| match p {
+            ov_assistant::provider::Part::Text { text } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        said.contains("gray.image (image") && said.contains("the part at (2, 1) of 2×3"),
+        "{said}"
+    );
+    assert!(
+        said.contains("\"origin_x\":2.0") || said.contains("\"origin_x\":2"),
+        "{said}"
+    );
+    let png = parts
+        .iter()
+        .find_map(|p| match p {
+            ov_assistant::provider::Part::Image { data_base64, .. } => Some(data_base64.clone()),
+            _ => None,
+        })
+        .expect("the pixels were sent");
+    assert!(png.starts_with("iVBORw0KGgo"), "a PNG");
+    // An image the document does not hold is refused before anything is sent.
+    drop(requests);
+    let wrong = ov_assistant::ImageAttachment {
+        image: 999_999,
+        ..attached
+    };
+    assert!(
+        h.send("And this?".into(), ContextCard::default(), vec![wrong])
+            .is_err()
+    );
+    assert_eq!(provider.requests.lock().unwrap().len(), 1);
+}
