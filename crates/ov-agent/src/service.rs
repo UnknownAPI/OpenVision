@@ -57,6 +57,8 @@ pub struct AgentService {
     pub(crate) next_document: u64,
     /// The groups of tools listed when the listing grows as needed.
     listed: std::collections::BTreeSet<&'static str>,
+    /// Whether the listing changed since an adapter last asked.
+    listing_dirty: bool,
     tasks: crate::task::Tasks,
 }
 
@@ -252,6 +254,7 @@ impl AgentService {
             training: ov_train::service::TrainingDesk::new(Default::default()),
             next_document: 0,
             listed: ["core"].into_iter().collect(),
+            listing_dirty: false,
             tasks: Default::default(),
         }
     }
@@ -285,10 +288,21 @@ impl AgentService {
             .collect()
     }
 
-    /// Whether the last call changed which tools are listed (an adapter
-    /// tells its client then).
-    pub fn listing_changed(name: &str) -> bool {
-        name == "use_tools"
+    /// Whether calls since the last question changed which tools are
+    /// listed (an adapter tells its client then): `use_tools`, a call of a
+    /// tool not listed, or a next step that names one.
+    pub fn take_listing_changed(&mut self) -> bool {
+        std::mem::take(&mut self.listing_dirty)
+    }
+
+    /// Lists the group of `tool` when the listing grows as needed.
+    fn list_group_of(&mut self, tool: &str) {
+        if self.config.progressive_tools {
+            let group = tools::group_of(tool);
+            if tools::GROUPS.iter().any(|(g, _)| *g == group) && self.listed.insert(group) {
+                self.listing_dirty = true;
+            }
+        }
     }
 
     /// Calls a tool. `cancel` stops a run, test suite or benchmark.
@@ -298,6 +312,8 @@ impl AgentService {
         arguments: Value,
         cancel: Option<CancellationToken>,
     ) -> Result<ToolOutput, ToolError> {
+        // A tool called while not listed joins the listing with its group.
+        self.list_group_of(name);
         // An open task counts and bounds every call (ADR 0092).
         if self.tasks.open.is_none() && !crate::task::OWN.contains(&name) {
             return self.dispatch(name, arguments, cancel);
@@ -305,11 +321,31 @@ impl AgentService {
         let asked = arguments.clone();
         let admitted = self.tasks.admit(name, &asked);
         let outcome = admitted.and_then(|()| self.dispatch(name, arguments, cancel));
+        if outcome.is_ok() && crate::task::progresses(name) {
+            let survey = self.survey();
+            self.tasks.observe(survey);
+        }
+        let subject = outcome
+            .as_ref()
+            .ok()
+            .and_then(|o| self.subject_of(name, &asked, &o.json));
         let status = self.tasks.record(
             name,
             &asked,
             outcome.as_ref().map(|o| (&o.json, o.images.len())),
+            subject,
         );
+        // The tools a next step names are listed with their groups.
+        let named: Vec<String> = status
+            .iter()
+            .flat_map(|s| [s.pointer("/next/tool"), s.pointer("/details/next/0/tool")])
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect();
+        for tool in named {
+            self.list_group_of(&tool);
+        }
         match (outcome, status) {
             (Ok(mut out), Some(status)) => {
                 if let Some(o) = out.json.as_object_mut() {
@@ -374,9 +410,26 @@ impl AgentService {
                 "guidance",
                 crate::guidance::guidance(optional_string(&args, "topic")?)?,
             )),
-            "begin_task" => json(result("begin_task", self.tasks.begin(&args)?)),
-            "task_status" => json(result("task_status", self.tasks.status()?)),
-            "end_task" => json(result("end_task", self.tasks.end(&args)?)),
+            "begin_task" => {
+                let survey = self.survey();
+                let begun = self.tasks.begin(&args, survey)?;
+                for step in begun["next"].as_array().into_iter().flatten() {
+                    if let Some(tool) = step["tool"].as_str() {
+                        self.list_group_of(tool);
+                    }
+                }
+                json(result("begin_task", begun))
+            }
+            "task_status" | "revise_plan" | "end_task" => {
+                let survey = self.survey();
+                self.tasks.observe(survey);
+                let answer = match name {
+                    "task_status" => self.tasks.status(&args)?,
+                    "revise_plan" => self.tasks.revise(&args)?,
+                    _ => self.tasks.end(&args)?,
+                };
+                json(result(name, answer))
+            }
             "read_text" => json(self.read_text(&args)?),
             "use_tools" => json(self.use_tools(&args)?),
             "catalog_summary" => json(self.catalog_summary()),
@@ -483,6 +536,147 @@ impl AgentService {
         ))
     }
 
+    /// The workflow file a call acted on, root-relative.
+    fn subject_of(&self, tool: &str, args: &Value, answer: &Value) -> Option<String> {
+        match tool {
+            "create_starter_workflow" => answer["path"].as_str().map(str::to_owned),
+            "data_run" | "data_change" => args
+                .pointer("/request/workflow/path")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            _ => {
+                let id = args.get("document")?.as_str()?;
+                let path = self.documents.get(id)?.session.path()?;
+                Some(self.config.shown(path))
+            }
+        }
+    }
+
+    /// What the project holds now: datasets with their studies, models,
+    /// experiments and optimizations, and workflow files (ADR 0092). Read
+    /// through the services themselves, so it is what they would answer.
+    pub(crate) fn survey(&mut self) -> crate::task::Survey {
+        use crate::task::{Model, Study, Survey};
+        let mut survey = Survey::default();
+        let Some(root) = self.config.roots.first().cloned() else {
+            return survey;
+        };
+        let mut folders = vec![(root.clone(), 0)];
+        let mut seen = 0;
+        while let Some((folder, depth)) = folders.pop() {
+            let Ok(entries) = std::fs::read_dir(&folder) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                seen += 1;
+                if seen > 20_000 {
+                    break;
+                }
+                let path = entry.path();
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if path.is_dir() {
+                    if path.join("dataset.ovset.json").is_file() {
+                        survey.datasets.push(self.config.shown(&path));
+                    } else if depth < 5
+                        && !name.starts_with('.')
+                        && !matches!(name.as_str(), "target" | "node_modules" | "cache")
+                    {
+                        folders.push((path, depth + 1));
+                    }
+                } else if name.ends_with(".ovflow.json") {
+                    let when = entry
+                        .metadata()
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map_or(0, |d| d.as_nanos());
+                    survey.workflows.insert(self.config.shown(&path), when);
+                }
+            }
+        }
+        survey.datasets.sort();
+        for dataset in survey.datasets.clone() {
+            let ask = |s: &mut Self, tool: &str, op: &str| {
+                s.dispatch(
+                    tool,
+                    json!({"dataset": dataset, "request": {"op": op}}),
+                    None,
+                )
+                .ok()
+                .map(|mut o| o.json["answer"].take())
+            };
+            let place = root.join(&dataset);
+            if let Some(answer) = ask(self, "data_ask", "studies") {
+                for s in answer["studies"].as_array().into_iter().flatten() {
+                    let id = s["id"].as_str().unwrap_or_default().to_owned();
+                    let subject = s
+                        .pointer("/definition/predictions/path")
+                        .and_then(Value::as_str)
+                        .map(|p| {
+                            if place.join(p).is_file() {
+                                format!("{dataset}/{p}")
+                            } else {
+                                p.to_owned()
+                            }
+                        });
+                    let partitions = s["partitions"]
+                        .as_object()
+                        .map(|o| o.keys().cloned().collect())
+                        .unwrap_or_default();
+                    let status = s["status"].as_str().unwrap_or_default().to_owned();
+                    survey.studies.insert(
+                        format!("{dataset}/{id}"),
+                        Study {
+                            dataset: dataset.clone(),
+                            id,
+                            status,
+                            partitions,
+                            subject,
+                        },
+                    );
+                }
+            }
+            if let Some(answer) = ask(self, "train_ask", "models") {
+                for m in answer.as_array().into_iter().flatten() {
+                    let id = m["id"].as_str().unwrap_or_default().to_owned();
+                    let resource = m["resource"].as_str().map(str::to_owned);
+                    let verified = !m["verification"].is_null();
+                    survey.models.insert(
+                        format!("{dataset}/{id}"),
+                        Model {
+                            dataset: dataset.clone(),
+                            id,
+                            resource,
+                            verified,
+                        },
+                    );
+                }
+            }
+            if let Some(answer) = ask(self, "train_ask", "experiments") {
+                for e in answer.as_array().into_iter().flatten() {
+                    let id = e["id"].as_str().unwrap_or_default();
+                    survey.experiments.insert(
+                        format!("{dataset}/{id}"),
+                        e["status"].as_str().unwrap_or_default().to_owned(),
+                    );
+                }
+            }
+            if let Some(answer) = ask(self, "optimize_ask", "optimizations") {
+                for o in answer["optimizations"].as_array().into_iter().flatten() {
+                    let id = o["id"].as_str().unwrap_or_default();
+                    let status = o["status"]
+                        .as_str()
+                        .or_else(|| o["state"].as_str())
+                        .unwrap_or_default();
+                    survey
+                        .optimizations
+                        .insert(format!("{dataset}/{id}"), status.to_owned());
+                }
+            }
+        }
+        survey
+    }
+
     fn use_tools(&mut self, args: &Args) -> Result<Value, ToolError> {
         let groups = args
             .get("groups")
@@ -499,7 +693,9 @@ impl AgentService {
                     format!("there is no group `{name}`; `capabilities` lists them"),
                 ));
             };
-            self.listed.insert(known);
+            if self.listed.insert(known) {
+                self.listing_dirty = true;
+            }
             added.push(*known);
         }
         let tools: Vec<String> = self
@@ -1509,7 +1705,7 @@ impl AgentService {
                 }
             })
             .map_err(|e| ToolError::new(e.code, e.message))?;
-        let mut answer = json!({"path": written.display().to_string()});
+        let mut answer = json!({"path": self.config.shown(&written)});
         if let Some(m) = made {
             answer["measure"] = json!(m.measure);
             answer["decision"] = m.decision;

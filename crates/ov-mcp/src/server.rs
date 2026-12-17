@@ -91,7 +91,6 @@ impl ServerHandler for McpServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let name = request.name.to_string();
-        let changes_listing = AgentService::listing_changed(&name);
         let arguments = request
             .arguments
             .map(serde_json::Value::Object)
@@ -109,11 +108,16 @@ impl ServerHandler for McpServer {
         let service = Arc::clone(&self.service);
         let outcome = tokio::task::spawn_blocking(move || {
             let mut service = service.lock().unwrap_or_else(PoisonError::into_inner);
-            service.call(&name, arguments, Some(cancel))
+            let outcome = service.call(&name, arguments, Some(cancel));
+            (outcome, service.take_listing_changed())
         })
         .await;
+        let (outcome, changes_listing) = match outcome {
+            Ok((o, changed)) => (Ok(o), changed),
+            Err(e) => (Err(e), false),
+        };
         watcher.abort();
-        if changes_listing && matches!(outcome, Ok(Ok(_))) {
+        if changes_listing {
             // The client asks for the listing again; a client that does not
             // listen loses nothing, the tools stay callable.
             let _ = context.peer.notify_tool_list_changed().await;

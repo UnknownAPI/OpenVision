@@ -229,12 +229,20 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Begin an engineering task",
             Permission::Read,
             true,
-            "Opens a bounded task: its goal, the success criteria and a budget of calls (60 when left out, at most 1000) that the server enforces. Every later call counts and its result carries `task_status` (calls used and left; `no_progress` after many calls without a change, run or file). A request refused for its shape is not carried out a third time unchanged. `end_task` reports what the server recorded: calls, errors, workflows run, files written, images whose pixels were returned.",
+            "Opens an engineering task the server keeps: the goal, a plan, completion conditions it judges from the project's state (`done_when`), and budgets. The answer lists what the project holds (datasets, workflows, models, studies) and the next steps that state suggests. Every later call counts and its result carries `task_status`: calls left, conditions met, the next step, a note when a reading repeats one whose answer cannot have changed, and a summary of what is known after many readings without a change. The last `reserve` calls are kept for changes, runs and evaluations while conditions are open. A request refused for its shape is not carried out a third time unchanged. `revise_plan` changes the plan or conditions with a reason; `end_task` compares the claimed outcome with the state.",
             object(
                 json!({
                     "goal": {"type": "string"},
-                    "success": {"type": "array", "items": {"type": "string"}, "description": "What must be true at the end."},
-                    "calls": {"type": "integer", "minimum": 1, "maximum": 1000}
+                    "plan": {"type": "array", "items": {"type": "string"}, "description": "The steps you intend, in order; revise them with `revise_plan`."},
+                    "done_when": {"type": "array", "description": "Conditions the server checks against the project.", "items": {"type": "object", "properties": {
+                        "kind": {"type": "string", "enum": crate::task::KINDS.iter().map(|k| k.0).collect::<Vec<_>>(), "description": crate::task::KINDS.iter().map(|(k, d)| format!("`{k}`: {d}")).collect::<Vec<_>>().join("; ")},
+                        "path": {"type": "string", "description": "The workflow file, root-relative."},
+                        "partition": {"type": "string"}
+                    }, "required": ["kind"]}},
+                    "success": {"type": "array", "items": {"type": "string"}, "description": "Further criteria in words; reported, not checked."},
+                    "calls": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "60 when left out."},
+                    "reserve": {"type": "integer", "minimum": 0, "description": "Calls kept for building, running and evaluating; a quarter of `calls` (4 to 12) when left out."},
+                    "limits": {"type": "object", "properties": {"seconds": {"type": "integer", "minimum": 1}, "tokens": {"type": "integer", "minimum": 1}, "usd": {"type": "number", "exclusiveMinimum": 0}}, "description": "Further limits; tokens and spending as the client reports them to `task_status`."}
                 }),
                 &["goal"],
             ),
@@ -244,8 +252,28 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Where the task stands",
             Permission::Read,
             true,
-            "The open task: goal, criteria, calls used and left, errors by code, tools used, and the evidence the server recorded.",
-            object(json!({}), &[]),
+            "The open task as the server sees it: goal, plan and its revisions, each condition with whether the project meets it and by what, outstanding work, artifacts made (workflows with their runs and studies, models, experiments, optimizations), blockers met, budgets, what has been read, and the next steps. A client may report its token and spending use in `usage`.",
+            object(
+                json!({"usage": {"type": "object", "properties": {"tokens": {"type": "integer", "minimum": 0}, "usd": {"type": "number", "minimum": 0}}}}),
+                &[],
+            ),
+        ),
+        spec(
+            "revise_plan",
+            "Revise the task's plan",
+            Permission::Read,
+            true,
+            "Changes the open task's plan (steps as text, or {step, status: open | done | dropped}), its conditions (`done_when`), the blockers you declare, or releases the calls kept for building (`release_reserve`). A `reason` is required: what in the evidence calls for the change. Revisions are kept in the report.",
+            object(
+                json!({
+                    "reason": {"type": "string"},
+                    "plan": {"type": "array", "items": {}},
+                    "done_when": {"type": "array", "items": {}},
+                    "blockers": {"type": "array", "items": {"type": "string"}},
+                    "release_reserve": {"type": "boolean"}
+                }),
+                &["reason"],
+            ),
         ),
         spec(
             "end_task",

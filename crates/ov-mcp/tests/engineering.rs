@@ -286,7 +286,7 @@ fn a_task_is_bounded_by_the_server_and_reports_what_happened() {
     let begun = call(
         &mut s,
         "begin_task",
-        json!({"goal": "find nodes", "calls": 6, "success": ["a node is found"]}),
+        json!({"goal": "find nodes", "calls": 6, "reserve": 0, "success": ["a node is found"]}),
     );
     assert_eq!(begun["task"], "g1");
     let found = call(
@@ -324,9 +324,9 @@ fn a_task_is_bounded_by_the_server_and_reports_what_happened() {
         "budget-exhausted"
     );
     let status = call(&mut s, "task_status", json!({}));
-    assert_eq!(status["calls"]["used"], 6);
-    assert_eq!(status["errors"]["invalid-arguments"], 2);
-    assert_eq!(status["errors"]["repeated-request"], 1);
+    assert_eq!(status["budgets"]["calls"]["used"], 6);
+    assert_eq!(status["calls"]["errors"]["invalid-arguments"], 2);
+    assert_eq!(status["calls"]["errors"]["repeated-request"], 1);
     assert_eq!(status["images_examined"], 0);
 
     assert_eq!(
@@ -339,7 +339,11 @@ fn a_task_is_bounded_by_the_server_and_reports_what_happened() {
         json!({"outcome": "achieved", "summary": "found it"}),
     );
     assert_eq!(report["claimed_outcome"], "achieved");
-    assert_eq!(report["calls"]["refused_over_budget"], 1);
+    assert_eq!(report["budgets"]["calls"]["refused_over_budget"], 1);
+    assert_eq!(
+        report["verified"],
+        "no conditions were given, so the server cannot judge the outcome"
+    );
     assert_eq!(fail(&mut s, "task_status", json!({})).code, "no-task");
     let after = call(
         &mut s,
@@ -422,4 +426,75 @@ fn an_enumeration_lists_all_its_values_and_portable_schemas_stay_small() {
         let size = call(&mut s, tool, args.clone()).to_string().len();
         assert!(size < 80_000, "{args}: {size} bytes");
     }
+}
+
+#[test]
+fn a_task_is_judged_by_the_project_and_its_next_steps_list_their_tools() {
+    let root = workspace("orchestration");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/guarded-log");
+    std::fs::create_dir_all(root.join("guarded-log")).unwrap();
+    for entry in std::fs::read_dir(&examples).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_type().unwrap().is_file() {
+            std::fs::copy(
+                entry.path(),
+                root.join("guarded-log").join(entry.file_name()),
+            )
+            .unwrap();
+        }
+    }
+    let mut config = Config::new(std::slice::from_ref(&root), Permission::Write).unwrap();
+    config.progressive_tools = true;
+    let mut s = AgentService::new(ov_mcp::registry().unwrap(), config);
+    std::fs::create_dir_all(root.join("work")).unwrap();
+    let path = "work/log.ovflow.json";
+    let begun = call(
+        &mut s,
+        "begin_task",
+        json!({"goal": "a working log inspection", "calls": 30, "plan": ["start from the guarded log"],
+               "done_when": [{"kind": "workflow_saved", "path": path}, {"kind": "workflow_executed", "path": path}]}),
+    );
+    assert!(
+        begun["project"]["workflows"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("guarded-log/guarded_log.ovflow.json")),
+        "{begun}"
+    );
+    // No model here: the suggestion is to build, and its tools are listed.
+    assert_eq!(begun["next"][0]["tool"], "new_workflow", "{begun}");
+    assert!(s.take_listing_changed());
+    assert!(s.tools().iter().any(|t| t.name == "new_workflow"));
+
+    let made = call(
+        &mut s,
+        "new_from_template",
+        json!({"template": "guarded-log/guarded_log.ovflow.json", "path": path}),
+    );
+    assert_eq!(made["task_status"]["done_when"], "1 of 2 met", "{made}");
+    assert_eq!(made["task_status"]["next"]["tool"], "data_run", "{made}");
+    let doc = call(&mut s, "open_workflow", json!({"path": path}))["document"].clone();
+    let ran = call(&mut s, "run_workflow", json!({"document": doc}));
+    assert_eq!(ran["task_status"]["done_when"], "2 of 2 met", "{ran}");
+
+    // A revision needs its reason; the report keeps it.
+    assert_eq!(
+        fail(&mut s, "revise_plan", json!({"plan": ["other"]})).code,
+        "invalid-arguments"
+    );
+    call(
+        &mut s,
+        "revise_plan",
+        json!({"reason": "the template ran as it is", "plan": [{"step": "start from the guarded log", "status": "done"}]}),
+    );
+    let report = call(&mut s, "end_task", json!({"outcome": "achieved"}));
+    assert_eq!(report["verified"]["outcome_supported"], true, "{report}");
+    assert_eq!(
+        report["revisions"][0]["reason"],
+        "the template ran as it is"
+    );
+    assert_eq!(
+        report["artifacts"]["runs"][0]["completed"], true,
+        "{report}"
+    );
 }
