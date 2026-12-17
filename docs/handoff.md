@@ -5,7 +5,10 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.25 now (2026-12-16, final stabilization)
+## M9.25 now (2026-12-17, technically accepted, owner usability acceptance pending)
+
+- **Technically accepted on 2026-12-17; owner usability acceptance pending.** The owner authorized provisional technical acceptance and, to avoid waiting, the merge of PR #12 into main before the integrated CI run 50035402663 and release run 50035393176 on `252c0fc` had finished; their results are recorded in docs/handoff.md when they are in. The final implementation is tagged `m9.25-technical-acceptance` (`252c0fc`); its standard and full builds are kept outside the repository for the owner's review. Still open and not claimed: the owner's review of the audit (P3, P4), the hands-on checklist of the owner acceptance package, the 118 partly verified rows, the independent human usability evaluation (P5, P135, P146, E120), the deferrals to M11 (E68, E105) and E70; the accepted limitations P40 and P127 stand. No manual review by the owner and no human usability validation has taken place.
+- M9.5 is specified on `claude/m9.5-ai-engineering-assistant` and awaits the owner's review.
 
 - **Acceptance ledger** ([m9.25-acceptance-review.md](m9.25-acceptance-review.md)), reviewed row by
   row against `11a2733` with a Kinds column (I implementation, T tests, D desktop in graphical CI,
@@ -42,8 +45,7 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
   the library over 1000 nodes has late frames (2 to 3) in every run. CI runner without GPU.
 - **Release (PR #13, `44d1046`)**: all six configurations passed in run 49567840993. Nothing
   published or merged.
-- **Next**: the owner's acceptance of M9.25, or the decisions on the blocked and deferred rows. Do
-  not merge either PR, publish a release or begin M9.5 without the owner's approval.
+- **Next**: the owner's hands-on review of the tagged builds and of the audit (P3, P4); M9.5 only after its specification is approved.
 
 ## Branches
 
