@@ -370,6 +370,10 @@ impl AgentService {
         match name {
             "server_info" => json(self.server_info()),
             "capabilities" => json(self.capabilities()),
+            "guidance" => json(result(
+                "guidance",
+                crate::guidance::guidance(optional_string(&args, "topic")?)?,
+            )),
             "begin_task" => json(result("begin_task", self.tasks.begin(&args)?)),
             "task_status" => json(result("task_status", self.tasks.status()?)),
             "end_task" => json(result("end_task", self.tasks.end(&args)?)),
@@ -1835,7 +1839,34 @@ impl AgentService {
         let limit = u64::from(self.config.max_preview_dimension);
         let max_dimension = wanted.clamp(1, limit) as u32;
         let (id, session) = self.document_ref(args)?;
-        let image = session.image(handle)?;
+        let whole = session.image(handle)?;
+        // A part at its own resolution (up to `max_dimension`), so that a
+        // detail is seen without sending the whole image again.
+        let (image, (cx, cy)) = match args.get("region") {
+            None | Some(Value::Null) => (whole.clone(), (0, 0)),
+            Some(r) => {
+                let n = |k: &str| {
+                    r.get(k)
+                        .and_then(Value::as_u64)
+                        .map(|v| v.min(u64::from(u32::MAX)) as u32)
+                };
+                let (Some(x), Some(y), Some(w), Some(h)) =
+                    (n("x"), n("y"), n("width"), n("height"))
+                else {
+                    return Err(ToolError::invalid_arguments(
+                        "`region` is {x, y, width, height} in source pixels",
+                    ));
+                };
+                let part = whole.view(x, y, w, h).ok_or_else(|| {
+                    ToolError::invalid_arguments(format!(
+                        "`region` lies outside the {}×{} image or is empty",
+                        whole.width(),
+                        whole.height()
+                    ))
+                })?;
+                (part, (x, y))
+            }
+        };
         let info = session
             .last_run()
             .and_then(|run| images_in(run).into_iter().find(|i| i.handle == handle))
@@ -1861,19 +1892,25 @@ impl AgentService {
             .get(ov_session::PREVIEW_HEADER_LEN..)
             .unwrap_or_default();
         let png = png::encode_rgba(width, height, pixels);
-        let mapping = json!({
+        let mut mapping = json!({
             "frame": info.frame,
-            "source_width": image.width(),
-            "source_height": image.height(),
+            "source_width": whole.width(),
+            "source_height": whole.height(),
             "preview_width": width,
             "preview_height": height,
             "step": step,
-            "origin_x": info.origin_x,
-            "origin_y": info.origin_y,
-            "to_source_pixel": "preview pixel (u, v) shows source pixel (u·step, v·step)",
+            "full_resolution": step == 1,
+            "origin_x": info.origin_x + f64::from(cx),
+            "origin_y": info.origin_y + f64::from(cy),
+            "to_source_pixel": "preview pixel (u, v) shows source pixel (u·step, v·step) of the region, or of the image without one",
             "to_frame": "the centre of preview pixel (u, v) is at (origin_x + u·step + 0.5, origin_y + v·step + 0.5) in `frame`",
             "from_frame": "a point (x, y) of `frame` lies in preview pixel (floor((x − origin_x)/step), floor((y − origin_y)/step))",
         });
+        if cx != 0 || cy != 0 || image.width() != whole.width() || image.height() != whole.height()
+        {
+            mapping["region"] =
+                json!({"x": cx, "y": cy, "width": image.width(), "height": image.height()});
+        }
         Ok(ToolOutput {
             json: result(
                 "get_image",

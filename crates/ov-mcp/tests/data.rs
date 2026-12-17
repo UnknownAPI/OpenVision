@@ -160,6 +160,20 @@ fn an_agent_proposes_evaluates_and_leaves_decisions_to_people() {
         (seen.images.len(), &seen.json["source_width"]),
         (1, &json!(40))
     );
+    // A detail at full resolution, and several samples as thumbnails.
+    let detail = json!({"dataset": "parts", "sample": "s000002", "region": {"x": 4, "y": 2, "width": 10, "height": 8}});
+    let seen = a.0.call("data_image", detail, None).unwrap();
+    assert_eq!(
+        (
+            seen.json["preview_width"].clone(),
+            seen.json["full_resolution"].clone()
+        ),
+        (json!(10), json!(true))
+    );
+    let sheet = json!({"dataset": "parts", "samples": ["s000001", "s000002"], "max_dimension": 16});
+    let seen = a.0.call("data_image", sheet, None).unwrap();
+    assert_eq!(seen.images.len(), 2);
+    assert_eq!(seen.json["images"][1]["sample"], "s000002");
 }
 
 #[test]

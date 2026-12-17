@@ -535,6 +535,38 @@ fn a_run_reports_outputs_images_and_spatial_values() {
         w.div_ceil(step)
     );
 
+    // A part of it at full resolution, with its place in the frame.
+    let part = s
+        .call(
+            "get_image",
+            json!({"document": doc, "image": handle, "region": {"x": 10, "y": 6, "width": 20, "height": 12}}),
+            None,
+        )
+        .unwrap();
+    let m = &part.json["mapping"];
+    assert_eq!(
+        (m["step"].as_u64(), m["full_resolution"].as_bool()),
+        (Some(1), Some(true))
+    );
+    assert_eq!(
+        (m["preview_width"].as_u64(), m["preview_height"].as_u64()),
+        (Some(20), Some(12))
+    );
+    assert_eq!(
+        m["region"],
+        json!({"x": 10, "y": 6, "width": 20, "height": 12})
+    );
+    assert_eq!(
+        m["origin_x"].as_f64().unwrap() - mapping["origin_x"].as_f64().unwrap(),
+        10.0
+    );
+    let outside = s.call(
+        "get_image",
+        json!({"document": doc, "image": handle, "region": {"x": w, "y": 0, "width": 5, "height": 5}}),
+        None,
+    );
+    assert_eq!(outside.unwrap_err().code, "invalid-arguments");
+
     // Placements of the part frame over that image come from the run.
     let placements = call(
         &mut s,

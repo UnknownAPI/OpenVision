@@ -217,6 +217,14 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             object(json!({}), &[]),
         ),
         spec(
+            "guidance",
+            "Engineering guidance",
+            Permission::Read,
+            true,
+            "How to approach a vision engineering task, by topic: planning, data and partitions, choosing a method (classical, anomaly, segmentation, classification, detection, measurement), training, decisions and thresholds, evaluation, debugging, reporting. Without `topic`: the list. Read `plan` and `methods` before designing.",
+            object(json!({"topic": {"type": "string"}}), &[]),
+        ),
+        spec(
             "begin_task",
             "Begin an engineering task",
             Permission::Read,
@@ -654,12 +662,16 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Get an image",
             Permission::Read,
             true,
-            "A PNG preview of an image of the last run, at most `max_dimension` pixels on its longest side, with the exact mapping between preview pixels, source pixels and the image's coordinate frame.",
+            "A PNG preview of an image of the last run, at most `max_dimension` pixels on its longest side (512 when left out), with the exact mapping between preview pixels, source pixels and the image's coordinate frame. With `region`, only that part, at full resolution when it fits (`full_resolution` says so): look at the whole small first, then at details. The client receives the pixels only in this answer; a handle or a path alone shows nothing.",
             object(
                 json!({
                     "document": document(),
                     "image": {"type": "integer", "description": "A handle from `run_workflow`."},
-                    "max_dimension": {"type": "integer", "minimum": 1}
+                    "max_dimension": {"type": "integer", "minimum": 1},
+                    "region": {"type": "object", "description": "A part of the image in source pixels.", "properties": {
+                        "x": {"type": "integer", "minimum": 0}, "y": {"type": "integer", "minimum": 0},
+                        "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}
+                    }, "required": ["x", "y", "width", "height"], "additionalProperties": false}
                 }),
                 &["document", "image"],
             ),

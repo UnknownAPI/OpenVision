@@ -197,7 +197,7 @@ impl Tasks {
                 }
                 if images > 0 {
                     let what = json!({"call": t.used, "tool": tool, "images": images,
-                        "of": args.get("image").or_else(|| args.get("node")).or_else(|| args.get("sample")).cloned()});
+                        "of": args.get("image").or_else(|| args.get("node")).or_else(|| args.get("sample")).or_else(|| args.get("samples")).cloned()});
                     t.evidence.entry("images_examined").or_default().push(what);
                     entry["images"] = json!(images);
                 }
