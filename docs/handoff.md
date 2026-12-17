@@ -5,6 +5,22 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
+## M9.5 now (2026-12-17, specification awaiting review)
+
+- Branch `claude/m9.5-ai-engineering-assistant`, begun from the integrated M9.25 branch
+  (`252c0fc`, main with the release workflow merged in); to be brought up to date with
+  main once PR #12 is merged.
+- Delivered for review: [the specification](specifications/m9.5-integrated-ai-engineering-assistant.md)
+  (52 criteria, seven phases, decisions for the owner in section 23), ADR 0087 to 0091
+  (proposed), [the acceptance review](m9.5-acceptance-review.md) (nothing implemented),
+  the [VisA-100 benchmark](../evaluation/benchmarks/visa-100/README.md) definition with
+  its fixed selection, and the permanent assistant rules in CLAUDE.md.
+- Found in the MCP inventory and to be corrected in phase 1: approving a calibration is
+  refused to an agent only by a tool description (G1); taking over or deleting an
+  experiment, Git commits and downloads are refused only in the MCP adapter (G2).
+- Next: the owner's review. No implementation before it; the scripted reference agent
+  and the baseline friction report of the benchmark come first after approval.
+
 ## M9.25 now (2026-12-16, final stabilization)
 
 - **Acceptance ledger** ([m9.25-acceptance-review.md](m9.25-acceptance-review.md)), reviewed row by
