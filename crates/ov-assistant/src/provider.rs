@@ -10,6 +10,7 @@ use crate::transfer::TransferClass;
 
 /// Which endpoint a provider talks to.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct ProviderInfo {
     /// The adapter: `openai-compatible`, `anthropic`, `gemini`, `mock`.
     pub kind: String,
@@ -22,6 +23,7 @@ pub struct ProviderInfo {
 /// What a model can take and do. `None` is unknown, never yes: the
 /// assistant sends only what is known to be supported.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Capabilities {
     pub image_input: Option<bool>,
     pub tool_calls: Option<bool>,
@@ -36,6 +38,7 @@ pub struct Capabilities {
 
 /// Prices per token in US dollars, where the endpoint lists them.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Prices {
     pub input: Option<f64>,
     pub output: Option<f64>,
@@ -45,6 +48,7 @@ pub struct Prices {
 
 /// One model an endpoint offers.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct ModelInfo {
     pub id: String,
     pub name: Option<String>,
@@ -53,6 +57,7 @@ pub struct ModelInfo {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     User,
@@ -62,6 +67,7 @@ pub enum Role {
 
 /// A piece of a message.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Part {
     Text {
@@ -80,13 +86,16 @@ pub enum Part {
 /// A tool call as the model made it, assembled and checked: `arguments`
 /// is a JSON object.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct ToolCall {
     pub id: String,
     pub name: String,
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
     pub arguments: Value,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Message {
     pub role: Role,
     pub parts: Vec<Part>,
@@ -129,14 +138,17 @@ impl Message {
 
 /// A tool the model may call, with the schema derived by the tool layer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct ToolDefinition {
     pub name: String,
     pub description: String,
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
     pub parameters: Value,
 }
 
 /// One request to a model.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Request {
     pub model: String,
     pub system: String,
@@ -151,6 +163,7 @@ pub struct Request {
 /// Tokens and cost as the provider reported them. A field the provider did
 /// not report is `None`, never 0.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Usage {
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
@@ -185,6 +198,7 @@ impl Usage {
 
 /// What arrives while a model answers.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum StreamEvent {
     TextDelta {
@@ -200,6 +214,7 @@ pub enum StreamEvent {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum StopReason {
     /// The model ended its answer.
@@ -213,6 +228,7 @@ pub enum StopReason {
 
 /// A whole answer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Completion {
     pub text: String,
     pub tool_calls: Vec<ToolCall>,
@@ -222,6 +238,7 @@ pub struct Completion {
 
 /// The normalized failures of a provider (spec section 3.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "kebab-case")]
 pub enum ErrorKind {
     Auth,
@@ -268,6 +285,7 @@ impl ErrorKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, thiserror::Error)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[error("{}: {message}", kind.code())]
 pub struct ProviderError {
     pub kind: ErrorKind,

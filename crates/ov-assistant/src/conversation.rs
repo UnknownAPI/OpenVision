@@ -21,6 +21,7 @@ pub const RESULT_LIMIT: usize = 4000;
 /// What a statement rests on (spec section 9); from the tool, never from
 /// the model's wording.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum Evidence {
     /// The project was read; nothing ran.
@@ -61,6 +62,7 @@ impl Evidence {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Entry {
     User {
@@ -78,6 +80,7 @@ pub enum Entry {
     Tool {
         id: String,
         tool: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
         arguments: Value,
         ok: bool,
         evidence: Evidence,
@@ -108,6 +111,7 @@ pub enum Entry {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Conversation {
     pub format: String,
     pub format_version: u32,
@@ -212,12 +216,14 @@ pub enum StoreError {
 }
 
 /// The conversations of one project.
+#[derive(Clone, Debug)]
 pub struct ConversationStore {
     dir: PathBuf,
 }
 
 /// One line of the listing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Listed {
     pub id: String,
     pub title: String,

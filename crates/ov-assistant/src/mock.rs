@@ -60,6 +60,59 @@ impl Step {
     }
 }
 
+/// A script as a file, for graphical CI: `[{"text": "…"}, {"call":
+/// {"id": "c1", "name": "list_files", "arguments": {}}}, {"fail":
+/// "rate-limited"}, {"hang": true}]`. Documents are numbered in the order
+/// they are opened or adopted (`d1`, `d2`, …), so a script can name them.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptStep {
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub call: Option<ScriptCall>,
+    #[serde(default)]
+    pub fail: Option<ErrorKind>,
+    #[serde(default)]
+    pub hang: bool,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptCall {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub arguments: Value,
+}
+
+/// The steps of a script file's text.
+pub fn script(text: &str) -> Result<Vec<Step>, serde_json::Error> {
+    let steps: Vec<ScriptStep> = serde_json::from_str(text)?;
+    Ok(steps
+        .into_iter()
+        .map(|s| {
+            if s.hang {
+                Step::Hang
+            } else if let Some(kind) = s.fail {
+                Step::Fail(kind, "scripted failure".into())
+            } else {
+                Step::Answer {
+                    text: s
+                        .text
+                        .map(|t| t.split_inclusive(' ').map(str::to_owned).collect())
+                        .unwrap_or_default(),
+                    calls: s
+                        .call
+                        .map(|c| vec![(c.id, c.name, c.arguments)])
+                        .unwrap_or_default(),
+                    usage: Usage::default(),
+                }
+            }
+        })
+        .collect())
+}
+
 pub struct MockProvider {
     endpoint: String,
     pub model: ModelInfo,

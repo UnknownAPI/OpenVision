@@ -6,6 +6,8 @@ edition.workspace = true
 license.workspace = true
 
 [features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs"]
 # The platform credential store (Windows Credential Manager, macOS Keychain,
 # Secret Service) for provider keys.
 keyring = ["dep:keyring"]
@@ -17,6 +19,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 keyring = { version = "3", optional = true, features = ["windows-native", "apple-native", "sync-secret-service"] }
+ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 ov-session.workspace = true

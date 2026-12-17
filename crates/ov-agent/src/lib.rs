@@ -28,7 +28,7 @@ use std::sync::Arc;
 
 pub use config::{Config, Permission};
 pub use error::ToolError;
-pub use service::{AgentService, ToolOutput};
+pub use service::{AgentService, SharedSession, ToolOutput};
 
 /// The version of every result schema (`openvision.mcp.*`; the prefix is
 /// kept so that MCP clients see no change).

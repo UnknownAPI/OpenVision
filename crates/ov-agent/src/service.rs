@@ -40,7 +40,20 @@ pub struct PngImage {
 
 /// One workflow the server holds open.
 struct Document {
-    session: Session,
+    /// Shared with whoever else shows the document (the desktop): the
+    /// tools act on the same session a person edits, under its lock.
+    session: SharedSession,
+}
+
+/// A session several owners act on, one at a time.
+pub type SharedSession = Arc<std::sync::Mutex<Session>>;
+
+/// A poisoned lock leaves the session usable: its operations are
+/// all-or-nothing.
+fn lock(session: &SharedSession) -> std::sync::MutexGuard<'_, Session> {
+    session
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The state of one server: the registry, the policy and the open
@@ -554,8 +567,8 @@ impl AgentService {
                 .map(str::to_owned),
             _ => {
                 let id = args.get("document")?.as_str()?;
-                let path = self.documents.get(id)?.session.path()?;
-                Some(self.config.shown(path))
+                let session = lock(&self.documents.get(id)?.session);
+                Some(self.config.shown(session.path()?))
             }
         }
     }
@@ -1238,18 +1251,7 @@ impl AgentService {
 
     // ----- documents -------------------------------------------------------
 
-    fn document(&mut self, args: &Args) -> Result<(String, &mut Session), ToolError> {
-        let id = string(args, "document")?.to_owned();
-        let document = self.documents.get_mut(&id).ok_or_else(|| {
-            ToolError::new(
-                "unknown-document",
-                format!("no open document `{id}`; open one with `open_workflow`"),
-            )
-        })?;
-        Ok((id, &mut document.session))
-    }
-
-    fn document_ref(&self, args: &Args) -> Result<(String, &Session), ToolError> {
+    fn document(&self, args: &Args) -> Result<(String, SharedSession), ToolError> {
         let id = string(args, "document")?.to_owned();
         let document = self.documents.get(&id).ok_or_else(|| {
             ToolError::new(
@@ -1257,7 +1259,7 @@ impl AgentService {
                 format!("no open document `{id}`; open one with `open_workflow`"),
             )
         })?;
-        Ok((id, &document.session))
+        Ok((id, Arc::clone(&document.session)))
     }
 
     fn summary_of(&self, id: &str, session: &Session) -> Value {
@@ -1282,7 +1284,41 @@ impl AgentService {
         })
     }
 
+    /// Makes a session someone else holds (a document open in the
+    /// desktop) one of the open documents, so that the tools act on what
+    /// the person sees. A file outside the roots is refused: adopting gives
+    /// no access the configuration does not. Adopting the same session
+    /// again returns its number.
+    pub fn adopt(&mut self, session: SharedSession) -> Result<String, ToolError> {
+        if let Some((id, _)) = self
+            .documents
+            .iter()
+            .find(|(_, d)| Arc::ptr_eq(&d.session, &session))
+        {
+            return Ok(id.clone());
+        }
+        if let Some(path) = lock(&session).path()
+            && !self.config.holds(path)
+        {
+            return Err(ToolError::new(
+                "path-outside-roots",
+                "the document is outside the folders the assistant may use",
+            ));
+        }
+        let id = self.insert_document(session)?;
+        Ok(id)
+    }
+
+    /// Lets go of a document without closing it for its other owners.
+    pub fn release(&mut self, document: &str) -> bool {
+        self.documents.remove(document).is_some()
+    }
+
     fn add_document(&mut self, session: Session) -> Result<String, ToolError> {
+        self.insert_document(Arc::new(std::sync::Mutex::new(session)))
+    }
+
+    fn insert_document(&mut self, session: SharedSession) -> Result<String, ToolError> {
         if self.documents.len() >= self.config.max_documents {
             return Err(ToolError::new(
                 "too-many-documents",
@@ -1303,7 +1339,7 @@ impl AgentService {
         let mut session = self.session();
         session.open(&path)?;
         let id = self.add_document(session)?;
-        let summary = self.summary_of(&id, &self.documents[&id].session);
+        let summary = self.summary_of(&id, &lock(&self.documents[&id].session));
         Ok(result("open_workflow", summary))
     }
 
@@ -1317,7 +1353,7 @@ impl AgentService {
             session.apply(command)?;
         }
         let id = self.add_document(session)?;
-        let summary = self.summary_of(&id, &self.documents[&id].session);
+        let summary = self.summary_of(&id, &lock(&self.documents[&id].session));
         Ok(result("new_workflow", summary))
     }
 
@@ -1333,7 +1369,7 @@ impl AgentService {
         let mut session = self.session();
         session.new_from_template(&template, &target)?;
         let id = self.add_document(session)?;
-        let summary = self.summary_of(&id, &self.documents[&id].session);
+        let summary = self.summary_of(&id, &lock(&self.documents[&id].session));
         Ok(result("new_from_template", summary))
     }
 
@@ -1341,13 +1377,15 @@ impl AgentService {
         let items: Vec<Value> = self
             .documents
             .iter()
-            .map(|(id, d)| self.summary_of(id, &d.session))
+            .map(|(id, d)| self.summary_of(id, &lock(&d.session)))
             .collect();
         result("list_documents", json!({"items": items}))
     }
 
     fn close_workflow(&mut self, args: &Args) -> Result<Value, ToolError> {
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         let dirty = session.is_dirty();
         if dirty && !optional_bool(args, "discard_changes")? {
             return Err(ToolError::new(
@@ -1369,7 +1407,9 @@ impl AgentService {
             .unwrap_or("summary")
             .to_owned();
         let max_nodes = optional_u64(args, "max_nodes")?.map(|n| n as usize);
-        let (id, session) = self.document_ref(args)?;
+        let (id, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let workflow = session.workflow().clone();
         let header = self.summary_of(&id, session);
         let inspection = ov_engine::inspect(&workflow, &self.registry, max_nodes)
@@ -1496,7 +1536,9 @@ impl AgentService {
             }
             None => None,
         };
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let check = session.check_expression_in(subgraph.as_ref(), &target, &text)?;
         Ok(result("check_expression", json!({"check": check})))
     }
@@ -1536,7 +1578,9 @@ impl AgentService {
             operations,
         };
         let shapes = edit_command_problems(&patch.operations);
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         let outcome = if dry_run {
             session.check_patch(&patch)
         } else {
@@ -1570,7 +1614,9 @@ impl AgentService {
     fn history(&mut self, name: &str, args: &Args) -> Result<Value, ToolError> {
         let expected = optional_u64(args, "expected_revision")?
             .ok_or_else(|| ToolError::invalid_arguments("`expected_revision` is required"))?;
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         if session.revision() != expected {
             return Err(ToolError::new(
                 "stale-revision",
@@ -1613,7 +1659,9 @@ impl AgentService {
         } else {
             ov_engine::Overwrite::Refuse
         };
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         let info = session.export_output(&node, &port, &target, overwrite)?;
         let mut out = self.resource_json(&info);
         out["document"] = json!(id);
@@ -1633,7 +1681,9 @@ impl AgentService {
                     ToolError::invalid_arguments("`index` must be a non-negative integer")
                 })?,
         };
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         let plot = session.output_plot(&node, &port, index)?;
         Ok(result(
             "plot_output",
@@ -1744,7 +1794,9 @@ impl AgentService {
         let expected = optional_u64(args, "expected_revision")?
             .ok_or_else(|| ToolError::invalid_arguments("`expected_revision` is required"))?;
         let path = self.config.existing(string(args, "path")?)?;
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         let reference = session.reference_resource(&path)?;
         session.transact(Some(expected), reference.commands.clone())?;
         let revision = session.revision();
@@ -1774,7 +1826,9 @@ impl AgentService {
         };
         let overwrite = optional_bool(args, "overwrite_external_changes")?;
         let roots = self.config.clone();
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         if target.is_none() {
             // The path it was opened from; it was checked then, and is
             // checked again in case the roots changed meaning.
@@ -1868,7 +1922,9 @@ impl AgentService {
     ) -> Result<Value, ToolError> {
         let request = self.run_request(args, cancel)?;
         let config = self.config.clone();
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         let job = session.begin_run_with(&request)?;
         let run = session.finish_run(job.execute())?;
         let report = to_json(&run.report);
@@ -1968,7 +2024,9 @@ impl AgentService {
         }
         let request = self.run_request(args, cancel)?;
         let registry = Arc::clone(&self.registry);
-        let (id, session) = self.document(args)?;
+        let (id, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         let workflow = session.workflow().clone();
         let base_dir = session
             .path()
@@ -2054,7 +2112,9 @@ impl AgentService {
         let wanted = optional_u64(args, "max_dimension")?.unwrap_or(512);
         let limit = u64::from(self.config.max_preview_dimension);
         let max_dimension = wanted.clamp(1, limit) as u32;
-        let (id, session) = self.document_ref(args)?;
+        let (id, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let whole = session.image(handle)?;
         // A part at its own resolution (up to `max_dimension`), so that a
         // detail is seen without sending the whole image again.
@@ -2149,7 +2209,9 @@ impl AgentService {
     fn get_output(&mut self, args: &Args) -> Result<Value, ToolError> {
         let node = string(args, "node")?.to_owned();
         let port = optional_string(args, "port")?.map(str::to_owned);
-        let (id, session) = self.document_ref(args)?;
+        let (id, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let run = session.last_run().ok_or_else(|| {
             ToolError::new(
                 "no-run",
@@ -2212,7 +2274,9 @@ impl AgentService {
             None | Some(Value::Null) => Vec::new(),
             Some(v) => decode(v, "index")?,
         };
-        let (id, session) = self.document_ref(args)?;
+        let (id, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let node_id = node_path(&node)?;
         let port_id = PortId::new(&port)
             .map_err(|_| ToolError::new("invalid-arguments", "`port` is an identifier"))?;
@@ -2261,7 +2325,9 @@ impl AgentService {
     fn literal_overlays(&mut self, args: &Args) -> Result<Value, ToolError> {
         let (ty, literal) = self.literal_and_type(args)?;
         let placement = Self::placement(args)?;
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let overlays = session.literal_overlays(&ty, &literal, placement.as_ref())?;
         Ok(result("literal_overlays", json!({"overlays": overlays})))
     }
@@ -2271,7 +2337,9 @@ impl AgentService {
         let placement = Self::placement(args)?;
         let handle = string(args, "handle")?.to_owned();
         let (x, y) = (number(args, "x")?, number(args, "y")?);
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let moved = session.move_handle(&ty, &literal, &handle, x, y, placement.as_ref())?;
         let overlays = session.literal_overlays(&ty, &moved, placement.as_ref())?;
         Ok(result(
@@ -2289,7 +2357,9 @@ impl AgentService {
         let placement = Self::placement(args)?;
         let from: [f64; 2] = decode(args.get("from").unwrap_or(&Value::Null), "from")?;
         let to: [f64; 2] = decode(args.get("to").unwrap_or(&Value::Null), "to")?;
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let moved = session.move_shape(&ty, &literal, from, to, placement.as_ref())?;
         let overlays = session.literal_overlays(&ty, &moved, placement.as_ref())?;
         Ok(result(
@@ -2306,7 +2376,9 @@ impl AgentService {
         let (ty, literal) = self.literal_and_type(args)?;
         let placement = Self::placement(args)?;
         let handle = string(args, "handle")?.to_owned();
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let left = session.remove_handle(&ty, &literal, &handle)?;
         let overlays = session.literal_overlays(&ty, &left, placement.as_ref())?;
         Ok(result(
@@ -2324,7 +2396,9 @@ impl AgentService {
         let frame = string(args, "frame")?.to_owned();
         let points: Vec<[f64; 2]> = decode(args.get("points").unwrap_or(&Value::Null), "points")?;
         let placement = Self::placement(args)?;
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let created = session.create_geometry(&ty, &frame, &points, placement.as_ref())?;
         let overlays = session.literal_overlays(&ty, &created, placement.as_ref())?;
         Ok(result(
@@ -2343,7 +2417,9 @@ impl AgentService {
                 .ok_or_else(|| ToolError::invalid_arguments("`image` is required"))?,
         );
         let frame = string(args, "frame")?.to_owned();
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let candidates = session.placements_for(handle, &frame)?;
         Ok(result(
             "placements_for_image",
@@ -2573,7 +2649,9 @@ impl AgentService {
         // Only the samples that run must be readable; check them all, as
         // an empty selection runs every sample.
         self.check_samples(&dataset, &folder)?;
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let job = session.begin_batch(&dataset, &folder, &request, budget)?;
         let report = job.execute(&cancel.unwrap_or_default(), |_| {});
         Ok(result("run_batch", json!({ "report": report })))
@@ -2610,7 +2688,9 @@ impl AgentService {
                 ));
             }
         };
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let histogram = session.image_histogram(handle, region)?;
         Ok(result(
             "image_histogram",
@@ -2633,7 +2713,9 @@ impl AgentService {
                 "a profile through this server has at most 4096 samples: split the segment",
             ));
         }
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let profile = session.image_profile(handle, from, to)?;
         Ok(result(
             "image_profile",
@@ -2648,7 +2730,9 @@ impl AgentService {
             })?))
         };
         let (a, b) = (handle("a")?, handle("b")?);
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let relation = match args.get("through") {
             None | Some(Value::Null) => session.relate_images(a, b)?,
             Some(through) => {
@@ -2694,7 +2778,9 @@ impl AgentService {
                 .ok_or_else(|| ToolError::invalid_arguments(format!("`{name}` is required")))
         };
         let (x, y) = (coordinate("x")?, coordinate("y")?);
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let values = session.sample_values(handle, x, y)?;
         // NaN (no value) is not JSON: it is reported as null.
         let values = values.map(|v| {
@@ -2713,7 +2799,9 @@ impl AgentService {
             optional_u64(args, "image")?
                 .ok_or_else(|| ToolError::invalid_arguments("`image` is required"))?,
         );
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let query = session.image_calibration(handle)?;
         Ok(result(
             "image_calibration",
@@ -2745,7 +2833,9 @@ impl AgentService {
             None | Some(Value::Null) => None,
             Some(v) => Some(decode(v, "through")?),
         };
-        let (_, session) = self.document_ref(args)?;
+        let (_, shared) = self.document(args)?;
+        let guard = lock(&shared);
+        let session = &*guard;
         let measurement = session.measure_image(handle, &shape, unit, through.as_ref())?;
         Ok(result(
             "measure_image",
@@ -2764,7 +2854,9 @@ impl AgentService {
             Some(_) => return Err(ToolError::invalid_arguments("`label` must be a string")),
             None => format!("image {}", handle.0),
         };
-        let (_, session) = self.document(args)?;
+        let (_, shared) = self.document(args)?;
+        let mut guard = lock(&shared);
+        let session = &mut *guard;
         let pinned = if unpin {
             session.unpin_image(handle)?;
             None

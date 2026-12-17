@@ -16,6 +16,7 @@ pub mod budget;
 pub mod context;
 pub mod conversation;
 pub mod credentials;
+pub mod host;
 pub mod mock;
 pub mod mode;
 pub mod proposal;
@@ -23,9 +24,32 @@ pub mod provider;
 pub mod transfer;
 
 pub use assistant::{Assistant, AssistantEvent, TurnEnd};
+pub use host::{Host, HostState, Progress};
 pub use mode::Mode;
 pub use proposal::Proposal;
 pub use provider::{
     Capabilities, Completion, ErrorKind, Message, ModelInfo, ModelProvider, Part, ProviderError,
     ProviderInfo, Request, StreamEvent, ToolCall, ToolDefinition, Usage,
 };
+
+#[cfg(all(test, feature = "ts"))]
+mod bindings {
+    use ts_rs::TS;
+
+    /// `cargo test -p ov-assistant --features ts export_bindings`
+    #[test]
+    fn export_bindings_assistant() {
+        let config = ts_rs::Config::from_env();
+        crate::AssistantEvent::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::TurnEnd::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::conversation::Conversation::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::context::ContextCard::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::ModelInfo::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::ProviderInfo::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::budget::Limits::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::budget::Spent::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::host::Progress::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::host::HostState::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::assistant::Attachment::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+    }
+}

@@ -5,6 +5,7 @@ use ov_agent::Permission;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
     /// Read the project and explain; change nothing, run nothing that writes.

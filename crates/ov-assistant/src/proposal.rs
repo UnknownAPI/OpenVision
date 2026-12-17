@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum ProposalStatus {
     Proposed,
@@ -19,6 +20,7 @@ pub enum ProposalStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Proposal {
     pub id: String,
     /// The document the tools know.
@@ -27,9 +29,11 @@ pub struct Proposal {
     /// What the assistant says the change does.
     pub summary: String,
     /// The edit commands, as `edit_workflow` takes them.
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
     pub operations: Vec<Value>,
     /// `edit_workflow`'s check of the patch on a copy: the change summary,
     /// diagnostics, whether the result is executable.
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
     pub check: Value,
     pub status: ProposalStatus,
     /// The revision the accepted change made.

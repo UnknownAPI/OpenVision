@@ -19,6 +19,7 @@ use crate::provider::{Message, Part, Role};
 pub const CARD_LIMIT: usize = 2048;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct WorkflowRef {
     /// The document the tools know it by.
     pub document: String,
@@ -30,6 +31,7 @@ pub struct WorkflowRef {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct ImageRef {
     /// What the image is: a run output (`node.port`), a sample, a file.
     pub reference: String,
@@ -41,6 +43,7 @@ pub struct ImageRef {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct DatasetRef {
     pub path: String,
     pub version: Option<String>,
@@ -48,6 +51,7 @@ pub struct DatasetRef {
 
 /// What the person has in front of them, as references.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct ContextCard {
     pub project: Option<String>,
     /// Where in the window: `workflow`, `data`, `training`, `inspect`.
@@ -105,6 +109,7 @@ impl ContextCard {
 
 /// How the history is shaped for a provider.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum Strategy {
     /// The provider caches an unchanged prefix: change the history rarely.
@@ -115,6 +120,7 @@ pub enum Strategy {
 
 /// Limits of the history, in estimated tokens.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Shape {
     pub strategy: Strategy,
     /// Above this, the history is cut …

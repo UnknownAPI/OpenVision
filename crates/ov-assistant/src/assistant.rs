@@ -41,6 +41,7 @@ fn now() -> u64 {
 
 /// What the window shows while a turn runs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AssistantEvent {
     TextDelta {
@@ -49,6 +50,7 @@ pub enum AssistantEvent {
     ToolStarted {
         id: String,
         tool: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
         arguments: Value,
     },
     ToolFinished {
@@ -84,6 +86,7 @@ pub enum AssistantEvent {
 
 /// How a turn ended.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(tag = "end", rename_all = "snake_case")]
 pub enum TurnEnd {
     Answered,
@@ -106,6 +109,7 @@ pub enum TurnEnd {
 
 /// Settings the person or host chooses.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Settings {
     /// Model requests per turn.
     pub max_steps: u32,
@@ -126,6 +130,7 @@ impl Default for Settings {
 
 /// An image the person attached, with what it is.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Attachment {
     pub reference: String,
     pub media_type: String,
@@ -268,6 +273,19 @@ impl Assistant {
 
     pub fn service(&mut self) -> &mut AgentService {
         &mut self.service
+    }
+
+    pub fn model(&self) -> &ModelInfo {
+        &self.model
+    }
+
+    pub fn provider_info(&self) -> crate::provider::ProviderInfo {
+        self.provider.info()
+    }
+
+    /// What the person agreed may be sent to a remote provider.
+    pub fn consented(&self) -> Vec<TransferKind> {
+        self.gate.consented()
     }
 
     pub fn proposals(&self) -> impl Iterator<Item = &Proposal> {

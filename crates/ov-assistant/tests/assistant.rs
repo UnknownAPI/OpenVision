@@ -672,3 +672,89 @@ fn conversations_are_stored_per_project_without_pixels_and_resume() {
     assert!(root.join("log.ovflow.json").exists());
     assert!(store.load("../escape").is_err());
 }
+
+#[test]
+fn the_assistant_acts_on_the_session_a_person_edits_and_their_edit_makes_a_proposal_stale() {
+    let root = project("live");
+    // The desktop's session, open on the file.
+    let mut held = ov_session::Session::new(ov_agent::registry().unwrap());
+    held.open(&root.join("log.ovflow.json")).unwrap();
+    let base = held.revision();
+    let live: ov_agent::SharedSession = Arc::new(std::sync::Mutex::new(held));
+    let mut s = service(&root);
+    let document = s.adopt(Arc::clone(&live)).unwrap();
+    assert_eq!(s.adopt(Arc::clone(&live)).unwrap(), document);
+    let provider = Arc::new(MockProvider::new(
+        LOCAL,
+        vec![
+            Step::call(
+                "p-1",
+                "propose_change",
+                json!({"document": document, "expected_revision": base,
+                    "operations": add_input("first"), "summary": "an input"}),
+            ),
+            Step::text("Proposed."),
+            Step::call(
+                "p-2",
+                "propose_change",
+                json!({"document": document, "expected_revision": base + 1,
+                    "operations": add_input("second"), "summary": "another"}),
+            ),
+            Step::text("Proposed."),
+        ],
+    ));
+    let mut a = Assistant::new(
+        s,
+        provider.clone(),
+        provider.model.clone(),
+        Mode::Suggest,
+        "live",
+    );
+    let proposal = |events: &[AssistantEvent]| {
+        events
+            .iter()
+            .find_map(|e| match e {
+                AssistantEvent::ProposalMade { proposal } => Some(proposal.clone()),
+                _ => None,
+            })
+            .expect("a proposal")
+    };
+    let (_, events) = turn(&mut a, "Add an input.");
+    let first = proposal(&events);
+    a.accept_proposal(&first.id).unwrap();
+    // The person sees the change in their own session.
+    {
+        let session = live.lock().unwrap();
+        assert_eq!(session.revision(), base + 1);
+        assert!(session.workflow().inputs.contains_key("first"));
+    }
+    let (_, events) = turn(&mut a, "And another.");
+    let second = proposal(&events);
+    // The person edits before deciding: the proposal no longer applies.
+    {
+        let mut session = live.lock().unwrap();
+        session.undo().unwrap();
+    }
+    let e = a.accept_proposal(&second.id).unwrap_err();
+    assert_eq!(e.code, "stale-revision", "{e:?}");
+    assert!(
+        !live
+            .lock()
+            .unwrap()
+            .workflow()
+            .inputs
+            .contains_key("second")
+    );
+    // Releasing leaves the person's document open.
+    assert!(a.service().release(&document));
+    assert!(live.lock().unwrap().path().is_some());
+    // A document outside the roots is not adopted.
+    let mut outside = ov_session::Session::new(ov_agent::registry().unwrap());
+    let elsewhere = project("live-outside");
+    outside.open(&elsewhere.join("log.ovflow.json")).unwrap();
+    let e = a
+        .service()
+        .adopt(Arc::new(std::sync::Mutex::new(outside)))
+        .unwrap_err();
+    assert_eq!(e.code, "path-outside-roots");
+}

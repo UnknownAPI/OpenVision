@@ -9,6 +9,7 @@ use std::net::IpAddr;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum TransferClass {
     Local,
@@ -41,6 +42,7 @@ impl TransferClass {
 
 /// What a request carries that comes from the project.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum TransferKind {
     /// Names, descriptions and text of the project (the context card).
@@ -66,6 +68,7 @@ impl TransferKind {
 
 /// One request that left the computer, and what it carried.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Transfer {
     pub endpoint: String,
     pub kinds: Vec<TransferKind>,
@@ -75,6 +78,7 @@ pub struct Transfer {
 
 /// The consent and record of one conversation.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct TransferGate {
     consented: BTreeSet<TransferKind>,
     /// The project allows no remote provider.
@@ -83,6 +87,10 @@ pub struct TransferGate {
 }
 
 impl TransferGate {
+    pub fn consented(&self) -> Vec<TransferKind> {
+        self.consented.iter().copied().collect()
+    }
+
     /// Recorded when the person consents in the window; no tool calls it.
     pub fn consent(&mut self, kind: TransferKind) {
         self.consented.insert(kind);

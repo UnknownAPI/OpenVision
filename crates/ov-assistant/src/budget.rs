@@ -13,6 +13,7 @@ use crate::provider::{Prices, Request, Usage};
 pub const TOKENS_PER_IMAGE: u64 = 3000;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Limits {
     /// US dollars.
     pub usd: Option<f64>,
@@ -24,6 +25,7 @@ pub struct Limits {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Spent {
     pub usage: Usage,
     pub tool_calls: u32,
@@ -33,6 +35,7 @@ pub struct Spent {
 
 /// The most a request could cost, in tokens and dollars.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Ceiling {
     pub input_tokens: u64,
     pub output_tokens: u64,

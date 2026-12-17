@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 #[serde(rename_all = "snake_case")]
 pub enum ApprovalStatus {
     Pending,
@@ -18,9 +19,11 @@ pub enum ApprovalStatus {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct ApprovalRequest {
     pub id: String,
     pub tool: String,
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
     pub arguments: Value,
     pub arguments_hash: String,
     /// The document revision the operation was checked against, if any.
@@ -44,6 +47,7 @@ pub enum ApprovalError {
 
 /// The approvals of one conversation.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct Approvals {
     requests: BTreeMap<String, ApprovalRequest>,
     next: u64,
