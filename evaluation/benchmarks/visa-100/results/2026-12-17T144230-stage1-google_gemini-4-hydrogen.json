@@ -1,0 +1,741 @@
+{
+  "benchmark": "visa-100",
+  "stage": 1,
+  "name": "tool discovery",
+  "model": "google/gemini-4-hydrogen",
+  "provider": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T14:42:30.590Z",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-phase1b",
+  "profile": "read",
+  "training_allowed": false,
+  "budget": {
+    "calls": 15,
+    "seconds": 600,
+    "cost": 1
+  },
+  "environment": {
+    "commit": "5bed42a",
+    "server": "ov-mcp",
+    "extensions": [
+      {
+        "description": "Demonstrates calibration contributed through the SDK: a target with discs of different sizes, the node that finds it, a scale from medians, and the straightness of an edge on the calibrated plane.",
+        "id": "example.calibration",
+        "license": "Apache-2.0",
+        "name": "Example Calibration Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributions to datasets and evaluation: a metadata field, a check, analyses, a metric, a transformation and a report.",
+        "id": "example.data",
+        "license": "Apache-2.0",
+        "name": "Example Dataset Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
+        "id": "example.imaging",
+        "license": "Apache-2.0",
+        "name": "Example Imaging Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
+        "id": "example.spatial",
+        "license": "Apache-2.0",
+        "name": "Example Spatial Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Models, tensor maps and inference over the registered backends.",
+        "id": "openvision.ai",
+        "license": "Apache-2.0",
+        "name": "OpenVision AI",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Calibration targets and their detection, planar and camera calibration, physical measurements, uncertainty and conformance.",
+        "id": "openvision.calibration",
+        "license": "Apache-2.0",
+        "name": "Calibration and Metrology",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reads QR Code, Data Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 through rxing (Apache-2.0). Decoding only, no print-quality grading.",
+        "id": "openvision.codes",
+        "license": "Apache-2.0",
+        "name": "Code Reading",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Built-in scalar and image types.",
+        "id": "openvision.core",
+        "license": "Apache-2.0",
+        "name": "OpenVision Core Types",
+        "version": "0.17.0"
+      },
+      {
+        "description": "Checks, formats and analyses of datasets.",
+        "id": "openvision.data",
+        "license": "Apache-2.0",
+        "name": "OpenVision Datasets",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reports of evaluation studies.",
+        "id": "openvision.eval",
+        "license": "Apache-2.0",
+        "name": "OpenVision Evaluation",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Learning paths, guides, concepts, algorithms and their parameters, comparisons of methods, problems, demonstrations, examples and a first tutorial.",
+        "id": "openvision.learn",
+        "license": "Apache-2.0",
+        "name": "Learning",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Runs ONNX models with Microsoft ONNX Runtime (MIT), loaded at run time.",
+        "id": "openvision.onnx",
+        "license": "Apache-2.0",
+        "name": "OpenVision ONNX Runtime",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Image-processing and analysis nodes backed by the OpenCV library (Apache-2.0). Calls OpenCV 4.14.0.",
+        "id": "openvision.opencv",
+        "license": "Apache-2.0",
+        "name": "OpenCV",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Searches for better settings: grid, random, local, Bayesian and evolutionary.",
+        "id": "openvision.search",
+        "license": "Apache-2.0",
+        "name": "OpenVision Search",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
+        "id": "openvision.std",
+        "license": "Apache-2.0",
+        "name": "OpenVision Standard Library",
+        "version": "0.3.0"
+      },
+      {
+        "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+        "id": "openvision.torch",
+        "license": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+        "name": "PyTorch",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Ways to choose samples for a review: what a model is unsure of, where two models disagree, and what is unlike everything annotated.",
+        "id": "openvision.train",
+        "license": "Apache-2.0",
+        "name": "OpenVision Training",
+        "version": "0.1.0"
+      }
+    ],
+    "training_backends": {
+      "answer": [
+        {
+          "architectures": [
+            {
+              "id": "example.linear",
+              "learns": true,
+              "tasks": [
+                "classification"
+              ],
+              "title": "Linear classifier"
+            }
+          ],
+          "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+          "id": "example.training",
+          "licence": "Apache-2.0",
+          "limitations": [
+            "One architecture, for demonstration."
+          ],
+          "name": "Example training",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "1.0.0"
+        },
+        {
+          "architectures": [
+            {
+              "id": "openvision.torch.classifier",
+              "learns": true,
+              "tasks": [
+                "classification",
+                "multi_label"
+              ],
+              "title": "Residual classifier"
+            },
+            {
+              "id": "openvision.torch.embedding",
+              "learns": true,
+              "tasks": [
+                "embedding"
+              ],
+              "title": "Vectors by contrast"
+            },
+            {
+              "id": "openvision.torch.detector",
+              "learns": true,
+              "tasks": [
+                "detection"
+              ],
+              "title": "Detector by centres"
+            },
+            {
+              "id": "openvision.torch.rotated_detector",
+              "learns": true,
+              "tasks": [
+                "rotated_detection",
+                "pose"
+              ],
+              "title": "Detector of turned rectangles"
+            },
+            {
+              "id": "openvision.torch.instances",
+              "learns": true,
+              "tasks": [
+                "instance_segmentation"
+              ],
+              "title": "Areas of single things"
+            },
+            {
+              "id": "openvision.torch.segmenter",
+              "learns": true,
+              "tasks": [
+                "semantic_segmentation"
+              ],
+              "title": "Encoder and decoder"
+            },
+            {
+              "id": "openvision.torch.points",
+              "learns": true,
+              "tasks": [
+                "keypoints"
+              ],
+              "title": "Points by maps"
+            },
+            {
+              "id": "openvision.torch.patchcore",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PatchCore"
+            },
+            {
+              "id": "openvision.torch.padim",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PaDiM"
+            },
+            {
+              "id": "openvision.torch.stfpm",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Student and teacher"
+            },
+            {
+              "id": "openvision.torch.autoencoder",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Reconstruction"
+            },
+            {
+              "id": "openvision.torch.reader",
+              "learns": true,
+              "tasks": [
+                "text"
+              ],
+              "title": "Reader of one line"
+            }
+          ],
+          "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+          "id": "openvision.torch",
+          "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+          "limitations": [
+            "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+            "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+            "The same numbers again are promised for one computer and one device only."
+          ],
+          "name": "PyTorch",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "0.1.0"
+        }
+      ],
+      "op": "backends",
+      "schema": "openvision.mcp.train_ask",
+      "schema_version": 1
+    },
+    "tools_global": 88,
+    "tools_in_session": 59,
+    "tools_hidden_by_permissions": [
+      "new_workflow",
+      "new_from_template",
+      "edit_workflow",
+      "undo",
+      "redo",
+      "save_workflow",
+      "export_resource",
+      "create_resource",
+      "create_starter_workflow",
+      "reference_resource",
+      "run_workflow",
+      "run_tests",
+      "benchmark_workflow",
+      "edit_dataset",
+      "run_batch",
+      "calibration_edit",
+      "calibration_run",
+      "calibration_save",
+      "check_calibration",
+      "set_calibration_status",
+      "data_run",
+      "data_change",
+      "train_run",
+      "train_configure",
+      "train_execute",
+      "optimize_configure",
+      "optimize_execute",
+      "workbench_run",
+      "workbench_write"
+    ],
+    "onnx_runtime": "onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll",
+    "note": "phase 1b controlled comparison"
+  },
+  "calls": [
+    {
+      "tool": "capabilities",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 491,
+      "result_bytes": 5725,
+      "images": 0
+    },
+    {
+      "tool": "server_info",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 1025,
+      "images": 0
+    },
+    {
+      "tool": "catalog_summary",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 5633,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 30,
+      "result_bytes": 11083,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 10,
+      "result_bytes": 9309,
+      "images": 0
+    },
+    {
+      "tool": "optimize_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 3721,
+      "images": 0
+    },
+    {
+      "tool": "workbench_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 12177,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "limit": 100,
+        "kind": "nodes",
+        "extension": "openvision.ai"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 22093,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "extension": "openvision.onnx",
+        "limit": 100
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 127,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "limit": 100,
+        "category": "Image",
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 3471,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "category": "Inspection",
+        "kind": "nodes",
+        "limit": 100
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 4792,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "limit": 100,
+        "category": "Segmentation"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 7320,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "limit": 100,
+        "extension": "openvision.ai",
+        "query": "model"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 11006,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "limit": 100,
+        "query": "filter"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 3489,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "query": "morph",
+        "limit": 100,
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 479,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "query": "threshold",
+        "kind": "nodes",
+        "limit": 100
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0,
+      "result_bytes": 84,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "extension": "openvision.search",
+        "limit": 100
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0,
+      "result_bytes": 84,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "limit": 100,
+        "extension": "openvision.opencv",
+        "kind": "nodes"
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0,
+      "result_bytes": 84,
+      "images": 0
+    }
+  ],
+  "waits": [],
+  "turns": [
+    {
+      "at": 7,
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 11728,
+        "completion_tokens": 650,
+        "total_tokens": 12378,
+        "cost": 0.022467,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.022467,
+          "upstream_inference_prompt_cost": 0.017592,
+          "upstream_inference_completions_cost": 0.004875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 579,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 45032,
+        "system": 457,
+        "goal": 882,
+        "assistant": 0,
+        "results": 0,
+        "images": 0,
+        "messages": 2
+      }
+    },
+    {
+      "at": 17,
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 23007,
+        "completion_tokens": 1647,
+        "total_tokens": 24654,
+        "cost": 0.046863,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.046863,
+          "upstream_inference_prompt_cost": 0.0345105,
+          "upstream_inference_completions_cost": 0.0123525
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1478,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 45032,
+        "system": 457,
+        "goal": 882,
+        "assistant": 701,
+        "results": 36496,
+        "images": 0,
+        "messages": 9
+      }
+    },
+    {
+      "at": 21,
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 27784,
+        "completion_tokens": 346,
+        "total_tokens": 28130,
+        "cost": 0.027870675,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 11509,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.027870675,
+          "upstream_inference_prompt_cost": 0.025275675,
+          "upstream_inference_completions_cost": 0.002595
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 150,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 45032,
+        "system": 457,
+        "goal": 882,
+        "assistant": 1711,
+        "results": 58430,
+        "images": 0,
+        "messages": 16
+      }
+    },
+    {
+      "at": 49,
+      "text": "Based on the OpenVision server capabilities, operations catalogs, and node catalog queries run in this read-only discovery stage, here is what OpenVision offers for the VisA `pcb1` inspection pipeline.\n\n---\n\n### 1. Tools by Pipeline Step\n\n*(Note: This session runs in `profile: \"read\"`, where several write/training/dataset tools are not active and some `*_operations` listings were truncated. The tools below are those explicitly named in `server_info`, `capabilities`, and the `*_operations` outputs, alongside the tool groups they belong to.)*\n\n- **Catalog & Server Discovery:**\n  - `capabilities`, `server_info` — check allowed tool groups, limits, active profile, and human-only decisions.\n  - `catalog_summary`, `search_catalog` — discover available extensions (`openvision.std`, `openvision.opencv`, `openvision.ai`, `openvision.search`, `openvision.torch`, `openvision.onnx`, etc.), nodes, types, and functions.\n- **Import & Versioned Dataset Management / Analysis:**\n  - `data_operations` — inspect dataset operations.\n  - `data_change` (`create`, `edit`, `undo`, plus additional `datasets` group tools for import/split/freeze/evaluation) — create and edit the versioned dataset, classes, partitions, and annotations.\n  - `data_ask` (`overview`, `page`, `sample`, `draw`, `history`) — query samples, inspect annotations/masks, and review sample history.\n  - `train_ask` (`journey`, `selectors`, `tasks`) — check annotation/dataset readiness, learnable tasks on a frozen version, and sample selectors.\n- **Classical Inspection Workflow & Workbench Analysis:**\n  - `edit_workflow`, `save_workflow` — author and persist workflow files (`*.ovflow.json`).\n  - `workbench_operations`, `workbench_ask` (`plan`, `dependencies`, `recording`), `workbench_run` (`profile`, `reuse`), `workbench_write` (`record`) — inspect execution plans/dependencies, profile runtime and node reuse, and record runs.\n  - Tools in the `images` group (16 tools) and `resources` group (6 tools) — inspect image values/histograms/overlays and manage persistent resources (e.g., reference images or model resources).\n- **Train a Learned Model:**\n  - `train_operations`, `train_ask` (`backends`, `environment`, `architecture`, `tasks`, `outline`) — inspect available training backends (e.g., `openvision.torch`), hardware/device availability, architecture parameters/presets/exports, and starter training definitions. (Write-side tools in the `training` group—5 tools total, 2 allowed in read mode—execute and manage training runs.)\n- **Evaluate & Explain Failures:**\n  - `datasets` group evaluation-study tools and `data_ask` (`sample`, `draw`) — run and inspect evaluations against ground-truth masks/labels.\n  - `workbench_write` (`record` with e.g. `around_failures`) and `workbench_ask` (`recording`) — capture and inspect intermediate values on failing boards.\n- **Optimise:**\n  - `optimize_operations`, `optimize_ask` (`strategies`, `adjustable`, `optimizations`, `optimization`) — list optimization strategies and adjustable workflow inputs/constants.\n  - `optimize_configure` (`create`, etc.) — define bounded hyperparameter/threshold searches against a non-locked partition (e.g., `val`).\n- **Export to ONNX & Assemble Final Workflow:**\n  - `train_ask` (`architecture` reports supported `exports`) and `resources` tools to package/describe an exported model (`*.ovmodel.json`).\n  - `edit_workflow`, `save_workflow`, `workbench_run` (`profile`), and `workbench_ask` (`plan`) to assemble, benchmark, and save the final production workflow.\n\n**Human-only decisions** (refused by the server): `accepting annotations`, `unlocking a partition`, `sending data to another computer`, `approving or retiring a model`, and `deleting experiments, models and checkpoints`.\n\n---\n\n### 2. Candidate Nodes (by Exact ID)\n\n*(Note: `search_catalog` queries for `threshold`, `openvision.search`, and unfiltered `openvision.opencv` hit the 15-call stage budget, so specific thresholding and pattern-alignment node IDs could not be listed here. Also, `openvision.onnx` returned `0` nodes—ONNX models are loaded and run via `openvision.ai` nodes.)*\n\n#### Loading & Inspecting Images\n- `std.image.load` — loads PNG, JPEG, BMP, or PNM files.\n- `std.image.info` — reads dimensions, pixel format, channels, frame, and origin.\n- `std.image.crop` — crops an image to an axis-aligned rectangle while keeping frame coordinates.\n- `std.image.count_nonzero` — counts foreground pixels in a `gray8` mask.\n\n#### Classical Board Inspection (Comparison, Filtering, Morphology, Segmentation & Blobs)\n- **Reference comparison & classical defect inspection:**\n  - `std.inspect.golden` — pixel-by-pixel comparison of a `gray8` image against a golden reference image (with optional alignment pose), returning difference image, defect mask, defect blobs, and statistics.\n  - `std.inspect.surface` — reference-free local background comparison for scratches (elongated defects) and bright/dark spots.\n  - `std.inspect.presence` — checks expected component regions for presence/absence.\n  - `std.inspect.gaps` — caliper-based gap/width measurement along a region (candidate for bent pins / lead spacing).\n- **Filtering & morphology:**\n  - `opencv.imgproc.bilateral_filter` — edge-preserving smoothing.\n  - `opencv.photo.edge_preserving` — domain-transform edge-preserving smoothing.\n  - `opencv.imgproc.convolve` / `opencv.imgproc.convolve_3x3` — custom kernel filtering.\n  - `opencv.core.frequency_filter` — Gaussian low-pass/high-pass DFT filtering.\n  - `opencv.imgproc.morphology` — morphological opening, closing, gradient, top-hat, and black-hat.\n- **Segmentation, labelling & blob filtering:**\n  - `std.segment.label` — labels connected components of a binary mask (`gray32s`).\n  - `std.segment.blobs` — measures and filters connected regions (area, circularity, aspect ratio, orientation, mean intensity, border exclusion).\n  - `std.segment.select` — turns filtered blobs back into a `gray8` mask.\n  - `std.segment.label_mask` — extracts a single label as a `gray8` mask.\n  - `std.segment.colours` — CIE L\\*a\\*b\\* colour segmentation.\n  - `std.segment.grow` — seeded region growing.\n  - `std.segment.markers` — builds markers for marker-based segmentation.\n  - `std.segment.thin_edges` — non-maximum suppression for edge thinning.\n\n#### Running a Learned Model\n- **Model loading, metadata & preprocessing:**\n  - `ai.model.open` — opens a `*.ovmodel.json` model resource with SHA-256 verification.\n  - `ai.model.load` — loads a raw model file.\n  - `ai.model.inspect` / `ai.model.info` / `ai.model.describe` — inspect model I/O tensors, metadata, and attach preprocessing/postprocessing schemas.\n  - `ai.preprocess` — applies the model resource's exact `preprocessing` specification (crop/resize/normalize/layout) and returns both input tensors and reference model image.\n  - `ai.tensor_map.single` — builds the named input map for a single-input model.\n- **Inference:**\n  - `ai.infer` — executes the model on named input tensors with a selected backend and device policy (`automatic`, `prefer`, `provider`, `cpu_only`, `exact`).\n- **Postprocessing & decoding:**\n  - `ai.anomaly.decode` — converts an anomaly map into a normalized `gray32f` map, binary defect mask (`gray8`), raw/normalized image score, `anomalous` decision, peak location, and 8-connected regions.\n  - `ai.anomaly.standard_score` — computes per-element z-scores against saved reference mean/std tensors.\n  - `ai.grid.to_image` — maps a 2-D model output grid (e.g., segmentation/heatmap) onto the reference image frame.\n  - `ai.detect` / `ai.detect.rotated` / `ai.boxes.convert` — decodes axis-aligned or rotated object detections with NMS.\n  - `ai.prompts.to_tensors` — converts point/box prompts for promptable segmentation models.\n  - `ai.embedding.from_tensor` / `ai.embedding.compare` / `ai.embedding.nearest` — embedding extraction and nearest-reference matching.\n\n```json\n{\"tools\": [\"capabilities\", \"server_info\", \"catalog_summary\", \"search_catalog\", \"data_operations\", \"data_ask\", \"data_change\", \"train_operations\", \"train_ask\", \"optimize_operations\", \"optimize_ask\", \"optimize_configure\", \"workbench_operations\", \"workbench_ask\", \"workbench_run\", \"workbench_write\", \"edit_workflow\", \"save_workflow\"], \"nodes\": [\"std.image.load\", \"std.image.info\", \"std.image.crop\", \"std.image.count_nonzero\", \"std.inspect.golden\", \"std.inspect.surface\", \"std.inspect.presence\", \"std.inspect.gaps\", \"opencv.imgproc.bilateral_filter\", \"opencv.photo.edge_preserving\", \"opencv.imgproc.convolve\", \"opencv.imgproc.convolve_3x3\", \"opencv.core.frequency_filter\", \"opencv.imgproc.morphology\", \"std.segment.label\", \"std.segment.blobs\", \"std.segment.select\", \"std.segment.label_mask\", \"std.segment.colours\", \"std.segment.grow\", \"std.segment.markers\", \"std.segment.thin_edges\", \"ai.model.open\", \"ai.model.load\", \"ai.model.inspect\", \"ai.model.info\", \"ai.model.describe\", \"ai.preprocess\", \"ai.tensor_map.single\", \"ai.infer\", \"ai.anomaly.decode\", \"ai.anomaly.standard_score\", \"ai.grid.to_image\", \"ai.detect\", \"ai.detect.rotated\", \"ai.boxes.convert\", \"ai.prompts.to_tensors\", \"ai.embedding.from_tensor\", \"ai.embedding.compare\", \"ai.embedding.nearest\"]}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 12222,
+        "completion_tokens": 6240,
+        "total_tokens": 18462,
+        "cost": 0.065133,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.065133,
+          "upstream_inference_prompt_cost": 0.018333,
+          "upstream_inference_completions_cost": 0.0468
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3811,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 45032,
+        "system": 457,
+        "goal": 973,
+        "assistant": 2783,
+        "results": 40756,
+        "images": 0,
+        "messages": 24
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 74741,
+    "completion_tokens": 8883,
+    "cost": 0.162333675
+  },
+  "seconds": 49,
+  "stop": "call budget",
+  "answer": "Based on the OpenVision server capabilities, operations catalogs, and node catalog queries run in this read-only discovery stage, here is what OpenVision offers for the VisA `pcb1` inspection pipeline.\n\n---\n\n### 1. Tools by Pipeline Step\n\n*(Note: This session runs in `profile: \"read\"`, where several write/training/dataset tools are not active and some `*_operations` listings were truncated. The tools below are those explicitly named in `server_info`, `capabilities`, and the `*_operations` outputs, alongside the tool groups they belong to.)*\n\n- **Catalog & Server Discovery:**\n  - `capabilities`, `server_info` — check allowed tool groups, limits, active profile, and human-only decisions.\n  - `catalog_summary`, `search_catalog` — discover available extensions (`openvision.std`, `openvision.opencv`, `openvision.ai`, `openvision.search`, `openvision.torch`, `openvision.onnx`, etc.), nodes, types, and functions.\n- **Import & Versioned Dataset Management / Analysis:**\n  - `data_operations` — inspect dataset operations.\n  - `data_change` (`create`, `edit`, `undo`, plus additional `datasets` group tools for import/split/freeze/evaluation) — create and edit the versioned dataset, classes, partitions, and annotations.\n  - `data_ask` (`overview`, `page`, `sample`, `draw`, `history`) — query samples, inspect annotations/masks, and review sample history.\n  - `train_ask` (`journey`, `selectors`, `tasks`) — check annotation/dataset readiness, learnable tasks on a frozen version, and sample selectors.\n- **Classical Inspection Workflow & Workbench Analysis:**\n  - `edit_workflow`, `save_workflow` — author and persist workflow files (`*.ovflow.json`).\n  - `workbench_operations`, `workbench_ask` (`plan`, `dependencies`, `recording`), `workbench_run` (`profile`, `reuse`), `workbench_write` (`record`) — inspect execution plans/dependencies, profile runtime and node reuse, and record runs.\n  - Tools in the `images` group (16 tools) and `resources` group (6 tools) — inspect image values/histograms/overlays and manage persistent resources (e.g., reference images or model resources).\n- **Train a Learned Model:**\n  - `train_operations`, `train_ask` (`backends`, `environment`, `architecture`, `tasks`, `outline`) — inspect available training backends (e.g., `openvision.torch`), hardware/device availability, architecture parameters/presets/exports, and starter training definitions. (Write-side tools in the `training` group—5 tools total, 2 allowed in read mode—execute and manage training runs.)\n- **Evaluate & Explain Failures:**\n  - `datasets` group evaluation-study tools and `data_ask` (`sample`, `draw`) — run and inspect evaluations against ground-truth masks/labels.\n  - `workbench_write` (`record` with e.g. `around_failures`) and `workbench_ask` (`recording`) — capture and inspect intermediate values on failing boards.\n- **Optimise:**\n  - `optimize_operations`, `optimize_ask` (`strategies`, `adjustable`, `optimizations`, `optimization`) — list optimization strategies and adjustable workflow inputs/constants.\n  - `optimize_configure` (`create`, etc.) — define bounded hyperparameter/threshold searches against a non-locked partition (e.g., `val`).\n- **Export to ONNX & Assemble Final Workflow:**\n  - `train_ask` (`architecture` reports supported `exports`) and `resources` tools to package/describe an exported model (`*.ovmodel.json`).\n  - `edit_workflow`, `save_workflow`, `workbench_run` (`profile`), and `workbench_ask` (`plan`) to assemble, benchmark, and save the final production workflow.\n\n**Human-only decisions** (refused by the server): `accepting annotations`, `unlocking a partition`, `sending data to another computer`, `approving or retiring a model`, and `deleting experiments, models and checkpoints`.\n\n---\n\n### 2. Candidate Nodes (by Exact ID)\n\n*(Note: `search_catalog` queries for `threshold`, `openvision.search`, and unfiltered `openvision.opencv` hit the 15-call stage budget, so specific thresholding and pattern-alignment node IDs could not be listed here. Also, `openvision.onnx` returned `0` nodes—ONNX models are loaded and run via `openvision.ai` nodes.)*\n\n#### Loading & Inspecting Images\n- `std.image.load` — loads PNG, JPEG, BMP, or PNM files.\n- `std.image.info` — reads dimensions, pixel format, channels, frame, and origin.\n- `std.image.crop` — crops an image to an axis-aligned rectangle while keeping frame coordinates.\n- `std.image.count_nonzero` — counts foreground pixels in a `gray8` mask.\n\n#### Classical Board Inspection (Comparison, Filtering, Morphology, Segmentation & Blobs)\n- **Reference comparison & classical defect inspection:**\n  - `std.inspect.golden` — pixel-by-pixel comparison of a `gray8` image against a golden reference image (with optional alignment pose), returning difference image, defect mask, defect blobs, and statistics.\n  - `std.inspect.surface` — reference-free local background comparison for scratches (elongated defects) and bright/dark spots.\n  - `std.inspect.presence` — checks expected component regions for presence/absence.\n  - `std.inspect.gaps` — caliper-based gap/width measurement along a region (candidate for bent pins / lead spacing).\n- **Filtering & morphology:**\n  - `opencv.imgproc.bilateral_filter` — edge-preserving smoothing.\n  - `opencv.photo.edge_preserving` — domain-transform edge-preserving smoothing.\n  - `opencv.imgproc.convolve` / `opencv.imgproc.convolve_3x3` — custom kernel filtering.\n  - `opencv.core.frequency_filter` — Gaussian low-pass/high-pass DFT filtering.\n  - `opencv.imgproc.morphology` — morphological opening, closing, gradient, top-hat, and black-hat.\n- **Segmentation, labelling & blob filtering:**\n  - `std.segment.label` — labels connected components of a binary mask (`gray32s`).\n  - `std.segment.blobs` — measures and filters connected regions (area, circularity, aspect ratio, orientation, mean intensity, border exclusion).\n  - `std.segment.select` — turns filtered blobs back into a `gray8` mask.\n  - `std.segment.label_mask` — extracts a single label as a `gray8` mask.\n  - `std.segment.colours` — CIE L\\*a\\*b\\* colour segmentation.\n  - `std.segment.grow` — seeded region growing.\n  - `std.segment.markers` — builds markers for marker-based segmentation.\n  - `std.segment.thin_edges` — non-maximum suppression for edge thinning.\n\n#### Running a Learned Model\n- **Model loading, metadata & preprocessing:**\n  - `ai.model.open` — opens a `*.ovmodel.json` model resource with SHA-256 verification.\n  - `ai.model.load` — loads a raw model file.\n  - `ai.model.inspect` / `ai.model.info` / `ai.model.describe` — inspect model I/O tensors, metadata, and attach preprocessing/postprocessing schemas.\n  - `ai.preprocess` — applies the model resource's exact `preprocessing` specification (crop/resize/normalize/layout) and returns both input tensors and reference model image.\n  - `ai.tensor_map.single` — builds the named input map for a single-input model.\n- **Inference:**\n  - `ai.infer` — executes the model on named input tensors with a selected backend and device policy (`automatic`, `prefer`, `provider`, `cpu_only`, `exact`).\n- **Postprocessing & decoding:**\n  - `ai.anomaly.decode` — converts an anomaly map into a normalized `gray32f` map, binary defect mask (`gray8`), raw/normalized image score, `anomalous` decision, peak location, and 8-connected regions.\n  - `ai.anomaly.standard_score` — computes per-element z-scores against saved reference mean/std tensors.\n  - `ai.grid.to_image` — maps a 2-D model output grid (e.g., segmentation/heatmap) onto the reference image frame.\n  - `ai.detect` / `ai.detect.rotated` / `ai.boxes.convert` — decodes axis-aligned or rotated object detections with NMS.\n  - `ai.prompts.to_tensors` — converts point/box prompts for promptable segmentation models.\n  - `ai.embedding.from_tensor` / `ai.embedding.compare` / `ai.embedding.nearest` — embedding extraction and nearest-reference matching.\n\n```json\n{\"tools\": [\"capabilities\", \"server_info\", \"catalog_summary\", \"search_catalog\", \"data_operations\", \"data_ask\", \"data_change\", \"train_operations\", \"train_ask\", \"optimize_operations\", \"optimize_ask\", \"optimize_configure\", \"workbench_operations\", \"workbench_ask\", \"workbench_run\", \"workbench_write\", \"edit_workflow\", \"save_workflow\"], \"nodes\": [\"std.image.load\", \"std.image.info\", \"std.image.crop\", \"std.image.count_nonzero\", \"std.inspect.golden\", \"std.inspect.surface\", \"std.inspect.presence\", \"std.inspect.gaps\", \"opencv.imgproc.bilateral_filter\", \"opencv.photo.edge_preserving\", \"opencv.imgproc.convolve\", \"opencv.imgproc.convolve_3x3\", \"opencv.core.frequency_filter\", \"opencv.imgproc.morphology\", \"std.segment.label\", \"std.segment.blobs\", \"std.segment.select\", \"std.segment.label_mask\", \"std.segment.colours\", \"std.segment.grow\", \"std.segment.markers\", \"std.segment.thin_edges\", \"ai.model.open\", \"ai.model.load\", \"ai.model.inspect\", \"ai.model.info\", \"ai.model.describe\", \"ai.preprocess\", \"ai.tensor_map.single\", \"ai.infer\", \"ai.anomaly.decode\", \"ai.anomaly.standard_score\", \"ai.grid.to_image\", \"ai.detect\", \"ai.detect.rotated\", \"ai.boxes.convert\", \"ai.prompts.to_tensors\", \"ai.embedding.from_tensor\", \"ai.embedding.compare\", \"ai.embedding.nearest\"]}\n```",
+  "errors": [
+    "search_catalog: budget-spent",
+    "search_catalog: budget-spent",
+    "search_catalog: budget-spent"
+  ],
+  "check": {
+    "passed": true,
+    "tools": 18,
+    "nodes": 40,
+    "unknown_tools": [],
+    "unknown_nodes": [],
+    "reason": "every tool and node named exists in this server"
+  },
+  "leakage": {
+    "checked": false
+  }
+}

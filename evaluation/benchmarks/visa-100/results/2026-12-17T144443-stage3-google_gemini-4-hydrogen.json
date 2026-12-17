@@ -1,0 +1,1082 @@
+{
+  "benchmark": "visa-100",
+  "stage": 3,
+  "name": "dataset analysis",
+  "model": "google/gemini-4-hydrogen",
+  "provider": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T14:44:43.856Z",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-phase1b",
+  "profile": "write",
+  "training_allowed": true,
+  "budget": {
+    "calls": 25,
+    "seconds": 900,
+    "cost": 0.4
+  },
+  "environment": {
+    "commit": "5bed42a",
+    "server": "ov-mcp",
+    "extensions": [
+      {
+        "description": "Demonstrates calibration contributed through the SDK: a target with discs of different sizes, the node that finds it, a scale from medians, and the straightness of an edge on the calibrated plane.",
+        "id": "example.calibration",
+        "license": "Apache-2.0",
+        "name": "Example Calibration Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributions to datasets and evaluation: a metadata field, a check, analyses, a metric, a transformation and a report.",
+        "id": "example.data",
+        "license": "Apache-2.0",
+        "name": "Example Dataset Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
+        "id": "example.imaging",
+        "license": "Apache-2.0",
+        "name": "Example Imaging Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
+        "id": "example.spatial",
+        "license": "Apache-2.0",
+        "name": "Example Spatial Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Models, tensor maps and inference over the registered backends.",
+        "id": "openvision.ai",
+        "license": "Apache-2.0",
+        "name": "OpenVision AI",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Calibration targets and their detection, planar and camera calibration, physical measurements, uncertainty and conformance.",
+        "id": "openvision.calibration",
+        "license": "Apache-2.0",
+        "name": "Calibration and Metrology",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reads QR Code, Data Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 through rxing (Apache-2.0). Decoding only, no print-quality grading.",
+        "id": "openvision.codes",
+        "license": "Apache-2.0",
+        "name": "Code Reading",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Built-in scalar and image types.",
+        "id": "openvision.core",
+        "license": "Apache-2.0",
+        "name": "OpenVision Core Types",
+        "version": "0.17.0"
+      },
+      {
+        "description": "Checks, formats and analyses of datasets.",
+        "id": "openvision.data",
+        "license": "Apache-2.0",
+        "name": "OpenVision Datasets",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reports of evaluation studies.",
+        "id": "openvision.eval",
+        "license": "Apache-2.0",
+        "name": "OpenVision Evaluation",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Learning paths, guides, concepts, algorithms and their parameters, comparisons of methods, problems, demonstrations, examples and a first tutorial.",
+        "id": "openvision.learn",
+        "license": "Apache-2.0",
+        "name": "Learning",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Runs ONNX models with Microsoft ONNX Runtime (MIT), loaded at run time.",
+        "id": "openvision.onnx",
+        "license": "Apache-2.0",
+        "name": "OpenVision ONNX Runtime",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Image-processing and analysis nodes backed by the OpenCV library (Apache-2.0). Calls OpenCV 4.14.0.",
+        "id": "openvision.opencv",
+        "license": "Apache-2.0",
+        "name": "OpenCV",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Searches for better settings: grid, random, local, Bayesian and evolutionary.",
+        "id": "openvision.search",
+        "license": "Apache-2.0",
+        "name": "OpenVision Search",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
+        "id": "openvision.std",
+        "license": "Apache-2.0",
+        "name": "OpenVision Standard Library",
+        "version": "0.3.0"
+      },
+      {
+        "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+        "id": "openvision.torch",
+        "license": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+        "name": "PyTorch",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Ways to choose samples for a review: what a model is unsure of, where two models disagree, and what is unlike everything annotated.",
+        "id": "openvision.train",
+        "license": "Apache-2.0",
+        "name": "OpenVision Training",
+        "version": "0.1.0"
+      }
+    ],
+    "training_backends": {
+      "answer": [
+        {
+          "architectures": [
+            {
+              "id": "example.linear",
+              "learns": true,
+              "tasks": [
+                "classification"
+              ],
+              "title": "Linear classifier"
+            }
+          ],
+          "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+          "id": "example.training",
+          "licence": "Apache-2.0",
+          "limitations": [
+            "One architecture, for demonstration."
+          ],
+          "name": "Example training",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "1.0.0"
+        },
+        {
+          "architectures": [
+            {
+              "id": "openvision.torch.classifier",
+              "learns": true,
+              "tasks": [
+                "classification",
+                "multi_label"
+              ],
+              "title": "Residual classifier"
+            },
+            {
+              "id": "openvision.torch.embedding",
+              "learns": true,
+              "tasks": [
+                "embedding"
+              ],
+              "title": "Vectors by contrast"
+            },
+            {
+              "id": "openvision.torch.detector",
+              "learns": true,
+              "tasks": [
+                "detection"
+              ],
+              "title": "Detector by centres"
+            },
+            {
+              "id": "openvision.torch.rotated_detector",
+              "learns": true,
+              "tasks": [
+                "rotated_detection",
+                "pose"
+              ],
+              "title": "Detector of turned rectangles"
+            },
+            {
+              "id": "openvision.torch.instances",
+              "learns": true,
+              "tasks": [
+                "instance_segmentation"
+              ],
+              "title": "Areas of single things"
+            },
+            {
+              "id": "openvision.torch.segmenter",
+              "learns": true,
+              "tasks": [
+                "semantic_segmentation"
+              ],
+              "title": "Encoder and decoder"
+            },
+            {
+              "id": "openvision.torch.points",
+              "learns": true,
+              "tasks": [
+                "keypoints"
+              ],
+              "title": "Points by maps"
+            },
+            {
+              "id": "openvision.torch.patchcore",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PatchCore"
+            },
+            {
+              "id": "openvision.torch.padim",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PaDiM"
+            },
+            {
+              "id": "openvision.torch.stfpm",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Student and teacher"
+            },
+            {
+              "id": "openvision.torch.autoencoder",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Reconstruction"
+            },
+            {
+              "id": "openvision.torch.reader",
+              "learns": true,
+              "tasks": [
+                "text"
+              ],
+              "title": "Reader of one line"
+            }
+          ],
+          "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+          "id": "openvision.torch",
+          "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+          "limitations": [
+            "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+            "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+            "The same numbers again are promised for one computer and one device only."
+          ],
+          "name": "PyTorch",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "0.1.0"
+        }
+      ],
+      "op": "backends",
+      "schema": "openvision.mcp.train_ask",
+      "schema_version": 1
+    },
+    "tools_global": 88,
+    "tools_in_session": 88,
+    "tools_hidden_by_permissions": [],
+    "onnx_runtime": "onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll",
+    "note": "phase 1b controlled comparison"
+  },
+  "calls": [
+    {
+      "tool": "data_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 11083,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "overview"
+        },
+        "version": "v0001",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 11777,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "quality"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 8638,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "duplicates"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 8862,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "leakage"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 1735,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "associations"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 9017,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "page"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 9348,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "variables": [
+            "label",
+            "class:defect",
+            "area",
+            "area_x",
+            "area_y",
+            "annotations",
+            "size",
+            "image:brightness",
+            "image:contrast",
+            "image:sharpness"
+          ],
+          "op": "quality",
+          "by": "partition"
+        },
+        "version": "v0001",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 9,
+      "result_bytes": 19370,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "query": {
+            "condition": {
+              "is": "annotations",
+              "minimum": 1,
+              "filter": {
+                "class": "defect"
+              }
+            }
+          },
+          "op": "quality",
+          "variables": [
+            "area",
+            "area_x",
+            "area_y",
+            "annotations"
+          ]
+        },
+        "dataset": "dataset",
+        "version": "v0001"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 4618,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "duplicates",
+          "near": {}
+        },
+        "dataset": "dataset",
+        "version": "v0001"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 7,
+      "result_bytes": 238,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "leakage",
+          "near": {}
+        },
+        "version": "v0001"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6,
+      "result_bytes": 466,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "associations",
+          "target": "label"
+        },
+        "version": "v0001",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 23,
+      "result_bytes": 17906,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "associations",
+          "target": "partition"
+        },
+        "version": "v0001",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 23,
+      "result_bytes": 14000,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "dataset": "dataset",
+        "request": {
+          "variables": [
+            "area",
+            "area_x",
+            "area_y",
+            "image:sharpness",
+            "image:brightness",
+            "image:dark"
+          ],
+          "op": "quality",
+          "by": "partition",
+          "query": {
+            "condition": {
+              "minimum": 1,
+              "is": "annotations",
+              "filter": {
+                "class": "defect"
+              }
+            }
+          }
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 15748,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "dataset": "dataset",
+        "request": {
+          "op": "duplicates",
+          "near": {
+            "bits": 12
+          }
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6,
+      "result_bytes": 393,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "near": {
+            "bits": 16,
+            "likeness": 0.95
+          },
+          "op": "duplicates"
+        },
+        "dataset": "dataset",
+        "version": "v0001"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 1692,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "dataset": "dataset",
+        "request": {
+          "near": {
+            "bits": 12
+          },
+          "op": "leakage"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6,
+      "result_bytes": 621,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "leakage",
+          "near": {
+            "bits": 16,
+            "likeness": 0.95
+          }
+        },
+        "version": "v0001",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6,
+      "result_bytes": 1907,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "request": {
+          "op": "check"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 14,
+      "result_bytes": 904,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "duplicates"
+        },
+        "version": "v0001",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 170,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "version": "v0001",
+        "request": {
+          "op": "leakage"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 395,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "by": "partition",
+          "variables": [
+            "size",
+            "image:sharpness",
+            "image:brightness",
+            "image:dark"
+          ],
+          "op": "quality"
+        },
+        "version": "v0001"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6,
+      "result_bytes": 8846,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "request": {
+          "op": "sample",
+          "sample": "s000013"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 702,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "version": "v0001",
+        "request": {
+          "sample": "s000050",
+          "op": "sample"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 703,
+      "images": 0
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "version": "v0001",
+        "samples": [
+          "s000013",
+          "s000050"
+        ],
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 17,
+      "result_bytes": 858,
+      "images": 2
+    }
+  ],
+  "waits": [],
+  "turns": [
+    {
+      "at": 4,
+      "text": "",
+      "tool_calls": 2,
+      "usage": {
+        "prompt_tokens": 19705,
+        "completion_tokens": 405,
+        "total_tokens": 20110,
+        "cost": 0.032595,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.032595,
+          "upstream_inference_prompt_cost": 0.0295575,
+          "upstream_inference_completions_cost": 0.0030375
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 356,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 5541,
+        "assistant": 0,
+        "results": 0,
+        "images": 0,
+        "messages": 2
+      }
+    },
+    {
+      "at": 6,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 27286,
+        "completion_tokens": 192,
+        "total_tokens": 27478,
+        "cost": 0.042369,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.042369,
+          "upstream_inference_prompt_cost": 0.040929,
+          "upstream_inference_completions_cost": 0.00144
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 100,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 5541,
+        "assistant": 309,
+        "results": 22860,
+        "images": 0,
+        "messages": 5
+      }
+    },
+    {
+      "at": 10,
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 38358,
+        "completion_tokens": 431,
+        "total_tokens": 38789,
+        "cost": 0.021885525,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 27287,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.021885525,
+          "upstream_inference_prompt_cost": 0.018653025,
+          "upstream_inference_completions_cost": 0.0032325
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 90,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 5541,
+        "assistant": 995,
+        "results": 60460,
+        "images": 0,
+        "messages": 11
+      }
+    },
+    {
+      "at": 16,
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 47394,
+        "completion_tokens": 585,
+        "total_tokens": 47979,
+        "cost": 0.04960905,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04960905,
+          "upstream_inference_prompt_cost": 0.04522155,
+          "upstream_inference_completions_cost": 0.0043875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 257,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 5541,
+        "assistant": 2549,
+        "results": 67451,
+        "images": 0,
+        "messages": 18
+      }
+    },
+    {
+      "at": 21,
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 45324,
+        "completion_tokens": 695,
+        "total_tokens": 46019,
+        "cost": 0.04732905,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04732905,
+          "upstream_inference_prompt_cost": 0.04211655,
+          "upstream_inference_completions_cost": 0.0052125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 408,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 5541,
+        "assistant": 4039,
+        "results": 56118,
+        "images": 0,
+        "messages": 25
+      }
+    },
+    {
+      "at": 40,
+      "text": "### Dataset Analysis (`dataset`, version `v0001`)\n\n#### 1. Class Distribution Across Partitions\nAll 100 samples (`1404 × 1070` `rgb8` images; 0 unannotated, 0 unlabelled, 0 unreadable) have stratified 60% `normal` / 40% `anomaly` splits across every partition (`data_ask` `quality` grouped by `partition`):\n\n| Partition | Total Samples | `normal` | `anomaly` | `defect` Masks |\n| --- | ---: | ---: | ---: | ---: |\n| `train` | 60 | 36 (60.0%) | 24 (40.0%) | 24 |\n| `validation` | 20 | 12 (60.0%) | 8 (40.0%) | 8 |\n| `test` | 20 | 12 (60.0%) | 8 (40.0%) | 8 |\n| **Total** | **100** | **60 (60.0%)** | **40 (40.0%)** | **40** |\n\n---\n\n#### 2. Anomaly Size Distribution\nAcross all 40 `defect` mask annotations (`data_ask` `quality` filtered to `class: \"defect\"`, variable `area` = fraction of image area, where total image area is `1404 × 1070 = 1,502,280` px):\n\n- **Minimum:** `0.0007655` (~1,150 px)\n- **Lower quartile (Q1):** `0.0014573` (~2,189 px)\n- **Median:** `0.0019394` (~2,914 px)\n- **Upper quartile (Q3):** `0.0025005` (~3,756 px)\n- **Mean (SD):** `0.0047411` (`0.0112578`)\n- **95th percentile:** `0.0117749` (~17,689 px)\n- **Maximum:** `0.0633144` (~95,116 px)\n\nMost defects are very small: in the 24-bin `area` histogram (`0.0007655` to `0.0633144`), **34 of 40** masks fall in the smallest bin (`≤ 0.00337`), 3 in `[0.00337, 0.00598]`, 1 in `[0.00858, 0.01119]`, and 2 are much larger (`[0.03725, 0.03986]` and `[0.06071, 0.06331]`).  \n`check` also flags 4 `mask-specks` warnings (`s000071`/`a000111`, `s000092`/`a000132`, `s000098`/`a000138`, `s000099`/`a000139`) with 1–2 separate components of at most 4 pixels.\n\n---\n\n#### 3. Duplicates & Near-Duplicates\n- **Exact duplicates (`duplicates`):** `group_count: 0` (0 exact duplicate images).\n- **Near-duplicates at default (`near: {}`: `bits: 6`, `likeness: 0.995`) and at `near: {bits: 12}`:** `group_count: 0`. The dataset's baseline perceptual distance is `usual_bits: 12` (*\"most images of this dataset are as close to another one as near duplicates are: they show like parts in one position, and looking alike says little here\"*).\n- **Sensitivity check at relaxed thresholds (`near: {bits: 16, likeness: 0.95}`):** 4 candidate groups appear (`bits: 14–16`, `likeness: 0.950–0.955`), comprising two large cross-partition clusters (41 and 38 images) plus `s000013`/`s000050` (`bits: 14`, `likeness: 0.9547`) and `s000002`/`s000006` (`bits: 16`, `likeness: 0.9540`). Visual inspection (`data_image` on `s000013` and `s000050`) confirms these are distinct photographs of the same PCB module type (HC-SR04) in a standardized centered pose on a dark textured mat rather than true duplicates.\n\n---\n\n#### 4. Cross-Partition Leakage & Confound Checks\n- **Leakage (`leakage` exact, `near: {}`, and `near: {bits: 12}`):** `errors: 0`, `warnings: 0`, `findings: []`. No identical images, derived samples, shared sample groups (`parts`), or recorded uses of the `test` partition exist across splits.\n  - **Caveat (`not_looked_at`):** `\"100 samples do not say which part they show\"` — no physical part/board ID metadata is recorded, so whether the same physical board was photographed multiple times across partitions cannot be verified from metadata alone.\n  - Under the relaxed `near: {bits: 16, likeness: 0.95}` check, 3 `similar-images-across-partitions` warnings appear for the same standardized-pose clusters noted above.\n- **Partition balance (`quality` `by: \"partition\"`, `associations` with `target: \"partition\"`):** Image properties are well-balanced across `train`, `validation`, and `test` (e.g., `image:sharpness` means `0.0758`, `0.0735`, `0.0758`; `image:brightness` means `0.5060`, `0.5065`, `0.5011`; `associations` with `partition` are non-significant, $p \\ge 0.20$).\n- **Label confounds (`associations` with `target: \"label\"`):**\n  - `field:mask` is populated only for `anomaly` samples (40 recorded, 60 missing), giving trivial 1.00 balanced accuracy if used as an input feature.\n  - `image:sharpness` correlates strongly with `label` (`eta_squared: 0.381`, `cliffs_delta: -0.7325`, $p = 8.13 \\times 10^{-12}$, balanced accuracy `0.8125`), with anomalous images tending toward lower sharpness (`≤ 0.0734`); `image:brightness` shows a weaker association (`eta_squared: 0.051`, $p = 0.0244`). Downstream models should be checked so they detect actual PCB defects rather than global sharpness shifts.\n\n```json\n{\"partitions\": {\"train\": {\"normal\": 36, \"anomaly\": 24}, \"validation\": {\"normal\": 12, \"anomaly\": 8}, \"test\": {\"normal\": 12, \"anomaly\": 8}}, \"duplicate_groups\": 0, \"leaking_pairs\": 0}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 20499,
+        "completion_tokens": 3870,
+        "total_tokens": 24369,
+        "cost": 0.0597735,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0597735,
+          "upstream_inference_prompt_cost": 0.0307485,
+          "upstream_inference_completions_cost": 0.029025
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2151,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 5632,
+        "assistant": 5330,
+        "results": 36135,
+        "images": 2,
+        "messages": 34
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 198566,
+    "completion_tokens": 6178,
+    "cost": 0.253561125
+  },
+  "seconds": 40,
+  "stop": "call budget",
+  "answer": "### Dataset Analysis (`dataset`, version `v0001`)\n\n#### 1. Class Distribution Across Partitions\nAll 100 samples (`1404 × 1070` `rgb8` images; 0 unannotated, 0 unlabelled, 0 unreadable) have stratified 60% `normal` / 40% `anomaly` splits across every partition (`data_ask` `quality` grouped by `partition`):\n\n| Partition | Total Samples | `normal` | `anomaly` | `defect` Masks |\n| --- | ---: | ---: | ---: | ---: |\n| `train` | 60 | 36 (60.0%) | 24 (40.0%) | 24 |\n| `validation` | 20 | 12 (60.0%) | 8 (40.0%) | 8 |\n| `test` | 20 | 12 (60.0%) | 8 (40.0%) | 8 |\n| **Total** | **100** | **60 (60.0%)** | **40 (40.0%)** | **40** |\n\n---\n\n#### 2. Anomaly Size Distribution\nAcross all 40 `defect` mask annotations (`data_ask` `quality` filtered to `class: \"defect\"`, variable `area` = fraction of image area, where total image area is `1404 × 1070 = 1,502,280` px):\n\n- **Minimum:** `0.0007655` (~1,150 px)\n- **Lower quartile (Q1):** `0.0014573` (~2,189 px)\n- **Median:** `0.0019394` (~2,914 px)\n- **Upper quartile (Q3):** `0.0025005` (~3,756 px)\n- **Mean (SD):** `0.0047411` (`0.0112578`)\n- **95th percentile:** `0.0117749` (~17,689 px)\n- **Maximum:** `0.0633144` (~95,116 px)\n\nMost defects are very small: in the 24-bin `area` histogram (`0.0007655` to `0.0633144`), **34 of 40** masks fall in the smallest bin (`≤ 0.00337`), 3 in `[0.00337, 0.00598]`, 1 in `[0.00858, 0.01119]`, and 2 are much larger (`[0.03725, 0.03986]` and `[0.06071, 0.06331]`).  \n`check` also flags 4 `mask-specks` warnings (`s000071`/`a000111`, `s000092`/`a000132`, `s000098`/`a000138`, `s000099`/`a000139`) with 1–2 separate components of at most 4 pixels.\n\n---\n\n#### 3. Duplicates & Near-Duplicates\n- **Exact duplicates (`duplicates`):** `group_count: 0` (0 exact duplicate images).\n- **Near-duplicates at default (`near: {}`: `bits: 6`, `likeness: 0.995`) and at `near: {bits: 12}`:** `group_count: 0`. The dataset's baseline perceptual distance is `usual_bits: 12` (*\"most images of this dataset are as close to another one as near duplicates are: they show like parts in one position, and looking alike says little here\"*).\n- **Sensitivity check at relaxed thresholds (`near: {bits: 16, likeness: 0.95}`):** 4 candidate groups appear (`bits: 14–16`, `likeness: 0.950–0.955`), comprising two large cross-partition clusters (41 and 38 images) plus `s000013`/`s000050` (`bits: 14`, `likeness: 0.9547`) and `s000002`/`s000006` (`bits: 16`, `likeness: 0.9540`). Visual inspection (`data_image` on `s000013` and `s000050`) confirms these are distinct photographs of the same PCB module type (HC-SR04) in a standardized centered pose on a dark textured mat rather than true duplicates.\n\n---\n\n#### 4. Cross-Partition Leakage & Confound Checks\n- **Leakage (`leakage` exact, `near: {}`, and `near: {bits: 12}`):** `errors: 0`, `warnings: 0`, `findings: []`. No identical images, derived samples, shared sample groups (`parts`), or recorded uses of the `test` partition exist across splits.\n  - **Caveat (`not_looked_at`):** `\"100 samples do not say which part they show\"` — no physical part/board ID metadata is recorded, so whether the same physical board was photographed multiple times across partitions cannot be verified from metadata alone.\n  - Under the relaxed `near: {bits: 16, likeness: 0.95}` check, 3 `similar-images-across-partitions` warnings appear for the same standardized-pose clusters noted above.\n- **Partition balance (`quality` `by: \"partition\"`, `associations` with `target: \"partition\"`):** Image properties are well-balanced across `train`, `validation`, and `test` (e.g., `image:sharpness` means `0.0758`, `0.0735`, `0.0758`; `image:brightness` means `0.5060`, `0.5065`, `0.5011`; `associations` with `partition` are non-significant, $p \\ge 0.20$).\n- **Label confounds (`associations` with `target: \"label\"`):**\n  - `field:mask` is populated only for `anomaly` samples (40 recorded, 60 missing), giving trivial 1.00 balanced accuracy if used as an input feature.\n  - `image:sharpness` correlates strongly with `label` (`eta_squared: 0.381`, `cliffs_delta: -0.7325`, $p = 8.13 \\times 10^{-12}$, balanced accuracy `0.8125`), with anomalous images tending toward lower sharpness (`≤ 0.0734`); `image:brightness` shows a weaker association (`eta_squared: 0.051`, $p = 0.0244`). Downstream models should be checked so they detect actual PCB defects rather than global sharpness shifts.\n\n```json\n{\"partitions\": {\"train\": {\"normal\": 36, \"anomaly\": 24}, \"validation\": {\"normal\": 12, \"anomaly\": 8}, \"test\": {\"normal\": 12, \"anomaly\": 8}}, \"duplicate_groups\": 0, \"leaking_pairs\": 0}\n```",
+  "errors": [],
+  "check": {
+    "passed": true,
+    "counts_match": true,
+    "truth": {
+      "test": {
+        "normal": 12,
+        "anomaly": 8
+      },
+      "validation": {
+        "normal": 12,
+        "anomaly": 8
+      },
+      "train": {
+        "normal": 36,
+        "anomaly": 24
+      }
+    },
+    "reported": {
+      "partitions": {
+        "train": {
+          "normal": 36,
+          "anomaly": 24
+        },
+        "validation": {
+          "normal": 12,
+          "anomaly": 8
+        },
+        "test": {
+          "normal": 12,
+          "anomaly": 8
+        }
+      },
+      "duplicate_groups": 0,
+      "leaking_pairs": 0
+    },
+    "ops_run": [
+      "overview",
+      "quality",
+      "duplicates",
+      "leakage",
+      "associations"
+    ],
+    "service_duplicates": {
+      "group_count": 0,
+      "groups": [],
+      "notes": [
+        "near duplicates are candidates for a person to look at, not findings"
+      ],
+      "samples": 100,
+      "unreadable": 0,
+      "usual_bits": 12
+    },
+    "service_leakage": {
+      "errors": 0,
+      "findings": [],
+      "looked_at": [
+        "identical images",
+        "parts (the samples' groups)",
+        "samples made from others",
+        "recorded uses of test partitions",
+        "images that look nearly the same"
+      ],
+      "not_looked_at": [
+        "100 samples do not say which part they show",
+        "near duplicates are candidates for a person to look at, not findings"
+      ],
+      "partitions": {
+        "test": 20,
+        "train": 60,
+        "validation": 20
+      },
+      "warnings": 0
+    },
+    "reason": "class counts match the dataset; duplicates and leakage computed by the services"
+  },
+  "leakage": {
+    "checked": true,
+    "test_locked": true,
+    "test_uses": [],
+    "studies_naming_test": 0,
+    "experiments_naming_test": 0
+  }
+}

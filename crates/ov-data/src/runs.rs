@@ -99,6 +99,31 @@ pub struct SampleRuns {
     pub runs: Vec<SampleRunResult>,
 }
 
+/// An output as an answer lists it: its summary, unless that is large (a
+/// mask's or a list's elements); then its kind and size only. Debugging one
+/// sample shows the value whole.
+fn brief(value: &Value) -> serde_json::Value {
+    const MOST: usize = 600;
+    let summary = serde_json::to_value(value.summary()).unwrap_or_default();
+    let size = summary.to_string().len();
+    if size <= MOST {
+        return summary;
+    }
+    let mut short = serde_json::Map::new();
+    if let serde_json::Value::Object(o) = &summary {
+        for (k, v) in o {
+            if v.to_string().len() <= 80 {
+                short.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    short.insert(
+        "left_out".into(),
+        format!("{size} bytes of detail; run the workflow on this sample to see it").into(),
+    );
+    serde_json::Value::Object(short)
+}
+
 fn number(value: &Value) -> Option<(f64, &'static str)> {
     match value {
         Value::Int(v) => Some((*v as f64, "number")),
@@ -190,10 +215,7 @@ impl Snapshot {
                 for out in &wanted {
                     match run.output(out) {
                         Ok(value) => {
-                            outputs.insert(
-                                out.clone(),
-                                serde_json::to_value(value.summary()).unwrap_or_default(),
-                            );
+                            outputs.insert(out.clone(), brief(value));
                             values.push((
                                 out.clone(),
                                 Ok(match value {
@@ -275,5 +297,20 @@ impl Snapshot {
         durations.sort_by(f64::total_cmp);
         answer.median_ms = durations.get(durations.len() / 2).copied();
         Ok(answer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_large_output_is_listed_by_its_kind_and_size() {
+        let small = brief(&Value::Int(3));
+        assert_eq!(small, serde_json::json!(3));
+        let large = brief(&Value::String("x".repeat(5000).into()));
+        let text = large.to_string();
+        assert!(text.len() < 300, "{text}");
+        assert!(text.contains("bytes of detail"), "{text}");
     }
 }

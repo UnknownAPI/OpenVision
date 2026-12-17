@@ -186,8 +186,14 @@ ${REPORT(`{"workflow": "workflows/first.ovflow.json", "decision_output": "...", 
       const diag = await call(mcp, "inspect_workflow", { document: doc, view: "diagnostics" });
       const iface = await call(mcp, "inspect_workflow", { document: doc, view: "interface" });
       const errors = findAll(diag.v, (x) => x.severity === "error").length;
-      const runs = ranTools(record, ["run_workflow", "run_batch"]).length + ranOps(record, ["create_study", "run_study", "preview", "experiment_run"]).length;
-      const outputs = findAll(iface.v, (x) => x.type && x.id).map((x) => ({ id: x.id, type: x.type }));
+      // Running it on dataset samples (run_samples) counts like a batch; the
+      // interface keys outputs by their names (an object), or lists them.
+      const runs = ranTools(record, ["run_workflow", "run_batch"]).length
+        + ranOps(record, ["create_study", "run_study", "preview", "experiment_run", "run_samples"]).length;
+      const keyed = iface.v?.result?.outputs;
+      const outputs = keyed && !Array.isArray(keyed)
+        ? Object.entries(keyed).map(([id, o]) => ({ id, type: o.type }))
+        : findAll(iface.v, (x) => x.type && x.id).map((x) => ({ id: x.id, type: x.type }));
       const decision = outputs.some((o) => /bool/i.test(JSON.stringify(o.type)));
       const region = outputs.some((o) => /(rect|region|polygon|mask|shape|box|roi)/i.test(JSON.stringify(o.type)));
       const passed = errors === 0 && runs > 0 && decision && region;
