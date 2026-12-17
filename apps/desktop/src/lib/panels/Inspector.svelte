@@ -175,14 +175,14 @@
               Breakpoint
               {#each ['before', 'after'] as const as when (when)}
                 <label class="flex items-center gap-1">
-                  <input type="checkbox" class="size-3.5 accent-destructive" checked={breaks.includes(when)} onchange={() => model.debug.toggle(view.nodeId, when)} data-testid="breakpoint-{when}" />
+                  <input type="checkbox" class="accent-destructive" checked={breaks.includes(when)} onchange={() => model.debug.toggle(view.nodeId, when)} data-testid="breakpoint-{when}" />
                   {when}
                 </label>
               {/each}
               <button class="tool ml-auto" title="Debug: go on to this node and pause before it, once (starts a debug run if none is in progress)" disabled={model.debug.active && !model.debug.paused} onclick={() => model.debug.runTo(view.nodeId)} data-testid="run-to-node">Run to here</button>
             </div>
             <label class="mt-1 flex items-center gap-1">
-              <input type="checkbox" class="size-3.5 accent-primary" checked={view.collapsed} onchange={(event) => model.updateLayout({ op: 'set_collapsed', node: view.nodeId, collapsed: event.currentTarget.checked })} />
+              <input type="checkbox" checked={view.collapsed} onchange={(event) => model.updateLayout({ op: 'set_collapsed', node: view.nodeId, collapsed: event.currentTarget.checked })} />
               Collapse on the canvas
             </label>
             <dl class="mt-1.5 grid grid-cols-[5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 border-t pt-1.5" data-testid="node-details">
@@ -199,7 +199,7 @@
             {#if model.trying.reused.length > 0}<span class="w-full text-muted-foreground" title="Their results from the last run were used as they were: only what the change reaches ran" data-testid="try-reused">Not run again, results reused: <span class="font-mono">{model.trying.reused.join(', ')}</span></span>{/if}
             <Button size="xs" disabled={!model.trying.changed} onclick={() => model.trying.keep()} data-testid="try-keep">Apply</Button>
             <Button size="xs" variant="outline" onclick={() => model.trying.discard()} data-testid="try-discard">Discard</Button>
-            <label class="flex w-full items-center gap-1 text-2xs text-muted-foreground"><input type="checkbox" class="size-3.5 accent-primary" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />Include downstream nodes</label>
+            <label class="flex w-full items-center gap-1 text-2xs text-muted-foreground"><input type="checkbox" bind:checked={model.trying.further} onchange={() => model.trying.look()} data-testid="try-further" />Include downstream nodes</label>
           </div>
         {/if}
         <BodiesSection {model} {view} />

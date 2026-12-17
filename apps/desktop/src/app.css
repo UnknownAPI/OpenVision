@@ -114,6 +114,13 @@
   --primary-pressed: oklch(0.68 0.12 250);
 }
 
+/* The edge of a field and of a checkbox: 3:1 against every sheet in both themes
+   (WCAG 1.4.11; contrast.test.ts). Declared with the theme so that it follows it. */
+:root,
+.dark {
+  --field-edge: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+}
+
 /* Type (docs/ux/design-system.md#type): four sizes and nothing smaller. `text-2xs`
    takes the line height of what is around it, as a size written by hand did. */
 @theme {
@@ -279,10 +286,19 @@
     border: 0;
     border-radius: var(--radius-md);
     background: var(--field);
+    box-shadow: inset 0 0 0 1px var(--field-edge);
     color: var(--foreground);
     padding: 0 --spacing(2);
     font-size: var(--text-xs);
     transition: background var(--motion-press) var(--ease);
+  }
+  /* A field drawn by hand has the same edge; `Input` draws it as its border. */
+  :is(input, textarea).bg-field:not([data-slot='input']) {
+    box-shadow: inset 0 0 0 1px var(--field-edge);
+  }
+  /* A name edited in place reads as text until the pointer is on it. */
+  .ov-field[class*='bg-transparent'] {
+    box-shadow: none;
   }
   textarea.ov-field {
     padding-block: --spacing(1.25);

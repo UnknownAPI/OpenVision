@@ -96,4 +96,15 @@ describe.each(Object.entries(THEMES))('%s theme', (_, t) => {
     expect(ratio(solid('primary'), panel)).toBeGreaterThanOrEqual(3);
     expect(ratio(solid('muted-foreground'), field)).toBeGreaterThanOrEqual(3);
   });
+
+  it('the edge of a field against every sheet it lies on: at least 3', () => {
+    // `--field-edge`, muted-foreground at 70 % over the field: `.ov-field`, `Input` and fields drawn by hand.
+    expect(css).toContain('--field-edge: color-mix(in oklab, var(--muted-foreground) 70%, transparent);');
+    expect(css).toMatch(/\.ov-field \{[^}]*box-shadow: inset 0 0 0 1px var\(--field-edge\)/);
+    for (const name of ['background', 'panel', 'card', 'popover']) {
+      const sheet = solid(name);
+      const edge = over(withAlpha(c('muted-foreground'), 0.7), over(c('field'), sheet));
+      expect(ratio(edge, sheet), name).toBeGreaterThanOrEqual(3);
+    }
+  });
 });

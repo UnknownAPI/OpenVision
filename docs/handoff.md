@@ -11,8 +11,14 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
   row against `11a2733` with a Kinds column (I implementation, T tests, D desktop in graphical CI,
   P performance, H a person): 143 verified, 118 implemented and partly verified, 0 partly
   implemented (P149 closed by CI run 49915231407 on `ae996ed`, all 18 jobs; P150 with this
-  handoff), 7 blocked (P3, P4, P10: owner's decisions; P5, P135, P146, E120: people), 2 proposed
-  for deferral (E68, E105). None of the blocked or deferred rows is approved by the review. On
+  handoff), 7 blocked, 2 proposed for deferral; after the owner's decisions of 2026-12-17: 144
+  verified, 118 partly verified, 2 blocked (P3, P4 until the owner has reviewed the audit), 6
+  deferred (P5, P135, P146, E120 to the usability evaluation before the first stable production
+  release, roadmap; E68, E105 to M11); P10 accepted. P24 (an edge on every field, `--field-edge`)
+  and P116 (every checkbox the one of app.css) were changed as decided; P40 and P127 accepted as
+  they are; E70's folders recorded as deferred. M9.25 is not accepted yet: the owner reviews the
+  release build, PR #13 is merged first if authorized, then the integrated branch needs full CI and
+  release packaging. On
   2026-12-17 P147 moved to verified (its gap was the green graphical suite, met on `ae996ed`) and
   P33, P46, P137, P138 name the six runs as done, with the runner without a GPU as what remains.
 - **Owner acceptance package** ([m9.25-owner-acceptance.md](m9.25-owner-acceptance.md)): the nine

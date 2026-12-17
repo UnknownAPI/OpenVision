@@ -37,7 +37,7 @@
     <div class="min-h-0 flex-1 overflow-auto px-3 pb-2">
       {#each list.experiments as entry (entry.path)}
         <label class="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-accent" data-testid="experiment-entry">
-          <input type="checkbox" class="size-3.5 accent-primary" checked={tried.picked.includes(entry.path)} onchange={(e) => tried.pick(entry.path, e.currentTarget.checked)} aria-label="Choose {entry.path}" />
+          <input type="checkbox" checked={tried.picked.includes(entry.path)} onchange={(e) => tried.pick(entry.path, e.currentTarget.checked)} aria-label="Choose {entry.path}" />
           <span class="min-w-0 flex-1 truncate"><span class="font-mono">{entry.path}</span>{#if entry.name}<span class="text-muted-foreground"> · {entry.name}</span>{/if}</span>
           <span class="w-20 text-right tabular-nums text-muted-foreground">{formatBytes(entry.bytes)}</span>
           <span class="w-40 text-right text-muted-foreground">{when(entry.modified)}</span>

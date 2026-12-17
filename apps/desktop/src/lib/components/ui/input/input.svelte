@@ -25,7 +25,7 @@
 		bind:this={ref}
 		data-slot={dataSlot}
 		class={cn(
-			"aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 disabled:bg-input/50 dark:disabled:bg-input/80 h-8 rounded-md border border-transparent bg-field px-2.5 py-1 text-xs transition-colors hover:not-focus:bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] file:h-6 file:text-xs file:font-medium aria-invalid:ring-1 md:text-xs w-full min-w-0 file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+			"aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 disabled:bg-input/50 dark:disabled:bg-input/80 h-8 rounded-md border border-(--field-edge) bg-field px-2.5 py-1 text-xs transition-colors hover:not-focus:bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] file:h-6 file:text-xs file:font-medium aria-invalid:ring-1 md:text-xs w-full min-w-0 file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
 			className
 		)}
 		type="file"
@@ -38,7 +38,7 @@
 		bind:this={ref}
 		data-slot={dataSlot}
 		class={cn(
-			"aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 disabled:bg-input/50 dark:disabled:bg-input/80 h-8 rounded-md border border-transparent bg-field px-2.5 py-1 text-xs transition-colors hover:not-focus:bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] file:h-6 file:text-xs file:font-medium aria-invalid:ring-1 md:text-xs w-full min-w-0 file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+			"aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 disabled:bg-input/50 dark:disabled:bg-input/80 h-8 rounded-md border border-(--field-edge) bg-field px-2.5 py-1 text-xs transition-colors hover:not-focus:bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] file:h-6 file:text-xs file:font-medium aria-invalid:ring-1 md:text-xs w-full min-w-0 file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
 			className
 		)}
 		{type}

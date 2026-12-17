@@ -45,7 +45,7 @@
   <Button size="xs" variant="outline" disabled={busy || !model.doc?.valid || model.running} title="Profiles several runs to identify the slowest nodes" onclick={measure} data-testid="profile-measure">{busy ? 'Measuring…' : 'Profile workflow'}</Button>
   {#if busy}<Button size="xs" variant="ghost" disabled={stopping} title="Stops the profile; nothing is measured" onclick={stop} data-testid="profile-stop">{stopping ? 'Stopping…' : 'Stop'}</Button>{/if}
   {#if stopped && !busy}<span class="text-muted-foreground" data-testid="profile-stopped">Profile stopped. Nothing was measured.</span>{/if}
-  <label class="flex items-center gap-1" title="Only changed nodes are computed again. Nodes with side effects always run."><input type="checkbox" class="accent-primary" bind:checked={model.reuse} data-testid="reuse" />Incremental execution: reuse unchanged results</label>
+  <label class="flex items-center gap-1" title="Only changed nodes are computed again. Nodes with side effects always run."><input type="checkbox" bind:checked={model.reuse} data-testid="reuse" />Incremental execution: reuse unchanged results</label>
   {#if measured && p}
     <span data-testid="profile-total">{formatDuration(p.total_ns)}, of which {formatDuration(p.engine_ns)} between the nodes</span>
     {#if measured.revision !== model.doc?.revision}<span class="text-warning">From an earlier revision</span>{/if}

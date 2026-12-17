@@ -162,7 +162,7 @@
   <div class="flex items-start gap-1.5" data-testid="optional-editor">
     <input
       type="checkbox"
-      class="mt-1.5 size-3.5 shrink-0 accent-primary"
+      class="mt-1.5 shrink-0"
       aria-label="{label || 'Value'} is present"
       checked={value !== null}
       onchange={(event) => {

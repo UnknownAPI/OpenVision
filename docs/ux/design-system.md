@@ -137,15 +137,17 @@ laid on its ground first. *Ten grounds*: background, panel, card, popover, muted
 | Text of the destructive button, lowest of rest, hover, held | 4.7 | 4.9 |
 | Focus ring, lowest of ten grounds | 4.6 | 4.5 |
 | Edge of a checkbox / a checked box / the knob of a switch | 3.5 / 6.1 / 6.1 | 4.2 / 6.8 / 5.6 |
+| Edge of a field (`--field-edge`), lowest of background, panel, card, popover | 3.3 | 4.0 |
 
 Changed for it on 2026-12-15: `warning` (light) to `oklch(0.5 0.115 65)` (it was 4.2 on a
 pressed row), `destructive` to `oklch(0.5 0.19 25)` light and `oklch(0.75 0.15 25)` dark,
 the destructive button's grounds to 10 / 15 / 20 % (light) and 12 / 16 / 20 % (dark), the
 edge of a checkbox from 60 to 70 % (it was 2.9).
 
-Not met, and said: a field is told from its sheet by its fill alone (1.1 light, 1.2 dark),
-with its label beside it; there is no edge of 3:1 around fields, a deliberate choice of the
-approved look. Disabled controls are exempt (WCAG). The colours of plots were checked for
+Changed on 2026-12-17 (P24, the owner's decision): a field was told from its sheet by its fill
+alone (1.1 light, 1.2 dark). Every field now has the checkbox's edge, `--field-edge`
+(`muted-foreground` at 70 %, 1 px): `.ov-field` and fields drawn by hand as an inset line,
+`Input` as its border; a name edited in place keeps none until the pointer is on it. Disabled controls are exempt (WCAG). The colours of plots were checked for
 colour-vision deficiencies, not against 3:1, and every series has its name in the legend.
 Pictures, overlays and the graph's ports were not measured.
 

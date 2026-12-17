@@ -9,6 +9,7 @@ const FORBIDDEN: [RegExp, string][] = [
   [/<datalist\b/, '<Suggest> of components/ui/field'],
   [/type="(color|number|range|date|time|datetime-local|month|week)"/, 'ColorPicker, NumberField, Slider or DateField of components/ui'],
   [/(?<![\w.])(alert|prompt|confirm)\(/, 'backend.confirm, which asks in the window'],
+  [/type="checkbox"[^>]*class="[^"]*\b(size-[\d.]+|accent-primary)\b/, 'the checkbox of app.css, without a size or colour of its own'],
 ];
 
 it('uses no control with the look of the browser', () => {

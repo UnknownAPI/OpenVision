@@ -50,7 +50,7 @@
         <div class="pb-1 text-2xs text-muted-foreground">Changes</div>
         {#each judged as { change, ...how }, i (i)}
           <label class="flex items-start gap-2 rounded-md px-1 py-1 hover:bg-accent" data-state={how.state} data-testid="experiment-change">
-            <input type="checkbox" class="mt-0.5 size-3.5 accent-primary" disabled={how.state !== 'ready'} checked={tried.chosen.includes(i)} onchange={(e) => tried.choose(i, e.currentTarget.checked)} />
+            <input type="checkbox" class="mt-0.5" disabled={how.state !== 'ready'} checked={tried.chosen.includes(i)} onchange={(e) => tried.choose(i, e.currentTarget.checked)} />
             <span class="min-w-0 flex-1">
               <span class="block truncate font-mono">{change.function ? `${change.function} / ` : ''}{change.id}{change.port ? `.${change.port}` : ''}</span>
               <span class="block text-2xs text-muted-foreground">{partName(change.part)} {change.kind === 'changed' ? '' : change.kind}{how.state === 'done' ? ' · the workflow has it already' : ''}</span>
