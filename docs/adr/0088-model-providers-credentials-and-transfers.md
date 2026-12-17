@@ -47,5 +47,5 @@ without a person's consent.
 
 ## Open questions
 
-- Which providers and models the owner authorizes for demonstrations, and the
-  spending limit.
+- The spending limit for real runs (provider decided on 2026-12-17: OpenRouter,
+  through the OpenAI-compatible adapter).
