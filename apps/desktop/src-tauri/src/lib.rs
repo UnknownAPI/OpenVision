@@ -1240,7 +1240,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             // Nothing here goes on without the window (docs/tasks.md).
             let mut working = window.state::<tasks::WindowTasks>().active();
             working.extend(window.state::<data::DataState>().working());
-            working.extend(window.state::<assistant::AssistantState>().working());
+            // The assistant's work is among the window's tasks.
             let mut why = Vec::new();
             if !unsaved.is_empty() {
                 why.push(format!("Not saved: {}.", unsaved.join(" and ")));

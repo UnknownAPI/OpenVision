@@ -7,24 +7,30 @@
 //! `OV_ASSISTANT_SCRIPT` names a scripted fixture instead.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use ov_agent::{AgentService, Config, Permission, ToolError};
 use ov_assistant::assistant::Attachment;
 use ov_assistant::context::ContextCard;
 use ov_assistant::conversation::{Conversation, ConversationStore, Listed};
 use ov_assistant::credentials::{CredentialStore, PlatformStore, Secret};
+use ov_assistant::host::waits_for_person;
 use ov_assistant::host::{ProviderSettings, ProviderView};
 use ov_assistant::mock::MockProvider;
 use ov_assistant::transfer::{TransferClass, TransferKind};
 use ov_assistant::{
-    Assistant, Host, HostState, Mode, ModelInfo, ModelProvider, Progress, Proposal,
+    Activity, Assistant, AssistantEvent, Host, HostState, Mode, ModelInfo, ModelProvider, Progress,
+    Proposal, TurnEnd,
 };
 use ov_core::{CancellationToken, Registry};
 use ov_session::ErrorView;
+use ov_tasks::{Priority, TaskSpec, Tasks};
 use tauri::{AppHandle, Manager, State};
 
 use crate::documents::AppState;
+use crate::tasks::WindowTasks;
 use crate::{CommandResult, lock};
 
 /// The credential store's service name.
@@ -52,14 +58,6 @@ impl AssistantState {
             message: "no conversation is open".into(),
             diagnostics: Vec::new(),
         })
-    }
-
-    /// What is at work, for the question before the window closes.
-    pub fn working(&self) -> Option<String> {
-        let host = lock(&self.host).clone()?;
-        host.progress(u32::MAX)
-            .running
-            .then(|| "the assistant's answer".to_owned())
     }
 
     /// Ends the turn in progress, for a window that closes.
@@ -190,6 +188,7 @@ pub fn assistant_models(app: AppHandle) -> CommandResult<Vec<ModelInfo>> {
 pub fn assistant_start(
     app: AppHandle,
     state: State<'_, AssistantState>,
+    tasks: State<'_, WindowTasks>,
     root: String,
     mode: Mode,
     conversation: Option<String>,
@@ -247,10 +246,123 @@ pub fn assistant_start(
         }
         assistant.forbid_remote(s.remote_forbidden);
     }
-    let host = Arc::new(Host::new(assistant, &root));
+    let activity = Arc::new(TaskActivity::new(tasks.tasks()));
+    let host = Arc::new(Host::new(assistant, &root).with_activity(activity));
     let shown = host.state().map_err(view)?;
     *lock(&state.host) = Some(host);
     Ok(shown)
+}
+
+/// What the Task Center is told about a piece of the assistant's work.
+enum Say {
+    Stage(String),
+    Waiting(String),
+    End(Option<(String, String)>),
+}
+
+/// One piece of the assistant's work, from a message until it is answered
+/// (the waits for the person's decisions included), as one task of the
+/// window: seen with what it does now, stopped from the Task Center.
+struct TaskActivity {
+    tasks: Tasks,
+    open: Mutex<Option<Sender<Say>>>,
+}
+
+impl TaskActivity {
+    fn new(tasks: Tasks) -> Self {
+        Self {
+            tasks,
+            open: Mutex::new(None),
+        }
+    }
+
+    fn say(&self, say: Say) {
+        if let Some(open) = lock(&self.open).as_ref() {
+            let _ = open.send(say);
+        }
+    }
+
+    fn open(&self, title: String, cancel: &CancellationToken) -> Sender<Say> {
+        let (tx, rx) = mpsc::channel::<Say>();
+        let tasks = self.tasks.clone();
+        let cancel = cancel.clone();
+        std::thread::spawn(move || {
+            let by = ov_data::Author::person(&crate::data::data_author());
+            let mut spec = TaskSpec::new("assistant.answer", title, by);
+            spec.priority = Priority::Interactive;
+            let stop = cancel.clone();
+            let _ = tasks.run_with(spec, cancel, |running| {
+                running.stage("Asking the model");
+                loop {
+                    match rx.recv_timeout(Duration::from_millis(100)) {
+                        Ok(Say::Stage(s)) => running.stage(s),
+                        Ok(Say::Waiting(w)) => running.waiting(w),
+                        Ok(Say::End(None)) => return Ok(()),
+                        Ok(Say::End(Some((code, message)))) => {
+                            return ov_data::error(&code, &message);
+                        }
+                        // Stopped from the Task Center while it waits for the person.
+                        Err(RecvTimeoutError::Timeout) if stop.is_cancelled() => {
+                            return ov_data::error("cancelled", "it was stopped");
+                        }
+                        Err(RecvTimeoutError::Timeout) => {}
+                        Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                    }
+                }
+            });
+        });
+        tx
+    }
+}
+
+impl Activity for TaskActivity {
+    fn working(&self, title: Option<&str>, cancel: &CancellationToken) {
+        let mut open = lock(&self.open);
+        match title {
+            Some(title) => {
+                // A new message while one waited: the earlier work is left as it was.
+                if let Some(old) = open.take() {
+                    let _ = old.send(Say::End(None));
+                }
+                *open = Some(self.open(title.to_owned(), cancel));
+            }
+            None => match open.as_ref() {
+                Some(tx) => {
+                    let _ = tx.send(Say::Stage("Asking the model".into()));
+                }
+                None => *open = Some(self.open("Continuing the conversation".into(), cancel)),
+            },
+        }
+    }
+
+    fn event(&self, event: &AssistantEvent) {
+        if let AssistantEvent::ToolStarted { tool, .. } = event {
+            self.say(Say::Stage(tool.replace('_', " ")));
+        }
+    }
+
+    fn ended(&self, end: &TurnEnd) {
+        if waits_for_person(end) {
+            let why = match end {
+                TurnEnd::WaitingForApproval { .. } => "Waiting for your approval",
+                _ => "Waiting for your consent to send",
+            };
+            self.say(Say::Waiting(why.into()));
+            return;
+        }
+        let failure = match end {
+            TurnEnd::Cancelled => Some(("cancelled".into(), "it was stopped".into())),
+            TurnEnd::Failed { code, message } => Some((code.clone(), message.clone())),
+            TurnEnd::StepLimit => Some((
+                "step-limit".into(),
+                "the steps of one answer were used".into(),
+            )),
+            _ => None,
+        };
+        if let Some(open) = lock(&self.open).take() {
+            let _ = open.send(Say::End(failure));
+        }
+    }
 }
 
 fn unique() -> String {

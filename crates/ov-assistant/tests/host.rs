@@ -169,3 +169,108 @@ fn an_accepted_proposal_changes_the_document_the_person_has_open() {
     let stored = ConversationStore::of_project(&root).load("h1").unwrap();
     assert!(stored.entries.iter().any(|e| matches!(e, ov_assistant::conversation::Entry::Proposal { status, .. } if status == "accepted")), "{:?}", stored.entries);
 }
+
+/// What a Task Center would be told.
+#[derive(Default)]
+struct Seen {
+    said: Mutex<Vec<String>>,
+    tokens: Mutex<Vec<ov_core::CancellationToken>>,
+}
+
+impl ov_assistant::Activity for Seen {
+    fn working(&self, title: Option<&str>, cancel: &ov_core::CancellationToken) {
+        self.said
+            .lock()
+            .unwrap()
+            .push(format!("working {}", title.unwrap_or("(again)")));
+        self.tokens.lock().unwrap().push(cancel.clone());
+    }
+    fn event(&self, event: &AssistantEvent) {
+        if let AssistantEvent::ToolStarted { tool, .. } = event {
+            self.said.lock().unwrap().push(format!("step {tool}"));
+        }
+    }
+    fn ended(&self, end: &TurnEnd) {
+        let waits = ov_assistant::host::waits_for_person(end);
+        self.said.lock().unwrap().push(if waits {
+            "waiting".into()
+        } else {
+            format!("ended {end:?}")
+        });
+    }
+}
+
+fn remote_host(root: &Path, seen: &Arc<Seen>) -> Host {
+    let provider = Arc::new(MockProvider::new(
+        "https://models.example.test/v1",
+        script(r#"[{"call": {"id": "c1", "name": "list_files", "arguments": {}}}, {"text": "One workflow."}]"#)
+            .unwrap(),
+    ));
+    let config = Config::new(&[root.to_path_buf()], Permission::Read).unwrap();
+    let service = AgentService::new(ov_agent::registry().unwrap(), config);
+    let model = provider.model.clone();
+    Host::new(
+        Assistant::new(service, provider, model, Mode::ReadAndExplain, "t1"),
+        root,
+    )
+    .with_activity(Arc::clone(seen) as Arc<dyn ov_assistant::Activity>)
+}
+
+#[test]
+fn work_that_waits_for_the_person_is_one_piece_of_work_until_it_is_answered() {
+    let root = project("activity");
+    let seen = Arc::new(Seen::default());
+    let h = remote_host(&root, &seen);
+    h.send(
+        "What is in this project?\nSecond line.".into(),
+        ContextCard::default(),
+        vec![],
+    )
+    .unwrap();
+    let (end, _) = wait(&h);
+    assert!(matches!(end, TurnEnd::WaitingForTransferConsent { .. }));
+    let TurnEnd::WaitingForTransferConsent { kinds } = end else {
+        unreachable!()
+    };
+    h.consent(&kinds).unwrap();
+    h.proceed().unwrap();
+    let (end, _) = wait(&h);
+    assert_eq!(end, TurnEnd::Answered);
+    assert_eq!(
+        *seen.said.lock().unwrap(),
+        [
+            "working What is in this project?",
+            "waiting",
+            "working (again)",
+            "step list_files",
+            "ended Answered"
+        ]
+    );
+    // Continued under the token it began with: stopped as one.
+    let tokens = seen.tokens.lock().unwrap();
+    tokens[0].cancel();
+    assert!(tokens[1].is_cancelled());
+}
+
+#[test]
+fn stopping_work_that_waits_for_the_person_ends_it() {
+    let root = project("activity-stop");
+    let seen = Arc::new(Seen::default());
+    let h = remote_host(&root, &seen);
+    h.send("Hello".into(), ContextCard::default(), vec![])
+        .unwrap();
+    let (end, _) = wait(&h);
+    assert!(matches!(end, TurnEnd::WaitingForTransferConsent { .. }));
+    h.cancel();
+    assert_eq!(
+        *seen.said.lock().unwrap(),
+        ["working Hello", "waiting", "ended Cancelled"]
+    );
+    assert_eq!(h.progress(0).end, Some(TurnEnd::Cancelled));
+    // A new message is new work.
+    h.send("Again".into(), ContextCard::default(), vec![])
+        .unwrap();
+    wait(&h);
+    let tokens = seen.tokens.lock().unwrap();
+    assert!(!tokens[1].is_cancelled());
+}

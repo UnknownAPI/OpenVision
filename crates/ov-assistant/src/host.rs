@@ -53,16 +53,56 @@ struct Log {
     end: Option<TurnEnd>,
 }
 
+/// How the work of a host is seen elsewhere. The desktop shows one piece of
+/// work, from a message until it is answered, the waits for the person's
+/// decisions included, as one task of its Task Center. Called on the turn's
+/// thread.
+pub trait Activity: Send + Sync {
+    /// Work begins (`Some`, named) or continues after the person decided
+    /// (`None`). `cancel` stops it, from wherever the work is shown.
+    fn working(&self, title: Option<&str>, cancel: &CancellationToken);
+    fn event(&self, event: &AssistantEvent);
+    /// The turn ended. A wait for the person leaves the work open.
+    fn ended(&self, end: &TurnEnd);
+}
+
+/// The person decides next: the work is not over.
+pub fn waits_for_person(end: &TurnEnd) -> bool {
+    matches!(
+        end,
+        TurnEnd::WaitingForApproval { .. } | TurnEnd::WaitingForTransferConsent { .. }
+    )
+}
+
 pub struct Host {
     assistant: Arc<Mutex<Assistant>>,
     log: Arc<Mutex<Log>>,
     cancel: Mutex<Option<CancellationToken>>,
     store: ConversationStore,
     root: PathBuf,
+    activity: Option<Arc<dyn Activity>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// How a piece of work is named where it is shown: the start of the message.
+fn title_of(text: &str) -> String {
+    let line = text
+        .lines()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .trim();
+    let mut title: String = line.chars().take(60).collect();
+    if line.chars().count() > 60 {
+        title.push('…');
+    }
+    if title.is_empty() {
+        "A question".into()
+    } else {
+        title
+    }
 }
 
 fn busy() -> ToolError {
@@ -81,7 +121,14 @@ impl Host {
             cancel: Mutex::new(None),
             store: ConversationStore::of_project(root),
             root: root.to_path_buf(),
+            activity: None,
         }
+    }
+
+    /// Shows the host's work through `activity`.
+    pub fn with_activity(mut self, activity: Arc<dyn Activity>) -> Self {
+        self.activity = Some(activity);
+        self
     }
 
     pub fn root(&self) -> &Path {
@@ -128,16 +175,20 @@ impl Host {
             w.errors = brief.errors;
             w.warnings = brief.warnings;
         }
-        self.begin(move |a, cancel, sink| a.turn(&text, &card, attachments, cancel, sink))
+        let title = title_of(&text);
+        self.begin(Some(title), move |a, cancel, sink| {
+            a.turn(&text, &card, attachments, cancel, sink)
+        })
     }
 
     /// Continues after the person decided on an approval or gave consent.
     pub fn proceed(&self) -> Result<(), ToolError> {
-        self.begin(|a, cancel, sink| a.resume_turn(cancel, sink))
+        self.begin(None, |a, cancel, sink| a.resume_turn(cancel, sink))
     }
 
     fn begin(
         &self,
+        title: Option<String>,
         work: impl FnOnce(&mut Assistant, &CancellationToken, &mut dyn FnMut(AssistantEvent)) -> TurnEnd
         + Send
         + 'static,
@@ -146,18 +197,37 @@ impl Host {
         if log.running {
             return Err(busy());
         }
+        // Work that waited for the person goes on under the same token: it is
+        // stopped as one, wherever it is shown.
+        let waited = log.end.as_ref().is_some_and(waits_for_person);
         log.events.clear();
         log.end = None;
         log.running = true;
         drop(log);
-        let cancel = CancellationToken::new();
-        *lock(&self.cancel) = Some(cancel.clone());
+        let cancel = {
+            let mut held = lock(&self.cancel);
+            match held.as_ref() {
+                Some(c) if waited && title.is_none() && !c.is_cancelled() => c.clone(),
+                _ => {
+                    let c = CancellationToken::new();
+                    *held = Some(c.clone());
+                    c
+                }
+            }
+        };
         let assistant = Arc::clone(&self.assistant);
         let events = Arc::clone(&self.log);
         let store = self.store.clone();
+        let activity = self.activity.clone();
         std::thread::spawn(move || {
+            if let Some(activity) = &activity {
+                activity.working(title.as_deref(), &cancel);
+            }
             let mut a = lock(&assistant);
             let end = work(&mut a, &cancel, &mut |e| {
+                if let Some(activity) = &activity {
+                    activity.event(&e);
+                }
                 lock(&events).events.push(e);
             });
             // A conversation that cannot be saved is said, not lost silently.
@@ -167,6 +237,9 @@ impl Host {
                 });
             }
             drop(a);
+            if let Some(activity) = &activity {
+                activity.ended(&end);
+            }
             let mut log = lock(&events);
             log.end = Some(end);
             log.running = false;
@@ -185,10 +258,19 @@ impl Host {
         }
     }
 
-    /// Stops the turn in progress; it ends with `Cancelled`.
+    /// Stops the turn in progress; it ends with `Cancelled`. Work that waits
+    /// for the person ends too.
     pub fn cancel(&self) {
         if let Some(c) = lock(&self.cancel).as_ref() {
             c.cancel();
+        }
+        let mut log = lock(&self.log);
+        if !log.running && log.end.as_ref().is_some_and(waits_for_person) {
+            log.end = Some(TurnEnd::Cancelled);
+            drop(log);
+            if let Some(activity) = &self.activity {
+                activity.ended(&TurnEnd::Cancelled);
+            }
         }
     }
 

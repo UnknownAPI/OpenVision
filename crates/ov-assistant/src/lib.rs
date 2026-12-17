@@ -24,7 +24,7 @@ pub mod provider;
 pub mod transfer;
 
 pub use assistant::{Assistant, AssistantEvent, TurnEnd};
-pub use host::{Host, HostState, Progress};
+pub use host::{Activity, Host, HostState, Progress};
 pub use mode::Mode;
 pub use proposal::Proposal;
 pub use provider::{

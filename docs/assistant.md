@@ -35,6 +35,11 @@ Anthropic and Gemini adapters are phase 6 and do not exist yet.
   document; a proposal whose document changed is refused as `stale-revision`.
 - An operation that needs approval waits with *Allow once* / *Refuse*; the first
   transfer of each kind to a remote model waits for consent. Both continue the turn.
+- Each piece of work, from a message until it is answered, the waits for the
+  person's approval or consent included, is one task of the Task Center (kind
+  `assistant.answer`, named by the start of the message): its stage is the tool it
+  uses, *Waiting for your approval* while it waits, and stopping it there stops the
+  answer. A new message while one waits leaves the earlier one ended as it was.
 - Conversations are kept per project in `.openvision/conversations`
   (`openvision.conversation` version 1): without keys, pixels or private reasoning.
 
@@ -86,4 +91,5 @@ Besides the codes of the tools (docs/mcp.md) and the backend:
 | `transfer-consent` | Nothing is sent to a remote model before consent for that kind. |
 | `budget` | The request could exceed the conversation's limit; refused before sending. |
 | `auth`, `not-found`, `rate-limited`, `context-too-long`, `unsupported-input`, `malformed-tool-call`, `network`, `timeout`, `provider-error`, `cancelled` | A provider failure, normalized; the turn ends and the conversation is kept. Nothing falls back to another provider or model. |
+| `step-limit` | The steps of one answer were used (the Task Center's failure code for it). |
 | `release-limit` | An engineering task released its building reserve twice, or without progress since the last release. |
