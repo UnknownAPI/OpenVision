@@ -20,6 +20,9 @@ const LOGGED: usize = 2000;
 const REPEATS: u32 = 2;
 /// Calls in a row without progress before results say so.
 const STALL: u32 = 8;
+/// The least share of a limit of money, tokens or time kept for building
+/// while conditions are open.
+const KEPT_SHARE: f64 = 0.35;
 
 /// Tools that are the task's own and are always carried out.
 pub const OWN: &[&str] = &["begin_task", "task_status", "end_task", "revise_plan"];
@@ -484,9 +487,14 @@ impl Tasks {
             ));
         }
         let left = t.budget.saturating_sub(t.used - 1);
-        if reading(tool, args).is_some()
+        let kept = if left <= t.reserve {
+            Some(format!("the last {left} calls are"))
+        } else {
+            t.kept_back()
+        };
+        if let Some(kept) = kept
+            && reading(tool, args).is_some()
             && !t.reserve_released
-            && left <= t.reserve
             && t.outstanding()
         {
             // Kept back, not spent: the refusal does not use a call.
@@ -494,7 +502,7 @@ impl Tasks {
             return Err(ToolError::new(
                 "reserved-for-building",
                 format!(
-                    "the last {left} calls are kept for changes, runs and evaluations while the task's conditions are open; read less and build: `task_status` shows what is known and what is next, and `revise_plan` with a reason releases the reserve"
+                    "{kept} kept for changes, runs and evaluations while the task's conditions are open; read less and build: `task_status` shows what is known and what is next, and `revise_plan` with a reason releases the reserve"
                 ),
             )
             .with_details(json!({"next": t.next_steps(), "known": t.known_brief()})));
@@ -674,6 +682,38 @@ impl Tasks {
 }
 
 impl Task {
+    /// Which limit of money, tokens or time is down to the share kept for
+    /// building, if one is.
+    fn kept_back(&self) -> Option<String> {
+        let share = (f64::from(self.reserve) / f64::from(self.budget.max(1))).max(KEPT_SHARE);
+        let low = |used: f64, limit: f64| limit > 0.0 && used >= limit * (1.0 - share);
+        if let Some(s) = self.seconds
+            && low(self.started.elapsed().as_secs_f64(), s as f64)
+        {
+            return Some(format!("the last {:.0} % of the time is", share * 100.0));
+        }
+        if let (Some(limit), Some(used)) =
+            (self.usd, self.reported.get("usd").and_then(Value::as_f64))
+            && low(used, limit)
+        {
+            return Some(format!(
+                "the last {:.0} % of the spending limit is",
+                share * 100.0
+            ));
+        }
+        if let (Some(limit), Some(used)) = (
+            self.tokens,
+            self.reported.get("tokens").and_then(Value::as_u64),
+        ) && low(used as f64, limit as f64)
+        {
+            return Some(format!(
+                "the last {:.0} % of the token limit is",
+                share * 100.0
+            ));
+        }
+        None
+    }
+
     fn over_limit(&self) -> Option<String> {
         if self
             .seconds
@@ -1322,5 +1362,24 @@ mod tests {
             .unwrap();
         let e = tasks.admit("describe", &json!({})).unwrap_err();
         assert!(e.message.contains("spending limit"), "{}", e.message);
+    }
+
+    #[test]
+    fn the_share_of_money_kept_for_building_holds_readings_back() {
+        let mut tasks = Tasks::default();
+        tasks
+            .begin(
+                &args(json!({"goal": "g", "calls": 100, "limits": {"usd": 1.0}, "done_when": ["workflow_saved"]})),
+                Survey::default(),
+            )
+            .unwrap();
+        tasks.status(&args(json!({"usage": {"usd": 0.5}}))).unwrap();
+        assert!(tasks.admit("search_catalog", &json!({})).is_ok());
+        tasks.status(&args(json!({"usage": {"usd": 0.7}}))).unwrap();
+        let e = tasks.admit("search_catalog", &json!({})).unwrap_err();
+        assert_eq!(e.code, "reserved-for-building");
+        assert!(e.message.contains("spending limit"), "{}", e.message);
+        // Building goes on.
+        assert!(tasks.admit("edit_workflow", &json!({})).is_ok());
     }
 }
