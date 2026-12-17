@@ -9,6 +9,7 @@
 //   node agent.mjs --model <id> --stage N [--workspace DIR] [--ov-mcp PATH]
 //                  [--commit SHA] [--max-calls N] [--max-seconds N] [--max-cost USD]
 //                  [--config baseline|orchestrated]
+//                  [--cache]  (cache breakpoints on the system and newest message)
 //
 // Configurations (recorded as `config`): `baseline` is the harness of the
 // controlled comparisons, unchanged: every tool declared, every image kept
@@ -54,6 +55,19 @@ if (!stage) throw new Error(`no stage ${stageNumber}`);
 const maxCalls = Number(arg("max-calls", stage.calls));
 const maxSeconds = Number(arg("max-seconds", stage.seconds ?? 900));
 const maxCost = Number(arg("max-cost", stage.cost ?? 1));
+// --cache marks the system message and the newest message as cache
+// breakpoints (cache_control), so a provider that caches on request reads
+// the unchanged prefix at its cached price; one that does not ignores them.
+const cache = process.argv.includes("--cache");
+const marked = (m) => ({ ...m, content: Array.isArray(m.content)
+  ? m.content.map((c, i, all) => (i === all.length - 1 ? { ...c, cache_control: { type: "ephemeral" } } : c))
+  : [{ type: "text", text: m.content ?? "", cache_control: { type: "ephemeral" } }] });
+const outgoing = (list) => {
+  const plain = list.map(({ compacted, about, ...m }) => m);
+  if (!cache) return plain;
+  const last = plain.findLastIndex((m) => m.role !== "assistant");
+  return plain.map((m, i) => (i === 0 || i === last ? marked(m) : m));
+};
 // The owner authorized USD 10 in all, unsuccessful runs included.
 // USD 10 authorized on 2026-12-17, raised to 20 in total the same day.
 const AUTHORIZED = 20;
@@ -167,7 +181,7 @@ if (orchestrated) {
     `The task as it was opened:\n${JSON.stringify(opened)}\nIts rules: ${rules.join("; ")}.`;
 }
 
-const record = { benchmark: "visa-100", stage: stageNumber, name: stage.name, model, provider: endpoint, config,
+const record = { benchmark: "visa-100", stage: stageNumber, name: stage.name, model, provider: endpoint, config, cache,
   prices: { prompt: price.prompt, completion: price.completion }, task_opened: task,
   started: new Date().toISOString(), workspace: workspace ?? null, profile,
   training_allowed: !!stage.training, budget: { calls: maxCalls, seconds: maxSeconds, cost: maxCost },
@@ -254,7 +268,7 @@ while (true) {
     method: "POST",
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json",
       "X-Title": "OpenVision VisA-100 benchmark" },
-    body: JSON.stringify({ model, messages: messages.map(({ compacted, about, ...m }) => m), tools: functions,
+    body: JSON.stringify({ model, messages: outgoing(messages), tools: functions,
       usage: { include: true }, ...(closing ? { tool_choice: "none" } : {}) }),
   });
   const body = await response.json().catch(() => ({ error: { message: `HTTP ${response.status}` } }));
@@ -263,6 +277,8 @@ while (true) {
   record.usage.prompt_tokens += usage.prompt_tokens ?? 0;
   record.usage.completion_tokens += usage.completion_tokens ?? 0;
   record.usage.cost += usage.cost ?? 0;
+  record.usage.cached_tokens = (record.usage.cached_tokens ?? 0) + (usage.prompt_tokens_details?.cached_tokens ?? 0);
+  record.usage.cache_write_tokens = (record.usage.cache_write_tokens ?? 0) + (usage.prompt_tokens_details?.cache_write_tokens ?? 0);
   if (orchestrated) {
     await mcp.call("task_status", { usage: { tokens: record.usage.prompt_tokens + record.usage.completion_tokens, usd: record.usage.cost } })
       .catch(() => null);
@@ -329,7 +345,7 @@ if (answer === null && record.check.passed) record.check.note = "passed on the p
 await reviewer.close();
 if (!workspace) rmSync(root, { recursive: true, force: true });
 
-const name = `${record.started.slice(0, 19).replaceAll(":", "")}-stage${stageNumber}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${orchestrated ? "-orchestrated" : ""}.json`;
+const name = `${record.started.slice(0, 19).replaceAll(":", "")}-stage${stageNumber}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${orchestrated ? "-orchestrated" : ""}${cache ? "-cache" : ""}.json`;
 // A record goes to results/ unless another folder is named (a run against
 // the fake provider of harness-check.mjs); spending is always counted from results/.
 const out = arg("results", results);

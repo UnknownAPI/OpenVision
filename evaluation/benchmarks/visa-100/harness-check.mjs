@@ -96,7 +96,19 @@ const encoded = JSON.stringify(seen.at(-1).messages).length;
 expect("the ceiling counts images by number, not by their encoding",
   record.guard?.images === 2 && record.guard.characters < encoded - 100000, `${JSON.stringify(record.guard)}; ${encoded} characters sent`);
 
-// 2. The spending guard: one request could cost more than is left.
+// 2. With --cache, the system message and the newest message are cache
+// breakpoints, and nothing else is.
+const plainSent = seen.length;
+const cached = await asyncRun(["--config", "orchestrated", "--cache"]);
+expect("the cached run ends", cached.code === 0, cached.text.slice(-600));
+const marks = (s) => s.messages.map((m, i) => (Array.isArray(m.content) && m.content.some((c) => c.cache_control) ? i : -1)).filter((i) => i >= 0);
+const lastTurn = seen.at(-1);
+const newest = lastTurn.messages.findLastIndex((m) => m.role !== "assistant");
+expect("the system message and the newest message are cache breakpoints",
+  JSON.stringify(marks(lastTurn)) === JSON.stringify([0, newest]), JSON.stringify(marks(lastTurn)));
+expect("without --cache nothing is marked", seen.slice(0, plainSent).every((s) => marks(s).length === 0));
+
+// 3. The spending guard: one request could cost more than is left.
 prices = { prompt: "1", completion: "1" };
 const before = seen.length;
 const second = await asyncRun([]);
