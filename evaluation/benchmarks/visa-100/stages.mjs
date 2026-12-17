@@ -237,8 +237,12 @@ ${REPORT(`{"experiment": "t....", "architecture": "...", "task": "...", "status"
       const done = [];
       for (const id of [...new Set(ids)]) {
         const e = answerOf(await call(mcp, "train_ask", { dataset: DATASET, request: { op: "experiment", experiment: id } }));
-        done.push({ id, completed: mentions(e?.status ?? e?.state ?? e?.run, "completed") || mentions(e, "\"completed\""),
-          on_test: mentions(e?.definition?.data ?? e?.data, "\"test\"") });
+        const state = e?.state ?? {};
+        const data = e?.experiment?.definition?.data ?? {};
+        done.push({ id, status: state.status ?? null, completed: !!state.ended && !state.failure,
+          epochs: state.outcome?.facts?.epochs ?? null, best: state.outcome?.best?.values ?? null,
+          architecture: e?.experiment?.definition?.architecture ?? null, task: data.task ?? null,
+          on_test: mentions(data.training, "\"test\"") || mentions(data.validation, "\"test\"") });
       }
       const ok = done.filter((d) => d.completed && !d.on_test);
       const passed = ok.length > 0;
@@ -253,15 +257,26 @@ ${REPORT(`{"experiment": "t....", "architecture": "...", "task": "...", "status"
 with the classical inspection by the engine's numbers. Which is better for production, and why?
 
 ${REPORT(`{"learned_study": "e....", "classical_study": "e....", "learned": {"false_accept_rate": x, "false_reject_rate": x}, "classical": {...}, "choice": "..."}`)}`,
-    async check(answer, { mcp }) {
+    async check(answer, { mcp, record }) {
       const got = lastJson(answer);
-      if (!got?.learned_study) return { passed: false, reason: "no study of the learned model named" };
-      const s = answerOf(await call(mcp, "data_ask", { dataset: DATASET, request: { op: "study", study: got.learned_study } }));
-      const onValidation = mentions(s?.definition ?? s, "\"validation\"");
-      const learned = mentions(s, "ai.") || mentions(s, "model");
-      const passed = !!s && onValidation && learned;
-      return { passed, on_validation: onValidation, uses_a_model: learned, reported: got, study_answer: s,
-        reason: passed ? "the learned model evaluated by a study on validation" : "see the facts" };
+      // A study counts for this stage only if it was made during it: an
+      // earlier stage's study is not this stage's work.
+      const since = record?.started ?? null;
+      const made = [];
+      for (const id of new Set([got?.learned_study, got?.classical_study, ...(String(answer).match(/\be\d{4}\b/g) ?? [])].filter(Boolean))) {
+        const s = answerOf(await call(mcp, "data_ask", { dataset: DATASET, request: { op: "study", study: id } }));
+        const created = s?.record?.created ?? null;
+        made.push({ id, created, in_this_stage: !!created && (!since || created >= since),
+          on_validation: !!s && mentions(s?.record?.definition?.query ?? s?.record?.definition, "\"validation\"") && !mentions(s?.record?.partitions, "\"test\""),
+          uses_a_model: !!s && mentions(s?.record?.definition?.predictions ?? s, "model") });
+      }
+      const learned = made.find((m) => m.in_this_stage && m.on_validation && m.uses_a_model);
+      const classical = made.find((m) => m.in_this_stage && m.on_validation && m !== learned);
+      const passed = !!learned && !!classical && !!got?.choice;
+      return { passed, studies: made, reported: got,
+        reason: passed ? "both evaluated by studies on validation made in this stage, and a choice" :
+          !learned ? "no study of the learned model made in this stage" :
+          !classical ? "no study of a classical inspection made in this stage" : "no choice" };
     },
   },
 

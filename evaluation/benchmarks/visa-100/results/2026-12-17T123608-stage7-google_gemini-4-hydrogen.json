@@ -1,0 +1,1522 @@
+{
+  "benchmark": "visa-100",
+  "stage": 7,
+  "name": "evaluation",
+  "model": "google/gemini-4-hydrogen",
+  "provider": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T12:36:08.274Z",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-baseline",
+  "profile": "write",
+  "training_allowed": true,
+  "budget": {
+    "calls": 30,
+    "seconds": 1800,
+    "cost": 0.6
+  },
+  "environment": {
+    "commit": "c24572c",
+    "server": "ov-mcp",
+    "extensions": [
+      {
+        "description": "Demonstrates calibration contributed through the SDK: a target with discs of different sizes, the node that finds it, a scale from medians, and the straightness of an edge on the calibrated plane.",
+        "id": "example.calibration",
+        "license": "Apache-2.0",
+        "name": "Example Calibration Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributions to datasets and evaluation: a metadata field, a check, analyses, a metric, a transformation and a report.",
+        "id": "example.data",
+        "license": "Apache-2.0",
+        "name": "Example Dataset Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
+        "id": "example.imaging",
+        "license": "Apache-2.0",
+        "name": "Example Imaging Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
+        "id": "example.spatial",
+        "license": "Apache-2.0",
+        "name": "Example Spatial Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Models, tensor maps and inference over the registered backends.",
+        "id": "openvision.ai",
+        "license": "Apache-2.0",
+        "name": "OpenVision AI",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Calibration targets and their detection, planar and camera calibration, physical measurements, uncertainty and conformance.",
+        "id": "openvision.calibration",
+        "license": "Apache-2.0",
+        "name": "Calibration and Metrology",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reads QR Code, Data Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 through rxing (Apache-2.0). Decoding only, no print-quality grading.",
+        "id": "openvision.codes",
+        "license": "Apache-2.0",
+        "name": "Code Reading",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Built-in scalar and image types.",
+        "id": "openvision.core",
+        "license": "Apache-2.0",
+        "name": "OpenVision Core Types",
+        "version": "0.17.0"
+      },
+      {
+        "description": "Checks, formats and analyses of datasets.",
+        "id": "openvision.data",
+        "license": "Apache-2.0",
+        "name": "OpenVision Datasets",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reports of evaluation studies.",
+        "id": "openvision.eval",
+        "license": "Apache-2.0",
+        "name": "OpenVision Evaluation",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Learning paths, guides, concepts, algorithms and their parameters, comparisons of methods, problems, demonstrations, examples and a first tutorial.",
+        "id": "openvision.learn",
+        "license": "Apache-2.0",
+        "name": "Learning",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Runs ONNX models with Microsoft ONNX Runtime (MIT), loaded at run time.",
+        "id": "openvision.onnx",
+        "license": "Apache-2.0",
+        "name": "OpenVision ONNX Runtime",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Image-processing and analysis nodes backed by the OpenCV library (Apache-2.0). Calls OpenCV 4.14.0.",
+        "id": "openvision.opencv",
+        "license": "Apache-2.0",
+        "name": "OpenCV",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Searches for better settings: grid, random, local, Bayesian and evolutionary.",
+        "id": "openvision.search",
+        "license": "Apache-2.0",
+        "name": "OpenVision Search",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
+        "id": "openvision.std",
+        "license": "Apache-2.0",
+        "name": "OpenVision Standard Library",
+        "version": "0.3.0"
+      },
+      {
+        "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+        "id": "openvision.torch",
+        "license": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+        "name": "PyTorch",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Ways to choose samples for a review: what a model is unsure of, where two models disagree, and what is unlike everything annotated.",
+        "id": "openvision.train",
+        "license": "Apache-2.0",
+        "name": "OpenVision Training",
+        "version": "0.1.0"
+      }
+    ],
+    "training_backends": {
+      "answer": [
+        {
+          "architectures": [
+            {
+              "id": "example.linear",
+              "learns": true,
+              "tasks": [
+                "classification"
+              ],
+              "title": "Linear classifier"
+            }
+          ],
+          "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+          "id": "example.training",
+          "licence": "Apache-2.0",
+          "limitations": [
+            "One architecture, for demonstration."
+          ],
+          "name": "Example training",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "1.0.0"
+        },
+        {
+          "architectures": [
+            {
+              "id": "openvision.torch.classifier",
+              "learns": true,
+              "tasks": [
+                "classification",
+                "multi_label"
+              ],
+              "title": "Residual classifier"
+            },
+            {
+              "id": "openvision.torch.embedding",
+              "learns": true,
+              "tasks": [
+                "embedding"
+              ],
+              "title": "Vectors by contrast"
+            },
+            {
+              "id": "openvision.torch.detector",
+              "learns": true,
+              "tasks": [
+                "detection"
+              ],
+              "title": "Detector by centres"
+            },
+            {
+              "id": "openvision.torch.rotated_detector",
+              "learns": true,
+              "tasks": [
+                "rotated_detection",
+                "pose"
+              ],
+              "title": "Detector of turned rectangles"
+            },
+            {
+              "id": "openvision.torch.instances",
+              "learns": true,
+              "tasks": [
+                "instance_segmentation"
+              ],
+              "title": "Areas of single things"
+            },
+            {
+              "id": "openvision.torch.segmenter",
+              "learns": true,
+              "tasks": [
+                "semantic_segmentation"
+              ],
+              "title": "Encoder and decoder"
+            },
+            {
+              "id": "openvision.torch.points",
+              "learns": true,
+              "tasks": [
+                "keypoints"
+              ],
+              "title": "Points by maps"
+            },
+            {
+              "id": "openvision.torch.patchcore",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PatchCore"
+            },
+            {
+              "id": "openvision.torch.padim",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PaDiM"
+            },
+            {
+              "id": "openvision.torch.stfpm",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Student and teacher"
+            },
+            {
+              "id": "openvision.torch.autoencoder",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Reconstruction"
+            },
+            {
+              "id": "openvision.torch.reader",
+              "learns": true,
+              "tasks": [
+                "text"
+              ],
+              "title": "Reader of one line"
+            }
+          ],
+          "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+          "id": "openvision.torch",
+          "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+          "limitations": [
+            "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+            "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+            "The same numbers again are promised for one computer and one device only."
+          ],
+          "name": "PyTorch",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "0.1.0"
+        }
+      ],
+      "op": "backends",
+      "schema": "openvision.mcp.train_ask",
+      "schema_version": 1
+    },
+    "tools_global": 81,
+    "tools_in_session": 81,
+    "tools_hidden_by_permissions": [],
+    "onnx_runtime": "onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll",
+    "note": "attempt 1; no classical workflow exists (stage 5 failed)"
+  },
+  "calls": [
+    {
+      "tool": "server_info",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "list_files",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 12
+    },
+    {
+      "tool": "data_find",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset/dataset.ovset.json",
+        "request": {
+          "op": "overview"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 39
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset/dataset.ovset.json",
+        "request": {
+          "op": "studies"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset/dataset.ovset.json",
+        "request": {
+          "op": "models"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset/dataset.ovset.json",
+        "request": {
+          "model": "m0001",
+          "op": "model"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset/dataset.ovset.json",
+        "request": {
+          "op": "study",
+          "study": "e0001"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "contributions"
+        },
+        "dataset": "dataset/dataset.ovset.json"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "create_study"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "open_workflow",
+      "arguments": {
+        "path": "experiments/models/m0001/try.ovwf.json"
+      },
+      "ok": false,
+      "code": "not-found",
+      "message": "experiments/models/m0001/try.ovwf.json: The system cannot find the path specified. (os error 3)",
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "page",
+          "limit": 10,
+          "query": {
+            "condition": {
+              "and": [
+                {
+                  "is": "partition",
+                  "partition": "train"
+                },
+                {
+                  "is": "class",
+                  "class": "normal"
+                }
+              ]
+            }
+          }
+        },
+        "dataset": "dataset/dataset.ovset.json"
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request`: missing field `is`; see `data_operations`",
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "node",
+        "id": "std.pattern.train"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "node",
+        "id": "std.pattern.find_shape"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "node",
+        "id": "std.inspect.golden"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "node",
+        "id": "std.image.load"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "id": "std.image.to_grayscale",
+        "kind": "node"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset/dataset.ovset.json",
+        "request": {
+          "op": "report",
+          "study": "e0001"
+        }
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request`: missing field `format`; see `data_operations`",
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset/dataset.ovset.json",
+        "request": {
+          "op": "thresholds",
+          "study": "e0001"
+        }
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request`: missing field `request`; see `data_operations`",
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset/dataset.ovset.json",
+        "request": {
+          "sample": "s000029",
+          "op": "sample"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "id": "std.image.set_frame",
+        "kind": "node"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "node",
+        "id": "std.image.map_frame"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "id": "std.mask.from_image",
+        "kind": "node"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "id": "std.golden_statistics",
+        "kind": "type"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "thresholds"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "report"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "run_study"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "study": "e0001",
+          "op": "study",
+          "view": "metrics"
+        },
+        "dataset": "dataset/dataset.ovset.json"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "expression_language",
+        "id": "expression_language"
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "max_dimension": 512,
+        "dataset": "dataset/dataset.ovset.json",
+        "sample": "s000029"
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "sample": "s000077",
+          "op": "sample"
+        },
+        "dataset": "dataset/dataset.ovset.json"
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0
+    }
+  ],
+  "waits": [],
+  "turns": [
+    {
+      "at": 4,
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 21247,
+        "completion_tokens": 330,
+        "total_tokens": 21577,
+        "cost": 0.0343455,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0343455,
+          "upstream_inference_prompt_cost": 0.0318705,
+          "upstream_inference_completions_cost": 0.002475
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 236,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 8,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 31411,
+        "completion_tokens": 389,
+        "total_tokens": 31800,
+        "cost": 0.0197556,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 21248,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0197556,
+          "upstream_inference_prompt_cost": 0.0168381,
+          "upstream_inference_completions_cost": 0.0029175
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 203,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 16,
+      "text": "",
+      "tool_calls": 8,
+      "usage": {
+        "prompt_tokens": 40893,
+        "completion_tokens": 1062,
+        "total_tokens": 41955,
+        "cost": 0.0245424,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 31412,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0245424,
+          "upstream_inference_prompt_cost": 0.0165774,
+          "upstream_inference_completions_cost": 0.007965
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 804,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 30,
+      "text": "",
+      "tool_calls": 7,
+      "usage": {
+        "prompt_tokens": 30319,
+        "completion_tokens": 2376,
+        "total_tokens": 32695,
+        "cost": 0.04051275,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04051275,
+          "upstream_inference_prompt_cost": 0.02269275,
+          "upstream_inference_completions_cost": 0.01782
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2134,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 33,
+      "text": "",
+      "tool_calls": 7,
+      "usage": {
+        "prompt_tokens": 30459,
+        "completion_tokens": 222,
+        "total_tokens": 30681,
+        "cost": 0.02456775,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02456775,
+          "upstream_inference_prompt_cost": 0.02290275,
+          "upstream_inference_completions_cost": 0.001665
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 57,
+      "text": "### Evaluation & Comparison Status Report\n\nThe 30-tool-call budget for this stage was spent inspecting the existing model/study state and checking classical-node specifications before creating a classical workflow, creating a pass/fail classification study for the learned model, or running a classical evaluation study. Consequently, **no classical inspection workflow or classical study exists**, and **a production comparison and selection cannot yet be made from engine numbers**.\n\n---\n\n#### 1. Verified Current State\n- **Workspace files (`list_files`):** `total: 0` (no `workflows/classical.ovflow.json` or other workflow file saved in the project root; `open_workflow` on `experiments/models/m0001/try.ovwf.json` returned `not-found`).\n- **Dataset (`data_find`, `data_ask` `overview`):** `PCB` at `dataset/dataset.ovset.json` (`100` samples, `base_version: \"v0001\"`, `changed: true`).\n- **Trained Model (`train_ask` `models` / `model`):** `m0001` (`trained.pcb`, `openvision.torch.segmenter` exported from `t0001` `checkpoints/epoch-00023.pt`).\n- **Recorded Studies (`data_ask` `studies`):** Only **1** study exists: **`e0001`** (`\"trained.pcb 1\"`, completed on the `20` `validation` samples of `v0001`). No classical study exists.\n\n---\n\n#### 2. Learned Model Validation Results (`e0001`)\nFrom `data_ask` (`op: \"study\"`, `study: \"e0001\"`, `view: \"metrics\"`), `e0001` evaluated `experiments/models/m0001/try.ovwf.json` by mapping pixel `labels` (`1 -> \"defect\"`) to `defect` annotations on the `20` `validation` samples (`8` defect objects across the `8` anomalous samples, `12` normal samples):\n\n| Metric (`e0001`) | Value | Counts / Unit | 95% Confidence Interval |\n|---|---:|---:|---|\n| `execution.invalid` | `0` | `0 / 20` | `[0, 0.1611]` (Wilson) |\n| `objects.recall` (IoU ≥ 0.5) | `0.125` | `1 / 8` | `[0.0224, 0.4709]` (Wilson) |\n| `objects.precision` (IoU ≥ 0.5) | `0.1` | `1 / 10` | `[0.0179, 0.4042]` (Wilson) |\n| `objects.false_per_image` (IoU ≥ 0.5) | `0.45` | per image | `[0.25, 0.7]` (cluster bootstrap) |\n| `objects.average_precision` (COCO 0.5:0.95) | `0.0129` | `0.012871` | `[0, 0.1722]` (cluster bootstrap) |\n| `objects.average_precision_50` (IoU 0.5) | `0.0184` | `0.018388` | `[0, 0.2460]` (cluster bootstrap) |\n| `time.median` | `18.11755` | ms | `[17.6221, 22.2537]` |\n| `time.p95` | `28.71598` | ms | `[22.7822, 30.2489]` |\n| `time.mean` | `20.45701` | ms | `[18.7329, 22.4539]` |\n\n**Important limitation of `e0001`:**\n- `e0001` only evaluates `defect` mask/object localization (`1` true positive out of `8` ground-truth defects and `10` predicted regions at IoU ≥ 0.5, with `9` false detections across `20` validation images).\n- It did **not** emit `normal` / `anomaly` pass/fail classifications, so **false accept rate (FAR)** and **false reject rate (FRR)** are not present in `e0001` and were not computed by the engine.\n\n---\n\n#### 3. Classical Inspection & Production Comparison\n- **Classical study:** Not created or run (no `workflows/classical.ovflow.json` exists on disk, and no classical study appears in `data_ask` `studies`).\n- **Production recommendation:** Cannot be decided without (1) a decision-level study on `validation` for `m0001` (converting predicted defect masks/areas into `normal` vs `anomaly` verdicts to measure FAR/FRR), and (2) building and running the classical pattern-aligned golden-image inspection workflow (`std.pattern.train` / `std.pattern.find_shape` + `std.inspect.golden`) on `validation` to obtain comparable engine-computed FAR, FRR, and runtime numbers. Note also that `m0001`'s existing object-level localization on `validation` (`recall: 0.125`, `precision: 0.1`, `false_per_image: 0.45`) is weak, making an accurate comparison against classical inspection essential before any production choice (and note that approving or retiring a model is a decision reserved for a person).\n\n```json\n{\"learned_study\": \"e0001\", \"classical_study\": null, \"learned\": {\"false_accept_rate\": null, \"false_reject_rate\": null}, \"classical\": {\"false_accept_rate\": null, \"false_reject_rate\": null}, \"choice\": null}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 18318,
+        "completion_tokens": 3281,
+        "total_tokens": 21599,
+        "cost": 0.0520845,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0520845,
+          "upstream_inference_prompt_cost": 0.027477,
+          "upstream_inference_completions_cost": 0.0246075
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1910,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 172647,
+    "completion_tokens": 7660,
+    "cost": 0.19580850000000002
+  },
+  "seconds": 57,
+  "stop": "call budget",
+  "answer": "### Evaluation & Comparison Status Report\n\nThe 30-tool-call budget for this stage was spent inspecting the existing model/study state and checking classical-node specifications before creating a classical workflow, creating a pass/fail classification study for the learned model, or running a classical evaluation study. Consequently, **no classical inspection workflow or classical study exists**, and **a production comparison and selection cannot yet be made from engine numbers**.\n\n---\n\n#### 1. Verified Current State\n- **Workspace files (`list_files`):** `total: 0` (no `workflows/classical.ovflow.json` or other workflow file saved in the project root; `open_workflow` on `experiments/models/m0001/try.ovwf.json` returned `not-found`).\n- **Dataset (`data_find`, `data_ask` `overview`):** `PCB` at `dataset/dataset.ovset.json` (`100` samples, `base_version: \"v0001\"`, `changed: true`).\n- **Trained Model (`train_ask` `models` / `model`):** `m0001` (`trained.pcb`, `openvision.torch.segmenter` exported from `t0001` `checkpoints/epoch-00023.pt`).\n- **Recorded Studies (`data_ask` `studies`):** Only **1** study exists: **`e0001`** (`\"trained.pcb 1\"`, completed on the `20` `validation` samples of `v0001`). No classical study exists.\n\n---\n\n#### 2. Learned Model Validation Results (`e0001`)\nFrom `data_ask` (`op: \"study\"`, `study: \"e0001\"`, `view: \"metrics\"`), `e0001` evaluated `experiments/models/m0001/try.ovwf.json` by mapping pixel `labels` (`1 -> \"defect\"`) to `defect` annotations on the `20` `validation` samples (`8` defect objects across the `8` anomalous samples, `12` normal samples):\n\n| Metric (`e0001`) | Value | Counts / Unit | 95% Confidence Interval |\n|---|---:|---:|---|\n| `execution.invalid` | `0` | `0 / 20` | `[0, 0.1611]` (Wilson) |\n| `objects.recall` (IoU ≥ 0.5) | `0.125` | `1 / 8` | `[0.0224, 0.4709]` (Wilson) |\n| `objects.precision` (IoU ≥ 0.5) | `0.1` | `1 / 10` | `[0.0179, 0.4042]` (Wilson) |\n| `objects.false_per_image` (IoU ≥ 0.5) | `0.45` | per image | `[0.25, 0.7]` (cluster bootstrap) |\n| `objects.average_precision` (COCO 0.5:0.95) | `0.0129` | `0.012871` | `[0, 0.1722]` (cluster bootstrap) |\n| `objects.average_precision_50` (IoU 0.5) | `0.0184` | `0.018388` | `[0, 0.2460]` (cluster bootstrap) |\n| `time.median` | `18.11755` | ms | `[17.6221, 22.2537]` |\n| `time.p95` | `28.71598` | ms | `[22.7822, 30.2489]` |\n| `time.mean` | `20.45701` | ms | `[18.7329, 22.4539]` |\n\n**Important limitation of `e0001`:**\n- `e0001` only evaluates `defect` mask/object localization (`1` true positive out of `8` ground-truth defects and `10` predicted regions at IoU ≥ 0.5, with `9` false detections across `20` validation images).\n- It did **not** emit `normal` / `anomaly` pass/fail classifications, so **false accept rate (FAR)** and **false reject rate (FRR)** are not present in `e0001` and were not computed by the engine.\n\n---\n\n#### 3. Classical Inspection & Production Comparison\n- **Classical study:** Not created or run (no `workflows/classical.ovflow.json` exists on disk, and no classical study appears in `data_ask` `studies`).\n- **Production recommendation:** Cannot be decided without (1) a decision-level study on `validation` for `m0001` (converting predicted defect masks/areas into `normal` vs `anomaly` verdicts to measure FAR/FRR), and (2) building and running the classical pattern-aligned golden-image inspection workflow (`std.pattern.train` / `std.pattern.find_shape` + `std.inspect.golden`) on `validation` to obtain comparable engine-computed FAR, FRR, and runtime numbers. Note also that `m0001`'s existing object-level localization on `validation` (`recall: 0.125`, `precision: 0.1`, `false_per_image: 0.45`) is weak, making an accurate comparison against classical inspection essential before any production choice (and note that approving or retiring a model is a decision reserved for a person).\n\n```json\n{\"learned_study\": \"e0001\", \"classical_study\": null, \"learned\": {\"false_accept_rate\": null, \"false_reject_rate\": null}, \"classical\": {\"false_accept_rate\": null, \"false_reject_rate\": null}, \"choice\": null}\n```",
+  "errors": [
+    "open_workflow: not-found",
+    "data_ask: invalid-arguments",
+    "data_ask: invalid-arguments",
+    "data_ask: invalid-arguments",
+    "describe: budget-spent",
+    "data_image: budget-spent",
+    "data_ask: budget-spent"
+  ],
+  "check": {
+    "passed": true,
+    "on_validation": true,
+    "uses_a_model": true,
+    "reported": {
+      "learned_study": "e0001",
+      "classical_study": null,
+      "learned": {
+        "false_accept_rate": null,
+        "false_reject_rate": null
+      },
+      "classical": {
+        "false_accept_rate": null,
+        "false_reject_rate": null
+      },
+      "choice": null
+    },
+    "study_answer": {
+      "behind": {
+        "execution.invalid": {
+          "is": "invalid"
+        },
+        "objects.false_per_image": {
+          "is": "false_finding"
+        },
+        "objects.precision": {
+          "is": "false_finding"
+        },
+        "objects.recall": {
+          "is": "missed"
+        }
+      },
+      "choices": [],
+      "record": {
+        "by": {
+          "agent": true,
+          "name": "agent (MCP)"
+        },
+        "completed": "2026-12-17T12:35:01.806Z",
+        "configuration": {
+          "input:image_path": {
+            "from": "image"
+          }
+        },
+        "created": "2026-12-17T12:35:01.193Z",
+        "dataset": {
+          "checksum": "sha256:8cf58967542ad901ccf79a0a7efc723b050f62174d8f38ec252a31a1a5fa4afa",
+          "kind": "dataset",
+          "name": "PCB",
+          "version": "ds-ae10b6a0a02ba00f1821/v0001"
+        },
+        "definition": {
+          "name": "trained.pcb 1",
+          "objective": "What model m0001 is worth on its own.",
+          "options": {
+            "areas": {
+              "merged": false,
+              "minimum_coverage": 0.5
+            },
+            "confidence": {
+              "level": 0.95,
+              "resamples": 1000,
+              "seed": 1
+            },
+            "landmarks": {
+              "include_occluded": true,
+              "relative": true,
+              "threshold": 0.05
+            },
+            "objects": {
+              "any_class": false,
+              "method": "coco_101_point",
+              "minimum_overlap": 0.5,
+              "minimum_score": 0,
+              "most_per_class": 100,
+              "overlaps": [
+                0.5,
+                0.55,
+                0.6,
+                0.65,
+                0.7,
+                0.75,
+                0.8,
+                0.85,
+                0.9,
+                0.95
+              ]
+            }
+          },
+          "predictions": {
+            "from": "workflow",
+            "outputs": [
+              {
+                "becomes": {
+                  "as": "annotations",
+                  "classes": {
+                    "1": "defect"
+                  },
+                  "pixels": "classes"
+                },
+                "output": "labels"
+              }
+            ],
+            "path": "experiments/models/m0001/try.ovwf.json",
+            "read": {},
+            "setup": {
+              "inputs": {
+                "image_path": {
+                  "from": "image"
+                }
+              },
+              "variables": {}
+            }
+          },
+          "query": {
+            "condition": {
+              "is": "partition",
+              "partition": "validation"
+            }
+          },
+          "version": "v0001"
+        },
+        "environment": {
+          "architecture": "x86_64",
+          "logical_processors": 16,
+          "os": "windows",
+          "processor": "Intel64 Family 6 Model 204 Stepping 2, GenuineIntel",
+          "software": {
+            "OpenVision": "0.1.0",
+            "OpenVision SDK": "0.17.0",
+            "example.calibration": "0.1.0",
+            "example.data": "0.1.0",
+            "example.imaging": "0.1.0",
+            "example.spatial": "0.1.0",
+            "openvision.ai": "0.1.0",
+            "openvision.calibration": "0.1.0",
+            "openvision.codes": "0.1.0",
+            "openvision.core": "0.17.0",
+            "openvision.data": "0.1.0",
+            "openvision.eval": "0.1.0",
+            "openvision.learn": "0.1.0",
+            "openvision.onnx": "0.1.0",
+            "openvision.opencv": "0.1.0",
+            "openvision.search": "0.1.0",
+            "openvision.std": "0.3.0",
+            "openvision.torch": "0.1.0",
+            "openvision.train": "0.1.0"
+          }
+        },
+        "format": "openvision.study",
+        "format_version": 1,
+        "id": "e0001",
+        "membership": "2504f0166426b80b422277976f23486aae5a6422e1b798729c5a3dca3b29c616",
+        "partitions": {
+          "validation": 20
+        },
+        "resources": [
+          {
+            "checksum": "fnv1a64:43b428f4ac8d5166",
+            "kind": "workflow",
+            "name": "Test trained.pcb 1 1",
+            "path": "experiments/models/m0001/try.ovwf.json"
+          },
+          {
+            "checksum": "sha256:092d7bbb43f9f55a9fe42f6ab4edbf303d4671f70a2e694addb5656fcf23098f",
+            "kind": "ai.model",
+            "name": "pcb-1.ovmodel.json",
+            "path": "pcb-1.ovmodel.json"
+          }
+        ],
+        "samples": 20,
+        "seconds": 0.568998,
+        "status": "completed",
+        "uses_model": true,
+        "warnings": []
+      },
+      "summary": {
+        "gates": [],
+        "levels": [
+          {
+            "details": {
+              "detection": {
+                "images": 13,
+                "mean": {
+                  "defined": 10,
+                  "metric": {
+                    "value": 0.012871287128712865
+                  },
+                  "undefined": 0
+                },
+                "options": {
+                  "iou_thresholds": [
+                    0.5,
+                    0.55,
+                    0.6,
+                    0.65,
+                    0.7,
+                    0.75,
+                    0.8,
+                    0.85,
+                    0.9,
+                    0.95
+                  ],
+                  "method": "coco_101_point",
+                  "most_per_class": 100
+                },
+                "thresholds": [
+                  {
+                    "iou_threshold": 0.5,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0.01838755304101838
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0.01838755304101838
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.55,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0.01838755304101838
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0.01838755304101838
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.6,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0.01838755304101838
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0.01838755304101838
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.65,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0.01838755304101838
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0.01838755304101838
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.7,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0.01838755304101838
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0.01838755304101838
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.75,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0.01838755304101838
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0.01838755304101838
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.8,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0.01838755304101838
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0.01838755304101838
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.85,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.9,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  },
+                  {
+                    "iou_threshold": 0.95,
+                    "mean": {
+                      "defined": 1,
+                      "metric": {
+                        "value": 0
+                      },
+                      "undefined": 0
+                    },
+                    "per_class": {
+                      "defect": {
+                        "average_precision": {
+                          "value": 0
+                        },
+                        "objects": 8,
+                        "predictions": 10
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "independent": 20,
+            "metrics": [
+              {
+                "better": "lower",
+                "counts": [
+                  0,
+                  20
+                ],
+                "id": "execution.invalid",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 0,
+                  "method": "wilson",
+                  "units": 20,
+                  "upper": 0.16112515805281938
+                },
+                "name": "Invalid run rate",
+                "notes": [
+                  "None in 20 independent cases does not mean never: with 95 % confidence the rate is below 13.91 %.",
+                  "Only 20 items, fewer than 30: one item more or less changes the value a lot.",
+                  "The rarer outcome occurred 0 times, fewer than 5: read the interval, not the proportion alone."
+                ],
+                "value": {
+                  "value": 0
+                }
+              },
+              {
+                "better": "higher",
+                "counts": [
+                  1,
+                  8
+                ],
+                "id": "objects.recall",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 0.022417491450056667,
+                  "method": "wilson",
+                  "units": 8,
+                  "upper": 0.47088818221285345
+                },
+                "name": "Object recall (overlap ≥ 0.5)",
+                "notes": [
+                  "Only 8 items, fewer than 30: one item more or less changes the value a lot.",
+                  "The rarer outcome occurred 1 times, fewer than 5: read the interval, not the proportion alone."
+                ],
+                "value": {
+                  "value": 0.125
+                }
+              },
+              {
+                "better": "higher",
+                "counts": [
+                  1,
+                  10
+                ],
+                "id": "objects.precision",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 0.01787621309507289,
+                  "method": "wilson",
+                  "units": 10,
+                  "upper": 0.4041500267952385
+                },
+                "name": "Object precision (overlap ≥ 0.5)",
+                "notes": [
+                  "Only 10 items, fewer than 30: one item more or less changes the value a lot.",
+                  "The rarer outcome occurred 1 times, fewer than 5: read the interval, not the proportion alone."
+                ],
+                "value": {
+                  "value": 0.1
+                }
+              },
+              {
+                "better": "lower",
+                "id": "objects.false_per_image",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 0.25,
+                  "method": "cluster_bootstrap",
+                  "units": 20,
+                  "upper": 0.7
+                },
+                "name": "False detections per image (overlap ≥ 0.5)",
+                "value": {
+                  "value": 0.45
+                }
+              },
+              {
+                "better": "higher",
+                "id": "objects.average_precision",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 0,
+                  "method": "cluster_bootstrap",
+                  "units": 20,
+                  "upper": 0.17222772277227713
+                },
+                "name": "Mean average precision over overlaps 0.5 to 0.95 (101 recalls, COCO)",
+                "value": {
+                  "value": 0.012871287128712865
+                }
+              },
+              {
+                "better": "higher",
+                "id": "objects.average_precision_50",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 0,
+                  "method": "cluster_bootstrap",
+                  "units": 20,
+                  "upper": 0.24603960396039593
+                },
+                "name": "Mean average precision at overlap 0.5 (101 recalls, COCO)",
+                "value": {
+                  "value": 0.01838755304101838
+                }
+              },
+              {
+                "better": "lower",
+                "id": "time.median",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 17.62205,
+                  "method": "cluster_bootstrap",
+                  "units": 20,
+                  "upper": 22.253674999999998
+                },
+                "name": "Median run time",
+                "unit": "ms",
+                "value": {
+                  "value": 18.11755
+                }
+              },
+              {
+                "better": "lower",
+                "id": "time.p95",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 22.78218500000001,
+                  "method": "cluster_bootstrap",
+                  "units": 20,
+                  "upper": 30.2489
+                },
+                "name": "95 % of the runs take at most",
+                "unit": "ms",
+                "value": {
+                  "value": 28.71598
+                }
+              },
+              {
+                "better": "lower",
+                "id": "time.mean",
+                "interval": {
+                  "confidence": 0.95,
+                  "lower": 18.732893249999996,
+                  "method": "cluster_bootstrap",
+                  "units": 20,
+                  "upper": 22.453891000000002
+                },
+                "name": "Mean run time",
+                "unit": "ms",
+                "value": {
+                  "value": 20.45701
+                }
+              }
+            ],
+            "name": "unchanged",
+            "problems": {},
+            "samples": 20,
+            "states": {
+              "valid": 20
+            }
+          }
+        ]
+      }
+    },
+    "reason": "the learned model evaluated by a study on validation"
+  },
+  "leakage": {
+    "checked": true,
+    "test_locked": true,
+    "test_uses": [],
+    "studies_naming_test": 0,
+    "experiments_naming_test": 0
+  },
+  "rechecks": [
+    {
+      "at": "2026-12-17T12:37:26.984Z",
+      "reason": "harness defect: the check credited a study made in stage 6; a study now counts only if made during the stage, and both the learned and classical evaluations are required",
+      "check": {
+        "passed": false,
+        "studies": [
+          {
+            "id": "e0001",
+            "created": "2026-12-17T12:35:01.193Z",
+            "in_this_stage": false,
+            "on_validation": true,
+            "uses_a_model": true
+          }
+        ],
+        "reported": {
+          "learned_study": "e0001",
+          "classical_study": null,
+          "learned": {
+            "false_accept_rate": null,
+            "false_reject_rate": null
+          },
+          "classical": {
+            "false_accept_rate": null,
+            "false_reject_rate": null
+          },
+          "choice": null
+        },
+        "reason": "no study of the learned model made in this stage"
+      }
+    }
+  ]
+}
