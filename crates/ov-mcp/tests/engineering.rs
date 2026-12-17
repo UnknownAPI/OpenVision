@@ -473,9 +473,11 @@ fn a_task_is_judged_by_the_project_and_its_next_steps_list_their_tools() {
     );
     assert_eq!(made["task_status"]["done_when"], "1 of 2 met", "{made}");
     assert_eq!(made["task_status"]["next"]["tool"], "data_run", "{made}");
+    assert_eq!(made["task_status"]["phase"], "construction", "{made}");
     let doc = call(&mut s, "open_workflow", json!({"path": path}))["document"].clone();
     let ran = call(&mut s, "run_workflow", json!({"document": doc}));
     assert_eq!(ran["task_status"]["done_when"], "2 of 2 met", "{ran}");
+    assert_eq!(ran["task_status"]["phase"], "complete", "{ran}");
 
     // A condition names a partition the project has (none here, so any).
     // A revision needs its reason; the report keeps it.

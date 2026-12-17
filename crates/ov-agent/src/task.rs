@@ -25,6 +25,9 @@ const STALL: u32 = 8;
 const KEPT_SHARE: f64 = 0.35;
 /// Readings a release of the reserve allows before it holds again.
 const RELEASED_READINGS: u32 = 4;
+/// Releases a task may grant itself; a further one needs progress (a
+/// change, run or evaluation) since the last.
+const MAX_RELEASES: u32 = 2;
 
 /// Tools that are the task's own and are always carried out.
 pub const OWN: &[&str] = &["begin_task", "task_status", "end_task", "revise_plan"];
@@ -252,6 +255,8 @@ pub struct Task {
     reserve_released: u32,
     /// How often it was released.
     releases: u32,
+    /// The state's version at the last release.
+    released_at: Option<u32>,
     started: std::time::Instant,
     used: u32,
     failed: u32,
@@ -422,6 +427,7 @@ impl Tasks {
             reserve,
             reserve_released: 0,
             releases: 0,
+            released_at: None,
             started: std::time::Instant::now(),
             used: 0,
             failed: 0,
@@ -642,8 +648,27 @@ impl Tasks {
             changed.push("blockers");
         }
         if args.get("release_reserve") == Some(&Value::Bool(true)) {
+            // Exploration the task grants itself is bounded: a second
+            // release needs progress since the first, and there are at most
+            // a few.
+            if t.releases >= MAX_RELEASES {
+                return Err(ToolError::new(
+                    "release-limit",
+                    format!(
+                        "the reserve was released {} times already; build, run or evaluate with what is known, or end the task with its blockers",
+                        t.releases
+                    ),
+                ));
+            }
+            if t.released_at == Some(t.version) {
+                return Err(ToolError::new(
+                    "release-limit",
+                    "nothing changed, ran or was evaluated since the last release: make progress with what is known before reading more",
+                ));
+            }
             t.reserve_released = RELEASED_READINGS;
             t.releases += 1;
+            t.released_at = Some(t.version);
             changed.push("reserve released for a few readings");
         }
         if changed.is_empty() {
@@ -1006,10 +1031,33 @@ impl Task {
                 self.stalled
             ));
         }
+        status["phase"] = json!(self.phase());
         if let Some(first) = self.next_steps().into_iter().next() {
             status["next"] = first;
         }
         status
+    }
+
+    /// Where the work stands, from the project rather than the plan:
+    /// exploration until a candidate exists, then construction until it
+    /// runs, execution until it is evaluated, improvement after, complete
+    /// when every condition is met. A task may move back (a new candidate).
+    fn phase(&self) -> &'static str {
+        if !self.conditions.is_empty() && !self.outstanding() {
+            return "complete";
+        }
+        let candidates = self.candidates();
+        let Some(newest) = candidates.last() else {
+            return "exploration";
+        };
+        if !self.ran_after_change(newest) {
+            return "construction";
+        }
+        let studied = self
+            .new_studies()
+            .iter()
+            .any(|s| s.subject.as_deref().is_some_and(|q| same_path(newest, q)));
+        if studied { "improvement" } else { "execution" }
     }
 
     fn inventory(&self) -> Value {
@@ -1363,6 +1411,13 @@ mod tests {
             .admit("search_catalog", &json!({"kind": "nodes"}))
             .unwrap_err();
         assert_eq!(e.code, "reserved-for-building");
+        // A second release without progress since the first is refused.
+        let e = tasks
+            .revise(&args(
+                json!({"reason": "more ports", "release_reserve": true}),
+            ))
+            .unwrap_err();
+        assert_eq!(e.code, "release-limit");
     }
 
     #[test]
