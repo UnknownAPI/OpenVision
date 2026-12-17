@@ -70,6 +70,9 @@ pub struct Config {
     pub max_benchmark_iterations: u32,
     /// The most items one page of a listing holds.
     pub max_page: usize,
+    /// Whether the tool listing starts with the core group only and grows
+    /// as `use_tools` asks (ADR 0092); every permitted tool stays callable.
+    pub progressive_tools: bool,
 }
 
 impl Config {
@@ -98,6 +101,7 @@ impl Config {
             max_run_operations: 10_000_000,
             max_benchmark_iterations: 1000,
             max_page: 100,
+            progressive_tools: false,
         })
     }
 

@@ -161,3 +161,75 @@ fn edit_commands_have_schemas_and_a_wrong_shape_is_explained() {
     );
     assert!(fine["outcome"].is_object(), "{fine}");
 }
+
+fn declared(s: &AgentService) -> usize {
+    s.tools()
+        .iter()
+        .map(|t| t.name.len() + t.description.len() + t.input_schema.to_string().len())
+        .sum()
+}
+
+#[test]
+fn the_listing_grows_as_needed_and_nothing_is_hidden_for_good() {
+    let root = workspace("progressive");
+    let mut config = Config::new(&[root.clone()], Permission::Write).unwrap();
+    config.allow_training = true;
+    let full = AgentService::new(ov_mcp::registry().unwrap(), config.clone());
+    config.progressive_tools = true;
+    let mut s = AgentService::new(ov_mcp::registry().unwrap(), config);
+    let (all, core) = (declared(&full), declared(&s));
+    let names: Vec<String> = s.tools().into_iter().map(|t| t.name).collect();
+    assert!(names.contains(&"capabilities".to_owned()) && names.contains(&"use_tools".to_owned()));
+    assert!(!names.contains(&"data_ask".to_owned()));
+    // The declarations a client receives first: at most a fifth of all.
+    assert!(core * 5 < all, "core {core} bytes of {all}");
+
+    let caps = call(&mut s, "capabilities", json!({}));
+    let groups = caps["groups"].as_array().unwrap();
+    assert!(
+        groups
+            .iter()
+            .any(|g| g["group"] == "datasets" && g["listed"] == false),
+        "{caps}"
+    );
+    assert!(caps["optional_components"]["opencv"].is_string());
+    assert!(
+        caps["training_backends"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["id"] == "example.training"),
+        "{caps}"
+    );
+
+    // A tool that is not listed is still callable.
+    call(&mut s, "data_operations", json!({"op": "page"}));
+    let used = call(&mut s, "use_tools", json!({"groups": ["datasets"]}));
+    assert!(
+        used["tools"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("data_ask")),
+        "{used}"
+    );
+    assert!(s.tools().iter().any(|t| t.name == "data_ask"));
+    let e = fail(&mut s, "use_tools", json!({"groups": ["teleportation"]}));
+    assert_eq!(e.code, "not-found");
+
+    // Permissions still decide: a read profile lists what it withholds.
+    let mut r = service(&root, Permission::Read);
+    let caps = call(&mut r, "capabilities", json!({}));
+    let withheld = caps["withheld_by_permissions"].as_array().unwrap();
+    assert!(
+        withheld
+            .iter()
+            .any(|w| w["tool"] == "edit_workflow" && w["needs"] == "edit"),
+        "{caps}"
+    );
+    let e = fail(
+        &mut r,
+        "edit_workflow",
+        json!({"document": "d1", "operations": []}),
+    );
+    assert_ne!(e.code, "unknown-tool");
+}

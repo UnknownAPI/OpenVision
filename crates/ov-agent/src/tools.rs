@@ -74,6 +74,119 @@ pub(crate) fn spec(
     }
 }
 
+/// The groups of tools, in order, with what each is for. A listing that
+/// grows as needed starts with `core`; `capabilities` and `use_tools` are
+/// in it.
+pub const GROUPS: &[(&str, &str)] = &[
+    (
+        "core",
+        "what this server is and may do, the catalog of nodes, types and functions, workflow files",
+    ),
+    (
+        "workflows",
+        "open, create, edit (transactions), check, run, test and save workflows",
+    ),
+    (
+        "images",
+        "pixels, values, histograms, profiles, measurements, overlays and handles of a run's images",
+    ),
+    (
+        "resources",
+        "persistent resources: export, inspect, preview, create, reference",
+    ),
+    (
+        "datasets",
+        "versioned datasets: import, query, annotate, split, freeze, evaluation studies",
+    ),
+    (
+        "training",
+        "training backends, experiments, models, their verification and the choice of samples",
+    ),
+    (
+        "optimization",
+        "bounded searches of a workflow's settings on a dataset",
+    ),
+    (
+        "workbench",
+        "profiles, recordings, previews, experiments, comparisons, the project's files, tasks",
+    ),
+    (
+        "calibration",
+        "camera and plane calibration, calibrated measurement",
+    ),
+    ("extensions", "tools that loaded extensions contribute"),
+];
+
+/// The group a tool belongs to.
+pub fn group_of(name: &str) -> &'static str {
+    let prefix = |p: &str| name.starts_with(p);
+    match name {
+        _ if prefix("ext__") => "extensions",
+        _ if prefix("data_")
+            || matches!(
+                name,
+                "read_dataset" | "sample_image" | "edit_dataset" | "run_batch"
+            ) =>
+        {
+            "datasets"
+        }
+        _ if prefix("train_") => "training",
+        _ if prefix("optimize_") => "optimization",
+        _ if prefix("workbench_") => "workbench",
+        _ if prefix("calibration_")
+            || matches!(
+                name,
+                "check_calibration"
+                    | "compare_calibrations"
+                    | "set_calibration_status"
+                    | "image_calibration"
+                    | "measure_calibrated"
+                    | "transform_points"
+            ) =>
+        {
+            "calibration"
+        }
+        "open_workflow"
+        | "new_workflow"
+        | "new_from_template"
+        | "create_starter_workflow"
+        | "list_documents"
+        | "close_workflow"
+        | "inspect_workflow"
+        | "check_expression"
+        | "edit_workflow"
+        | "undo"
+        | "redo"
+        | "save_workflow"
+        | "run_workflow"
+        | "run_tests"
+        | "benchmark_workflow" => "workflows",
+        "get_image"
+        | "get_output"
+        | "inspect_tensor"
+        | "plot_output"
+        | "literal_overlays"
+        | "move_handle"
+        | "move_shape"
+        | "remove_handle"
+        | "create_geometry"
+        | "placements_for_image"
+        | "image_histogram"
+        | "image_profile"
+        | "relate_images"
+        | "sample_values"
+        | "measure_image"
+        | "pin_image" => "images",
+        "export_resource"
+        | "inspect_resource"
+        | "preview_resource"
+        | "create_resource"
+        | "list_resource_formats"
+        | "reference_resource" => "resources",
+        _ => "core",
+    }
+}
+
 /// Every tool, before the profile filters them.
 pub fn all(registry: &Registry) -> Vec<ToolSpec> {
     let (cursor, limit) = paging();
@@ -95,6 +208,25 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
     });
     let literals = |what: &str| json!({"type": "object", "description": format!("{what} by id, as literals of their declared types (the workflow-file form)."), "additionalProperties": true});
     let mut tools = vec![
+        spec(
+            "capabilities",
+            "What can be done here",
+            Permission::Read,
+            true,
+            "A compact account of what this server can do now: the groups of tools and which are listed, tools the permissions withhold (and the permission each needs), what only a person decides, extensions, optional components built in or absent, inference and training backends with their availability, devices. Read it first to plan with what exists; `use_tools` lists a group's tools when you need them.",
+            object(json!({}), &[]),
+        ),
+        spec(
+            "use_tools",
+            "List more tools",
+            Permission::Read,
+            true,
+            "Adds groups of tools to the listing (see `capabilities` for the groups and what each is for). Nothing is hidden for good: a permitted tool can be called whether it is listed or not.",
+            object(
+                json!({"groups": {"type": "array", "items": {"type": "string", "enum": GROUPS.iter().map(|g| g.0).collect::<Vec<_>>()}, "minItems": 1}}),
+                &["groups"],
+            ),
+        ),
         spec(
             "server_info",
             "Server information",

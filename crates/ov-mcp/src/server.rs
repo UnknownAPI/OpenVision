@@ -67,9 +67,14 @@ fn error_result(error: &ToolError) -> CallToolResult {
 
 impl ServerHandler for McpServer {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("ov-mcp", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_tool_list_changed()
+                .build(),
+        )
+        .with_server_info(Implementation::new("ov-mcp", env!("CARGO_PKG_VERSION")))
+        .with_instructions(INSTRUCTIONS)
     }
 
     async fn list_tools(
@@ -86,6 +91,7 @@ impl ServerHandler for McpServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let name = request.name.to_string();
+        let changes_listing = AgentService::listing_changed(&name);
         let arguments = request
             .arguments
             .map(serde_json::Value::Object)
@@ -107,6 +113,11 @@ impl ServerHandler for McpServer {
         })
         .await;
         watcher.abort();
+        if changes_listing && matches!(outcome, Ok(Ok(_))) {
+            // The client asks for the listing again; a client that does not
+            // listen loses nothing, the tools stay callable.
+            let _ = context.peer.notify_tool_list_changed().await;
+        }
         let result = match outcome {
             Ok(Ok(output)) => {
                 let mut result = CallToolResult::structured(output.json);

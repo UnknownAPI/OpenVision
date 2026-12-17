@@ -55,6 +55,8 @@ pub struct AgentService {
     pub(crate) data: Option<ov_eval::service::Desk>,
     pub(crate) training: ov_train::service::TrainingDesk,
     pub(crate) next_document: u64,
+    /// The groups of tools listed when the listing grows as needed.
+    listed: std::collections::BTreeSet<&'static str>,
 }
 
 pub(crate) type Args = serde_json::Map<String, Value>;
@@ -248,6 +250,7 @@ impl AgentService {
             data: None,
             training: ov_train::service::TrainingDesk::new(Default::default()),
             next_document: 0,
+            listed: ["core"].into_iter().collect(),
         }
     }
 
@@ -274,7 +277,16 @@ impl AgentService {
         tools::all(&self.registry)
             .into_iter()
             .filter(|tool| self.config.allows(tool.permission))
+            .filter(|tool| {
+                !self.config.progressive_tools || self.listed.contains(tools::group_of(&tool.name))
+            })
             .collect()
+    }
+
+    /// Whether the last call changed which tools are listed (an adapter
+    /// tells its client then).
+    pub fn listing_changed(name: &str) -> bool {
+        name == "use_tools"
     }
 
     /// Calls a tool. `cancel` stops a run, test suite or benchmark.
@@ -318,6 +330,8 @@ impl AgentService {
         }
         match name {
             "server_info" => json(self.server_info()),
+            "capabilities" => json(self.capabilities()),
+            "use_tools" => json(self.use_tools(&args)?),
             "catalog_summary" => json(self.catalog_summary()),
             "search_catalog" => json(self.search_catalog(&args)?),
             "describe" => json(self.describe(&args)?),
@@ -374,6 +388,106 @@ impl AgentService {
     }
 
     // ----- discovery -------------------------------------------------------
+
+    fn use_tools(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let groups = args
+            .get("groups")
+            .and_then(Value::as_array)
+            .ok_or_else(|| {
+                ToolError::invalid_arguments("`groups` (an array of group names) is required")
+            })?;
+        let mut added = Vec::new();
+        for g in groups {
+            let name = g.as_str().unwrap_or_default();
+            let Some((known, _)) = tools::GROUPS.iter().find(|(n, _)| *n == name) else {
+                return Err(ToolError::new(
+                    "not-found",
+                    format!("there is no group `{name}`; `capabilities` lists them"),
+                ));
+            };
+            self.listed.insert(known);
+            added.push(*known);
+        }
+        let tools: Vec<String> = self
+            .tools()
+            .into_iter()
+            .filter(|t| added.contains(&tools::group_of(&t.name)))
+            .map(|t| t.name)
+            .collect();
+        Ok(result(
+            "use_tools",
+            json!({"listed_groups": self.listed, "tools": tools,
+                   "note": if self.config.progressive_tools { "the listing now holds these tools" } else { "every permitted tool is listed on this server already" }}),
+        ))
+    }
+
+    /// What can be done here, compactly (spec 18.1, item 6).
+    fn capabilities(&mut self) -> Value {
+        let every = tools::all(&self.registry);
+        let groups: Vec<Value> = tools::GROUPS
+            .iter()
+            .map(|(name, purpose)| {
+                let members: Vec<&ToolSpec> = every.iter().filter(|t| tools::group_of(&t.name) == *name).collect();
+                let allowed = members.iter().filter(|t| self.config.allows(t.permission)).count();
+                json!({"group": name, "purpose": purpose, "tools": members.len(), "allowed": allowed,
+                       "listed": !self.config.progressive_tools || self.listed.contains(name)})
+            })
+            .filter(|g| g["tools"].as_u64().unwrap_or(0) > 0)
+            .collect();
+        let withheld: Vec<Value> = every
+            .iter()
+            .filter(|t| !self.config.allows(t.permission))
+            .map(|t| {
+                let needs = if t.permission == Permission::Train {
+                    "write with training allowed"
+                } else {
+                    t.permission.name()
+                };
+                json!({"tool": t.name, "needs": needs})
+            })
+            .collect();
+        let extensions: Vec<String> = self
+            .registry
+            .extensions()
+            .map(|m| m.id.as_str().to_owned())
+            .collect();
+        let optional = json!({
+            "opencv": if cfg!(feature = "opencv") { "built in" } else { "absent from this build: its nodes (`opencv.*`) cannot run" },
+            "onnx_runtime": if cfg!(feature = "onnx") { "built in (the library is loaded when a model runs)" } else { "absent from this build: ONNX models cannot run and training cannot export" },
+        });
+        let inference: Vec<Value> = self
+            .entries("backends")
+            .unwrap_or_default()
+            .into_iter()
+            .map(|e| { let b = e.brief(); json!({"id": b["id"], "availability": e.extra.get("availability"), "devices": e.extra.get("devices")}) })
+            .collect();
+        let training = self
+            .call("train_ask", json!({"request": {"op": "backends"}}), None)
+            .ok()
+            .and_then(|o| o.json.get("answer").cloned())
+            .map(|a| {
+                a.as_array().into_iter().flatten().map(|b| json!({
+                    "id": b["id"], "problem": b["problem"], "remote": b["remote"],
+                    "architectures": b["architectures"].as_array().into_iter().flatten()
+                        .map(|x| json!({"id": x["id"], "tasks": x["tasks"], "learns": x["learns"]})).collect::<Vec<_>>(),
+                })).collect::<Vec<_>>()
+            });
+        result(
+            "capabilities",
+            json!({
+                "profile": self.config.profile.name(),
+                "training_allowed": self.config.allow_training,
+                "groups": groups,
+                "withheld_by_permissions": withheld,
+                "decided_by_a_person": ["accepting annotations", "unlocking a partition", "sending data to another computer", "approving or retiring a model", "deleting experiments, models and checkpoints"],
+                "extensions": extensions,
+                "optional_components": optional,
+                "inference_backends": inference,
+                "training_backends": training,
+                "pretrained_weights": "none is downloaded: an initialization other than `random` needs its file placed in the project (`train_ask architecture` names each one's source)",
+            }),
+        )
+    }
 
     fn server_info(&self) -> Value {
         let permissions: Vec<&str> = [
