@@ -5,7 +5,27 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.5 now (2026-12-17, orchestration built; targeted runs done; the end goal unmet)
+## M9.5 now (2026-12-17, the assistant in the window; benchmark closed, end goal unmet)
+
+- **Phase 2 and the first slice of phase 3 built** after the owner's directive to
+  build the provider infrastructure and the native assistant without further paid
+  requests (USD 2.20 kept): `ov-provider-openai` (OpenAI-compatible, streaming, tool
+  calls, images, usage and cost, cache breakpoints, cancellation, discovery; tested on
+  constructed exchanges over loopback), the desktop host on the person's live
+  documents (sessions shared with the tool layer), and the assistant sheet in the
+  window: conversation, step lines, proposal cards with both sides of each change,
+  Accept / Reject as one undo step, approvals, consent, modes, history, provider setup
+  with the key in the credential store. Described in [assistant.md](assistant.md).
+  Verified with fixtures only: `pnpm test` 830, `ov-assistant` 24, the adapter 9;
+  `e2e/assistant.mjs` (scripted fixture provider) is written and in `pnpm e2e`, not
+  yet run (graphical CI only). No real model has used the assistant; autonomous
+  engineering stays unverified.
+- Next: the Task Center showing assistant turns; image and region attachments from
+  the viewer (and the context card's viewer, dataset and task fields); results of a
+  proposal's run on its card; then the remaining entry points. A paid demonstration
+  only once the integrated product is ready and the owner authorizes it.
+
+### Before the assistant (orchestration built; targeted runs done; the end goal unmet)
 
 - Branch `claude/m9.5-ai-engineering-assistant`, up to date with main after PR #12 (M9.25,
   tag `m9.25-technical-acceptance`); draft pull request for review.

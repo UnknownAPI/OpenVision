@@ -1,0 +1,89 @@
+# The assistant
+
+The assistant is a way of working in the window, not a second program: it reads,
+proposes and runs through the same tools an MCP client uses (`ov-agent`, [ADR
+0087](adr/0087-one-tool-layer-for-every-agent.md)), on the documents the person has
+open. What it may do is decided by the tool layer and the backend, never by the
+prompt. The specification is
+[M9.5](specifications/m9.5-integrated-ai-engineering-assistant.md); what is done
+and verified is in [the acceptance review](m9.5-acceptance-review.md).
+
+## Crates
+
+| Crate | Holds | Network |
+| --- | --- | --- |
+| `ov-assistant` | the `ModelProvider` interface, the conversation loop (`Assistant`), modes, approvals, transfer consent, budgets, the context card, conversations, the scripted `MockProvider`, the desktop `Host` (a turn on its own thread, events read in order) | none |
+| `ov-provider-openai` | the adapter for OpenAI-compatible endpoints: OpenAI, OpenRouter and local servers (Ollama, LM Studio, llama.cpp, vLLM); nothing vendor-specific | the only crate that makes requests |
+| `apps/desktop/src-tauri/src/assistant.rs` | settings, the key in the credential store, the window's commands | through the adapter |
+
+Anthropic and Gemini adapters are phase 6 and do not exist yet.
+
+## In the window
+
+- Opened on demand at the place of the properties; closed it costs nothing and
+  leaves no permanent panel or button. Entry points: *Ask the assistant…* in the
+  palette and **Ctrl+Shift+A** (the specification names Ctrl I, which already opens
+  the picture), *Explain this node* in the properties and the palette, *Diagnose* in
+  the palette when there are diagnostics or the last run failed.
+- What the question is about goes with it as references (the selected nodes) and
+  the context card; the workflow's path, revision, hash and diagnostics are read
+  from the document itself, not from the window.
+- A tool step is one line with its evidence state; the call and its result unfold
+  on request. A proposal is a card with the summary, each change with both sides (the
+  difference the compare view shows, `Session::patch_changes`), the check on a copy,
+  and Accept / Reject. Accepting is one revision and one undo step of the person's
+  document; a proposal whose document changed is refused as `stale-revision`.
+- An operation that needs approval waits with *Allow once* / *Refuse*; the first
+  transfer of each kind to a remote model waits for consent. Both continue the turn.
+- Conversations are kept per project in `.openvision/conversations`
+  (`openvision.conversation` version 1): without keys, pixels or private reasoning.
+
+## Providers and settings
+
+The person gives an address and, if it needs one, a key, then chooses a model from
+those the address describes. No model identifier is written into the program (a
+test checks the assistant's and the adapter's sources). What the address does not
+say (images, tool calls, prices, context) stays unknown and is shown as unknown;
+tools are sent only to a model known to take them, images only to one known to
+take them.
+
+- Settings: `assistant.json` in the application's local data folder (address,
+  chosen model with its capabilities, cache breakpoints, extra request fields,
+  limits, whether remote providers are forbidden). No key in it.
+- The key: the system's credential store (`keyring`: Windows Credential Manager,
+  macOS Keychain, Secret Service) under the address; never returned to the window,
+  never logged; `Secret` prints as redacted.
+- A remote model gets a money limit of USD 1 per conversation unless the person
+  sets one; a model with unknown prices is refused under a money limit.
+- Nothing is requested until the person lists models or sends a message.
+
+## Fixture provider (tests only)
+
+A debug build started for the end-to-end scenarios (`OV_E2E_DEVTOOLS_PORT` set)
+with `OV_ASSISTANT_SCRIPT` naming a JSON file answers with `MockProvider` steps from
+that file (`ov_assistant::mock::script`): each step is `{ "text": … }`,
+`{ "call": { "id", "name", "arguments" } }`, `{ "fail": "<error code>" }` or
+`{ "hang": true }`. The tools it calls are the real ones. A release build ignores
+the variable. `e2e/assistant.mjs` uses it.
+
+## Codes
+
+Besides the codes of the tools (docs/mcp.md) and the backend:
+
+| Code | Meaning |
+| --- | --- |
+| `assistant-unconfigured` | No provider or model is chosen. |
+| `assistant-closed` | The assistant was not started for this window. |
+| `assistant-busy` | A turn is running; decisions, mode and renaming wait for it. |
+| `not-a-folder` | The project folder the assistant would work in is not a folder. |
+| `invalid-settings` | `assistant.json` cannot be read. |
+| `credential-store` | The system's credential store refused to keep or remove the key. |
+| `conversation-not-saved` | The conversation file could not be written. |
+| `not-in-mode` | The tool is not available in the current mode. |
+| `approval-required` | The call waits for the person's approval. |
+| `unknown-approval` | A decision for an approval that is not waiting. |
+| `duplicate-call` | A consequential call id that was already carried out. |
+| `transfer-consent` | Nothing is sent to a remote model before consent for that kind. |
+| `budget` | The request could exceed the conversation's limit; refused before sending. |
+| `auth`, `not-found`, `rate-limited`, `context-too-long`, `unsupported-input`, `malformed-tool-call`, `network`, `timeout`, `provider-error`, `cancelled` | A provider failure, normalized; the turn ends and the conversation is kept. Nothing falls back to another provider or model. |
+| `release-limit` | An engineering task released its building reserve twice, or without progress since the last release. |
