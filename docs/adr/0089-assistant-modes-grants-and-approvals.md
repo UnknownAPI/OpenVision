@@ -1,6 +1,6 @@
 # ADR 0089: modes, grants and approvals enforced by the backend
 
-Status: proposed (M9.5, awaiting the owner's review of the specification)
+Status: accepted (M9.5, with the specification on 2026-12-17)
 
 ## Context
 

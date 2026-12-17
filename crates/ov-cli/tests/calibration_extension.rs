@@ -223,6 +223,7 @@ fn a_method_of_an_extension_calibrates_and_measures_like_a_built_in_one() {
         &file,
         "approved",
         "bench",
+        ov_calib_studio::Decider::Person,
     )
     .unwrap();
     std::fs::remove_dir_all(&dir).unwrap();

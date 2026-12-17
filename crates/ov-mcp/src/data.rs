@@ -81,7 +81,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
                 "Change a dataset or run a study",
                 Permission::Write,
                 false,
-                "Carries out an operation that writes: `create`, `import`, `edit` (one change or a `batch`, with `expected_revision`), `undo`, `redo`, `split`, `freeze`, `propose` with `apply`, `export`, `prepare_training`, `create_study`, `run_study`, `choose_threshold`, `report` with `to`. It is recorded as an agent's: what you annotate is a proposal until a person accepts it; locked partitions and annotations stay as they are.",
+                "Carries out an operation that writes: `create`, `import`, `edit` (one change or a `batch`, with `expected_revision`), `split`, `freeze`, `propose` with `apply`, `export`, `prepare_training`, `create_study`, `run_study`, `choose_threshold`, `report` with `to`. It is recorded as an agent's: what you annotate is a proposal until a person accepts it; locked partitions and annotations stay as they are. `undo` and `redo` belong to the person whose history it is and are refused to an agent.",
                 asked,
             )
         },

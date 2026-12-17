@@ -310,7 +310,7 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   reviewed as the whole way a person goes, in light and dark, narrow and wide,
   with its popups open.
 - AI assistant (M9.5, docs/specifications/m9.5-integrated-ai-engineering-assistant.md,
-  ADR 0087 to 0091, proposed): every agent tool lives once, in `ov-agent`, for MCP
+  ADR 0087 to 0091): every agent tool lives once, in `ov-agent`, for MCP
   clients and the embedded assistant alike; no adapter implements a tool, a
   permission or a confinement of its own. Permissions, approvals, budgets and
   person-only decisions are enforced by `ov-agent` and the services, never by a

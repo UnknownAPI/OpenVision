@@ -35,8 +35,9 @@ See [mcp.md](mcp.md#optimization).
 
 Work on workflow files follows the profiles: `workbench_ask` is `read`,
 `workbench_run` is `run`, `workbench_write` is `write` and writes recordings
-and experiments, never the workflow. Taking an experiment over is refused for
-every profile (`person-required`). A workflow an experiment names must lie under
+and experiments, never the workflow. Taking an experiment over, deleting one,
+committing and fetching a pretrained model are refused for every profile
+(`person-required`), by the workbench service itself (`Workbench::for_agent`). A workflow an experiment names must lie under
 a root like one a request names. See
 [mcp.md](mcp.md#work-on-workflow-files).
 
@@ -69,7 +70,11 @@ unlocking a partition, undoing, discarding a draft, deleting a study. Choosing
 a threshold on a locked partition is refused to everybody. The same goes for
 training: releasing or retiring a model, deleting experiments, checkpoints,
 models and selections, and giving leave to send pictures to another computer
-are a person's, with every flag. Installing a training environment is no
+are a person's, with every flag. A calibration's status is refused to an agent
+except to withdraw trust: `invalidated` and `recalibration_recommended` are
+allowed, `approved`, `validated` and `fitted` are a person's, through
+`set_calibration_status` and `calibration_edit` alike (the calibration service
+refuses them, `Decider::Agent`). Installing a training environment is no
 operation at all, only a command of `ov`. Training on a locked partition is
 refused to everybody. Every path a
 request names, and every linked image and workflow a dataset or study names,

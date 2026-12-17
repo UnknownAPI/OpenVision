@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use ov_calib_studio::{
-    About, Correction, JudgingViews, MeasureRequest, MethodChoice, Progress, Runner, Studio,
-    StudioCommand, StudioError, StudioView, Task, TransformDirection, check_image, compare,
+    About, Correction, Decider, JudgingViews, MeasureRequest, MethodChoice, Progress, Runner,
+    Studio, StudioCommand, StudioError, StudioView, Task, TransformDirection, check_image, compare,
     mark_calibration, measure_on, methods, read_calibration, read_observations, transform,
     validate_with,
 };
@@ -151,6 +151,7 @@ impl AgentService {
             }
         };
         s.set_budget(self.config.run_budget());
+        s.set_decider(Decider::Agent);
         self.check_project(&s)?;
         self.next_document += 1;
         let id = format!("c{}", self.next_document);
@@ -506,7 +507,13 @@ impl AgentService {
         let path = self.config.existing(string(args, "path")?)?;
         let runner = self.calibration_runner(&self.config.roots[0]);
         let status = string(args, "status")?;
-        let c = mark_calibration(&runner, &path, status, string(args, "note")?)?;
+        let c = mark_calibration(
+            &runner,
+            &path,
+            status,
+            string(args, "note")?,
+            Decider::Agent,
+        )?;
         Ok(result(
             "set_calibration_status",
             json!({ "path": self.config.shown(&path), "reference": c.reference, "status": status }),

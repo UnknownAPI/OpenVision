@@ -826,7 +826,7 @@ fn calibration() -> Vec<ToolSpec> {
         "Approve or withdraw a calibration",
         Permission::Write,
         false,
-        "Changes the status in a calibration file (`approved`, `invalidated`, `recalibration_recommended`, …) with a note saying who and why. Version and checksum stay, so workflows that name it see it: an invalidated calibration stops them. Approval is a person's responsibility: use it only when told to.",
+        "Changes the status in a calibration file (`approved`, `invalidated`, `recalibration_recommended`, …) with a note saying who and why. Version and checksum stay, so workflows that name it see it: an invalidated calibration stops them. An agent may only withdraw trust (`invalidated`, `recalibration_recommended`); approving, validating or setting it back to `fitted` is a person's decision and is refused (`person-required`).",
         object(
             json!({"path": {"type": "string"}, "status": {"type": "string"}, "note": {"type": "string"}}),
             &["path", "status", "note"],

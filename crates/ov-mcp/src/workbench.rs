@@ -60,15 +60,10 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
 
 fn tool_for(request: &Request) -> Option<(&'static str, Permission)> {
     use ov_eval::service::Needs;
+    if request.person_only() {
+        return None;
+    }
     Some(match (request, request.needs()) {
-        (
-            Request::ExperimentPromote { .. }
-            | Request::ExperimentDelete { .. }
-            | Request::GitCommit { .. }
-            // Fetching a model is a person's decision after seeing its licence.
-            | Request::Download { .. },
-            _,
-        ) => return None,
         (_, Needs::Read) => ("workbench_ask", Permission::Read),
         (_, Needs::Run) => ("workbench_run", Permission::Run),
         (_, Needs::Write) => ("workbench_write", Permission::Write),
@@ -135,7 +130,8 @@ impl AgentService {
         let bench = Workbench::new(self.registry.clone())
             .limited(self.config.run_budget())
             .with_resources(Self::resources())
-            .confined(self.config.roots.clone());
+            .confined(self.config.roots.clone())
+            .for_agent();
         let answer = bench.ask(request, &watch)?;
         bounded(tool, op, &answer, permission >= Permission::Write)
     }

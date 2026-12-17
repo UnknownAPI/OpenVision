@@ -168,3 +168,32 @@ fn a_stopped_profile_or_recording_says_so_and_keeps_nothing() {
     assert!(ask(json!({"op": "profile", "workflow": flow})).is_ok());
     assert!(ask(json!({"op": "record", "workflow": flow, "to": to})).is_ok());
 }
+
+/// A person's decisions are refused by the service to an agent, whatever
+/// adapter passes the request on, and nothing is touched.
+#[test]
+fn an_agent_is_refused_what_only_a_person_decides() {
+    let folder = Folder::new("agent");
+    let old = folder.file("old.ovexp.json", b"{}");
+    let requests = [
+        json!({"op": "experiment_promote", "experiment": folder.path("part.ovexp.json"),
+            "expected_content_hash": "fnv1a64:0000000000000000"}),
+        json!({"op": "experiment_delete", "folder": folder.path(""), "paths": ["old.ovexp.json"]}),
+        json!({"op": "git_commit", "folder": folder.path(""), "message": "x", "index": "x"}),
+        json!({"op": "download", "id": "squeezenet1.0-12", "folder": folder.path("pretrained"),
+            "licence": "x"}),
+    ];
+    for request in requests {
+        let parsed: Request = serde_json::from_value(request.clone()).unwrap();
+        assert!(parsed.person_only(), "{request}");
+        let e = unwatched(|watch| bench().for_agent().ask(parsed, watch)).unwrap_err();
+        assert_eq!(e.code, "person-required", "{request}");
+    }
+    assert_eq!(std::fs::read(&old).unwrap(), b"{}");
+    assert!(!folder.0.join("pretrained").exists());
+    // An agent still reads and tries things.
+    let listed: Request =
+        serde_json::from_value(json!({"op": "experiments", "folder": folder.path("")})).unwrap();
+    assert!(!listed.person_only());
+    assert!(unwatched(|watch| bench().for_agent().ask(listed, watch)).is_ok());
+}

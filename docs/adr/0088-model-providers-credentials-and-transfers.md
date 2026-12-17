@@ -1,6 +1,6 @@
 # ADR 0088: model providers, credentials and what leaves the computer
 
-Status: proposed (M9.5, awaiting the owner's review of the specification)
+Status: accepted (M9.5, with the specification on 2026-12-17)
 
 ## Context
 
@@ -47,5 +47,5 @@ without a person's consent.
 
 ## Open questions
 
-- The spending limit for real runs (provider decided on 2026-12-17: OpenRouter,
-  through the OpenAI-compatible adapter).
+- None left for M9.5: OpenRouter through the OpenAI-compatible adapter; no spending
+  limit beyond the account's credit (2026-12-17).

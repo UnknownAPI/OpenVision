@@ -99,6 +99,7 @@ fn an_image_is_measured_through_the_calibration_its_workflow_loads() {
         &file,
         "invalidated",
         "dropped",
+        ov_calib_studio::Decider::Person,
     )
     .unwrap();
     let run = session.run().unwrap();

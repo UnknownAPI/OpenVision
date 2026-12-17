@@ -84,6 +84,8 @@ pub struct Workbench {
     roots: Vec<PathBuf>,
     /// Pretrained models that can be fetched.
     downloads: Downloads,
+    /// It acts for an agent: a person's decisions are refused.
+    agent: bool,
 }
 
 impl Workbench {
@@ -94,7 +96,16 @@ impl Workbench {
             resources: Resources::new(),
             roots: Vec::new(),
             downloads: Downloads::default(),
+            agent: false,
         }
+    }
+
+    /// Acts for an agent (a program such as an AI assistant): what only a
+    /// person decides ([`Request::person_only`]) is refused with
+    /// `person-required`, whatever adapter passes the request on.
+    pub fn for_agent(mut self) -> Self {
+        self.agent = true;
+        self
     }
 
     /// What every run may use at most.
@@ -480,6 +491,19 @@ ov_eval::operations! {
 }
 
 impl Request {
+    /// A person's decision: taking an experiment over into its workflow,
+    /// deleting one, committing, and fetching a model after seeing its
+    /// licence. Refused to an agent ([`Workbench::for_agent`]).
+    pub fn person_only(&self) -> bool {
+        matches!(
+            self,
+            Self::ExperimentPromote { .. }
+                | Self::ExperimentDelete { .. }
+                | Self::GitCommit { .. }
+                | Self::Download { .. }
+        )
+    }
+
     /// What it does beside answering.
     pub fn needs(&self) -> Needs {
         match self {
@@ -628,6 +652,12 @@ fn to_json<T: Serialize>(answer: &T) -> Result<Value> {
 impl Workbench {
     /// Carries an operation out.
     pub fn ask(&self, request: Request, watch: &Watch<'_>) -> Result<Value> {
+        if self.agent && request.person_only() {
+            return error(
+                "person-required",
+                "only a person takes an experiment over, deletes one, commits or fetches a model",
+            );
+        }
         match request {
             Request::Plan { workflow } => to_json::<answers::plan>(&self.plan(&workflow)?),
             Request::Profile {
