@@ -1,8 +1,7 @@
 # ADR 0092: engineering operations for agents, after the baseline
 
-Status: proposed (M9.5 amendment of 2026-12-17; derived request schemas, the first
-part, are implemented because the owner authorized that work before approving the
-rest)
+Status: accepted (the owner approved the direction on 2026-12-17, with the M9.5
+amendment it belongs to)
 
 ## Context
 
