@@ -80,6 +80,7 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov resource inspect <file> --json` | `openvision.resource-inspect` |
 | `ov resource formats --json` | `openvision.resource-formats` |
 | `ov backends --json` | `openvision.backends` ([ADR 0047](adr/0047-inference-backends.md)) |
+| `openvision-studio --check <workflow>` (the desktop application, no window) | `openvision.desktop-check`: the run report of one run through the application's own session and libraries ([releasing.md](releasing.md#smoke-tests)) |
 | `ov backends --check <model> [--device D] [--backend B] --json` | `openvision.model-check`: `compatible`, backend, device, provider, notes and `model_schema`, or `code` and `message`; exit 0 yes, 1 no, 2 not answerable (ADR 0060) |
 | `ov calibration methods --json` | `openvision.calibration-methods` |
 | `ov calibration target --to <file> --json` | `openvision.calibration-target` |

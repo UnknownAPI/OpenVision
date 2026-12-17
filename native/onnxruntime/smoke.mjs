@@ -13,6 +13,12 @@
 // application (driven through WebView2's remote debugging, no test build)
 // opens and runs the classification example on ONNX Runtime with the
 // hand-computed result.
+//
+// On hosted runners WebView2 does not take a debugging port from outside a
+// release build (docs/releasing.md, "Verification limits"): there the
+// application's headless check mode runs the classification
+// (OV_SMOKE_APP=check), and the application is started and must open its
+// window.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -80,7 +86,29 @@ const why = JSON.stringify(refused?.availability ?? r.stdout.slice(0, 300));
 check(refused?.availability?.state !== 'available' && why.includes('does not match'), 'a library changed after packaging is refused', why.slice(0, 220));
 
 // 4. The packaged release application runs inference.
-if (windows) {
+const plain = (v) => v?.value ?? v;
+const classify = join(examples, 'onnx-inference', 'classify_brightness.ovflow.json');
+const expected = (out) => plain(out?.label) === 'dark' && Math.abs(plain(out?.score) - 0.9670524) < 1e-5;
+if (windows && process.env.OV_SMOKE_APP === 'check') {
+  const r = spawnSync(join(pkg, 'openvision-studio.exe'), ['--check', classify], { cwd: work, env, encoding: 'utf8', maxBuffer: 1 << 26 });
+  let out = null;
+  try {
+    out = JSON.parse(r.stdout).outputs;
+  } catch {
+    // Reported below.
+  }
+  check(r.status === 0 && expected(out), 'the packaged application classifies with ONNX Runtime, check mode (dark, 0.96705, hand-computed)', `exit ${r.status}, ${plain(out?.label)}, ${plain(out?.score)}`);
+  const app = spawn(join(pkg, 'openvision-studio.exe'), [], { cwd: work, env: { ...env, WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview') }, stdio: 'ignore' });
+  let title = '';
+  for (let waited = 0; waited < 60_000 && app.exitCode === null && title !== 'OpenVision Studio'; waited += 2000) {
+    await new Promise((done) => setTimeout(done, 2000));
+    title = spawnSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid} -ErrorAction SilentlyContinue).MainWindowTitle`], { encoding: 'utf8' }).stdout.trim();
+  }
+  check(app.exitCode === null && title === 'OpenVision Studio', 'the packaged application starts and opens its window', app.exitCode === null ? `window "${title}"` : `exited with ${app.exitCode}`);
+  spawnSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], { stdio: 'ignore' });
+  await new Promise((done) => setTimeout(done, 1000));
+} else if (windows) {
+  // On a desktop: the user interface driven through WebView2's remote debugging.
   const port = 9391;
   const app = spawn(join(pkg, 'openvision-studio.exe'), [], {
     cwd: work,
@@ -91,17 +119,15 @@ if (windows) {
   try {
     page = await connect(port, { timeoutMs: 60_000 });
     await page.waitFor(`typeof window.__TAURI_INTERNALS__?.invoke === 'function'`, 'the application', 60_000);
-    const workflow = join(examples, 'onnx-inference', 'classify_brightness.ovflow.json');
     const result = JSON.parse(
       await page.evaluate(`(async () => {
         const invoke = window.__TAURI_INTERNALS__.invoke;
-        await invoke('open_document', { path: ${JSON.stringify(workflow)} });
-        const run = await invoke('run_workflow');
+        await invoke('open_document', { path: ${JSON.stringify(classify)} });
+        const run = await invoke('run_workflow', { reuse: false });
         return JSON.stringify(run.report.outputs);
       })()`),
     );
-    const plain = (v) => v?.value ?? v;
-    check(plain(result.label) === 'dark' && Math.abs(plain(result.score) - 0.9670524) < 1e-5, 'the packaged application classifies with ONNX Runtime (dark, 0.96705, hand-computed)', `${plain(result.label)}, ${plain(result.score)}`);
+    check(expected(result), 'the packaged application classifies with ONNX Runtime (dark, 0.96705, hand-computed)', `${plain(result.label)}, ${plain(result.score)}`);
     writeFileSync(join(root, 'target', 'package', 'smoke-app.png'), await page.screenshot());
   } catch (e) {
     check(false, 'the packaged application runs the classification example', e.message.slice(0, 300));

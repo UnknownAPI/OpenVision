@@ -1,0 +1,258 @@
+# Release packages for every platform, in two variants (docs/releasing.md):
+#
+#   standard  the default build: no optional native dependency
+#   full      with OpenCV (linked statically, ADR 0034) and ONNX Runtime (the
+#             pinned library bundled beside the executables, loaded at run
+#             time, ADR 0048)
+#
+# Each variant has the desktop application's bundles (NSIS and MSI, a disk
+# image, deb, rpm and AppImage) and an archive of the `ov` command-line
+# interface; the full variant on Windows and Linux also the portable folder of
+# native/onnxruntime/package.mjs. Every package is smoke-tested on the runner
+# that built it. A version tag (v*) collects them, with a SHA-256 checksum
+# file, into a DRAFT GitHub release; a person reviews and publishes it. Run
+# by hand (workflow_dispatch) the packages stay workflow artifacts unless
+# `draft_release` is ticked; nothing is ever published by this workflow. A
+# pull request that changes the release machinery builds and smoke-tests
+# every package the same way, without a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/actions/**
+      - native/release/**
+      - native/onnxruntime/package.mjs
+      - native/onnxruntime/smoke.mjs
+      - apps/desktop/src-tauri/tauri.conf.json
+  workflow_dispatch:
+    inputs:
+      draft_release:
+        description: Also create or update a draft GitHub release (a pre-release named after the commit; never published)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The version in package names. A tag must name the version of the
+  # workspace, the application and package.json (v0.1.0, or v0.1.0-rc.1 for
+  # a pre-release of it); a manual run is a development build of the commit.
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version of the sources and of the tag
+        id: version
+        run: |
+          app=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          npm=$(node -p "require('./apps/desktop/package.json').version")
+          cargo=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' Cargo.toml)
+          echo "tauri.conf.json $app, package.json $npm, Cargo.toml $cargo"
+          if [ "$app" != "$cargo" ] || [ "$npm" != "$cargo" ]; then
+            echo "::error::the versions of tauri.conf.json, package.json and Cargo.toml differ"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+            case "$version" in
+              "$cargo"|"$cargo"-*) ;;
+              *) echo "::error::tag $GITHUB_REF_NAME does not name version $cargo of the sources"; exit 1 ;;
+            esac
+            tag="$GITHUB_REF_NAME"
+          else
+            version="$cargo-dev.${GITHUB_SHA::7}"
+            tag="v$version"
+          fi
+          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "OpenVision $version ($tag), pre-release: $prerelease" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: ${{ matrix.platform.os }}-${{ matrix.platform.arch }} (${{ matrix.variant }})
+    needs: version
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        # The architectures of GitHub's standard runners; the ONNX Runtime
+        # pins of manifest.json cover these (no Intel macOS archive exists).
+        platform:
+          - { runner: windows-latest, os: windows, arch: x64 }
+          - { runner: macos-latest, os: macos, arch: arm64 }
+          - { runner: ubuntu-latest, os: linux, arch: x64 }
+        variant: [standard, full]
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      VARIANT: ${{ matrix.variant }}
+      PLATFORM: ${{ matrix.platform.os }}-${{ matrix.platform.arch }}
+      # linuxdeploy (AppImage) on Ubuntu 24.04: its strip does not know
+      # current ELF sections, and FUSE is not available on the runner.
+      NO_STRIP: "true"
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+      # Windows: hosted runners give a release build no debugging port, so
+      # the portable smoke test runs the application's check mode
+      # (docs/releasing.md, "Verification limits").
+      OV_SMOKE_APP: check
+    steps:
+      - uses: actions/checkout@v4
+      # The same setup as ci.yml, from the shared actions.
+      - uses: ./.github/actions/setup-desktop
+        with:
+          # patchelf for the AppImage and the check of its library, rpm
+          # (rpm2cpio) to unpack the rpm, Xvfb and xwininfo to start the
+          # applications in the smoke test.
+          linux-packages: patchelf rpm xvfb x11-utils
+      - uses: dtolnay/rust-toolchain@stable
+      - if: matrix.variant == 'full'
+        uses: ./.github/actions/setup-opencv
+      - if: matrix.variant == 'full'
+        uses: ./.github/actions/setup-onnxruntime
+      - name: Frontend dependencies
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      # The CLI first: every bundle carries it beside the application
+      # (a Tauri sidecar). For the full variant the ONNX Runtime library (its
+      # archive verified once more, with its digest) and the notices; the
+      # Tauri configuration that puts them into every bundle.
+      - name: Build the CLI (release)
+        run: |
+          features=()
+          if [ "$VARIANT" = full ]; then
+            . native/opencv/env.sh
+            features=(--features opencv,onnx)
+          fi
+          cargo build --release --locked -p ov-cli "${features[@]}"
+      - name: Stage the CLI, the native runtime and notices
+        run: node native/release/release.mjs stage --variant "$VARIANT" --stage "$RUNNER_TEMP/release-stage"
+      - name: Build the application bundles (release)
+        run: |
+          features=()
+          if [ "$VARIANT" = full ]; then
+            . native/opencv/env.sh
+            features=(--features opencv,onnx)
+          fi
+          # beforeBuildCommand runs `pnpm build`: the frontend is built first.
+          cd apps/desktop
+          pnpm tauri build "${features[@]}" --config "$RUNNER_TEMP/release-stage/tauri.release.json"
+
+      # The portable folder of ADR 0048, checked by its own smoke test; on
+      # Windows the packaged application classifies in its check mode and
+      # opens its window.
+      - name: Portable package and its smoke test
+        if: matrix.variant == 'full' && matrix.platform.os != 'macos'
+        run: |
+          node native/onnxruntime/package.mjs
+          node native/onnxruntime/smoke.mjs
+          echo "PORTABLE=target/package/openvision-$PLATFORM-onnx" >> "$GITHUB_ENV"
+      - name: Collect the packages
+        run: |
+          node native/release/release.mjs collect --variant "$VARIANT" --version "$VERSION" \
+            --stage "$RUNNER_TEMP/release-stage" --out "$RUNNER_TEMP/release-out" \
+            ${PORTABLE:+--portable "$PORTABLE"}
+          ls -l "$RUNNER_TEMP/release-out"
+      - name: Smoke test of the packages
+        run: node native/release/smoke.mjs --variant "$VARIANT" --version "$VERSION" --out "$RUNNER_TEMP/release-out" --stage "$RUNNER_TEMP/release-stage"
+      # The digests of exactly the files that were tested, checked again after
+      # the transfer to the release job.
+      - name: Digests of the tested packages
+        working-directory: ${{ runner.temp }}/release-out
+        run: |
+          sha256sum -- * > "../tested-$PLATFORM-$VARIANT.sha256"
+          mv "../tested-$PLATFORM-$VARIANT.sha256" .
+          cat "tested-$PLATFORM-$VARIANT.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openvision-${{ matrix.platform.os }}-${{ matrix.platform.arch }}-${{ matrix.variant }}
+          path: ${{ runner.temp }}/release-out/*
+          if-no-files-found: error
+          compression-level: 0
+
+  # The checksums of every package, and for a tag (or when asked) the draft
+  # release. An existing draft for the tag gets the new files; a published
+  # release is never touched.
+  release:
+    name: Checksums and draft release
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: openvision-*
+          path: assets
+          merge-multiple: true
+      - name: The packages are the ones tested, and their checksums
+        working-directory: assets
+        run: |
+          # Each build job's digests of what it smoke-tested.
+          ls tested-*.sha256
+          [ "$(ls tested-*.sha256 | wc -l)" -eq 6 ] || { echo "::error::expected the digests of six builds"; exit 1; }
+          cat tested-*.sha256 | sha256sum -c --strict -
+          rm tested-*.sha256
+          sha256sum -- * > "../openvision-$VERSION-SHA256SUMS.txt"
+          mv "../openvision-$VERSION-SHA256SUMS.txt" .
+          cat "openvision-$VERSION-SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: assets/openvision-*-SHA256SUMS.txt
+      - name: Draft release (never published here)
+        if: github.event_name == 'push' || inputs.draft_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<EOF
+          OpenVision $VERSION, built from $GITHUB_SHA by [the release workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+
+          Two variants per platform (docs/releasing.md):
+          - **standard**: the default build, no optional native dependency.
+          - **full**: with OpenCV (linked in) and ONNX Runtime (bundled beside the executables, checked against its digest before it is loaded).
+
+          \`openvision-studio-*\` are the desktop application's installers and bundles, \`openvision-cli-*\` the \`ov\` command-line interface, \`*-portable\` a folder that runs without installation. \`openvision-$VERSION-SHA256SUMS.txt\` lists the SHA-256 of every file. Nothing is signed or notarised.
+          EOF
+          prerelease=()
+          [ "$PRERELEASE" = true ] && prerelease=(--prerelease)
+          if gh release view "$TAG" --json isDraft --jq .isDraft > is-draft 2>/dev/null; then
+            if [ "$(cat is-draft)" != true ]; then
+              echo "::error::release $TAG is already published; this workflow does not change it"; exit 1
+            fi
+            gh release upload "$TAG" assets/* --clobber
+          else
+            gh release create "$TAG" assets/* --draft "${prerelease[@]}" \
+              --title "OpenVision $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
+          # What the draft holds, downloaded again and checked.
+          mkdir check
+          gh release download "$TAG" --dir check
+          (cd check && sha256sum -c --strict "openvision-$VERSION-SHA256SUMS.txt")
+          [ "$(ls check | wc -l)" -eq "$(ls assets | wc -l)" ] || { echo "::error::the draft holds other files than were built"; ls check; exit 1; }
+          echo "Draft release $TAG: $(gh release view "$TAG" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
