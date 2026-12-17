@@ -34,7 +34,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
         json!({
             "dataset": {"type": "string", "description": "The folder of the dataset, or its `dataset.ovset.json`, under a root."},
             "version": {"type": "string", "description": "A frozen version (`v0001`) to read; the draft when left out."},
-            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `data_operations` lists them with examples.", "properties": {"op": {"type": "string", "enum": crate::schema::operations(&crate::schema::full::<Request>(), "op")}}, "required": ["op"]}
+            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `data_operations` lists them with examples.", "properties": {"op": {"type": "string"}}, "required": ["op"]}
         }),
         &["dataset", "request"],
     );

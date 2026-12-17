@@ -18,7 +18,7 @@ use crate::tools::{ToolSpec, object, spec};
 pub(crate) fn tools() -> Vec<ToolSpec> {
     let asked = object(
         json!({
-            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `workbench_operations` lists them with examples. Paths lie under a root.", "properties": {"op": {"type": "string", "enum": crate::schema::operations(&crate::schema::full::<Request>(), "op")}}, "required": ["op"]}
+            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `workbench_operations` lists them with examples. Paths lie under a root.", "properties": {"op": {"type": "string"}}, "required": ["op"]}
         }),
         &["request"],
     );

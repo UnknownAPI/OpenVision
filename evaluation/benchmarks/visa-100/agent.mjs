@@ -155,6 +155,16 @@ while (true) {
     messages.push({ role: "user", content: `The ${over} of this stage is spent: no more tool calls. Give your report now, as asked.` });
   }
   compact();
+  // What this request carries, by source, for the attribution of tokens
+  // (spec 18.1, item 8); the bytes as sent, images counted apart.
+  const sent = { tools: JSON.stringify(functions).length, system: 0, goal: 0, assistant: 0, results: 0, images: 0, messages: messages.length };
+  for (const m of messages) {
+    if (m.role === "system") sent.system += m.content.length;
+    else if (m.role === "assistant") sent.assistant += (m.content ?? "").length + JSON.stringify(m.tool_calls ?? []).length;
+    else if (m.role === "tool") sent.results += m.content.length;
+    else if (Array.isArray(m.content)) sent.images += m.content.filter((c) => c.type === "image_url").length;
+    else sent.goal += m.content.length;
+  }
   const response = await fetch(`${endpoint}/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json",
@@ -171,7 +181,7 @@ while (true) {
   const message = body.choices?.[0]?.message;
   if (!message) { stop = "empty response"; break; }
   record.turns.push({ at: Math.round((Date.now() - started) / 1000), text: message.content ?? "",
-    tool_calls: (message.tool_calls ?? []).length, usage });
+    tool_calls: (message.tool_calls ?? []).length, usage, sent });
   messages.push({ role: "assistant", content: message.content ?? "", tool_calls: message.tool_calls });
   if (!message.tool_calls?.length || closing) { answer = message.content ?? ""; break; }
   const images = [];
@@ -185,6 +195,7 @@ while (true) {
       error = { code: "malformed-arguments", message: String(e) };
     }
     const t0 = Date.now();
+    const imagesBefore = images.length;
     if (call.function.name === "harness_wait" && !error) {
       const s = Math.max(1, Math.min(300, Number(args.seconds) || 1));
       await new Promise((r) => setTimeout(r, s * 1000));
@@ -203,7 +214,8 @@ while (true) {
     }
     record.calls.push({ tool: call.function.name, arguments: args, ok: !error, code: error?.code ?? null,
       message: error ? String(error.message ?? "").slice(0, 400) : null, available: available.has(call.function.name),
-      ms: Date.now() - t0 });
+      ms: Date.now() - t0, result_bytes: JSON.stringify(error ? { error } : result ?? null).length,
+      images: images.length - imagesBefore });
     messages.push({ role: "tool", tool_call_id: call.id, content: limit(JSON.stringify(error ? { error } : result), 12000) });
   }
   if (images.length) {

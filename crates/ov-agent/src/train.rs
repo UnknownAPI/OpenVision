@@ -24,7 +24,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
     let asked = object(
         json!({
             "dataset": {"type": "string", "description": "The folder of the dataset, or its `dataset.ovset.json`, under a root. Not needed for `backends`, `environment`, `architecture` and `selectors`."},
-            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `train_operations` lists them with examples.", "properties": {"op": {"type": "string", "enum": crate::schema::operations(&crate::schema::full::<Request>(), "op")}}, "required": ["op"]}
+            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `train_operations` lists them with examples.", "properties": {"op": {"type": "string"}}, "required": ["op"]}
         }),
         &["request"],
     );

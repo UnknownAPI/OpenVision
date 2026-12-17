@@ -97,6 +97,27 @@ Runtime, and outputs a defect mask and labels, but it has no pass/fail decision.
 The test partition therefore stays unevaluated: there is no final workflow to
 evaluate once.
 
+## Where the prompt tokens went
+
+From [tokens.json](tokens.json) (`node tokens.mjs`). The baseline's records hold no
+sizes of results, so these figures are estimates; the method is in the script's
+header.
+
+| Part | Prompt tokens | Share |
+| --- | --- | --- |
+| Sent with every request | 3,026,215 | 62 % |
+| — tool declarations (81 tools, 63 KB; at 4 bytes per token) | about 2,373,000 | about 49 % |
+| — system prompt, goal and notes of earlier stages | about 653,000 | about 13 % |
+| History beyond each run's first request (tool results, 90 images sent again, the model's turns) | 1,848,131 | 38 % |
+| **Total** (2,113,499 of them cached by the provider) | **4,874,346** | |
+
+So half of the input was the same tool declarations, sent 154 times. The history is
+not split further: a least-squares fit by kind did not explain it (R² 0.28) and is
+not reported. The harness now records what each request carries by source (`sent`),
+so later runs are attributed exactly. One cost is the harness's own: it sends every
+image again with every later request. A comparison run keeps that as it was, so that
+it compares the tools and not the harness.
+
 ## Failures by cause
 
 | Cause | Where |

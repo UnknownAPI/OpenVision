@@ -40,9 +40,12 @@ have to become understandable, efficient and reliable for an agent.
    next to `ts`. The same types deserialize the request, so the schema cannot
    drift. A test checks every catalogued example against its derived schema.
    Identifiers carry their pattern and length.
-2. **A tool listing stays compact.** It carries the operations' names as an enum.
-   `*_operations` with `op` answers with that operation's complete schema: its
-   variant, holding only the definitions it reaches (88 bytes to 35 KB).
+2. **A tool listing stays compact.** `*_operations` with `op` answers with that
+   operation's complete schema: its variant, holding only the definitions it
+   reaches (88 bytes to 35 KB). Listing the operations as an enum in the
+   declarations was tried and dropped: it made every request's declarations 12 %
+   larger (7.6 KB), and the declarations were already about half of the baseline's
+   prompt tokens.
 3. **A refusal says what is wrong.** A request that does not deserialize is checked
    against its operation's schema. The refusal lists each problem: the JSON pointer,
    the kind of problem, what was expected and what was found. The schema stays
