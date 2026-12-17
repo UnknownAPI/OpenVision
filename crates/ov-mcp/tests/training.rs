@@ -127,6 +127,11 @@ async fn an_agent_proposes_and_trains_only_where_a_person_allowed_it() {
     let export = json!({"op": "export", "experiment": "t0001"});
     let model = c.ask("train_execute", export).await.unwrap();
     assert_eq!(model["stage"], "compatible");
+    // Its file as every other tool takes it: from the server root.
+    let resource = model["resource"].as_str().unwrap();
+    assert!(resource.starts_with("sides/"), "{model}");
+    let inspected = c.call("inspect_resource", json!({"path": resource})).await;
+    assert!(inspected.is_ok(), "{inspected:?}");
     let test = json!({"condition": {"is": "partition", "partition": "validation"}});
     let evaluate = json!({"op": "evaluate", "model": "m0001", "query": test});
     let evidence = c.ask("train_run", evaluate).await.unwrap();

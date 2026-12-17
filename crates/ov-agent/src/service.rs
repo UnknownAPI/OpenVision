@@ -1439,12 +1439,36 @@ impl AgentService {
         } else {
             ov_engine::Overwrite::Refuse
         };
-        let written = ov_engine::create_starter(&self.registry, &resource, &target, overwrite)
+        let decision = match args.get("decision") {
+            None | Some(Value::Null) => None,
+            Some(Value::Object(d)) => Some(crate::inspection::Decision {
+                threshold: d.get("threshold").and_then(Value::as_f64),
+                source: d
+                    .get("threshold_source")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+            }),
+            Some(_) => return Err(ToolError::invalid_arguments("`decision` is an object")),
+        };
+        let mut made = None;
+        let written =
+            ov_engine::create_starter_with(&self.registry, &resource, &target, overwrite, |w| {
+                match &decision {
+                    None => Ok(w),
+                    Some(d) => {
+                        let (w, m) = crate::inspection::add_decision(w, d)?;
+                        made = Some(m);
+                        Ok(w)
+                    }
+                }
+            })
             .map_err(|e| ToolError::new(e.code, e.message))?;
-        Ok(result(
-            "create_starter_workflow",
-            json!({"path": written.display().to_string()}),
-        ))
+        let mut answer = json!({"path": written.display().to_string()});
+        if let Some(m) = made {
+            answer["measure"] = json!(m.measure);
+            answer["decision"] = m.decision;
+        }
+        Ok(result("create_starter_workflow", answer))
     }
 
     fn inspect_resource(&mut self, args: &Args) -> Result<Value, ToolError> {

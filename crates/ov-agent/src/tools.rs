@@ -530,12 +530,16 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
                 "Write the starter workflow of a resource",
                 Permission::Write,
                 false,
-                "Writes the starter workflow of a resource file under a root to `path` (`*.ovflow.json`, under a root): an ordinary workflow its format offers to try the resource on its own (SDK 0.11, ADR 0058). For a model resource: `ai.model.open` pinned to its version and checksum, `ai.preprocess` with the preprocessing the resource records, `ai.infer`, and the decoder its postprocessing names; input `image_path`. It is checked against the registry first; an existing workflow is refused (`workflow-exists`) unless `overwrite` is true. Codes: `no-starter`, `no-preprocessing`, `no-postprocessing`, `invalid-starter`. Same operation as `ov resource starter` and the Model Manager's Test. Open it with `open_workflow` and run it with `run_workflow`.",
+                "Writes the starter workflow of a resource file under a root to `path` (`*.ovflow.json`, under a root): an ordinary workflow its format offers to try the resource on its own (SDK 0.11, ADR 0058). For a model resource: `ai.model.open` pinned to its version and checksum, `ai.preprocess` with the preprocessing the resource records, `ai.infer`, and the decoder its postprocessing names; input `image_path`. It is checked against the registry first; an existing workflow is refused (`workflow-exists`) unless `overwrite` is true. Codes: `no-starter`, `no-preprocessing`, `no-postprocessing`, `invalid-starter`. Same operation as `ov resource starter` and the Model Manager's Test. Open it with `open_workflow` and run it with `run_workflow`. With `decision` it becomes an inspection: a sample-level measure (`defect_area` for semantic segmentation, `anomaly_score`, `detections`) that a study can evaluate, and an output `pass` only from a threshold with its source (or, for an anomaly model, the image threshold its training recorded). No threshold is invented: without one the answer says the decision is open. A decision is proposed, never approved.",
                 object(
                     json!({
                         "resource": {"type": "string"},
                         "path": {"type": "string"},
-                        "overwrite": {"type": "boolean"}
+                        "overwrite": {"type": "boolean"},
+                        "decision": {"type": "object", "properties": {
+                            "threshold": {"type": "number", "minimum": 0, "description": "The largest measure that passes."},
+                            "threshold_source": {"type": "string", "description": "Where it comes from: a study and `choose_threshold`, an experiment, the part's specification."}
+                        }, "additionalProperties": false}
                     }),
                     &["resource", "path"],
                 ),

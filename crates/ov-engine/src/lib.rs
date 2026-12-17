@@ -69,8 +69,8 @@ pub use recording::{
 };
 pub use resource_files::{
     Overwrite, ResourceComparison, ResourceInfo, compare_resources, create_resource,
-    create_starter, export_resource, format_by_id, format_for_path, import_resource,
-    inspect_resource, preview_resource, starter_workflow,
+    create_starter, create_starter_with, export_resource, format_by_id, format_for_path,
+    import_resource, inspect_resource, preview_resource, starter_workflow,
 };
 pub use testing::{
     CaseReport, Expectation, SuiteReport, TestCase, TestError, TestSuite, run_suite,

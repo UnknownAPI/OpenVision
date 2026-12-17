@@ -1,0 +1,179 @@
+//! From a model to an inspection (ADR 0092, spec 18.1 item 5): the starter
+//! workflow of a model resource with a sample-level measure, and a
+//! decision only where a threshold comes from somewhere named. Nothing here
+//! invents a tolerance: without one the workflow measures and the answer
+//! says that the decision is still open.
+
+use ov_core::ResourceError;
+use serde_json::{Value, json};
+
+/// What a decision is built from, as `create_starter_workflow` takes it.
+pub struct Decision {
+    /// The largest measure that passes.
+    pub threshold: Option<f64>,
+    /// Where the threshold comes from (a study, an experiment, a person's
+    /// specification); recorded in the workflow.
+    pub source: Option<String>,
+}
+
+/// What [`add_decision`] made, for the answer.
+pub struct Made {
+    pub measure: &'static str,
+    pub decision: Value,
+}
+
+fn bad(m: impl Into<String>) -> ResourceError {
+    ResourceError::new("no-decision", m.into())
+}
+
+/// Adds a measure and, with a threshold, a `pass` output to a starter.
+pub fn add_decision(
+    mut workflow: Value,
+    decision: &Decision,
+) -> Result<(Value, Made), ResourceError> {
+    let decoder = workflow["nodes"]["decode"]["type"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    if decision.threshold.is_some()
+        != decision
+            .source
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty())
+    {
+        return Err(bad(
+            "a threshold needs `threshold_source` (the study, experiment or specification it comes from), and a source needs its threshold",
+        ));
+    }
+    if decision
+        .threshold
+        .is_some_and(|t| !t.is_finite() || t < 0.0)
+    {
+        return Err(bad("the threshold is a finite number, 0 or more"));
+    }
+    let (measure, ty, about, expression) = match decoder.as_str() {
+        "ai.segment.semantic" => {
+            workflow["nodes"]["area"] = json!({"type": "std.image.count_nonzero", "type_version": 1,
+                "inputs": {"image": {"connection": {"node": "decode", "port": "mask"}}}});
+            (
+                "defect_area",
+                "core.int",
+                "Pixels the model assigns to a class other than the background, on the reference image's grid.",
+                "$area.count",
+            )
+        }
+        "ai.anomaly.decode" => (
+            "anomaly_score",
+            "core.float",
+            "The model's anomaly score of the image.",
+            "$decode.score",
+        ),
+        "ai.detect" | "ai.detect.rotated" | "ai.segment.instances" => (
+            "detections",
+            "core.int",
+            "How many things the model found.",
+            "$decode.count",
+        ),
+        other => {
+            return Err(bad(format!(
+                "a decision is built for semantic segmentation, anomaly and detection models; this model's decoder is `{other}`: add one with `edit_workflow`"
+            )));
+        }
+    };
+    workflow["nodes"]["measure"] = json!({"type": "std.value.identity", "type_version": 1,
+        "inputs": {"value": {"expression": expression}}});
+    workflow["outputs"][measure] =
+        json!({"type": ty, "description": about, "source": {"node": "measure", "port": "result"}});
+    let open = json!({"state": "open",
+        "why": "no threshold was given: none is invented. Choose one on validation data (a study of this measure, then `choose_threshold`) or take it from the part's specification, then add it with a threshold and its source.",
+        "measure": measure});
+    let made = match (decoder.as_str(), decision.threshold, &decision.source) {
+        (_, Some(threshold), Some(source)) => {
+            let limit = format!("max_{measure}");
+            workflow["inputs"][&limit] = json!({"type": "core.float", "default": threshold,
+                "description": format!("The largest {measure} that passes. Source: {source}. Proposed, not approved: a person approves a production decision.")});
+            workflow["nodes"]["decision"] = json!({"type": "std.value.identity", "type_version": 1,
+                "inputs": {"value": {"expression": format!("$measure.result <= @{limit}")}}});
+            workflow["outputs"]["pass"] = json!({"type": "core.bool",
+                "description": format!("Whether {measure} is at most `{limit}` ({source})."),
+                "source": {"node": "decision", "port": "result"}});
+            json!({"state": "proposed", "output": "pass", "rule": format!("{measure} <= {threshold}"), "input": limit,
+                   "source": source, "approved": false})
+        }
+        ("ai.anomaly.decode", None, _) => {
+            // The decoder's thresholds are the training's, recorded in the model.
+            workflow["nodes"]["decision"] = json!({"type": "std.value.identity", "type_version": 1,
+                "inputs": {"value": {"expression": "$decode.anomalous == false"}}});
+            workflow["outputs"]["pass"] = json!({"type": "core.bool",
+                "description": "Whether the model's decoder finds the image normal, by the image threshold its training recorded on normal samples.",
+                "source": {"node": "decision", "port": "result"}});
+            json!({"state": "proposed", "output": "pass", "rule": "the decoder's image threshold",
+                   "source": "the model's training (recorded in the model resource)", "approved": false})
+        }
+        _ => open,
+    };
+    Ok((
+        workflow,
+        Made {
+            measure,
+            decision: made,
+        },
+    ))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn starter(decoder: &str) -> Value {
+        json!({"nodes": {"decode": {"type": decoder}}, "outputs": {}, "inputs": {}})
+    }
+
+    #[test]
+    fn no_threshold_is_invented() {
+        let (w, made) = add_decision(
+            starter("ai.segment.semantic"),
+            &Decision {
+                threshold: None,
+                source: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(made.measure, "defect_area");
+        assert_eq!(made.decision["state"], "open");
+        assert!(w["outputs"].get("pass").is_none());
+        assert_eq!(w["nodes"]["area"]["type"], "std.image.count_nonzero");
+        let unsourced = add_decision(
+            starter("ai.segment.semantic"),
+            &Decision {
+                threshold: Some(10.0),
+                source: None,
+            },
+        );
+        assert_eq!(unsourced.err().unwrap().code, "no-decision");
+    }
+
+    #[test]
+    fn a_sourced_threshold_becomes_a_proposed_decision() {
+        let d = Decision {
+            threshold: Some(120.0),
+            source: Some("study e0003, choose_threshold".into()),
+        };
+        let (w, made) = add_decision(starter("ai.segment.semantic"), &d).unwrap();
+        assert_eq!(made.decision["approved"], false);
+        assert_eq!(w["inputs"]["max_defect_area"]["default"], 120.0);
+        assert!(
+            w["inputs"]["max_defect_area"]["description"]
+                .as_str()
+                .unwrap()
+                .contains("e0003")
+        );
+        assert_eq!(
+            w["nodes"]["decision"]["inputs"]["value"]["expression"],
+            "$measure.result <= @max_defect_area"
+        );
+        let other = add_decision(starter("ai.classify"), &d);
+        assert_eq!(other.err().unwrap().code, "no-decision");
+    }
+}

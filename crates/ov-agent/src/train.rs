@@ -164,8 +164,43 @@ impl AgentService {
         let Some(desk) = &self.data else {
             return Err(ToolError::new("internal", "no datasets are open"));
         };
-        let answer = (self.training).ask(desk, &dataset, request, &by, &watch)?;
+        let mut answer = (self.training).ask(desk, &dataset, request, &by, &watch)?;
+        // One path base for every tool (L4 of the baseline): a model's or a
+        // workflow's file as the other tools take it, from the server root.
+        if !dataset.as_os_str().is_empty() {
+            self.rebase(&mut answer, &ov_data::folder_of(&dataset), 0);
+        }
         bounded(tool, op, &answer, permission >= Permission::Write)
+    }
+
+    /// Paths of files (`resource`, `workflow`, `file`, `path`) that the
+    /// training service gives relative to the dataset's folder, made
+    /// relative to the server root as every tool takes them.
+    fn rebase(&self, value: &mut Value, folder: &std::path::Path, depth: u32) {
+        if depth > 16 {
+            return;
+        }
+        match value {
+            Value::Object(map) => {
+                for (key, v) in map.iter_mut() {
+                    let relative = v.as_str().filter(|s| {
+                        matches!(key.as_str(), "resource" | "workflow" | "file" | "path")
+                            && !s.is_empty()
+                            && !std::path::Path::new(s).is_absolute()
+                    });
+                    match relative.and_then(|s| folder.join(s).canonicalize().ok()) {
+                        Some(found) if self.config.holds(&found) => {
+                            *v = json!(self.config.shown(&found))
+                        }
+                        _ => self.rebase(v, folder, depth + 1),
+                    }
+                }
+            }
+            Value::Array(items) => items
+                .iter_mut()
+                .for_each(|v| self.rebase(v, folder, depth + 1)),
+            _ => {}
+        }
     }
 }
 

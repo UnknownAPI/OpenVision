@@ -13,6 +13,7 @@ mod calibration;
 pub mod config;
 mod data;
 pub mod error;
+pub mod inspection;
 mod optimize;
 pub mod png;
 pub mod schema;

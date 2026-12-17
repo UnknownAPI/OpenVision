@@ -703,9 +703,22 @@ pub fn create_starter(
     to: &Path,
     overwrite: Overwrite,
 ) -> Result<std::path::PathBuf, ResourceError> {
+    create_starter_with(registry, resource, to, overwrite, Ok)
+}
+
+/// Like [`create_starter`], with the starter changed by `change` before it
+/// is checked and written: what a host adds to it (a decision, say) is
+/// held to the same checks.
+pub fn create_starter_with(
+    registry: &Registry,
+    resource: &Path,
+    to: &Path,
+    overwrite: Overwrite,
+    change: impl FnOnce(serde_json::Value) -> Result<serde_json::Value, ResourceError>,
+) -> Result<std::path::PathBuf, ResourceError> {
     let fail = |code: &'static str, m: String| ResourceError::new(code, m);
     let relative = relative_path(to.parent().unwrap_or(Path::new("")), resource);
-    let workflow = starter_workflow(registry, resource, &relative)?;
+    let workflow = change(starter_workflow(registry, resource, &relative)?)?;
     let text = serde_json::to_string_pretty(&workflow)
         .map_err(|e| fail("invalid-starter", e.to_string()))?;
     let parsed = crate::Workflow::from_json(&text).map_err(|e| {
