@@ -69,6 +69,66 @@ harness reference so that the later stages could start. 19 runs in total.
 **Test partition:** locked from stage 2 on. No study, experiment or optimization used
 it; the harness audited this after every stage.
 
+## The controlled comparison after phase 1b (2026-12-17)
+
+The same model (`google/gemini-4-hydrogen` through OpenRouter), the same eleven stages,
+goals, checks, budgets and permissions, the same data, and a fresh project
+(`Documents/OpenVision-benchmark/visa-100-phase1b`). The harness was not changed: every
+tool listed, images re-sent in the history as before. Only the server changed: phase 1b
+at `5bed42a`, then `e037d38` from stage 4's second attempt on. The tally comes from the
+records alone (`node compare.mjs --a visa-100-baseline --b visa-100-phase1b --a-also
+stage1-`, saved as [comparison-phase1b.json](comparison-phase1b.json)).
+
+| Stage | Baseline | Phase 1b |
+| --- | --- | --- |
+| 1 tool discovery | passed, 3rd attempt; 50 calls; USD 0.33 | passed, 1st; 18 calls; USD 0.16 |
+| 2 dataset import | **failed** 3 times, completed by the harness; 128 calls, 27 refused | passed, 1st: images, labels, partitions, 40 masks, test locked, frozen; 41 calls, 4 refused |
+| 3 dataset analysis | passed; 28 calls, 6 refused | passed; 25 calls, 0 refused |
+| 4 first workflow | **failed** twice, nothing saved | passed, 2nd: an image input, a decision and a mask, run on training samples |
+| 5 classical inspection | failed, no workflow | failed, no workflow |
+| 6 training | passed, 2nd | passed, 3rd (the 1st void, see below) |
+| 7 evaluation | failed | failed |
+| 8 optimization | failed | failed |
+| 9 failure analysis | failed | passed: two real failures, each looked at |
+| 10 ONNX verification | passed | passed; 9 calls; USD 0.08 |
+| 11 final workflow | failed, no workflow | failed, no workflow |
+| **Total** | **4 of 11**, 19 runs, 715 calls, 106 refused (15 %), USD 5.45, 4.87 M prompt tokens | **7 of 11**, 15 runs, 540 calls, 44 refused (8 %), USD 6.03, 5.50 M prompt tokens |
+
+What changed between the attempts, and what is not comparable:
+
+- Stage 4, first attempt: a valid workflow was saved, but its only run was refused as
+  1 MB, because a sample run listed each mask whole. Fixed in `e037d38` (large outputs by
+  their kind and size) before the second attempt. The stage's check looked for output
+  ids where the interface keys outputs by name; it had never been reached in the
+  baseline. Fixed, and the first attempt judged again (still failed).
+- Stage 6, first attempt: void. The server found the m9.5 worktree's `training/torch`,
+  which has no environment, where the baseline's found the main checkout's; the model
+  reported the missing environment correctly. Later attempts set `OV_TRAINING_WORKERS` to
+  the baseline's folder. Its USD 0.18 is counted above.
+- A stage 7 run stopped by hand before writing a record cost USD 0.04 (the account's usage
+  less the records); it is kept in `2026-12-17T151500-unrecorded-spend.json`.
+
+What it shows:
+
+- The improvements for data work hold: import, masks, locking and freezing in one
+  attempt instead of three failed ones and a harness completion; refusals halved; a first
+  workflow built, run and saved where the baseline saved none.
+- **The end goal is still not reached.** No stage produced a final inspection workflow
+  evaluated on validation (stages 5, 7, 8 and 11 failed). In each, the model spent its
+  call budget reading: schemas (`*_operations` with `form`), node and command
+  descriptions, catalog searches, study results. It made few or no edits. In stage 11 it
+  never called `create_starter_workflow`, which makes an inspection from a model in one
+  call. Valid requests and successful single calls did not add up to an engineered
+  result.
+- Cost per stage rose where the model read more (stage 4: USD 1.19 over two attempts,
+  stage 5: USD 1.17). Tool declarations were 10.1 M of the 16.9 M characters counted (60 %; goals and system prompts not counted),
+  results 6.1 M. Images were re-sent in every turn, as in the baseline harness.
+
+Next, from these runs: make the way from a goal to a first change short (what to do
+next, in the answer to a schema or a description; the inspection-from-a-model and dataset
+operations named where an agent looks first), then measure the progressive tool listing
+and bounded image context separately from this comparison.
+
 ## Engineering results
 
 The only evaluation made is study **e0001**: model m0001 (the stage 6 segmenter)

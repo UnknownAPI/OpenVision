@@ -5,7 +5,7 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.5 now (2026-12-17, specification approved and amended after the baseline; phase 1 in progress)
+## M9.5 now (2026-12-17, phase 1b built; controlled comparison done)
 
 - Branch `claude/m9.5-ai-engineering-assistant`, up to date with main after PR #12 (M9.25,
   tag `m9.25-technical-acceptance`); draft pull request for review.
@@ -37,7 +37,28 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
 - **Derived request schemas done** (criteria 53, 54 implemented): `schema` features in 13
   crates, `ov_agent::schema` (per-operation schemas, a checker with pointers, a portable
   projection, `parse`), used by the data, training, optimization and workbench tools.
-- Next: the owner's approval of the amendment; then phase 1b in slices: batch node
+- **Phase 1b (approved 2026-12-17) built and measured.** Batch discovery and edit
+  command schemas, capabilities and progressive tool groups, dataset runs
+  (`run_samples`), `read_text`, inspection from a model (`create_starter_workflow` with a
+  sourced decision, the image as input), the task lifecycle (`begin_task`, refusal of
+  repeated malformed calls), engineering guidance, image regions and thumbnails, compact
+  import reports, portable schemas (`form: portable`) accepted by a real provider in four
+  cases (`schema-check.mjs`, USD 0.35), a scripted proof without a model (`proof.mjs`,
+  13 of 13). Ledger rows 53 to 69.
+- **Controlled comparison done** (same model, harness, budgets; fresh project
+  `Documents/OpenVision-benchmark/visa-100-phase1b`): 7 of 11 stages against 4, refusals
+  8 % against 15 %, no harness completion, USD 6.03 against 5.45. The end goal is not
+  reached: stages 5, 7, 8 and 11 failed with the call budget spent on reading schemas and
+  descriptions; no final evaluated workflow. Report in the results README. Training runs
+  need `OV_TRAINING_WORKERS` set to the main checkout's `training/torch` (the worktree
+  has no environment).
+- Spent: USD 11.87 of the 20 authorized (account usage checked against the records).
+  Left by the owner's allocation: about 5.50 for a second model, 1.55 reserve.
+- Next: shorten the way from a goal to a first change (the next step in answers to
+  schemas and descriptions; inspection-from-a-model and dataset runs where an agent looks
+  first), then measure progressive tools and image context apart from the comparison, then
+  the second model after discovering models and prices.
+- Earlier next (done): the owner's approval of the amendment; then phase 1b in slices: batch node
   definitions and the workflow transaction first, then datasets in runs and imports,
   model to inspection, references, availability, the task lifecycle; token attribution of
   the baseline can start at once (records exist). The macOS ONNX Runtime job on main

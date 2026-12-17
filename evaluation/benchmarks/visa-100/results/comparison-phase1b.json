@@ -1,0 +1,412 @@
+{
+ "series": {
+  "a": "visa-100-baseline",
+  "b": "visa-100-phase1b"
+ },
+ "table": {
+  "1": {
+   "a": {
+    "attempts": 3,
+    "passed": true,
+    "calls": 50,
+    "refused": 1,
+    "cost": 0.33275445000000003,
+    "prompt_tokens": 219868,
+    "completion_tokens": 14014,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 1,
+    "passed": true,
+    "calls": 18,
+    "refused": 3,
+    "cost": 0.162333675,
+    "prompt_tokens": 74741,
+    "completion_tokens": 8883,
+    "sent": {
+     "tools": 180128,
+     "results": 135682,
+     "images": 0,
+     "assistant": 5195
+    },
+    "harness": 0
+   }
+  },
+  "2": {
+   "a": {
+    "attempts": 3,
+    "passed": false,
+    "calls": 128,
+    "refused": 27,
+    "cost": 0.8514755250000001,
+    "prompt_tokens": 782639,
+    "completion_tokens": 15858,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 1
+   },
+   "b": {
+    "attempts": 1,
+    "passed": true,
+    "calls": 41,
+    "refused": 4,
+    "cost": 0.42342945,
+    "prompt_tokens": 412163,
+    "completion_tokens": 5068,
+    "sent": {
+     "tools": 864996,
+     "results": 586495,
+     "images": 0,
+     "assistant": 49775
+    },
+    "harness": 0
+   }
+  },
+  "3": {
+   "a": {
+    "attempts": 1,
+    "passed": true,
+    "calls": 28,
+    "refused": 6,
+    "cost": 0.21071009999999998,
+    "prompt_tokens": 189833,
+    "completion_tokens": 6918,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 1,
+    "passed": true,
+    "calls": 25,
+    "refused": 0,
+    "cost": 0.253561125,
+    "prompt_tokens": 198566,
+    "completion_tokens": 6178,
+    "sent": {
+     "tools": 432498,
+     "results": 243024,
+     "images": 2,
+     "assistant": 13222
+    },
+    "harness": 0
+   }
+  },
+  "4": {
+   "a": {
+    "attempts": 2,
+    "passed": false,
+    "calls": 130,
+    "refused": 20,
+    "cost": 0.67365135,
+    "prompt_tokens": 638464,
+    "completion_tokens": 11432,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 2,
+    "passed": true,
+    "calls": 103,
+    "refused": 5,
+    "cost": 1.1922039,
+    "prompt_tokens": 1201250,
+    "completion_tokens": 38561,
+    "sent": {
+     "tools": 2162490,
+     "results": 1595605,
+     "images": 57,
+     "assistant": 210835
+    },
+    "harness": 0
+   }
+  },
+  "5": {
+   "a": {
+    "attempts": 1,
+    "passed": false,
+    "calls": 86,
+    "refused": 18,
+    "cost": 0.48474720000000004,
+    "prompt_tokens": 446306,
+    "completion_tokens": 7690,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 1,
+    "passed": false,
+    "calls": 75,
+    "refused": 1,
+    "cost": 1.167002175,
+    "prompt_tokens": 909380,
+    "completion_tokens": 19991,
+    "sent": {
+     "tools": 1081245,
+     "results": 921007,
+     "images": 276,
+     "assistant": 106177
+    },
+    "harness": 0
+   }
+  },
+  "6": {
+   "a": {
+    "attempts": 2,
+    "passed": true,
+    "calls": 62,
+    "refused": 7,
+    "cost": 0.660702825,
+    "prompt_tokens": 701818,
+    "completion_tokens": 20316,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 3,
+    "passed": true,
+    "calls": 91,
+    "refused": 14,
+    "cost": 0.82752,
+    "prompt_tokens": 802056,
+    "completion_tokens": 24249,
+    "sent": {
+     "tools": 1802075,
+     "results": 764519,
+     "images": 0,
+     "assistant": 106186
+    },
+    "harness": 0
+   }
+  },
+  "7": {
+   "a": {
+    "attempts": 2,
+    "passed": false,
+    "calls": 65,
+    "refused": 10,
+    "cost": 0.620737425,
+    "prompt_tokens": 456632,
+    "completion_tokens": 26957,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 2,
+    "passed": false,
+    "calls": 64,
+    "refused": 10,
+    "cost": 0.60216195,
+    "prompt_tokens": 646958,
+    "completion_tokens": 17413,
+    "sent": {
+     "tools": 1369577,
+     "results": 707256,
+     "images": 0,
+     "assistant": 78238
+    },
+    "harness": 0
+   }
+  },
+  "8": {
+   "a": {
+    "attempts": 1,
+    "passed": false,
+    "calls": 30,
+    "refused": 5,
+    "cost": 0.16363725,
+    "prompt_tokens": 186442,
+    "completion_tokens": 4516,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 1,
+    "passed": false,
+    "calls": 33,
+    "refused": 4,
+    "cost": 0.250145025,
+    "prompt_tokens": 238401,
+    "completion_tokens": 7254,
+    "sent": {
+     "tools": 504581,
+     "results": 277570,
+     "images": 0,
+     "assistant": 18101
+    },
+    "harness": 0
+   }
+  },
+  "9": {
+   "a": {
+    "attempts": 1,
+    "passed": false,
+    "calls": 43,
+    "refused": 5,
+    "cost": 0.5364728999999999,
+    "prompt_tokens": 478551,
+    "completion_tokens": 14768,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 1,
+    "passed": true,
+    "calls": 40,
+    "refused": 2,
+    "cost": 0.632924025,
+    "prompt_tokens": 537953,
+    "completion_tokens": 14850,
+    "sent": {
+     "tools": 864996,
+     "results": 403576,
+     "images": 40,
+     "assistant": 52645
+    },
+    "harness": 0
+   }
+  },
+  "10": {
+   "a": {
+    "attempts": 1,
+    "passed": true,
+    "calls": 13,
+    "refused": 0,
+    "cost": 0.14503244999999998,
+    "prompt_tokens": 182362,
+    "completion_tokens": 4021,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 1,
+    "passed": true,
+    "calls": 9,
+    "refused": 0,
+    "cost": 0.08286525,
+    "prompt_tokens": 128352,
+    "completion_tokens": 2617,
+    "sent": {
+     "tools": 288332,
+     "results": 53194,
+     "images": 0,
+     "assistant": 3486
+    },
+    "harness": 0
+   }
+  },
+  "11": {
+   "a": {
+    "attempts": 2,
+    "passed": false,
+    "calls": 80,
+    "refused": 7,
+    "cost": 0.76783395,
+    "prompt_tokens": 591431,
+    "completion_tokens": 26573,
+    "sent": {
+     "tools": 0,
+     "results": 0,
+     "images": 0,
+     "assistant": 0
+    },
+    "harness": 0
+   },
+   "b": {
+    "attempts": 1,
+    "passed": false,
+    "calls": 41,
+    "refused": 1,
+    "cost": 0.43418714999999997,
+    "prompt_tokens": 349560,
+    "completion_tokens": 10514,
+    "sent": {
+     "tools": 576664,
+     "results": 433493,
+     "images": 2,
+     "assistant": 30547
+    },
+    "harness": 0
+   }
+  }
+ },
+ "total": {
+  "a": {
+   "attempts": 19,
+   "passed": 4,
+   "calls": 715,
+   "refused": 106,
+   "cost": 5.447755425,
+   "prompt_tokens": 4874346,
+   "completion_tokens": 153063,
+   "sent_tools": 0,
+   "sent_results": 0,
+   "sent_images": 0,
+   "sent_assistant": 0,
+   "harness": 1
+  },
+  "b": {
+   "attempts": 15,
+   "passed": 7,
+   "calls": 540,
+   "refused": 44,
+   "cost": 6.028333725,
+   "prompt_tokens": 5499380,
+   "completion_tokens": 155578,
+   "sent_tools": 10127582,
+   "sent_results": 6121421,
+   "sent_images": 377,
+   "sent_assistant": 674407,
+   "harness": 0
+  }
+ }
+}
