@@ -1,0 +1,21 @@
+[package]
+name = "ov-provider-openai"
+description = "The OpenAI-compatible model provider of OpenVision's assistant: chat completions with tools, images and streaming, for OpenAI, OpenRouter and local servers (llama.cpp, Ollama, vLLM, LM Studio). The only place the assistant makes HTTP requests (ADR 0088)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ov-core.workspace = true
+ov-assistant.workspace = true
+serde_json.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+futures-util = "0.3"
+
+[dev-dependencies]
+ov-agent.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "net", "io-util"] }
+
+[lints]
+workspace = true

@@ -148,6 +148,18 @@ Apache-2.0, `MIT OR Apache-2.0`, `Unlicense OR MIT`, `CC0-1.0 OR MIT-0 OR
 Apache-2.0` or `(MIT OR Apache-2.0) AND Unicode-3.0` (`cargo tree -p
 ov-opencv --features native -e normal,build -f '{p} | {l}'`, December 2026).
 
+`ov-provider-openai`, the assistant's OpenAI-compatible model provider and the
+only crate that makes HTTP requests (ADR 0088, approved dependencies `reqwest`
+with `rustls`), brings `reqwest` 0.13 (`MIT OR Apache-2.0`) with its default
+TLS: `rustls`, `rustls-platform-verifier` and the `aws-lc-rs` cryptography
+provider (`ISC AND (Apache-2.0 OR ISC)`; `aws-lc-sys` adds `MIT`,
+`BSD-3-Clause` and `MIT-0` alternatives), plus `tokio` and `futures-util`
+(`MIT`, `MIT OR Apache-2.0`). The rest of its tree is under the licences
+listed for `ov-mcp`, `Apache-2.0 OR ISC OR MIT`, `ISC`, `BSD-3-Clause` and
+`(Apache-2.0 OR MIT) AND BSD-3-Clause` (`cargo tree -p ov-provider-openai -e
+normal -f '{l}'`, December 2026). `ov-assistant` names `keyring` (`MIT OR
+Apache-2.0`) behind its feature `keyring`, for the platform credential store.
+
 `rxing` brings about 30 further crates (num, regex, encoding_rs, chrono,
 unicode-segmentation and their dependencies) under MIT, Apache-2.0,
 Unlicense, BSD-3-Clause (encoding_rs data), Unicode-3.0 (unicode-ident) and
