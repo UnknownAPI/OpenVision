@@ -1,0 +1,253 @@
+{
+  "benchmark": "visa-100",
+  "stage": 1,
+  "name": "tool discovery",
+  "model": "google/gemini-4-hydrogen",
+  "endpoint": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T12:04:38.024Z",
+  "tool_count": 52,
+  "calls": [
+    {
+      "tool": "server_info",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 2
+    },
+    {
+      "tool": "catalog_summary",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 3
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 3
+    },
+    {
+      "tool": "optimize_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 3
+    },
+    {
+      "tool": "workbench_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "category": "Image",
+        "limit": 50,
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 5
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "limit": 50,
+        "category": "Segmentation",
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "limit": 50,
+        "category": "Inspection"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "category": "Regions",
+        "limit": 50,
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "limit": 50,
+        "category": "AI"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "category": "AI/Anomaly",
+        "kind": "nodes",
+        "limit": 50
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "category": "Pattern",
+        "kind": "nodes",
+        "limit": 50
+      },
+      "ok": true,
+      "code": null,
+      "ms": 3
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "limit": 50,
+        "category": "Features"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 5
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "backends"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "ms": 3
+    }
+  ],
+  "turns": [
+    {
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 9696,
+        "completion_tokens": 143,
+        "total_tokens": 9839,
+        "cost": 0.004730925,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 7639,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004730925,
+          "upstream_inference_prompt_cost": 0.003658425,
+          "upstream_inference_completions_cost": 0.0010725
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 70,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "text": "",
+      "tool_calls": 9,
+      "usage": {
+        "prompt_tokens": 22545,
+        "completion_tokens": 341,
+        "total_tokens": 22886,
+        "cost": 0.022870275,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 9477,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.022870275,
+          "upstream_inference_prompt_cost": 0.020312775,
+          "upstream_inference_completions_cost": 0.0025575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 86,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "text": "Based on the OpenVision catalog and operation inventories, here is what is available for each stage of the PCB inspection pipeline (VisA `pcb1`, 100 images with pixel anomaly masks) and the candidate nodes.\n\n---\n\n### 1. Tools by Pipeline Stage\n\n* **Import images as a versioned dataset**\n  * `data_ask`: `preview_import` (inspect import contents without modifying), `overview`, `check` (validate samples/annotations), `verify` (checksum verification).\n  * `data_change`: `create`, `import`, `manage_images` (copy linked images into the dataset), `edit`, `freeze` (create an immutable dataset version).\n* **Analyse the dataset & split partitions**\n  * `data_ask`: `quality` (distributions of metadata, labels, image values, missing data), `duplicates`, `leakage` (cross-partition checks), `associations`, `explore` (similar/unusual/diverse samples), `analyze`, `preview_split`.\n  * `data_change`: `split` (stratified/grouped partitioning).\n  * `train_ask`: `tasks` (see which learning tasks the frozen version supports), `journey`.\n* **Build a classical inspection workflow**\n  * `search_catalog` / `workbench_ask` (`learn`, `learn_about`, `plan`, `dependencies`): discover nodes, inspect execution order and dependencies.\n  * `edit_workflow` / `save_workflow`: construct and persist the workflow (as noted in `server_info`).\n  * `workbench_run`: `preview` (test parameter changes without saving), `profile` (timing/memory analysis).\n  * `workbench_write`: `experiment_create`, `experiment_change`, `experiment_run` (isolated workflow experiments).\n* **Train a learned model**\n  * `train_ask`: `backends` (`openvision.torch` supports `openvision.torch.patchcore`, `openvision.torch.padim`, `openvision.torch.stfpm`, `openvision.torch.autoencoder` for `anomaly`, `openvision.torch.segmenter` for `semantic_segmentation`, `openvision.torch.classifier`, `openvision.torch.detector`, etc.), `environment`, `architecture`, `outline`, `review`, `experiments`, `experiment`, `curves`, `log`.\n  * `train_configure`: `create`, `duplicate`, `sweep`.\n  * `train_execute`: `run`, `start`.\n  * `data_change`: `prepare_training` (export dataset split with contract if needed).\n* **Evaluate**\n  * `data_change`: `create_study`, `run_study`.\n  * `data_ask`: `studies`, `study`, `results`, `result`, `compare_studies`, `report`, `thresholds`.\n  * `train_run`: `evaluate` (run an evaluation study on a trained model).\n* **Optimise**\n  * `optimize_ask`: `strategies`, `adjustable` (discover tunable workflow parameters), `optimizations`, `optimization`, `trials`, `trial`, `analyze` (Pareto front/trade-offs), `compare_trials`.\n  * `optimize_configure`: `create`, `select`, `evaluate` (test selected trial on held-out partition).\n  * `optimize_execute`: `run`.\n  * `data_change`: `choose_threshold` (select a threshold from a study and obtain a workflow patch).\n* **Explain failures**\n  * `data_ask`: `results` (filter by wrong, missed, invented, failed), `result` (per-sample ground truth vs. predictions), `sample_inputs` (inputs to reproduce a sample in the workflow), `draw`.\n  * `optimize_ask`: `trial_results`.\n  * `workbench_write` / `workbench_ask` / `workbench_run`: `record`, `recording`, `events`, `moment`, `compare_recordings`, `repeat` (capture and inspect intermediate node values around failures).\n* **Export to ONNX**\n  * `train_execute`: `export` (produces an ONNX model from a checkpoint, compares outputs with the network, and verifies it through an OpenVision workflow), `variant` (e.g., smaller/faster `int8` variant).\n  * `train_ask`: `models`, `model`.\n  * `train_run`: `verify`.\n* **Assemble the final workflow**\n  * `edit_workflow` / `save_workflow`: combine preprocessing, classical/learned branches, and postprocessing into the final workflow.\n  * `workbench_ask` / `workbench_run`: `plan`, `compare_workflows`, `profile`, `preview`.\n  * `data_change` / `train_configure`: `create_study`, `run_study`, `add_evidence` (attach final workflow study as evidence for the model).\n\n---\n\n### 2. Candidate Nodes by Exact ID\n\n* **Loading & preparing an image**\n  * `std.image.load` — Loads PNG/JPEG/BMP/PNM files.\n  * `std.image.to_grayscale` — Converts RGB/RGBA to 8-bit grayscale.\n  * `std.image.to_gray8` — Maps 1-channel images of any depth to `gray8`.\n  * `std.image.crop` — Crops to a rectangle while keeping frame/origin metadata.\n  * `std.image.info` / `std.image.set_frame` — Inspects image metadata or assigns a coordinate frame.\n* **Classical inspection (reference comparison, alignment, filtering, thresholds, blobs, ROIs)**\n  * **Reference & surface inspection**:\n    * `std.inspect.golden` — Pixel-by-pixel comparison against a reference good image (supports alignment/pose, care mask, tolerance, polarity, minimum area, brightness normalization), returning difference image, defect mask, defect blobs, and statistics.\n    * `std.inspect.surface` — Reference-free local background comparison (with `background_size`, `tolerance`, `min_area`, `scratch_elongation`, `scratch_length`) to detect spots and scratches.\n    * `std.inspect.presence` — Checks component presence across expected regions (e.g., missing parts).\n    * `std.inspect.gaps` — Measures gaps/widths (e.g., pin spacing/bent pins).\n  * **Alignment / registration for golden comparison**:\n    * `std.pattern.load`, `std.pattern.train`, `std.pattern.find_shape`, `std.pattern.assess` — Edge-based pattern matching providing a pose/fixture.\n    * `std.features.select`, `std.features.match`, `std.features.matched_points`, `std.features.estimate_transform` — Keypoint/descriptor matching and RANSAC transform estimation.\n  * **Thresholds & edges**:\n    * `std.image.threshold` — Thresholds a `gray8` image into a binary mask.\n    * `std.segment.thin_edges` — Non-maximum suppression on gradient derivatives.\n  * **Blobs, connected components & ROIs**:\n    * `std.segment.label` — Labels connected foreground components.\n    * `std.segment.blobs` — Measures and filters regions by area, circularity, aspect ratio, orientation, mean intensity, and border exclusion.\n    * `std.segment.select`, `std.segment.label_mask` — Extracts masks for selected blobs/labels.\n    * `std.segment.colours`, `std.segment.grow`, `std.segment.markers` — Colour-class segmentation (CIE L\\*a\\*b\\*), region growing, and watershed markers.\n    * `std.roi.place`, `std.roi.mask`, `std.roi.statistics`, `std.mask.from_image`, `std.mask.to_image`, `std.image.count_nonzero` — Fixture-placed ROI masking and foreground counting.\n* **Running a learned model**\n  * `ai.model.open` — Opens a verified `*.ovmodel.json` model resource (with checksum/version checks).\n  * `ai.model.load` — Loads a raw model file directly.\n  * `ai.model.inspect`, `ai.model.describe`, `ai.model.info` — Inspects schema and attaches/reads pre- and postprocessing metadata.\n  * `ai.preprocess` — Prepares the model's input tensor map from an image using the model resource's recorded preprocessing specification.\n  * `ai.tensor_map.single`, `ai.tensor_map.make`, `ai.tensor_map.get` — Constructs or reads named tensor maps for `ai.infer`.\n  * `ai.infer` — Runs inference on named input tensors via a registered backend (e.g., ONNX Runtime).\n  * `ai.anomaly.decode` — Decodes an anomaly score map into a normalized `gray32f` map, thresholded `gray8` defect mask, image-level anomaly score/decision, peak location, and 8-connected regions.\n  * `ai.anomaly.standard_score` — Computes elementwise standardized deviation `|features - mean| / (std + eps)` against reference statistics.\n\n```json\n{\n  \"tools\": [\n    \"data_ask\",\n    \"data_change\",\n    \"data_run\",\n    \"train_ask\",\n    \"train_configure\",\n    \"train_execute\",\n    \"train_run\",\n    \"optimize_ask\",\n    \"optimize_configure\",\n    \"optimize_execute\",\n    \"workbench_ask\",\n    \"workbench_run\",\n    \"workbench_write\",\n    \"search_catalog\",\n    \"edit_workflow\",\n    \"save_workflow\"\n  ],\n  \"nodes\": [\n    \"std.image.load\",\n    \"std.image.to_grayscale\",\n    \"std.image.to_gray8\",\n    \"std.image.crop\",\n    \"std.image.info\",\n    \"std.image.set_frame\",\n    \"std.image.threshold\",\n    \"std.image.count_nonzero\",\n    \"std.inspect.golden\",\n    \"std.inspect.surface\",\n    \"std.inspect.presence\",\n    \"std.inspect.gaps\",\n    \"std.pattern.load\",\n    \"std.pattern.train\",\n    \"std.pattern.find_shape\",\n    \"std.pattern.assess\",\n    \"std.features.select\",\n    \"std.features.match\",\n    \"std.features.matched_points\",\n    \"std.features.estimate_transform\",\n    \"std.segment.thin_edges\",\n    \"std.segment.label\",\n    \"std.segment.blobs\",\n    \"std.segment.select\",\n    \"std.segment.label_mask\",\n    \"std.segment.colours\",\n    \"std.segment.grow\",\n    \"std.segment.markers\",\n    \"std.roi.place\",\n    \"std.roi.mask\",\n    \"std.roi.statistics\",\n    \"std.mask.from_image\",\n    \"std.mask.to_image\",\n    \"ai.model.open\",\n    \"ai.model.load\",\n    \"ai.model.inspect\",\n    \"ai.model.describe\",\n    \"ai.model.info\",\n    \"ai.preprocess\",\n    \"ai.tensor_map.single\",\n    \"ai.tensor_map.make\",\n    \"ai.tensor_map.get\",\n    \"ai.infer\",\n    \"ai.anomaly.decode\",\n    \"ai.anomaly.standard_score\"\n  ]\n}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 24634,
+        "completion_tokens": 5078,
+        "total_tokens": 29712,
+        "cost": 0.075036,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.075036,
+          "upstream_inference_prompt_cost": 0.036951,
+          "upstream_inference_completions_cost": 0.038085
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2466,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 56875,
+    "completion_tokens": 5562,
+    "cost": 0.10263720000000001
+  },
+  "friction": [],
+  "seconds": 28,
+  "stop": "call budget",
+  "answer": "Based on the OpenVision catalog and operation inventories, here is what is available for each stage of the PCB inspection pipeline (VisA `pcb1`, 100 images with pixel anomaly masks) and the candidate nodes.\n\n---\n\n### 1. Tools by Pipeline Stage\n\n* **Import images as a versioned dataset**\n  * `data_ask`: `preview_import` (inspect import contents without modifying), `overview`, `check` (validate samples/annotations), `verify` (checksum verification).\n  * `data_change`: `create`, `import`, `manage_images` (copy linked images into the dataset), `edit`, `freeze` (create an immutable dataset version).\n* **Analyse the dataset & split partitions**\n  * `data_ask`: `quality` (distributions of metadata, labels, image values, missing data), `duplicates`, `leakage` (cross-partition checks), `associations`, `explore` (similar/unusual/diverse samples), `analyze`, `preview_split`.\n  * `data_change`: `split` (stratified/grouped partitioning).\n  * `train_ask`: `tasks` (see which learning tasks the frozen version supports), `journey`.\n* **Build a classical inspection workflow**\n  * `search_catalog` / `workbench_ask` (`learn`, `learn_about`, `plan`, `dependencies`): discover nodes, inspect execution order and dependencies.\n  * `edit_workflow` / `save_workflow`: construct and persist the workflow (as noted in `server_info`).\n  * `workbench_run`: `preview` (test parameter changes without saving), `profile` (timing/memory analysis).\n  * `workbench_write`: `experiment_create`, `experiment_change`, `experiment_run` (isolated workflow experiments).\n* **Train a learned model**\n  * `train_ask`: `backends` (`openvision.torch` supports `openvision.torch.patchcore`, `openvision.torch.padim`, `openvision.torch.stfpm`, `openvision.torch.autoencoder` for `anomaly`, `openvision.torch.segmenter` for `semantic_segmentation`, `openvision.torch.classifier`, `openvision.torch.detector`, etc.), `environment`, `architecture`, `outline`, `review`, `experiments`, `experiment`, `curves`, `log`.\n  * `train_configure`: `create`, `duplicate`, `sweep`.\n  * `train_execute`: `run`, `start`.\n  * `data_change`: `prepare_training` (export dataset split with contract if needed).\n* **Evaluate**\n  * `data_change`: `create_study`, `run_study`.\n  * `data_ask`: `studies`, `study`, `results`, `result`, `compare_studies`, `report`, `thresholds`.\n  * `train_run`: `evaluate` (run an evaluation study on a trained model).\n* **Optimise**\n  * `optimize_ask`: `strategies`, `adjustable` (discover tunable workflow parameters), `optimizations`, `optimization`, `trials`, `trial`, `analyze` (Pareto front/trade-offs), `compare_trials`.\n  * `optimize_configure`: `create`, `select`, `evaluate` (test selected trial on held-out partition).\n  * `optimize_execute`: `run`.\n  * `data_change`: `choose_threshold` (select a threshold from a study and obtain a workflow patch).\n* **Explain failures**\n  * `data_ask`: `results` (filter by wrong, missed, invented, failed), `result` (per-sample ground truth vs. predictions), `sample_inputs` (inputs to reproduce a sample in the workflow), `draw`.\n  * `optimize_ask`: `trial_results`.\n  * `workbench_write` / `workbench_ask` / `workbench_run`: `record`, `recording`, `events`, `moment`, `compare_recordings`, `repeat` (capture and inspect intermediate node values around failures).\n* **Export to ONNX**\n  * `train_execute`: `export` (produces an ONNX model from a checkpoint, compares outputs with the network, and verifies it through an OpenVision workflow), `variant` (e.g., smaller/faster `int8` variant).\n  * `train_ask`: `models`, `model`.\n  * `train_run`: `verify`.\n* **Assemble the final workflow**\n  * `edit_workflow` / `save_workflow`: combine preprocessing, classical/learned branches, and postprocessing into the final workflow.\n  * `workbench_ask` / `workbench_run`: `plan`, `compare_workflows`, `profile`, `preview`.\n  * `data_change` / `train_configure`: `create_study`, `run_study`, `add_evidence` (attach final workflow study as evidence for the model).\n\n---\n\n### 2. Candidate Nodes by Exact ID\n\n* **Loading & preparing an image**\n  * `std.image.load` — Loads PNG/JPEG/BMP/PNM files.\n  * `std.image.to_grayscale` — Converts RGB/RGBA to 8-bit grayscale.\n  * `std.image.to_gray8` — Maps 1-channel images of any depth to `gray8`.\n  * `std.image.crop` — Crops to a rectangle while keeping frame/origin metadata.\n  * `std.image.info` / `std.image.set_frame` — Inspects image metadata or assigns a coordinate frame.\n* **Classical inspection (reference comparison, alignment, filtering, thresholds, blobs, ROIs)**\n  * **Reference & surface inspection**:\n    * `std.inspect.golden` — Pixel-by-pixel comparison against a reference good image (supports alignment/pose, care mask, tolerance, polarity, minimum area, brightness normalization), returning difference image, defect mask, defect blobs, and statistics.\n    * `std.inspect.surface` — Reference-free local background comparison (with `background_size`, `tolerance`, `min_area`, `scratch_elongation`, `scratch_length`) to detect spots and scratches.\n    * `std.inspect.presence` — Checks component presence across expected regions (e.g., missing parts).\n    * `std.inspect.gaps` — Measures gaps/widths (e.g., pin spacing/bent pins).\n  * **Alignment / registration for golden comparison**:\n    * `std.pattern.load`, `std.pattern.train`, `std.pattern.find_shape`, `std.pattern.assess` — Edge-based pattern matching providing a pose/fixture.\n    * `std.features.select`, `std.features.match`, `std.features.matched_points`, `std.features.estimate_transform` — Keypoint/descriptor matching and RANSAC transform estimation.\n  * **Thresholds & edges**:\n    * `std.image.threshold` — Thresholds a `gray8` image into a binary mask.\n    * `std.segment.thin_edges` — Non-maximum suppression on gradient derivatives.\n  * **Blobs, connected components & ROIs**:\n    * `std.segment.label` — Labels connected foreground components.\n    * `std.segment.blobs` — Measures and filters regions by area, circularity, aspect ratio, orientation, mean intensity, and border exclusion.\n    * `std.segment.select`, `std.segment.label_mask` — Extracts masks for selected blobs/labels.\n    * `std.segment.colours`, `std.segment.grow`, `std.segment.markers` — Colour-class segmentation (CIE L\\*a\\*b\\*), region growing, and watershed markers.\n    * `std.roi.place`, `std.roi.mask`, `std.roi.statistics`, `std.mask.from_image`, `std.mask.to_image`, `std.image.count_nonzero` — Fixture-placed ROI masking and foreground counting.\n* **Running a learned model**\n  * `ai.model.open` — Opens a verified `*.ovmodel.json` model resource (with checksum/version checks).\n  * `ai.model.load` — Loads a raw model file directly.\n  * `ai.model.inspect`, `ai.model.describe`, `ai.model.info` — Inspects schema and attaches/reads pre- and postprocessing metadata.\n  * `ai.preprocess` — Prepares the model's input tensor map from an image using the model resource's recorded preprocessing specification.\n  * `ai.tensor_map.single`, `ai.tensor_map.make`, `ai.tensor_map.get` — Constructs or reads named tensor maps for `ai.infer`.\n  * `ai.infer` — Runs inference on named input tensors via a registered backend (e.g., ONNX Runtime).\n  * `ai.anomaly.decode` — Decodes an anomaly score map into a normalized `gray32f` map, thresholded `gray8` defect mask, image-level anomaly score/decision, peak location, and 8-connected regions.\n  * `ai.anomaly.standard_score` — Computes elementwise standardized deviation `|features - mean| / (std + eps)` against reference statistics.\n\n```json\n{\n  \"tools\": [\n    \"data_ask\",\n    \"data_change\",\n    \"data_run\",\n    \"train_ask\",\n    \"train_configure\",\n    \"train_execute\",\n    \"train_run\",\n    \"optimize_ask\",\n    \"optimize_configure\",\n    \"optimize_execute\",\n    \"workbench_ask\",\n    \"workbench_run\",\n    \"workbench_write\",\n    \"search_catalog\",\n    \"edit_workflow\",\n    \"save_workflow\"\n  ],\n  \"nodes\": [\n    \"std.image.load\",\n    \"std.image.to_grayscale\",\n    \"std.image.to_gray8\",\n    \"std.image.crop\",\n    \"std.image.info\",\n    \"std.image.set_frame\",\n    \"std.image.threshold\",\n    \"std.image.count_nonzero\",\n    \"std.inspect.golden\",\n    \"std.inspect.surface\",\n    \"std.inspect.presence\",\n    \"std.inspect.gaps\",\n    \"std.pattern.load\",\n    \"std.pattern.train\",\n    \"std.pattern.find_shape\",\n    \"std.pattern.assess\",\n    \"std.features.select\",\n    \"std.features.match\",\n    \"std.features.matched_points\",\n    \"std.features.estimate_transform\",\n    \"std.segment.thin_edges\",\n    \"std.segment.label\",\n    \"std.segment.blobs\",\n    \"std.segment.select\",\n    \"std.segment.label_mask\",\n    \"std.segment.colours\",\n    \"std.segment.grow\",\n    \"std.segment.markers\",\n    \"std.roi.place\",\n    \"std.roi.mask\",\n    \"std.roi.statistics\",\n    \"std.mask.from_image\",\n    \"std.mask.to_image\",\n    \"ai.model.open\",\n    \"ai.model.load\",\n    \"ai.model.inspect\",\n    \"ai.model.describe\",\n    \"ai.model.info\",\n    \"ai.preprocess\",\n    \"ai.tensor_map.single\",\n    \"ai.tensor_map.make\",\n    \"ai.tensor_map.get\",\n    \"ai.infer\",\n    \"ai.anomaly.decode\",\n    \"ai.anomaly.standard_score\"\n  ]\n}\n```",
+  "errors": [],
+  "check": {
+    "passed": true,
+    "tools": 16,
+    "nodes": 45,
+    "unknown_tools": [],
+    "unknown_nodes": [],
+    "reason": "every tool and node named exists in this server"
+  }
+}
