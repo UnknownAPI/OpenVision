@@ -14,6 +14,7 @@ use crate::{AveragedMetric, Metric, MetricsError, Ratio, reason};
 /// other to evaluate a dataset: the metrics are then over all its pixels,
 /// not means over images.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PixelConfusion {
     /// Class names; a label is an index into this list.
@@ -26,6 +27,7 @@ pub struct PixelConfusion {
 
 /// The metrics of one class.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PixelClassMetrics {
     /// Pixels: right, wrongly marked, missed, rightly left out.
@@ -54,6 +56,7 @@ impl From<BinaryCounts> for PixelClassMetrics {
 /// What the label maps say. The means are over the classes that occur; the
 /// background counts as a class like the others.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SegmentationReport {
     /// Pixels that were evaluated, and pixels that were ignored.

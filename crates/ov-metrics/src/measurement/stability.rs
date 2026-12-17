@@ -8,6 +8,7 @@ use crate::statistics::{LinearFit, linear_fit};
 
 /// A reading and when it was taken, in any unit of time.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TimedReading {
     pub time: f64,
@@ -16,6 +17,7 @@ pub struct TimedReading {
 
 /// Limits of a chart of individual values from their moving range.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct IndividualsChart {
     pub center: f64,
@@ -33,6 +35,7 @@ pub struct IndividualsChart {
 /// A stability study. The trend finds a slow drift, the chart single
 /// readings and jumps that do not fit the spread from one to the next.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct StabilityStudy {
     /// `value = intercept + slope·time`, with the t test of the slope.

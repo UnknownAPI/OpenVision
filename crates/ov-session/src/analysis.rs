@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_PROFILE_SAMPLES: usize = 100_000;
 
 /// A rectangle of whole pixels.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PixelRect {

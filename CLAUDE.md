@@ -322,7 +322,10 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   accepts it (one revision, one undo step). A value an answer states as measured
   comes from a tool result; an LLM's visual estimate is never a measurement. Mock
   providers test orchestration only and are never presented as a model's work; CI
-  needs no key.
+  needs no key. A request type an agent sends derives its schema (`schema`
+  feature, `schemars`) next to `ts`, and its doc comments are written for an agent
+  reader (units, frames, what a path is relative to); `ov_agent::schema` checks
+  every catalogued example against it (ADR 0092). Never hand-write a request schema.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow

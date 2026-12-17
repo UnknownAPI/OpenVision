@@ -44,6 +44,7 @@ pub const IMAGE_EXTENSIONS: &[&str] = &[
 ];
 
 /// A sample's stable identity within its dataset.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -62,6 +63,7 @@ impl std::fmt::Display for SampleId {
 }
 
 /// What a person says a sample is: ground truth, never a prediction.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -84,6 +86,7 @@ pub use ov_core::data::Acceptance;
 /// unknown …). A workflow classifies a part by publishing the outcome's
 /// `id`; "unknown" or "manual review" are ordinary, valid outcomes, unlike
 /// a failed run.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -122,6 +125,7 @@ pub fn valid_outcome_id(id: &str) -> bool {
 }
 
 /// One image of a dataset.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -150,6 +154,7 @@ pub struct Sample {
 }
 
 /// A dataset manifest.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Dataset {
@@ -210,6 +215,7 @@ impl DatasetError {
 }
 
 /// Which samples to list ([`Dataset::filter`]); every condition given must hold.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SampleFilter {
@@ -566,6 +572,7 @@ pub struct FileCheck {
 
 /// One change to a dataset, as a frontend sends it ([`Dataset::apply`]).
 /// A dataset has no undo history: each change is saved as it is made.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]

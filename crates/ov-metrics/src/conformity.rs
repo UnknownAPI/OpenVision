@@ -8,6 +8,7 @@ use crate::{Ratio, reason};
 /// What the inspection decided about a part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ConformityDecision {
     Pass,
@@ -20,6 +21,7 @@ pub enum ConformityDecision {
 
 /// One part: conforming or not by the reference, none if that is unknown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ConformityCase {
     pub conforming: Option<bool>,
@@ -28,6 +30,7 @@ pub struct ConformityCase {
 
 /// Decisions counted.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DecisionCounts {
     pub pass: u64,
@@ -59,6 +62,7 @@ impl DecisionCounts {
 /// What the study says. Every rate names what it is out of, since the same
 /// count is small or large depending on it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ConformityReport {
     /// Decisions on conforming parts, on nonconforming parts, and on parts

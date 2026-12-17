@@ -15,6 +15,7 @@ mod data;
 pub mod error;
 mod optimize;
 pub mod png;
+pub mod schema;
 pub mod service;
 pub mod tools;
 mod train;

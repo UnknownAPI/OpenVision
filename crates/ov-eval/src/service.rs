@@ -95,6 +95,7 @@ pub struct DatasetEntry {
 }
 
 /// A workflow to run, and what it gets.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -178,6 +179,7 @@ impl StudyView {
 }
 
 /// A report of a study.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -224,6 +226,7 @@ pub struct WrittenReport {
 macro_rules! operations {
     (in $folder:tt; $($(#[$meta:meta])* $name:ident $variant:ident $body:tt -> $answer:ty, $example:literal, $about:literal;)*) => {
         /// What can be asked of a dataset.
+        #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
         #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = $folder))]
         #[derive(Clone, Debug, Serialize, Deserialize)]
         #[serde(tag = "op", rename_all = "snake_case")]

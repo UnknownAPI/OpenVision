@@ -27,6 +27,7 @@ pub const SUMMARY_PREVIEW: usize = 8;
 pub const MAX_WINDOW: usize = 4096;
 
 /// The type of a tensor's elements.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

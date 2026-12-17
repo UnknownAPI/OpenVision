@@ -34,7 +34,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
         json!({
             "dataset": {"type": "string", "description": "The folder of the dataset, or its `dataset.ovset.json`, under a root."},
             "version": {"type": "string", "description": "A frozen version (`v0001`) to read; the draft when left out."},
-            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `data_operations` lists them with examples.", "properties": {"op": {"type": "string"}}, "required": ["op"]}
+            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `data_operations` lists them with examples.", "properties": {"op": {"type": "string", "enum": crate::schema::operations(&crate::schema::full::<Request>(), "op")}}, "required": ["op"]}
         }),
         &["dataset", "request"],
     );
@@ -55,7 +55,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
             "Operations on datasets and studies",
             Permission::Read,
             true,
-            "Every operation on datasets, annotations and evaluation studies: its name, what it does, an example request and the tool that carries it out (`data_ask`, `data_run` or `data_change`). With `op`: one of them.",
+            "Every operation on datasets, annotations and evaluation studies: its name, what it does, an example request and the tool that carries it out (`data_ask`, `data_run` or `data_change`). With `op`: that one, with its complete request schema (derived from the type that reads it: fields, which are required, variants, allowed values, bounds and defaults). Read it before a first request of an operation.",
             object(json!({"op": {"type": "string"}}), &[]),
         ),
         spec(
@@ -168,9 +168,7 @@ impl AgentService {
         cancel: &CancellationToken,
     ) -> Result<Value, ToolError> {
         let asked = args.get("request").cloned().unwrap_or(Value::Null);
-        let mut request: Request = serde_json::from_value(asked).map_err(|e| {
-            ToolError::invalid_arguments(format!("`request`: {e}; see `data_operations`"))
-        })?;
+        let mut request: Request = crate::schema::parse(asked, "data_operations")?;
         let (right, permission) = tool_for(request.needs());
         let op = request.name();
         self.config.require(permission, op)?;
@@ -291,6 +289,12 @@ fn data_operations(args: &Args) -> Result<Value, ToolError> {
         operations.push(json!({
             "op": o.name, "about": o.about, "example": example, "tool": tool,
         }));
+    }
+    // One operation: with its complete request schema, derived from the
+    // type that reads it.
+    if let (Some(op), [entry]) = (wanted, operations.as_mut_slice()) {
+        entry["schema"] = crate::schema::operation(&crate::schema::full::<Request>(), "op", op)
+            .unwrap_or(Value::Null);
     }
     if operations.is_empty() {
         return Err(ToolError::new(

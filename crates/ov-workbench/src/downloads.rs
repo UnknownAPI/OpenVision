@@ -21,6 +21,7 @@ const MANIFEST: &str = include_str!("../../../fixtures/pretrained/manifest.json"
 const MANIFEST_FORMAT: &str = "openvision.model-fixtures";
 
 /// One file of an offer.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "workbench/"))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OfferedFile {
@@ -39,6 +40,7 @@ pub struct OfferedFile {
 }
 
 /// A model that can be fetched, with what one agrees to by fetching it.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "workbench/"))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DownloadOffer {

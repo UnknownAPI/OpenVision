@@ -25,6 +25,7 @@ const SCHEMA_VERSION: u32 = 1;
 const LISTED: usize = 50;
 
 /// What goes into a report besides the study itself.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]

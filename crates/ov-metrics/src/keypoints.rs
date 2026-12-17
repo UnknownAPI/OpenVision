@@ -13,6 +13,7 @@ use crate::{Metric, MetricsError, Ratio, reason};
 /// Whether a true keypoint can be seen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Visibility {
     /// Labelled and visible (2 in COCO).
@@ -25,6 +26,7 @@ pub enum Visibility {
 
 /// One keypoint of one object: where it is and where it was predicted.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct KeypointPair {
     pub name: String,
@@ -39,6 +41,7 @@ pub struct KeypointPair {
 
 /// The errors of the keypoints of one name.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct KeypointErrors {
     /// True points by visibility. Missing ones are not evaluated, occluded
@@ -61,6 +64,7 @@ pub struct KeypointErrors {
 
 /// The errors by keypoint name, and what they were computed with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct KeypointReport {
     pub threshold: f64,
@@ -144,6 +148,7 @@ fn errors_of(
 
 /// A true keypoint for [`object_keypoint_similarity`].
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OksKeypoint {
     pub truth: [f64; 2],

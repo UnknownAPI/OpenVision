@@ -15,6 +15,7 @@ use crate::layout::sources;
 use crate::session::Session;
 
 /// How large a node is drawn.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Size {

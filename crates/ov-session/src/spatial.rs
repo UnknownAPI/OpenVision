@@ -353,6 +353,7 @@ pub struct CalibrationQuery {
 
 /// An output of the last run by where it is: the node with the calls that
 /// lead to it (`call/0/load`), and the port.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -503,6 +504,7 @@ pub fn calibration_of(info: &ImageInfo, registry: &Registry) -> CalibrationQuery
 // ------------------------------------------------------------ measurements
 
 /// A shape drawn on an image, in its pixel coordinates.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
@@ -600,6 +602,7 @@ impl MeasureShape {
 }
 
 /// A value that is a shape drawn on an image.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShapeValue {

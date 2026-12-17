@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::workflow::{Graph, NodeKind, Subgraph};
 
 /// Some inputs or outputs that are shown together.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,6 +30,7 @@ pub struct InterfaceSection {
 }
 
 /// The order and the sections of the inputs and outputs of a graph.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

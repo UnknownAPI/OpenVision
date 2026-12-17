@@ -18,7 +18,7 @@ use crate::tools::{ToolSpec, object, spec};
 pub(crate) fn tools() -> Vec<ToolSpec> {
     let asked = object(
         json!({
-            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `workbench_operations` lists them with examples. Paths lie under a root.", "properties": {"op": {"type": "string"}}, "required": ["op"]}
+            "request": {"type": "object", "description": "`{\"op\": …}` with the operation's fields; `workbench_operations` lists them with examples. Paths lie under a root.", "properties": {"op": {"type": "string", "enum": crate::schema::operations(&crate::schema::full::<Request>(), "op")}}, "required": ["op"]}
         }),
         &["request"],
     );
@@ -28,7 +28,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
             "Operations on workflow files",
             Permission::Read,
             true,
-            "Every operation for engineering work on workflow files: performance, recorded runs, previews, experiments, comparisons, the files of a project, tasks. For each its name, what it does, an example request and the tool that carries it out (`workbench_ask`, `workbench_run`, `workbench_write`, or `person`: only a person can). With `op`: one of them.",
+            "Every operation for engineering work on workflow files: performance, recorded runs, previews, experiments, comparisons, the files of a project, tasks. For each its name, what it does, an example request and the tool that carries it out (`workbench_ask`, `workbench_run`, `workbench_write`, or `person`: only a person can). With `op`: that one, with its complete request schema (derived from the type that reads it: fields, which are required, variants, allowed values, bounds and defaults). Read it before a first request of an operation.",
             object(json!({"op": {"type": "string"}}), &[]),
         ),
         spec(
@@ -99,9 +99,7 @@ impl AgentService {
         cancel: &CancellationToken,
     ) -> Result<Value, ToolError> {
         let asked = args.get("request").cloned().unwrap_or(Value::Null);
-        let mut request: Request = serde_json::from_value(asked).map_err(|e| {
-            ToolError::invalid_arguments(format!("`request`: {e}; see `workbench_operations`"))
-        })?;
+        let mut request: Request = crate::schema::parse(asked, "workbench_operations")?;
         let op = request.name();
         let Some((right, permission)) = tool_for(&request) else {
             return Err(ToolError::new(
@@ -150,6 +148,12 @@ fn operations(args: &Args) -> Result<Value, ToolError> {
         all.push(json!({
             "op": o.name, "about": o.about, "example": example, "tool": tool.unwrap_or("person"),
         }));
+    }
+    // One operation: with its complete request schema, derived from the
+    // type that reads it.
+    if let (Some(op), [entry]) = (wanted, all.as_mut_slice()) {
+        entry["schema"] = crate::schema::operation(&crate::schema::full::<Request>(), "op", op)
+            .unwrap_or(Value::Null);
     }
     if all.is_empty() {
         return Err(ToolError::new(

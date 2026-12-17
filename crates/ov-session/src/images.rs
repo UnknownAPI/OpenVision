@@ -17,6 +17,7 @@ use ov_core::{Affine2, Image, ImageCalibration, PixelFormat};
 use serde::{Deserialize, Serialize};
 
 /// Refers to an image held by a session's [`ImageStore`].
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]

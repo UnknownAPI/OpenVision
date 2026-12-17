@@ -18,6 +18,7 @@ use crate::store::Dataset;
 /// The file that says where an export came from.
 pub const EXPORT_FILE: &str = "openvision-export.json";
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

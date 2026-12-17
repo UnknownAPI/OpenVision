@@ -88,6 +88,7 @@ pub struct NodeProfile {
 }
 
 /// What the values of a run hold.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MemoryProfile {

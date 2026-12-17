@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::execute::{ExecutionReport, NestedRun, NodeReport, busy, nanos};
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -22,6 +23,7 @@ pub enum TraceEventKind {
 }
 
 /// One node execution or subgraph run of a run report.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TraceEvent {
@@ -211,6 +213,7 @@ pub(crate) fn visit<'r>(
 
 /// Which events are asked for, so that nobody has to read a whole trace to
 /// find one component that failed.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]

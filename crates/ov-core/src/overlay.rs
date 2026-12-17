@@ -21,6 +21,7 @@ use crate::raster::RasterOverlay;
 use crate::value::Value;
 
 /// One drawing primitive, in the coordinates of the overlay's frame.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -66,6 +67,7 @@ pub enum Shape {
 }
 
 /// A point of an overlay that can be dragged to change the value.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Handle {
@@ -88,6 +90,7 @@ pub struct Handle {
 /// line from the overlay's `Move` handle (keeping proportions), a `Rotate`
 /// handle in fixed angle steps about it. The value is always computed by
 /// the type's move function; the role only shapes where the pointer is.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -105,6 +108,7 @@ pub enum HandleRole {
 }
 
 /// What a value looks like over an image of its frame.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Overlay {
@@ -130,6 +134,7 @@ pub struct Overlay {
 /// Presentation a workflow gives an overlay: what a frontend uses in place
 /// of its own default. Every field is optional; one that is set wins over
 /// the frontend's layer style.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OverlayStyle {
@@ -156,6 +161,7 @@ pub struct OverlayStyle {
 }
 
 /// How the lines of an overlay are stroked.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -300,6 +306,7 @@ impl OverlaySupport {
 /// edit always changes the value in its own frame. `source`, when set,
 /// names the acquisition the placement was found in: it fits only images
 /// of that source.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Placement {

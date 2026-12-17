@@ -65,6 +65,7 @@ pub fn parse_color(text: &str) -> Result<Rgba, String> {
 }
 
 /// One class of a palette.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PaletteEntry {
@@ -76,6 +77,7 @@ pub struct PaletteEntry {
 }
 
 /// A colour at a position of a gradient, `at` in [0, 1].
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GradientStop {
@@ -84,6 +86,7 @@ pub struct GradientStop {
 }
 
 /// How the values of a raster become colours.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -229,6 +232,7 @@ impl ColorMap {
 const FIELD_STEPS: usize = 4096;
 
 /// What the values of a raster are.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -248,6 +252,7 @@ pub enum RasterKind {
 }
 
 /// How a raster is sampled when shown larger or smaller than its pixels.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -259,6 +264,7 @@ pub enum RasterInterpolation {
 }
 
 /// A raster drawn over an image of its frame.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RasterOverlay {

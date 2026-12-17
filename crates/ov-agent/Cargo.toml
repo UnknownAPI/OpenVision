@@ -10,9 +10,9 @@ opencv = ["ov-opencv/native"]
 onnx = ["ov-onnx/runtime"]
 
 [dependencies]
-ov-core.workspace = true
-ov-engine.workspace = true
-ov-session.workspace = true
+ov-core = { workspace = true, features = ["schema"] }
+ov-engine = { workspace = true, features = ["schema"] }
+ov-session = { workspace = true, features = ["schema"] }
 ov-std.workspace = true
 ov-ext-example.workspace = true
 ov-opencv.workspace = true
@@ -20,15 +20,16 @@ ov-codes.workspace = true
 ov-learn.workspace = true
 ov-ai.workspace = true
 ov-calib.workspace = true
-ov-calib-studio.workspace = true
-ov-data.workspace = true
-ov-eval.workspace = true
-ov-optimize.workspace = true
-ov-workbench.workspace = true
-ov-train.workspace = true
+ov-calib-studio = { workspace = true, features = ["schema"] }
+ov-data = { workspace = true, features = ["schema"] }
+ov-eval = { workspace = true, features = ["schema"] }
+ov-optimize = { workspace = true, features = ["schema"] }
+ov-workbench = { workspace = true, features = ["schema"] }
+ov-train = { workspace = true, features = ["schema"] }
 ov-onnx.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+schemars.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

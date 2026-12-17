@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 /// Channel order is fixed: `Rgb8` is red, green, blue and `Rgba8` adds alpha.
 /// There is no BGR format; an adapter to a library that orders channels
 /// differently converts explicitly, never by reinterpreting the bytes.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -154,6 +155,7 @@ pub const DEFAULT_IMAGE_FRAME: &str = "image";
 /// Image metadata uses it for pixel coordinates: pixel `(i, j)` covers the
 /// unit square with top-left corner `(i, j)`, so its centre is
 /// `(i + ½, j + ½)` before mapping.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Affine2 {
@@ -322,6 +324,7 @@ impl Default for Affine2 {
 /// The physical size of the units of an image's frame: what a viewer needs
 /// to show lengths and areas in physical units. Isotropic and without lens
 /// distortion; formal calibration with uncertainty is Milestone 7.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
 pub struct ImageCalibration {

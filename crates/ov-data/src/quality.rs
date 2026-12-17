@@ -346,6 +346,7 @@ fn cell(id: &str, row: &Row, area: Option<&Option<[f64; 3]>>, snapshot: &Snapsho
 // ---------------------------------------------------------------------------
 // Distributions
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -727,6 +728,7 @@ impl Snapshot {
 // ---------------------------------------------------------------------------
 // Associations
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]

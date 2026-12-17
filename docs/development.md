@@ -115,6 +115,7 @@ files opt out with a crate-level `allow`).
 | nalgebra 0.33 (no default features, `std`) | std, calib | dense linear algebra: decompositions, solvers, least squares (ADR 0062). 0.33 is the last line for Rust 1.85 | Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
 | ts-rs (optional `ts` feature) | core, expr, engine, session | generates TypeScript types | MIT |
+| schemars (optional `schema` feature; always in `ov-agent`) | core, expr, engine, session, data, eval, train, optimize, workbench, calibration studio, tasks, git, metrics | JSON Schemas of agent requests, derived from the types (ADR 0092) | MIT |
 | tauri, tauri-build | desktop | application shell | Apache-2.0 OR MIT |
 | tauri-plugin-dialog | desktop | native open/save/confirm dialogs | Apache-2.0 OR MIT |
 | rmcp 3.12 (`server`, `transport-io`; `client`, `transport-child-process` in tests and examples) | mcp | the official Rust MCP SDK (modelcontextprotocol/rust-sdk); protocol versions to 2026-07-28 | Apache-2.0 |

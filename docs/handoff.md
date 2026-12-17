@@ -5,7 +5,7 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.5 now (2026-12-17, specification approved, phase 1 in progress)
+## M9.5 now (2026-12-17, specification approved and amended after the baseline; phase 1 in progress)
 
 - Branch `claude/m9.5-ai-engineering-assistant`, up to date with main after PR #12 (M9.25,
   tag `m9.25-technical-acceptance`); draft pull request for review.
@@ -29,10 +29,19 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
   partition untouched. Report, MCP limitations L1 to L9 and prioritized improvements:
   [results](../evaluation/benchmarks/visa-100/results/README.md). The benchmark project
   lives outside the repository at `Documents/OpenVision-benchmark/visa-100-baseline`.
-- Next in phase 1: schemas derived from types (`schemars`, the baseline's first priority),
-  the permission matrix by mode, an availability block, audit and idempotent call ids; a
-  scripted reference for stages 3 to 11. The harness reads `OPENROUTER_API_KEY` from the
-  owner's environment and never stores it.
+- The owner accepted the baseline and amended M9.5 (spec section 18.1, criteria 53 to 68,
+  phase 1b before the surface, ADR 0092 proposed); the amendment awaits approval, the
+  derived schemas were authorized at once. API budget raised to USD 20 in total (5.45
+  spent): about 2 for targeted checks, 5.50 for the same-model comparison, 5.50 for a
+  second model, 1.55 reserve; never repeat the failed baseline before the tools change.
+- **Derived request schemas done** (criteria 53, 54 implemented): `schema` features in 13
+  crates, `ov_agent::schema` (per-operation schemas, a checker with pointers, a portable
+  projection, `parse`), used by the data, training, optimization and workbench tools.
+- Next: the owner's approval of the amendment; then phase 1b in slices: batch node
+  definitions and the workflow transaction first, then datasets in runs and imports,
+  model to inspection, references, availability, the task lifecycle; token attribution of
+  the baseline can start at once (records exist). The macOS ONNX Runtime job on main
+  (run 50042860536) was never acquired by a runner, twice: capacity, not a failure.
 
 ## M9.25 now (2026-12-17, technically accepted, owner usability acceptance pending)
 

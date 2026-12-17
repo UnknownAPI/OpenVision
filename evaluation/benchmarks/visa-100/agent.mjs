@@ -41,7 +41,8 @@ const maxCalls = Number(arg("max-calls", stage.calls));
 const maxSeconds = Number(arg("max-seconds", stage.seconds ?? 900));
 const maxCost = Number(arg("max-cost", stage.cost ?? 1));
 // The owner authorized USD 10 in all, unsuccessful runs included.
-const AUTHORIZED = 10;
+// USD 10 authorized on 2026-12-17, raised to 20 in total the same day.
+const AUTHORIZED = 20;
 
 const spent = () => readdirSync(results).filter((f) => f.endsWith(".json"))
   .reduce((sum, f) => sum + (JSON.parse(readFileSync(join(results, f), "utf8")).usage?.cost ?? 0), 0);

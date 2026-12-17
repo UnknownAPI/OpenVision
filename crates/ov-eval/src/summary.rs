@@ -28,6 +28,7 @@ use crate::measure::{self, Better, MetricValue};
 const CURVE: usize = 500;
 const HISTOGRAM: usize = 50;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct StudySummary {
@@ -36,6 +37,7 @@ pub struct StudySummary {
 }
 
 /// What was found under one condition.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LevelSummary {
@@ -66,6 +68,7 @@ pub struct LevelSummary {
 }
 
 /// What stands behind the metrics.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Details {
@@ -110,6 +113,7 @@ pub struct Details {
 }
 
 /// The scores of the images: those of good and of defective parts.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ScoreDetails {
@@ -121,6 +125,7 @@ pub struct ScoreDetails {
     pub precision_recall: Vec<PrecisionRecallPoint>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PixelDetails {

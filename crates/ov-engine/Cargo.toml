@@ -9,9 +9,12 @@ rust-version.workspace = true
 [features]
 # Derives TypeScript bindings (used by frontends; off by default).
 ts = ["dep:ts-rs", "ov-core/ts", "ov-expr/ts"]
+# Derives JSON Schemas of requests (for agents; ADR 0090).
+schema = ["dep:schemars", "ov-core/schema", "ov-expr/schema"]
 
 [dependencies]
 ts-rs = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 ov-core.workspace = true
 ov-expr.workspace = true
 serde.workspace = true

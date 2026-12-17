@@ -26,6 +26,7 @@ const MAX_NAME: usize = 120;
 const MAX_DESCRIPTION: usize = 4000;
 
 /// What a project is called and what it is for.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "workbench/"))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

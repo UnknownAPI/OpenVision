@@ -8,6 +8,7 @@ use crate::{Metric, MetricsError, reason};
 
 /// What a list of numbers looks like.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Summary {
     pub count: u64,
@@ -74,6 +75,7 @@ pub(crate) fn standard_deviation(values: &[f64]) -> Option<f64> {
 /// of the hypothesis that the true mean is zero. Both suppose independent
 /// values from roughly a normal distribution.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MeanInterval {
     pub count: u64,

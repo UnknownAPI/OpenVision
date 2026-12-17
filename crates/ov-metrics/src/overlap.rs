@@ -8,6 +8,7 @@ use crate::{Metric, MetricsError, reason};
 /// A box with sides along the axes, `x` and `y` being its smallest
 /// coordinates. A negative width or height counts as zero.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AxisBox {
     pub x: f64,
