@@ -53,6 +53,54 @@ first, so that a learned model has a baseline to beat.
 - Compare methods on the same validation samples with a study, not by their
   training metrics.
 
+## Building an inspection in one transaction [building]
+
+Build with one `edit_workflow` call that holds every operation, after
+`new_workflow`: an operation's `ref` names what it adds, and later
+operations use it as `{"$ref": name}`; an `id` makes the node's name stable for
+expressions (`$area.count`) and later changes. With `policy: "executable"` the
+transaction is kept only if the workflow can run. Then `save_workflow`, run
+it on a few samples (`data_run`, `op: run_samples`), and evaluate it with a
+study. Read a node's ports with `describe` (`ids` for several at once) only
+for nodes you have not used yet.
+
+A measure of dark or bright defect area, taking the image as datasets and
+studies give it (change `std.image.threshold`'s `threshold` and `mode`, or
+put a blur, a golden comparison or blob filtering in between):
+
+```json
+[
+  {"op": "set_workflow_input", "id": "image", "input": {"type": "core.image", "description": "The part."}},
+  {"op": "add_node", "ref": "gray", "id": "gray", "node_type": "std.image.to_grayscale"},
+  {"op": "set_binding", "node": {"$ref": "gray"}, "port": "image", "binding": {"input": "image"}},
+  {"op": "add_node", "ref": "defects", "id": "defects", "node_type": "std.image.threshold"},
+  {"op": "connect", "from_node": {"$ref": "gray"}, "from_port": "image", "to_node": {"$ref": "defects"}, "to_port": "image"},
+  {"op": "set_binding", "node": {"$ref": "defects"}, "port": "threshold", "binding": {"const": 200}},
+  {"op": "add_node", "ref": "area", "id": "area", "node_type": "std.image.count_nonzero"},
+  {"op": "connect", "from_node": {"$ref": "defects"}, "from_port": "image", "to_node": {"$ref": "area"}, "to_port": "image"},
+  {"op": "set_workflow_output", "id": "defect_area", "output": {"type": "core.int", "description": "Pixels beyond the threshold.", "source": {"node": {"$ref": "area"}, "port": "count"}}},
+  {"op": "set_workflow_output", "id": "defect_mask", "output": {"type": "core.image", "description": "Where they are.", "source": {"node": {"$ref": "defects"}, "port": "image"}}}
+]
+```
+
+A decision is added only with a threshold chosen on development or
+validation data (a study of the measure and `op: thresholds`) or taken from
+a specification, and its source written into the input's description. The
+inspection stays a proposal: a person approves a production decision.
+
+```json
+[
+  {"op": "set_workflow_input", "id": "max_defect_area", "input": {"type": "core.int", "default": 1000, "description": "Largest area that passes. Source: <the study and how it was chosen>. Proposed, not approved."}},
+  {"op": "add_node", "ref": "decision", "id": "decision", "node_type": "std.value.identity"},
+  {"op": "set_binding", "node": {"$ref": "decision"}, "port": "value", "binding": {"expression": "$area.count <= @max_defect_area"}},
+  {"op": "set_workflow_output", "id": "pass", "output": {"type": "core.bool", "description": "Whether the defect area is at most max_defect_area.", "source": {"node": {"$ref": "decision"}, "port": "result"}}}
+]
+```
+
+(The `1000` above is a placeholder for the value you choose, not a
+recommendation.) For a trained model, `create_starter_workflow` with a
+`decision` makes the same kind of inspection in one call.
+
 ## Training [training]
 
 - A training metric promotes no model. Export the model, let OpenVision verify

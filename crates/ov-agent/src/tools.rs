@@ -263,7 +263,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Revise the task's plan",
             Permission::Read,
             true,
-            "Changes the open task's plan (steps as text, or {step, status: open | done | dropped}), its conditions (`done_when`), the blockers you declare, or releases the calls kept for building (`release_reserve`). A `reason` is required: what in the evidence calls for the change. Revisions are kept in the report.",
+            "Changes the open task's plan (steps as text, or {step, status: open | done | dropped}), its conditions (`done_when`), the blockers you declare, or lets a few more readings through the reserve kept for building (`release_reserve`; it holds again after them). A `reason` is required: what in the evidence calls for the change. Revisions are kept in the report.",
             object(
                 json!({
                     "reason": {"type": "string"},

@@ -23,6 +23,8 @@ const STALL: u32 = 8;
 /// The least share of a limit of money, tokens or time kept for building
 /// while conditions are open.
 const KEPT_SHARE: f64 = 0.35;
+/// Readings a release of the reserve allows before it holds again.
+const RELEASED_READINGS: u32 = 4;
 
 /// Tools that are the task's own and are always carried out.
 pub const OWN: &[&str] = &["begin_task", "task_status", "end_task", "revise_plan"];
@@ -246,7 +248,10 @@ pub struct Task {
     usd: Option<f64>,
     reported: Value,
     reserve: u32,
-    reserve_released: bool,
+    /// Readings the reserve still lets through after a release.
+    reserve_released: u32,
+    /// How often it was released.
+    releases: u32,
     started: std::time::Instant,
     used: u32,
     failed: u32,
@@ -415,7 +420,8 @@ impl Tasks {
             usd: limit("usd").and_then(Value::as_f64),
             reported: Value::Null,
             reserve,
-            reserve_released: false,
+            reserve_released: 0,
+            releases: 0,
             started: std::time::Instant::now(),
             used: 0,
             failed: 0,
@@ -494,15 +500,18 @@ impl Tasks {
         };
         if let Some(kept) = kept
             && reading(tool, args).is_some()
-            && !t.reserve_released
             && t.outstanding()
         {
+            if t.reserve_released > 0 {
+                t.reserve_released -= 1;
+                return Ok(());
+            }
             // Kept back, not spent: the refusal does not use a call.
             t.used -= 1;
             return Err(ToolError::new(
                 "reserved-for-building",
                 format!(
-                    "{kept} kept for changes, runs and evaluations while the task's conditions are open; read less and build: `task_status` shows what is known and what is next, and `revise_plan` with a reason releases the reserve"
+                    "{kept} kept for changes, runs and evaluations while the task's conditions are open; read less and build: `task_status` shows what is known and what is next, and `revise_plan` with a reason lets a few more readings through"
                 ),
             )
             .with_details(json!({"next": t.next_steps(), "known": t.known_brief()})));
@@ -633,8 +642,9 @@ impl Tasks {
             changed.push("blockers");
         }
         if args.get("release_reserve") == Some(&Value::Bool(true)) {
-            t.reserve_released = true;
-            changed.push("reserve released");
+            t.reserve_released = RELEASED_READINGS;
+            t.releases += 1;
+            changed.push("reserve released for a few readings");
         }
         if changed.is_empty() {
             return Err(ToolError::invalid_arguments(
@@ -881,8 +891,14 @@ impl Task {
                     "why": format!("model {} exists and no workflow was made in this task: this makes an inspection from it in one call, the image as its input; its decision stays open until you give a threshold with its source", m.id),
                     "arguments": {"resource": m.resource, "path": "workflows/<name>.ovflow.json"}}));
             }
+            let wanted = self
+                .conditions
+                .iter()
+                .find(|c| c.kind == "workflow_saved" && !self.met(c).0)
+                .and_then(|c| c.path.clone());
             steps.push(json!({"tool": "new_workflow",
-                "why": "or build the inspection yourself: `new_workflow`, then one `edit_workflow` with every operation (an operation's `ref` names what later ones use), then `save_workflow`"}));
+                "why": format!("or build the inspection yourself: `new_workflow`, then one `edit_workflow` with every operation, then `save_workflow`{}; `guidance` with `topic: building` gives a complete measure-and-decide transaction to adapt, so that only nodes you add beyond it need `describe`",
+                    wanted.map(|p| format!(" to `{p}`")).unwrap_or_default())}));
         }
         if let Some(path) = candidates.iter().rev().find(|p| !self.ran_after_change(p)) {
             steps.push(json!({"tool": "data_run",
@@ -965,7 +981,7 @@ impl Task {
         if !self.conditions.is_empty() {
             status["done_when"] = self.conditions_brief();
         }
-        if !self.reserve_released && self.outstanding() {
+        if self.outstanding() {
             status["reserve"] = json!(self.reserve);
         }
         if let Some(call) = repeat {
@@ -1073,7 +1089,7 @@ impl Task {
                    "optimizations": new(&self.before.optimizations, &self.now.optimizations),
                },
                "blockers": blockers,
-               "budgets": {"calls": {"budget": self.budget, "used": self.used.min(self.budget), "left": self.budget.saturating_sub(self.used), "refused_over_budget": self.used.saturating_sub(self.budget), "reserve": self.reserve, "reserve_released": self.reserve_released},
+               "budgets": {"calls": {"budget": self.budget, "used": self.used.min(self.budget), "left": self.budget.saturating_sub(self.used), "refused_over_budget": self.used.saturating_sub(self.budget), "reserve": self.reserve, "reserve_releases": self.releases},
                            "seconds": {"used": self.started.elapsed().as_secs(), "limit": self.seconds},
                            "tokens": {"limit": self.tokens, "reported": self.reported.get("tokens")},
                            "usd": {"limit": self.usd, "reported": self.reported.get("usd")}},
@@ -1310,7 +1326,7 @@ mod tests {
         tasks
             .begin(
                 &args(
-                    json!({"goal": "g", "calls": 20, "reserve": 5, "done_when": ["workflow_saved"]}),
+                    json!({"goal": "g", "calls": 24, "reserve": 9, "done_when": ["workflow_saved"]}),
                 ),
                 survey(),
             )
@@ -1324,23 +1340,29 @@ mod tests {
             repeated |= s.get("repeat_of").is_some();
         }
         assert!(redirected && repeated);
-        // 15 used, 5 left, all reserved: reading is refused without using a call.
+        // 15 used, 9 left, all reserved: reading is refused without using a call.
         let e = tasks
             .admit("search_catalog", &json!({"kind": "nodes"}))
             .unwrap_err();
         assert_eq!(e.code, "reserved-for-building");
         assert!(tasks.admit("new_workflow", &json!({})).is_ok());
-        // A reason releases it.
+        // A reason releases it for a few readings, then it holds again.
         tasks
             .revise(&args(
                 json!({"reason": "the node's ports must be known first", "release_reserve": true}),
             ))
             .unwrap();
-        assert!(
-            tasks
-                .admit("search_catalog", &json!({"kind": "nodes"}))
-                .is_ok()
-        );
+        for _ in 0..RELEASED_READINGS {
+            assert!(
+                tasks
+                    .admit("search_catalog", &json!({"kind": "nodes"}))
+                    .is_ok()
+            );
+        }
+        let e = tasks
+            .admit("search_catalog", &json!({"kind": "nodes"}))
+            .unwrap_err();
+        assert_eq!(e.code, "reserved-for-building");
     }
 
     #[test]
