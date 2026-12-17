@@ -3,16 +3,21 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-16 (M9.25 stabilized, waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
+Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
 ## M9.25 now (2026-12-16, final stabilization)
 
 - **Acceptance ledger** ([m9.25-acceptance-review.md](m9.25-acceptance-review.md)), reviewed row by
   row against `11a2733` with a Kinds column (I implementation, T tests, D desktop in graphical CI,
-  P performance, H a person): 142 verified, 119 implemented and partly verified, 0 partly
+  P performance, H a person): 143 verified, 118 implemented and partly verified, 0 partly
   implemented (P149 closed by CI run 49915231407 on `ae996ed`, all 18 jobs; P150 with this
   handoff), 7 blocked (P3, P4, P10: owner's decisions; P5, P135, P146, E120: people), 2 proposed
-  for deferral (E68, E105). None of the blocked or deferred rows is approved by the review.
+  for deferral (E68, E105). None of the blocked or deferred rows is approved by the review. On
+  2026-12-17 P147 moved to verified (its gap was the green graphical suite, met on `ae996ed`) and
+  P33, P46, P137, P138 name the six runs as done, with the runner without a GPU as what remains.
+- **Owner acceptance package** ([m9.25-owner-acceptance.md](m9.25-owner-acceptance.md)): the nine
+  open decisions with the specification's text and a recommendation each, the 118 partly verified
+  rows by kind of gap, a hands-on checklist with links to the CI films, performance and readiness.
 - **Fixed in this phase**: connections in large graphs (candidates were quadratic and held the
   session lock: `ov_session::candidates`, off the lock; 1000 nodes 8.08 s to 19 ms; tests in
   `crates/ov-session/tests/large_graphs.rs` and `bench/connecting.mjs` at 50 to 1000 nodes); a
