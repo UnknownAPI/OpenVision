@@ -238,7 +238,7 @@ impl PreparedWorkflow {
 }
 
 impl Snapshot {
-    fn locked(&self, sample: &Sample) -> bool {
+    pub(crate) fn locked(&self, sample: &Sample) -> bool {
         sample
             .partition
             .as_deref()

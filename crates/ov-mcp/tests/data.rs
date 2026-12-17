@@ -101,6 +101,23 @@ fn an_agent_proposes_evaluates_and_leaves_decisions_to_people() {
     assert_eq!(a.ask("data_run", propose(true)).unwrap_err(), "wrong-tool");
     let would = a.ask("data_run", propose(false)).unwrap();
     assert_eq!(would["proposal"]["annotations"], 3);
+    // Running a workflow on samples is a run, and says what each gave.
+    let ran = a
+        .ask("data_run", json!({"op": "run_samples", "workflow": {"path": "find.ovflow.json"}, "request": {"limit": 5}}))
+        .unwrap();
+    assert_eq!(ran["failed"], 0, "{ran}");
+    assert!(
+        ran["samples"].as_u64().unwrap() > 0 && ran["runs"][0]["outputs"].is_object(),
+        "{ran}"
+    );
+    assert_eq!(
+        a.ask(
+            "data_ask",
+            json!({"op": "run_samples", "workflow": {"path": "find.ovflow.json"}, "request": {}})
+        )
+        .unwrap_err(),
+        "wrong-tool"
+    );
     assert!(
         would["proposal"]["edit"].is_string(),
         "the change itself is not sent"

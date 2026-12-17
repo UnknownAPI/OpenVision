@@ -24,6 +24,7 @@ mod propose;
 mod quality;
 mod query;
 mod run;
+mod runs;
 mod snapshot;
 mod store;
 mod training;
@@ -81,6 +82,7 @@ pub use run::{
     ConstantSetting, InputSource, PreparedWorkflow, Prompts, RunHost, SampleRun, WorkflowSetup,
     WorkflowSource, resource_link, usual_input,
 };
+pub use runs::{MAX_SAMPLE_RUNS, OutputTally, SampleRunResult, SampleRuns, SampleRunsRequest};
 pub use snapshot::{Reader, Snapshot, Watch, unwatched};
 pub use store::{Applied, Dataset, NewDataset, SampleChange, UNDO_LIMIT, folder_of, is_dataset};
 pub use training::{

@@ -22,9 +22,10 @@ use ov_data::{
     ExportRequest, Exported, FreezeRequest, Header, ImportReport, ImportRequest, IntegrityReport,
     LeakageReport, LeakageRequest, MAIN_FILE, NewDataset, Page, PageRequest, Prepared,
     PreparedWorkflow, PropagateRequest, Proposal, ProposeRequest, Purpose, QualityReport, Query,
-    Result, RunHost, SampleChange, Snapshot, SplitReport, SplitRequest, StorageChoice, Suggestion,
-    TrainingRequest, UseReport, Variable, VersionRecord, Watch, WorkflowInterface, WorkflowSetup,
-    WorkflowSource, error, folder_of, is_dataset, replace, resource_link,
+    Result, RunHost, SampleChange, SampleRuns, SampleRunsRequest, Snapshot, SplitReport,
+    SplitRequest, StorageChoice, Suggestion, TrainingRequest, UseReport, Variable, VersionRecord,
+    Watch, WorkflowInterface, WorkflowSetup, WorkflowSource, error, folder_of, is_dataset, replace,
+    resource_link,
 };
 use ov_tasks::{Long, tracked};
 use serde::{Deserialize, Serialize};
@@ -310,7 +311,7 @@ operations! {
         "Checks samples and annotations with the registered rules.";
     preview_import PreviewImport(ImportRequest) -> ImportReport,
         r#"{"op": "preview_import", "source": "pictures"}"#,
-        "Reads a folder or file as an import would and says what it would bring; changes nothing.";
+        "Reads a folder or file as an import would and says what it would bring; changes nothing. An image the dataset has already is left out unless `duplicates` is `merge` (what the files know, such as masks or labels, is added to the sample there) or `add`: import the images first and their annotations with `merge` after.";
     import Import(ImportRequest) -> Imported,
         r#"{"op": "import", "source": "coco", "format": "openvision.format.coco"}"#,
         "Adds samples and annotations of a folder of images or a dataset in another format.";
@@ -404,6 +405,9 @@ operations! {
     } -> Proposed,
         r#"{"op": "propose", "workflow": {"path": "find.ovwf.json"}, "request": {"rules": [{"output": "blobs", "becomes": {"as": "annotations", "class": "scratch"}}]}, "apply": true}"#,
         "Runs a workflow on samples and makes proposals of its results.";
+    run_samples RunSamples { workflow: WorkflowUse, request: SampleRunsRequest } -> SampleRuns,
+        r#"{"op": "run_samples", "workflow": {"path": "find.ovwf.json"}, "request": {"query": {"condition": {"is": "partition", "partition": "validation"}}, "limit": 20, "outputs": ["count"]}}"#,
+        "Runs a workflow on the samples a query finds (at most 500, never a locked partition) and says what each gave in brief, why any failed, and per output the counts, range and mean. Compares nothing with ground truth (a study does) and changes nothing.";
     assist Assist { workflow: WorkflowUse, request: AssistRequest } -> Suggestion,
         r#"{"op": "assist", "workflow": {"path": "segment.ovwf.json"}, "request": {"sample": "s000001", "prompts": {"positive": [[40.0, 30.0]]}, "rules": [{"output": "mask", "becomes": {"as": "annotations", "class": "scratch"}}]}}"#,
         "Runs a workflow on one image with points or a box someone gave.";
@@ -549,7 +553,8 @@ impl Request {
             Self::Explore { .. }
             | Self::Propose { apply: false, .. }
             | Self::Propagate { apply: false, .. }
-            | Self::Assist { .. } => Needs::Run,
+            | Self::Assist { .. }
+            | Self::RunSamples { .. } => Needs::Run,
             Self::Create { .. }
             | Self::Edit { .. }
             | Self::Undo {}
@@ -586,7 +591,9 @@ impl Request {
             }
             Self::Workflow { path } | Self::Resource { path } => vec![(PathUse::Read, path)],
             Self::Branch { target, .. } => vec![(PathUse::Write, target)],
-            Self::Propose { workflow, .. } | Self::Assist { workflow, .. } => {
+            Self::Propose { workflow, .. }
+            | Self::Assist { workflow, .. }
+            | Self::RunSamples { workflow, .. } => {
                 vec![(PathUse::Read, &mut workflow.path)]
             }
             Self::Propagate { workflow, .. } | Self::Explore { workflow, .. } => workflow
@@ -1057,6 +1064,9 @@ impl Desk {
                 let made = draft.propose(&self.workflow(&workflow)?, &request, watch)?;
                 self.proposed(&shared, revision, made, apply, by)
             }
+            Request::RunSamples { workflow, request } => to_json::<answers::run_samples>(
+                &snapshot.run_samples(&self.workflow(&workflow)?, &request, watch)?,
+            ),
             Request::Assist { workflow, request } => to_json::<answers::assist>(&snapshot.assist(
                 self.assistant(&workflow)?.as_ref(),
                 &request,

@@ -71,7 +71,7 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
             "Run a workflow on samples",
             Permission::Run,
             true,
-            "Carries out an operation that runs a workflow and stores nothing: `propose` without `apply`, `propagate`, `assist`, `explore` with a workflow.",
+            "Carries out an operation that runs a workflow and stores nothing: `run_samples` (a workflow on the samples a query finds, outputs in brief), `propose` without `apply`, `propagate`, `assist`, `explore` with a workflow.",
             asked.clone(),
         ),
         ToolSpec {

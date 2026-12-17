@@ -233,3 +233,40 @@ fn the_listing_grows_as_needed_and_nothing_is_hidden_for_good() {
     );
     assert_ne!(e.code, "unknown-tool");
 }
+
+#[test]
+fn a_text_file_is_read_in_bounded_pieces_and_only_inside_the_roots() {
+    let root = workspace("text");
+    let lines: Vec<String> = (0..1000)
+        .map(|i| format!("{i},image_{i}.png,normal"))
+        .collect();
+    std::fs::write(root.join("labels.csv"), lines.join("\n")).unwrap();
+    std::fs::write(root.join("model.onnx"), b"\x08\x01").unwrap();
+    let mut s = service(&root, Permission::Read);
+    let first = call(&mut s, "read_text", json!({"path": "labels.csv"}));
+    assert_eq!(
+        (
+            first["lines"].as_u64(),
+            first["total_lines"].as_u64(),
+            first["next_line"].as_u64()
+        ),
+        (Some(100), Some(1000), Some(100))
+    );
+    assert!(first["text"].as_str().unwrap().starts_with("0,image_0.png"));
+    assert!(first["untrusted"].is_string());
+    let last = call(
+        &mut s,
+        "read_text",
+        json!({"path": "labels.csv", "line": 990, "lines": 500}),
+    );
+    assert_eq!(
+        (last["lines"].as_u64(), last["next_line"].clone()),
+        (Some(10), Value::Null)
+    );
+    assert_eq!(
+        fail(&mut s, "read_text", json!({"path": "model.onnx"})).code,
+        "invalid-arguments"
+    );
+    let outside = fail(&mut s, "read_text", json!({"path": "../../Cargo.toml"}));
+    assert_ne!(outside.code, "invalid-arguments", "{}", outside.to_json());
+}
