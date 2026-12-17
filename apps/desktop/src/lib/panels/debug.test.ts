@@ -9,7 +9,7 @@ import { AppModel } from '$lib/state/app.svelte';
 import { FakeBackend } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
 import Inspector from './Inspector.svelte';
-import Toolbar from './Toolbar.svelte';
+import Tools from '../../test/Tools.svelte';
 
 beforeAll(registerBuiltins);
 
@@ -51,11 +51,20 @@ describe('the debugger', () => {
     expect(model.debug.live).toEqual([{ node: 'threshold', when: 'after' }]);
   });
 
+  it('marks nodes where they are drawn: before, and then not at all', async () => {
+    const { model } = await ready();
+    await model.debug.toggle('gray', 'after');
+    await model.debug.mark(['gray', 'count']);
+    expect(model.debug.breakpoints).toEqual([]);
+    await model.debug.mark(['gray', 'count']);
+    expect(model.debug.breakpoints).toEqual([{ node: 'gray', when: 'before' }, { node: 'count', when: 'before' }]);
+  });
+
   it('pauses, shows the values computed so far, steps and continues the one run', async () => {
     const { backend, model } = await ready();
     await model.debug.toggle('threshold', 'before');
     backend.pauses = [pause(backend, 1, 'threshold', ['load', 'gray', 'invert']), pause(backend, 2, 'count', ['load', 'gray', 'invert', 'threshold'])];
-    render(Toolbar, { model });
+    render(Tools, { model });
     render(BottomPanel, { model });
     await fireEvent.click(screen.getByTestId('debug-run'));
     expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [{ node: 'threshold', when: 'before' }], events: [], watches: [], pause_at_start: false }, null]]);
@@ -75,14 +84,19 @@ describe('the debugger', () => {
     await fireEvent.click(screen.getByTestId('debug-step-over'));
     expect(backend.callsTo('debugCommand')).toEqual([['step_over']]);
     await waitFor(() => expect(screen.getByTestId('debug-paused').textContent).toContain('count'));
-    expect(screen.getByTestId('debug-value-threshold-image')).toBeTruthy();
+    // What the step made is marked; the graph shows this run and not the last.
+    expect(screen.getByTestId('debug-value-threshold-image').dataset.fresh).toBe('true');
+    expect(screen.getByTestId('debug-value-gray-image').dataset.fresh).toBe('false');
+    const drawn = (id: string) => model.graph.nodes.find((n) => n.id === id)!.data;
+    expect([drawn('gray').status, drawn('count').status, drawn('count').outputs[0]?.valueText]).toEqual(['ok', null, '']);
 
     await fireEvent.click(screen.getByTestId('debug-continue'));
     await waitFor(() => expect(model.debug.active).toBe(false));
     expect(model.running).toBe(false);
     expect(model.debug.paused).toBeNull();
     expect(model.run).not.toBeNull();
-    expect(model.bottomTab).toBe('results');
+    // One goes on looking at the debugger (known problem 40).
+    expect(model.bottomTab).toBe('debug');
     expect(screen.queryByTestId('debug-controls')).toBeNull();
   });
 
@@ -92,7 +106,7 @@ describe('the debugger', () => {
     model.focusNode('threshold');
     render(Inspector, { model });
     render(BottomPanel, { model });
-    render(Toolbar, { model });
+    render(Tools, { model });
     // No debug run yet: "run to here" starts one that goes to the node.
     await fireEvent.click(screen.getByTestId('run-to-node'));
     await waitFor(() => expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [], events: [], watches: [], pause_at_start: false }, { node: 'threshold', when: 'before' }]]));
@@ -116,7 +130,7 @@ describe('the debugger', () => {
   it('follows breakpoint changes during a debug run and ends a paused run when cancelled', async () => {
     const { backend, model } = await ready();
     backend.pauses = [pause(backend, 1, 'load', [])];
-    render(Toolbar, { model });
+    render(Tools, { model });
     const run = model.debug.start(true);
     expect(backend.callsTo('debugWorkflow')).toEqual([[{ breakpoints: [], events: [], watches: [], pause_at_start: true }, null]]);
     await waitFor(() => expect(model.debug.paused?.node).toBe('load'));
@@ -146,6 +160,16 @@ describe('the debugger', () => {
     expect((backend.callsTo('setDebugSettings')[0] as [{ events: string[] }])[0].events).toEqual(['failure', 'rejection']);
     await model.debug.command('continue');
     await run;
+  });
+
+  it('keeps its marks with the workflow they were set in', async () => {
+    const { model } = await ready();
+    await model.debug.toggle('threshold', 'before');
+    await model.debug.watch('1 + 1');
+    await model.refresh();
+    expect([model.debug.breakpoints.length, model.debug.watches.length]).toEqual([1, 1]);
+    await model.newDocument();
+    expect([model.debug.breakpoints.length, model.debug.watches.length]).toEqual([0, 0]);
   });
 
   it('computes an expression where the run waits, and watches one', async () => {

@@ -1868,21 +1868,25 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
     r.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.pattern.find_shape"), NODE)
             .with_description(
-                "Searches a gray8 image for a pattern model by the direction of its edges \
-                 rather than its gray values: robust to uneven illumination, brightness and \
-                 reduced contrast, to contrast reversal with Polarity Any, and to occlusion \
-                 (missing edges lower the score by their share). The model's template is \
-                 reduced to at most Maximum Features edge points per pyramid level; poses \
-                 from Minimum to Maximum Angle and Scale are searched coarse to fine \
-                 (bounded by Maximum Poses: `too-many-poses`; cancellation checked) and \
-                 refined to subpixel. The score is the mean alignment of the edge points \
-                 (−1 to 1 for Same, 0 to 1 for Any; not a probability); image gradients \
-                 below Minimum Contrast count 0. A match needs Minimum Score and Minimum \
-                 Coverage (the share of edge points that agree); Evidence reports coverage \
-                 and the best other orientation separately. Outcome says whether the pose \
-                 can be used: Pose is present only for one clear match (`found`), not for \
-                 ambiguous orientations, competing places or insufficient evidence. \
-                 Matches are `std.pattern_match`, usable for fixtures.",
+                "Locates a trained pattern by the direction of its edges rather \
+                than by its gray values. This makes it robust to uneven \
+                illumination and reduced contrast, to inverted contrast with \
+                Polarity set to Any, and to partial occlusion, since missing \
+                edges lower the score only by their share. The pattern is \
+                reduced to at most Maximum Features edge points per pyramid \
+                level; positions, angles from Minimum to Maximum Angle and \
+                scales from Minimum to Maximum Scale are searched from coarse \
+                to fine (limited by Maximum Poses: `too-many-poses`) and \
+                refined to subpixel precision. The score is the mean agreement \
+                of the edge directions: from −1 to 1 with Polarity Same, from \
+                0 to 1 with Any; it is not a probability. Image gradients \
+                below Minimum Contrast count as 0. A match needs Minimum Score \
+                and Minimum Coverage (the share of edge points that agree); \
+                Evidence reports the coverage and the best other orientation. \
+                Outcome says whether the pose can be used: Pose is present \
+                only for one clear match (`found`), not for ambiguous \
+                orientations, competing positions or insufficient evidence. \
+                Matches can serve as fixtures.",
             )
             .with_category(CATEGORY)
             .with_input(input("image", "Image", core_types::IMAGE))

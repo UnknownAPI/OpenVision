@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect } from './cdp.mjs';
+import { near, viewerTools } from './viewer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
@@ -96,7 +97,7 @@ async function main() {
     })()`);
   const select = async (node) => {
     await page.click(`${tid(`node-${node}`)} .truncate`);
-    await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)}`, `${node} in the inspector`);
   };
   const layerOf = async (node, port) => {
     await select(node);
@@ -171,7 +172,7 @@ async function main() {
   // The cursor: a position under the pointer is shown in the image too.
   await page.click(tid('plot-marker-row-0'));
   await page.evaluate(`(() => {
-    const svg = document.querySelector('${panel('profile')} svg');
+    const svg = document.querySelector('${panel('profile')} svg[role="img"]');
     const box = svg.getBoundingClientRect();
     svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }));
   })()`);
@@ -195,6 +196,42 @@ async function main() {
   check(rejected && rejected.text.includes('rejected') && rejected.text.includes('another edge was chosen'), `the burr's candidate is rejected, said in words (${rejected?.text})`);
   check(marks.some((m) => m.state === 'accepted') && marks.some((m) => m.state === 'expected'), 'the plate edge is accepted and the expected position marked');
   await shot('97-measurement-caliper-profile');
+  await page.click(tid('plot-toggle-profiles'));
+
+  console.log('a caliper changed by hand');
+  // The slot caliper (a rotated rectangle at (140, 150), 40 × 30): a handle for
+  // its position, its size, its angle, and one each for its length and its width.
+  const viewer = viewerTools(page);
+  const shownVariable = `(${q(tid('edit-variable-in-image-slot_caliper'))}?.getBoundingClientRect().width ?? 0) > 0`;
+  if (!(await page.evaluate(shownVariable))) await page.click(tid('view-variables'));
+  await page.waitFor(shownVariable, 'the slot caliper among the variables');
+  await page.click(tid('edit-variable-in-image-slot_caliper'));
+  v = await viewer.settled('the handles of the slot caliper', `v.editing?.label === 'variable slot_caliper' && v.handles.length === 5`);
+  check(['center', 'corner', 'rotate', 'width', 'height'].every((id) => v.handles.some((h) => h.id === id)), `the caliper has handles for position, size, angle, length and width (${v.handles.map((h) => h.id).join(', ')})`);
+  const side = viewer.handle(v, 'height');
+  check(near(side.x, 140, 1e-6) && near(side.y, 165, 1e-6), 'its width handle is on the middle of its long edge');
+  const tol = 2 * viewer.pixel(v);
+  // While the hand holds it, the caliper's dimensions are shown beside it.
+  let shown = '';
+  await page.drag(side.screen, viewer.toScreen(v, 140, 175), 12, async () => {
+    await page.waitFor(`/^40 × (4[6-9]|5[0-4])(\\.\\d)? px/.test(${text(tid('live'))})`, 'the live dimensions while dragging');
+    shown = await page.evaluate(text(tid('live')));
+  });
+  check(true, `the dimensions follow the hand while dragging (${shown})`);
+  v = await viewer.settled('the wider caliper', viewer.handleAt('height', 140, 175, tol));
+  check(near(viewer.handle(v, 'corner').y, 175, tol) && near(viewer.handle(v, 'corner').x, 160, 1e-6), 'dragging the width handle widens the caliper to 50 and keeps its length 40');
+  await page.click('[aria-label="Undo"]');
+  v = await viewer.settled('the undone widening', viewer.handleAt('height', 140, 165, 1e-6));
+  check(near(viewer.handle(v, 'corner').y, 165, 1e-6), 'one undo restores the caliper as it was before the whole drag');
+  // Shift keeps a size handle on its line through the centre, as in ROI editing.
+  const back = viewer.handle(v, 'width');
+  check(near(back.x, 120, 1e-6) && near(back.y, 150, 1e-6), 'its length handle is on the middle of its short edge');
+  v = await viewer.dragHandle('width', 110, 158, 'the longer caliper', { modifiers: 8, until: `v.handles.find((h) => h.id === 'width').y === 150 && Math.abs(v.handles.find((h) => h.id === 'width').x - 110) <= ${tol}` });
+  check(near(viewer.handle(v, 'corner').x, 170, tol) && near(viewer.handle(v, 'corner').y, 165, 1e-6), 'a length drag with Shift stays on the caliper axis and changes only its length');
+  await page.click('[aria-label="Undo"]');
+  v = await viewer.settled('the undone lengthening', viewer.handleAt('width', 120, 150, 1e-6));
+  check(true, 'one undo restores the length');
+  await shot('98-measurement-caliper-edited');
   page.close();
 }
 
@@ -206,9 +243,9 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'measurement-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page
-      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, rasters: v.rasters, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
+      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, rasters: v.rasters, layers: v.layers, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
       .catch((e) => `unavailable: ${e.message}`);
     failure.message += `\nwindow: ${state}`;
   }

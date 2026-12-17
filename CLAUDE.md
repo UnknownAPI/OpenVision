@@ -8,6 +8,39 @@ what is implemented and what is next, and `docs/specifications/` what each
 milestone must deliver. `docs/product-vision.md` and
 `docs/ai-native-architecture.md` give the long-term direction.
 
+## Language and communication
+
+- English always, for everything: conversation with the user (progress,
+  questions, approvals, explanations), code, comments, documentation, ADRs,
+  commits, pull requests, tests, reviews and interface text. Never switch
+  because of earlier conversations, the system locale, the content of a
+  resource or a context compaction; only when the user explicitly asks.
+- Report achievements, findings, decisions and blockers, concisely. Do not
+  narrate commands, tests and small corrections. Full reports only at major
+  checkpoints and milestone acceptance.
+
+## Working method
+
+- Implementation first: roughly 70 to 80 % building, 20 to 30 % focused
+  verification and documentation. A guideline, not something to measure.
+- Verify by risk: visual change → a look or a component test; interaction →
+  the relevant frontend tests; Rust → the affected crate; execution
+  semantics, resource integrity, numerics or shared infrastructure → the
+  broader suites. Finish a coherent group of changes before running these.
+- The full lists below run at integration checkpoints and on the final commit
+  of a milestone, not after every change. Say which checks ran.
+- Do not repeat builds, status checks, reads and logs that say nothing new.
+- Performance: measure before large architectural changes, after performance
+  work and before acceptance. Record unreliable local timing as a limitation
+  and leave it to CI or real hardware; never chase it, never publish it.
+- CI does the expensive and cross-platform checks: push coherent increments,
+  keep working meanwhile, read results when they are there, do not poll.
+- Documentation: decisions, statuses and findings as they come; consolidate
+  the rest at checkpoints, and say a thing in one place.
+- None of this permits removing or weakening tests, ignoring or hiding
+  failures, marking criteria complete that are not, or skipping the final
+  verification. A reproducible failure is investigated.
+
 ## Commands (run from the repository root)
 
 ```sh
@@ -39,8 +72,9 @@ cargo run -p ov-cli -- test examples/calibration/decisions.ovtest.json
 cargo run -p ov-cli -- test examples/calibration/thick_part.ovtest.json
 ```
 
-All of them must pass before a change is reported as done. Never report a
-command as passing without having run it.
+All of them must pass at an integration checkpoint and on the final commit of a
+milestone ("Working method"). Never report a command as passing without having
+run it.
 
 `--workspace` includes the Tauri shell, which embeds the built frontend: run
 `pnpm build` in `apps/desktop` first. Without `--workspace` the same commands
@@ -260,11 +294,21 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   `ov_tasks::tracked`.
 - In the desktop everything that replaces the document goes through
   `AppModel.#inOrder`; a gesture in progress is transient state of the window.
-- Interface (docs/ux/README.md): until the redesign of M9.25 a change adds no
+- Interface (docs/ux/README.md, "The window" says where a new thing goes): a change adds no
   permanent panel and no permanent toolbar button, shows essentials first and
   folds the rest away, keeps meaning out of components, makes one gesture one
   command and one undo step, and never shows a late answer for something else.
   Answer the review questions there in the pull request.
+- Product design, permanent from M9.25 on (docs/ux/design-system.md#controls): no
+  control looks like the browser's (`components/ui`, guarded by `native.test.ts`),
+  and there is one component per task, not one per studio. Design around what the
+  person wants to do, not around the structure behind it: essentials first, the
+  rest folded but saying what is set; never configure several things at once
+  without need; one option is a value, not a list. Saved, default, overridden,
+  effective and previewed values stay distinguishable and exact. Keyboard, focus
+  and names are part of a component. Wording is professional English. A change is
+  reviewed as the whole way a person goes, in light and dark, narrow and wide,
+  with its popups open.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow
@@ -310,7 +354,7 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs twenty-eight scenarios (`interaction.mjs` measures how the window
+- `pnpm e2e` runs thirty-five scenarios (`sizes.mjs` the window at four sizes, scales 1 and 2, light and dark; `keyboard.mjs` a way through the window by the keyboard alone; `journeys.mjs` ways through several parts: a node explained, a change compared and committed, a sample of a study carried to the debugger; `picture.mjs` looking, drawing, painting and stepping at the pace of a hand; `window.mjs` the window itself: panels, keys, folder, tabs, opened again; `placing.mjs` a node from the library to the graph; `wiring.mjs` connections let go of in empty space, what belongs to a node, back and forth; `interaction.mjs` measures how the window
   follows the hand, docs/interaction-performance.md; `engineering.mjs` covers profile, cache, trying values,
   debugger, recordings; `optimization.mjs` a search, comparison, choice and stopping; `app.mjs` is their shared helper; `dataset-studio.mjs` annotates and
   evaluates a dataset; `training.mjs` trains, compares, exports, evaluates and

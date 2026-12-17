@@ -41,7 +41,10 @@ session.save(None)?;
 | `apply(command)` | One semantic edit. All-or-nothing. |
 | `transact(expected_revision, commands)` | Several edits as one change: one revision and one undo step, or — if any command is rejected — no change at all. Each command sees the result of those before it. With `Some(revision)` the batch is refused (`stale_revision`) unless the document is still at that revision; a client that edits from a state it read earlier passes it; the desktop application does, with every edit ([transactions.md](transactions.md)). |
 | `apply_patch(patch)` / `check_patch(patch)` | A transaction as a versioned document with references to what it creates and a validation policy; `check_patch` evaluates it without changing anything ([transactions.md](transactions.md#patches)). |
-| `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found by trying each with the compiler on a copy. Read-only. |
+| `connection_candidates(node, port, direction)` | The ports a connection from this port could end at, found as the compiler judges them on a copy (pairs alike are compiled once; `candidate_query` gives a copy to ask without holding the session). Read-only. |
+| `insertion_offer(command)` | What the node that `command` would add finds in its graph: its id and definition, for each port the free ports it can be connected with, and the connections it fits into. A command that adds no node is refused (`adds-no-node`). Read-only. |
+| `followers(subgraph, node)` | The node types that must be given something and take it from an output of `node`. Read-only. |
+| `transact_moving(expected_revision, commands, subgraph, moves)` | `transact`, with new places of nodes of that graph in the same undo step: a node put between others, and those that made room. |
 | `check_expression(target, text)` | What the compiler makes of `text` as the expression of an input port or of a variable: its type, the expected type, problems with positions, and what it reads. Tried on a copy; read-only. |
 | `undo()`, `redo()` | Step through one history of semantic edits and deliberate layout changes. |
 | `update_layout(update)` | Editor-only state (positions, collapsing, groups, notes, viewport, run values). Never touches the workflow. |
@@ -52,7 +55,8 @@ session.save(None)?;
 
 ### DocumentState
 
-`path`, `revision`, `dirty`, `layout_dirty`, `can_undo`, `can_redo`, the
+`path`, `revision`, `results_revision` (the last one that can have changed what
+a run gives: names, descriptions and arrangement do not), `dirty`, `layout_dirty`, `can_undo`, `can_redo`, the
 whole `workflow`, the whole `layout`, the `diagnostics` of validating the
 current workflow, `valid` (no error diagnostics), `layout_warning`,
 `node_types` (the concrete types the compiler resolved for every node's ports
@@ -60,7 +64,8 @@ and type parameters, and the type of every expression bound to a port),
 `variable_expressions` (the type of every variable's source expression),
 `definitions` and `bodies` of the structured operations, `body_choices`
 (for each of them the optional roles it could be given or left without,
-and the type of its case values: what `set_body` accepts) and
+and the type of its case values: what `set_body` accepts), `interface` (every
+input and output in the order and the sections it is shown in) and
 `migrated_from` (set while a file upgraded from an
 older format has not been saved).
 
@@ -82,6 +87,8 @@ synchronisation protocol ([ADR 0008](adr/0008-editing-session.md)).
 | `set_type_argument` | `node`, `param`, `type` (`null` leaves the parameter to inference) |
 | `set_workflow_input` / `remove_workflow_input` | `id`, `input` |
 | `set_workflow_output` / `remove_workflow_output` | `id`, `output` |
+| `rename_workflow_input` / `rename_workflow_output` | `id`, `to` — changes the identifier and everything in the workflow that names it, including the nodes that run a function ([transactions.md](transactions.md#renaming-an-input-or-output)) |
+| `arrange_interface` | `interface` — the order and the sections in which inputs and outputs are shown ([ADR 0084](adr/0084-interface-arrangement.md)). Refused with `unknown-input`, `unknown-output` or `arranged-twice`; what is left out follows alphabetically |
 | `set_variable` | `id`, `variable` — declares or replaces a variable ([variables.md](variables.md)) |
 | `remove_variable` | `id` — also removes every node input bound to it |
 | `set_metadata` | `name`, `description` |
@@ -230,6 +237,13 @@ with one handle moved, checked against the type's invariants. Neither
 changes the document: a frontend applies the result with `SetBinding` (or
 `SetVariable`), so a drag is one revision and one undo step
 ([ADR 0025](adr/0025-overlays-and-handles.md)).
+
+`move_shape(type, literal, from, to, placement)` moves the whole value, from
+under one point to under another: by its `move` handle when it has one, else
+by the mapping its type registered (`OverlayDefinition::with_mapping`), so a
+polygon moves as well. `remove_handle(type, literal, handle)` takes out what a
+handle stands for, a vertex, where the type allows it
+(`OverlayDefinition::with_removal`).
 
 With a `Placement` (a fixture or transform of the last run, from
 `OutputView.placement`), the constant is drawn in the frame the placement

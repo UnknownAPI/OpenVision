@@ -2,15 +2,21 @@
   // Says what a search may vary and what is to become better. It starts
   // from a study, so the workflow, its inputs and how it is judged are the
   // ones already looked at. A locked partition is refused by the service.
+  import X from '@lucide/svelte/icons/x';
+  import { Suggest } from '$lib/components/ui/field';
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
   import type { Aim } from '$lib/bindings/optimization/Aim';
   import type { Definition } from '$lib/bindings/optimization/Definition';
   import type { Over } from '$lib/bindings/optimization/Over';
   import type { Values } from '$lib/bindings/optimization/Values';
   import type { Loose } from '$lib/backend/data';
   import { Button } from '$lib/components/ui/button';
+  import { Section } from '$lib/components/ui/section';
   import type { DataModel } from '$lib/state/data.svelte';
   import { placeKey, setting, usualValues } from '$lib/state/optimize.svelte';
-  import { words } from './show';
+
+  import { METRICS, metricTitle } from './show';
 
   let { data, done }: { data: DataModel; done: () => void } = $props();
   const optimize = $derived(data.optimize);
@@ -26,15 +32,6 @@
     partition = same || (open[0]?.id ?? '');
   });
 
-  const METRICS: [string, string][] = [
-    ['acceptance.false_acceptance', 'defective parts accepted'],
-    ['acceptance.false_rejection', 'good parts rejected'],
-    ['objects.average_precision', 'things found, over all thresholds'],
-    ['objects.recall', 'things found'],
-    ['objects.precision', 'found things that are there'],
-    ['labels.accuracy', 'right labels'],
-    ['time.median', 'time of a run'],
-  ];
   let objectives = $state<{ metric: string; aim: Aim; over: string }[]>([{ metric: METRICS[0]![0], aim: 'better', over: 'worst' }]);
   const several = $derived((study.levels?.length ?? 0) > 1);
 
@@ -73,89 +70,96 @@
     if (await optimize.create(definition())) done();
   }
   const wrong = $derived(optimize.parameters.find((p) => 'minimum' in p.values && !(p.values.maximum > p.values.minimum)));
+  const samples = $derived(data.overview!.header.partitions.find((p) => p.id === partition)?.name ?? '');
+  let wanted = $state('');
+  const found = $derived(optimize.adjustable.filter((a) => wanted.trim().toLowerCase().split(/\s+/).every((w) => `${a.name} ${placeKey(a.at)} ${a.description}`.toLowerCase().includes(w))));
+  const missing = $derived(name.trim() === '' ? 'Enter a name' : partition === '' ? 'No unlocked partition to search on' : optimize.parameters.length === 0 ? 'Select at least one parameter to vary' : wrong ? `${wrong.id}: the end must be above the beginning.` : '');
   const ready = $derived(name.trim() !== '' && partition !== '' && optimize.parameters.length > 0 && !wrong && objectives.length > 0 && trials > 0);
 </script>
 
 <form
-  class="flex max-w-4xl flex-col gap-3 p-4"
+  class="flex max-w-3xl flex-col gap-3 p-4"
   onsubmit={(e) => {
     e.preventDefault();
     void start();
   }}
   data-testid="optimize-form"
 >
-  <p class="text-muted-foreground">The workflow of “{study.name}” is tried with other settings. Its file is not changed, and locked samples are not looked at.</p>
-  <label class="flex items-center gap-2"><span class="w-32 shrink-0">Name</span><input class="ov-select flex-1" bind:value={name} data-testid="optimize-name" /></label>
-  <label class="flex items-center gap-2">
-    <span class="w-32 shrink-0">On</span>
-    <select class="ov-select" bind:value={partition} data-testid="optimize-partition">{#each open as p (p.id)}<option value={p.id}>{p.name}</option>{:else}<option value="">no partition that is not locked</option>{/each}</select>
-    <span class="text-muted-foreground">of {study.version}</span>
-  </label>
+  <p class="ov-text text-muted-foreground">Evaluates the workflow of “{study.name}” with different parameter values. The workflow file is not changed, and locked partitions are never used.</p>
+  <div class="flex flex-col gap-1">
+    <label class="ov-row"><span>Name</span><input class="ov-field" bind:value={name} data-testid="optimize-name" /></label>
+    <div class="ov-row">
+      <span>Dataset</span>
+      <div class="flex items-center gap-2">
+        <Select bind:value={partition} aria-label="Partition" data-testid="optimize-partition">{#each open as p (p.id)}<option value={p.id}>{p.name}</option>{:else}<option value="">No unlocked partition</option>{/each}</Select>
+        <span class="text-muted-foreground">of {study.version}</span>
+      </div>
+    </div>
+  </div>
 
-  <fieldset class="flex flex-col gap-1 border p-3">
-    <legend class="px-1 font-semibold">What may vary</legend>
-    <div class="max-h-72 overflow-y-auto">
-      {#each optimize.adjustable as a (placeKey(a.at))}
+  <Section title="Search space" tone={wrong ? 'destructive' : ''} summary="{optimize.parameters.length} of {optimize.adjustable.length} parameters">
+    {#if optimize.adjustable.length > 8}<input class="ov-field mb-1 w-full" type="search" placeholder="Find a parameter" aria-label="Find a parameter" bind:value={wanted} />{/if}
+    <div class="max-h-80 overflow-y-auto">
+      {#each found as a (placeKey(a.at))}
         {@const key = placeKey(a.at)}
         {@const p = at(key)}
-        <div class="flex items-center gap-2 py-0.5" data-testid="vary-{key}">
-          <label class="flex min-w-0 flex-1 items-center gap-2" title={a.description}>
+        <div class="grid min-h-8 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 {p ? 'bg-muted' : ''}" data-testid="vary-{key}">
+          <label class="flex min-w-0 items-center gap-2" title="{a.description}\n{key}">
             <input type="checkbox" checked={p !== undefined} disabled={usualValues(a) === null} onchange={(e) => optimize.vary(a, e.currentTarget.checked)} />
-            <span class="truncate">{a.name} <span class="font-mono text-muted-foreground">{key}</span></span>
+            <span class="truncate">{a.name}</span><span class="truncate text-2xs text-muted-foreground">{key}</span>
           </label>
-          <span class="text-muted-foreground">now {setting(a.value)}</span>
-          {#if p && 'minimum' in p.values}
-            {@const v = p.values}
-            <input class="ov-select w-20" value={v.minimum} aria-label="{a.name} from" onchange={(e) => bound(p.id, v, 'minimum', e.currentTarget.value)} data-testid="vary-from" />
-            to
-            <input class="ov-select w-20" value={v.maximum} aria-label="{a.name} to" onchange={(e) => bound(p.id, v, 'maximum', e.currentTarget.value)} data-testid="vary-to" />
-            {'unit' in v ? (v.unit ?? '') : ''}
-          {:else if p && p.values.are === 'choice'}
-            <span>{p.values.values.map(setting).join(', ')}</span>
-          {/if}
+          <div class="flex items-center gap-1.5">
+            {#if p && 'minimum' in p.values}
+              {@const v = p.values}
+              <input class="ov-field w-20 text-right font-mono" value={v.minimum} aria-label="{a.name} from" onchange={(e) => bound(p.id, v, 'minimum', e.currentTarget.value)} data-testid="vary-from" />
+              –
+              <input class="ov-field w-20 text-right font-mono" value={v.maximum} aria-label="{a.name} to" onchange={(e) => bound(p.id, v, 'maximum', e.currentTarget.value)} data-testid="vary-to" />
+              {'unit' in v ? (v.unit ?? '') : ''}
+            {:else if p && p.values.are === 'choice'}
+              <span>{p.values.values.map(setting).join(', ')}</span>
+            {/if}
+            <span class="text-muted-foreground" title="Value in the workflow">current {setting(a.value)}</span>
+          </div>
         </div>
       {:else}
-        <p class="text-muted-foreground">This workflow has no setting that could vary.</p>
+        <p class="text-muted-foreground">{optimize.adjustable.length > 0 ? 'No matching parameter.' : 'This workflow has no tunable parameters.'}</p>
       {/each}
     </div>
-    {#if wrong}<p class="text-destructive">{wrong.id}: the end must be above the beginning.</p>{/if}
-  </fieldset>
+    {#if wrong}<p class="text-destructive" role="alert">{wrong.id}: the end must be above the beginning.</p>{/if}
+  </Section>
 
-  <fieldset class="flex flex-col gap-2 border p-3">
-    <legend class="px-1 font-semibold">What is to become better</legend>
+  <Section title="Objectives" summary={objectives.length > 1 ? `${objectives.length} objectives` : ''}>
     {#each objectives as o, i (i)}
       <div class="flex flex-wrap items-center gap-2">
-        <input class="ov-select w-56 font-mono" list="optimize-metrics" bind:value={o.metric} aria-label="Metric" data-testid="objective-metric" />
-        <select class="ov-select" value={typeof o.aim === 'string' ? o.aim : 'better'} onchange={(e) => (o.aim = e.currentTarget.value as Aim)} aria-label="Aim"><option value="better">as good as possible</option><option value="lowest">as low as possible</option><option value="highest">as high as possible</option></select>
+        <Suggest class="w-56" offers={METRICS.map(([value, text]) => ({ value, text }))} bind:value={o.metric} label="Metric" testid="objective-metric" />
+        <Select value={typeof o.aim === 'string' ? o.aim : 'better'} onchange={(e) => (o.aim = e.currentTarget.value as Aim)} aria-label="Aim"><option value="better" title="In the direction that is better for this metric">Improve</option><option value="lowest">Minimize</option><option value="highest">Maximize</option></Select>
         {#if several}
-          <select class="ov-select" bind:value={o.over} aria-label="Conditions"><option value="worst">under the worst condition</option><option value="mean">on average (a bad condition may hide)</option><option value="first">as it is</option><option value="spread">as even as possible</option></select>
+          <Select bind:value={o.over} aria-label="Conditions"><option value="worst">Worst condition</option><option value="mean" title="Can hide a poor condition">Average over conditions</option><option value="first">Unchanged images only</option><option value="spread">Variation between conditions</option></Select>
         {/if}
-        {#if objectives.length > 1}<Button size="xs" variant="ghost" onclick={() => (objectives = objectives.filter((_, j) => j !== i))}>Remove</Button>{/if}
+        {#if objectives.length > 1}<button type="button" class="ov-quiet ml-auto" aria-label="Remove objective" title="Remove objective" onclick={() => (objectives = objectives.filter((_, j) => j !== i))}><X class="size-3.5" /></button>{/if}
       </div>
     {/each}
-    <datalist id="optimize-metrics">{#each METRICS as [id, title] (id)}<option value={id}>{title}</option>{/each}</datalist>
-    <Button class="self-start" size="xs" variant="outline" onclick={() => (objectives = [...objectives, { metric: 'time.median', aim: 'better', over: 'first' }])} data-testid="objective-add">Also…</Button>
-    {#if objectives.length > 1 && chosen && !chosen.several_objectives}<p class="text-amber-600 dark:text-amber-400">{chosen.name} looks only at the first; the others are recorded.</p>{/if}
-    {#each study.gates ?? [] as g, i (i)}<p class="text-muted-foreground">Must hold, from the study: {g.metric}{g.minimum !== undefined ? ` ≥ ${g.minimum}` : ''}{g.maximum !== undefined ? ` ≤ ${g.maximum}` : ''}</p>{/each}
-  </fieldset>
+    <Button class="self-start" size="xs" variant="outline" onclick={() => (objectives = [...objectives, { metric: 'time.median', aim: 'better', over: 'first' }])} data-testid="objective-add">Add objective</Button>
+    {#if objectives.length > 1 && chosen && !chosen.several_objectives}<p class="text-warning">{chosen.name} optimizes the first objective only; the others are recorded.</p>{/if}
+    {#each study.gates ?? [] as g, i (i)}<p class="text-muted-foreground">Constraint from the study: {metricTitle(g.metric)}{g.minimum !== undefined ? ` ≥ ${g.minimum}` : ''}{g.maximum !== undefined ? ` ≤ ${g.maximum}` : ''}</p>{/each}
+  </Section>
 
-  <label class="flex items-center gap-2"><span class="w-32 shrink-0">Trials</span><input type="number" min="1" class="ov-select w-20" bind:value={trials} data-testid="optimize-trials" /><span class="text-muted-foreground">every one runs the whole partition</span></label>
-  <details class="border p-3">
-    <summary class="cursor-pointer font-semibold">How it searches</summary>
-    <div class="mt-2 flex flex-col gap-2">
-      <label class="flex items-center gap-2"><span class="w-32 shrink-0">Method</span><select class="ov-select" bind:value={strategy} data-testid="optimize-strategy">{#each optimize.strategies as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
-      {#if chosen}<p class="text-muted-foreground">{chosen.description}</p>{#each chosen.limitations as l, i (i)}<p class="text-muted-foreground">{l}</p>{/each}{/if}
-      <div class="flex flex-wrap items-center gap-3">
-        <label>seed <input type="number" class="ov-select w-16" bind:value={seed} /></label>
-        <label>at most <input class="ov-select w-16" bind:value={minutes} /> minutes</label>
-        <label>until <input class="ov-select w-16" bind:value={patience} /> trials bring nothing better</label>
-        <label>at most <input type="number" min="0" max="100" step="any" class="ov-select w-16" bind:value={invalid} /> % runs without a result</label>
-      </div>
-    </div>
-  </details>
-  <div class="flex gap-2">
-    <Button size="sm" type="submit" disabled={!ready || data.busy !== null} data-testid="optimize-start">Search</Button>
+  <Section title="Budget" summary="{trials} trials{positive(minutes) ? `, up to ${minutes} min` : ''}">
+    <div class="ov-row" title="Each trial evaluates the entire partition"><span>Trials</span><NumberField min={1} class="w-28" label="Trials" bind:value={trials} testid="optimize-trials" /></div>
+    <div class="ov-row"><span>Time limit</span><NumberField optional min={0} unit="min" class="w-28" label="Time limit" placeholder="none" value={positive(minutes) ?? null} onchange={(n) => (minutes = n === null ? '' : String(n))} /></div>
+    <div class="ov-row" title="Stops after this many trials without improvement"><span>Early stopping</span><NumberField optional whole min={1} unit="trials" class="w-28" label="Early stopping" placeholder="off" value={positive(patience) ?? null} onchange={(n) => (patience = n === null ? '' : String(n))} /></div>
+  </Section>
+
+  <Section title="Search strategy" folds open={false} summary={chosen?.name ?? ''}>
+    <div class="ov-row"><span>Method</span><Select bind:value={strategy} aria-label="Method" data-testid="optimize-strategy">{#each optimize.strategies as s (s.id)}<option value={s.id} title={s.description}>{s.name}</option>{/each}</Select></div>
+    {#if chosen}<p class="ov-text text-muted-foreground">{chosen.description} {chosen.limitations.join(' ')}</p>{/if}
+    <div class="ov-row" title="The same seed repeats the same search"><span>Random seed</span><NumberField whole class="w-28" label="Random seed" bind:value={seed} /></div>
+    <div class="ov-row" title="A trial with more failed runs than this is discarded"><span>Maximum failed runs</span><NumberField min={0} max={100} unit="%" class="w-28" label="Maximum failed runs" bind:value={invalid} /></div>
+  </Section>
+
+  <div class="ov-actions">
+    <span class="min-w-0 flex-1" class:text-muted-foreground={missing !== ''}>{missing || `${trials} trials on ${samples}, varying ${optimize.parameters.length} ${optimize.parameters.length === 1 ? 'parameter' : 'parameters'}`}</span>
     <Button size="sm" variant="ghost" onclick={() => optimize.cancelDraft()}>Cancel</Button>
-    {#if optimize.parameters.length > 0}<span class="self-center text-muted-foreground">{optimize.parameters.length} {words(optimize.parameters.length === 1 ? 'setting varies' : 'settings vary')}</span>{/if}
+    <Button size="sm" type="submit" disabled={!ready || data.busy !== null} data-testid="optimize-start">Start search</Button>
   </div>
 </form>

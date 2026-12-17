@@ -17,6 +17,7 @@ use crate::core_types::{self, CoreExtension};
 use crate::data::{DataContribution, DataContributions};
 use crate::function::{FunctionDefinition, FunctionError, RegisteredFunction, is_callable_name};
 use crate::id::{ExtensionId, FieldId, FunctionId, NodeTypeId, TypeId, VariantId};
+use crate::learning::LearningContribution;
 use crate::node::{NodeDefinition, NodeError, NodeFactory};
 use crate::overlay::{Overlay, OverlayDefinition, OverlayResolver, Placement};
 use crate::persistence::ResourceFormatDefinition;
@@ -65,7 +66,7 @@ impl fmt::Display for Version {
 }
 
 /// Version of the extension contracts defined by this crate.
-pub const SDK_VERSION: Version = Version::new(0, 15, 0);
+pub const SDK_VERSION: Version = Version::new(0, 17, 0);
 
 /// Identity and compatibility metadata of an extension.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -247,6 +248,7 @@ pub struct Registrar {
     overlays: Vec<OverlayDefinition>,
     plots: Vec<crate::plot::PlotDefinition>,
     agent_tools: Vec<AgentToolDefinition>,
+    learning: Vec<LearningContribution>,
     data: Vec<DataContribution>,
     capabilities: Vec<ExtensionCapability>,
     resource_formats: Vec<ResourceFormatDefinition>,
@@ -326,6 +328,13 @@ impl Registrar {
     /// global state.
     pub fn register_agent_tool(&mut self, tool: AgentToolDefinition) {
         self.agent_tools.push(tool);
+    }
+
+    /// Adds something that explains OpenVision or the extension: notes on
+    /// nodes and parameters, a concept, a problem, an example, a tutorial
+    /// (see [`crate::learning`]). Since SDK 0.17.
+    pub fn register_learning(&mut self, contribution: LearningContribution) {
+        self.learning.push(contribution);
     }
 
     /// Adds something to working with datasets and evaluations: a metadata
@@ -455,6 +464,8 @@ pub enum RegistryError {
     },
     #[error("invalid agent tool `{tool}`: {reason}")]
     InvalidAgentTool { tool: String, reason: String },
+    #[error("invalid learning entry `{entry}`: {reason}")]
+    InvalidLearning { entry: String, reason: String },
     #[error("invalid dataset contribution `{contribution}`: {reason}")]
     InvalidData {
         contribution: String,
@@ -705,6 +716,7 @@ pub struct Registry {
     overlays: Arc<BTreeMap<TypeId, OverlayDefinition>>,
     plots: BTreeMap<TypeId, crate::plot::PlotDefinition>,
     agent_tools: BTreeMap<String, (AgentToolDefinition, ExtensionId)>,
+    learning: BTreeMap<String, (Arc<LearningContribution>, ExtensionId)>,
     data: DataContributions,
     /// Declared capabilities, per extension, in declaration order.
     capabilities: BTreeMap<ExtensionId, Vec<ExtensionCapability>>,
@@ -1049,6 +1061,16 @@ impl Registry {
                 contribution.id.clone(),
                 (contribution, manifest.id.to_string()),
             );
+        }
+        for contribution in registrar.learning {
+            let entry = contribution.entry.id.clone();
+            let taken = staged.learning.contains_key(&entry);
+            let problem = contribution.problem(manifest.id.as_str());
+            if let Some(reason) = problem.or_else(|| taken.then(|| "the id is taken".into())) {
+                return Err(RegistryError::InvalidLearning { entry, reason });
+            }
+            let owned = (Arc::new(contribution), manifest.id.clone());
+            staged.learning.insert(entry, owned);
         }
         for tool in registrar.agent_tools {
             if let Some(reason) = tool.problem(manifest.id.as_str()) {
@@ -1438,6 +1460,39 @@ impl Registry {
                     .map_err(|e| invalid(format!("default of input `{}`: {e}", input.id)))?;
             }
         }
+        // A conditional setting depends on another input of the node, by
+        // values that input can hold.
+        for input in &definition.inputs {
+            let Some(applies) = &input.applies_when else {
+                continue;
+            };
+            let Some(other) = definition
+                .inputs
+                .iter()
+                .find(|i| i.id == applies.input && i.id != input.id)
+            else {
+                return Err(invalid(format!(
+                    "input `{}` applies when `{}`, which is not another input of the node",
+                    input.id, applies.input
+                )));
+            };
+            if applies.is.is_empty() {
+                return Err(invalid(format!(
+                    "input `{}` applies when `{}` has one of no values",
+                    input.id, applies.input
+                )));
+            }
+            if other.ty.is_concrete() {
+                for value in &applies.is {
+                    self.value_from_literal(value, &other.ty).map_err(|e| {
+                        invalid(format!(
+                            "input `{}` applies when `{}` is a value it cannot hold: {e}",
+                            input.id, applies.input
+                        ))
+                    })?;
+                }
+            }
+        }
         seen.clear();
         for output in &definition.outputs {
             if !seen.insert(&output.id) {
@@ -1575,6 +1630,15 @@ impl Registry {
     /// The invariants registered for a type, in registration order.
     pub fn invariants(&self, ty: &TypeId) -> &[Invariant] {
         self.invariants.get(ty).map(|i| &i[..]).unwrap_or(&[])
+    }
+
+    /// What every loaded extension explains, by id.
+    pub fn learning(&self) -> impl Iterator<Item = (&LearningContribution, &ExtensionId)> {
+        self.learning.values().map(|(c, by)| (&**c, by))
+    }
+
+    pub fn learning_entry(&self, id: &str) -> Option<(&LearningContribution, &ExtensionId)> {
+        self.learning.get(id).map(|(c, by)| (&**c, by))
     }
 
     /// The agent tools of every loaded extension, by id.
@@ -1797,6 +1861,40 @@ impl Registry {
         let ty = mapped.value_type();
         self.value_check(&ty).check(&mapped, &ty)?;
         Ok(mapped)
+    }
+
+    /// The value moved by (dx, dy) in its frame, with nothing else about it
+    /// changed: by its `move` handle when its overlay has exactly one, else
+    /// by mapping its plane ([`OverlayDefinition::with_mapping`]). A polygon
+    /// has no point that stands for all of it, and moves as well.
+    pub fn move_value(&self, value: &Value, dx: f64, dy: f64) -> Result<Value, String> {
+        if !dx.is_finite() || !dy.is_finite() {
+            return Err("a value can only move by a finite distance".into());
+        }
+        let overlays = self.overlays_of(value)?;
+        let mut grips = overlays
+            .iter()
+            .flat_map(|overlay| &overlay.handles)
+            .filter(|handle| handle.role == Some(crate::HandleRole::Move));
+        if let (Some(grip), None) = (grips.next(), grips.next()) {
+            return self.move_handle(value, &grip.id, grip.x + dx, grip.y + dy);
+        }
+        let ty = value.value_type();
+        let frame = overlays.first().map_or("", |o| o.frame.as_str());
+        let info = crate::MappingInfo::new(frame, frame, crate::MappingClass::Translation);
+        let mapping = crate::MatrixMapping::new(info, [1.0, 0.0, dx, 0.0, 1.0, dy, 0.0, 0.0, 1.0])
+            .map_err(|e| e.to_string())?;
+        let moved = self.map_shape(
+            value,
+            crate::ShapeMap {
+                mapping: &mapping,
+                raster: None,
+            },
+        )?;
+        if moved.value_type() != ty {
+            return Err(format!("a `{ty}` cannot be moved as a whole"));
+        }
+        Ok(moved)
     }
 
     /// Checks the registered invariants of the value's own type (not of
@@ -2290,6 +2388,36 @@ mod tests {
                 .is_none()
         );
         assert_eq!(registry.extensions().count(), 1);
+    }
+
+    #[test]
+    fn a_conditional_input_names_another_input_and_values_it_can_hold() {
+        let with = |applies: InputDefinition| {
+            let mut registry = Registry::with_core().unwrap();
+            registry.load(&ext(
+                node(core_types::BOOL, Some(Literal::Bool(false))).with_input(applies)
+            ))
+        };
+        let setting =
+            || InputDefinition::new(PortId::from_static("level"), "Level", core_types::FLOAT);
+        assert!(
+            with(setting().applies_when(PortId::from_static("in"), vec![Literal::Bool(true)]))
+                .is_ok()
+        );
+        for wrong in [
+            setting().applies_when(PortId::from_static("nowhere"), vec![Literal::Bool(true)]),
+            setting().applies_when(PortId::from_static("level"), vec![Literal::Float(1.0)]),
+            setting().applies_when(PortId::from_static("in"), vec![]),
+            setting().applies_when(
+                PortId::from_static("in"),
+                vec![Literal::String("yes".into())],
+            ),
+        ] {
+            assert!(matches!(
+                with(wrong).unwrap_err(),
+                RegistryError::InvalidNode { .. }
+            ));
+        }
     }
 
     #[test]

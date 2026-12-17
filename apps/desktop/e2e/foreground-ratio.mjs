@@ -97,7 +97,7 @@ async function main() {
   check((await status()).includes('Saved') && (await status()).includes('0 errors'), 'the document is saved and valid');
   check(await page.evaluate(`${q(tid('node-load'))}.style !== null && ${text(tid('node-load'))}.includes('image_path')`), 'a workflow-input binding is shown on its port');
 
-  await page.click('.svelte-flow__controls-fitview');
+  await page.click('[data-testid="fit-view"]');
   await page.waitFor(`(() => { const b = ${q(tid('node-compare'))}.getBoundingClientRect(), c = ${q('.svelte-flow')}.getBoundingClientRect(); return b.right < c.right && b.left > c.left; })()`, 'fit view to show every node');
   check(true, 'the fit-view control brings the whole graph into view');
 
@@ -118,6 +118,7 @@ async function main() {
   console.log('edit the threshold');
   await page.click(`${tid('node-threshold')} .truncate`);
   await page.waitFor(`${q(tid('inspector-input-threshold'))} !== null`, 'the inspector to show the threshold node');
+  await page.click(tid('node-more'));
   check((await page.evaluate(text(tid('inspector')))).includes('std.image.threshold'), 'the inspector shows the node type and documentation');
   await choose(`${tid('inspector-input-threshold')} select`, 'const');
   await page.waitFor(`${q(`${tid('inspector-input-threshold')} input`)} !== null`, 'a constant editor');
@@ -142,6 +143,12 @@ async function main() {
   check(true, 'Ctrl+Y redoes it');
 
   console.log('validation');
+  // With nothing chosen it is connected to nothing.
+  const free = await page.evaluate(`(() => { const r = ${q('.svelte-flow__pane')}.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height * 0.6 }; })()`);
+  await page.mouse('mouseMoved', free.x, free.y, { buttons: 0 });
+  await page.mouse('mousePressed', free.x, free.y);
+  await page.mouse('mouseReleased', free.x, free.y);
+  await page.waitFor(`${count('.svelte-flow__node.selected')} === 0`, 'nothing to be chosen');
   await page.evaluate(`${q(tid('library-example.image.invert'))}.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
   await page.waitFor(`${count('.ov-node')} === 8`, 'the added node');
   await page.waitFor(`${count(tid('problem'))} >= 1`, 'a validation problem');
@@ -152,8 +159,34 @@ async function main() {
   await page.waitFor(`${q(tid('error-banner'))} !== null`, 'the run to be refused');
   check(true, 'an invalid workflow is not executed');
   await shot('1-invalid');
+  // Out of sight first: choosing the problem brings its node into view, not only chooses it.
+  const addedId = await page.evaluate(`[...document.querySelectorAll('.svelte-flow__node')].map((n) => n.dataset.id).find((id) => id.startsWith('invert_'))`);
+  const inSight = `(() => {
+    const p = ${q('.svelte-flow__pane')}.getBoundingClientRect();
+    const r = document.querySelector('.svelte-flow__node[data-id="${addedId}"]').getBoundingClientRect();
+    return r.left >= p.left - 1 && r.top >= p.top - 1 && r.right <= p.right + 1 && r.bottom <= p.bottom + 1;
+  })()`;
+  const outOfSight = `(() => {
+    const p = ${q('.svelte-flow__pane')}.getBoundingClientRect();
+    const r = document.querySelector('.svelte-flow__node[data-id="${addedId}"]').getBoundingClientRect();
+    return r.left > p.right || r.right < p.left || r.top > p.bottom || r.bottom < p.top;
+  })()`;
+  for (let i = 0; i < 8 && !(await page.evaluate(outOfSight)); i++) {
+    const spot = await page.evaluate(`(() => {
+      const p = ${q('.svelte-flow__pane')}.getBoundingClientRect();
+      for (let y = p.top + 20; y < p.bottom - 20; y += 24) for (let x = p.left + 20; x < p.left + p.width / 2; x += 24)
+        if (document.elementFromPoint(x, y)?.classList.contains('svelte-flow__pane')) return { x, y };
+      return null;
+    })()`);
+    if (!spot) break;
+    await page.drag(spot, { x: spot.x + 400, y: spot.y }, 10);
+    await page.pause(150);
+  }
+  check(await page.evaluate(outOfSight), 'the node of the problem is out of sight after panning');
   await page.click(tid('problem'));
-  await page.waitFor(`${text(tid('inspector'))}.includes('example.image.invert')`, 'the node of the problem in the inspector');
+  await page.waitFor(inSight, 'the node of the problem to come into view', 10_000);
+  check(true, 'choosing a problem brings its node into the canvas, whole');
+  await page.waitFor(`${q(tid('inspector'))}?.dataset.type === 'example.image.invert'`, 'the node of the problem in the inspector');
   const added = `${q('.svelte-flow__node.selected')}?.dataset.id.startsWith('invert_')`;
   await page.waitFor(`${count('.svelte-flow__node.selected')} === 1 && ${added}`, 'the node to be selected on the canvas');
   check(true, 'clicking a problem selects its node');
@@ -211,7 +244,7 @@ async function main() {
   // amount that depends on frame timing.
   const header = await page.centre(`${tid('node-threshold')} .truncate`);
   await page.drag(header, { x: header.x - 30, y: header.y + 90 });
-  await page.click('[title="Validate the workflow (F7)"]');
+  await page.key('F7', { keyCode: 118 });
   await page.waitFor(`${text(tid('problems'))}.includes('No problems')`, 'the validation result');
   check(true, 'Validate reports no problems');
 
@@ -249,10 +282,10 @@ async function main() {
   const viewer = await page.centre(`${tid('image-viewer')} [role="application"]`);
   await page.mouse('mouseMoved', viewer.x + 3, viewer.y + 3, { buttons: 0 });
   await page.waitFor(`${q(tid('pixel'))} !== null`, 'the pixel readout');
-  check(/x \d y \d/.test(await page.evaluate(text(tid('image-info')))), 'hovering the image reports the pixel under the cursor');
-  const zoomBefore = await page.evaluate(text(tid('image-info')));
+  check(/x \d y \d/.test(await page.evaluate(text(tid('readout')))), 'hovering the image reports the pixel under the cursor');
+  const zoomBefore = await page.evaluate(text(tid('image-zoom')));
   await page.click('[aria-label="Zoom in"]');
-  check((await page.evaluate(text(tid('image-info')))) !== zoomBefore, 'zooming changes the displayed scale');
+  check((await page.evaluate(text(tid('image-zoom')))) !== zoomBefore, 'zooming changes the displayed scale');
   await page.click('[aria-label="Fit"]');
 
   console.log('image transport');
@@ -285,19 +318,38 @@ async function main() {
   );
   check(transport.stale === 404, 'an unknown image handle is refused');
   await shot('2-run-dark');
+  // A recorded picture showed the threshold node as an empty box far away, after it was
+  // edited, dragged and run: the pointer passing over it had taken its name away.
+  const names = () => page.evaluate(`JSON.stringify([...document.querySelectorAll('.svelte-flow__node .ov-node')].map((n) => [n.dataset.name ?? null, getComputedStyle(n, '::after').content, n.hasAttribute('title')]))`);
+  for (let i = 0; i < 8 && (await page.evaluate(`document.querySelector('[data-far]')?.dataset.far`)) !== 'true'; i++) {
+    await page.key('-', { code: 'Minus', keyCode: 189, modifiers: 2 });
+    await page.pause(150);
+  }
+  check((await page.evaluate(`document.querySelector('[data-far]')?.dataset.far`)) === 'true', 'the graph seen from far away');
+  const far = JSON.parse(await names());
+  check(
+    far.length >= 7 && far.every(([name, content, title]) => name && content === JSON.stringify(name) && !title),
+    `far away every node says its name, the edited, dragged and run threshold too (${JSON.stringify(far)})`,
+  );
 
   console.log('themes');
+  // It starts as the system is set, which differs between machines.
+  const dark = () => page.evaluate(`document.documentElement.classList.contains('dark')`);
+  const atFirst = await dark();
   await page.click('[aria-label="Toggle theme"]');
-  await page.waitFor(`!document.documentElement.classList.contains('dark')`, 'the light theme');
-  check(true, 'the theme switches to light');
-  await shot('3-run-light');
+  await page.waitFor(`document.documentElement.classList.contains('dark') !== ${atFirst}`, 'the other theme');
+  check(true, `the theme switches to ${atFirst ? 'light' : 'dark'}`);
+  await shot('3-run-other-theme');
   await page.click('[aria-label="Toggle theme"]');
+  await page.waitFor(`document.documentElement.classList.contains('dark') === ${atFirst}`, 'the first theme');
 
   console.log('enum input rendered from backend type metadata');
   const mode = tid('inspector-input-mode');
   const resultCell = `(${q(`${tid('result-foreground_pixels')} td:nth-child(2)`)}?.innerText.trim() ?? '')`;
   await page.click(`${tid('node-threshold')} .truncate`);
   await page.waitFor(`${q(mode)} !== null`, 'the inspector to show the mode input');
+  await page.click(tid('about-mode'));
+  await page.waitFor(`${q(`${mode} ${tid('port-type')}`)}?.getClientRects().length > 0`, 'what is known of the input');
   check((await page.evaluate(text(mode))).includes('Threshold Mode'), 'the enum port is named from its type definition');
   check((await page.evaluate(text(`${tid('node-threshold')} ${tid('input-mode')}`))).includes('Binary'), 'the node shows the default variant by its label');
   await choose(`${mode} select`, 'const');
@@ -369,7 +421,7 @@ async function main() {
     (await page.evaluate(text(`${tid('inspector-output-result')} ${tid('port-type')}`))) === 'Float',
     'a generic node bound to a variable takes the type of the variable',
   );
-  await page.click(`${tid('inspector-output-result')} button`);
+  await page.click(tid('publish-result'));
   await page.waitFor(`${q(tid('workflow-output-identity_result'))} !== null`, 'the published output');
   const variableResult = `(${q(`${tid('result-identity_result')} td:nth-child(2)`)}?.innerText.trim() ?? '')`;
   await page.click('[title="Run the workflow (F5)"]');
@@ -440,7 +492,7 @@ try {
 } catch (error) {
   failure = error;
   // What the window looked like when the check failed.
-  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+  if (page) writeFileSync(join(output, 'foreground-ratio-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
 }
 app.kill();
 await new Promise((resolve) => setTimeout(resolve, 300));

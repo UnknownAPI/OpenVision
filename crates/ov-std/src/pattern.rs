@@ -891,12 +891,14 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             "Train Pattern",
         )
         .with_description(
-            "Prepares a pattern model from a region of a gray8 image (the pixels of the \
-                 region's bounding box): checks it (at least 8×8 pixels: `pattern-too-small`; \
-                 contrast in the used pixels: `pattern-without-contrast`), places the template \
-                 in the model's Frame with Origin (default: the region's centre) at (0, 0), and \
-                 checksums it. Matching is a separate node; a model can be matched in many \
-                 images and runs.",
+            "Creates a pattern model from a region of a gray8 image, using \
+            the pixels of the region's bounding box. The region must be at \
+            least 8 × 8 pixels (`pattern-too-small`) and have contrast in the \
+            pixels used (`pattern-without-contrast`). The template is placed \
+            in the model's Frame with Origin (by default the centre of the \
+            region) at (0, 0), and a checksum identifies it. Searching is done \
+            by Find Shape; one model can be searched for in any number of \
+            images.",
         )
         .with_category(CATEGORY)
         .with_input(input("image", "Image", core_types::IMAGE))

@@ -10,6 +10,7 @@ import type { BatchReport } from '$lib/bindings/BatchReport';
 import type { DatasetEdit } from '$lib/bindings/DatasetEdit';
 import type { DatasetView } from '$lib/bindings/DatasetView';
 import type { Expected } from '$lib/bindings/Expected';
+import type { Outcome } from '$lib/bindings/Outcome';
 import type { Sample } from '$lib/bindings/Sample';
 import type { SampleId } from '$lib/bindings/SampleId';
 import type { SampleResult } from '$lib/bindings/SampleResult';
@@ -35,7 +36,11 @@ export class DatasetModel {
   text = $state('');
   tag = $state<string | null>(null);
   expected = $state<Expected | null>(null);
+  /** What the batch said of them. */
+  said = $state<'wrong' | Outcome | null>(null);
   batchRunning = $state(false);
+  /** Somebody asked the batch to stop; the sample in hand ends first. */
+  stopping = $state(false);
   progress = $state.raw<BatchProgress | null>(null);
   /** The last batch's report; replaced by the next batch, never stored in the dataset. */
   report = $state.raw<BatchReport | null>(null);
@@ -103,6 +108,7 @@ export class DatasetModel {
       (s) =>
         (!this.tag || (s.tags ?? []).includes(this.tag)) &&
         (!this.expected || (s.expected ?? 'unknown') === this.expected) &&
+        (!this.said || (this.said === 'wrong' ? this.results.get(s.id)?.agrees === false : this.results.get(s.id)?.outcome === this.said)) &&
         (!text || s.name.toLowerCase().includes(text) || s.path.toLowerCase().includes(text)),
     );
   });
@@ -187,7 +193,8 @@ export class DatasetModel {
   async remove(samples: SampleId[]): Promise<void> {
     if (samples.length === 0) return;
     const ok = await this.#app.backend.confirm(
-      `Remove ${samples.length === 1 ? 'this sample' : `${samples.length} samples`} from the dataset? The image files stay where they are.`,
+      `Remove ${samples.length === 1 ? 'this sample' : `${samples.length} samples`} from the dataset? The image files are not deleted.`,
+      { action: 'Remove', danger: true },
     );
     if (!ok) return;
     if ((await this.edit({ op: 'remove', samples })) && this.selected && samples.includes(this.selected)) this.selected = null;
@@ -206,14 +213,14 @@ export class DatasetModel {
   async select(sample: SampleId): Promise<void> {
     const file = this.view?.files[sample];
     const input = this.target;
-    if (!file || !input) return;
+    if (!file) return;
+    if (!input) {
+      this.#app.notice = 'This workflow has no image path input. Add an input of type String and connect it to the path of Load Image.';
+      return;
+    }
     this.selected = sample;
-    const tab = this.#app.bottomTab;
     await this.#app.updateLayout({ op: 'set_run_input', id: input, value: file });
     if (this.#app.doc?.valid) await this.#app.runWorkflow();
-    // Stepping through samples keeps the list in view; the run's results
-    // and problems are in their tabs, with the count of problems.
-    this.#app.bottomTab = tab;
   }
 
   /** The next (`step` 1) or previous (-1) sample of the list, from the selected one. */
@@ -230,6 +237,8 @@ export class DatasetModel {
   async runBatch(): Promise<void> {
     const input = this.target;
     if (this.batchRunning || !this.view || !input) return;
+    // Those that are listed now: what a batch says changes the list.
+    const samples = this.samples.length === this.view.dataset.samples.length ? [] : this.samples.map((s) => s.id);
     this.batchRunning = true;
     this.progress = { total: this.samples.length, results: [] };
     const poll = setInterval(() => {
@@ -240,7 +249,6 @@ export class DatasetModel {
         () => undefined,
       );
     }, 250);
-    const samples = this.samples.length === this.view.dataset.samples.length ? [] : this.samples.map((s) => s.id);
     await this.#app.attempt(async () => {
       const outcome = this.outcomeOutput;
       this.report = await this.#app.backend.runBatch(
@@ -249,10 +257,12 @@ export class DatasetModel {
     });
     clearInterval(poll);
     this.batchRunning = false;
+    this.stopping = false;
     this.progress = null;
   }
 
   async cancelBatch(): Promise<void> {
+    this.stopping = this.batchRunning;
     await this.#app.backend.cancelBatch();
   }
 
@@ -263,5 +273,6 @@ export class DatasetModel {
     this.text = '';
     this.tag = null;
     this.expected = null;
+    this.said = null;
   }
 }

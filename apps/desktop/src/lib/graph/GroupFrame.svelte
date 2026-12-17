@@ -24,7 +24,7 @@
   style:height="{frame.height}px"
   data-testid="group-{frame.id}"
 >
-  <div class="pointer-events-auto flex h-[22px] items-center gap-1 rounded-t-md bg-sky-500/15 px-1.5 text-[11px] text-sky-700 dark:text-sky-300">
+  <div class="pointer-events-auto flex h-[22px] items-center gap-1 rounded-t-md bg-sky-500/15 px-1.5 text-2xs text-sky-700 dark:text-sky-300">
     <button
       class="min-w-0 flex-1 truncate text-left font-medium"
       title="Select the {frame.members.length} node(s) of this group"
@@ -41,7 +41,7 @@
         onclick={onrecolour}
       ></button>
     {/if}
-    <button class="opacity-60 hover:opacity-100" title="Remove the group (its nodes stay)" aria-label="Ungroup {frame.label}" onclick={onremove}
+    <button class="opacity-60 hover:opacity-100" title="Ungroup (nodes are kept)" aria-label="Ungroup {frame.label}" onclick={onremove}
       ><X class="size-3" /></button
     >
   </div>

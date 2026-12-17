@@ -95,7 +95,7 @@ pub struct User {
 }
 
 impl ExperimentView {
-    pub(crate) fn of(experiment: &Experiment) -> Result<Self> {
+    pub fn of(experiment: &Experiment) -> Result<Self> {
         let hash = |w| content_hash(w).map_err(|e| DataError::new("internal", e.to_string()));
         let copy = experiment.session();
         Ok(Self {
@@ -307,5 +307,106 @@ impl Workbench {
             used_by,
             may_concern: index.may_concern(path),
         })
+    }
+}
+
+/// An experiment file of a project.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "workbench/"))]
+#[derive(Clone, Debug, Serialize)]
+pub struct ExperimentEntry {
+    /// From the folder, with `/`.
+    pub path: String,
+    /// The name it has inside.
+    pub name: String,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub bytes: u64,
+    /// When it was last written, in seconds since 1970; absent where the
+    /// file system does not say.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub modified: Option<u64>,
+}
+
+/// The experiments of a project, the oldest first.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "workbench/"))]
+#[derive(Clone, Debug, Serialize)]
+pub struct ExperimentList {
+    pub experiments: Vec<ExperimentEntry>,
+    /// Of all of them.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub bytes: u64,
+    /// What was deleted just now, from the folder with `/`.
+    pub deleted: Vec<String>,
+}
+
+impl Workbench {
+    pub(crate) fn experiments(&self, folder: &str, deleted: Vec<String>) -> Result<ExperimentList> {
+        let index = self.index(folder)?;
+        let root = index.root().to_path_buf();
+        let mut experiments: Vec<ExperimentEntry> = (index.entries())
+            .filter(|entry| entry.format.as_deref() == Some(ov_session::EXPERIMENT_FORMAT))
+            .map(|entry| {
+                let metadata = std::fs::metadata(root.join(&entry.path)).ok();
+                let modified = (metadata.and_then(|m| m.modified().ok()))
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|since| since.as_secs());
+                ExperimentEntry {
+                    path: entry.path.clone(),
+                    name: entry.name.clone(),
+                    bytes: entry.bytes,
+                    modified,
+                }
+            })
+            .collect();
+        experiments.sort_by(|a, b| (a.modified, &a.path).cmp(&(b.modified, &b.path)));
+        Ok(ExperimentList {
+            bytes: experiments.iter().map(|e| e.bytes).sum(),
+            experiments,
+            deleted,
+        })
+    }
+
+    /// Deletes experiment files inside `folder`: each is checked before any
+    /// is deleted.
+    pub(crate) fn delete_experiments(&self, folder: &str, paths: &[String]) -> Result<Vec<String>> {
+        if paths.is_empty() {
+            return error("nothing-chosen", "no experiment was named");
+        }
+        let root = Path::new(folder)
+            .canonicalize()
+            .map_err(io(Path::new(folder)))?;
+        let mut files = Vec::with_capacity(paths.len());
+        for path in paths {
+            let named = Path::new(path);
+            let plain = (named.components()).all(|c| matches!(c, std::path::Component::Normal(_)));
+            if !plain || !path.ends_with(".ovexp.json") {
+                return error(
+                    "not-an-experiment",
+                    format!("`{path}` is not an experiment file of the folder"),
+                );
+            }
+            let file = root.join(named);
+            let link = std::fs::symlink_metadata(&file).map_err(io(&file))?;
+            let whole = file.canonicalize().map_err(io(&file))?;
+            if !link.is_file() || !whole.starts_with(&root) {
+                return error(
+                    "path-outside-folder",
+                    format!("`{path}` does not lie inside the folder"),
+                );
+            }
+            let text = std::fs::read(&whole).map_err(io(&whole))?;
+            let format = serde_json::from_slice::<serde_json::Value>(&text)
+                .ok()
+                .and_then(|v| v.get("format").and_then(|f| f.as_str()).map(str::to_owned));
+            if format.as_deref() != Some(ov_session::EXPERIMENT_FORMAT) {
+                return error("not-an-experiment", format!("`{path}` is no experiment"));
+            }
+            files.push((path.clone(), whole));
+        }
+        let mut deleted = Vec::with_capacity(files.len());
+        for (path, file) in files {
+            std::fs::remove_file(&file).map_err(io(&file))?;
+            deleted.push(path);
+        }
+        Ok(deleted)
     }
 }

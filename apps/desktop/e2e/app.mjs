@@ -5,7 +5,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect } from './cdp.mjs';
 
@@ -57,8 +57,32 @@ export async function scenario(name, port, prepare, steps) {
   let app = null;
   let said = '';
   let failed = false;
-  try {
-    const args = await prepare(file);
+  /**
+   * The processes of the web view's browser that use this scenario's
+   * profile. WebView2 lets them end after the application; a window started
+   * while they live is served by them, with the old page still listed.
+   */
+  const browsers = () => {
+    // The unique name of the scenario's folder: a short (8.3) form of the path before it is not compared.
+    const folder = `${basename(work)}\\webview`.toLowerCase();
+    const listed = spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], { encoding: 'utf8' });
+    return (listed.stdout ?? '').split(/\r?\n/).filter((line) => line.toLowerCase().includes(folder)).map((line) => line.split(' ')[0]);
+  };
+  /** Page ids of windows that ended. */
+  const endedPages = [];
+  async function start(args) {
+    if (app !== null) {
+      // Ready for a new window: the old one's browser processes have ended.
+      const since = Date.now();
+      let left = browsers();
+      while (left.length > 0 && Date.now() - since < 60_000) {
+        await new Promise((done) => setTimeout(done, 100));
+        left = browsers();
+      }
+      const waited = Date.now() - since;
+      if (left.length > 0) throw new Error(`the web view of the window that ended still runs after ${waited} ms (processes ${left.join(', ')})`);
+      if (waited > 500) console.log(`      (the web view of the window that ended ran on for ${waited} ms)`);
+    }
     app = spawn(APP, args, {
       env: {
         ...process.env,
@@ -71,7 +95,31 @@ export async function scenario(name, port, prepare, steps) {
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     app.stderr.on('data', (chunk) => (said = (said + chunk).slice(-4000)));
-    page = await connect(port);
+    const again = endedPages.length > 0;
+    const connected = await connect(port, { not: endedPages });
+    if (again) {
+      // One window, the new one: nothing of the old is left to be reached.
+      const pages = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');
+      if (pages.length !== 1 || pages[0].id !== connected.target) throw new Error(`opened again: ${pages.length} pages answer (${pages.map((t) => t.url).join(', ')})`);
+    }
+    // The steps hold on to the page they were given.
+    page = page ? Object.assign(page, connected) : connected;
+  }
+  /** Closes the window as its own cross does, and waits until it is gone. */
+  async function leave() {
+    const ended = app.exitCode !== null || app.signalCode !== null;
+    const gone = ended ? Promise.resolve() : new Promise((done) => app.once('exit', done));
+    // A window that closed itself has no page left to ask anything.
+    if (!ended) await page.pause(1000); // what is kept is written a moment after it changed
+    endedPages.push(page.target);
+    page.close();
+    spawnSync('taskkill', ['/PID', String(app.pid)]);
+    const late = setTimeout(() => app.kill(), 15_000);
+    await gone;
+    clearTimeout(late);
+  }
+  try {
+    await start(await prepare(file));
 
     const tid = (id) => `[data-testid="${id}"]`;
     const q = (id) => `document.querySelector(${JSON.stringify(tid(id))})`;
@@ -83,7 +131,20 @@ export async function scenario(name, port, prepare, steps) {
     };
     await steps({
       page,
-      app,
+      /** The window closed and opened again, with another command line. */
+      again: async (args) => {
+        await leave();
+        await start(args);
+      },
+      /** Asks the window to close, as its own cross does, and does not wait. */
+      knock: () => void spawnSync('taskkill', ['/PID', String(app.pid)]),
+      /** Waits until the application has ended by itself. */
+      closed: (waitMs = 20_000) =>
+        new Promise((done, fail) => {
+          if (app.exitCode !== null || app.signalCode !== null) return done();
+          const late = setTimeout(() => fail(new Error('the window did not close')), waitMs);
+          app.once('exit', () => (clearTimeout(late), done()));
+        }),
       file,
       answer,
       tid,

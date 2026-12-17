@@ -138,7 +138,8 @@ async function withOpenCv() {
 
   console.log('edit a parameter of the OpenCV node');
   await page.click(`${tid('node-canny')} .truncate`);
-  await page.waitFor(`${text(tid('inspector'))}.includes('opencv.imgproc.canny')`, 'the inspector to show the Canny node');
+  await page.waitFor(`${q(tid('inspector'))}?.dataset.type === 'opencv.imgproc.canny'`, 'the inspector to show the Canny node');
+  await page.click(tid('node-more'));
   check((await page.evaluate(text(tid('inspector')))).includes('openvision.opencv'), 'the inspector names the extension of the node');
   await setConstant('high_threshold', '1500');
   await run('completed');
@@ -203,7 +204,7 @@ try {
   console.log(`\n${passed} checks passed`);
 } catch (failure) {
   console.error(failure.message);
-  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+  if (page) writeFileSync(join(output, 'opencv-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
   console.error(`(${passed} checks passed before the failure)`);
   process.exitCode = 1;
 } finally {

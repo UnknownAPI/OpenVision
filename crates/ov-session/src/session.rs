@@ -8,8 +8,9 @@ use std::sync::Arc;
 use ov_core::mapping::MappingValue;
 use ov_core::{
     CancellationToken, Diagnostic, ExtensionId, ExtensionManifest, FunctionDefinition, Image,
-    InterfaceId, Literal, NodeDefinition, NodeId, Overlay, Placement, PortId, Registry, Resources,
-    SubgraphId, Type, TypeDefinition, Value, ValueSummary, VariableId,
+    InterfaceId, Literal, NodeDefinition, NodeId, NodeTypeId, Overlay, Placement, PortId, Registry,
+    Resources, SubgraphId, Type, TypeDefinition, TypeId, TypeKind, Value, ValueSummary, VariableId,
+    struct_fields_node_id, struct_make_node_id,
 };
 use ov_engine::{
     Binding, BodyChoices, Budget, Collected, ExecutionReport, Executor, GraphAnalysis, NodeReport,
@@ -19,6 +20,7 @@ use ov_engine::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::compare::{DocumentChanges, document_changes};
 use crate::edit::{self, EditCommand, EditError, Position};
 use crate::images::{ImageHandle, ImageInfo, ImageStore, MAX_RASTER_BYTES, MAX_RASTER_OVERLAYS};
 use crate::layout::{
@@ -146,12 +148,34 @@ pub struct ExpressionCheck {
     pub nodes: Vec<NodeId>,
 }
 
+/// An expression typed against the values of the last run
+/// ([`Session::evaluate_expression`]): its type and value, or a problem
+/// with a stable code. Nothing runs and nothing changes.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ExpressionAnswer {
+    pub expression: String,
+    /// The revision of the document the values were computed from; absent
+    /// when there was no run (`no-run`).
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub revision: Option<u64>,
+    /// The type of the expression, if it type-checks.
+    pub ty: Option<Type>,
+    pub value: Option<ValueSummary>,
+    pub problem: Option<ExpressionProblem>,
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct CatalogNode {
     pub definition: NodeDefinition,
     /// The extension that registered the node.
     pub extension: ExtensionId,
+    /// The structure this node only puts together or takes apart: there are
+    /// two for every one, and a library may list them by themselves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub structure: Option<TypeId>,
 }
 
 /// A complete snapshot of the open document. Every operation that can change
@@ -164,6 +188,10 @@ pub struct DocumentState {
     /// Counts semantic changes since the session started. Run results record
     /// the revision they were computed from.
     pub revision: u64,
+    /// The last revision that can have changed what a run gives. Names,
+    /// descriptions and the arrangement of inputs and outputs do not: a run
+    /// of this revision or a later one is up to date.
+    pub results_revision: u64,
     /// The workflow differs from what is on disk.
     pub dirty: bool,
     /// Counts changes of what a run takes besides the workflow (run inputs,
@@ -198,8 +226,11 @@ pub struct DocumentState {
     /// What an editor may change about those subgraphs: roles that can be
     /// added or left empty, and the type of case values (`set_body`).
     pub body_choices: BTreeMap<NodeId, BodyChoices>,
-    /// `node_types`, `variable_expressions`, `definitions` and `bodies` of
-    /// every subgraph.
+    /// Every input and output of the workflow in the order and the sections
+    /// they are shown in (`arrange_interface`).
+    pub interface: ov_engine::Interface,
+    /// `node_types`, `variable_expressions`, `definitions`, `bodies` and
+    /// `interface` of every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
     /// Every subgraph as a reusable function: where it is used and what it
     /// depends on ([`crate::function_index`]).
@@ -300,8 +331,13 @@ impl LayoutUpdate {
 #[derive(Clone, Debug)]
 enum Step {
     Document(Box<Workflow>),
+    /// A document edit for which nodes made room: where they were before.
+    Moved(Box<Workflow>, Vec<Standing>),
     Layout(Box<Layout>),
 }
+
+/// A node of a graph and its place there.
+type Standing = (Option<SubgraphId>, NodeId, NodeLayout);
 
 /// One output value of an executed node.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -829,6 +865,9 @@ pub struct RunJob {
     record: Option<(Workflow, Arc<Registry>, RecordingPolicy)>,
 }
 
+/// What a run was given: its inputs and configuration variables.
+type Given = (Vec<(InterfaceId, Value)>, Vec<(VariableId, Value)>);
+
 /// The raw result of [`RunJob::execute`], to be handed back to
 /// [`Session::finish_run`].
 pub struct RunOutcome {
@@ -838,6 +877,8 @@ pub struct RunOutcome {
     sequence: u64,
     report: ExecutionReport,
     outputs: Vec<(NodeId, PortId, Value)>,
+    /// What the run was given: inputs and configuration variables.
+    given: Given,
     recording: Option<Recording>,
 }
 
@@ -872,6 +913,12 @@ impl RunJob {
             };
             Recording::of(&run, policy)
         });
+        let given = (
+            self.inputs.into_iter().collect(),
+            (self.options.variables.iter())
+                .map(|(id, value)| (id.clone(), value.clone()))
+                .collect(),
+        );
         RunOutcome {
             document: self.document,
             revision: self.revision,
@@ -879,6 +926,7 @@ impl RunJob {
             sequence: self.sequence,
             report,
             outputs: collector.0,
+            given,
             recording,
         }
     }
@@ -945,6 +993,8 @@ pub struct Session {
     /// silently overwritten.
     disk_hash: Option<String>,
     revision: u64,
+    /// See [`DocumentState::results_revision`].
+    results_revision: u64,
     /// Incremented whenever a different document becomes current.
     document: u64,
     /// One history for the person: document edits and deliberate layout
@@ -958,6 +1008,9 @@ pub struct Session {
     /// bounded by [`MAX_RASTER_OVERLAYS`] and [`MAX_RASTER_BYTES`].
     raster_budget: (usize, usize),
     last_run: Option<RunView>,
+    /// What the last run made and was given, for expressions typed against
+    /// it ([`Session::evaluate_expression`]). Released with its results.
+    last_values: Option<ov_engine::FrameValues>,
     /// Values of the last run that can be saved as files (a resource format
     /// is registered for their type), by node and port. Released with the
     /// run's other results.
@@ -1019,6 +1072,7 @@ impl Session {
             origin: None,
             disk_hash: None,
             revision: 0,
+            results_revision: 0,
             document: 0,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -1026,6 +1080,7 @@ impl Session {
             pause_images: Vec::new(),
             raster_budget: (0, 0),
             last_run: None,
+            last_values: None,
             exportable: BTreeMap::new(),
             plottable: BTreeMap::new(),
             mappings: BTreeMap::new(),
@@ -1071,10 +1126,31 @@ impl Session {
         session
     }
 
+    /// The values runs of this copy are given, as part of what it was
+    /// opened with: nothing is unsaved because of them.
+    pub(crate) fn start_with_values(
+        &mut self,
+        inputs: BTreeMap<InterfaceId, Literal>,
+        variables: BTreeMap<VariableId, Literal>,
+    ) {
+        self.layout.run_inputs = inputs;
+        self.layout.run_variables = variables;
+        self.layout_baseline = self.layout.pruned_for(&self.workflow);
+        self.inputs_revision += 1;
+    }
+
+    /// What is shown is kept somewhere other than a workflow file (the copy
+    /// of an experiment): nothing is unsaved any more.
+    pub(crate) fn mark_kept(&mut self) {
+        self.baseline = self.workflow.clone();
+        self.layout_baseline = self.layout.pruned_for(&self.workflow);
+    }
+
     /// Puts another workflow in place of the document's, in a copy.
     pub(crate) fn put_workflow(&mut self, workflow: Workflow) {
         self.workflow = workflow;
         self.revision += 1;
+        self.results_revision = self.revision;
     }
 
     pub(crate) fn resources(&self) -> Resources {
@@ -1096,12 +1172,25 @@ impl Session {
         self.inputs_revision += 1;
     }
 
+    /// Gives images handles that follow `first`, for a host that keeps several
+    /// sessions and tells their images apart by the handle alone.
+    pub fn number_images_from(&mut self, first: u64) {
+        self.images.number_from(first);
+    }
+
     pub fn registry(&self) -> &Registry {
         &self.registry
     }
 
     /// All registered extensions, types and node definitions.
     pub fn catalog(&self) -> Catalog {
+        let structures: BTreeMap<NodeTypeId, &TypeId> = (self.registry.types())
+            .filter(|ty| matches!(ty.kind, TypeKind::Struct { .. }))
+            .flat_map(|ty| {
+                let nodes = [struct_make_node_id(ty), struct_fields_node_id(ty)];
+                nodes.into_iter().flatten().map(move |node| (node, &ty.id))
+            })
+            .collect();
         Catalog {
             extensions: self.registry.extensions().cloned().collect(),
             types: self.registry.types().cloned().collect(),
@@ -1111,6 +1200,7 @@ impl Session {
                 .map(|node| CatalogNode {
                     definition: node.definition.clone(),
                     extension: node.extension.clone(),
+                    structure: (structures.get(&node.definition.id)).map(|ty| (*ty).clone()),
                 })
                 .collect(),
             functions: self
@@ -1300,10 +1390,10 @@ impl Session {
     /// The ports a connection starting at the given port could end at
     /// without making the node at its receiving end invalid.
     ///
-    /// Each candidate is tried on a copy of the workflow with the real
-    /// compiler, so the answer accounts for implicit conversions, generic
+    /// Each candidate is judged as the real compiler judges it on a copy of
+    /// the workflow, so the answer accounts for implicit conversions, generic
     /// inference, capability constraints and cycles exactly as validation
-    /// will. Frontends use it for feedback while a connection is dragged;
+    /// will; pairs alike are compiled once ([`crate::candidates`]). Frontends use it for feedback while a connection is dragged;
     /// they do not judge compatibility themselves.
     pub fn connection_candidates(
         &self,
@@ -1323,78 +1413,20 @@ impl Session {
         port: &PortId,
         direction: PortDirection,
     ) -> Vec<PortRef> {
-        let Some(graph) = self.workflow.graph_of(subgraph) else {
-            return Vec::new();
-        };
-        let baseline = compile(&self.workflow, &self.registry).diagnostics;
-        let mut pairs: Vec<(PortRef, PortRef)> = Vec::new();
-        for (other, instance) in graph.nodes {
-            if other == node {
-                continue;
-            }
-            let Some(definition) = edit::definition_of(
-                instance,
-                &self.workflow.subgraphs,
-                graph.variables,
-                &self.registry,
-            ) else {
-                continue;
-            };
-            let here = PortRef {
-                node: node.clone(),
-                port: port.clone(),
-            };
-            match direction {
-                PortDirection::Output => {
-                    for input in &definition.inputs {
-                        let there = PortRef {
-                            node: other.clone(),
-                            port: input.id.clone(),
-                        };
-                        pairs.push((here.clone(), there));
-                    }
-                }
-                PortDirection::Input => {
-                    for output in &definition.outputs {
-                        let there = PortRef {
-                            node: other.clone(),
-                            port: output.id.clone(),
-                        };
-                        pairs.push((there, here.clone()));
-                    }
-                }
-            }
-        }
+        crate::candidates::candidates(
+            &self.workflow,
+            &self.registry,
+            subgraph,
+            node,
+            port,
+            direction,
+        )
+    }
 
-        let mut candidates = Vec::new();
-        for (from, to) in pairs {
-            let mut trial = self.workflow.clone();
-            let command = EditCommand::Connect {
-                from_node: from.node.clone(),
-                from_port: from.port.clone(),
-                to_node: to.node.clone(),
-                to_port: to.port.clone(),
-            };
-            if edit::apply(&mut trial, &self.registry, scoped(subgraph, command)).is_err() {
-                continue;
-            }
-            let introduced_problem = compile(&trial, &self.registry)
-                .diagnostics
-                .iter()
-                .filter(|diagnostic| diagnostic.is_error() && !baseline.contains(diagnostic))
-                .filter(|diagnostic| diagnostic.location.subgraph.as_ref() == subgraph)
-                .any(|diagnostic| {
-                    diagnostic.code == "cycle"
-                        || diagnostic.location.node.as_ref() == Some(&to.node)
-                });
-            if !introduced_problem {
-                candidates.push(match direction {
-                    PortDirection::Output => to,
-                    PortDirection::Input => from,
-                });
-            }
-        }
-        candidates
+    /// A copy of the workflow to ask [`Session::connection_candidates_in`]
+    /// with, so that the session can be edited while the answer is worked out.
+    pub fn candidate_query(&self) -> crate::candidates::CandidateQuery {
+        crate::candidates::CandidateQuery::new(self.workflow.clone(), Arc::clone(&self.registry))
     }
 
     /// A full snapshot for a frontend.
@@ -1407,11 +1439,13 @@ impl Session {
             definitions: compiled.definitions,
             bodies: compiled.bodies,
             body_choices: compiled.body_choices,
+            interface: compiled.interface,
             subgraphs: compiled.subgraphs,
             functions: crate::function_index(&self.workflow),
             migrated_from: self.migrated_from,
             path: self.path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             revision: self.revision,
+            results_revision: self.results_revision,
             inputs_revision: self.inputs_revision,
             recompute: crate::recompute_policy(&self.workflow, &self.registry),
             dirty: self.is_dirty(),
@@ -1436,12 +1470,14 @@ impl Session {
         self.path = path;
         self.origin = None;
         self.revision += 1;
+        self.results_revision = self.revision;
         self.document += 1;
         self.undo.clear();
         self.redo.clear();
         // Pinned images belong to the document's work: they go with it.
         self.images.clear_all();
         self.last_run = None;
+        self.last_values = None;
         self.exportable.clear();
         self.plottable.clear();
         self.mappings.clear();
@@ -1501,6 +1537,46 @@ impl Session {
             None => Layout::default(),
         };
         Ok(())
+    }
+
+    /// The workflow as it was last read or written.
+    pub fn saved_workflow(&self) -> &Workflow {
+        &self.baseline
+    }
+
+    /// What the document has that it had not when it was last read or
+    /// written, or that the workflow file `with` has not; and the command
+    /// that takes each change back. Changes nothing.
+    pub fn changes(&self, with: Option<&Path>) -> Result<DocumentChanges, SessionError> {
+        let here = self.layout.pruned_for(&self.workflow);
+        let mut changes = match with {
+            None => document_changes(
+                (&self.baseline, &self.layout_baseline),
+                (&self.workflow, &here),
+                &self.registry,
+            ),
+            Some(path) => {
+                let text =
+                    std::fs::read_to_string(path).map_err(|source| WorkflowFileError::Read {
+                        path: path.to_path_buf(),
+                        source,
+                    })?;
+                let (workflow, _) = Workflow::from_json_migrating(&text)?;
+                let layout = match Layout::load(&layout_path(path)) {
+                    LayoutLoad::Loaded(layout) => layout.pruned_for(&workflow),
+                    // Nothing is said of a canvas that is not known.
+                    LayoutLoad::Missing | LayoutLoad::Unusable(_) => here.clone(),
+                };
+                document_changes(
+                    (&workflow, &layout),
+                    (&self.workflow, &here),
+                    &self.registry,
+                )
+            }
+        };
+        changes.revision = self.revision;
+        changes.with = (with.or(self.path())).map(|path| path.display().to_string());
+        Ok(changes)
     }
 
     /// Starts a workflow from a template: the workflow file `template` (and
@@ -1673,12 +1749,12 @@ impl Session {
             return Ok(false);
         }
         let previous = std::mem::replace(&mut self.workflow, workflow);
+        self.changed_from(&previous);
         self.undo.push(Step::Document(Box::new(previous)));
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
         self.redo.clear();
-        self.revision += 1;
         Ok(true)
     }
 
@@ -1717,6 +1793,55 @@ impl Session {
         Ok(())
     }
 
+    /// Like [`Session::transact`], for a change other nodes make room for:
+    /// `moves` gives those of the graph of `subgraph` another place, in the
+    /// same undo step. Where a node that the batch adds stands is in its
+    /// command.
+    pub fn transact_moving(
+        &mut self,
+        expected_revision: Option<u64>,
+        commands: Vec<EditCommand>,
+        subgraph: Option<&SubgraphId>,
+        moves: BTreeMap<NodeId, Position>,
+    ) -> Result<(), SessionError> {
+        let steps = self.revision;
+        self.transact(expected_revision, commands)?;
+        if moves.is_empty() || self.revision == steps {
+            return Ok(());
+        }
+        let placed = self.layout.nodes_of(subgraph);
+        let places = moves
+            .into_iter()
+            .filter_map(|(node, position)| {
+                let before = placed.and_then(|nodes| nodes.get(&node))?;
+                let place = NodeLayout {
+                    collapsed: before.collapsed,
+                    ..to_node_layout(position)
+                };
+                Some((subgraph.cloned(), node, place))
+            })
+            .collect();
+        let before = self.stand(places);
+        // The edit is the last step, whatever it was made of.
+        if let Some(Step::Document(workflow)) = self.undo.pop() {
+            self.undo.push(Step::Moved(workflow, before));
+        }
+        Ok(())
+    }
+
+    /// Gives nodes their places and returns those they had.
+    fn stand(&mut self, places: Vec<Standing>) -> Vec<Standing> {
+        let layout = &mut self.layout;
+        places
+            .into_iter()
+            .filter_map(|(subgraph, node, place)| {
+                let nodes = layout.nodes_mut(subgraph.as_ref());
+                let before = nodes.insert(node.clone(), place)?;
+                Some((subgraph, node, before))
+            })
+            .collect()
+    }
+
     /// Applies commands to a copy of the workflow. Nothing of the session
     /// changes; the result takes effect through [`Session::commit`].
     pub(crate) fn prepare(&self, commands: Vec<EditCommand>) -> Result<Prepared, EditError> {
@@ -1738,9 +1863,31 @@ impl Session {
             effects,
         } = prepared;
         for effect in effects {
+            // The old entries stay, so that an undo finds them; what names
+            // nothing is not written to the file.
             if let Some((None, from, to)) = effect.renamed {
-                if let Some(value) = self.layout.run_variables.remove(&from) {
+                if let Some(value) = self.layout.run_variables.get(&from).cloned() {
                     self.layout.run_variables.insert(to, value);
+                }
+            }
+            if let Some((from, to)) = effect.renamed_input {
+                if let Some(value) = self.layout.run_inputs.get(&from).cloned() {
+                    self.layout.run_inputs.insert(to, value);
+                }
+            }
+            // A renamed node keeps its place and its groups; the old entries
+            // stay for an undo.
+            if let Some((subgraph, from, to)) = &effect.renamed_node {
+                let nodes = self.layout.nodes_mut(subgraph.as_ref());
+                if let Some(place) = nodes.get(from).copied() {
+                    nodes.insert(to.clone(), place);
+                }
+                if subgraph.is_none() {
+                    for group in self.layout.groups.values_mut() {
+                        if group.nodes.contains(from) {
+                            group.nodes.insert(to.clone());
+                        }
+                    }
                 }
             }
             let Some((subgraph, node, position)) = effect.added else {
@@ -1803,12 +1950,12 @@ impl Session {
             return false;
         }
         let previous = std::mem::replace(&mut self.workflow, edited);
+        self.changed_from(&previous);
         self.undo.push(Step::Document(Box::new(previous)));
         if self.undo.len() > UNDO_LIMIT {
             self.undo.remove(0);
         }
         self.redo.clear();
-        self.revision += 1;
         true
     }
 
@@ -1853,12 +2000,27 @@ impl Session {
         Ok(())
     }
 
+    /// Counts the change from `previous` to the workflow as it is now.
+    fn changed_from(&mut self, previous: &Workflow) {
+        self.revision += 1;
+        if !computes_the_same(previous, &self.workflow) {
+            self.results_revision = self.revision;
+        }
+    }
+
     /// Puts `step` in place and returns what it replaced.
     fn swap(&mut self, step: Step) -> Step {
         match step {
             Step::Document(workflow) => {
-                self.revision += 1;
-                Step::Document(Box::new(std::mem::replace(&mut self.workflow, *workflow)))
+                let current = std::mem::replace(&mut self.workflow, *workflow);
+                self.changed_from(&current);
+                Step::Document(Box::new(current))
+            }
+            Step::Moved(workflow, places) => {
+                let back = self.stand(places);
+                let current = std::mem::replace(&mut self.workflow, *workflow);
+                self.changed_from(&current);
+                Step::Moved(Box::new(current), back)
             }
             Step::Layout(layout) => {
                 Step::Layout(Box::new(std::mem::replace(&mut self.layout, *layout)))
@@ -2131,6 +2293,7 @@ impl Session {
                 diagnostics: request.diagnostics,
                 threads: request.threads,
                 cache: request.reuse.then(|| Arc::clone(&self.cache)),
+                tentative: false,
                 target: request.target.clone(),
                 effects: request.effects,
                 probe: None,
@@ -2154,6 +2317,12 @@ impl Session {
         self.exportable.clear();
         self.plottable.clear();
         self.mappings.clear();
+        let (inputs, variables) = outcome.given;
+        self.last_values = Some(ov_engine::FrameValues {
+            outputs: outcome.outputs.clone(),
+            variables,
+            inputs,
+        });
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
             let mut view = self.output_view(port.clone(), &value);
@@ -2263,7 +2432,7 @@ impl Session {
         views
     }
 
-    pub(crate) fn shared_registry(&self) -> Arc<Registry> {
+    pub fn shared_registry(&self) -> Arc<Registry> {
         Arc::clone(&self.registry)
     }
 
@@ -2571,6 +2740,67 @@ impl Session {
             .ok_or_else(|| SessionError::Overlay("the moved value has no literal form".into()))
     }
 
+    /// The constant `literal` of type `ty` moved as a whole, from under the
+    /// point `from` to under the point `to`: points of its frame or, with a
+    /// `placement`, of the frame the placement maps to. Changes nothing, as
+    /// [`Session::move_handle`].
+    pub fn move_shape(
+        &self,
+        ty: &Type,
+        literal: &Literal,
+        from: [f64; 2],
+        to: [f64; 2],
+        placement: Option<&Placement>,
+    ) -> Result<Literal, SessionError> {
+        let value = self
+            .registry
+            .value_from_literal(literal, ty)
+            .map_err(|e| SessionError::Overlay(e.to_string()))?;
+        let ((x0, y0), (x1, y1)) = match placement {
+            Some(placement) => {
+                let overlays = self
+                    .registry
+                    .overlays_of(&value)
+                    .map_err(SessionError::Overlay)?;
+                place_overlays(&overlays, placement)?;
+                (
+                    placement.unapply(from[0], from[1]),
+                    placement.unapply(to[0], to[1]),
+                )
+            }
+            None => ((from[0], from[1]), (to[0], to[1])),
+        };
+        let moved = self
+            .registry
+            .move_value(&value, x1 - x0, y1 - y0)
+            .map_err(SessionError::Overlay)?;
+        self.registry
+            .literal_from_value(&moved)
+            .ok_or_else(|| SessionError::Overlay("the moved value has no literal form".into()))
+    }
+
+    /// The constant `literal` of type `ty` without what handle `handle` of
+    /// its overlay stands for: a polygon without that vertex. Changes
+    /// nothing, as [`Session::move_handle`].
+    pub fn remove_handle(
+        &self,
+        ty: &Type,
+        literal: &Literal,
+        handle: &str,
+    ) -> Result<Literal, SessionError> {
+        let value = self
+            .registry
+            .value_from_literal(literal, ty)
+            .map_err(|e| SessionError::Overlay(e.to_string()))?;
+        let left = self
+            .registry
+            .remove_handle(&value, handle)
+            .map_err(SessionError::Overlay)?;
+        self.registry
+            .literal_from_value(&left)
+            .ok_or_else(|| SessionError::Overlay("what is left has no literal form".into()))
+    }
+
     /// Creates a value of type `ty` from the points of its creation
     /// gesture (`TypeDefinition::creation`), given in frame `frame` of the
     /// image pointed at. With a placement, the points are in the image's
@@ -2712,6 +2942,57 @@ impl Session {
 
     pub fn last_run(&self) -> Option<&RunView> {
         self.last_run.as_ref()
+    }
+
+    /// Types and computes `text` with the expression language over what the
+    /// last run made and was given: `$node.port`, inputs and configuration
+    /// variables. Only those values can be read; nothing runs and the
+    /// document stays as it is.
+    pub fn evaluate_expression(&self, text: &str) -> ExpressionAnswer {
+        let text = text.trim();
+        let mut answer = ExpressionAnswer {
+            expression: text.to_owned(),
+            revision: None,
+            ty: None,
+            value: None,
+            problem: None,
+        };
+        let (Some(values), Some(run)) = (&self.last_values, &self.last_run) else {
+            answer.problem = Some(ExpressionProblem {
+                code: "no-run".to_owned(),
+                message: "there are no values yet: run the workflow first".to_owned(),
+                start: None,
+                end: None,
+                line: None,
+                column: None,
+            });
+            return answer;
+        };
+        answer.revision = Some(run.revision);
+        // Inputs that were not given had their defaults.
+        let mut values = values.clone();
+        for (id, declaration) in &self.workflow.inputs {
+            if values.inputs.iter().any(|(given, _)| given == id) {
+                continue;
+            }
+            let default = (declaration.default.as_ref()).and_then(|literal| {
+                (self.registry.value_from_literal(literal, &declaration.ty)).ok()
+            });
+            if let Some(value) = default {
+                values.inputs.push((id.clone(), value));
+            }
+        }
+        let evaluated = ov_engine::evaluate_over(text, &values, &self.registry);
+        answer.ty = evaluated.ty;
+        match evaluated.value {
+            Ok(value) => answer.value = Some(value.summary()),
+            Err(problem) => {
+                let mut diagnostic = Diagnostic::error(problem.code, problem.message);
+                diagnostic.location.span = problem.span;
+                answer.problem = Some(expression_problem(&diagnostic, text));
+            }
+        }
+        answer
     }
 
     /// A path as the document's files are found: relative to the workflow's
@@ -3347,6 +3628,143 @@ impl Session {
         Ok(query)
     }
 
+    /// The values that are exactly a shape drawn on an image, one for each
+    /// type that has one, in the frame of the image: what a measured shape can
+    /// be used as. A type has one when a value it creates from the points of
+    /// the shape is drawn as that shape and nothing else, so nothing is
+    /// approximated and no scale is made up. The shape is in pixels of the
+    /// image, the values are in its frame: of a crop or a resized image those
+    /// are other numbers. Changes nothing.
+    pub fn shape_values(
+        &self,
+        handle: ImageHandle,
+        shape: &crate::spatial::MeasureShape,
+    ) -> Result<Vec<crate::spatial::ShapeValue>, SessionError> {
+        let info = self.image_info(handle)?;
+        let frame = info.frame.clone();
+        let given = shape.given();
+        let values = self.registry.types().filter_map(|ty| {
+            given.iter().find_map(|points| {
+                let value = self.registry.create_value(&ty.id, &frame, points).ok()?;
+                let overlays = self.registry.overlays_of(&value).ok()?;
+                let [overlay] = overlays.as_slice() else {
+                    return None;
+                };
+                let is_it = overlay.frame == frame && shape.is_drawn_by(overlay);
+                let value = is_it.then(|| self.registry.literal_from_value(&value))??;
+                let in_pixels = crate::spatial::ShapeValue {
+                    ty: ty.id.clone(),
+                    value,
+                };
+                crate::carry::from_pixels(&self.registry, in_pixels, &info)
+            })
+        });
+        Ok(values.collect())
+    }
+
+    /// What a shape drawn on the picture `from` is as the value of an input:
+    /// on the images its node read in the last run, else on those in the
+    /// frame the input has a constant of, else on any of the run. Pictures
+    /// of other runs, workflows and datasets are told apart by what they
+    /// show; what is not known is said with what may be assumed
+    /// ([`crate::Carry`]). Changes nothing.
+    pub fn place_shape(
+        &self,
+        subgraph: Option<&SubgraphId>,
+        (node, port): (&NodeId, &PortId),
+        shape: &crate::spatial::ShapeValue,
+        from: &crate::carry::PictureSpace,
+        assume: Option<crate::carry::Assumption>,
+    ) -> Result<crate::carry::Carry, SessionError> {
+        use crate::carry::{Assumption, Carry, PictureSpace, carry_related, carry_shape, frame_of};
+        let workflow = self.workflow();
+        let instance = workflow
+            .graph_of(subgraph)
+            .and_then(|graph| graph.nodes.get(node))
+            .ok_or_else(|| SessionError::Overlay(format!("there is no node `{node}`")))?;
+        let all: Vec<&ImageInfo> = self
+            .last_run
+            .iter()
+            .flat_map(|run| run.node_outputs.values().chain(run.nested_outputs.values()))
+            .flatten()
+            .filter_map(|output| output.image.as_ref())
+            .collect();
+        // Only what a node of the workflow itself reads is in one run once.
+        let read: Vec<&ImageInfo> = instance
+            .inputs
+            .values()
+            .filter_map(|binding| match binding {
+                Binding::Connection { node, port } if subgraph.is_none() => self
+                    .last_run
+                    .as_ref()?
+                    .node_outputs
+                    .get(node)?
+                    .iter()
+                    .find(|output| &output.port == port)?
+                    .image
+                    .as_ref(),
+                _ => None,
+            })
+            .collect();
+        let now = match instance.inputs.get(port) {
+            Some(Binding::Const(value)) => frame_of(
+                &self.registry,
+                &crate::spatial::ShapeValue {
+                    ty: shape.ty.clone(),
+                    value: value.clone(),
+                },
+            )
+            .ok(),
+            _ => None,
+        };
+        let fitting: Vec<&ImageInfo> = if read.is_empty() {
+            let of_frame = |info: &&ImageInfo| now.as_ref() == Some(&info.frame);
+            let same: Vec<_> = all.iter().copied().filter(of_frame).collect();
+            if same.is_empty() { all.clone() } else { same }
+        } else {
+            read
+        };
+        // The picture itself, when it is one of this run.
+        let here = all.iter().find(|info| PictureSpace::from(**info) == *from);
+        let mut first = None;
+        for target in fitting {
+            let to = PictureSpace::from(target);
+            let carry = match here {
+                Some(here) => {
+                    let relation = self.relate_images(here.handle, target.handle)?;
+                    carry_related(&self.registry, shape, from, &to, &relation, assume)
+                }
+                None => carry_shape(&self.registry, shape, from, &to, assume),
+            };
+            if carry.shape.is_some() && carry.assumed.is_none() {
+                return Ok(carry);
+            }
+            first.get_or_insert(carry);
+        }
+        if let Some(carry) = first {
+            return Ok(carry);
+        }
+        let assumed = assume.filter(|a| *a == Assumption::SameFrame);
+        Ok(Carry {
+            relation: crate::spatial::RelationKind::Unrelated,
+            assumed,
+            shape: assumed.map(|_| shape.clone()),
+            moved: false,
+            pixels: None,
+            problem: Some(crate::spatial::RelationProblem {
+                code: "no-picture-to-compare".into(),
+                message: "the workflow has no picture to compare with: run it once, and it is \
+                          known whether the shape belongs there"
+                    .into(),
+            }),
+            choices: if assumed.is_some() {
+                Vec::new()
+            } else {
+                vec![Assumption::SameFrame]
+            },
+        })
+    }
+
     /// Measures a shape drawn on an image, in pixels and where possible in
     /// a physical unit: by the image's own scale ([`crate::spatial::measure`])
     /// or `through` a mapping of the last run
@@ -3511,8 +3929,28 @@ impl PlacementCandidate {
     }
 }
 
+/// Whether two workflows differ at most in what only people read.
+fn computes_the_same(a: &Workflow, b: &Workflow) -> bool {
+    let bare = |w: &Workflow| {
+        let mut w = w.clone();
+        w.name.clear();
+        w.description.clear();
+        w.interface = ov_engine::Interface::default();
+        w.inputs.values_mut().for_each(|i| i.description.clear());
+        for s in w.subgraphs.values_mut() {
+            s.name.clear();
+            s.description.clear();
+            s.category.clear();
+            s.interface = ov_engine::Interface::default();
+            s.inputs.values_mut().for_each(|i| i.description.clear());
+        }
+        w
+    };
+    bare(a) == bare(b)
+}
+
 /// Two pixel maps that agree to well under a pixel.
-fn same_map(a: &ov_core::Affine2, b: &ov_core::Affine2) -> bool {
+pub(crate) fn same_map(a: &ov_core::Affine2, b: &ov_core::Affine2) -> bool {
     let linear = [(a.a, b.a), (a.b, b.b), (a.c, b.c), (a.d, b.d)];
     linear
         .iter()

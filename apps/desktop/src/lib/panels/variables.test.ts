@@ -11,7 +11,7 @@ import editCommands from '../../test/fixtures/edit-commands.json';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
 import Inspector from './Inspector.svelte';
-import WorkflowPanel from './WorkflowPanel.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 
 beforeAll(registerBuiltins);
 
@@ -114,7 +114,7 @@ describe('variables in the workflow panel', () => {
     expect(backend.callsTo('updateLayout')[0]?.[0]).toEqual({ op: 'set_run_variable', id: 'tolerance', value: 2 });
     expect(backend.callsTo('applyEdit')).toHaveLength(1);
 
-    await fireEvent.click(within(screen.getByTestId('variable-tolerance')).getByText('reset'));
+    await fireEvent.click(screen.getByLabelText('Use the default of tolerance'));
     await waitFor(() => expect(backend.callsTo('updateLayout')).toHaveLength(2));
     expect(backend.callsTo('updateLayout')[1]?.[0]).toEqual({ op: 'set_run_variable', id: 'tolerance', value: null });
   });

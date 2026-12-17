@@ -393,11 +393,13 @@ fn register(r: &mut Registrar) {
     r.register_node(
         NodeDefinition::new(NodeTypeId::from_static("codes.read"), "Read Codes")
             .with_description(
-                "Finds and decodes codes in a gray8 image: QR Code, Data Matrix, EAN-13, \
-                 EAN-8, UPC-A, UPC-E, Code 128, Code 39 (rxing). Reports each code once, in \
-                 reading order, with its symbology, text, raw bytes and position; nothing \
-                 found is an empty list, not an error. Decoding only: no print-quality grade. \
-                 Codes: `unsupported-format`, `value-out-of-range`.",
+                "Finds and decodes codes in a gray8 image: QR Code, Data \
+                Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 \
+                (rxing). Each code is reported once, in reading order, with \
+                its symbology, text, raw bytes and position; finding nothing \
+                is an empty list, not an error. Decoding only: there is no \
+                print-quality grading. Codes: `unsupported-format`, \
+                `value-out-of-range`.",
             )
             .with_category("Codes")
             .with_input(input("image", "Image", core_types::IMAGE.into()))

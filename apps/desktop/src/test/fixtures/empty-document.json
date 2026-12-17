@@ -8,6 +8,7 @@
   "dirty": false,
   "functions": {},
   "inputs_revision": 0,
+  "interface": {},
   "layout": {
     "nodes": {},
     "viewport": {
@@ -25,13 +26,14 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 0,
   "revision": 0,
   "subgraphs": {},
   "valid": true,
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {},
     "name": "Untitled",
     "nodes": {},

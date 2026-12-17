@@ -22,7 +22,6 @@
 <div class="flex h-6 items-center gap-2">
   <input
     type="checkbox"
-    class="size-3.5 accent-primary"
     checked={value === true}
     onchange={(event) => onchange(event.currentTarget.checked)}
     aria-label={label}

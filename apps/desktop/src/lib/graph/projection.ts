@@ -21,6 +21,8 @@ import type { NodeGroup } from '$lib/bindings/NodeGroup';
 import type { NodeLayout } from '$lib/bindings/NodeLayout';
 import type { NestedRun } from '$lib/bindings/NestedRun';
 import type { NodeReport } from '$lib/bindings/NodeReport';
+import type { Interface } from '$lib/bindings/Interface';
+import type { InterfaceSection } from '$lib/bindings/InterfaceSection';
 import type { NodeTypes } from '$lib/bindings/NodeTypes';
 import type { BodyChoices } from '$lib/bindings/BodyChoices';
 import type { OperationBody } from '$lib/bindings/OperationBody';
@@ -30,6 +32,7 @@ import type { Viewport } from '$lib/bindings/Viewport';
 import type { WorkflowInput } from '$lib/bindings/WorkflowInput';
 import type { WorkflowOutput } from '$lib/bindings/WorkflowOutput';
 import type { NodeId } from '$lib/bindings/NodeId';
+import type { PauseView } from '$lib/bindings/PauseView';
 import type { NodeStatus } from '$lib/bindings/NodeStatus';
 import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
 import type { PortId } from '$lib/bindings/PortId';
@@ -44,11 +47,11 @@ import { formatType, shapeOf, type TypeMap } from '$lib/types';
 
 /**
  * Whether a run's results no longer describe the document: it was computed
- * from another revision of the workflow, or with other run inputs, run
+ * before the last change that can have changed them, or with other run inputs, run
  * variables or resources.
  */
 export function outOfDate(run: RunView, doc: DocumentState): boolean {
-  return run.revision !== doc.revision || run.inputs_revision !== doc.inputs_revision;
+  return run.revision < doc.results_revision || run.inputs_revision !== doc.inputs_revision;
 }
 
 export type BindingKind = 'default' | 'unbound' | 'const' | 'connection' | 'input' | 'variable' | 'expression';
@@ -75,6 +78,14 @@ export interface InputRow {
   hasError: boolean;
   /** An advanced setting: the inspector folds it away with the others. */
   advanced: boolean;
+  /** The heading it stands under; empty: none of its own. */
+  group: string;
+  /**
+   * False while the input does not matter: its definition says it applies
+   * only while another input has certain constant values, and that input
+   * has none of them. Editors then leave it out, unless it is set or wrong.
+   */
+  applies: boolean;
   /** For a number: the values the input accepts, as the definition declares. */
   range: NumberRange | null;
 }
@@ -97,6 +108,8 @@ export interface OutputRow {
   /** The last run did not fill this diagnostic output at its level: the
    * value shown is an empty form, not a result. */
   omitted: boolean;
+  /** Another node of the graph reads it, or the workflow publishes it. */
+  connected: boolean;
 }
 
 /** A type parameter of a generic node and what it stands for here. */
@@ -166,6 +179,8 @@ export interface NodeView extends Record<string, unknown> {
   runError: NodeError | null;
   /** The run shown is older than the current workflow. */
   stale: boolean;
+  /** It is not as in what the document is compared with, while somebody looks at that; and at which inputs. */
+  differs?: { how: 'new' | 'changed'; at: string[] } | null;
   /** Where breakpoints of the editor hold on this node. */
   breakpoints?: BreakWhen[];
   /** Where a debug run waits at this node, if it does. */
@@ -214,6 +229,9 @@ export interface GraphContent {
   subgraph: SubgraphId | null;
   name: string;
   description: string;
+  /** Every input and output once, in the order and the groups they are shown in. */
+  interface: Interface;
+  /** In that order, whatever their group; so are the outputs. */
   inputs: { [id: string]: WorkflowInput | undefined };
   outputs: { [id: string]: WorkflowOutput | undefined };
   variables: { [id: string]: Variable | undefined };
@@ -232,6 +250,12 @@ export interface GraphContent {
   viewport: Viewport;
 }
 
+/** The declarations as they are arranged; every list of them follows this. */
+function inOrder<T>(declared: { [id: string]: T | undefined }, sections: InterfaceSection[] | undefined): { [id: string]: T | undefined } {
+  const ids = [...new Set([...(sections ?? []).flatMap((s) => s.members), ...Object.keys(declared)])];
+  return Object.fromEntries(ids.filter((id) => declared[id] !== undefined).map((id) => [id, declared[id]]));
+}
+
 /** The graph of `subgraph` (`null`: the workflow's own), or `null` if there is none. */
 export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphContent | null {
   if (subgraph === null) {
@@ -239,8 +263,9 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
       subgraph,
       name: doc.workflow.name,
       description: doc.workflow.description ?? '',
-      inputs: doc.workflow.inputs,
-      outputs: doc.workflow.outputs,
+      interface: doc.interface,
+      inputs: inOrder(doc.workflow.inputs, doc.interface.inputs),
+      outputs: inOrder(doc.workflow.outputs, doc.interface.outputs),
       variables: doc.workflow.variables ?? {},
       nodes: doc.workflow.nodes,
       nodeTypes: doc.node_types,
@@ -261,8 +286,9 @@ export function graphOf(doc: DocumentState, subgraph: SubgraphId | null): GraphC
     subgraph,
     name: graph.name ?? '',
     description: graph.description ?? '',
-    inputs: graph.inputs,
-    outputs: graph.outputs,
+    interface: analysis?.interface ?? {},
+    inputs: inOrder(graph.inputs, analysis?.interface.inputs),
+    outputs: inOrder(graph.outputs, analysis?.interface.outputs),
     variables: graph.variables ?? {},
     nodes: graph.nodes,
     nodeTypes: analysis?.node_types ?? {},
@@ -332,6 +358,16 @@ export function projectGraph(
           default: null,
         }));
 
+    // Whether a conditional input matters: the other input's constant, or
+    // its default, is one of the values; a connected one may be any.
+    const matters = (port: (typeof inputPorts)[number]): boolean => {
+      const when = 'applies_when' in port ? port.applies_when : undefined;
+      if (!when) return true;
+      const other = bindings[when.input];
+      const known = !other ? inputPorts.find((p) => p.id === when.input)?.default : 'const' in other ? other.const : undefined;
+      if (known === undefined || known === null) return true;
+      return when.is.some((value) => JSON.stringify(value) === JSON.stringify(known));
+    };
     const inputs: InputRow[] = inputPorts.map((port) => {
       const binding = bindings[port.id];
       const type = resolved?.inputs[port.id] ?? port.type;
@@ -377,6 +413,8 @@ export function projectGraph(
         detail,
         variable: binding && 'variable' in binding ? binding.variable : null,
         hasError: portHasError(port.id),
+        group: 'group' in port ? (port.group ?? '') : '',
+        applies: matters(port),
         advanced: 'advanced' in port ? port.advanced === true : false,
         range: 'range' in port ? (port.range ?? null) : null,
       };
@@ -412,6 +450,7 @@ export function projectGraph(
         published: published.has(edgeId(nodeId, port.id)),
         diagnostic: ('diagnostic' in port ? (port.diagnostic as DiagnosticLevel | undefined) : undefined) ?? null,
         omitted: omitted.has(port.id),
+        connected: false,
       };
     });
 
@@ -462,7 +501,40 @@ export function projectGraph(
       },
     });
   }
+  const read = new Set(edges.map((edge) => edgeId(edge.source, edge.sourceHandle)));
+  for (const node of nodes) for (const port of node.data.outputs) port.connected = port.published || read.has(edgeId(node.id, port.id));
   return { nodes, edges };
+}
+
+/**
+ * A node that is in no graph yet, as it will stand there. Its inputs show
+ * their types: that they have nothing yet goes without saying.
+ */
+export function heldView(id: NodeId, name: string, definition: NodeDefinition | null, types: TypeMap): NodeView {
+  const known: NodeDefinition = definition ?? {
+    id: 'held',
+    version: 1,
+    display_name: name,
+    description: '',
+    category: '',
+    type_params: [],
+    inputs: [],
+    outputs: [],
+    capabilities: { stateful: false, deterministic: true, side_effects: false, reads_files: false },
+  };
+  const alone = {
+    workflow: { name: '', inputs: {}, outputs: {}, nodes: { [id]: {} } },
+    node_types: {},
+    definitions: { [id]: known },
+    bodies: {},
+    body_choices: {},
+    subgraphs: {},
+    layout: { nodes: {}, viewport: { x: 0, y: 0, zoom: 1 } },
+    diagnostics: [],
+    interface: {},
+  } as unknown as DocumentState;
+  const view = projectGraph(alone, new Map(), null, types).nodes[0]!.data;
+  return { ...view, inputs: view.inputs.map((input) => (input.kind === 'unbound' ? { ...input, kind: 'connection' } : input)) };
 }
 
 /** Codes of the diagnostics that say a node type is not available here. */
@@ -485,35 +557,6 @@ function unregisteredOutputs(
   return new Set([...ports].sort());
 }
 
-export interface LibraryGroup {
-  category: string;
-  nodes: CatalogNode[];
-}
-
-/**
- * Groups node definitions by category for the node library, keeping only
- * those matching the search text (name, id, category or description).
- */
-export function groupLibrary(nodes: readonly CatalogNode[], search: string): LibraryGroup[] {
-  const needle = search.trim().toLowerCase();
-  const groups = new Map<string, CatalogNode[]>();
-  for (const node of nodes) {
-    const d = node.definition;
-    const haystack = `${d.display_name} ${d.id} ${d.category} ${d.description}`.toLowerCase();
-    if (needle && !haystack.includes(needle)) continue;
-    const category = d.category || 'Uncategorised';
-    const group = groups.get(category) ?? [];
-    group.push(node);
-    groups.set(category, group);
-  }
-  return [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([category, members]) => ({
-      category,
-      nodes: members.sort((a, b) => a.definition.display_name.localeCompare(b.definition.display_name)),
-    }));
-}
-
 /** Iterations a node ran: the nested runs that are numbered, and those omitted. */
 export function iterationsOf(report: NodeReport | undefined): number | null {
   if (!report) return null;
@@ -521,3 +564,25 @@ export function iterationsOf(report: NodeReport | undefined): number | null {
   const omitted = report.nested_omitted ?? 0;
   return listed + omitted > 0 ? listed + omitted : null;
 }
+
+/**
+ * While a debug run waits, a node shows what that run has made of it, not what
+ * the run before did.
+ */
+export function soFar(node: NodeView, paused: PauseView, types: TypeMap): void {
+  const values = paused.node_outputs[node.nodeId];
+  const failed = paused.node === node.nodeId ? (paused.error ?? null) : null;
+  node.status = failed ? 'failed' : values ? 'ok' : null;
+  node.durationNs = null;
+  node.iterations = null;
+  node.runError = failed;
+  node.stale = false;
+  node.ran = [];
+  node.outputs = node.outputs.map((port) => {
+    const view = values?.find((value) => value.port === port.id);
+    return { ...port, value: view?.value ?? null, valueText: view ? formatValue(view.value, types) : '', hasImage: Boolean(view?.image), omitted: false };
+  });
+}
+
+/** Further away than this nobody reads the ports: the nodes say their names instead, also the one in the hand. */
+export const FAR = 0.45;

@@ -405,7 +405,7 @@ pub(crate) fn measures<'a>(
     };
     b.rate(
         "execution.invalid",
-        "Runs without a valid result",
+        "Invalid run rate",
         Lower,
         reason::NO_ITEMS,
         |e| Some(e.state != RunState::Valid),
@@ -423,28 +423,28 @@ pub(crate) fn measures<'a>(
         }
         b.rate(
             "acceptance.agreement",
-            "Parts treated as they should be",
+            "Correct outcome rate",
             Higher,
             reason::NO_ITEMS,
             |e| Some(e.predicted_acceptance == Some(e.expected_acceptance?)),
         );
         b.rate(
             "acceptance.false_acceptance",
-            "Defective parts accepted, of all defective, decided or not",
+            "False acceptance rate (all defective parts)",
             Lower,
             reason::NO_POSITIVES,
             |e| defective(e)?.then_some(e.predicted_acceptance == Some(Acceptance::Accept)),
         );
         b.rate(
             "acceptance.defect_recall",
-            "Defective parts rejected or reworked, of all defective",
+            "Defect detection rate (all defective parts)",
             Higher,
             reason::NO_POSITIVES,
             |e| defective(e)?.then_some(held_back(e.predicted_acceptance)),
         );
         b.rate(
             "acceptance.false_rejection",
-            "Good parts rejected or reworked, of all good, decided or not",
+            "False rejection rate (all good parts)",
             Lower,
             reason::NO_NEGATIVES,
             |e| (!defective(e)?).then_some(held_back(e.predicted_acceptance)),
@@ -454,7 +454,7 @@ pub(crate) fn measures<'a>(
         };
         b.rate(
             "acceptance.false_acceptance_decided",
-            "Defective parts accepted, of the defective ones that were decided",
+            "False acceptance rate (decided parts only)",
             Lower,
             reason::NO_DECISIONS,
             |e| {
@@ -464,14 +464,14 @@ pub(crate) fn measures<'a>(
         );
         b.rate(
             "acceptance.false_rejection_decided",
-            "Good parts rejected or reworked, of the good ones that were decided",
+            "False rejection rate (decided parts only)",
             Lower,
             reason::NO_DECISIONS,
             |e| (!defective(e)? && decision(e)).then_some(held_back(e.predicted_acceptance)),
         );
         b.rate(
             "acceptance.review",
-            "Parts sent to a person",
+            "Manual review rate",
             Neither,
             reason::NO_ITEMS,
             |e| {
@@ -481,7 +481,7 @@ pub(crate) fn measures<'a>(
         );
         b.rate(
             "acceptance.undecided",
-            "Parts without a decision (review, no answer, failed run)",
+            "Undecided rate (review, no decision, failed run)",
             Neither,
             reason::NO_ITEMS,
             |e| {
@@ -508,7 +508,7 @@ pub(crate) fn measures<'a>(
         );
         b.of(
             "score.average_precision",
-            "Average precision of the score, per image",
+            "Average precision of the image score",
             None,
             Higher,
             n * 16.0,
@@ -543,7 +543,7 @@ pub(crate) fn measures<'a>(
         );
         b.of(
             "pixels.average_precision",
-            "Average precision of the pixel scores",
+            "Average precision of the pixel score",
             None,
             Higher,
             work,
@@ -561,7 +561,7 @@ pub(crate) fn measures<'a>(
         let times = |e: &Evidence| e.duration_ms.into_iter().collect();
         b.values(
             "time.median",
-            "Median time of a run",
+            "Median run time",
             Some("ms"),
             Lower,
             times,
@@ -575,14 +575,7 @@ pub(crate) fn measures<'a>(
             times,
             at(0.95),
         );
-        b.values(
-            "time.mean",
-            "Mean time of a run",
-            Some("ms"),
-            Lower,
-            times,
-            mean,
-        );
+        b.values("time.mean", "Mean run time", Some("ms"), Lower, times, mean);
     }
     if evidence.iter().any(|e| e.memory_bytes.is_some()) {
         let held = |e: &Evidence| {
@@ -591,7 +584,7 @@ pub(crate) fn measures<'a>(
         };
         b.values(
             "memory.median",
-            "Median memory of the values of a run",
+            "Median value memory per run",
             Some("MiB"),
             Lower,
             held,
@@ -599,7 +592,7 @@ pub(crate) fn measures<'a>(
         );
         b.values(
             "memory.max",
-            "Most memory the values of a run held",
+            "Peak value memory of a run",
             Some("MiB"),
             Lower,
             held,
@@ -633,7 +626,7 @@ fn cost<'a>(b: &mut Builder<'a>, costs: &'a OutcomeCosts) {
     let work = per.len() as f64;
     b.of(
         "cost.mean",
-        "Mean cost of a part",
+        "Mean cost per part",
         Some(&costs.unit),
         Better::Lower,
         work,
@@ -673,14 +666,14 @@ fn labels(b: &mut Builder<'_>, options: &EvaluationOptions) {
     let right = |e: &Evidence| !e.expected.is_empty() && e.expected == e.predicted;
     b.rate(
         "labels.accuracy",
-        "Right labels, of all labelled samples: not decided counts as not right",
+        "Classification accuracy (undecided counts as incorrect)",
         Better::Higher,
         reason::NO_ITEMS,
         |e| (!e.expected.is_empty()).then(|| right(e)),
     );
     b.rate(
         "labels.accuracy_decided",
-        "Right labels, of those the inspection decided",
+        "Classification accuracy (decided samples only)",
         Better::Higher,
         reason::NO_DECISIONS,
         |e| (!e.expected.is_empty() && decided(e)).then(|| right(e)),
@@ -704,7 +697,7 @@ fn labels(b: &mut Builder<'_>, options: &EvaluationOptions) {
         ),
         (
             "labels.balanced_accuracy_decided",
-            "Mean over the classes of the share recognised, of those the inspection decided",
+            "Balanced accuracy (decided samples only)",
             true,
         ),
     ] {
@@ -739,7 +732,7 @@ fn labels(b: &mut Builder<'_>, options: &EvaluationOptions) {
 fn per_label(b: &mut Builder<'_>, class: &str) {
     b.rate(
         format!("labels.recall.{class}"),
-        format!("Recognised as `{class}`, of all that are"),
+        format!("Recall of `{class}`"),
         Better::Higher,
         reason::NO_POSITIVES,
         |e| {
@@ -750,7 +743,7 @@ fn per_label(b: &mut Builder<'_>, class: &str) {
     );
     b.rate(
         format!("labels.precision.{class}"),
-        format!("Really `{class}`, of all called so"),
+        format!("Precision of `{class}`"),
         Better::Higher,
         reason::NO_PREDICTIONS,
         |e| {
@@ -761,7 +754,7 @@ fn per_label(b: &mut Builder<'_>, class: &str) {
     // Its numerator and denominator are sums over samples as well.
     b.share(
         format!("labels.f1.{class}"),
-        format!("F1 of `{class}`"),
+        format!("F1 score of `{class}`"),
         Better::Higher,
         reason::CLASS_ABSENT,
         |e| {
@@ -785,14 +778,14 @@ fn label_sets(b: &mut Builder<'_>) {
     let count = classes.len() as u64;
     b.rate(
         "labels.exact_match",
-        "All labels right, of all labelled samples",
+        "Exact match ratio (all labels correct)",
         Better::Higher,
         reason::NO_ITEMS,
         |e| (!e.expected.is_empty()).then(|| e.expected == e.predicted),
     );
     b.share(
         "labels.hamming_loss",
-        "Wrong or missing labels, of all possible ones",
+        "Hamming loss (incorrect or missing labels)",
         Better::Lower,
         reason::NO_ITEMS,
         |e| {
@@ -851,11 +844,11 @@ fn objects(b: &mut Builder<'_>, options: &EvaluationOptions) {
     for class in classes {
         let (end, what) = match &class {
             Some(c) => (format!(".{c}"), format!("`{c}`")),
-            None => (String::new(), "Objects".into()),
+            None => (String::new(), "Object".into()),
         };
         b.share(
             format!("objects.recall{end}"),
-            format!("{what} found, of all there are ({how})"),
+            format!("{what} recall ({how})"),
             Better::Higher,
             reason::NO_POSITIVES,
             |e| {
@@ -865,7 +858,7 @@ fn objects(b: &mut Builder<'_>, options: &EvaluationOptions) {
         );
         b.share(
             format!("objects.precision{end}"),
-            format!("{what} really there, of all found ({how})"),
+            format!("{what} precision ({how})"),
             Better::Higher,
             reason::NO_PREDICTIONS,
             |e| {
@@ -876,7 +869,7 @@ fn objects(b: &mut Builder<'_>, options: &EvaluationOptions) {
     }
     b.values(
         "objects.false_per_image",
-        format!("Found but not there, per image ({how})"),
+        format!("False detections per image ({how})"),
         None,
         Better::Lower,
         |e| vec![counts(e, None).false_positives as f64],
@@ -963,16 +956,13 @@ fn areas(b: &mut Builder<'_>) {
             }),
             (
                 "precision",
-                "Pixels really of, of all found as",
+                "Pixel precision of",
                 reason::NO_PREDICTIONS,
                 |c| (c.true_positives, c.true_positives + c.false_positives),
             ),
-            (
-                "recall",
-                "Pixels found, of all of",
-                reason::NO_POSITIVES,
-                |c| (c.true_positives, c.true_positives + c.false_negatives),
-            ),
+            ("recall", "Pixel recall of", reason::NO_POSITIVES, |c| {
+                (c.true_positives, c.true_positives + c.false_negatives)
+            }),
         ];
         for (id, name, why, part) in parts {
             b.share(
@@ -1014,14 +1004,14 @@ fn areas(b: &mut Builder<'_>) {
     }
     b.share(
         "areas.accuracy",
-        "Pixels with the right class",
+        "Pixel accuracy",
         Better::Higher,
         reason::NO_ITEMS,
         |e| e.areas.as_ref().map(|a| (a.right, a.counted)),
     );
     b.share(
         "areas.region_recall",
-        "Real regions seen, of all",
+        "Region recall",
         Better::Higher,
         reason::NO_POSITIVES,
         |e| {
@@ -1032,7 +1022,7 @@ fn areas(b: &mut Builder<'_>) {
     );
     b.values(
         "areas.false_regions_per_image",
-        "Found regions that touch no real one, per image",
+        "False regions per image",
         None,
         Better::Lower,
         |e| e.areas.iter().map(|a| f64::from(a.false_regions)).collect(),
@@ -1041,12 +1031,14 @@ fn areas(b: &mut Builder<'_>) {
     for (id, name, pick) in [
         (
             "areas.false_area",
-            "Pixels wrongly found, per image",
+            "False positive pixels per image",
             (|c| c.false_positives) as fn(&BinaryCounts) -> u64,
         ),
-        ("areas.missed_area", "Pixels missed, per image", |c| {
-            c.false_negatives
-        }),
+        (
+            "areas.missed_area",
+            "False negative pixels per image",
+            |c| c.false_negatives,
+        ),
     ] {
         b.values(
             id,
@@ -1099,7 +1091,7 @@ fn places(b: &mut Builder<'_>, options: &EvaluationOptions) {
         );
         b.share(
             "landmarks.undetected",
-            "Landmarks that were not found",
+            "Missing landmark rate",
             Better::Lower,
             reason::NO_ITEMS,
             |e| {
@@ -1114,7 +1106,7 @@ fn places(b: &mut Builder<'_>, options: &EvaluationOptions) {
         );
         b.values(
             "landmarks.mean_error",
-            "Mean distance of found landmarks",
+            "Mean landmark error",
             Some("px"),
             Better::Lower,
             |e| {
@@ -1170,7 +1162,7 @@ fn texts(b: &mut Builder<'_>, options: &EvaluationOptions) {
         };
         b.share(
             format!("text.exact{end}"),
-            format!("Texts read without an error{what}"),
+            format!("Exact read rate{what}"),
             Better::Higher,
             reason::NO_ITEMS,
             |e| {
@@ -1181,7 +1173,7 @@ fn texts(b: &mut Builder<'_>, options: &EvaluationOptions) {
         );
         b.share(
             format!("text.character_error_rate{end}"),
-            format!("Wrong, missing and added characters, of those there are{what}"),
+            format!("Character error rate{what}"),
             Better::Lower,
             reason::EMPTY_REFERENCE,
             |e| {
@@ -1331,21 +1323,21 @@ fn measurements(b: &mut Builder<'_>) {
         for (id, what, better, why, pick) in [
             (
                 "false_acceptance",
-                "Nonconforming parts passed",
+                "False acceptance rate",
                 Better::Lower,
                 reason::NO_POSITIVES,
                 (|r| &r.false_acceptance) as Pick,
             ),
             (
                 "false_rejection",
-                "Conforming parts failed",
+                "False rejection rate",
                 Better::Lower,
                 reason::NO_NEGATIVES,
                 |r| &r.false_rejection,
             ),
             (
                 "indeterminate",
-                "Decisions left open",
+                "Indeterminate decision rate",
                 Better::Neither,
                 reason::NO_ITEMS,
                 |r| &r.indeterminate,

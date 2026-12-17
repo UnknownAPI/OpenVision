@@ -10,6 +10,11 @@ import type { DrawnAnnotation } from '$lib/bindings/data/DrawnAnnotation';
 import type { MaskOperation } from '$lib/bindings/data/MaskOperation';
 import type { OutputRule } from '$lib/bindings/data/OutputRule';
 import type { Query } from '$lib/bindings/data/Query';
+import type { DataEdit } from '$lib/bindings/data/DataEdit';
+import type { Assumption } from '$lib/bindings/Assumption';
+import type { Carried } from '$lib/bindings/data/Carried';
+import type { Form } from '$lib/graph/forms.svelte';
+import type { Geometry } from '$lib/bindings/data/Geometry';
 import type { ReviewState } from '$lib/bindings/data/ReviewState';
 import type { Sample } from '$lib/bindings/data/Sample';
 import type { Suggestion } from '$lib/bindings/data/Suggestion';
@@ -22,16 +27,34 @@ import type { DataModel } from './data.svelte';
 import { WorkflowChoice } from './workflow-choice.svelte';
 
 export type Point = [number, number];
+/** The prompts an answer of the assistant is for: how many points of each kind, and the box. */
+export interface AskedPrompts {
+  positive: number;
+  negative: number;
+  corners: [Point, Point] | null;
+}
+const same = (a: [Point, Point] | null, b: [Point, Point] | null) => JSON.stringify(a) === JSON.stringify(b);
 export type AnnotateTool = 'select' | 'brush' | 'eraser' | 'fill' | 'assist' | 'assist-box' | { draw: TypeId };
 
 /** Distance of a duplicate from the original, in pixels. */
 const APART = 10;
+/** A sample that takes longer to arrive than this is told of, in ms. */
+const LATE = 150;
 
 /** How a picture is looked at. */
 export class Look {
   view = $state.raw<ViewTransform>({ scale: 1, x: 0, y: 0 });
   opacity = $state(0.45);
   labels = $state(true);
+}
+
+/** A stroke of the brush from where it was let go of until the service has answered. */
+export interface Stroke {
+  sample: string;
+  path: Point[];
+  radius: number;
+  erase: boolean;
+  color: string;
 }
 
 export class AnnotateModel {
@@ -50,6 +73,8 @@ export class AnnotateModel {
   tool = $state.raw<AnnotateTool>('select');
   /** The class new annotations get. */
   cls = $state<string | null>(null);
+  /** The tool each class was last drawn with. */
+  readonly used = new Map<string, AnnotateTool>();
   radius = $state(8);
   /** Painting takes pixels away from the other areas. */
   exclusive = $state(false);
@@ -74,8 +99,39 @@ export class AnnotateModel {
   positive = $state.raw<Point[]>([]);
   negative = $state.raw<Point[]>([]);
   corners = $state.raw<[Point, Point] | null>(null);
-  suggestion = $state.raw<{ found: Suggestion; shown: ShownSample } | null>(null);
+  /** What the assistant found, and for which of the prompts: how many points of each kind and which box. */
+  suggestion = $state.raw<{ found: Suggestion; shown: ShownSample; prompts: AskedPrompts } | null>(null);
+  /**
+   * The suggestion answers the prompts there are now. While newer ones are
+   * being answered it is an answer to something else: drawn faint, never kept.
+   */
+  readonly fresh = $derived.by(() => {
+    const asked = this.suggestion?.prompts;
+    return !!asked && asked.positive === this.positive.length && asked.negative === this.negative.length && same(asked.corners, this.corners);
+  });
+  /** The prompts given since the suggestion shown was asked for: drawn as waiting while they are answered. */
+  readonly waiting = $derived.by(() => {
+    const asked = this.suggestion?.prompts;
+    return {
+      positive: this.positive.slice(asked?.positive ?? 0),
+      negative: this.negative.slice(asked?.negative ?? 0),
+      corners: asked && same(asked.corners, this.corners) ? null : this.corners,
+    };
+  });
   assisting = $state(false);
+
+  /** The sample asked for. The one on screen is still the last one, by name, picture and tools. */
+  opening = $state.raw<{ id: string; index: number | null } | null>(null);
+  /** The sample that was annotated last, when the dataset was open before. */
+  last = $state<string | null>(null);
+  /** That takes long enough to be told. */
+  late = $state(false);
+  /** Where a step leads that was made before the last one arrived. */
+  #going: number | null = null;
+  /** Painted and not answered yet: drawn until it is. */
+  strokes = $state.raw<Stroke[]>([]);
+  /** The area the strokes since then went to. */
+  #painted: { sample: string; class: string; id: string } | null = null;
 
   #asked = 0;
   /** The question on its way; none once it is not wanted any more. */
@@ -89,8 +145,14 @@ export class AnnotateModel {
   }
 
   reset(): void {
+    this.last = null;
     this.index = null;
     this.id = null;
+    this.opening = null;
+    this.late = false;
+    this.#going = null;
+    this.strokes = [];
+    this.#painted = null;
     this.role = null;
     this.sample = null;
     this.shown = null;
@@ -98,6 +160,7 @@ export class AnnotateModel {
     this.clipboard = null;
     this.hidden = new Set();
     this.cls = null;
+    this.used.clear();
     this.tool = 'select';
     this.select([]);
     this.forgetPrompts();
@@ -134,46 +197,96 @@ export class AnnotateModel {
   // Looking ----------------------------------------------------------------
 
   async open(id: string, index: number | null = null): Promise<void> {
-    if (id !== this.id) {
-      this.select([]);
-      this.forgetPrompts();
-      this.role = null;
-    }
-    this.id = id;
-    this.index = index;
+    const opening = { id, index };
+    this.opening = opening;
+    // An answer about the sample that is left is not waited for.
+    if (id !== this.id) this.forgetPrompts();
+    const told = setTimeout(() => (this.late = this.opening !== null), LATE);
     await this.#data.guard(() => this.refresh());
+    clearTimeout(told);
+    if (this.opening === opening) {
+      // It could not be read, and the message says why.
+      this.opening = null;
+      this.#going = null;
+      if (this.id === null) [this.id, this.index] = [id, index];
+    }
+    if (this.opening === null) this.late = false;
   }
 
   /** Reads the sample and its picture again. */
   async refresh(applied?: Applied): Promise<void> {
-    const id = this.id;
+    const { opening } = this;
+    const id = opening?.id ?? this.id;
     if (id === null || this.#data.path === null) return;
     const turn = ++this.#asked;
     const version = this.#data.version;
-    const role = this.role;
+    const role = id === this.id ? this.role : null;
     const [sample, shown] = await Promise.all([
       this.#data.ask({ op: 'sample', sample: id }),
       this.#data.api.show(this.#data.path, version, { of: 'sample', sample: id, ...(role === null ? {} : { role }) }, [...this.hidden], 'main'),
     ]);
     if (turn !== this.#asked) return;
     const before = this.annotations;
+    // Name, picture, annotations and what the tools act on change at once.
+    if (opening !== null && opening === this.opening) {
+      if (id !== this.id) {
+        this.select([]);
+        this.forgetPrompts();
+        this.role = null;
+      }
+      this.id = id;
+      this.index = opening.index;
+      this.opening = null;
+      this.#going = null;
+    }
     this.sample = sample;
     this.shown = shown;
     const made = (applied?.annotations ?? []).filter((a) => this.annotations.has(a) && !before.has(a));
-    this.select(made.length > 0 ? made : this.selected.filter((a) => this.annotations.has(a)), this.handle);
+    // The handle that was taken belongs to what was selected then.
+    if (made.length > 0) this.select(made);
+    else this.select(this.selected.filter((a) => this.annotations.has(a)), this.handle);
+    // The last corner went: the one before it is the last now.
+    if (this.handle !== null && this.taken === null) this.handle = this.#handles.filter((h) => h.role === 'vertex').at(-1)?.id ?? null;
+  }
+
+  readonly #handles = $derived(this.only === null ? [] : (this.shown?.drawing.annotations.find((a) => a.id === this.only!.id)?.overlay?.handles ?? []));
+  /** The handle that is chosen, as it is drawn. */
+  readonly taken = $derived(this.#handles.find((h) => h.id === this.handle) ?? null);
+  /** Delete takes this corner, and not the annotation. */
+  readonly corner = $derived(this.taken?.role === 'vertex' ? this.taken : null);
+
+  /** The next or previous handle of the one annotation that is chosen. */
+  takeNext(by: 1 | -1): void {
+    const all = this.#handles;
+    const at = all.findIndex((h) => h.id === this.handle);
+    if (all.length > 0) this.handle = all[by === 1 ? (at + 1) % all.length : (at <= 0 ? all.length : at) - 1]!.id;
   }
 
   /** The next or previous sample of the list. */
   async step(by: 1 | -1): Promise<void> {
-    const next = (this.index ?? -1) + by;
+    // Pressed again before the last one arrived: one further.
+    const next = (this.#going ?? (await this.#place(by))) + by;
     if (next < 0 || next >= this.#data.total) return;
+    this.#going = next;
     let row = this.#data.row(next);
     if (!row) {
       this.#data.need(next, next);
       const page = await this.#data.answer({ op: 'page', query: this.#data.query as Loose<Query>, sort: this.#data.sort, offset: next, limit: 1 });
       row = page?.rows[0];
     }
+    // Another step was made meanwhile: this one is only passed.
+    if (this.#going !== next) return;
     if (row) await this.open(row.id, next);
+    else this.#going = null;
+  }
+  /** Where the sample on screen is in the list as it is filtered and sorted now. */
+  async #place(by: 1 | -1): Promise<number> {
+    const { index, id } = this;
+    if (index === null || id === null) return -1;
+    const here = this.#data.row(index);
+    if (!here || here.id === id) return index;
+    // Where it was stands the one that came after it.
+    return this.#data.placeOf(id) ?? (by === 1 ? index - 1 : index);
   }
 
   select(ids: string[], handle: string | null = null): void {
@@ -197,7 +310,10 @@ export class AnnotateModel {
     await this.#data.guard(() => this.refresh());
   }
 
+  /** The sample asked for last beside the first: a late answer for another is dropped. */
+  #besideAsked = 0;
   async compare(id: string | null): Promise<void> {
+    const turn = ++this.#besideAsked;
     if (id === null || this.#data.path === null) {
       this.beside = null;
       return;
@@ -208,7 +324,7 @@ export class AnnotateModel {
         this.#data.ask({ op: 'sample', sample: id }),
         this.#data.api.show(path, this.#data.version, { of: 'sample', sample: id }, [...this.hidden], 'beside'),
       ]);
-      this.beside = { id, sample, shown };
+      if (turn === this.#besideAsked) this.beside = { id, sample, shown };
     });
   }
 
@@ -223,15 +339,45 @@ export class AnnotateModel {
     await this.#data.edit({ edit: 'draw', sample: this.id, class: this.cls, type, points, ...this.#image() });
   }
 
+  /** A shape from another picture, to be confirmed or corrected here. */
+  async propose(geometry: Geometry, form: Form, assume: Assumption | null): Promise<boolean> {
+    let made: string[] | null = null;
+    await this.#data.change(async () => {
+      const { applied } = await this.carried(geometry, form, assume, true);
+      made = applied?.annotations ?? null;
+      return applied;
+    });
+    if (made) this.select(made);
+    return made !== null;
+  }
+  /** What the service says of a shape of another picture on this sample, and with `apply` makes of it. */
+  carried(shape: Geometry, form: Form, assume: Assumption | null, apply: boolean): Promise<Carried> {
+    const { drawn, picture, from } = form;
+    if (this.id === null || this.cls === null) return Promise.reject(new Error('no sample is annotated'));
+    const origin = drawn && drawn.dataset === this.#data.path ? { sample: drawn.sample, annotation: drawn.annotation, ...(drawn.image ? { image: drawn.image } : {}) } : {};
+    return this.#data.ask({ op: 'carry', sample: this.id, class: this.cls, shape, from: { name: from, picture, ...origin }, ...this.#image(), ...(assume ? { assume } : {}), apply }, null);
+  }
+
   /** A stroke of the brush or eraser: on the selected area, or a new one. */
-  async stroke(path: Point[], erase: boolean): Promise<void> {
-    if (this.id === null || path.length === 0) return;
-    const target = this.only;
-    const on = target !== null && !target.locked && (erase || target.class === this.cls || this.cls === null);
-    if (on) await this.change({ set: 'paint', path, radius: this.radius, erase, exclusive: this.exclusive });
-    else if (!erase && this.cls !== null) {
-      await this.#data.edit({ edit: 'draw_mask', sample: this.id, class: this.cls, path, radius: this.radius, exclusive: this.exclusive, ...this.#image() });
-    }
+  async stroke(path: Point[], erase: boolean, color = '#ffffff'): Promise<void> {
+    const { id: sample, cls, radius, exclusive, only } = this;
+    if (sample === null || path.length === 0) return;
+    const target = only !== null && !only.locked && (erase || only.class === cls || cls === null) ? only.id : null;
+    const image = this.#image();
+    const drawn: Stroke = { sample, path, radius, erase, color };
+    if (this.strokes.length === 0) this.#painted = null;
+    this.strokes = [...this.strokes, drawn];
+    await this.#data.edit(() => {
+      // The hand is faster than the answer: the area the stroke before this one made is meant.
+      const made = this.#painted;
+      const on = target ?? (made?.sample === sample && (erase || made.class === cls) ? made.id : null);
+      if (on !== null) return { edit: 'change', sample, annotations: [on], change: { set: 'paint', path, radius, erase, exclusive } };
+      return erase || cls === null ? null : { edit: 'draw_mask', sample, class: cls, path, radius, exclusive, ...image };
+    }, ({ annotations }) => {
+      const made = annotations?.[0];
+      if (made && cls !== null && target === null && !erase) this.#painted = { sample, class: cls, id: made };
+    });
+    this.strokes = this.strokes.filter((s) => s !== drawn);
   }
 
   /** One change of the selected annotations. */
@@ -250,11 +396,9 @@ export class AnnotateModel {
   }
   async remove(): Promise<void> {
     if (this.id === null || this.selected.length === 0) return;
-    if (this.handle !== null) {
-      const handle = this.handle;
-      this.handle = null;
-      await this.change({ set: 'remove_vertex', handle });
-    } else await this.#data.edit({ edit: 'remove_annotations', sample: this.id, annotations: this.selected });
+    // The next corner is chosen then: pressing again takes that one, and never the whole.
+    if (this.corner) await this.change({ set: 'remove_vertex', handle: this.corner.id });
+    else await this.#data.edit({ edit: 'remove_annotations', sample: this.id, annotations: this.selected });
   }
   async duplicate(): Promise<void> {
     if (this.id === null || this.selected.length === 0) return;
@@ -304,6 +448,9 @@ export class AnnotateModel {
     this.assisting = false;
   }
 
+  /** Whether the assistant is told of points. */
+  readonly points = $derived.by(() => this.assistant.ready && Object.values(this.assistant.inputs).some((i) => i.from === 'positive_points'));
+
   /** Whether the assistant can start from what it found. */
   readonly refines = $derived.by(
     () => this.suggestion?.found.annotations.length === 1 && Object.values(this.assistant.use?.setup?.inputs ?? {}).some((from) => from?.from === 'mask'),
@@ -332,13 +479,14 @@ export class AnnotateModel {
       do {
         this.#again = false;
         const prompts = { positive: this.positive, negative: this.negative, ...(this.corners ? { corners: this.corners } : {}), ...(mask ? { mask } : {}) };
+        const asked: AskedPrompts = { positive: this.positive.length, negative: this.negative.length, corners: this.corners };
         const rules = this.assistant.rules.map((r) => this.#ruled(r)) as Loose<OutputRule>[];
         mask = undefined;
         try {
           const found = await this.#data.ask({ op: 'assist', workflow: use as Loose<WorkflowUse>, request: { sample: id, prompts, rules } }, undefined, question);
           if (!wanted() || this.#again) continue;
           const shown = await this.#data.api.show(path, this.#data.version, { of: 'given', sample: id, annotations: found.annotations }, [], 'suggestion');
-          if (wanted() && !this.#again) this.suggestion = { found, shown };
+          if (wanted() && !this.#again) this.suggestion = { found, shown, prompts: asked };
         } catch (problem) {
           // That a question was given up is no problem to tell.
           if (wanted()) throw problem;
@@ -354,10 +502,10 @@ export class AnnotateModel {
     return rule.becomes.as === 'annotations' && this.cls !== null ? { ...rule, becomes: { ...rule.becomes, class: this.cls } } : rule;
   }
 
-  /** Stores the suggestion as proposals; they are confirmed like any other. */
+  /** Stores the suggestion as proposals; they are confirmed like any other. An answer to earlier prompts is not kept. */
   async accept(): Promise<void> {
     const suggestion = this.suggestion;
-    if (this.id === null || !suggestion || suggestion.found.annotations.length === 0) return;
+    if (this.id === null || !suggestion || !this.fresh || suggestion.found.annotations.length === 0) return;
     const applied = await this.#data.edit({ edit: 'annotate', sample: this.id, annotations: suggestion.found.annotations as Loose<typeof suggestion.found.annotations> });
     if (applied) this.forgetPrompts();
   }

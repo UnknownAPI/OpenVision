@@ -497,12 +497,9 @@ fn place_missing(
     }
 }
 
-/// Longest connection path leading to each node. Bounded iteration keeps
-/// this finite for (invalid) cyclic workflows.
-fn dependency_depths(workflow: Graph<'_>) -> BTreeMap<&NodeId, usize> {
-    let mut depths: BTreeMap<&NodeId, usize> = workflow.nodes.keys().map(|id| (id, 0)).collect();
-    // The nodes each node reads: through connections, expressions and the
-    // sources of the variables it reads.
+/// The nodes each node reads: through connections, expressions, the sources
+/// of the variables it reads and the order that was asked for.
+pub(crate) fn sources(workflow: Graph<'_>) -> BTreeMap<&NodeId, BTreeSet<NodeId>> {
     let mut sources: BTreeMap<&NodeId, BTreeSet<NodeId>> = BTreeMap::new();
     for (id, instance) in workflow.nodes {
         let nodes = sources.entry(id).or_default();
@@ -521,6 +518,14 @@ fn dependency_depths(workflow: Graph<'_>) -> BTreeMap<&NodeId, usize> {
             nodes.extend(read.nodes);
         }
     }
+    sources
+}
+
+/// Longest connection path leading to each node. Bounded iteration keeps
+/// this finite for (invalid) cyclic workflows.
+fn dependency_depths(workflow: Graph<'_>) -> BTreeMap<&NodeId, usize> {
+    let sources = sources(workflow);
+    let mut depths: BTreeMap<&NodeId, usize> = workflow.nodes.keys().map(|id| (id, 0)).collect();
     for _ in 0..workflow.nodes.len() {
         let mut changed = false;
         for id in workflow.nodes.keys() {

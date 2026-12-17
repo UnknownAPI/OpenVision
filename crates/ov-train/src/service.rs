@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, RwLockReadGuard};
 use std::time::{Duration, Instant};
 
-use ov_core::data::{DataError, SampleId};
+use ov_core::data::{DataError, SampleId, Shapes};
 use ov_core::selection::SelectorDescription;
 use ov_core::training::{
     Architecture, MetricValues, TrainingBackendDescription, TrainingBackends, TrainingEnvironment,
@@ -32,6 +32,7 @@ use crate::compare::{
 use crate::experiment::{
     Definition, Experiment, Origin, Progress, Review, State, Status, Trial, unused_pictures,
 };
+use crate::journey::{Journey, journey};
 use crate::models::{
     Candidate, EvaluateRequest, Evidence, ExportRequest, Trained, VariantRequest, approved,
 };
@@ -172,6 +173,8 @@ operations! {
     } -> Architecture,
         r#"{"op": "architecture", "backend": "openvision.torch", "architecture": "openvision.torch.classifier"}"#,
         "Everything an architecture can be told: parameters with their limits, weights to begin with, sizes, exports, presets.";
+    journey Journey {} -> Journey, r#"{"op": "journey"}"#,
+        "Where the work on the dataset stands, from pictures to what is annotated next: what is done, what waits and which samples are meant.";
     selectors Selectors {} -> Vec<SelectorDescription>, r#"{"op": "selectors"}"#,
         "Ways to rate which samples are worth a review, and what each of them needs.";
     tasks Tasks {
@@ -357,6 +360,7 @@ impl Request {
             | Self::Environment { .. }
             | Self::Architecture { .. }
             | Self::Selectors {}
+            | Self::Journey {}
             | Self::Tasks { .. }
             | Self::Outline { .. }
             | Self::Review {
@@ -935,6 +939,10 @@ fn look(
             let made = sweep(dataset, &r, backends, by)?;
             to_json::<answers::sweep>(&made.iter().map(|t| t.id().to_owned()).collect())
         }
+        Request::Journey {} => {
+            let shapes = Shapes::new(desk.registry());
+            to_json::<answers::journey>(&journey(dataset, shapes, watch)?)
+        }
         Request::Experiments {} => to_json::<answers::experiments>(&experiments(dataset)),
         Request::Experiment { experiment } => {
             to_json::<answers::experiment>(&detail(dataset, &trial(&experiment)?)?)
@@ -1085,11 +1093,27 @@ fn training<'a>(trial: &Trial, by: &'a Author) -> Long<'a> {
 
 /// The same for other work that writes something others wait for.
 fn task_of<'a>(request: &Request, by: &'a Author) -> Option<Long<'a>> {
-    let (kind, title) = match request {
-        Request::Export(r) => ("training.export", format!("Model from {}", r.experiment)),
-        Request::Variant(r) => ("model.variant", format!("Variant of {}", r.model)),
-        Request::Evaluate(r) => ("model.evaluate", format!("Evaluation of {}", r.model)),
-        Request::Select(_) => ("samples.select", "Choice of samples".to_owned()),
+    let (kind, title, result) = match request {
+        Request::Export(r) => (
+            "training.export",
+            format!("Model from {}", r.experiment),
+            json!({ "experiment": r.experiment }),
+        ),
+        Request::Variant(r) => (
+            "model.variant",
+            format!("Variant of {}", r.model),
+            json!({ "model": r.model }),
+        ),
+        Request::Evaluate(r) => (
+            "model.evaluate",
+            format!("Evaluation of {}", r.model),
+            json!({ "model": r.model }),
+        ),
+        Request::Select(_) => (
+            "samples.select",
+            "Choice of samples".to_owned(),
+            Value::Null,
+        ),
         _ => return None,
     };
     Some(Long {
@@ -1098,7 +1122,7 @@ fn task_of<'a>(request: &Request, by: &'a Author) -> Option<Long<'a>> {
         by,
         backend: None,
         own_queue: None,
-        result: Value::Null,
+        result,
     })
 }
 

@@ -131,6 +131,27 @@
     }
   },
   "inputs_revision": 0,
+  "interface": {
+    "inputs": [
+      {
+        "members": [
+          "nominal",
+          "tolerance",
+          "widths"
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "members": [
+          "all_ok",
+          "deviations",
+          "good",
+          "worst"
+        ]
+      }
+    ]
+  },
   "layout": {
     "nodes": {
       "all": {
@@ -230,12 +251,34 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 1,
   "revision": 1,
   "subgraphs": {
     "check_width": {
       "bodies": {},
       "body_choices": {},
       "definitions": {},
+      "interface": {
+        "inputs": [
+          {
+            "members": [
+              "nominal",
+              "tolerance",
+              "width",
+              "worst"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "members": [
+              "deviation",
+              "ok",
+              "worst"
+            ]
+          }
+        ]
+      },
       "node_types": {
         "deviation": {
           "expressions": {
@@ -282,7 +325,7 @@
   "workflow": {
     "description": "Checks every measured width against a nominal value: a loop over a list that maps (deviations), filters (the widths within tolerance) and reduces (the worst deviation).",
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {
       "nominal": {
         "default": 10.0,

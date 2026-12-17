@@ -30,12 +30,14 @@ use ov_tasks::{Long, tracked};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::browse::ResultFilter;
+use crate::carried::{Carried, CarryRequest};
 use crate::compare::{CompareRequest, StudyComparison, compare};
 use crate::{
     ChooseRequest, DrawRequest, Drawing, MeasurementAnalysis, MeasurementReport,
     MeasurementRequest, MeasurementTable, ReportRequest, ResultDetail, ResultPage, ResultRequest,
-    Study, StudyDefinition, StudyRecord, StudySummary, ThresholdAnalysis, ThresholdChoice,
-    ThresholdRequest, analyse_measurements, thresholds, write_report,
+    SampleInputs, Study, StudyDefinition, StudyRecord, StudySummary, ThresholdAnalysis,
+    ThresholdChoice, ThresholdRequest, analyse_measurements, thresholds, write_report,
 };
 
 /// What an operation does beside answering.
@@ -149,6 +151,30 @@ pub struct StudyView {
     /// `None` until it is complete.
     pub summary: Option<StudySummary>,
     pub choices: Vec<ThresholdChoice>,
+    /// By metric: which results keep it from being perfect. Only for numbers of
+    /// which that can be said exactly.
+    pub behind: BTreeMap<String, ResultFilter>,
+}
+
+impl StudyView {
+    pub fn new(
+        record: StudyRecord,
+        summary: Option<StudySummary>,
+        choices: Vec<ThresholdChoice>,
+    ) -> Self {
+        let behind = summary
+            .iter()
+            .flat_map(|s| &s.levels)
+            .flat_map(|l| &l.metrics)
+            .filter_map(|m| Some((m.id.clone(), ResultFilter::behind(&m.id)?)))
+            .collect();
+        Self {
+            record,
+            summary,
+            choices,
+            behind,
+        }
+    }
 }
 
 /// A report of a study.
@@ -389,6 +415,9 @@ operations! {
     } -> Proposed,
         r#"{"op": "propagate", "request": {"from": "s000001", "to": {}, "carrier": {"by": "matrix", "matrix": [1, 0, 5, 0, 1, 0, 0, 0, 1]}}, "apply": true}"#,
         "Carries annotations of one sample to others by a transform.";
+    carry Carry(CarryRequest) -> Carried,
+        r#"{"op": "carry", "sample": "s000001", "class": "scratch", "shape": {"type": "std.rectangle", "value": {"center": {"x": 40, "y": 30, "frame": "image"}, "width": 20, "height": 10}}, "from": {"name": "load.image", "picture": {"width": 640, "height": 480, "frame": "image", "to_frame": {"a": 1, "b": 0, "c": 0, "d": 1, "tx": 0, "ty": 0}, "to_source": {"a": 1, "b": 0, "c": 0, "d": 1, "tx": 0, "ty": 0}, "source": 1}}, "assume": "same_pixels", "apply": true}"#,
+        "Puts a shape drawn on another picture on a sample, as a proposal. Pictures nothing relates need an assumption, which is written down with it.";
     prepare_training PrepareTraining(TrainingRequest) -> Prepared,
         r#"{"op": "prepare_training", "task": "detection", "version": "v0001", "target": "training-data", "training": {"condition": {"is": "partition", "partition": "train"}}}"#,
         "Writes data a training program reads, with a contract that says what it is. Trains nothing.";
@@ -424,6 +453,17 @@ operations! {
         level: u32,
     } -> ResultDetail, r#"{"op": "result", "study": "e0001", "sample": "s000001"}"#,
         "One sample of a study: what is known, what was found, and how they were matched.";
+    sample_inputs SampleInputs {
+        sample: SampleId,
+        /// What its workflow got for the sample; absent: only the image.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        study: Option<String>,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<u32>", optional))]
+        level: u32,
+    } -> SampleInputs, r#"{"op": "sample_inputs", "study": "e0001", "sample": "s000001"}"#,
+        "What to run or debug the workflow with to see one sample in it, and what is not as the study had it. Runs nothing.";
     compare_studies CompareStudies(CompareRequest) -> StudyComparison,
         r#"{"op": "compare_studies", "first": "e0001", "second": "e0002"}"#,
         "Two studies on the samples both have, with what else differs between them.";
@@ -489,6 +529,7 @@ impl Request {
             | Self::Study { .. }
             | Self::Results { .. }
             | Self::Result { .. }
+            | Self::SampleInputs { .. }
             | Self::CompareStudies(_)
             | Self::Thresholds { .. }
             | Self::Measurements { .. }
@@ -499,6 +540,7 @@ impl Request {
                 apply: false,
                 ..
             }
+            | Self::Carry(CarryRequest { apply: false, .. })
             | Self::Resource { .. }
             | Self::Contributions {} => Needs::Read,
             Self::Explore { .. }
@@ -518,6 +560,7 @@ impl Request {
             | Self::Split(_)
             | Self::Propose { .. }
             | Self::Propagate { .. }
+            | Self::Carry(_)
             | Self::PrepareTraining(_)
             | Self::CreateStudy { .. }
             | Self::RunStudy { .. }
@@ -1026,6 +1069,15 @@ impl Desk {
                 let made = draft.propagate(shapes, workflow.as_ref(), &request, watch)?;
                 self.proposed(&shared, revision, made, apply, by)
             }
+            Request::Carry(r) => {
+                let draft = read(&shared).draft();
+                let (carry, edit) = crate::carried::carried(&draft, shapes, &r)?;
+                let applied = match edit.filter(|_| r.apply) {
+                    Some(edit) => Some(write(&shared).apply(&edit, by, Some(revision))?),
+                    None => None,
+                };
+                to_json::<answers::carry>(&Carried { carry, applied })
+            }
             Request::PrepareTraining(r) => {
                 let title = format!("Training data in {}", r.target);
                 let long = long("data.prepare-training", title, by, Value::Null);
@@ -1084,6 +1136,22 @@ impl Desk {
                 to_json::<answers::result>(
                     &Study::open(&dataset, &study)?.detail(&dataset, &sample, level)?,
                 )
+            }
+            Request::SampleInputs {
+                sample,
+                study,
+                level,
+            } => {
+                let inputs = match study {
+                    None => crate::again::of_sample(&snapshot, &sample)?,
+                    Some(study) => {
+                        let dataset = read(&shared);
+                        let study = Study::open(&dataset, &study)?;
+                        self.may_read(&dataset, &study)?;
+                        crate::again::of_study(&dataset, &study, &sample, level)?
+                    }
+                };
+                to_json::<answers::sample_inputs>(&inputs)
             }
             Request::CompareStudies(r) => {
                 to_json::<answers::compare_studies>(&compare(&read(&shared), &r, watch)?)
@@ -1257,11 +1325,7 @@ fn view(study: &Study) -> Result<StudyView> {
         crate::StudyStatus::Completed => Some(study.summary()?),
         _ => None,
     };
-    Ok(StudyView {
-        summary,
-        choices: study.choices()?,
-        record,
-    })
+    Ok(StudyView::new(record, summary, study.choices()?))
 }
 
 #[cfg(test)]
@@ -1386,6 +1450,45 @@ mod tests {
         let study = made["record"]["id"].clone();
         let ran = ask(&desk, &path, json!({"op": "run_study", "study": study})).unwrap();
         assert_eq!(ran["record"]["status"], "completed");
+
+        // The sample as the workflow got it, to look into it there.
+        let named = finder(&root, 100);
+        let workflow = root.join(&named);
+        let text = std::fs::read_to_string(&workflow).unwrap();
+        let mut by_name: Value = serde_json::from_str(&text).unwrap();
+        by_name["inputs"]["file"] = json!({"type": "core.string"});
+        std::fs::write(&workflow, by_name.to_string()).unwrap();
+        let mut definition = definition;
+        let image = json!({"from": "image"});
+        definition["predictions"]["setup"] = json!({"inputs": {"image": image, "file": image}});
+        let made = json!({"op": "create_study", "definition": definition, "run": true});
+        let study = ask(&desk, &path, made).unwrap()["record"]["id"].clone();
+        let asked = json!({"op": "sample_inputs", "study": study, "sample": "s000001"});
+        let again = ask(&desk, &path, asked.clone()).unwrap();
+        let file = again["file"].as_str().unwrap();
+        assert!(Path::new(file).is_file());
+        assert_eq!(again["inputs"], json!({ "file": file }));
+        assert!(Path::new(again["workflow"].as_str().unwrap()).is_file());
+        let differs = again["differs"].as_array().unwrap();
+        assert_eq!(differs.len(), 1, "{differs:?}");
+        assert!(differs[0].as_str().unwrap().contains("`image`"));
+        std::fs::write(&workflow, text).unwrap();
+        let differs = ask(&desk, &path, asked).unwrap()["differs"].clone();
+        let changed = differs
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_str()
+            .unwrap();
+        assert!(
+            changed.ends_with("was changed since the study"),
+            "{differs}"
+        );
+        let alone = json!({"op": "sample_inputs", "sample": "s000001"});
+        let alone = ask(&desk, &path, alone).unwrap();
+        assert!(alone["workflow"].is_null());
+        assert!(Path::new(alone["file"].as_str().unwrap()).is_file());
         let to = root.join("report.md").to_string_lossy().into_owned();
         let report = json!({"op": "report", "study": study, "format": "openvision.report.markdown", "to": to});
         assert!(ask(&desk, &path, report.clone()).unwrap()["text"].is_null());

@@ -181,7 +181,7 @@ async function main() {
   await clickIn(1, 'Close comparison');
   const handleBefore = (await of('primary')).image.handle;
   await page.click(tid('auto-run'));
-  await page.waitFor(`${q(tid('auto-run'))}.checked`, 'the on-change switch');
+  await page.waitFor(`${q(tid('auto-run'))}.getAttribute('aria-checked') === 'true'`, 'the Live switch');
   await page.fill('[aria-label="Run value of threshold"]', '60');
   const after = await settled('primary', `v.image && v.image.handle !== ${handleBefore}`, 'a run started by the change', 30_000);
   check(after.image.handle !== handleBefore, 'with "on change", changing a run input runs the workflow again');
@@ -197,7 +197,7 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'compare-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page.evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, error: document.querySelector('[role="alert"]')?.innerText ?? null, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, wheels: v.wheels, link: v.link, area: v.area, viewLog: v.viewLog })) })`).catch((e) => `unavailable: ${e.message}`);
     failure.message += `\nwindow: ${state}`;
   }

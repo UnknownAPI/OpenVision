@@ -120,7 +120,7 @@ export function hitHandle(
   raster: Raster,
   px: number,
   py: number,
-  radius = 6,
+  radius = 10,
 ): Handle | null {
   let best: Handle | null = null;
   let bestDistance = radius;

@@ -87,6 +87,10 @@ impl Workbench {
         let Some(recording) = outcome.recording() else {
             return error("internal", "the run was not recorded");
         };
+        // A run that was stopped is no evidence of anything: nothing is kept.
+        if watch.cancel.is_cancelled() {
+            return error("cancelled", "the recording was stopped; nothing was kept");
+        }
         recording.save(Path::new(to)).map_err(io(Path::new(to)))?;
         Ok(RecordingView::of(&recording))
     }

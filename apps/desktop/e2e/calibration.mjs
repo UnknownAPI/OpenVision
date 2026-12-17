@@ -120,7 +120,8 @@ async function main() {
   await shot('140-studio-empty');
   answer(file('board.ovtarget.json'));
   await click('studio-load-target');
-  await has('studio-target-features', '63 features');
+  // Said on the step itself, which is folded once the target is there.
+  await has('studio-step-target', '63 features');
   answer([file('plane.png')]);
   await click('studio-add-views');
   await has('studio-view-plane', '63 of 63');
@@ -140,7 +141,7 @@ async function main() {
   const rms = Number.parseFloat(await text('studio-rms'));
   const judged = Number.parseFloat(await text('studio-validation-rms'));
   check(rms > 0 && rms < 0.1 && judged > 0 && judged < 0.1, `fitted at ${rms} px, validated at ${judged} px`);
-  check((await text('studio-status')) === 'validated', 'its status says validated');
+  check((await text('studio-status')) === 'Validated', 'its status says validated');
   await shot('141-studio-results');
 
   console.log('a feature left out');
@@ -155,7 +156,7 @@ async function main() {
   await has('studio-feature', 'feature 0');
   await click('studio-exclude-feature');
   await has('studio-view-plane-status', '62 of 63');
-  await has('studio-stale', 'out of date');
+  await has('studio-stale', 'Out of date');
   check(true, 'a corner picked in the picture and left out makes the calibration out of date');
   await click('studio-undo');
   await has('studio-view-plane-status', '63 of 63');
@@ -175,7 +176,7 @@ async function main() {
   const [, value, u] = measured.match(/^([\d.]+) ± ([\d.]+) mm$/) ?? [];
   check(Math.abs(Number(value) - 64) < 0.4, `corners 0 and 8 are 64 mm apart; clicked: ${measured}`);
   check(Number(u) > 0.05 && Number(u) < 0.5, 'its uncertainty follows how well a person points');
-  check((await text('studio-tried-1-outcome')) === 'pass', 'it passes 63 to 65 mm');
+  check((await text('studio-tried-1-outcome')) === 'Pass', 'it passes 63 to 65 mm');
   await page.evaluate(`document.querySelector('${tid('studio-tried-1')} details').open = true`);
   check((await text('studio-tried-1')).includes('dimensions of the calibration target'), 'it says that nobody stated how exact the board is');
   await shot('142-studio-measure');
@@ -217,7 +218,7 @@ async function main() {
   await click('studio-file-bench.ovcalib.json-details');
   await page.fill(tid('studio-mark-note'), 'reviewed');
   await click('studio-mark-approved');
-  await has('studio-file-bench.ovcalib.json-status', 'approved');
+  await has('studio-file-bench.ovcalib.json-status', 'Approved');
   check(true, 'a person approves it, with a note');
   await shot('144-studio-files');
 
@@ -253,10 +254,10 @@ async function main() {
   await click('studio-file-bench.ovcalib.json-details');
   await page.fill(tid('studio-mark-note'), 'camera dropped');
   await click('studio-mark-invalidated');
-  await has('studio-file-bench.ovcalib.json-status', 'invalidated');
+  await has('studio-file-bench.ovcalib.json-status', 'Invalidated');
   await click('studio-leave');
   await page.click('[title="Run the workflow (F5)"]');
-  await page.waitFor(`document.body.innerText.includes('calibration-invalidated') || document.body.innerText.includes('invalidated')`, 'the run refused');
+  await page.waitFor(`(${q('run-why')}?.innerText ?? '').includes('calibration-invalidated')`, 'the run refused');
   check(true, 'a workflow refuses the withdrawn calibration');
   await shot('146-calibration-withdrawn');
 
@@ -300,7 +301,7 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'calibration-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     failure.message += `\nstudio: ${await page.evaluate(`(${q('studio-error')}?.innerText ?? '') + ' | ' + (${q('status-bar')}?.innerText ?? '')`).catch((e) => e.message)}`;
   }
 }

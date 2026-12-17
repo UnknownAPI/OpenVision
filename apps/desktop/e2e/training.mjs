@@ -170,13 +170,14 @@ async function main() {
   await click('data-open');
   await has('data-total', '76');
   await click('data-tab-train');
-  await has('train-fits', 'classification');
-  const tasks = await page.evaluate(`[...${q('train-task')}.options].filter((o) => o.value && !o.disabled).map((o) => o.value)`);
+  await has('train-fits', 'Classification');
+  const tasks = await page.evaluate(`[...${q('train-fits')}.querySelectorAll('button:not(:disabled)')].map((o) => o.dataset.testid.slice('train-task-'.length))`);
   check(tasks.includes('classification') && !tasks.includes('detection'), 'only the tasks this version has labels for can be chosen');
-  await choose('train-task', 'classification');
+  await click('train-task-classification');
   await choose('train-architecture', 'example.linear');
+  await click('train-about');
   await has('train-form', 'One weight per pixel and class');
-  check((await text('train-kept')).includes('never sent to a training: test'), 'the locked part is said to stay out');
+  check((await text('train-kept')).includes('never used for training'), 'the locked part is said to stay out');
   await put('train-name', 'Sides');
   await put('parameter-epochs', '60');
   await shot('170-train-new');
@@ -201,6 +202,8 @@ async function main() {
   await put('parameter-learning_rate', '0.02');
   await put('train-name', 'Sides, slower');
   await click('train-start');
+  // It is written down before it begins; until then there is nothing to ask `ov` about.
+  await there('train-mark-t0002');
   check((await ended('t0002')).status === 'completed', 'a duplicate trains as well');
   const second = ov('train', 'show', dataset, 't0002').experiment;
   check(second.origin.experiment === 't0001' && second.origin.changed.includes('parameters.learning_rate'), 'it says of which one it is a copy and what was changed');
@@ -217,7 +220,7 @@ async function main() {
   await there('model', 60_000);
   const model = () => ov('train', 'models', dataset).answer.find((m) => m.id === 'm0001');
   check(model().stage === 'compatible' && model().verification.passed, 'OpenVision says what the trained network said');
-  await has('model-proof', 'Yes');
+  await has('model-proof', 'Passed');
   await choose('model-partition', 'test');
   await click('model-evaluate');
   await there('evidence-e0001', 60_000);
@@ -262,6 +265,9 @@ async function main() {
     await page.pause(200);
   }
   check(true, 'what a person decides in the editor is done in the queue');
+  await click('data-back');
+  await has('queue-open', '3 of 4 to review');
+  check(true, 'the way back leads to the queue, as it is now');
   await click('data-tab-train');
   await click('selection-s0001');
   await has('queue-open', '3 of 4 to review');

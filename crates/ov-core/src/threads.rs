@@ -313,35 +313,12 @@ mod tests {
         ALONE.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    // The numbers of the budget are looked at in `tests/threads.rs`: here other
+    // tests of this crate take threads at the same time.
     #[test]
-    fn a_lease_gives_what_is_free_and_gives_it_back() {
-        let _alone = alone();
-        set_capacity(4);
-        let first = lease(2);
-        assert_eq!((first.extra(), first.threads()), (2, 3));
-        let second = lease(5);
-        assert_eq!(second.extra(), 1);
-        assert_eq!(lease(1).extra(), 0);
-        drop(first);
-        assert_eq!(lease(5).extra(), 2);
-        drop(second);
-        let library = occupy(7);
-        assert_eq!(lease(1).extra(), 0);
-        drop(library);
-        assert_eq!(usage().leased, 0);
-        set_capacity(0);
-    }
-
-    #[test]
-    fn what_somebody_waits_for_finds_threads_others_leave() {
+    fn work_handed_to_other_threads_is_as_urgent() {
         let _alone = alone();
         set_capacity(6);
-        set_reserved(2);
-        let background = lease(9);
-        assert_eq!(background.extra(), 3);
-        assert_eq!(lease(9).extra(), 0);
-        assert_eq!(urgent(|| lease(9).extra()), 2);
-        // Work it hands to other threads is as urgent, and they are not after.
         let seen = urgent(|| {
             let (send, receive) = mpsc::channel();
             run_on(lease(1), move || send.send(URGENT.get()).unwrap());
@@ -349,9 +326,7 @@ mod tests {
             (receive.recv().unwrap(), parts)
         });
         assert!(seen.0 && seen.1.into_iter().all(|u| u));
-        assert!(!URGENT.get());
-        drop(background);
-        set_reserved(0);
+        assert!(!URGENT.get(), "and they are not after");
         set_capacity(0);
     }
 

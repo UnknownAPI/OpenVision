@@ -2,13 +2,23 @@
 // web view (WebView2 on Windows) in end-to-end tests. Uses only Node's
 // built-in `fetch` and `WebSocket`; no dependencies.
 
-export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONNECT_MS ?? 20_000) } = {}) {
+import { basename, join } from 'node:path';
+import { record } from './film.mjs';
+
+let films = 0;
+
+/**
+ * `application: false` for a page that is not the application's window.
+ * `not`: ids of pages of an earlier window, which are never taken for the
+ * new one (the page of a window that ended can still be listed).
+ */
+export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONNECT_MS ?? 20_000), application = true, not = [] } = {}) {
   const deadline = Date.now() + timeoutMs;
   let target;
   while (!target) {
     try {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-      target = targets.find((t) => t.type === 'page');
+      target = targets.find((t) => t.type === 'page' && !not.includes(t.id));
     } catch {
       // The web view is not listening yet.
     }
@@ -27,12 +37,14 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   let nextId = 1;
   const pending = new Map();
   const listeners = new Map();
+  const heardAlways = new Map();
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
     if (message.method) {
       const heard = listeners.get(message.method);
       listeners.delete(message.method);
       heard?.(message.params);
+      heardAlways.get(message.method)?.(message.params);
     }
     const waiter = pending.get(message.id);
     if (!waiter) return;
@@ -70,7 +82,12 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   const scale = process.env.OV_E2E_SCALE ?? '1';
   const size = viewport === 'none' ? { width: 0, height: 0 } : Object.fromEntries(viewport.split('x').map(Number).map((n, i) => [i ? 'height' : 'width', n]));
   await emulate({ ...size, scale });
-  await started();
+  if (application) {
+    await started();
+    // Problems, results and timings are put away until one wants them; most
+    // scenarios read them after a run, so they are opened as a person does.
+    if (await evaluate(`document.querySelector('[data-testid="lower-toggle"]')?.getAttribute('aria-expanded') === 'false'`)) await click('[data-testid="lower-toggle"]');
+  }
 
   /**
    * Waits until the application has its catalog and document. A scenario
@@ -113,7 +130,9 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   }
 
   /** Evaluates an expression in the page and returns its JSON value. */
-  async function evaluate(expression) {
+  async function evaluate(given) {
+    // While the pointer rests on a thing its title waits in `data-title` (src/lib/shell/Tips.svelte).
+    const expression = given.replace(/\[title=((?:\\*["']).*?["'])\]/g, ':is([title=$1],[data-title=$1])');
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) {
       const details = result.exceptionDetails;
@@ -148,7 +167,9 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
   }
 
   /** Waits on the page's own clock, so that its pending work has run. */
-  const pause = (ms) => evaluate(`new Promise((resolve) => setTimeout(resolve, ${ms}))`);
+  function pause(ms) {
+    return evaluate(`new Promise((resolve) => setTimeout(resolve, ${ms}))`);
+  }
 
   async function mouse(type, x, y, extra = {}) {
     await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });
@@ -181,12 +202,73 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     return point;
   }
 
+  /**
+   * Not in the window at all: it may be in a view of the panel that is not shown
+   * (the inputs, the variables, the outputs). The views of the workflow are
+   * looked through with the panel's own switch, as a person would.
+   */
+  async function inAView(selector) {
+    const missing = () => evaluate(`document.querySelector(${JSON.stringify(selector)}) === null && document.querySelector('[data-testid="panel-view"]') !== null`);
+    if (!(await missing())) return;
+    for (const view of ['workflow', 'inputs', 'variables', 'outputs']) {
+      await click('[data-testid="panel-view"]');
+      await click(`[data-testid="view-${view}"]`);
+      await pause(120);
+      if (!(await missing())) return;
+    }
+  }
+
+  /**
+   * Opens what `selector` lies in, as a person does who looks for it: what can
+   * be put away names the control that brings it back (`data-opener`).
+   */
+  async function reveal(selector) {
+    await inAView(selector);
+    for (let i = 0; i < 3; i++) {
+      // Folded away in a part that says what it holds: its heading opens it.
+      const heading = await evaluate(`(() => {
+        const part = document.querySelector(${JSON.stringify(selector)})?.closest('details:not([open])');
+        const heading = part?.querySelector(':scope > summary');
+        if (!heading || heading.matches(${JSON.stringify(selector)}) || heading.querySelector(${JSON.stringify(selector)})) return null;
+        heading.scrollIntoView({ block: 'nearest' });
+        const r = heading.getBoundingClientRect();
+        return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+      })()`);
+      if (heading) {
+        await mouse('mouseMoved', heading.x, heading.y, { buttons: 0 });
+        await mouse('mousePressed', heading.x, heading.y);
+        await mouse('mouseReleased', heading.x, heading.y);
+        await pause(50);
+        continue;
+      }
+      const opener = await evaluate(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        // A list that is going away (.ov-popup.hidden, docs/ux/design-system.md#motion) is closed, though still seen for a moment.
+        if (!element || (element.getClientRects().length > 0 && !element.closest('.ov-popup.hidden'))) return null;
+        const id = element.closest('[data-opener]')?.dataset.opener;
+        if (!id) return null;
+        // One that stands in a list that is closed: the button that opens it.
+        return document.querySelector('[data-testid="' + id + '"]') ? '[data-testid="' + id + '"]' : null;
+      })()`);
+      if (!opener) return;
+      const [first, listed] = opener.split('] ');
+      if (listed) {
+        await click(`${first}]`);
+        await click(`[data-view="${listed}"]`);
+      } else await click(opener);
+      await pause(50);
+    }
+  }
+
   async function click(selector) {
+    await reveal(selector);
     let { x, y } = await settledCentre(selector);
     let hit = await hitAt(selector, x, y);
-    if (!hit.ok && hit.inCanvas && selector !== '.svelte-flow__controls-fitview') {
-      // A node outside the visible part of the canvas: show the whole graph.
-      await click('.svelte-flow__controls-fitview');
+    if (!hit.ok && hit.inCanvas && selector !== '[data-testid="fit-view"]') {
+      // A node outside the visible part of the canvas: show the whole graph, by its
+      // button, or by its key where the bar has other tools in its place (several chosen).
+      if (await evaluate(`document.querySelector('[data-testid="fit-view"]')?.checkVisibility() === true`)) await click('[data-testid="fit-view"]');
+      else await key('0', { code: 'Digit0', keyCode: 48, modifiers: 2 });
       await pause(300);
       ({ x, y } = await centre(selector));
       hit = await hitAt(selector, x, y);
@@ -196,6 +278,8 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     if (!hit.ok && hit.inCanvas) {
       throw new Error(`a click on ${selector} at (${Math.round(x)}, ${Math.round(y)}) would hit ${hit.hit} (viewport ${hit.viewport})`);
     }
+    // Said, so that a step that then waits in vain can be told from one whose click never arrived.
+    if (!hit.ok) console.log(`  note: a click on ${selector} at (${Math.round(x)}, ${Math.round(y)}) falls on ${hit.hit}`);
     await mouse('mouseMoved', x, y, { buttons: 0 });
     await mouse('mousePressed', x, y);
     await mouse('mouseReleased', x, y);
@@ -255,6 +339,12 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, buttons: 0 });
   }
 
+  /** Every event of this name, until what it gives back is called. */
+  function on(method, does) {
+    heardAlways.set(method, does);
+    return () => heardAlways.delete(method);
+  }
+
   /** The next event of this name; ask before doing what causes it. */
   function next(method, waitMs = 10_000) {
     return new Promise((resolve, reject) => {
@@ -269,36 +359,21 @@ export async function connect(port, { timeoutMs = Number(process.env.OV_E2E_CONN
     });
   }
 
-  /**
-   * Drags what the browser itself drags (`draggable`), from one place to
-   * another in `steps`. The system's own drag loop cannot be driven from
-   * here; the browser hands the data over instead, and gets the same events.
-   */
-  async function carry(from, to, steps = 60) {
-    await send('Input.setInterceptDrags', { enabled: true });
-    try {
-      const began = next('Input.dragIntercepted');
-      await mouse('mouseMoved', from.x, from.y, { buttons: 0 });
-      await mouse('mousePressed', from.x, from.y);
-      await mouse('mouseMoved', from.x + 8, from.y + 8);
-      await mouse('mouseMoved', from.x + 16, from.y + 12);
-      const { data } = await began;
-      await send('Input.dispatchDragEvent', { type: 'dragEnter', x: from.x + 16, y: from.y + 12, data });
-      for (let i = 1; i <= steps; i++) {
-        await send('Input.dispatchDragEvent', { type: 'dragOver', x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps, data });
-        await pause(4);
-      }
-      await send('Input.dispatchDragEvent', { type: 'drop', x: to.x, y: to.y, data });
-      await mouse('mouseReleased', to.x, to.y);
-    } finally {
-      await send('Input.setInterceptDrags', { enabled: false });
-    }
-  }
-
   async function screenshot() {
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     return Buffer.from(data, 'base64');
   }
 
-  return { send, next, carry, evaluate, waitFor, centre, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
+  /** The centre of what one is about to drag: it is brought to light first. */
+  async function find(selector) {
+    await reveal(selector);
+    return centre(selector);
+  }
+
+  const page = { target: target.id, send, next, on, evaluate, waitFor, centre: find, click, drag, key, fill, mouse, wheel, pause, screenshot, emulate, close: () => socket.close() };
+  if (application && process.env.OV_E2E_RECORD) {
+    films += 1;
+    await record(page, join(process.env.OV_E2E_RECORD, `${basename(process.argv[1] ?? 'page', '.mjs')}${films > 1 ? `-${films}` : ''}`));
+  }
+  return page;
 }

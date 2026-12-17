@@ -771,30 +771,96 @@ pub(crate) fn register(r: &mut Registrar) -> Result<(), RegistryError> {
         input(id, name, core_types::INT.into(), d).with_default(Literal::Int(v))
     };
     r.register_node(
-        NodeDefinition::new(NodeTypeId::from_static("ai.segment.semantic"), "Semantic Segmentation")
-            .with_description(
-                "Decodes a score grid [C, H, W] (a leading batch of 1 allowed) or a single \
-                 channel [H, W] or [1, H, W] into a label image (gray32s class indices, never colours), the winning \
-                 score (gray32f) and a mask (gray8 0/255) of one class or of everything but the \
-                 background, all placed over the reference image. Each pixel takes its best \
-                 class (ties: the lower index); with Min Score weaker pixels are Unassigned. A \
-                 single channel is foreground at Min Score (0.5 without one). Resize label \
-                 images with nearest interpolation only (ADR 0052).",
+        NodeDefinition::new(
+            NodeTypeId::from_static("ai.segment.semantic"),
+            "Semantic Segmentation",
+        )
+        .with_description(
+            "Decodes a score map [C, H, W] (a leading batch of 1 is \
+                allowed), or a single channel [H, W] or [1, H, W], into a \
+                label image (gray32s class indices, never colours), the \
+                winning score (gray32f; for a single channel, the foreground \
+                score) and a mask (gray8, 0 or 255) of one \
+                class or of everything except the background, all placed over \
+                the reference image. Each pixel takes its best class (on equal \
+                scores the lower index); with Min Score, weaker pixels are \
+                unassigned. A single channel is foreground from Min Score on \
+                (0.5 without one). Resize label images with nearest-neighbour \
+                interpolation only (ADR 0052).",
+        )
+        .with_category("AI/Results")
+        .with_input(input("scores", "Scores", tensor(), "[C, H, W] or [H, W]."))
+        .with_input(
+            input(
+                "activation",
+                "Activation",
+                ACTIVATION.into(),
+                "Applied per pixel first (softmax over the classes).",
             )
-            .with_category("AI/Results")
-            .with_input(input("scores", "Scores", tensor(), "[C, H, W] or [H, W]."))
-            .with_input(input("activation", "Activation", ACTIVATION.into(), "Applied per pixel first (softmax over the classes).").with_default(Literal::String("none".into())))
-            .with_input(input("min_score", "Min Score", Type::optional(core_types::FLOAT.into()), "Below it a pixel is unassigned; none: every pixel takes its best class.").with_default(Literal::Null))
-            .with_input(int("unassigned", "Unassigned", -1, "The label of unassigned pixels."))
-            .with_input(int("background", "Background", 0, "The background class (excluded from the mask)."))
-            .with_input(int("class", "Mask Class", -1, "The class of the mask; −1: every assigned class but the background."))
-            .with_input(input("labels", "Labels", Type::list(core_types::STRING.into()), "Class names, by index (a model's labels); empty: none.").with_default(Literal::List(Vec::new())))
-            .with_input(reference())
-            .with_output(output("labels", "Labels", image(), "gray32s class index per cell."))
-            .with_output(output("confidence", "Confidence", image(), "gray32f winning score per cell."))
-            .with_output(output("mask", "Mask", image(), "gray8 0/255."))
-            .with_output(output("cells", "Cells per Class", Type::list(core_types::INT.into()), "How many cells each class got."))
-            .with_output(output("classes", "Classes Present", Type::list(CLASS_AREA.into()), "The classes that got cells, largest first, with their area and mean score.")),
+            .with_default(Literal::String("none".into())),
+        )
+        .with_input(
+            input(
+                "min_score",
+                "Min Score",
+                Type::optional(core_types::FLOAT.into()),
+                "Below it a pixel is unassigned; none: every pixel takes its best class.",
+            )
+            .with_default(Literal::Null),
+        )
+        .with_input(int(
+            "unassigned",
+            "Unassigned",
+            -1,
+            "The label of unassigned pixels.",
+        ))
+        .with_input(int(
+            "background",
+            "Background",
+            0,
+            "The background class (excluded from the mask).",
+        ))
+        .with_input(int(
+            "class",
+            "Mask Class",
+            -1,
+            "The class of the mask; −1: every assigned class but the background.",
+        ))
+        .with_input(
+            input(
+                "labels",
+                "Labels",
+                Type::list(core_types::STRING.into()),
+                "Class names, by index (a model's labels); empty: none.",
+            )
+            .with_default(Literal::List(Vec::new())),
+        )
+        .with_input(reference())
+        .with_output(output(
+            "labels",
+            "Labels",
+            image(),
+            "gray32s class index per cell.",
+        ))
+        .with_output(output(
+            "confidence",
+            "Confidence",
+            image(),
+            "gray32f winning score per cell; for a single channel, the foreground score.",
+        ))
+        .with_output(output("mask", "Mask", image(), "gray8 0/255."))
+        .with_output(output(
+            "cells",
+            "Cells per Class",
+            Type::list(core_types::INT.into()),
+            "How many cells each class got.",
+        ))
+        .with_output(output(
+            "classes",
+            "Classes Present",
+            Type::list(CLASS_AREA.into()),
+            "The classes that got cells, largest first, with their area and mean score.",
+        )),
         stateless(semantic),
     );
     r.register_node(

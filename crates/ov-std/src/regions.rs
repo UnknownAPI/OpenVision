@@ -559,9 +559,10 @@ fn register_nodes(r: &mut Registrar) {
         roi_inputs(node(
             "std.roi.statistics",
             "Region Statistics",
-            "Gray-level statistics of a gray8 image inside a region: the number of pixels, \
-             how many are not zero (foreground of a mask) and their mean. The region is \
-             placed through the fixture if one is given.",
+            "Counts and averages the pixels of a gray8 image inside a \
+            region: the number of pixels, how many are not zero (the \
+            foreground of a mask), and their mean gray value. The region is \
+            placed through the fixture, if one is given.",
         ))
         .with_output(output("pixels", "Pixels", core_types::INT))
         .with_output(output("nonzero", "Non-zero Pixels", core_types::INT))

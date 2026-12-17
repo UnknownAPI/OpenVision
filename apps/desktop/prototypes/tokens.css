@@ -1,0 +1,146 @@
+/* The design tokens proposed for M9.25 (docs/ux/design-system.md). A proposal:
+   nothing in the application uses them yet. Neutral surfaces with a trace of
+   the accent's hue, one accent, and strong colour only where something is
+   said: an outcome, a problem, a choice. */
+:root {
+  color-scheme: light;
+  --app: oklch(0.945 0.002 255);
+  --canvas: oklch(0.955 0.002 255);
+  --field: oklch(0.2 0.02 255 / 0.055);
+  --rim: 0 0 0 1px oklch(0.2 0.02 255 / 0.05);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.965 0.002 255);
+  --raised: oklch(1 0 0);
+  --hover: oklch(0.2 0.02 255 / 0.05);
+  --active: oklch(0.2 0.02 255 / 0.09);
+  --chosen: oklch(0.55 0.13 255 / 0.12);
+  --line: oklch(0.2 0.02 255 / 0.1);
+  --line-2: oklch(0.2 0.02 255 / 0.2);
+  --text: oklch(0.24 0.01 255);
+  --text-2: oklch(0.43 0.012 255);
+  --text-3: oklch(0.52 0.012 255);
+  --accent: oklch(0.5 0.145 255);
+  --on-accent: oklch(0.99 0 0);
+  --good: oklch(0.48 0.12 152);
+  --warn: oklch(0.53 0.12 65);
+  --bad: oklch(0.52 0.19 25);
+  --dot: oklch(0.2 0.02 255 / 0.13);
+  --shadow-1: 0 1px 2px oklch(0.2 0.02 255 / 0.08);
+  --shadow-2: 0 2px 6px oklch(0.2 0.02 255 / 0.08), 0 8px 24px oklch(0.2 0.02 255 / 0.12);
+  --shadow-held: 0 3px 8px oklch(0.2 0.02 255 / 0.12), 0 14px 32px oklch(0.2 0.02 255 / 0.2);
+
+  --r-1: 6px;
+  --r-2: 8px;
+  --r-3: 12px;
+  --r-4: 18px;
+  --t-1: 11px;
+  --t-2: 12px;
+  --t-3: 13px;
+  --t-4: 16px;
+  --row: 28px;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Motion. What follows the pointer uses none of these. */
+  --m-press: 80ms;
+  --m-pickup: 110ms;
+  --m-menu: 120ms;
+  --m-place: 130ms;
+  --m-unfold: 150ms;
+  --m-panel: 180ms;
+  --m-view: 220ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.8, 0.4);
+  --ease-both: cubic-bezier(0.4, 0, 0.1, 1);
+}
+.dark {
+  color-scheme: dark;
+  --app: oklch(0.165 0.004 255);
+  --canvas: oklch(0.185 0.004 255);
+  --field: oklch(0.95 0.01 255 / 0.07);
+  --rim: 0 0 0 1px oklch(0.95 0.01 255 / 0.06);
+  --surface: oklch(0.235 0.005 255);
+  --surface-2: oklch(0.262 0.005 255);
+  --raised: oklch(0.262 0.006 255);
+  --hover: oklch(0.95 0.01 255 / 0.055);
+  --active: oklch(0.95 0.01 255 / 0.1);
+  --chosen: oklch(0.7 0.12 250 / 0.17);
+  --line: oklch(0.95 0.01 255 / 0.09);
+  --line-2: oklch(0.95 0.01 255 / 0.2);
+  --text: oklch(0.93 0.003 255);
+  --text-2: oklch(0.77 0.008 255);
+  --text-3: oklch(0.66 0.01 255);
+  --accent: oklch(0.72 0.12 250);
+  --on-accent: oklch(0.17 0.02 255);
+  --good: oklch(0.76 0.13 155);
+  --warn: oklch(0.81 0.125 80);
+  --bad: oklch(0.71 0.16 25);
+  --dot: oklch(0.95 0.01 255 / 0.12);
+  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-2: 0 2px 6px oklch(0 0 0 / 0.3), 0 10px 28px oklch(0 0 0 / 0.45);
+  --shadow-held: 0 4px 10px oklch(0 0 0 / 0.35), 0 18px 40px oklch(0 0 0 / 0.5);
+}
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--app); color: var(--text); font: 400 var(--t-2) / 1.4 var(--sans); user-select: none; -webkit-user-select: none; font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; text-align: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-radius: var(--r-1); }
+h1, h2, h3, p { margin: 0; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+.mono { font-family: var(--mono); font-size: var(--t-1); }
+.quiet { color: var(--text-3); }
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+.grow { flex: 1 1 0; min-width: 0; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row { display: flex; align-items: center; gap: 6px; }
+
+/* A button that says what it does, and one that is only a sign. */
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--r-2); border: 0; background: var(--field); white-space: nowrap; transition: background var(--m-press) var(--ease-out), border-color var(--m-press) var(--ease-out); }
+.btn:hover { background: var(--active); }
+.btn:active { background: var(--active); }
+.btn.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+.btn.main:hover { background: color-mix(in oklch, var(--accent) 90%, var(--text)); }
+.btn:disabled { opacity: 0.45; }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--r-2); color: var(--text-2); flex: none; transition: background var(--m-press) var(--ease-out), color var(--m-press) var(--ease-out); }
+.icon:hover { background: var(--hover); color: var(--text); }
+.icon:active { background: var(--active); }
+.icon.on { background: var(--chosen); color: var(--accent); }
+.btn :is(svg), .icon :is(svg) { width: 15px; height: 15px; stroke-width: 1.75; }
+
+.field { height: 28px; padding: 0 10px; border-radius: var(--r-2); border: 0; background: var(--field); min-width: 0; user-select: text; }
+.field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--row); padding: 0 10px; border-radius: var(--r-2); transition: background var(--m-press) var(--ease-out); }
+.item:hover { background: var(--hover); }
+.item.on { background: var(--chosen); }
+.item svg { width: 14px; height: 14px; stroke-width: 1.75; color: var(--text-3); flex: none; }
+.head { display: flex; align-items: center; height: 34px; padding: 0 6px 0 12px; font-weight: 600; flex: none; }
+.sub { padding: 14px 16px 4px; color: var(--text); font-weight: 600; }
+.float { background: var(--raised); border-radius: var(--r-3); box-shadow: var(--rim), var(--shadow-2); }
+/* A sheet that lies on the ground: no line around it, only its own light. */
+.sheet { background: var(--surface); border-radius: var(--r-4); box-shadow: var(--rim), var(--shadow-2); }
+/* One of a few, in one piece. */
+.pick { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--field); }
+.pick > button { flex: 1; height: 26px; padding: 0 10px; border-radius: var(--r-2); text-align: center; color: var(--text-2); transition: background var(--m-press) var(--ease-out), color var(--m-press) var(--ease-out); }
+.pick > button:hover { color: var(--text); }
+.pick > button.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); }
+.dark .pick > button.on { background: var(--active); box-shadow: none; }
+.key { font: 500 10.5px var(--sans); color: var(--text-3); border-radius: 5px; background: var(--field); padding: 0 5px; line-height: 17px; }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); } .accent { color: var(--accent); }
+
+/* Svelte Flow in these tokens. */
+.svelte-flow { --xy-background-color: var(--canvas); --xy-background-pattern-dots-color-default: var(--dot); --xy-edge-stroke-default: var(--text-3); --xy-edge-stroke-selected-default: var(--accent); --xy-connectionline-stroke-default: var(--accent); --xy-selection-background-color-default: color-mix(in oklch, var(--accent) 10%, transparent); --xy-selection-border-default: 1px solid var(--accent); --xy-attribution-background-color-default: transparent; }
+.svelte-flow__attribution { opacity: 0.5; }
+.svelte-flow__edge-path { stroke-width: 1.5; }
+.svelte-flow__edge.told .svelte-flow__edge-path { stroke-dasharray: 2 4; opacity: 0.55; }
+.svelte-flow__edge.split .svelte-flow__edge-path { opacity: 0.18; }
+.svelte-flow__handle { width: 8px; height: 8px; min-width: 0; min-height: 0; border: 1.5px solid var(--raised); background: var(--port, var(--text-3)); transition: scale var(--m-press) var(--ease-out); }
+.svelte-flow__handle::after { content: ''; position: absolute; inset: -8px; }
+.svelte-flow__handle.fits { scale: 1.5; }
+.svelte-flow__handle.misfit { opacity: 0.25; }
+
+@media (prefers-reduced-motion: reduce) { :root { --m-press: 0ms; --m-pickup: 0ms; --m-menu: 0ms; --m-place: 0ms; --m-unfold: 0ms; --m-panel: 0ms; --m-view: 0ms; } }
+.still { --m-press: 0ms; --m-pickup: 0ms; --m-menu: 0ms; --m-place: 0ms; --m-unfold: 0ms; --m-panel: 0ms; --m-view: 0ms; }

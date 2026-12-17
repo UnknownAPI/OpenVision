@@ -6,15 +6,20 @@
   are not saved.
 -->
 <script lang="ts">
+  import { Select } from '$lib/components/ui/select';
   import Redo2 from '@lucide/svelte/icons/redo-2';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import X from '@lucide/svelte/icons/x';
   import { Button } from '$lib/components/ui/button';
-  import { formatValue } from '$lib/viewer/measure';
+  import { carry } from '$lib/graph/carry.svelte';
+  import { aside } from '$lib/graph/forms.svelte';
+  import type { AppModel } from '$lib/state/app.svelte';
+  import { formatValue, type Measure } from '$lib/viewer/measure';
   import type { MeasureTool } from '$lib/viewer/measure-tool.svelte';
 
-  let { tool }: { tool: MeasureTool } = $props();
+  let { model, tool }: { model: AppModel; tool: MeasureTool } = $props();
+  const used = (measure: Measure) => tool.picture !== null && aside.has(`${tool.picture.name}/${measure.label || `${measure.shape.shape} #${measure.id}`}`);
 
   const calibration = $derived(tool.calibration);
   const mappings = $derived(calibration?.mappings ?? []);
@@ -30,33 +35,33 @@
   );
 </script>
 
-<div class="max-h-[45%] shrink-0 overflow-y-auto border-t bg-panel px-1.5 py-1 text-[11px]" data-testid="measurements">
+<div class="bg-panel px-2 py-1.5 text-2xs" data-testid="measurements">
   <div class="flex flex-wrap items-center gap-1">
     <span class="font-medium">Measure</span>
-    <select class="ov-select min-w-24 max-w-40" aria-label="Measurement shape" value={tool.kind} onchange={(e) => (tool.kind = e.currentTarget.value as typeof tool.kind)}>
+    <Select class="min-w-24 max-w-40" aria-label="Measurement shape" value={tool.kind} onchange={(e) => (tool.kind = e.currentTarget.value as typeof tool.kind)}>
       <option value="segment">Distance and angle</option>
       <option value="circle">Circle</option>
       <option value="rectangle">Rectangle</option>
       <option value="polygon">Polygon (Enter ends)</option>
       <option value="polyline">Path (Enter ends)</option>
       <option value="angle">Angle (arm, corner, arm)</option>
-    </select>
+    </Select>
     {#if mappings.length > 0}
-      <select
-        class="ov-select min-w-24 max-w-40"
+      <Select
+        class="min-w-24 max-w-40"
         aria-label="Calibration to measure through"
         data-testid="measure-through"
         value={mappings.findIndex((m) => m === chosen)}
         onchange={(e) => tool.setThrough(mappings[Number(e.currentTarget.value)] ?? null)}
       >
-        <option value={-1}>image's own scale</option>
+        <option value={-1}>Image scale</option>
         {#each mappings as m, i (`${m.node}.${m.port}`)}
           <option value={i} disabled={m.problem !== null} title={m.problem?.message}>{m.calibration || m.node}{m.problem ? ' (does not fit)' : ''}</option>
         {/each}
-      </select>
+      </Select>
     {/if}
-    <select
-      class="ov-select min-w-16 max-w-32"
+    <Select
+      class="min-w-16 max-w-32"
       aria-label="Measurement unit"
       value={tool.unit ?? ''}
       onchange={(e) => tool.setUnit(e.currentTarget.value === '' ? null : e.currentTarget.value)}
@@ -65,7 +70,7 @@
       {#each calibration?.units ?? [] as unit (unit.id)}
         <option value={unit.id}>{unit.symbol}</option>
       {/each}
-    </select>
+    </Select>
     <span class="order-last basis-full truncate text-muted-foreground" data-testid="measure-calibration" title={status}>{status}</span>
     <Button variant="ghost" size="icon-xs" title="Undo the last measurement change (Ctrl+Z in the image)" aria-label="Undo measurement" disabled={!tool.canUndo} onclick={() => tool.undo()}>
       <Undo2 />
@@ -78,18 +83,26 @@
     </Button>
   </div>
   {#if tool.items.length === 0}
-    <p class="text-muted-foreground">Drag on the image to measure; temporary, not part of the workflow.</p>
+    <p class="text-muted-foreground">Drag on the image to measure. Measurements are temporary and not part of the workflow.</p>
   {/if}
-  <ul class="max-h-32 overflow-y-auto">
+  <ul>
     {#each tool.items as measure (measure.id)}
       {@const result = tool.results.get(measure.id)}
       <li
         class="flex flex-wrap items-center gap-x-1 rounded px-0.5 {tool.selected === measure.id ? 'bg-muted' : ''}"
         data-testid="measurement-{measure.id}"
       >
-        <button class="shrink-0 font-mono" title="Select" onclick={() => (tool.selected = measure.id)}>#{measure.id} {measure.shape.shape}</button>
+        <button
+          class="shrink-0 touch-none font-mono"
+          title="Select. Drag to a compatible property or to an annotated image."
+          onpointerdown={(event) => {
+            const item = tool.itemOf(measure);
+            if (item) carry.press(event, item, model);
+          }}
+          onclick={() => !carry.moved && (tool.selected = measure.id)}>#{measure.id} {measure.shape.shape}</button
+        >
         <input
-          class="min-w-0 flex-1 rounded border bg-background px-1"
+          class="min-w-0 flex-1 rounded bg-field px-1"
           aria-label="Annotation of measurement {measure.id}"
           placeholder="note"
           value={measure.label}
@@ -105,6 +118,16 @@
             {#if result.limitation}<span class="block text-warning" data-testid="measurement-limitation-{measure.id}">{result.limitation}</span>{/if}
           {/if}
         </span>
+        <button
+          class="shrink-0 rounded px-1 hover:bg-accent {used(measure) ? 'bg-chosen' : 'text-muted-foreground'}"
+          aria-pressed={used(measure)}
+          title="Keep for reuse: compatible properties and annotations offer to use this shape"
+          onclick={() => {
+            const item = tool.itemOf(measure);
+            if (item) aside.toggle(item);
+          }}
+          data-testid="measurement-use-{measure.id}">Use…</button
+        >
         <button class="shrink-0" title="Remove (Delete)" aria-label="Remove measurement {measure.id}" onclick={() => tool.remove(measure.id)}><X class="size-3" /></button>
       </li>
     {/each}

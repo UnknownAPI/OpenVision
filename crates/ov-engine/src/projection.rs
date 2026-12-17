@@ -17,9 +17,10 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::compile::{GraphAnalysis, OperationBody, compile};
+use crate::interface::Interface;
 use crate::workflow::{
-    Binding, Graph, NodeInstance, Variable, VariableScope, WORKFLOW_FORMAT_VERSION, Workflow,
-    WorkflowFileError, WorkflowInput, WorkflowOutput,
+    Binding, Graph, NodeInstance, Variable, VariableScope, Workflow, WorkflowFileError,
+    WorkflowInput, WorkflowOutput,
 };
 
 pub const INSPECTION_SCHEMA: &str = "openvision.inspection";
@@ -80,6 +81,10 @@ pub struct NodeInspection {
 pub struct GraphInspection {
     pub inputs: BTreeMap<InterfaceId, WorkflowInput>,
     pub outputs: BTreeMap<InterfaceId, WorkflowOutput>,
+    /// Order and sections of the inputs and outputs, where the workflow says
+    /// any; it never affects a run.
+    #[serde(skip_serializing_if = "Interface::is_empty")]
+    pub interface: Interface,
     pub variables: BTreeMap<VariableId, Variable>,
     pub nodes: BTreeMap<NodeId, NodeInspection>,
     /// Nodes left out because of the limit that was asked for.
@@ -216,6 +221,7 @@ fn inspect_graph(
     GraphInspection {
         inputs: graph.inputs.clone(),
         outputs: graph.outputs.clone(),
+        interface: graph.interface.normalized(graph),
         variables: graph.variables.clone(),
         nodes: graph
             .nodes
@@ -259,6 +265,7 @@ pub fn inspect(
         definitions: compiled.definitions,
         bodies: compiled.bodies,
         body_choices: compiled.body_choices,
+        interface: compiled.interface,
     };
     let empty = GraphAnalysis::default();
     let mut counts = Counts {
@@ -274,7 +281,7 @@ pub fn inspect(
     Ok(Inspection {
         schema: INSPECTION_SCHEMA,
         schema_version: INSPECTION_SCHEMA_VERSION,
-        format_version: WORKFLOW_FORMAT_VERSION,
+        format_version: workflow.written_version(),
         content_hash: content_hash(workflow)?,
         name: workflow.name.clone(),
         description: workflow.description.clone(),
@@ -331,7 +338,9 @@ fn binding_text(binding: &Binding) -> String {
 
 fn compact_graph(graph: Graph<'_>, indent: &str, text: &mut String) {
     // Writing to a `String` cannot fail.
-    for (id, input) in graph.inputs {
+    for (id, input) in
+        (graph.interface.input_order(graph).iter()).filter_map(|id| graph.inputs.get_key_value(id))
+    {
         let _ = write!(text, "{indent}in {id}: {}", input.ty);
         if let Some(default) = &input.default {
             let _ = write!(text, " = {}", json(default));
@@ -385,7 +394,9 @@ fn compact_graph(graph: Graph<'_>, indent: &str, text: &mut String) {
         }
         text.push('\n');
     }
-    for (id, output) in graph.outputs {
+    for (id, output) in (graph.interface.output_order(graph).iter())
+        .filter_map(|id| graph.outputs.get_key_value(id))
+    {
         let source = Reference::Output {
             node: output.source.node.to_string(),
             port: output.source.port.to_string(),

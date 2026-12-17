@@ -13,8 +13,9 @@
 //
 // Windows only. Build first: pnpm tauri build --debug --no-bundle,
 // cargo build -p ov-cli. Then: node e2e/engineering.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { ov, scenario } from './app.mjs';
+import { handOf } from './hand.mjs';
 
 const [W, H] = [1600, 1200];
 /** Rectangles on a ground of 30, so that every count is known. */
@@ -80,7 +81,7 @@ await scenario(
     const named = await page.evaluate(`[...document.querySelectorAll('[data-testid^="profile-work-"]')].map((e) => e.dataset.testid.slice(13))`);
     const same = ov('profile', workflow).nodes.map((n) => n.path);
     check(named.length === 5 && named.every((n) => same.includes(n)), `it names the nodes \`ov profile\` names: ${named}`);
-    check((await page.evaluate(`${q('timings')}.innerText`)).includes('not an optimized build'), 'it says that times of this build say nothing about production');
+    check((await page.evaluate(`${q('timings')}.innerText`)).includes('Not an optimized build'), 'it says that times of this build say nothing about production');
     check(/images [\d.]+ MB/.test(await text('profile-memory')), `it says what the values hold: ${await text('profile-memory')}`);
     await shot('180-profile');
 
@@ -104,6 +105,8 @@ await scenario(
     for (const v of [130, 150, 170, 190, 200]) await slide(v);
     const note = () => page.evaluate(`${q('preview-note')}?.dataset.level ?? null`);
     await until('the exact preview', async () => ['exact', 'downstream'].includes(await note()));
+    await has('try-reused', 'tone');
+    check(true, `what comes before the tried step is not run again, and the window says so: ${await text('try-reused')}`);
     check((await page.evaluate(`${q('save-state')}.innerText`)).includes('Saved'), 'the document has no change to save');
     check(saved() === original, 'its file is the same to the byte');
     const previewed = () => page.evaluate(`${q('node-count')}.innerText`);
@@ -120,6 +123,34 @@ await scenario(
     await page.click('[aria-label="Undo"]');
     await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'one step to undo all of it');
     check(true, 'many values tried are one change');
+
+    console.log('a number is pulled, and what it does is seen meanwhile');
+    await runIt();
+    const hand = handOf(page);
+    const grip = await page.evaluate(`(() => { const r = document.querySelector('${tid('inspector-input-threshold')} ${tid('scrub')}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    const field = () => page.evaluate(`document.querySelector('${tid('inspector-input-threshold')} input').value`);
+    const [was, stored] = [await field(), saved()];
+    await hand.go(grip);
+    await hand.press();
+    await hand.go({ x: grip.x + 30, y: grip.y }, 700);
+    const pulled = await field();
+    check(Number(pulled) > Number(was), `the number goes with the hand (${was} to ${pulled})`);
+    await until('what it does, while it is held', async () => ['approximate', 'exact'].includes(await note()));
+    await shot('183-pulled');
+    check(await page.evaluate(`document.querySelector('[aria-label="Undo"]').disabled`), 'nothing is changed while it is held');
+    await hand.release();
+    await page.waitFor(`!document.querySelector('[aria-label="Undo"]').disabled`, 'the change');
+    await until('the exact result of it', async () => (await note()) === 'exact');
+    await page.click('[aria-label="Undo"]');
+    await page.waitFor(`document.querySelector('[aria-label="Undo"]').disabled`, 'one step to undo it');
+    check((await field()) === was && saved() === stored, 'let go of, it was one change, and it is undone');
+    await hand.go(grip);
+    await hand.press();
+    await hand.go({ x: grip.x + 40, y: grip.y }, 400);
+    await page.key('Escape', { keyCode: 27 });
+    await hand.release();
+    await page.pause(200);
+    check((await field()) === was && (await page.evaluate(`document.querySelector('[aria-label="Undo"]').disabled`)), 'and Escape brings it back');
     async function reuseOf() {
       await click('tab-timings');
       const seen = await reuse();
@@ -167,6 +198,28 @@ await scenario(
     await click('debug-continue');
     await gone('debug-controls');
 
+    console.log('an expression typed against the last run');
+    await finished();
+    const status = await page.evaluate(`${q('status-bar')}.innerText`);
+    await there('expression-input');
+    const typed = async (expression) => {
+      await put('expression-input', expression);
+      await click('expression-evaluate');
+      await page.waitFor(`${q('expression-answer')}?.dataset.expression === ${JSON.stringify(expression)}`, expression);
+      return { text: await text('expression-answer'), code: await page.evaluate(`${q('expression-answer')}.dataset.code`) };
+    };
+    const doubled = await typed('$count.count * 2 + 1');
+    check(doubled.text.includes(String(2 * above(120) + 1)) && doubled.code === '', `its value, from the values of the run (${doubled.text})`);
+    check(/int/i.test(await text('expression-type')), `and its type (${await text('expression-type')})`);
+    const halved = await typed('$count.count / @divisor');
+    check(halved.text.includes(String(above(120) / 2)) && /float/i.test(await text('expression-type')), `inputs are read with their values (${halved.text})`);
+    const wrong = await typed('$count.count + "pixels"');
+    check(wrong.code === 'type-mismatch', `a type error is said with its code (${wrong.text})`);
+    const cut = await typed('$count.count *');
+    check(cut.code === 'expression-syntax', `a syntax error too (${cut.text})`);
+    check((await page.evaluate(`${q('status-bar')}.innerText`)) === status && saved() === original, 'nothing ran and nothing changed');
+    await shot('183b-expression');
+
     console.log('a pause at a failure');
     await select('count');
     await click('breakpoint-after');
@@ -200,5 +253,68 @@ await scenario(
     await has('moment', 'count.count');
     check((await text('moment')).includes(String(above(120))), `the values it failed with are there: ${above(120)} pixels`);
     await shot('185-recording');
+
+    console.log('old experiments are cleaned up');
+    for (const name of ['old-try', 'newer-try']) ov('experiment', 'create', workflow, file(`${name}.ovexp.json`), '--name', name);
+    const palette = async (words) => {
+      await page.key('k', { code: 'KeyK', keyCode: 75, modifiers: 2 });
+      await there('palette-query');
+      await page.send('Input.insertText', { text: words });
+      await page.pause(300);
+      await page.key('Enter', { keyCode: 13, text: '\r' });
+    };
+    await palette('clean up experiments');
+    await there('experiment-cleanup');
+    const entries = () => page.evaluate(`[...document.querySelectorAll('${tid('experiment-entry')}')].map((e) => e.innerText)`);
+    const listed = await entries();
+    check(['old-try', 'newer-try'].every((n) => listed.some((e) => e.includes(`${n}.ovexp.json`))) && listed.every((e) => /\d/.test(e)), `the experiments of the folder with size and date (${listed.length})`);
+    await page.click('[aria-label="Choose old-try.ovexp.json"]');
+    await click('experiment-delete');
+    await there('experiment-confirm');
+    const asked = await page.evaluate(`[...document.querySelectorAll('${tid('experiment-confirm-file')}')].map((e) => e.innerText)`);
+    check(JSON.stringify(asked) === JSON.stringify(['old-try.ovexp.json']) && existsSync(file('old-try.ovexp.json')), 'the question names what goes, and nothing is gone before the answer');
+    await shot('186-experiment-cleanup');
+    await click('experiment-delete-confirm');
+    await until('the list without it', async () => (await entries()).every((e) => !e.includes('old-try')));
+    check(!existsSync(file('old-try.ovexp.json')) && existsSync(file('newer-try.ovexp.json')) && saved() === original, 'only the chosen experiment is deleted; the other and the workflow stay');
+
+    console.log('a profile and a recording are stopped like any task');
+    // Long enough to be stopped while it works: twenty steps over a large picture.
+    const [BW, BH] = [4000, 3000];
+    writeFileSync(file('heavy.pgm'), Buffer.concat([Buffer.from(`P5\n${BW} ${BH}\n255\n`), Buffer.alloc(BW * BH, 90)]));
+    const steps = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`tone${i}`, node('example.image.tone', { image: connection(i === 0 ? 'load' : `tone${i - 1}`, 'image') })]));
+    const heavy = { ...WORKFLOW, name: 'Heavy', nodes: { ...WORKFLOW.nodes, ...steps, load: node('std.image.load', { path: { const: 'heavy.pgm' } }), mask: node('std.image.threshold', { image: connection('tone19', 'image'), threshold: { const: 120 } }) } };
+    writeFileSync(file('heavy.ovflow.json'), JSON.stringify(heavy));
+    answer(file('heavy.ovflow.json'));
+    await page.key('o', { code: 'KeyO', keyCode: 79, modifiers: 2 });
+    await page.waitFor(`${q('document-path')}.innerText.includes('heavy')`, 'the heavy workflow');
+    await click('tab-timings');
+    await click('profile-measure');
+    await click('profile-stop');
+    await there('profile-stopped', 120_000);
+    check(true, `stopped, the profile says so: ${await text('profile-stopped')}`);
+    const stoppedTask = async (title) => {
+      // A task the person stopped is no news: the bar shows no button for it,
+      // the Task Center is opened by its command.
+      await palette('background tasks');
+      await there('tasks');
+      // Opening asks for the list again; it is there a moment later.
+      const rows = `[...document.querySelectorAll('[data-testid^="task-"][data-status]')].filter((t) => t.innerText.includes(${JSON.stringify(title)}))`;
+      await page.waitFor(`${rows}.length > 0`, `${title} in the Task Center`, 5000).catch(() => undefined);
+      const found = await page.evaluate(`${rows}.map((t) => t.dataset.status)`);
+      await page.key('Escape', { keyCode: 27 });
+      return found;
+    };
+    const profiled = await stoppedTask('Where the time of heavy');
+    check(profiled.includes('cancelled'), `the Task Center lists it as cancelled, as other stopped tasks (${profiled})`);
+    answer(file('stopped.ovrecording'));
+    await click('tab-debug');
+    await click('record-run');
+    await click('record-stop');
+    await there('record-stopped', 120_000);
+    check(!existsSync(file('stopped.ovrecording')), `a stopped recording keeps nothing: ${await text('record-stopped')}`);
+    const recorded = await stoppedTask('Recording of heavy');
+    check(recorded.includes('cancelled'), `and is listed as cancelled too (${recorded})`);
+    await shot('187-stopped');
   },
 );

@@ -6,8 +6,9 @@
   import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
   import type { ExpressionProblem } from '$lib/bindings/ExpressionProblem';
   import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
+  import { Popup } from '$lib/components/ui/popup';
   import { Button } from '$lib/components/ui/button';
-  import { complete, namesIn, suggest, type Suggestion } from '$lib/expression';
+  import { complete, namesIn, spelled, suggest, type Suggestion } from '$lib/expression';
   import { formatType } from '$lib/types';
   import type { AppModel } from '$lib/state/app.svelte';
 
@@ -62,7 +63,31 @@
   });
 
   const names = $derived(namesIn(model.current, model.catalog));
-  const suggestions = $derived(focused ? suggest(names, draft, caret) : []);
+  /** The text the list was closed for; it opens again with the next letter. */
+  let closed = $state<string | null>(null);
+  const suggestions = $derived(focused && closed !== draft ? suggest(names, draft, caret) : []);
+  let marked = $state(0);
+  const chosen = $derived(Math.min(marked, suggestions.length - 1));
+  $effect(() => {
+    void draft;
+    marked = 0;
+  });
+  const listId = $props.id();
+  let shade = $state<HTMLElement | null>(null);
+  /** Where the backend found something wrong. */
+  const wrong = $derived((check?.problems ?? []).flatMap((p) => (p.start !== null && p.end !== null ? [[p.start, Math.max(p.end, p.start + 1)] as const] : [])));
+  const parts = $derived.by(() => {
+    let at = 0;
+    return spelled(draft).flatMap((part) => {
+      const from = at;
+      at += part.text.length;
+      // Cut where a problem begins or ends, so that only what is wrong is marked.
+      const cuts = [from, ...wrong.flat().filter((c) => c > from && c < at).sort((a, b) => a - b), at];
+      return cuts.slice(1).map((end, i) => ({ as: part.as, text: draft.slice(cuts[i], end), wrong: wrong.some(([a, b]) => cuts[i]! >= a && cuts[i]! < b) }));
+    });
+  });
+  /** Nodes it reads are gone to with a click. */
+  const nodeOf = (name: string) => check?.nodes.find((id) => name === `$${id}`) ?? null;
   const changed = $derived(draft !== text);
   const reads = $derived(
     check
@@ -93,12 +118,24 @@
   }
 
   function keydown(event: KeyboardEvent) {
+    const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+    if (suggestions.length > 0 && plain && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      marked = (chosen + (event.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
+      return;
+    }
+    if (suggestions.length > 0 && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closed = draft;
+      return;
+    }
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       apply();
-    } else if (event.key === 'Tab' && suggestions[0]) {
+    } else if (event.key === 'Tab' && !event.shiftKey && suggestions[chosen]) {
       event.preventDefault();
-      pick(suggestions[0]);
+      pick(suggestions[chosen]);
     } else if (event.key === 'Escape' && changed) {
       event.preventDefault();
       event.stopPropagation();
@@ -107,13 +144,33 @@
   }
 </script>
 
+{#snippet said(problem: ExpressionProblem)}
+  <button
+    type="button"
+    class="text-left text-2xs text-destructive hover:underline"
+    title="{problem.message}{problem.start === null ? '' : '. Click: select the affected text'}"
+    data-testid="expression-problem"
+    onclick={() => show(problem)}
+  >
+    {#if problem.line !== null}<span class="font-mono">{problem.line}:{problem.column}</span>{/if}
+    {problem.message} <span class="font-mono opacity-70">[{problem.code}]</span>
+  </button>
+{/snippet}
+
 <div class="flex flex-col gap-1" data-testid="expression-editor">
+  <div class="relative">
+  <!-- The same text in colour, under the one that is typed into. -->
+  <pre bind:this={shade} class="shade pointer-events-none absolute inset-0 overflow-hidden rounded-md bg-field px-1.5 py-1 font-mono text-xs leading-snug" aria-hidden="true">{#each parts as part, i (i)}<span class={part.as} class:wrong={part.wrong}>{part.text}</span>{/each}{'\n'}</pre>
   <textarea
     bind:this={area}
-    class="w-full resize-y border bg-background px-1.5 py-1 font-mono text-xs leading-snug outline-none focus:border-primary"
+    class="relative block w-full resize-y bg-transparent px-1.5 py-1 font-mono text-xs leading-snug text-transparent caret-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring"
     class:border-destructive={check !== null && !check.valid}
     rows={Math.min(6, Math.max(2, draft.split('\n').length))}
     aria-label={label}
+    aria-controls="{listId}-names"
+    aria-autocomplete="list"
+    aria-activedescendant={suggestions.length > 0 ? `${listId}-${chosen}` : undefined}
+    onscroll={() => { if (shade && area) shade.scrollTop = area.scrollTop; }}
     spellcheck={false}
     autocapitalize="off"
     autocomplete="off"
@@ -131,26 +188,32 @@
   ></textarea>
 
   {#if suggestions.length > 0}
-    <div class="flex flex-col border bg-popover" role="listbox" aria-label="Completions for {label}" data-testid="expression-suggestions">
+    <!-- Over what follows: nothing moves while one writes. -->
+    <Popup anchor={area ?? undefined} fit role="presentation" onclose={() => (focused = false)}>
+    <div id="{listId}-names" class="flex flex-col p-1" role="listbox" aria-label="Completions for {label}" data-testid="expression-suggestions">
       {#each suggestions as suggestion, index (suggestion.insert)}
         <button
           type="button"
           role="option"
-          aria-selected={index === 0}
-          class="flex items-baseline gap-2 px-1.5 py-0.5 text-left hover:bg-accent"
-          class:bg-accent={index === 0}
-          title={index === 0 ? 'Tab inserts this' : ''}
+          id="{listId}-{index}"
+          tabindex="-1"
+          aria-selected={index === chosen}
+          class="flex items-baseline gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-accent"
+          class:bg-accent={index === chosen}
+          title={index === chosen ? 'Tab inserts this; the arrows choose another' : ''}
           onmousedown={(event) => event.preventDefault()}
           onclick={() => pick(suggestion)}
         >
           <span class="font-mono text-xs">{suggestion.insert}</span>
-          <span class="truncate text-[10px] text-muted-foreground">{suggestion.detail}</span>
+          <span class="truncate text-2xs text-muted-foreground">{suggestion.detail}</span>
         </button>
       {/each}
     </div>
+    </Popup>
   {/if}
+  </div>
 
-  <div class="flex items-center gap-1.5 text-[10px]" data-testid="expression-status">
+  <div class="flex items-center gap-1.5 text-2xs" data-testid="expression-status">
     {#if check === null}
       <span class="text-muted-foreground">checking…</span>
     {:else}
@@ -173,23 +236,45 @@
     </span>
   </div>
 
-  {#if check}
-    {#each check.problems as problem, index (index)}
-      <button
-        type="button"
-        class="text-left text-[10px] text-destructive hover:underline"
-        title={problem.start === null ? '' : 'Select the affected text'}
-        data-testid="expression-problem"
-        onclick={() => show(problem)}
-      >
-        {#if problem.line !== null}<span class="font-mono">{problem.line}:{problem.column}</span>{/if}
-        {problem.message} <span class="font-mono opacity-70">[{problem.code}]</span>
-      </button>
-    {/each}
-    {#if reads.length > 0}
-      <div class="truncate text-[10px] text-muted-foreground" data-testid="expression-reads" title="What the expression reads. Nodes it reads run first.">
-        reads <span class="font-mono">{reads.join(', ')}</span>
+  <!-- This line is there before the answer is: what stands below does not move
+       when it comes, also not under a hand that is about to press it. -->
+  <div class="h-4 overflow-x-auto overflow-y-hidden text-2xs leading-4 whitespace-nowrap [scrollbar-width:none]" data-testid="expression-about">
+    {#if check && check.problems[0]}
+      {@render said(check.problems[0])}
+    {:else if reads.length > 0}
+      <div class="text-muted-foreground" data-testid="expression-reads" title="What the expression reads: {reads.join(', ')}. Nodes it reads run first.">
+        reads {#each reads as name, i (name)}{@const node = nodeOf(name)}{i > 0 ? ', ' : ''}{#if node}<button type="button" class="font-mono hover:text-foreground hover:underline" title="Show {node}" onclick={() => model.focusNode(node)}>{name}</button>{:else}<span class="font-mono">{name}</span>{/if}{/each}
       </div>
     {/if}
-  {/if}
+  </div>
+  {#each check?.problems.slice(1) ?? [] as problem, index (index)}{@render said(problem)}{/each}
 </div>
+
+<style>
+  .shade {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+  .word {
+    color: var(--primary);
+  }
+  .number,
+  .text {
+    color: var(--success);
+  }
+  .reference {
+    color: var(--warning);
+  }
+  .function {
+    color: color-mix(in oklab, var(--primary) 60%, var(--foreground));
+  }
+  .comment {
+    color: var(--muted-foreground);
+    font-style: italic;
+  }
+  .wrong {
+    text-decoration: underline wavy var(--destructive);
+    text-underline-offset: 3px;
+  }
+</style>

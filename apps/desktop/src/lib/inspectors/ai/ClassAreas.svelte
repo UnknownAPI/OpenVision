@@ -25,12 +25,12 @@
   kind="classes present"
   empty="No class got a cell."
   columns={[
-    { title: 'class', text: (i) => str(i, 'label') || String(num(i, 'class_id') ?? '') },
-    { title: 'id', text: (i) => String(num(i, 'class_id') ?? ''), mono: true },
-    { title: 'cells', text: (i) => String(num(i, 'cells') ?? ''), mono: true },
-    { title: 'share', text: pct, mono: true },
-    { title: 'pixels', text: (i) => round(num(i, 'pixels') ?? 0), mono: true },
-    { title: 'mean score', text: (i) => round(num(i, 'mean_score') ?? 0), mono: true },
+    { title: 'Class', text: (i) => str(i, 'label') || String(num(i, 'class_id') ?? '') },
+    { title: 'ID', text: (i) => String(num(i, 'class_id') ?? ''), mono: true },
+    { title: 'Cells', text: (i) => String(num(i, 'cells') ?? ''), mono: true },
+    { title: 'Share', text: pct, mono: true },
+    { title: 'Pixels', text: (i) => round(num(i, 'pixels') ?? 0), mono: true },
+    { title: 'Mean score', text: (i) => round(num(i, 'mean_score') ?? 0), mono: true },
   ]}
 />
-<div class="text-[10px] text-muted-foreground">Areas at the model's resolution (pixels: cells × one cell's area in the source).</div>
+<div class="text-2xs text-muted-foreground">Areas at the model's resolution (pixels: cells × one cell's area in the source).</div>

@@ -502,7 +502,7 @@
           "units": 6,
           "upper": 0.0
         },
-        "name": "Runs without a valid result",
+        "name": "Invalid run rate",
         "second": {
           "value": 0.0
         },
@@ -546,7 +546,7 @@
           "units": 6,
           "upper": 0.0
         },
-        "name": "Average precision of the score, per image",
+        "name": "Average precision of the image score",
         "second": {
           "value": 0.666667
         },
@@ -590,7 +590,7 @@
           "units": 6,
           "upper": -0.569643
         },
-        "name": "Objects found, of all there are (overlap ≥ 0.5)",
+        "name": "Object recall (overlap ≥ 0.5)",
         "second": {
           "value": 0.0
         },
@@ -605,7 +605,7 @@
           "value": 1.0
         },
         "id": "objects.precision",
-        "name": "Objects really there, of all found (overlap ≥ 0.5)",
+        "name": "Object precision (overlap ≥ 0.5)",
         "second": {
           "undefined": "no-predictions"
         },
@@ -627,7 +627,7 @@
           "units": 6,
           "upper": 0.0
         },
-        "name": "Found but not there, per image (overlap ≥ 0.5)",
+        "name": "False detections per image (overlap ≥ 0.5)",
         "second": {
           "value": 0.0
         },
@@ -7076,6 +7076,20 @@
     ]
   },
   "study": {
+    "behind": {
+      "execution.invalid": {
+        "is": "invalid"
+      },
+      "objects.false_per_image": {
+        "is": "false_finding"
+      },
+      "objects.precision": {
+        "is": "false_finding"
+      },
+      "objects.recall": {
+        "is": "missed"
+      }
+    },
     "choices": [],
     "record": {
       "by": {
@@ -7219,7 +7233,7 @@
               "units": 6,
               "upper": 1.0
             },
-            "name": "Objects found, of all there are (overlap ≥ 0.5)",
+            "name": "Object recall (overlap ≥ 0.5)",
             "notes": [
               "Only 4 independent groups: the interval is rough."
             ],
@@ -7671,7 +7685,7 @@
                 "units": 6,
                 "upper": 0.390334
               },
-              "name": "Runs without a valid result",
+              "name": "Invalid run rate",
               "notes": [
                 "None in 6 independent cases does not mean never: with 95 % confidence the rate is below 39.30 %.",
                 "Only 6 items, fewer than 30: one item more or less changes the value a lot.",
@@ -7706,7 +7720,7 @@
                 "units": 6,
                 "upper": 1.0
               },
-              "name": "Average precision of the score, per image",
+              "name": "Average precision of the image score",
               "value": {
                 "value": 1.0
               }
@@ -7749,7 +7763,7 @@
                 "units": 6,
                 "upper": 1.0
               },
-              "name": "Objects found, of all there are (overlap ≥ 0.5)",
+              "name": "Object recall (overlap ≥ 0.5)",
               "notes": [
                 "Only 4 independent groups: the interval is rough."
               ],
@@ -7771,7 +7785,7 @@
                 "units": 4,
                 "upper": 1.0
               },
-              "name": "Objects really there, of all found (overlap ≥ 0.5)",
+              "name": "Object precision (overlap ≥ 0.5)",
               "notes": [
                 "Only 4 independent groups: the interval is rough."
               ],
@@ -7789,7 +7803,7 @@
                 "units": 6,
                 "upper": 0.0
               },
-              "name": "Found but not there, per image (overlap ≥ 0.5)",
+              "name": "False detections per image (overlap ≥ 0.5)",
               "value": {
                 "value": 0.0
               }

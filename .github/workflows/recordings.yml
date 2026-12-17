@@ -1,0 +1,173 @@
+# Films and pictures for the reviews of M9.25 (docs/ux): the application as it
+# is, driven by its own scenarios, and the prototypes of what is proposed, kept
+# apart. Not part of what has to pass before a merge, and no source of times.
+name: Recordings
+
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: A scenario to run many times instead (inspection)
+        default: ''
+      times:
+        description: How many times
+        default: '10'
+  push:
+    branches: ['claude/m9.25-*']
+    paths: ['.github/workflows/recordings.yml', 'apps/desktop/prototypes/**', 'apps/desktop/e2e/film.mjs', 'apps/desktop/e2e/window.mjs', 'apps/desktop/e2e/sizes.mjs', 'apps/desktop/e2e/keyboard.mjs', 'apps/desktop/e2e/keyboard.mjs', 'apps/desktop/e2e/placing.mjs', 'apps/desktop/e2e/picture.mjs', 'apps/desktop/e2e/hand.mjs', 'apps/desktop/e2e/inspection.mjs', 'apps/desktop/e2e/encode.sh', 'apps/desktop/bench/*.mjs']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recordings-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    name: The application as it is
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: apps/desktop
+      - run: pnpm build && pnpm tauri build --debug --no-bundle
+        working-directory: apps/desktop
+        shell: bash
+      - run: cargo build -p ov-cli
+      - name: Screen large enough for the page
+        continue-on-error: true
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      # A scenario that fails here fails in CI as well; what it showed until
+      # then is worth keeping.
+      - name: Scenarios
+        shell: bash
+        env:
+          OV_E2E_CONNECT_MS: 90000
+          OV_E2E_RECORD: ${{ github.workspace }}/frames
+        run: |
+          mkdir -p frames; failed=""
+          for name in foreground-ratio graph-editing dimensional-inspection large-image roi-editing picture compare dataset-studio datasets training calibration optimization debugging engineering window sizes keyboard placing wiring journeys interaction; do
+            echo "::group::$name"
+            timeout 900 node "apps/desktop/e2e/$name.mjs" || failed="$failed $name"
+            echo "::endgroup::"
+          done
+          echo "Did not pass while recorded:${failed:- none}" | tee frames/README.txt
+      # One failure in four runs of CI had no known cause: run again and again
+      # here, each with what it printed, until it has one.
+      - name: The same scenario many times
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          OV_E2E_CONNECT_MS: 90000
+          REPEAT: ${{ inputs.repeat }}
+          TIMES: ${{ inputs.times }}
+        run: |
+          name="${REPEAT:-inspection}"; bad=0; mkdir -p repeated
+          case "$name" in *[!a-z-]*) echo "not the name of a scenario"; exit 1;; esac
+          for i in $(seq 1 "${TIMES:-10}"); do
+            rm -f "apps/desktop/e2e/output/$name.json"
+            if timeout 600 node "apps/desktop/e2e/$name.mjs" > "repeated/$name-$i.log" 2>&1; then echo "$i passed"; else
+              bad=$((bad + 1)); echo "$i FAILED"; tail -n 25 "repeated/$name-$i.log"; cp "apps/desktop/e2e/output/$name-failed.png" "repeated/$name-$i.png" || true
+            fi
+            # What a run measured (interaction.mjs), each run kept: compared across runs, none chosen.
+            cp "apps/desktop/e2e/output/$name.json" "repeated/$name-$i.json" 2>/dev/null || true
+          done
+          echo "$name: $bad of ${TIMES:-10} did not pass" | tee repeated/README.txt
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: repeated
+          path: repeated
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-application
+          path: frames
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures-application
+          path: apps/desktop/e2e/output
+          if-no-files-found: ignore
+
+  prototypes:
+    name: The prototypes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile && pnpm prototypes:check && pnpm prototypes:build && pnpm prototypes:film "$GITHUB_WORKSPACE/frames"
+        working-directory: apps/desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frames-prototypes
+          path: frames
+          retention-days: 3
+
+  # Parts of the window with a stand-in for the backend, at the pace of a hand.
+  pages:
+    name: Parts of the window in a page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile && pnpm bench:build
+        working-directory: apps/desktop
+      - run: for name in placing viewer annotate properties wiring; do OV_FILM="$GITHUB_WORKSPACE/frames/$name" node "bench/$name.mjs"; done
+        working-directory: apps/desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frames-pages
+          path: frames
+          retention-days: 3
+
+  films:
+    name: Films
+    needs: [application, prototypes, pages]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: frames
+      - run: |
+          for kind in application prototypes pages; do
+            if [ -d "frames/frames-$kind" ]; then sh apps/desktop/e2e/encode.sh "frames/frames-$kind" "films/$kind"; fi
+          done
+          cp frames/frames-application/README.txt films/application/ || true
+          mkdir -p films/prototypes && cp frames/frames-prototypes/*.png films/prototypes/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: films
+          path: films
+          retention-days: 60

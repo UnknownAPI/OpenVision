@@ -1,8 +1,9 @@
 // How answers of the training service are put into words and charts.
 
+import type { ResultFilter } from '$lib/bindings/data/ResultFilter';
 import type { ComparedExperiment } from '$lib/bindings/training/ComparedExperiment';
 import type { Plot } from '$lib/bindings/Plot';
-import { number, words } from '$lib/data/show';
+import { number, titled, words } from '$lib/data/show';
 
 type Curves = { [key in string]?: [number, number][] };
 
@@ -31,7 +32,7 @@ const line = (id: string, label: string, points: [number, number][]) => ({
   y: points.map((p) => p[1]),
 });
 function plot(title: string, series: Plot['series']): Plot {
-  return { title: words(title), x_axis: { label: 'epoch' }, y_axis: { label: words(title) }, series };
+  return { title: titled(title), x_axis: { label: 'Epoch' }, y_axis: { label: titled(title) }, series };
 }
 
 /** One chart per number; what is measured on both parts shares one. */
@@ -40,7 +41,7 @@ export function curvePlots(curves: Curves): Plot[] {
   for (const [id, points] of Object.entries(curves)) {
     if (!points || points.length === 0) continue;
     const part = id.slice(0, Math.max(0, id.indexOf('.')));
-    by.set(last(id), [...(by.get(last(id)) ?? []), line(id, part || id, points)]);
+    by.set(last(id), [...(by.get(last(id)) ?? []), line(id, titled(part || id), points)]);
   }
   return [...by.entries()].sort(([a], [b]) => Number(b === 'loss') - Number(a === 'loss')).map(([title, series]) => plot(title, series));
 }
@@ -50,3 +51,15 @@ export function sideBySide(all: ComparedExperiment[]): Plot[] {
   const ids = [...new Set(all.flatMap((e) => Object.keys(e.curves)))].sort();
   return ids.map((id) => plot(id, all.flatMap((e) => (e.curves[id]?.length ? [line(`${e.id}-${id}`, e.id, e.curves[id])] : []))));
 }
+
+/** The results that show what a model has still to learn. */
+export const WRONG: [ResultFilter['is'], string][] = [
+  ['missed', 'missed something'],
+  ['false_finding', 'false detection'],
+  ['wrong_label', 'wrong class'],
+  ['false_acceptance', 'accepted a bad part'],
+  ['false_rejection', 'rejected a good part'],
+  ['wrong_text', 'read something else'],
+  ['undecided', 'did not decide'],
+];
+export const WRONG_USUALLY: ResultFilter['is'][] = ['missed', 'false_finding', 'wrong_label'];

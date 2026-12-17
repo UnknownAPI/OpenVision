@@ -47,6 +47,13 @@ program (`TaskNeeds::own_queue`, as for a training worker) says itself that it w
 and takes no place until its turn. A file there asks the program that runs a task to stop it. The folder
 is machine state and does not belong in version control.
 
+**Work of a window.** A profile (`workflow.profile`) and a recording
+(`workflow.record`) of the desktop are tasks of the window: the Task Center
+lists them, and the *Stop* beside the button that began them cancels the same
+task. Stopped, a profile measures nothing and a recording keeps no folder; both
+end `cancelled` with the code `cancelled`, and the window says *stopped*, not
+that they failed.
+
 ## Interfaces
 
 `ov_tasks::Tasks`, `tracked` for a service, `Latest` for requests of which only

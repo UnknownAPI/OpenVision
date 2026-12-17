@@ -27,6 +27,10 @@
 // over the image through the fixture the run found, at ratio 2 and at the
 // native ratio, and keeps its frame.
 //
+// Part 3, the foreground-ratio graph at ratio 2 (even and odd window sizes): a
+// node dragged ends where it was dropped within three window pixels, and a
+// wire drawn from gray's image to threshold's image connects those two ports.
+//
 // Windows only (WebView2 remote debugging). Build first:
 //
 //   pnpm tauri build --debug --no-bundle
@@ -85,7 +89,7 @@ const tid = (id) => `[data-testid="${id}"]`;
 
 /** Starts the application on a workflow in its own profile; returns it and its page. */
 async function launch(name, workflowPath) {
-  const port = PORT + (name === 'studio' ? 1 : 0);
+  const port = PORT + ({ studio: 1, graph: 2 }[name] ?? 0);
   const app = spawn(APP, [workflowPath], {
     env: {
       ...process.env,
@@ -250,7 +254,7 @@ async function part1(page) {
     v = await viewer.settled('the undone drag', viewer.handleAt('center', 40, 40, tol));
     box = (await saved()).nodes.box.inputs.value.const;
     check(box.center.x === 40 && box.center.y === 40, 'one undo restores the rectangle exactly');
-    await page.click(`${tid('image-info')} button`);
+    await page.click(`${tid('edit-done')}`);
     await page.waitFor(`${q(tid('overlay-editing'))} === null`, 'editing in the image to end');
 
     // A run overlay is drawn on its point; a click on it picks it.
@@ -324,6 +328,60 @@ async function part2(page) {
   }
 }
 
+/**
+ * Part 3, the graph at ratio 2: a node dragged ends where it was dropped
+ * (within three window pixels, the rule of interaction.mjs), and a wire
+ * drawn from one port to another connects exactly those two.
+ */
+async function part3(page) {
+  const flowNode = (id) => `.svelte-flow__node[data-id="${id}"]`;
+  const place = (id) => page.evaluate(`(() => { const m = /translate\\(([-\\d.]+)px, ?([-\\d.]+)px\\)/.exec(${q(flowNode(id))}?.style.transform ?? ''); return m ? { x: +m[1], y: +m[2] } : null; })()`);
+  const zoom = () => page.evaluate(`(() => { const m = /scale\\(([-\\d.]+)\\)/.exec(${q('.svelte-flow__viewport')}?.style.transform ?? ''); return m ? +m[1] : null; })()`);
+  const handle = (side, node, port) => page.evaluate(`(() => { const b = ${q(`.svelte-flow__handle.${side}[data-nodeid="${node}"][data-handleid="${port}"]`)}.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+  const workflowPath = join(work, 'foreground_ratio.ovflow.json');
+  const save = async () => {
+    await page.waitFor(`${text(tid('status-bar'))}.includes('Modified')`, 'the change to reach the document');
+    await page.click('[aria-label="Save"]');
+    await page.waitFor(`!${text(tid('status-bar'))}.includes('Modified')`, 'the save to finish');
+    return JSON.parse(readFileSync(workflowPath, 'utf8'));
+  };
+  await page.waitFor(`document.querySelectorAll('.ov-node').length === 7`, 'the seven nodes of the workflow', 30_000);
+  for (const config of [CONFIGS[2], CONFIGS[3]]) {
+    console.log(`dragging on the graph, ${describe(config)}`);
+    await page.emulate(config);
+    await page.waitFor(`innerWidth === ${config.width} && innerHeight === ${config.height}`, 'the window size');
+    const ratio = await page.evaluate('window.devicePixelRatio');
+    check(ratio === 2, `the page reports a device-pixel ratio of ${ratio}`);
+    await page.click(tid('fit-view'));
+    await page.pause(400);
+
+    const before = await place('gray');
+    const z = await zoom();
+    const from = await page.centre(`${tid('node-gray')} .truncate`);
+    await page.drag(from, { x: from.x + 90, y: from.y + 45 }, 10);
+    await page.pause(300);
+    const after = await place('gray');
+    check(
+      near(after.x - before.x, 90 / z, 3 / z) && near(after.y - before.y, 45 / z, 3 / z),
+      `at ratio 2 the node ends where it was dropped (${((after.x - before.x) * z).toFixed(1)}, ${((after.y - before.y) * z).toFixed(1)} window px for 90, 45)`,
+    );
+    await page.click('[aria-label="Undo"]');
+    await page.waitFor(`(() => { const m = /translate\\(([-\\d.]+)px, ?([-\\d.]+)px\\)/.exec(${q(flowNode('gray'))}?.style.transform ?? ''); return m && Math.round(+m[1]) === ${Math.round(before.x)} && Math.round(+m[2]) === ${Math.round(before.y)}; })()`, 'undo to put the node back');
+    check(true, 'one undo puts it back');
+
+    // gray's image straight to threshold, in place of invert's.
+    await page.pause(300);
+    const out = await handle('source', 'gray', 'image');
+    const into = await handle('target', 'threshold', 'image');
+    await page.drag(out, into, 12);
+    let saved = await save();
+    check(saved.nodes.threshold.inputs.image.connection?.node === 'gray', `at ratio 2 a wire dropped on a port connects exactly that port (threshold.image from ${JSON.stringify(saved.nodes.threshold.inputs.image)})`);
+    await page.click('[aria-label="Undo"]');
+    saved = await save();
+    check(saved.nodes.threshold.inputs.image.connection?.node === 'invert', 'one undo takes the wire back');
+  }
+}
+
 // Part 1's files: the ROI editing workflow over the generated image.
 const roiWorkflow = JSON.parse(readFileSync(join(here, 'workflows', 'roi_editing.ovflow.json'), 'utf8'));
 roiWorkflow.nodes.load.inputs.path.const = 'formula.pgm';
@@ -336,11 +394,14 @@ const example = join(root, 'examples', 'vision-studio');
 for (const file of readdirSync(example)) {
   if (file.endsWith('.pgm') || file.endsWith('.json')) cpSync(join(example, file), join(work, file));
 }
+// Part 3's: the foreground-ratio example.
+for (const file of ['foreground_ratio.ovflow.json', 'foreground_ratio.ovflow.layout.json', 'sample.ppm']) cpSync(join(root, 'examples', 'foreground-ratio', file), join(work, file));
 
 let failure = null;
 for (const [name, file, part] of [
   ['formula', 'roi_editing.ovflow.json', part1],
   ['studio', 'part_check.ovflow.json', part2],
+  ['graph', 'foreground_ratio.ovflow.json', part3],
 ]) {
   if (failure) break;
   let session = null;

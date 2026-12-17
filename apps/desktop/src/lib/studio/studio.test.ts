@@ -4,6 +4,7 @@ import { FakeBackend } from '../../test/fake-backend';
 import { studioFixtures } from '../../test/fake-studio';
 import { AppModel } from '$lib/state/app.svelte';
 import CalibrationStudio from './CalibrationStudio.svelte';
+import { nextOf, stepsOf } from './steps';
 
 let backend: FakeBackend;
 let model: AppModel;
@@ -33,6 +34,51 @@ describe('the studio', () => {
     expect(screen.getByTestId('studio-no-results')).toBeTruthy();
   });
 
+  it('says what comes next, and at each step what there is', async () => {
+    const view = studioFixtures.view();
+    const [plane, check] = view.views;
+    const without = { ...view, target: null, views: [], fit: null };
+    expect(nextOf(without)).toBe('target');
+    expect(nextOf({ ...view, views: [], fit: null })).toBe('pictures');
+    expect(nextOf({ ...view, views: [{ ...plane!, detected: false }], fit: null })).toBe('pictures');
+    expect(nextOf({ ...view, views: [plane!], fit: null })).toBe('apart');
+    expect(nextOf({ ...view, views: [plane!, check!], fit: null })).toBe('compute');
+    expect(nextOf({ ...view, fit: { ...view.fit!, stale: true } })).toBe('compute');
+    expect(nextOf(view)).toBeNull();
+    // What speaks against a calibration is seen at its step.
+    const states = Object.fromEntries(stepsOf(view).map((s) => [s.id, s.state]));
+    expect(states).toMatchObject({ target: 'done', pictures: 'done' });
+    expect([states.compute, states.judge]).toContain('doubt');
+    expect(stepsOf({ ...view, fit: { ...view.fit!, stale: true } }).find((s) => s.id === 'compute')?.now).toBe('Out of date');
+
+    await calibrated();
+    render(CalibrationStudio, { model });
+    expect(screen.getByTestId('studio-next').dataset.next).toBe('results');
+    const step = screen.getByTestId('studio-step-judge').closest('details')!;
+    expect(step.open).toBe(false);
+    await fireEvent.click(screen.getByTestId('studio-step-judge'));
+    expect(step.open).toBe(true);
+  });
+
+  it('leaves a feature out, and takes it back, with one key', async () => {
+    await calibrated();
+    render(CalibrationStudio, { model });
+    const [x, y] = model.studio.current!.positions[3]!;
+    const feature = model.studio.current!.features[3];
+    await model.studio.press([x, y], 5);
+    await fireEvent.keyDown(screen.getByTestId('studio-canvas'), { key: 'Delete' });
+    await waitFor(() => expect(backend.studio.callsTo('edit')).toHaveLength(1));
+    expect(backend.studio.callsTo('edit')[0]![0]).toEqual([{ type: 'exclude_features', view: 'plane', features: [feature], reason: '' }]);
+    // Escape lets go of the choice first, then of the tool.
+    model.studio.setTool('distance');
+    model.studio.feature = null;
+    await model.studio.press([x, y], 5);
+    await fireEvent.keyDown(screen.getByTestId('studio-canvas'), { key: 'Escape' });
+    expect([model.studio.points.length, model.studio.tool]).toEqual([0, 'distance']);
+    await fireEvent.keyDown(screen.getByTestId('studio-canvas'), { key: 'Escape' });
+    expect(model.studio.tool).toBe('select');
+  });
+
   it('shows the views, how well they fit and what judges them', async () => {
     await calibrated();
     render(CalibrationStudio, { model });
@@ -40,7 +86,7 @@ describe('the studio', () => {
     expect(text('studio-view-plane')).toContain('0.011 px');
     expect(text('studio-view-plane_check')).toContain('63 of 63');
     await tab('results');
-    expect(text('studio-status')).toBe('validated');
+    expect(text('studio-status')).toBe('Validated');
     expect(text('studio-rms')).toBe('0.0109 px');
     expect(text('studio-validation-rms')).toBe('0.0127 px');
     expect(text('studio-warnings')).toContain('would not be seen');
@@ -55,8 +101,8 @@ describe('the studio', () => {
     await model.studio.enter();
     render(CalibrationStudio, { model });
     await tab('results');
-    expect(text('studio-stale')).toContain('out of date');
-    expect(text('studio-not-validated')).toContain('not validated');
+    expect(text('studio-stale')).toContain('Out of date');
+    expect(text('studio-not-validated')).toContain('Not validated');
     expect(screen.getByTestId<HTMLButtonElement>('studio-save-calibration').disabled).toBe(true);
   });
 
@@ -84,7 +130,7 @@ describe('the studio', () => {
     await fireEvent.click(screen.getByTestId('studio-describe-target'));
     const apply = screen.getByTestId<HTMLButtonElement>('studio-make-target-apply');
     expect(apply.disabled).toBe(true);
-    expect(apply.title).toMatch(/still needed: .+/);
+    expect(apply.title).toMatch(/Missing: .+/);
   });
 
   it('measures what was pointed at, with its uncertainty, what is not in it, and the verdict', async () => {
@@ -101,7 +147,7 @@ describe('the studio', () => {
       tool: 'distance', points: [[150, 120], [300, 200]], sigma: 0.1, lower: 10, upper: null, extrapolate: false,
     });
     await waitFor(() => expect(text('studio-tried-1-value')).toBe('35.709 ± 0.059 mm'));
-    expect(text('studio-tried-1-outcome')).toBe('pass');
+    expect(text('studio-tried-1-outcome')).toBe('Pass');
     expect(text('studio-tried-1')).toContain('Not evaluated: dimensions of the calibration target');
   });
 

@@ -60,10 +60,16 @@ const POLL_MS = 150;
 const CALIBRATION = 'openvision.calibration';
 
 export class StudioModel {
-  readonly #app: AppModel;
+  readonly #at: () => AppModel;
+  /** The document one works on. */
+  get #app(): AppModel {
+    return this.#at();
+  }
 
   /** Whether the studio takes the window in place of the graph. */
   open = $state(false);
+  /** The part of the studio shown, kept while one works elsewhere. */
+  tab = $state<'setup' | 'results' | 'measure' | 'files'>('setup');
   view = $state.raw<StudioView | null>(null);
   methods = $state.raw<Method[]>([]);
   error = $state.raw<BackendError | null>(null);
@@ -72,6 +78,8 @@ export class StudioModel {
   problems = $state.raw<{ image: string; message: string }[]>([]);
   /** The task that runs, with the steps done and in all. */
   busy = $state.raw<{ label: string; done: number; total: number } | null>(null);
+  /** Somebody asked it to stop; it may still have to end a step. */
+  stopping = $state(false);
 
   selected = $state<string | null>(null);
   correction = $state<Correction | null>(null);
@@ -102,8 +110,8 @@ export class StudioModel {
   #next = 1;
   #reading = false;
 
-  constructor(app: AppModel) {
-    this.#app = app;
+  constructor(at: () => AppModel) {
+    this.#at = at;
   }
 
   get #api() {
@@ -169,7 +177,7 @@ export class StudioModel {
 
   /** Whether unsaved work may be dropped. */
   async #mayDrop(): Promise<boolean> {
-    return !(this.view?.modified && this.view.views.length > 0) || this.#app.backend.confirm('The calibration project has unsaved changes. Discard them?');
+    return !(this.view?.modified && this.view.views.length > 0) || this.#app.backend.confirm('Discard the changes of the calibration project? They are not saved.', { action: 'Discard', danger: true });
   }
 
   async newProject(): Promise<void> {
@@ -230,9 +238,11 @@ export class StudioModel {
     );
     clearInterval(poll);
     this.busy = null;
+    this.stopping = false;
     return ok;
   }
   cancel(): void {
+    this.stopping = this.busy !== null;
     void this.#api.cancel();
   }
 
@@ -352,7 +362,7 @@ export class StudioModel {
         } catch (e) {
           if (toBackendError(e).kind !== 'resource-exists') throw e;
           // The save dialog has asked already; the question is for paths chosen otherwise.
-          if (!(await this.#app.backend.confirm(`${path} exists. Replace it?`))) return;
+          if (!(await this.#app.backend.confirm(`Replace the existing file? ${path}`, { action: 'Replace', danger: true }))) return;
           await write(true);
         }
       }),

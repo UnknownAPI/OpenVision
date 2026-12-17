@@ -43,7 +43,7 @@
   const anyRejected = $derived(items.some((i) => rejected(i)));
 </script>
 
-<div class="text-[10px]" data-testid="ai-results-{kind}">
+<div class="text-2xs" data-testid="ai-results-{kind}">
   <div class="mb-0.5 flex items-center gap-2 text-muted-foreground">
     <span>{len} {kind}{#if len > items.length} ({items.length} shown){/if}</span>
     {#if anyRejected}

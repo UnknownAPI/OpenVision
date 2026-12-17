@@ -60,6 +60,22 @@ Input bindings: `{"const": <literal>}`, `{"connection": {"node", "port"}}`,
 `{"input": "<input id>"}`, `{"variable": "<variable id>"}`,
 `{"expression": "<text>"}`. Unknown fields are rejected.
 
+`interface` (omitted when nothing is arranged; also in a subgraph) says in
+which order and under which headings the inputs and outputs are shown:
+
+```json
+"interface": {
+  "inputs": [
+    {"members": ["image", "part_width"]},
+    {"title": "Limits", "advanced": true, "members": ["tolerance"]}
+  ]
+}
+```
+
+It is presentation only: everything refers to inputs and outputs by
+identifier, and a run never reads it. Names it leaves out follow in
+alphabetical order; names that are not declared are ignored.
+
 An expression is stored as its text, exactly as written (including line
 breaks and comments); see [expressions.md](expressions.md). It names
 variables, inputs and nodes by identifier. Expression bindings were added
@@ -81,6 +97,12 @@ Decision record: [ADR 0014](adr/0014-workflow-format-migration.md).
 | 3 | Milestone 3 | subgraphs, structured operations on nodes, `after` |
 | 4 | Milestone 5 | a subgraph's `category` |
 | 5 | Milestone 6 | `requires`: the extensions the node types come from |
+| 6 | Milestone 9.25 | `interface`: order and sections of inputs and outputs, only where they are arranged |
+
+A file is written in the oldest version that holds its content
+(`Workflow::written_version`): a workflow whose inputs and outputs are not
+arranged stays in version 5, so that builds before it still read it and its
+content hash does not change ([ADR 0084](adr/0084-interface-arrangement.md)).
 
 `Workflow::from_json` reads every version from 1 to the current one and
 upgrades older documents step by step **in memory**

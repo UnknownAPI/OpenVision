@@ -71,3 +71,11 @@ results are given to the others.
 ## Open questions
 
 - Keeping results between processes, with what that means for private images.
+
+## Addition (2026-12-14): what is only tried explains nothing
+
+A preview uses the same store and adds to it, often with a smaller picture. The
+place of a step in the workflow, by which a run says why something was computed,
+was the same for both: after a preview a run said that the picture had changed,
+although only the threshold had. A run marked `RunOptions::tentative` now has
+places of its own. What is reused is the same as before.

@@ -779,10 +779,7 @@ fn a_milestone_1_file_is_migrated_without_losing_anything() {
     let original: serde_json::Value = serde_json::from_str(MILESTONE_1_WORKFLOW).unwrap();
     let mut migrated: serde_json::Value =
         serde_json::from_str(&workflow.to_json().unwrap()).unwrap();
-    assert_eq!(
-        migrated["format_version"],
-        ov_engine::WORKFLOW_FORMAT_VERSION
-    );
+    assert_eq!(migrated["format_version"], workflow.written_version());
     migrated["format_version"] = original["format_version"].clone();
     assert_eq!(migrated, original);
 
@@ -1953,4 +1950,46 @@ fn a_number_is_read_from_a_file_exactly_as_it_was_written() {
             "{text}"
         );
     }
+}
+
+#[test]
+fn how_inputs_and_outputs_are_arranged_is_no_part_of_the_plan() {
+    let text = r#"{"format": "openvision.workflow", "format_version": 6, "name": "x",
+        "interface": {"inputs": [{"members": ["b", "a", "gone"]}]},
+        "inputs": {"a": {"type": "core.int", "default": 1}, "b": {"type": "core.int", "default": 2}},
+        "outputs": {"sum": {"type": "core.int", "source": {"node": "add", "port": "result"}}},
+        "subgraphs": {"f": {
+            "interface": {"inputs": [{"title": "Sizes", "members": ["x"]}, {"members": ["y"]}]},
+            "inputs": {"x": {"type": "core.int"}, "y": {"type": "core.int"}},
+            "outputs": {"result": {"type": "core.int", "source": {"node": "n", "port": "sum"}}},
+            "nodes": {"n": {"type": "test.add", "type_version": 1, "inputs": {"a": {"input": "x"}, "b": {"input": "y"}}}}}},
+        "nodes": {"add": {"call": "f", "inputs": {"x": {"input": "a"}, "y": {"input": "b"}}}}}"#;
+    let arranged = Workflow::from_json(text).unwrap();
+    let mut plain = arranged.clone();
+    plain.interface = Default::default();
+    for subgraph in plain.subgraphs.values_mut() {
+        subgraph.interface = Default::default();
+    }
+    let registry = registry();
+    let (with, without) = (compile(&arranged, &registry), compile(&plain, &registry));
+    let ports = |result: &ov_engine::CompileResult| {
+        let inputs = &result.definitions[&ov_core::NodeId::new("add").unwrap()].inputs;
+        inputs
+            .iter()
+            .map(|i| format!("{} {}", i.group, i.id))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ports(&with), [" y", "Sizes x"]);
+    assert_eq!(ports(&without), [" x", " y"]);
+    // A name nothing declares is not shown.
+    assert_eq!(with.interface.inputs[0].members.len(), 2);
+    let described = |result: ov_engine::CompileResult| result.plan.unwrap().describe();
+    assert_eq!(
+        serde_json::to_value(described(with)).unwrap(),
+        serde_json::to_value(described(without)).unwrap()
+    );
+    assert_eq!(
+        (arranged.written_version(), plain.written_version()),
+        (6, 5)
+    );
 }

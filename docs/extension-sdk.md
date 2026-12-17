@@ -3,7 +3,7 @@
 The SDK is the `ov-core` crate. **Implemented:** statically linked Rust
 extensions. Other modes are planned; see [architecture.md](architecture.md).
 
-SDK version: `ov_core::SDK_VERSION` (currently 0.15.0; 0.15 added reduced previews (`Registrar::register_reduced_preview`, `ov_core::preview`), ADR 0079, what a difference between two resources means (`ResourceCodec::compare`), search strategies (`Registrar::register_search_strategy`, `ov_core::search`), ADR 0077, one budget of threads (`ov_core::threads`), ADR 0074, what a value contains and holds (`ov_core::identity`, `CustomValue::{content_key, memory}`, `ov_core::memory`), ADR 0075 and 0076, files a result depends on (`ExecContext::depends_on`) so that it can be used again, work kept between runs (`ov_core::memo::Memo`), and image views (`Image::{view, part, contiguous}`: a row may be followed by bytes of another image, so use `stride`); 0.14 added training backends (`Registrar::register_training_backend`, `ov_core::training`), ADR 0070, and ways to choose samples (`Registrar::register_sample_selector`, `ov_core::selection`), ADR 0072, see [training-worker.md](training-worker.md); 0.13 added contributions to datasets and evaluation (`Registrar::register_data`, `ov_core::data`), see [Datasets and evaluation](#datasets-and-evaluation), and, for overlays of types that are annotated, `OverlayDefinition::{with_mapping, with_removal, with_area, with_painting}` with `Mask` and `ShapeMap`; 0.12 added mappings between plane frames (`ov_core::PlaneMapping`, `MappingValue`, `MatrixMapping`, `Conic`) and resampling through them (`RemapTable`, `RemapGrid`, `RemapCache`), ADR 0063, docs/mappings.md, and `ExecContext::structure`, which builds a structure of another extension from some of its fields and the declared defaults of the others; 0.11 added source presets (`SourcePreset`, `ResourceSourceDescription::presets` — a description built literally needs `presets: Vec::new()`), starter workflows (`ResourceSource::starter`, `StarterRequest`) and shared resampling (`ov_core::imaging`), ADR 0058; 0.10 added resource sources (`ResourceFormatDefinition::with_source`, `ResourceSource`, `SourceRequest`), summary tables (`ResourceSummary::tables`, `SummaryTable`) and pinned loader inputs (`with_pinned_input`), ADR 0057 — a `ResourceSummary` built literally needs `tables: Vec::new()`; 0.9 added device policies (`ov_core::inference::{DevicePolicy, choose_device}`) and the remote inference contract (`ov_core::inference::remote`), ADR 0055; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
+SDK version: `ov_core::SDK_VERSION` (currently 0.16.0; 0.16 added inputs that name a file (`InputDefinition::naming_file`); 0.15 added reduced previews (`Registrar::register_reduced_preview`, `ov_core::preview`), ADR 0079, what a difference between two resources means (`ResourceCodec::compare`), search strategies (`Registrar::register_search_strategy`, `ov_core::search`), ADR 0077, one budget of threads (`ov_core::threads`), ADR 0074, what a value contains and holds (`ov_core::identity`, `CustomValue::{content_key, memory}`, `ov_core::memory`), ADR 0075 and 0076, files a result depends on (`ExecContext::depends_on`) so that it can be used again, work kept between runs (`ov_core::memo::Memo`), and image views (`Image::{view, part, contiguous}`: a row may be followed by bytes of another image, so use `stride`); 0.14 added training backends (`Registrar::register_training_backend`, `ov_core::training`), ADR 0070, and ways to choose samples (`Registrar::register_sample_selector`, `ov_core::selection`), ADR 0072, see [training-worker.md](training-worker.md); 0.13 added contributions to datasets and evaluation (`Registrar::register_data`, `ov_core::data`), see [Datasets and evaluation](#datasets-and-evaluation), and, for overlays of types that are annotated, `OverlayDefinition::{with_mapping, with_removal, with_area, with_painting}` with `Mask` and `ShapeMap`; 0.12 added mappings between plane frames (`ov_core::PlaneMapping`, `MappingValue`, `MatrixMapping`, `Conic`) and resampling through them (`RemapTable`, `RemapGrid`, `RemapCache`), ADR 0063, docs/mappings.md, and `ExecContext::structure`, which builds a structure of another extension from some of its fields and the declared defaults of the others; 0.11 added source presets (`SourcePreset`, `ResourceSourceDescription::presets` — a description built literally needs `presets: Vec::new()`), starter workflows (`ResourceSource::starter`, `StarterRequest`) and shared resampling (`ov_core::imaging`), ADR 0058; 0.10 added resource sources (`ResourceFormatDefinition::with_source`, `ResourceSource`, `SourceRequest`), summary tables (`ResourceSummary::tables`, `SummaryTable`) and pinned loader inputs (`with_pinned_input`), ADR 0057 — a `ResourceSummary` built literally needs `tables: Vec::new()`; 0.9 added device policies (`ov_core::inference::{DevicePolicy, choose_device}`) and the remote inference contract (`ov_core::inference::remote`), ADR 0055; 0.8 added `ModelSchema::external_files` and `ov_core::checksum` (SHA-256), ADR 0049; 0.7 added inference backends: `register_inference_backend`, `ov_core::inference`, `ExecContext::inference_backends`, ADR 0047; 0.6 added tensors: `Value::Tensor`, `core.tensor`, `ov_core::tensor` with host and device storage, ADR 0046 — an exhaustive `match` on `Value` needs a new arm; 0.5 added resource formats, `register_resource_format` and `TypeDefinition::resource`; 0.4 added `declare_capability` and the `missing` part of `Diagnostic`; 0.3 added quantity types, `register_quantity_nodes` and `register_invariant`). Before 1.0 a minor
 version change is breaking; the registry refuses extensions built for an
 incompatible SDK.
 
@@ -72,6 +72,7 @@ library `crates/ov-std` is a larger one.
 | Agent tools (pure JSON in, JSON out, for AI agents) | `register_agent_tool` | implemented; [agent-tools.md](agent-tools.md) |
 | Optional capabilities (a native library, a backend, hardware), available or not, with their node types | `declare_capability` | implemented; see below |
 | Parts of datasets and evaluation: metadata fields, checks, analyses, metrics, transformations, study analyses, reports, formats, storage | `register_data` | implemented; see [Datasets and evaluation](#datasets-and-evaluation) |
+| What explains something: guides, notes on parameters, mistakes, alternatives, figures, codes, demonstrations, examples, tutorials, paths, comparisons | `register_learning` | implemented; [learning.md](learning.md), ADR 0085 |
 | Devices, protocols, compiler passes, UI contributions, … | — | planned |
 
 Manifests carry id, name, version, SDK version, licence and description.
@@ -270,6 +271,26 @@ of the workflow (`value-out-of-range`), found before running; a connected
 value is the node's to check, with the same code. Both are in the catalog,
 so editors and agents see them. `example.contrast_map` (input `reach`) uses
 both. Since SDK 0.4.
+
+`applies_when(input, values)` says that a setting matters only while another
+input of the node has one of some constant values: RANSAC's seed while the
+method is RANSAC (`std` fit tools), the contrast map's `ceiling` while `limit`
+is on (`example.contrast_map`). Editors leave it out until then, show it
+whenever it is set or wrong, count what they left out and find it in a
+search. It changes nothing in a run: the input keeps its value. Registration
+refuses a condition on an input the node does not have, on the input itself,
+with no values or with values the other input cannot hold.
+
+### Inputs that name a file
+
+`InputDefinition::naming_file(&[".png", ".bmp"])` says that a text input names
+a file and what its name ends with. Editors then offer the files of the
+project, take one that is dropped on the property, and show a file dropped on
+the graph as the node that reads it. It restricts nothing: the node says when
+it runs what it can read. The input that a resource format names in
+`with_loader` needs no such word, and is better: the service checks the file
+before it is used and fixes its version. `std.image.load` and
+`example.tolerance.load` use it. Since SDK 0.16.
 
 ### Descriptions
 

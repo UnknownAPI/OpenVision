@@ -17,6 +17,8 @@ use ov_session::{ErrorView, ImageHandle, ImageInfo, ImageStore};
 use serde::Serialize;
 use tauri::State;
 
+use crate::tasks::WindowTasks;
+
 /// The calibration project open in the studio, if any, and what the window
 /// shows of it.
 pub struct StudioState {
@@ -50,6 +52,10 @@ impl StudioState {
             task: Mutex::new(None),
             images: Mutex::new(ImageStore::default()),
         }
+    }
+
+    pub fn progress(&self) -> Option<(u32, u32)> {
+        lock(&self.task).as_ref().map(|(_, p)| p.get())
     }
 
     pub fn image(&self, handle: ImageHandle) -> Option<Image> {
@@ -154,12 +160,25 @@ pub struct TaskDone {
 }
 
 #[tauri::command(async)]
-pub fn studio_run(state: State<'_, StudioState>, task: Task) -> Answer<TaskDone> {
-    run_task(&state, task)
+pub fn studio_run(
+    state: State<'_, StudioState>,
+    tasks: State<'_, WindowTasks>,
+    task: Task,
+) -> Answer<TaskDone> {
+    let cancel = CancellationToken::new();
+    let what = match &task {
+        Task::AddViews { images, .. } => format!("{} pictures of the target", images.len()),
+        Task::Detect { .. } => "Looking for the target".to_owned(),
+        Task::Estimate => "Calibration".to_owned(),
+    };
+    let found = serde_json::json!({"calibration": true});
+    tasks.during(("calibration.run", what), None, found, &cancel, |_| {
+        run_task(&state, task, cancel.clone())
+    })
 }
 
-fn run_task(state: &StudioState, task: Task) -> Answer<TaskDone> {
-    let (cancel, progress) = (CancellationToken::new(), Arc::new(Progress::default()));
+fn run_task(state: &StudioState, task: Task, cancel: CancellationToken) -> Answer<TaskDone> {
+    let progress = Arc::new(Progress::default());
     {
         let mut running = lock(&state.task);
         if running.is_some() {
@@ -183,7 +202,7 @@ fn run_task(state: &StudioState, task: Task) -> Answer<TaskDone> {
 /// Steps done and in all of the task that runs; none when none does.
 #[tauri::command(async)]
 pub fn studio_progress(state: State<'_, StudioState>) -> Option<(u32, u32)> {
-    lock(&state.task).as_ref().map(|(_, p)| p.get())
+    state.progress()
 }
 
 #[tauri::command(async)]
@@ -333,6 +352,10 @@ mod tests {
     use super::*;
     use ov_calib_studio::scenes::{SceneSet, write_scenes};
 
+    fn never() -> CancellationToken {
+        CancellationToken::new()
+    }
+
     #[test]
     fn a_task_runs_beside_the_studio_and_only_one_at_a_time() {
         let registry = Arc::new(crate::build_registry(&Default::default()).unwrap());
@@ -352,7 +375,7 @@ mod tests {
             images: vec![folder.join("plane.png")],
             validation: false,
         };
-        let e = run_task(&state, add()).err().unwrap();
+        let e = run_task(&state, add(), never()).err().unwrap();
         assert_eq!(e.kind, "no-project");
         assert!(lock(&state.task).is_none(), "a failed task is over");
 
@@ -366,9 +389,12 @@ mod tests {
             })
             .unwrap();
         *lock(&state.task) = Some((cancel, Arc::default()));
-        assert_eq!(run_task(&state, add()).err().unwrap().kind, "task-running");
+        assert_eq!(
+            run_task(&state, add(), never()).err().unwrap().kind,
+            "task-running"
+        );
         *lock(&state.task) = None;
-        let done = run_task(&state, add()).unwrap();
+        let done = run_task(&state, add(), never()).unwrap();
         assert_eq!(done.view.views[0].status, "ok");
         assert!(done.problems.is_empty());
         let _ = std::fs::remove_dir_all(&folder);

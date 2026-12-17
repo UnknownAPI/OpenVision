@@ -167,6 +167,60 @@ fn rectangles_are_edited_by_handles_with_undo_and_redo() {
     assert!(error.to_string().contains("std.circle"), "{error}");
 }
 
+/// The whole of a shape is moved, also of one without a handle for all of it,
+/// and a vertex is taken out; neither changes the document by itself.
+#[test]
+fn a_whole_shape_is_moved_and_a_vertex_taken_out() {
+    let (session, _scratch) = open("whole", SHAPES);
+    let polygon = ty("std.polygon");
+    let corners = |literal: &Literal| -> Vec<[f64; 2]> {
+        let value = serde_json::to_value(literal).unwrap();
+        value["vertices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| [v["x"].as_f64().unwrap(), v["y"].as_f64().unwrap()])
+            .collect()
+    };
+    let drawn = [[1.0, 1.0], [5.0, 1.0], [5.0, 4.0], [1.0, 4.0]];
+    let before = session
+        .create_geometry(&polygon, "image", &drawn, None)
+        .unwrap();
+    let revision = session.revision();
+
+    let moved = session
+        .move_shape(&polygon, &before, [2.0, 1.0], [12.0, 0.5], None)
+        .unwrap();
+    assert_eq!(corners(&moved), drawn.map(|[x, y]| [x + 10.0, y - 0.5]));
+    let overlays = session.literal_overlays(&polygon, &moved, None).unwrap();
+    assert_eq!(overlays[0].frame, "image", "it keeps its frame");
+
+    let triangle = session.remove_handle(&polygon, &before, "v1").unwrap();
+    assert_eq!(corners(&triangle), [drawn[0], drawn[2], drawn[3]]);
+    assert!(
+        session.remove_handle(&polygon, &triangle, "v0").is_err(),
+        "two corners make no polygon"
+    );
+    assert!(session.remove_handle(&polygon, &before, "v9").is_err());
+
+    // A shape with a handle for all of it moves by that one, exactly.
+    let rectangle = ty("std.rectangle");
+    let rect = constant(&session, "rect", "value");
+    let moved = session
+        .move_shape(&rectangle, &rect, [8.0, 9.0], [9.0, 11.0], None)
+        .unwrap();
+    assert_eq!(number(&moved, &["center", "x"]), 11.0);
+    assert_eq!(number(&moved, &["center", "y"]), 12.0);
+    assert_eq!(number(&moved, &["width"]), 4.0);
+    assert!(
+        session
+            .move_shape(&rectangle, &rect, [0.0, 0.0], [f64::NAN, 0.0], None)
+            .is_err()
+    );
+    assert!(session.remove_handle(&rectangle, &rect, "corner").is_err());
+    assert_eq!(session.revision(), revision, "asking changes nothing");
+}
+
 /// A shape drawn over an image is created by the backend from the points
 /// of its gesture, then applied as one edit: one revision, one undo step.
 #[test]
@@ -764,4 +818,176 @@ fn images_of_different_frames_relate_through_a_pose_found_in_one_of_them() {
     // Same frame, different acquisitions: no pose between frames applies.
     let same = session.relate_images(image.handle, other.handle).unwrap();
     assert_eq!(same.problem.unwrap().code, "images-not-registered");
+}
+
+/// What was measured can be used as a value: of the types that draw exactly
+/// that shape, and of no other.
+#[test]
+fn a_measured_shape_is_a_value_of_the_types_that_draw_it() {
+    use ov_session::MeasureShape;
+    let workflow = r#"{
+      "format": "openvision.workflow", "format_version": 3, "name": "One picture", "inputs": {}, "outputs": {},
+      "nodes": {"load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "$IMAGE"}}}}
+    }"#;
+    let (mut session, _scratch) = open("shape-values", workflow);
+    let run = session.run().unwrap();
+    let image = run.node_outputs[&NodeId::new("load").unwrap()][0]
+        .image
+        .clone();
+    let handle = image.unwrap().handle;
+    let revision = session.revision();
+    let types = |shape: &MeasureShape| -> Vec<String> {
+        let values = session.shape_values(handle, shape).unwrap();
+        for v in &values {
+            let ty = Type::from(v.ty.clone());
+            let [overlay] = &session.literal_overlays(&ty, &v.value, None).unwrap()[..] else {
+                panic!("one overlay");
+            };
+            assert_eq!(overlay.frame, "image");
+        }
+        values.iter().map(|v| v.ty.to_string()).collect()
+    };
+    let circle = types(&MeasureShape::Circle {
+        center: [3.0, 2.0],
+        radius: 1.5,
+    });
+    assert_eq!(circle, ["std.circle"]);
+    let rectangle = types(&MeasureShape::Rectangle {
+        x: 1.0,
+        y: 1.0,
+        width: 3.0,
+        height: 2.0,
+    });
+    // The corners of a rectangle are a polygon; a circle is none.
+    assert_eq!(
+        rectangle,
+        ["std.polygon", "std.rectangle", "std.rotated_rectangle"]
+    );
+    let segment = types(&MeasureShape::Segment {
+        from: [0.0, 1.0],
+        to: [3.0, 1.0],
+    });
+    assert!(segment.contains(&"std.segment2d".to_owned()), "{segment:?}");
+    assert!(!segment.contains(&"std.rectangle".to_owned()));
+    // An angle is no place.
+    assert!(
+        types(&MeasureShape::Angle {
+            vertex: [0.0, 0.0],
+            from: [1.0, 0.0],
+            to: [0.0, 1.0],
+        })
+        .is_empty()
+    );
+    assert_eq!(session.revision(), revision, "asking changes nothing");
+}
+
+const CROPPED: &str = r#"{
+  "format": "openvision.workflow", "format_version": 3, "name": "Cropped", "inputs": {}, "outputs": {},
+  "nodes": {
+    "load": {"type": "std.image.load", "type_version": 1, "inputs": {"path": {"const": "$IMAGE"}}},
+    "crop": {"type": "std.image.crop", "type_version": 1, "inputs": {
+      "image": {"connection": {"node": "load", "port": "image"}},
+      "rectangle": {"const": {"center": {"x": 2.5, "y": 1.5, "frame": "image"}, "width": 3, "height": 3}}}}
+  }
+}"#;
+
+/// What is drawn on a crop is in the frame of the crop, and so on the
+/// picture it was cut from where it was seen, not at the same numbers.
+#[test]
+fn a_shape_is_carried_by_what_pictures_show_not_by_their_size() {
+    use ov_session::{Assumption, MeasureShape, PictureSpace, RelationKind};
+    let (mut session, _scratch) = open("carried", CROPPED);
+    let at = |node: &str, port: &str| (NodeId::new(node).unwrap(), PortId::new(port).unwrap());
+    let (crop, rectangle) = at("crop", "rectangle");
+    let into = (&crop, &rectangle);
+    let drawn = MeasureShape::Rectangle {
+        x: 0.0,
+        y: 0.0,
+        width: 2.0,
+        height: 1.0,
+    };
+    let rectangle_on = |session: &Session, handle| {
+        let values = session.shape_values(handle, &drawn).unwrap();
+        values
+            .into_iter()
+            .find(|v| v.ty.as_str() == "std.rectangle")
+            .unwrap()
+    };
+    let centre = |shape: &ov_session::ShapeValue| {
+        let value = serde_json::to_value(&shape.value).unwrap();
+        (
+            value["center"]["x"].as_f64().unwrap(),
+            value["center"]["y"].as_f64().unwrap(),
+        )
+    };
+    let image_of = |session: &Session, node: &str| {
+        let run = session.last_run().unwrap();
+        run.node_outputs[&NodeId::new(node).unwrap()][0]
+            .image
+            .clone()
+            .unwrap()
+    };
+
+    session.run().unwrap();
+    let (whole, cut) = (image_of(&session, "load"), image_of(&session, "crop"));
+    assert_eq!((cut.origin_x, cut.origin_y), (1.0, 0.0));
+    let on_cut = rectangle_on(&session, cut.handle);
+    assert_eq!(centre(&on_cut), (2.0, 0.5), "one pixel further right");
+    let carry = session
+        .place_shape(None, into, &on_cut, &PictureSpace::from(&cut), None)
+        .unwrap();
+    assert_eq!(carry.relation, RelationKind::SameAcquisition);
+    assert_eq!(carry.shape.as_ref(), Some(&on_cut));
+    assert!(!carry.moved && carry.problem.is_none());
+
+    // A picture of the same size that shows something else.
+    let on_whole = rectangle_on(&session, whole.handle);
+    let mut other = PictureSpace::from(&whole);
+    other.source += 1;
+    let place = |from: &PictureSpace, assume| {
+        session
+            .place_shape(None, into, &on_whole, from, assume)
+            .unwrap()
+    };
+    let unknown = place(&other, None);
+    assert_eq!(unknown.shape, None);
+    assert_eq!(unknown.problem.unwrap().code, "images-not-registered");
+    assert_eq!(unknown.choices, [Assumption::SamePixels]);
+    let assumed = place(&other, Some(Assumption::SamePixels));
+    assert_eq!(assumed.assumed, Some(Assumption::SamePixels));
+    assert_eq!(assumed.shape.as_ref(), Some(&on_whole));
+    assert!(assumed.problem.is_some(), "it stays unknown");
+    // Twice the resolution: only as the whole picture, and then half as big.
+    let mut finer = other.clone();
+    (finer.width, finer.height) = (whole.width * 2, whole.height * 2);
+    assert_eq!(place(&finer, None).choices, [Assumption::WholePicture]);
+    assert_eq!(place(&finer, Some(Assumption::SamePixels)).shape, None);
+    let scaled = place(&finer, Some(Assumption::WholePicture));
+    assert!(scaled.moved);
+    assert_eq!(centre(scaled.shape.as_ref().unwrap()), (0.5, 0.25));
+    // Other proportions: nothing can be assumed.
+    finer.height += whole.height;
+    let refused = place(&finer, Some(Assumption::WholePicture));
+    assert!(refused.shape.is_none() && refused.choices.is_empty());
+    // A frame of another run that is only called the same is not the same.
+    let mut named = other.clone();
+    named.frame = "part".into();
+    let refused = ov_session::carry_shape(session.registry(), &on_whole, &named, &other, None);
+    assert_eq!(refused.problem.unwrap().code, "shape-in-another-frame");
+
+    // Before a run there is nothing to compare with.
+    let (fresh, _scratch) = open("carried-fresh", CROPPED);
+    let from = PictureSpace::from(&whole);
+    let place = |assume| {
+        fresh
+            .place_shape(None, into, &on_whole, &from, assume)
+            .unwrap()
+    };
+    let unknown = place(None);
+    assert_eq!(unknown.problem.unwrap().code, "no-picture-to-compare");
+    assert_eq!(unknown.choices, [Assumption::SameFrame]);
+    assert_eq!(
+        place(Some(Assumption::SameFrame)).shape.as_ref(),
+        Some(&on_whole)
+    );
 }

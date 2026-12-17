@@ -2,6 +2,17 @@
 // ./fixtures, which are generated from the real backend
 // (crates/ov-cli/tests/frontend_fixtures.rs), and records every call.
 
+import type { Leaving } from '$lib/shell/confirm.svelte';
+import type { Conversion } from '$lib/bindings/Conversion';
+import type { Reach } from '$lib/bindings/Reach';
+import type { Size } from '$lib/bindings/Size';
+import type { WireEnd } from '$lib/bindings/WireEnd';
+import type { Copied } from '$lib/bindings/Copied';
+import type { LearningPage } from '$lib/bindings/LearningPage';
+import type { LearningView } from '$lib/bindings/LearningView';
+import type { Request as WorkbenchRequest } from '$lib/bindings/workbench/Request';
+import learning from './fixtures/learning-answers.json';
+import type { TaskRecord } from '$lib/bindings/tasks/TaskRecord';
 import type { Affine2 } from '$lib/bindings/Affine2';
 import type { OutputRef } from '$lib/bindings/OutputRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
@@ -10,6 +21,10 @@ import type { FeatureMap } from '$lib/bindings/FeatureMap';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
+import type { Assumption } from '$lib/bindings/Assumption';
+import type { Carry } from '$lib/bindings/Carry';
+import type { PictureSpace } from '$lib/bindings/PictureSpace';
+import type { ShapeValue } from '$lib/bindings/ShapeValue';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
 import { compose, inverse, meanScale } from '$lib/viewer/affine';
@@ -22,8 +37,9 @@ import type { Patch } from '$lib/bindings/data/Patch';
 import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
+import type { ExpressionAnswer } from '$lib/bindings/ExpressionAnswer';
 import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
-import type { WorkbenchAsk, WorkbenchOp } from '$lib/backend/api';
+import type { DemonstrationShown, WorkbenchAsk, WorkbenchOp } from '$lib/backend/api';
 import type { DebugCommand } from '$lib/bindings/DebugCommand';
 import type { PauseView } from '$lib/bindings/PauseView';
 import { BackendError, type Backend } from '$lib/backend/api';
@@ -45,8 +61,10 @@ import type { Outcome } from '$lib/bindings/Outcome';
 import type { SampleResult } from '$lib/bindings/SampleResult';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
+import type { DocumentChanges } from '$lib/bindings/DocumentChanges';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
+import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { Fragment } from '$lib/bindings/Fragment';
@@ -86,6 +104,8 @@ import subgraphsDocumentJson from './fixtures/subgraphs-document.json';
 import subgraphsRunJson from './fixtures/subgraphs-run.json';
 import expressionChecksJson from './fixtures/expression-checks.json';
 import expressionsDocumentJson from './fixtures/expressions-document.json';
+import documentChangesJson from './fixtures/document-changes.json';
+import insertionOfferJson from './fixtures/insertion-offer.json';
 import emptyDocumentJson from './fixtures/empty-document.json';
 import failedRunJson from './fixtures/failed-run.json';
 import runJson from './fixtures/run.json';
@@ -102,6 +122,10 @@ const clone = <T>(value: unknown): T => structuredClone(value) as T;
 export const fixtures = {
   catalog: () => clone<Catalog>(catalogJson),
   document: () => clone<DocumentState>(documentJson),
+  /** An Invert taken to the foreground-ratio example. */
+  /** Three edits of that example. */
+  documentChanges: () => clone<DocumentChanges>(documentChangesJson),
+  insertionOffer: () => clone<InsertionOffer>(insertionOfferJson),
   emptyDocument: () => clone<DocumentState>(emptyDocumentJson),
   brokenDocument: () => clone<DocumentState>(brokenDocumentJson),
   variablesDocument: () => clone<DocumentState>(variablesDocumentJson),
@@ -175,6 +199,46 @@ export class FakeBackend implements Backend {
   /** Lets a test change the document in response to an edit. */
   onEdit: ((doc: DocumentState, command: unknown) => void) | null = null;
 
+  /** The other open documents, each with a state of its own. */
+  others = new Map<number, FakeBackend>();
+  #nextDocument = 1;
+  documents: Backend['documents'] = {
+    list: () => Promise.resolve([0, ...this.others.keys()]),
+    add: () =>
+      this.#answer('addDocument', [], () => {
+        const other = new FakeBackend();
+        other.doc = fixtures.emptyDocument();
+        other.catalog = this.catalog;
+        // One record of calls for the window, whichever document they were for.
+        other.calls = this.calls;
+        other.failures = this.failures;
+        other.openDocument = (path) => other.#answer('openDocument', [path], () => (other.doc = { ...fixtures.document(), path }));
+        this.others.set(this.#nextDocument, other);
+        return this.#nextDocument++;
+      }),
+    of: (path) => Promise.resolve([[0, this] as const, ...this.others].find(([, backend]) => backend.doc.path === path)?.[0] ?? null),
+    close: (id) => this.#answer('closeDocument', [id], () => this.others.delete(id)),
+    openExperiment: async (file) => {
+      const open = [...this.others].find(([, other]) => other.experimentFile === file);
+      if (open) return open[0];
+      const id = await this.documents.add();
+      const copy = this.others.get(id)!;
+      copy.experimentFile = file;
+      copy.doc = { ...fixtures.document(), path: null };
+      this.calls.push(['openExperiment', file]);
+      return id;
+    },
+    at: (id) => this.others.get(id) ?? this,
+  };
+  /** The experiment file this document is the copy of. */
+  experimentFile: string | null = null;
+  documentExperiment = () => Promise.resolve(this.experimentFile);
+  keepExperimentCopy = () => this.#answer('keepExperimentCopy', [this.experimentFile], () => (this.doc = { ...this.doc, dirty: false, layout_dirty: false }));
+  /** What `evaluateExpression` answers, by the expression. */
+  typed = new Map<string, ExpressionAnswer>();
+  evaluateExpression = (text: string) =>
+    this.#answer('evaluateExpression', [text], () => this.typed.get(text.trim()) ?? { expression: text.trim(), revision: null, ty: null, value: null, problem: { code: 'no-run', message: 'there are no values yet: run the workflow first', start: null, end: null, line: null, column: null } });
+
   #answer<T>(method: string, args: unknown[], value: () => T): Promise<T> {
     this.calls.push([method, ...args]);
     if (this.failures.has(method)) {
@@ -236,7 +300,7 @@ export class FakeBackend implements Backend {
         };
       }
       const next = structuredClone(this.doc);
-      next.revision += 1;
+      next.results_revision = next.revision += 1;
       next.dirty = true;
       next.can_undo = true;
       this.onEdit?.(next, command);
@@ -252,12 +316,47 @@ export class FakeBackend implements Backend {
         };
       }
       const next = structuredClone(this.doc);
-      next.revision += 1;
+      next.results_revision = next.revision += 1;
       next.dirty = true;
       next.can_undo = true;
       for (const command of commands) this.onEdit?.(next, command);
       return (this.doc = next);
     });
+  /** What `insertionOffer` answers: by default the node belongs to nothing here. Tests may replace it. */
+  offer: ((command: EditCommand) => InsertionOffer) | null = null;
+  insertionOffer = (command: EditCommand) =>
+    this.#answer('insertionOffer', [command], (): InsertionOffer => {
+      if (this.offer) return this.offer(command);
+      const inner = command.op === 'within' ? command.command : command;
+      const type = inner.op === 'add_node' ? inner.node_type : 'core.call';
+      const definition = this.catalog.nodes.find((n) => n.definition.id === type)?.definition ?? { ...this.catalog.nodes[0]!.definition, id: type, inputs: [], outputs: [] };
+      return { node: `${type.split('.').at(-1)}_new`, definition, inputs: {}, outputs: {}, connections: [] };
+    });
+  /** What `documentChanges` answers: nothing by default. */
+  differs: DocumentChanges | null = null;
+  documentChanges = (other: string | null) =>
+    this.#answer('documentChanges', [other], (): DocumentChanges => this.differs ?? { revision: this.doc.revision, same_meaning: true, layout_differs: false, changes: [], impact: { nodes: [], outputs: [], functions: [], resources: [] }, graphs: [] });
+  /** What `followers` answers, by node. */
+  after: Record<string, string[]> = {};
+  followers = (subgraph: string | null, node: string) => this.#answer('followers', [subgraph, node], () => this.after[node] ?? []);
+  /** What `wireEnds`, `conversions` and `reach` answer. Tests may replace it. */
+  ends: WireEnd[] = [];
+  between: Conversion[] = [];
+  reaches: Record<string, Reach> = {};
+  wireEnds = (...asked: [string | null, string, string, string]) => this.#answer('wireEnds', asked, () => this.ends);
+  conversions = (...asked: [string | null, PortRef, PortRef]) => this.#answer('conversions', asked, () => this.between);
+  reach = (subgraph: string | null, node: string) => this.#answer('reach', [subgraph, node], () => this.reaches[node] ?? { reads: [], read_by: [] });
+  /** Puts them in one row. */
+  arrangement = (subgraph: string | null, sizes: Record<string, Size>) =>
+    this.#answer('arrangement', [subgraph, sizes], () => Object.fromEntries(Object.keys(sizes).map((id, i) => [id, { x: i * 320, y: 0 }])));
+  applyEditsMoving = (commands: EditCommand[], expectedRevision: number | null, subgraph: string | null, moves: Record<string, Position>) => {
+    this.calls.push(['applyEditsMoving', commands, expectedRevision, subgraph, moves]);
+    return this.applyEdits(commands, expectedRevision).then((doc) => {
+      const next = structuredClone(doc);
+      for (const [node, position] of Object.entries(moves)) if (next.layout.nodes[node]) Object.assign(next.layout.nodes[node], position);
+      return (this.doc = next);
+    });
+  };
   /** What `connectionCandidates` answers. Tests may replace it. */
   candidates: PortRef[] = [];
   connectionCandidates = (subgraph: string | null, node: string, port: string, direction: string) =>
@@ -312,6 +411,13 @@ export class FakeBackend implements Backend {
       if (moved === undefined) throw { kind: 'overlay', message: `no answer for handle ${handle}`, diagnostics: [] };
       return moved;
     });
+  /** What `moveShape` and `removeHandle` answer; by default the value as it was. */
+  shift: ((literal: Literal, from: [number, number], to: [number, number]) => Literal) | null = null;
+  moveShape = (type: Type, literal: Literal, from: [number, number], to: [number, number], placement: Placement | null = null) =>
+    this.#answer('moveShape', [type, literal, from, to, placement], () => this.shift?.(literal, from, to) ?? literal);
+  without: ((literal: Literal, handle: string) => Literal) | null = null;
+  removeHandle = (type: Type, literal: Literal, handle: string) =>
+    this.#answer('removeHandle', [type, literal, handle], () => this.without?.(literal, handle) ?? literal);
   /** What `createGeometry` answers: by default a rectangle spanning the first two points. */
   create: ((type: Type, frame: string, points: [number, number][]) => Literal) | null = null;
   createGeometry = (type: Type, frame: string, points: [number, number][], placement: Placement | null = null) =>
@@ -404,9 +510,37 @@ export class FakeBackend implements Backend {
   /** Answers of the operations on files, of a profile and of a recording. */
   files: Partial<WorkbenchAnswers> = { tasks: { tasks: [], active: 0, waiting: 0 } };
   profileWorkflow = () => this.#answer('profileWorkflow', [], () => this.files.profile!);
+  learning = learning as unknown as { list: LearningPage; nodes: LearningPage; pages: Record<string, LearningView> };
+  /** Steps of a tutorial that hold, and what the document must be for them in a test. */
+  reached: () => boolean[] = () => [];
+  stepsReached = (id: string, shown: string | null) => this.#answer('stepsReached', [id, shown], () => this.reached());
+  example: Copied = { folder: 'C:/learning/first', open: 'C:/learning/first/first_inspection.ovflow.json', written: [], kept: [] };
+  beginExample = (id: string, fresh: boolean) => this.#answer('beginExample', [id, fresh], () => this.example);
+  demonstrate = (id: string, value: number): Promise<DemonstrationShown> =>
+    this.#answer('demonstrate', [id, value], () => {
+      const image = { width: 4, height: 4, handle: 1 } as ImageInfo;
+      return { before: image, after: image, values: { regions: String(value) } };
+    });
+  fetchLearning = (handle: number, max: number): Promise<Preview> => this.#answer('fetchLearning', [handle, max], () => decodePreview(fixtures.previewBytes()));
+  windowWork: TaskRecord[] = [];
+  windowTasks = () => Promise.resolve(this.windowWork);
+  cancelWindowTask = (task: string) => this.#answer('cancelWindowTask', [task], () => this.windowWork.find((t) => t.id === task)!);
+  setAside = (name: string, to: string) => this.#answer('setAside', [name, to], () => this.files.experiment!);
   recordWorkflow = (to: string) => this.#answer('recordWorkflow', [to], () => this.files.record!);
   workbench = <O extends WorkbenchOp>(request: WorkbenchAsk<O>): Promise<WorkbenchAnswers[O]> =>
     this.#answer('workbench', [request], () => {
+      const asked = request as unknown as WorkbenchRequest;
+      if (asked.op === 'learn') {
+        const words = (asked.text ?? '').toLowerCase();
+        const among = asked.kind === 'node' ? this.learning.nodes.found : this.learning.list.found;
+        const all = among.filter((f) => `${f.title} ${f.summary}`.toLowerCase().includes(words) && (!asked.kind || f.kind === asked.kind));
+        return { found: all, total: all.length } as unknown as WorkbenchAnswers[O];
+      }
+      if (asked.op === 'learn_about') {
+        const page = this.learning.pages[asked.id];
+        if (!page) throw { kind: 'unknown-learning-entry', message: `nothing explains ${asked.id}`, diagnostics: [] };
+        return page as unknown as WorkbenchAnswers[O];
+      }
       const answer = this.files[request.op as O];
       if (answer === undefined) throw { kind: 'not-in-the-fixtures', message: request.op, diagnostics: [] };
       return answer as WorkbenchAnswers[O];
@@ -566,6 +700,17 @@ export class FakeBackend implements Backend {
         mappings: this.fakeMappings,
       };
     });
+  /** What `shapeValues` answers: a rectangle is one, nothing else is anything. */
+  shapeValues = (handle: number, shape: MeasureShape) =>
+    this.#answer('shapeValues', [handle, shape], (): ShapeValue[] =>
+      shape.shape === 'rectangle'
+        ? [{ type: 'std.rectangle', value: { center: { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2, frame: this.#info(handle).frame }, width: shape.width, height: shape.height } }]
+        : [],
+    );
+  /** What `placeShape` answers instead of taking it as it is. */
+  placedShape: ((shape: ShapeValue, assume: Assumption | null) => Carry) | null = null;
+  placeShape = (subgraph: string | null, node: string, port: string, shape: ShapeValue, from: PictureSpace, assume: Assumption | null) =>
+    this.#answer('placeShape', [subgraph, node, port, shape, from, assume], (): Carry => this.placedShape?.(shape, assume) ?? { relation: 'same_acquisition', assumed: null, shape, moved: false, pixels: null, problem: null, choices: [] });
   /** Pixel values like the backend; physical ones for a translation mapping only (the fake's images). */
   measureImage = (handle: number, shape: MeasureShape, unit: string | null, through: OutputRef | null = null) =>
     this.#answer('measureImage', through ? [handle, shape, unit, through] : [handle, shape, unit], (): Measurement => {
@@ -789,6 +934,9 @@ export class FakeBackend implements Backend {
   pickOpenPath = () => this.#answer('pickOpenPath', [], () => this.openPath);
   pickSavePath = (suggested: string | null) => this.#answer('pickSavePath', [suggested], () => this.savePath);
   confirm = (message: string) => this.#answer('confirm', [message], () => this.confirmAnswer);
+  /** Asks as closing the window does. */
+  leave: ((about: Leaving) => Promise<boolean>) | null = null;
+  onLeaving = (ask: (about: Leaving) => Promise<boolean>): void => void (this.leave = ask);
   /** What the resource dialogs answer. */
   /** What `relateImages` answers when a pose is chosen (`through`). */
   placedRelation: ImageRelation | null = null;
@@ -875,7 +1023,7 @@ export class FakeBackend implements Backend {
       path: 'bracket.ovpattern.json',
       commands: [
         { op: 'add_node', node_type: 'std.pattern.load', id: 'bracket_model', position: null },
-        { op: 'set_binding', node: 'bracket_model', port: 'path', binding: { const: { string: 'bracket.ovpattern.json' } } },
+        { op: 'set_binding', node: 'bracket_model', port: 'path', binding: { const: 'bracket.ovpattern.json' } },
       ] as unknown as EditCommand[],
     }));
   /** What `previewResource` answers: a summary built from the options. */
@@ -928,7 +1076,7 @@ export class FakeBackend implements Backend {
       info: this.resourceInfo(path),
       node,
       path,
-      commands: [{ op: 'set_binding', node, port: 'path', binding: { const: { string: path } } }] as unknown as EditCommand[],
+      commands: [{ op: 'set_binding', node, port: 'path', binding: { const: path } }] as unknown as EditCommand[],
     }));
   sourcePath: string | null = 'C:/work/part.onnx';
   pickSourcePath = (suffixes: string[]) => this.#answer('pickSourcePath', [suffixes], () => this.sourcePath);

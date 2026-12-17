@@ -1,0 +1,119 @@
+{
+  "n0.a input": [],
+  "n0.b input": [],
+  "n0.result output": [
+    {
+      "node": "n1",
+      "port": "a"
+    },
+    {
+      "node": "n1",
+      "port": "b"
+    },
+    {
+      "node": "n2",
+      "port": "a"
+    },
+    {
+      "node": "n2",
+      "port": "b"
+    },
+    {
+      "node": "n3",
+      "port": "a"
+    },
+    {
+      "node": "n3",
+      "port": "b"
+    }
+  ],
+  "n1.a input": [
+    {
+      "node": "n0",
+      "port": "result"
+    }
+  ],
+  "n1.b input": [
+    {
+      "node": "n0",
+      "port": "result"
+    }
+  ],
+  "n1.result output": [
+    {
+      "node": "n2",
+      "port": "a"
+    },
+    {
+      "node": "n2",
+      "port": "b"
+    },
+    {
+      "node": "n3",
+      "port": "a"
+    },
+    {
+      "node": "n3",
+      "port": "b"
+    }
+  ],
+  "n2.a input": [
+    {
+      "node": "n0",
+      "port": "result"
+    },
+    {
+      "node": "n1",
+      "port": "result"
+    }
+  ],
+  "n2.b input": [
+    {
+      "node": "n0",
+      "port": "result"
+    },
+    {
+      "node": "n1",
+      "port": "result"
+    }
+  ],
+  "n2.result output": [
+    {
+      "node": "n3",
+      "port": "a"
+    },
+    {
+      "node": "n3",
+      "port": "b"
+    }
+  ],
+  "n3.a input": [
+    {
+      "node": "n0",
+      "port": "result"
+    },
+    {
+      "node": "n1",
+      "port": "result"
+    },
+    {
+      "node": "n2",
+      "port": "result"
+    }
+  ],
+  "n3.b input": [
+    {
+      "node": "n0",
+      "port": "result"
+    },
+    {
+      "node": "n1",
+      "port": "result"
+    },
+    {
+      "node": "n2",
+      "port": "result"
+    }
+  ],
+  "n3.result output": []
+}

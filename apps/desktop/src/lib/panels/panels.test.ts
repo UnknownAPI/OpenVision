@@ -11,9 +11,8 @@ import BottomPanel from './BottomPanel.svelte';
 import ImageViewer from './ImageViewer.svelte';
 import Inspector from './Inspector.svelte';
 import NodeLibrary from './NodeLibrary.svelte';
-import StatusBar from './StatusBar.svelte';
-import Toolbar from './Toolbar.svelte';
-import WorkflowPanel from './WorkflowPanel.svelte';
+import Tools from '../../test/Tools.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 
 beforeAll(registerBuiltins);
 
@@ -32,8 +31,9 @@ describe('NodeLibrary', () => {
     }
     const invert = screen.getByTestId('library-example.image.invert');
     expect(invert.textContent).toContain('Invert');
-    expect(invert.textContent).toContain('Inverts every colour channel');
-    expect(screen.getByText('Image/Example')).toBeTruthy();
+    // Under its group, and there only its own part of the category is said again.
+    expect(invert.closest('[role=list]')?.getAttribute('aria-label')).toBe('Image');
+    expect(within(invert.parentElement!).getByText('Example')).toBeTruthy();
   });
 
   it('lists a node type that is only known from the catalog', async () => {
@@ -127,8 +127,11 @@ describe('Inspector', () => {
     model.focusNode('contrast');
     const advanced = (await screen.findByTestId('advanced-inputs')) as HTMLDetailsElement;
     expect(advanced.open).toBe(false);
-    expect(advanced.textContent).toContain('Advanced (1)');
+    // Reach and Limit; Ceiling matters only while Limit is on (applies_when).
+    expect(advanced.textContent).toContain('Advanced (2)');
     expect(within(advanced).getByTestId('inspector-input-reach')).toBeTruthy();
+    expect(within(advanced).getByTestId('inspector-input-limit')).toBeTruthy();
+    expect(within(advanced).queryByTestId('inspector-input-ceiling')).toBeNull();
     // The image is an ordinary input, outside the advanced section.
     expect(within(advanced).queryByTestId('inspector-input-image')).toBeNull();
   });
@@ -356,8 +359,7 @@ describe('ImageViewer', () => {
 describe('Toolbar, WorkflowPanel and StatusBar', () => {
   it('reflect document state reported by the backend', async () => {
     const { model, backend } = await ready();
-    render(Toolbar, { model });
-    render(StatusBar, { model });
+    render(Tools, { model });
     expect((screen.getByLabelText('Undo') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByLabelText('Save') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('toolbar-status').textContent).toContain('Valid');
@@ -375,12 +377,13 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
 
   it('toolbar buttons drive the model', async () => {
     const { model, backend } = await ready();
-    render(Toolbar, { model });
+    render(Tools, { model });
     await fireEvent.click(screen.getByText('Run'));
     await waitFor(() => expect(screen.getByTestId('toolbar-status').textContent).toContain('Run completed'));
     await fireEvent.click(screen.getByText('Validate'));
+    const theme = model.theme;
     await fireEvent.click(screen.getByLabelText('Toggle theme'));
-    expect(model.theme).toBe('light');
+    expect(model.theme).not.toBe(theme);
     expect(backend.callsTo('runWorkflow')).toHaveLength(1);
   });
 
@@ -399,7 +402,17 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
     expect(backend.callsTo('updateLayout')[0]?.[0]).toEqual({ op: 'set_run_input', id: 'threshold', value: 90 });
     expect(backend.callsTo('applyEdit')).toHaveLength(0);
 
+    // What declares it is apart from that, and says where the input is used.
+    await fireEvent.click(screen.getByTestId('input-about-threshold'));
+    const definition = screen.getByTestId('input-definition-threshold');
+    expect((within(definition).getByLabelText('Type of input threshold') as HTMLSelectElement).value).toBe('core.int');
+    expect((within(definition).getByLabelText('Default of input threshold') as HTMLInputElement).value).toBe('128');
+    expect(definition.textContent).toMatch(/Used by.*\./);
+    await fireEvent.click(screen.getByTestId('input-about-threshold'));
+    expect(screen.queryByTestId('input-definition-threshold')).toBeNull();
+
     // Declaring an input is a workflow edit.
+    await fireEvent.click(screen.getByLabelText('New input'));
     await fireEvent.input(screen.getByLabelText('New input id'), { target: { value: 'limit' } });
     const type = screen.getByLabelText('New input type') as HTMLSelectElement;
     // Every registered data type is offered; the pre-selected one is used here.
@@ -408,6 +421,7 @@ describe('Toolbar, WorkflowPanel and StatusBar', () => {
     await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(1));
     expect(backend.callsTo('applyEdit')[0]?.[0]).toEqual({ op: 'set_workflow_input', id: 'limit', input: { type: 'core.float' } });
 
+    await fireEvent.click(screen.getByTestId('output-about-pass'));
     await fireEvent.click(screen.getByLabelText('Remove output pass'));
     await waitFor(() => expect(backend.callsTo('applyEdit')).toHaveLength(2));
     expect(backend.callsTo('applyEdit')[1]?.[0]).toEqual({ op: 'remove_workflow_output', id: 'pass' });

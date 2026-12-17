@@ -21,6 +21,19 @@ import { WorkflowChoice } from './workflow-choice.svelte';
 
 export const RESULTS_A_PAGE = 50;
 
+export type StudyTab = 'summary' | 'results' | 'thresholds' | 'measure' | 'compare' | 'report';
+export interface EvaluatePlace {
+  part: 'study' | 'new' | 'table' | 'search';
+  study: string | null;
+  search: string | null;
+  tab: StudyTab;
+  level: number;
+  filters: ResultFilter[];
+  order: ResultOrder;
+  offset: number;
+  sample: string | null;
+}
+
 export class EvaluateModel {
   readonly #data: DataModel;
 
@@ -29,6 +42,12 @@ export class EvaluateModel {
 
   list = $state.raw<StudyList>({ studies: [], broken: [] });
   study = $state.raw<StudyView | null>(null);
+  /** What “Evaluate” shows: a study, a new one, readings of a table, or a search. */
+  part = $state<'study' | 'new' | 'table' | 'search'>('study');
+  /** Which side of a study is looked at; the next study is looked at the same way. */
+  tab = $state<StudyTab>('summary');
+  /** The version the next study is about, when something led there. */
+  about = $state<string | null>(null);
   level = $state(0);
   filters = $state.raw<ResultFilter[]>([]);
   order = $state<ResultOrder>('sample');
@@ -49,6 +68,9 @@ export class EvaluateModel {
   }
 
   reset(): void {
+    this.part = 'study';
+    this.tab = 'summary';
+    this.about = null;
     this.list = { studies: [], broken: [] };
     this.forget();
   }
@@ -59,12 +81,32 @@ export class EvaluateModel {
     this.filters = [];
     this.offset = 0;
     this.page = null;
+    this.#wanted = null;
     this.detail = null;
     this.shown = null;
     this.thresholds = null;
     this.comparison = null;
     this.measurement = null;
     this.report = null;
+  }
+
+  place(): EvaluatePlace {
+    const { part, id: study, tab, level, filters, order, offset } = this;
+    return { part, study, search: this.#data.optimize.id, tab, level, filters, order, offset, sample: this.detail?.sample.id ?? null };
+  }
+  async stand(place: EvaluatePlace): Promise<void> {
+    this.part = place.part;
+    this.tab = place.tab;
+    if (place.part === 'search' && place.search !== null && place.search !== this.#data.optimize.id) await this.#data.optimize.open(place.search);
+    if (place.study === null) return;
+    if (place.study !== this.id) await this.open(place.study);
+    if (place.study !== this.id) return;
+    const listed = (p: Pick<EvaluatePlace, 'level' | 'filters' | 'order' | 'offset'>) => JSON.stringify([p.level, p.filters, p.order, p.offset]);
+    if (listed(this) !== listed(place)) {
+      ({ level: this.level, filters: this.filters, order: this.order, offset: this.offset } = place);
+      await this.results();
+    }
+    if (place.sample !== null && place.sample !== this.detail?.sample.id) await this.look(place.sample);
   }
 
   readonly id = $derived(this.study?.record.id ?? null);
@@ -132,6 +174,7 @@ export class EvaluateModel {
   async choose(level: number): Promise<void> {
     this.level = level;
     this.offset = 0;
+    this.#wanted = null;
     this.detail = null;
     this.shown = null;
     this.thresholds = null;
@@ -142,18 +185,32 @@ export class EvaluateModel {
     await this.results();
   }
 
+  /** The one asked for last: the arrows go on from it, and a late answer for another is dropped. */
+  #wanted: string | null = null;
   async look(sample: string): Promise<void> {
     const [study, path] = [this.id, this.#data.path];
     if (study === null || path === null) return;
+    this.#wanted = sample;
     await this.#data.guard(async () => {
       const [detail, shown] = await Promise.all([
         this.#data.ask({ op: 'result', study, sample, level: this.level }),
         this.#data.api.show(path, null, { of: 'result', study, sample, level: this.level }, [], 'result'),
       ]);
-      if (this.id !== study) return;
+      if (this.id !== study || this.#wanted !== sample) return;
       this.detail = detail;
       this.shown = shown;
     });
+  }
+
+  /** The result after or before the one that is looked at, also on the next page. */
+  async step(by: 1 | -1): Promise<void> {
+    const at = this.page?.results.findIndex((r) => r.sample === (this.#wanted ?? this.detail?.sample.id)) ?? -1;
+    const next = this.offset + at + by;
+    if (!this.page || (at < 0 && by < 0) || next < 0 || next >= this.page.total) return;
+    const start = next - (next % RESULTS_A_PAGE);
+    if (start !== this.offset) await this.turn(start);
+    const row = this.page?.results[next - start];
+    if (row) await this.look(row.sample);
   }
 
   async sweep(subject: ThresholdSubject, costs: { acceptance: number; rejection: number } | null): Promise<void> {

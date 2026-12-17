@@ -215,6 +215,28 @@ fn a_number_leads_back_to_its_samples() {
     );
     assert_eq!(names(json!([{"is": "group", "group": "p1"}])), [3, 4]);
 
+    // As many as the number itself counts, where it counts samples.
+    let level = study.summary().unwrap().levels.remove(0);
+    for (metric, of) in [
+        ("acceptance.false_acceptance", [5].as_slice()),
+        ("acceptance.false_rejection", &[2]),
+        ("labels.accuracy", &[2, 5]),
+        ("objects.recall", &[5]),
+        ("objects.precision", &[2]),
+        ("execution.invalid", &[]),
+    ] {
+        let found = level.metric(metric).unwrap();
+        let (part, all) = found.counts.unwrap();
+        let wrong = if found.better == Better::Higher {
+            all - part
+        } else {
+            part
+        };
+        assert_eq!(wrong as usize, of.len(), "{metric}");
+        assert_eq!(names(json!([ResultFilter::behind(metric)])), of, "{metric}");
+    }
+    assert_eq!(ResultFilter::behind("labels.precision.good"), None);
+
     let detail = study.detail(&d, &SampleId::numbered(4), 0).unwrap();
     assert_eq!(detail.truth.len(), 3);
     assert_eq!(detail.evidence.objects.unwrap().found, 2);
@@ -708,7 +730,7 @@ fn a_report_says_all_of_it_and_no_text_becomes_markup() {
     for part in [
         "Not good enough.",
         "One lamp only.",
-        "Defective parts accepted (1)",
+        "False accepts (1)",
         "v0001",
         "sha256:",
         "fnv1a64:",
@@ -944,4 +966,98 @@ fn a_sample_with_several_labels_is_judged_by_all_of_them() {
     near(number(&level, "labels.recall.bent"), 0.0);
     // Two right of three true ones, nothing false: 2 · 2 / (2 + 3).
     near(number(&level, "labels.micro_f1"), 0.8);
+}
+
+/// Two plates of one size are two parts: what is drawn on one means nothing
+/// on the other until somebody says so, and then that is written down.
+#[test]
+fn a_shape_of_another_picture_needs_a_relation_or_a_named_assumption() {
+    use ov_session::PictureSpace;
+    let root = folder();
+    drop(dataset(&root, &PLATES));
+    let place = root.join("plates");
+    let desk = crate::service::Desk::new(registry(), RunHost::default());
+    let ask = |request: serde_json::Value| {
+        let request = serde_json::from_value(request).unwrap();
+        unwatched(|w| desk.ask(&place, None, request, &me(), w))
+    };
+    let id = |n: u32| format!("s{n:06}");
+    let space = |n: u32| {
+        let sample = SampleId::numbered(n.into());
+        PictureSpace::of(&desk.pixels(&place, None, &sample, None).unwrap())
+    };
+    let known = ask(json!({"op": "sample", "sample": id(3)})).unwrap();
+    let drawn = &known["annotations"].as_array().unwrap();
+    let scratch = drawn.iter().find(|a| a["class"] == "scratch").unwrap();
+    let carry = |to: u32, more: serde_json::Value| {
+        let mut request = json!({"op": "carry", "sample": id(to), "class": "scratch", "shape": scratch["geometry"],
+            "from": {"name": "plate 3", "picture": space(3), "sample": id(3), "annotation": scratch["id"]}});
+        let all = request.as_object_mut().unwrap();
+        all.extend(more.as_object().unwrap().clone());
+        ask(request)
+    };
+
+    let unknown = carry(5, json!({})).unwrap();
+    assert_eq!(unknown["carry"]["problem"]["code"], "images-not-registered");
+    assert_eq!(unknown["carry"]["choices"], json!(["same_pixels"]));
+    assert!(unknown["carry"]["shape"].is_null());
+    let refused = carry(5, json!({"apply": true})).unwrap_err();
+    assert_eq!(refused.code, "images-not-registered");
+
+    let made = carry(5, json!({"apply": true, "assume": "same_pixels"})).unwrap();
+    let new = &made["applied"]["annotations"][0];
+    let sample = ask(json!({"op": "sample", "sample": id(5)})).unwrap();
+    let all = sample["annotations"].as_array().unwrap();
+    let proposal = all.iter().find(|a| &a["id"] == new).unwrap();
+    assert_eq!(proposal["state"], "proposed", "a person confirms it");
+    assert_eq!(proposal["geometry"], scratch["geometry"]);
+    let provenance = &proposal["provenance"];
+    assert_eq!(provenance["from_sample"], id(3));
+    assert_eq!(provenance["from_annotation"], scratch["id"]);
+    let said = &provenance["configuration"];
+    assert_eq!(
+        (&said["relation"], &said["assumed"]),
+        (&json!("unrelated"), &json!("same_pixels"))
+    );
+
+    // The same picture needs no word; a source that is not what it says is refused.
+    let same = carry(3, json!({})).unwrap();
+    assert_eq!(same["carry"]["relation"], "same_acquisition");
+    assert!(same["carry"]["problem"].is_null());
+    let wrong = carry(
+        5,
+        json!({"from": {"name": "plate 4", "picture": space(3), "sample": id(4)}}),
+    );
+    assert_eq!(wrong.unwrap_err().code, "source-changed");
+    let mut shape = scratch["geometry"].clone();
+    shape["value"]["width"] = json!(1.0);
+    let changed = carry(5, json!({"shape": shape}));
+    assert_eq!(changed.unwrap_err().code, "source-changed");
+    // A window gives `70.0` back as `70`: it is the same shape.
+    fn as_a_window_writes(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Number(n) => {
+                let x = n.as_f64().unwrap();
+                if x.fract() == 0.0 {
+                    *value = json!(x as i64);
+                }
+            }
+            serde_json::Value::Object(all) => all.values_mut().for_each(as_a_window_writes),
+            serde_json::Value::Array(all) => all.iter_mut().for_each(as_a_window_writes),
+            _ => {}
+        }
+    }
+    let mut rewritten = scratch["geometry"].clone();
+    as_a_window_writes(&mut rewritten);
+    assert_ne!(rewritten, scratch["geometry"]);
+    let again = carry(5, json!({"shape": rewritten})).unwrap();
+    assert_eq!(again["carry"]["choices"], json!(["same_pixels"]));
+    // Off the picture it is nothing.
+    shape["value"]["center"]["x"] = json!(900.0);
+    let outside = carry(
+        3,
+        json!({"shape": shape, "from": {"name": "elsewhere", "picture": space(3)}}),
+    );
+    let outside = outside.unwrap();
+    assert_eq!(outside["carry"]["problem"]["code"], "outside-picture");
 }

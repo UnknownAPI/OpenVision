@@ -157,6 +157,11 @@ async function main() {
     await page.waitFor(`${q(id)} !== null && !${q(id)}.disabled`, `${id} to be usable`, 20_000);
     await page.click(tid(id));
   };
+  /** Takes a shape of the class: the one on the button, or one of the others. */
+  const shape = async (id) => {
+    if (!(await page.evaluate(`${q('tool-' + id)} !== null`))) await click('tool-shapes');
+    await click(`tool-${id}`);
+  };
   const has = (id, wanted, waitMs = 30_000) =>
     page.waitFor(`(${q(id)}?.innerText ?? '').replace(/\\s+/g, ' ').includes(${JSON.stringify(wanted)})`, `${id}: ${wanted}`, waitMs);
   const choose = async (id, value) => {
@@ -261,10 +266,9 @@ async function main() {
   check(new Set(Object.keys(PICTURES).map(id)).size === 6, 'every picture has a sample');
   await page.click(tile(id('plate_1')));
   await has('data-selected', '1 selected');
-  await choose('data-bulk-field', 'camera');
   await changing('a value', async () => {
-    await put('data-bulk-value', 'left');
-    await click('data-bulk-field-do');
+    await put('data-bulk-camera', 'left');
+    await page.key('Enter', { keyCode: 13 });
   });
   check(sample(id('plate_1')).metadata.camera === 'left', 'metadata of a sample is stored');
   // The first three to train with, the others to test.
@@ -274,8 +278,7 @@ async function main() {
     await page.mouse('mousePressed', x, y, { modifiers: 8 });
     await page.mouse('mouseReleased', x, y, { modifiers: 8 });
     await has('data-selected', '3 selected');
-    await choose('data-bulk-partition', partition);
-    await changing(partition, () => click('data-bulk-partition-do'));
+    await changing(partition, () => choose('data-bulk-partition', partition));
   }
   const groups = ov('data', 'query', dataset, '--group-by', 'partition').groups;
   check(['train', 'test'].every((p) => groups.find((g) => g.value === p)?.samples === 3), 'a range of samples goes into a partition at once');
@@ -292,7 +295,7 @@ async function main() {
   await open(id('plate_1'));
   await changing('a label', () => click('label-bad'));
   await click('class-dirt');
-  await click('tool-std.rectangle');
+  await shape('std.rectangle');
   await changing('a rectangle', () => drag([20, 20], [40, 34]));
   // A sample nothing is said of has no list.
   const drawn = (name, cls) => (sample(id(name)).annotations ?? []).filter((a) => a.class === cls && a.geometry);
@@ -316,7 +319,7 @@ async function main() {
   await changing('redo', () => click('data-redo'));
   check(size(drawn('plate_1', 'dirt')[0])[0] === changed, 'redo makes it again');
 
-  await click('tool-std.polygon');
+  await shape('std.polygon');
   for (const p of [[100, 20], [130, 20], [130, 50]]) {
     await press(p);
     await page.pause(60);
@@ -346,7 +349,7 @@ async function main() {
       await page.waitFor(`(${select} ?? null) !== null`, label);
       await page.evaluate(`(() => { const s = ${select}; s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     };
-    await set(`What ${port} becomes`, value);
+    await set(`Target of ${port}`, value);
     await set(`Class of ${port}`, cls);
   };
   // It runs on what is selected: the editor left one sample selected.
@@ -354,13 +357,19 @@ async function main() {
   await click('data-select-all');
   await has('data-selected', '6 selected');
   await tab('assist');
+  // Built as the samples are: the filter above, the ways at the left, what was found in the middle, settings at the side.
+  check(await page.evaluate(`${q('assist-filter')}?.querySelector('[data-testid="data-filter"]') != null && ${q('assist-way-generate')} !== null && ${q('assist-empty')} !== null`), 'the proposals have the filter above, the ways at the left and an empty middle');
+  check((await text('assist-scope')).includes('6 selected'), 'they say which samples they are for');
   answer(file('find.ovflow.json'));
   await click('workflow-pick');
   await has('workflow-name', 'Bright things');
+  await has('assist-way-generate', 'Bright things');
+  check(true, 'the way at the left names the workflow chosen');
   await become('blobs', 'annotations', 'dirt');
   const before = info().revision;
   await click('propose-try');
   await has('proposal-counts', '4 annotations on 3 of 6 samples');
+  check(await page.evaluate(`${q('assist-found-list')}?.querySelector('[data-testid="proposal-counts"]') != null && ${q('assist-empty')} === null`), 'the preview stands in the middle');
   check(info().revision === before, 'trying a workflow stores nothing');
   await changing('the proposals', () => click('propose-store'));
   const proposed = drawn('plate_2', 'dirt');
@@ -378,27 +387,51 @@ async function main() {
   // The workflow finds nothing on the dark one; a person boxes it in.
   await open(id('plate_5'));
   check(drawn('plate_5', 'dirt').length === 0, 'nothing is proposed where the workflow is blind');
-  await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('A workflow that helps')).click()`);
+  await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('Assisting workflow')).click()`);
   answer(file('in_box.ovflow.json'));
   await click('workflow-pick');
   await has('workflow-name', 'Bright in the box');
   await become('mask', 'annotations', 'print');
   await click('class-print');
   await click('tool-assist-box');
+  // What the picture says from the moment the box is let go: the box, and that it waits for its answer.
+  await page.evaluate(`(() => {
+    const canvas = ${q('data-canvas')};
+    window.__ovPending = [];
+    new MutationObserver(() => window.__ovPending.push({ pending: canvas.dataset.pending ?? null, prompts: canvas.dataset.prompts ?? null, found: ${q('assist-found')} !== null }))
+      .observe(canvas, { attributes: true, attributeFilter: ['data-pending', 'data-prompts'] });
+  })()`);
   await drag([100, 20], [140, 60]);
   await there('assist-accept');
+  const seen = await page.evaluate('window.__ovPending');
+  const waiting = seen.find((s) => s.pending === 'true');
+  check(waiting && waiting.prompts === '1' && !waiting.found, `the box is shown waiting before the answer (${JSON.stringify(seen)})`);
+  await page.waitFor(`${q('data-canvas')}.dataset.pending === undefined && ${q('assist-found')}?.dataset.fresh === 'true'`, 'the answer to this box');
+  check(true, 'the answer shown is the one to this box, and it no longer waits');
   check(drawn('plate_5', 'print').length === 0, 'what is found in the box is only shown');
   await changing('keeping it', () => click('assist-accept'));
   check(drawn('plate_5', 'print')[0]?.geometry.type === 'std.mask', 'what is kept is stored as an area');
   await changing('taking it back', () => click('data-undo'));
   await click('class-dirt');
-  await click('tool-std.rectangle');
+  await shape('std.rectangle');
   await changing('what it is', () => drag([110, 30], [130, 50]));
   await click(`annotation-${drawn('plate_5', 'dirt')[0].id}`);
   await changing('reviewing', () => click('review-accepted'));
   await open(id('plate_4'));
   await click(`annotation-${drawn('plate_4', 'dirt')[0].id}`);
   await changing('reviewing', () => click('review-accepted'));
+
+  console.log('quality');
+  await tab('quality');
+  check(await page.evaluate(`${q('quality-filter')}?.querySelector('[data-testid="data-filter"]') != null`), 'the analyses have the filter of the samples above');
+  await click('quality-check');
+  await click('quality-run');
+  await there('check-counts');
+  await page.waitFor(`!['Not run', ''].includes(${q('quality-status-check')}?.innerText ?? '')`, 'the checks listed with what they found');
+  check(await page.evaluate(`${q('quality-found')}?.querySelector('[data-testid="check-counts"]') != null && ${q('quality-settings')} === null`), 'what the checks found stands in the middle; they need no settings');
+  await click('quality-duplicates');
+  await there('quality-settings');
+  check(true, 'an analysis with settings shows them at the side');
 
   console.log('a version');
   await click('data-freeze');
@@ -441,13 +474,13 @@ async function main() {
   check(metric('objects.precision').value.value === 1, 'what is found is there');
   await has('study-metrics-table', '1 / 2');
   // The requirement asks for 30 independent cases by default; there are 2.
-  check(summary.gates[0].verdict === 'insufficient_evidence' && (await text('study-gates')).includes('insufficient evidence'), 'two cases are too few to decide a requirement, and the studio says so');
+  check(summary.gates[0].verdict === 'insufficient_evidence' && (await text('study-gates')).includes('Insufficient evidence'), 'two cases are too few to decide a requirement, and the studio says so');
   await shot('164-data-study');
   await click('study-tab-results');
   await choose('results-filter', 'missed');
   await has('results-total', '1 results');
   await click(`result-${id('plate_5')}`);
-  await has('result-detail', '0 things found, 1 missed');
+  await has('result-detail', '0 detected, 1 missed');
   await page.waitFor(`${q('result-canvas')}?.dataset.ready === 'true'`, 'the picture of the result');
   check(true, 'the failed sample is shown with what is known of it');
   await shot('165-data-result');
@@ -512,7 +545,7 @@ async function main() {
   async function pointing(what, workflow, name, things, trained, picture) {
     console.log(what);
     await open(id('plate_2'));
-    await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('A workflow that helps')).click()`);
+    await page.evaluate(`[...document.querySelectorAll('summary')].find((s) => s.innerText.includes('Assisting workflow')).click()`);
     answer(workflow);
     await click('workflow-pick');
     await has('workflow-name', name);

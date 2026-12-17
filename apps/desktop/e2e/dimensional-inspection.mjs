@@ -135,7 +135,7 @@ async function main() {
 
   console.log('save, then run the saved file with the CLI');
   for (const id of ['guard_band', 'mode']) {
-    await page.click(variable(id, '[title="Use the default again"]'));
+    await page.click(variable(id, '[data-testid^="variable-reset-"]'));
   }
   await run();
   await page.waitFor(`${value('pass')} === 'false' && ${validity('pass')} === 'valid'`, 'the run with the defaults again', 30_000);
@@ -167,7 +167,7 @@ try {
   await main();
 } catch (error) {
   failure = error;
-  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+  if (page) writeFileSync(join(output, 'dimensional-inspection-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
 }
 app.kill();
 await new Promise((resolve) => setTimeout(resolve, 300));

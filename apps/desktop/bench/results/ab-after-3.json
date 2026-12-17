@@ -1,0 +1,140 @@
+{
+ "format": "openvision.component_bench",
+ "taken": "2026-12-14T07:51:22.717Z",
+ "processor": "Intel(R) Core(TM) Ultra 7 356H",
+ "on_battery": "yes",
+ "slowed_down": 1,
+ "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+ "rounds": 3,
+ "number": "median of the rounds",
+ "results": {
+  "2000 samples, as fast as can be": {
+   "median": {
+    "latency_p50": 35.3,
+    "latency_p95": 55.9,
+    "frame_p95": 16.9,
+    "frame_max": 17.2,
+    "late": 0,
+    "frames": 193,
+    "long_tasks": 0,
+    "elements_made": 3086,
+    "script_ms": 222.2,
+    "layout_ms": 162.8,
+    "without_picture": 59.8,
+    "pictures_after_ms": 193.4,
+    "asked": 492
+   },
+   "rounds": [
+    {
+     "latency_p50": 34.5,
+     "latency_p95": 55.5,
+     "frame_p95": 16.9,
+     "frame_max": 33.2,
+     "late": 1,
+     "frames": 193,
+     "long_tasks": 0,
+     "elements_made": 3086,
+     "script_ms": 222.2,
+     "layout_ms": 162.8,
+     "without_picture": 59.8,
+     "pictures_after_ms": 187.2,
+     "asked": 492
+    },
+    {
+     "latency_p50": 35.3,
+     "latency_p95": 55.9,
+     "frame_p95": 17,
+     "frame_max": 17.2,
+     "late": 0,
+     "frames": 216,
+     "long_tasks": 0,
+     "elements_made": 3308,
+     "script_ms": 304.1,
+     "layout_ms": 224.8,
+     "without_picture": 55.5,
+     "pictures_after_ms": 193.4,
+     "asked": 534
+    },
+    {
+     "latency_p50": 37.2,
+     "latency_p95": 56.4,
+     "frame_p95": 16.9,
+     "frame_max": 17.1,
+     "late": 0,
+     "frames": 189,
+     "long_tasks": 0,
+     "elements_made": 3016,
+     "script_ms": 208.3,
+     "layout_ms": 157.2,
+     "without_picture": 61.6,
+     "pictures_after_ms": 272.3,
+     "asked": 489
+    }
+   ]
+  },
+  "2000 samples, as one reads": {
+   "median": {
+    "latency_p50": 30.3,
+    "latency_p95": 46.5,
+    "frame_p95": 17,
+    "frame_max": 17.2,
+    "late": 0,
+    "frames": 254,
+    "long_tasks": 0,
+    "elements_made": 1221,
+    "script_ms": 246.7,
+    "layout_ms": 118.6,
+    "without_picture": 0,
+    "pictures_after_ms": 0.1,
+    "asked": 352
+   },
+   "rounds": [
+    {
+     "latency_p50": 29.8,
+     "latency_p95": 46.5,
+     "frame_p95": 17,
+     "frame_max": 17.3,
+     "late": 0,
+     "frames": 253,
+     "long_tasks": 0,
+     "elements_made": 1221,
+     "script_ms": 246.7,
+     "layout_ms": 118.6,
+     "without_picture": 0,
+     "pictures_after_ms": 0.1,
+     "asked": 352
+    },
+    {
+     "latency_p50": 31.1,
+     "latency_p95": 49.3,
+     "frame_p95": 17,
+     "frame_max": 17.2,
+     "late": 0,
+     "frames": 258,
+     "long_tasks": 0,
+     "elements_made": 1221,
+     "script_ms": 184.2,
+     "layout_ms": 93.3,
+     "without_picture": 0,
+     "pictures_after_ms": 0,
+     "asked": 352
+    },
+    {
+     "latency_p50": 30.3,
+     "latency_p95": 43.2,
+     "frame_p95": 17,
+     "frame_max": 17.2,
+     "late": 0,
+     "frames": 254,
+     "long_tasks": 0,
+     "elements_made": 1221,
+     "script_ms": 264.1,
+     "layout_ms": 119,
+     "without_picture": 0,
+     "pictures_after_ms": 0.1,
+     "asked": 352
+    }
+   ]
+  }
+ }
+}

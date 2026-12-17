@@ -7,6 +7,12 @@ purpose, against independent references. Nothing here is needed by the core
 tests or downloaded during ordinary execution, and no model weights or
 photographs are committed.
 
+The manifest is also built into `ov-workbench`: in the window a person can fetch one
+model (Resources, *Download pretrained model…*) after its licence, source, size and
+SHA-256 were shown, with the same checks as `fetch.mjs`
+([projects.md](../../docs/projects.md#pretrained-models)). A change of the manifest
+changes what the window offers.
+
 | File | What |
 | --- | --- |
 | `manifest.json` | every artifact: role, task, model file and SHA-256, opset, schema, labels, origin, licence and its caveats, and each file's pinned URL, size and SHA-256 |

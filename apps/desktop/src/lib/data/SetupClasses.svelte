@@ -1,191 +1,137 @@
 <script lang="ts">
-  // The classes annotations can have. A class keeps its identifier when it
-  // is renamed; removing one that is used asks what becomes of its
-  // annotations.
-  import type { Acceptance } from '$lib/bindings/Acceptance';
+  // The classes of the annotation schema: the list of them, and the one that is
+  // looked at. A class keeps its identifier when it is renamed; deleting one
+  // that is used asks what becomes of its annotations.
+  import Plus from '@lucide/svelte/icons/plus';
+  import Search from '@lucide/svelte/icons/search';
+  import { untrack } from 'svelte';
   import type { ClassDefinition } from '$lib/bindings/data/ClassDefinition';
   import type { ClassMigration } from '$lib/bindings/data/ClassMigration';
   import type { ClassRole } from '$lib/bindings/data/ClassRole';
-  import type { MetadataField } from '$lib/bindings/data/MetadataField';
-  import type { Skeleton } from '$lib/bindings/data/Skeleton';
   import type { Loose } from '$lib/backend/data';
   import { Button } from '$lib/components/ui/button';
+  import { PALETTE } from '$lib/components/ui/color';
+  import { Select } from '$lib/components/ui/select';
   import type { DataModel } from '$lib/state/data.svelte';
   import type { TypeMap } from '$lib/types';
+  import ClassEditor from './ClassEditor.svelte';
+  import { roleName, ROLES } from './classes';
+  import DeleteClass from './DeleteClass.svelte';
+  import Empty from './Empty.svelte';
   import { identifier } from './show';
 
   let { data, types }: { data: DataModel; types: TypeMap } = $props();
   const schema = $derived(data.overview!.header.schema);
-  const ROLES: { role: ClassRole; text: string }[] = [
-    { role: 'label', text: 'says what a whole sample is' },
-    { role: 'object', text: 'a thing with a place' },
-    { role: 'region', text: 'an area of pixels' },
-    { role: 'ignore', text: 'an area evaluations leave out' },
-    { role: 'background', text: 'what is nothing else' },
-  ];
-  const ACCEPTANCE: Acceptance[] = ['accept', 'reject', 'rework', 'review', 'undecided'];
-  const LIMITS = [
-    ['minimum_count', 'at least'],
-    ['maximum_count', 'at most'],
-    ['minimum_area', 'pixels from'],
-    ['maximum_area', 'pixels to'],
-    ['maximum_overlap', 'overlap to'],
-  ] as const;
-  const COLORS = ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7'];
   // Forms with a drawing gesture, and what is painted.
-  const drawable = $derived([...types.values()].filter((t) => t.creation || t.id === 'std.mask'));
+  const forms = $derived([...types.values()].filter((t) => t.creation || t.id === 'std.mask'));
+  /** From this many on there is a field to find one. */
+  const MANY = 8;
 
   let name = $state('');
   let role = $state<ClassRole>('label');
-  let chosen = $state<string | null>(null);
-  const cls = $derived(schema.classes.find((c) => c.id === chosen) ?? null);
-  let moved = $state('');
+  let wanted = $state('');
+  let deleting = $state.raw<ClassDefinition | null>(null);
+  const cls = $derived(schema.classes.find((c) => c.id === data.classShown) ?? null);
+  const shown = $derived(schema.classes.filter((c) => `${c.name} ${c.id} ${roleName(c.role)}`.toLowerCase().includes(wanted.trim().toLowerCase())));
+  const taken = $derived(schema.classes.some((c) => c.id === identifier(name)));
+
+  /** How many samples have each class, for what is looked at now. */
+  let used = $state.raw<Record<string, number> | null>(null);
+  const looked = $derived(`${data.overview?.revision}/${data.version}`);
+  $effect(() => {
+    const at = looked;
+    void untrack(() => data.classUse()).then((counts) => {
+      if (at === looked) used = counts;
+    });
+  });
+  const usedBy = (id: string) => (used === null ? null : (used[id] ?? 0));
 
   async function store(classes: ClassDefinition[], migrate: Record<string, ClassMigration> = {}, single = schema.single_label ?? false): Promise<boolean> {
     return (await data.edit({ edit: 'set_schema', schema: { ...schema, classes, single_label: single } as Loose<typeof schema>, migrate })) !== null;
   }
   async function add(): Promise<void> {
     const id = identifier(name);
-    const made: ClassDefinition = { id, name: name.trim(), role, color: COLORS[schema.classes.length % COLORS.length]! };
-    if (id && (await store([...schema.classes, made]))) {
+    const free = PALETTE.find((p) => !schema.classes.some((c) => c.color === p.color)) ?? PALETTE[schema.classes.length % PALETTE.length]!;
+    if (id && !taken && (await store([...schema.classes, { id, name: name.trim(), role, color: free.color }]))) {
       name = '';
-      chosen = id;
+      data.classShown = id;
     }
   }
-  function change(part: Partial<Record<keyof ClassDefinition, unknown>>): void {
-    const next = Object.fromEntries(Object.entries({ ...cls!, ...part }).filter(([, v]) => v !== undefined && v !== '')) as unknown as ClassDefinition;
-    void store(schema.classes.map((c) => (c.id === next.id ? next : c)));
-  }
-  async function remove(): Promise<void> {
-    const id = cls!.id;
-    if (await store(schema.classes.filter((c) => c.id !== id), { [id]: moved ? { do: 'become', class: moved } : { do: 'delete' } })) chosen = null;
-  }
-
-  const numeric = (text: string) => (text.trim() === '' || !Number.isFinite(Number(text)) ? undefined : Number(text));
-  const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
-  /** One attribute per line: `severity: light | heavy`, or only a name for free text. */
-  function attributes(text: string): MetadataField[] | undefined {
-    const all = lines(text).map((line): MetadataField => {
-      const [title = '', values] = line.split(':').map((p) => p.trim());
-      const before = cls!.attributes?.find((a) => a.name === title) ?? { id: identifier(title), name: title, kind: 'text' as const };
-      const allowed = values?.split('|').map((v) => v.trim()).filter(Boolean) ?? [];
-      return allowed.length > 0 ? { ...before, kind: 'choice', allowed } : before;
+  async function remove(id: string, to: string | null): Promise<void> {
+    deleting = null;
+    if (to === null) return;
+    // Those below it lose their parent, nothing else.
+    const rest = schema.classes.filter((c) => c.id !== id).map((c) => {
+      const { parent, ...others } = c;
+      return parent === id ? others : c;
     });
-    return all.length > 0 ? all : undefined;
+    if (await store(rest, { [id]: to ? { do: 'become', class: to } : { do: 'delete' } })) data.classShown = null;
   }
-  /** One landmark per line; `a - b` joins two of them. */
-  function skeleton(text: string): Skeleton | undefined {
-    const all = lines(text);
-    const points = all.filter((l) => !l.includes(' - ')).map((l) => cls!.skeleton?.points.find((p) => p.name === l) ?? { id: identifier(l), name: l });
-    const id = (n: string) => points.find((p) => p.name === n.trim())?.id;
-    const edges = all.flatMap((l): [string, string][] => {
-      const [a, b] = l.includes(' - ') ? l.split(' - ').map(id) : [];
-      return a && b ? [[a, b]] : [];
-    });
-    return points.length > 0 ? { points, edges } : undefined;
-  }
-  const pointName = (id: string) => cls?.skeleton?.points.find((p) => p.id === id)?.name ?? id;
-  const skeletonText = $derived([...(cls?.skeleton?.points ?? []).map((p) => p.name), ...(cls?.skeleton?.edges ?? []).map(([a, b]) => `${pointName(a)} - ${pointName(b)}`)].join('\n'));
-  const attributeText = $derived((cls?.attributes ?? []).map((a) => (a.allowed ? `${a.name}: ${a.allowed.join(' | ')}` : a.name)).join('\n'));
 </script>
 
-<div class="flex flex-col gap-3" data-testid="setup-classes-view">
-  <form
-    class="flex flex-wrap items-center gap-2"
-    onsubmit={(e) => {
-      e.preventDefault();
-      void add();
-    }}
-  >
-    <input class="ov-select w-40" bind:value={name} placeholder="new class" aria-label="Name of the new class" disabled={!data.draft} data-testid="class-new" />
-    <select class="ov-select" bind:value={role} aria-label="What it says" data-testid="class-role">
-      {#each ROLES as r (r.role)}<option value={r.role}>{r.text}</option>{/each}
-    </select>
-    <Button size="xs" type="submit" disabled={!data.draft || identifier(name) === ''} data-testid="class-add">Add</Button>
-    <label class="ml-auto flex items-center gap-1"><input type="checkbox" disabled={!data.draft} checked={schema.single_label ?? false} onchange={(e) => store(schema.classes, {}, e.currentTarget.checked)} />a sample has at most one label</label>
-  </form>
-  <div class="grid gap-4 md:grid-cols-[16rem_1fr]">
-    <ul class="self-start border">
-      {#each schema.classes as c (c.id)}
-        <li>
-          <button class="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-accent {chosen === c.id ? 'bg-accent' : ''}" onclick={() => (chosen = c.id)} data-testid="class-row-{c.id}">
-            <span class="size-2.5 rounded-full border" style:background={c.color ?? 'transparent'}></span>
-            <span class="flex-1 truncate" class:line-through={c.retired}>{c.name}</span>
-            <span class="text-muted-foreground">{c.role}</span>
-          </button>
-        </li>
-      {:else}
-        <li class="p-2 text-muted-foreground">No classes yet.</li>
-      {/each}
-    </ul>
-    {#if cls}
-      {#key `${cls.id}/${data.overview!.revision}`}
-        <fieldset class="flex max-w-xl flex-col gap-2" disabled={!data.draft} data-testid="class-form">
-          <p class="font-mono text-muted-foreground">{cls.id}</p>
-          <div class="flex items-center gap-2">
-            <input class="ov-select flex-1" value={cls.name} onchange={(e) => change({ name: e.currentTarget.value.trim() || cls.name })} aria-label="Name" data-testid="class-name" />
-            <input type="color" value={cls.color ?? '#888888'} onchange={(e) => change({ color: e.currentTarget.value })} aria-label="Colour" />
+<div class="grid items-start gap-5 md:grid-cols-[17rem_minmax(0,1fr)]" data-testid="setup-classes-view">
+  <div class="flex min-w-0 flex-col gap-2">
+    {#if data.draft}
+      <form
+        class="flex flex-col gap-1.5"
+        onsubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+      >
+        <input class="ov-field" bind:value={name} placeholder="New class" aria-label="Name of the new class" aria-invalid={taken} title={taken ? `A class with the identifier ${identifier(name)} exists` : undefined} data-testid="class-new" />
+        <div class="flex gap-1.5">
+          <Select class="min-w-0 flex-1" bind:value={role} aria-label="Annotation type of the new class" data-testid="class-role">
+            {#each ROLES as r (r.role)}<option value={r.role} title={r.about}>{r.name}</option>{/each}
+          </Select>
+          <Button size="xs" class="h-6.5" type="submit" disabled={identifier(name) === '' || taken} data-testid="class-add"><Plus />Add class</Button>
+        </div>
+      </form>
+    {/if}
+    {#if schema.classes.length >= MANY}
+      <label class="relative"><Search class="pointer-events-none absolute top-1.5 left-2 size-3.5 text-muted-foreground" /><input class="ov-field w-full pl-7!" bind:value={wanted} placeholder="Find a class" aria-label="Find a class" spellcheck="false" /></label>
+    {/if}
+    {#if schema.classes.length > 0}
+      <ul class="flex flex-col gap-px">
+        {#each shown as c (c.id)}
+          {@const count = usedBy(c.id)}
+          <li>
+            <button class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left {data.classShown === c.id ? 'bg-chosen' : 'hover:bg-accent'}" aria-current={data.classShown === c.id} onclick={() => (data.classShown = c.id)} data-testid="class-row-{c.id}">
+              <span class="size-3 shrink-0 rounded-sm" style:background={c.color ?? 'var(--muted)'}></span>
+              <span class="min-w-0 flex-1"><span class="block truncate" class:text-muted-foreground={c.retired}>{c.name}</span><small class="block truncate text-2xs text-muted-foreground">{roleName(c.role)}{c.retired ? ' · Deprecated' : ''}</small></span>
+              {#if count}<span class="text-2xs text-muted-foreground tabular-nums" title="{count} samples">{count}</span>{/if}
+            </button>
+          </li>
+        {:else}<li class="px-2 py-1 text-muted-foreground">No class matches “{wanted}”.</li>{/each}
+      </ul>
+      {#if schema.classes.some((c) => c.role === 'label')}
+        <div class="flex flex-col gap-1 border-t pt-2">
+          <span class="text-muted-foreground">Classifications per sample</span>
+          <div class="ov-pick" role="group" aria-label="Classifications per sample">
+            <button class="flex-1" disabled={!data.draft} aria-pressed={schema.single_label ?? false} title="Multiclass: one classification excludes the others" onclick={() => store(schema.classes, {}, true)} data-testid="class-single">At most one</button>
+            <button class="flex-1" disabled={!data.draft} aria-pressed={!schema.single_label} title="Multi-label: several classifications can apply" onclick={() => store(schema.classes, {}, false)} data-testid="class-several">Several</button>
           </div>
-          <textarea class="ov-select h-12" value={cls.description ?? ''} placeholder="When is it this class, and when not?" onchange={(e) => change({ description: e.currentTarget.value.trim() })} aria-label="Description"></textarea>
-          <label class="flex items-center gap-2">
-            <span class="w-32">Part of</span>
-            <select class="ov-select" value={cls.parent ?? ''} onchange={(e) => change({ parent: e.currentTarget.value })}>
-              <option value="">nothing</option>
-              {#each schema.classes.filter((c) => c.id !== cls.id) as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-            </select>
-          </label>
-          {#if cls.role === 'label'}
-            <label class="flex items-center gap-2">
-              <span class="w-32">What happens to it</span>
-              <select class="ov-select" value={cls.acceptance ?? ''} onchange={(e) => change({ acceptance: e.currentTarget.value })} data-testid="class-acceptance">
-                <option value="">not said</option>
-                {#each ACCEPTANCE as a (a)}<option value={a}>{a}</option>{/each}
-              </select>
-            </label>
-          {:else}
-            <div class="flex items-start gap-2">
-              <span class="w-32 shrink-0">Drawn as</span>
-              <div class="flex flex-wrap gap-x-3">
-                {#each drawable as t (t.id)}
-                  <label class="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={cls.types?.includes(t.id) ?? false}
-                      onchange={(e) => change({ types: e.currentTarget.checked ? [...(cls.types ?? []), t.id] : (cls.types ?? []).filter((i) => i !== t.id) })}
-                      data-testid="class-type-{t.id}"
-                    />{t.display_name}
-                  </label>
-                {/each}
-                {#if !cls.types?.length}<span class="text-muted-foreground">anything</span>{/if}
-              </div>
-            </div>
-            <label class="flex items-start gap-2">
-              <span class="w-32 shrink-0">Landmarks</span>
-              <textarea class="ov-select h-16 flex-1" placeholder={'one name per line\nname - name joins two'} value={skeletonText} onchange={(e) => change({ skeleton: skeleton(e.currentTarget.value) })} data-testid="class-landmarks"></textarea>
-            </label>
-            <label class="flex items-center gap-1"><input type="checkbox" checked={cls.text ?? false} onchange={(e) => change({ text: e.currentTarget.checked })} data-testid="class-text" />carries a transcription</label>
-          {/if}
-          <label class="flex items-center gap-1"><input type="checkbox" checked={cls.measurement ?? false} onchange={(e) => change({ measurement: e.currentTarget.checked })} data-testid="class-measurement" />carries what a measurement should give</label>
-          <label class="flex items-start gap-2">
-            <span class="w-32 shrink-0">Attributes</span>
-            <textarea class="ov-select h-16 flex-1" placeholder={'severity: light | heavy\nremark'} value={attributeText} onchange={(e) => change({ attributes: attributes(e.currentTarget.value) })} data-testid="class-attributes"></textarea>
-          </label>
-          <div class="flex flex-wrap gap-2">
-            {#each LIMITS as [part, title] (part)}
-              <label class="flex items-center gap-1">{title}<input class="ov-select w-16" value={cls[part] ?? ''} onchange={(e) => change({ [part]: numeric(e.currentTarget.value) })} /></label>
-            {/each}
-          </div>
-          <label class="flex items-center gap-1"><input type="checkbox" checked={cls.retired ?? false} onchange={(e) => change({ retired: e.currentTarget.checked })} />no longer offered; what has it stays</label>
-          <div class="flex items-center gap-2 border-t pt-2">
-            Remove it; its annotations
-            <select class="ov-select" bind:value={moved} aria-label="What becomes of its annotations">
-              <option value="">are deleted</option>
-              {#each schema.classes.filter((c) => c.id !== cls.id) as c (c.id)}<option value={c.id}>become {c.name}</option>{/each}
-            </select>
-            <Button size="xs" variant="destructive" onclick={remove} data-testid="class-remove">Remove</Button>
-          </div>
-        </fieldset>
-      {/key}
+        </div>
+      {/if}
     {/if}
   </div>
+  {#if cls}
+    {#key cls.id}
+      <ClassEditor
+        {cls}
+        classes={schema.classes}
+        {forms}
+        used={usedBy(cls.id)}
+        disabled={!data.draft}
+        onchange={(next) => store(schema.classes.map((c) => (c.id === next.id ? next : c)))}
+        onshow={() => data.leadTo([{ is: 'annotations', filter: { class: cls.id } }])}
+        ondelete={() => (deleting = cls)}
+      />
+    {/key}
+  {:else if schema.classes.length > 0}
+    <p class="p-2 text-muted-foreground">Select a class to edit it.</p>
+  {:else}
+    <Empty title="No classes yet">A class is what an annotation states: that a part is good or defective, or where an object or a defect is. Add one to start annotating.</Empty>
+  {/if}
 </div>
+{#if deleting}<DeleteClass cls={deleting} classes={schema.classes} used={usedBy(deleting.id)} answer={(to) => remove(deleting!.id, to)} />{/if}

@@ -315,11 +315,10 @@ pub(crate) fn register(r: &mut Registrar) {
              folder). Fails with `resource-not-found` or `invalid-tolerance-file`.",
         )
         .with_category("Dimensions/Example")
-        .with_input(InputDefinition::new(
-            PortId::from_static("path"),
-            "Path",
-            core_types::STRING,
-        ))
+        .with_input(
+            InputDefinition::new(PortId::from_static("path"), "Path", core_types::STRING)
+                .naming_file(&[".ovtolerance.json"]),
+        )
         .with_output(OutputDefinition::new(
             PortId::from_static("tolerance"),
             "Tolerance",

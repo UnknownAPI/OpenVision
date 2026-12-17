@@ -198,9 +198,9 @@ impl Optimization {
                 "chosen-by-the-same-samples",
                 Info,
                 format!(
-                    "{completed} trials were judged by the same {} independent samples. The best \
-                     of many is partly the luckiest: its numbers here are better than what to \
-                     expect, and it need not be the best one in production.",
+                    "All {completed} trials were evaluated on the same {} independent samples. \
+                     Selection favours chance, so the results of the best trial are \
+                     optimistic. Confirm it on other samples.",
                     found.independent
                 ),
             ));
@@ -210,8 +210,8 @@ impl Optimization {
                 "few-samples",
                 Warning,
                 format!(
-                    "{} independent samples are few: one part more or less changes a rate by \
-                     {:.1} %.",
+                    "Only {} independent samples: a single part changes a rate by {:.1} \
+                     percentage points.",
                     found.independent,
                     100.0 / (found.independent.max(1)) as f64
                 ),
@@ -222,8 +222,9 @@ impl Optimization {
                 "not-told-apart",
                 Info,
                 format!(
-                    "By `{}` trial {} is the best, but the intervals of {} other usable trials \
-                     contain its value: these samples do not tell them apart.",
+                    "Trial {1} has the best `{0}`, but its value lies within the intervals of \
+                     {2} other usable trials: the difference is not significant on these \
+                     samples.",
                     b.metric,
                     b.trial,
                     b.alike.len()
@@ -277,9 +278,9 @@ impl Optimization {
                         "better-than-before",
                         Info,
                         format!(
-                            "By `{}` trial {} is better than the settings there are, and the \
-                             interval of the paired difference does not contain zero. It was \
-                             chosen by these samples, so the difference is likely smaller.",
+                            "Trial {1} improves `{0}` over the baseline; the interval of the \
+                             paired difference excludes zero. It was selected on these \
+                             samples, so the real improvement is likely smaller.",
                             b.metric, b.trial
                         ),
                     )

@@ -9,6 +9,10 @@
   // selection as block means (ADR 0059) and draws them in grey levels from
   // the finite minimum to the maximum; it is a picture of numbers, labelled
   // as such, not an image of the scene.
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import { Button } from '$lib/components/ui/button';
+  import { NumberField } from '$lib/components/ui/number';
   import type { FeatureMap } from '$lib/bindings/FeatureMap';
   import type { TensorSummary } from '$lib/bindings/TensorSummary';
   import type { TensorWindow } from '$lib/bindings/TensorWindow';
@@ -152,21 +156,21 @@
   });
 </script>
 
-<div class="mt-1 rounded border p-1.5 text-[10px]" data-testid="tensor-window">
+<div class="mt-1 rounded border p-1.5 text-2xs" data-testid="tensor-window">
   {#if fixed > 0}
     <div class="mb-1 flex flex-wrap items-center gap-2">
       {#each { length: fixed } as _, axis (axis)}
         <label class="flex items-center gap-1 text-muted-foreground">
           {axisName(axis)}
-          <input
-            type="number"
-            class="w-12 rounded border bg-background px-1 font-mono"
-            min="0"
+          <NumberField
+            class="w-16"
+            whole
+            min={0}
             max={(summary.shape[axis] ?? 1) - 1}
             value={index[axis] ?? 0}
-            data-testid="tensor-index-{axis}"
-            onchange={(event) => {
-              const v = Math.min(Math.max(Math.trunc(Number(event.currentTarget.value)) || 0, 0), (summary.shape[axis] ?? 1) - 1);
+            label="Index of axis {axisName(axis)}"
+            testid="tensor-index-{axis}"
+            onchange={(v) => {
               index = index.map((x, i) => (i === axis ? v : x));
               offset = 0;
             }}
@@ -198,11 +202,11 @@
     {#if fetchMap && window.shape.length === 2}
       <label class="mt-1 flex items-center gap-1">
         <input type="checkbox" bind:checked={showMap} data-testid="tensor-map-toggle" />
-        Map: the selection as grey levels (block means, numbers only)
+        <span title="The selection as grey levels: means of blocks, a picture of numbers and not an image of the scene">Feature map</span>
       </label>
       {#if showMap && map}
         <div class="mt-1" data-testid="tensor-map">
-          <canvas bind:this={canvas} class="max-h-48 max-w-full border [image-rendering:pixelated]" style="aspect-ratio: {map.cols} / {map.rows}; width: {Math.min(map.cols * 2, 256)}px"></canvas>
+          <canvas bind:this={canvas} class="max-h-48 max-w-full border [image-rendering:pixelated] rounded-md" style="aspect-ratio: {map.cols} / {map.rows}; width: {Math.min(map.cols * 2, 256)}px"></canvas>
           <div class="font-mono text-muted-foreground" data-testid="tensor-map-info">
             {map.height} × {map.width} as {map.rows} × {map.cols} cells of {map.block} × {map.block} · black {show(map.low)} · white {show(map.high)}
           </div>
@@ -212,7 +216,7 @@
     {#if window.transferred_bytes > 0}
       <div class="text-warning" data-testid="tensor-transfer">{window.transferred_bytes} bytes copied from {summary.device} to read this</div>
     {/if}
-    <table class="mt-1 font-mono" data-testid="tensor-values">
+    <div class="overflow-x-auto"><table class="mt-1 font-mono" data-testid="tensor-values">
       <tbody>
         {#each rows as row (row.start)}
           <tr>
@@ -223,18 +227,15 @@
           </tr>
         {/each}
       </tbody>
-    </table>
+    </table></div>
     <div class="mt-1 flex items-center gap-2 text-muted-foreground">
-      <span data-testid="tensor-range">elements {window.offset}–{window.offset + window.values.length} of {window.total}</span>
-      <button class="underline disabled:no-underline disabled:opacity-50" disabled={offset === 0} onclick={() => (offset = Math.max(offset - LIMIT, 0))}>previous</button>
-      <button
-        class="underline disabled:no-underline disabled:opacity-50"
-        disabled={window.offset + window.values.length >= window.total}
-        data-testid="tensor-next"
-        onclick={() => (offset = offset + LIMIT)}>next</button
-      >
+      <span data-testid="tensor-range">Elements {window.offset}–{window.offset + window.values.length} of {window.total}</span>
+      <span class="ml-auto flex gap-1">
+        <Button variant="ghost" size="icon-sm" title="Previous elements" aria-label="Previous elements" disabled={offset === 0} onclick={() => (offset = Math.max(offset - LIMIT, 0))}><ChevronLeft /></Button>
+        <Button variant="ghost" size="icon-sm" title="Next elements" aria-label="Next elements" disabled={window.offset + window.values.length >= window.total} data-testid="tensor-next" onclick={() => (offset = offset + LIMIT)}><ChevronRight /></Button>
+      </span>
     </div>
   {:else}
-    <div class="text-muted-foreground">reading…</div>
+    <div class="text-muted-foreground">Reading…</div>
   {/if}
 </div>

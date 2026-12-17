@@ -1430,11 +1430,12 @@ pub(crate) fn register(r: &mut Registrar) {
     r.register_node(
         NodeDefinition::new(OPEN, "Open Model")
             .with_description(
-                "Opens a model resource (`*.ovmodel.json` with its model file and external \
-                 data beside it). Every file is verified by SHA-256 (`checksum-mismatch`) and \
-                 held in memory. A Version or SHA-256 given here must be the file's \
-                 (`model-version-mismatch`): a workflow that names a version keeps it. \
-                 Missing: `model-not-found`.",
+                "Opens a model resource (`*.ovmodel.json`, with its model file \
+                and any external data beside it). Every file is verified by \
+                its SHA-256 checksum (`checksum-mismatch`) and held in memory. \
+                A Version or SHA-256 given here must match the file \
+                (`model-version-mismatch`), so a workflow that names a version \
+                keeps it. A missing resource is `model-not-found`.",
             )
             .with_category("AI")
             .with_input(input("path", "Path", text(), "The `*.ovmodel.json` file."))
@@ -1468,17 +1469,58 @@ pub(crate) fn register(r: &mut Registrar) {
         stateless(info),
     );
     r.register_node(
-        NodeDefinition::new(NodeTypeId::from_static("ai.preprocess"), "Preprocess for Model")
-            .with_description(
-                "The model's input tensor made from an image exactly as the model resource's `preprocessing` says                  (ADR 0058): crop, resize (area, bilinear or nearest; stretch, letterbox or to a height), channel                  order, scale, mean, standard deviation, padding, layout, element type and quantisation. Nothing is                  assumed: a model whose resource records no preprocessing is refused (`no-preprocessing`). The                  image output is what the model sees, placed in the source's frame, for decoders' `reference`.",
-            )
-            .with_category("AI")
-            .with_input(input("model", "Model", MODEL.into(), "The model, with its recorded preprocessing."))
-            .with_input(input("image", "Image", core_types::IMAGE.into(), "The source image."))
-            .with_output(output("inputs", "Inputs", crate::TENSOR_MAP.into(), "The model's inputs: the tensor under the recorded input name."))
-            .with_output(output("tensor", "Tensor", core_types::TENSOR.into(), "The input tensor, placed in the image's frame."))
-            .with_output(output("image", "Model Image", core_types::IMAGE.into(), "The cropped and resized image the tensor was made from, in the source's frame."))
-            .with_output(output("input", "Input Name", text(), "The model input the tensor is for.")),
+        NodeDefinition::new(
+            NodeTypeId::from_static("ai.preprocess"),
+            "Preprocess for Model",
+        )
+        .with_description(
+            "Makes the model's input tensor from an image exactly as the \
+                `preprocessing` of the model resource specifies (ADR 0058): \
+                crop, resize (area, bilinear or nearest; stretched, \
+                letterboxed or to a height), channel order, scale, mean, \
+                standard deviation, padding, layout, element type and \
+                quantization. Nothing is assumed: a model whose resource \
+                records no preprocessing is refused (`no-preprocessing`). The \
+                Model Image output is what the model sees, placed in the frame of \
+                the source, to serve as the `reference` of the decoders.",
+        )
+        .with_category("AI")
+        .with_input(input(
+            "model",
+            "Model",
+            MODEL.into(),
+            "The model, with its recorded preprocessing.",
+        ))
+        .with_input(input(
+            "image",
+            "Image",
+            core_types::IMAGE.into(),
+            "The source image.",
+        ))
+        .with_output(output(
+            "inputs",
+            "Inputs",
+            crate::TENSOR_MAP.into(),
+            "The model's inputs: the tensor under the recorded input name.",
+        ))
+        .with_output(output(
+            "tensor",
+            "Tensor",
+            core_types::TENSOR.into(),
+            "The input tensor, placed in the image's frame.",
+        ))
+        .with_output(output(
+            "image",
+            "Model Image",
+            core_types::IMAGE.into(),
+            "The cropped and resized image the tensor was made from, in the source's frame.",
+        ))
+        .with_output(output(
+            "input",
+            "Input Name",
+            text(),
+            "The model input the tensor is for.",
+        )),
         stateless(preprocess),
     );
     r.register_agent_tool(AgentToolDefinition::new(

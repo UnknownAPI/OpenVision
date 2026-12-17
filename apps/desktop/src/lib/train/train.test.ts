@@ -33,22 +33,58 @@ const settled = () => waitFor(() => expect(model.data.busy).toBeNull());
 
 async function written(): Promise<void> {
   await waitFor(() => expect(model.data.train.fits.length).toBeGreaterThan(0));
-  await choose('train-task', 'classification');
+  await click('train-task-classification');
   await waitFor(() => expect(at('train-start')).toBeTruthy());
 }
 
+describe('a training that goes on', () => {
+  it('keeps the epochs to come their place, so that no curve moves when a number arrives', async () => {
+    const state = backend.data.training.experiment!.state;
+    Object.assign(state, { status: 'running', progress: { stage: 'training', epoch: 2, epochs: 40, done: 0, of: 0, remaining_seconds: null }, outcome: null });
+    await click('experiment-t0001');
+    await waitFor(() => expect(at('experiment-curves')).toBeTruthy());
+    const ticks = [...at('experiment-curves').querySelector('svg[role="img"], svg[width="320"]')!.querySelectorAll('text')].map((t) => t.textContent);
+    expect(ticks).toContain('40');
+    expect(screen.getAllByTestId('plot-mark')[0]!.textContent).toBe('Best');
+    model.data.train.stop();
+  });
+});
+
+describe('where the work stands', () => {
+  it('says what waits next, and leads to the samples meant', async () => {
+    await waitFor(() => expect(text('journey-next')).toBe('Next: Annotate 6 samples'));
+    await click('data-journey');
+    expect(at('journey-train').dataset.standing).toBe('done');
+    expect(text('journey-improve')).toBe('Look at 3 chosen samples');
+    await click('journey-annotate');
+    await waitFor(() => expect(model.data.tab).toBe('annotate'));
+    expect(model.data.conditions).toEqual([{ is: 'any', of: [{ is: 'status', status: 'unannotated' }] }]);
+    await click('journey-freeze');
+    expect(at('data-freeze-message')).toBeTruthy();
+  });
+
+  it('goes on with the version that was just made', async () => {
+    backend.data.answers.freeze = { ...backend.data.training.overview.versions[0]! };
+    expect(await model.data.freeze('More', false, false)).toBe('v0001');
+    await waitFor(() => expect(at('made-evaluate')).toBeTruthy());
+    await click('made-evaluate');
+    await waitFor(() => expect((at('study-version') as HTMLSelectElement).value).toBe('v0001'));
+    expect(screen.queryByTestId('made-train')).toBeNull();
+  });
+});
+
 describe('a new training', () => {
   it('offers the tasks the version has labels for, and says what the others miss', async () => {
-    await waitFor(() => expect(text('train-fits')).toContain('classification'));
-    const option = (task: string) => at('train-task').querySelector<HTMLOptionElement>(`option[value="${task}"]`)!;
+    await waitFor(() => expect(text('train-fits')).toContain('Classification'));
+    const option = (task: string) => at(`train-task-${task}`) as HTMLButtonElement;
     expect(option('classification').disabled).toBe(false);
     expect(option('detection').disabled).toBe(true);
-    expect(option('detection').title).not.toBe('');
+    expect(option('detection').textContent).toContain('no training sample');
   });
 
   it('is written down and started with what was chosen', async () => {
     await written();
-    expect(text('train-kept')).toContain('never sent to a training: test');
+    expect(text('train-kept')).toContain('test (never used for training)');
     // The part for tests cannot be chosen to learn from.
     const test = at('train-training').querySelector<HTMLOptionElement>('option[value="test"]')!;
     expect(test.disabled).toBe(true);
@@ -87,7 +123,7 @@ describe('a new training', () => {
     await waitFor(() => expect(model.data.train.definition?.data.augmentation?.recipe.steps).toHaveLength(1));
     await choose('train-copies', '3');
     expect(model.data.train.definition?.data.augmentation?.copies).toBe(3);
-    expect(text('train-variations')).toContain('3 of each');
+    expect(text('train-variations')).toContain('3 variants per image');
   });
 
   it('says what to install, and installs nothing', async () => {
@@ -100,7 +136,7 @@ describe('a new training', () => {
     await waitFor(() => expect(text('train-cannot')).toContain('environment is missing'));
     await model.data.train.computer('example.training');
     await waitFor(() => expect(text('train-setup-cpu')).toContain('about 130 MB from pypi.org'));
-    expect(text('train-setup-cpu')).toContain('Run this yourself');
+    expect(text('train-setup-cpu')).toContain('Run this command');
   });
 });
 
@@ -114,7 +150,7 @@ describe('an experiment', () => {
     await open();
     expect(at('experiment-curves').childElementCount).toBeGreaterThan(0);
     expect(text('experiment-checkpoints')).toContain('best');
-    expect(text('experiment-metrics')).toContain('accuracy');
+    expect(text('experiment-metrics')).toContain('Accuracy');
   });
 
   it('has no curve where nothing is learned step by step', async () => {
@@ -124,7 +160,7 @@ describe('an experiment', () => {
     model.data.train.backends = structuredClone(all);
     await open();
     expect(screen.queryByTestId('experiment-curves')).toBeNull();
-    expect(text('experiment-no-curves')).toContain('no loss');
+    expect(text('experiment-no-curves')).toContain('no epochs or loss');
   });
 
   it('is duplicated with only what is changed', async () => {
@@ -148,7 +184,7 @@ describe('an experiment', () => {
     backend.data.failures.set('start', { kind: 'transfer-not-allowed', message: 'nobody has allowed it' });
     backend.data.training.transfer = { backend: 'lab', place: 'lab.example', data: 'x', pictures: 48, bytes: 2_400_000 } as unknown as NonNullable<typeof backend.data.training.transfer>;
     await click('experiment-start');
-    await waitFor(() => expect(text('experiment-transfer')).toContain('48 pictures, 2.4 MB, to lab.example'));
+    await waitFor(() => expect(text('experiment-transfer')).toContain('48 images, 2.4 MB, to lab.example'));
     expect(asked('transfer')).toEqual([{ op: 'transfer', experiment: 't0001' }]);
     await click('experiment-transfer-allow');
     await waitFor(() => expect(asked('start')).toHaveLength(2));
@@ -173,7 +209,7 @@ describe('a model', () => {
 
   it('says how it was proven and what is known of it', async () => {
     await open();
-    expect(text('model-proof')).toContain('Yes');
+    expect(text('model-proof')).toContain('Passed');
     expect(text('model-evidence')).toContain('e0001');
     expect(text('model-evidence')).not.toContain('Not independent');
   });
@@ -217,6 +253,21 @@ describe('what to annotate next', () => {
     expect(offered).not.toContain('test');
   });
 
+  it('is annotated one after the other, and leads back to the queue as it is then', async () => {
+    await click('selection-s0001');
+    await waitFor(() => expect(text('queue-open')).toBe('3 of 3 to review'));
+    const chosen = model.data.train.queue!.selection.chosen.map((c) => c.sample);
+    await click(`queue-annotate-${chosen[1]}`);
+    await waitFor(() => expect(model.data.annotate.id).not.toBeNull());
+    expect(model.data.conditions).toEqual([{ is: 'listed', samples: chosen }]);
+    expect(text('data-back')).toBe('Train · s0001');
+    const before = asked('queue').length;
+    await click('data-back');
+    await waitFor(() => expect(at('queue')).toBeTruthy());
+    expect(asked('queue').length).toBeGreaterThan(before);
+    expect(model.data.conditions).toEqual([]);
+  });
+
   it('is a queue with reasons that a person works off', async () => {
     await click('select-new');
     await click('select-do');
@@ -242,8 +293,8 @@ describe('words and charts', () => {
   it('puts the same number of both parts into one chart, the loss first', () => {
     const plots = curvePlots({ 'validation.accuracy': [[1, 0.5]], 'training.loss': [[1, 2]], 'validation.loss': [[1, 3]] });
     expect(plots.map((p) => [p.title, p.series.map((s) => s.label)])).toEqual([
-      ['loss', ['training', 'validation']],
-      ['accuracy', ['validation']],
+      ['Loss', ['Training', 'Validation']],
+      ['Accuracy', ['Validation']],
     ]);
   });
   it('reads values and writes sizes', () => {

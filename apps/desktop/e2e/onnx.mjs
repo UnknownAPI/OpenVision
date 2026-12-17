@@ -42,7 +42,7 @@ const root = resolve(here, '../../..');
 const exe = (name) => join(root, 'target', 'debug', process.platform === 'win32' ? `${name}.exe` : name);
 const APP = process.env.OV_STUDIO ?? exe('openvision-studio');
 const OV = process.env.OV_CLI ?? exe('ov');
-const PORT = Number(process.env.OV_E2E_PORT ?? 9371);
+const BASE_PORT = Number(process.env.OV_E2E_PORT ?? 9371);
 const output = join(here, 'output');
 const pretrained = join(root, 'fixtures', 'pretrained', 'cache');
 
@@ -89,10 +89,23 @@ function plain(output) {
   return output?.value ?? null;
 }
 
+/** Whether anything still answers on a debugging port. */
+const listening = (port) =>
+  fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1000) }).then(
+    () => true,
+    () => false,
+  );
+
+let sessions = 0;
+
 /** One application started on `args`, answering file dialogs with `answers`. */
 async function session(name, args, answers, body) {
   const answersFile = join(work, `${name}-answers.json`);
   writeFileSync(answersFile, JSON.stringify(answers));
+  // A port of its own: what is left of an application before (WebView2 runs in
+  // processes of its own) can never be taken for this one.
+  const PORT = BASE_PORT + sessions++;
+  check(!(await listening(PORT)), `${name}: nothing answers on port ${PORT} before the application starts`);
   const app = spawn(APP, args, {
     env: {
       ...process.env,
@@ -125,9 +138,17 @@ async function session(name, args, answers, body) {
     }
     throw error;
   } finally {
+    // Closed as its own cross closes it (as app.mjs does): a process that is only killed
+    // leaves WebView2's browser processes behind, and the next start waited on them
+    // (4.8 s, then 25 s, then no web view in 90 s in CI run 49527760050).
     page?.close();
-    app.kill();
-    await new Promise((r) => setTimeout(r, 500));
+    const exited = app.exitCode !== null || app.signalCode !== null ? Promise.resolve() : new Promise((done) => app.once('exit', done));
+    spawnSync('taskkill', ['/PID', String(app.pid)]);
+    const late = setTimeout(() => app.kill(), 15_000);
+    await exited;
+    clearTimeout(late);
+    for (let i = 0; i < 30 && (await listening(PORT)); i++) await new Promise((r) => setTimeout(r, 500));
+    if (await listening(PORT)) console.log(`  note: port ${PORT} still answers 15 s after ${name} closed`);
   }
 }
 
@@ -141,7 +162,8 @@ async function run(page) {
 
 /** The outputs of the application's last run, read from its backend. */
 async function appOutputs(page) {
-  const json = await page.evaluate(`window.__TAURI_INTERNALS__.invoke('get_last_run').then((r) => JSON.stringify(r?.report?.outputs ?? null))`);
+  // The workflow that is shown: each open one has runs of its own.
+  const json = await page.evaluate(`window.__TAURI_INTERNALS__.invoke('document_of', { path: ${q(tid('document-path'))}.innerText.trim() }).then((document) => window.__TAURI_INTERNALS__.invoke('get_last_run', document === null ? {} : { document })).then((r) => JSON.stringify(r?.report?.outputs ?? null))`);
   return JSON.parse(json);
 }
 
@@ -162,7 +184,7 @@ const field = (page, key, value) =>
 
 async function selectNode(page, node) {
   await page.click(`${tid(`node-${node}`)} .truncate`);
-  await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+  await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)}`, `${node} in the inspector`);
 }
 
 async function openResources(page) {

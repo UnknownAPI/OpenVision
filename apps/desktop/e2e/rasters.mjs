@@ -118,7 +118,7 @@ async function main() {
     })()`);
   const layerOf = async (node) => {
     await page.click(`${tid(`node-${node}`)} .truncate`);
-    await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)}) && ${q(tid('overlay-toggle-drawing'))} !== null`, `the drawing of ${node} in the inspector`);
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)} && ${q(tid('overlay-toggle-drawing'))} !== null`, `the drawing of ${node} in the inspector`);
     await page.click(tid('overlay-toggle-drawing'));
   };
   const at = (v, x, y) => viewer.toScreen(v, x + 0.5, y + 0.5);
@@ -163,6 +163,30 @@ async function main() {
   check(v.rasters.sample.key.startsWith('heat') && v.rasters.sample.text === String(gray(outside.x, outside.y)), `the topmost raster (the heat map) reads the gray value ${v.rasters.sample.text}`);
   await shot('81-raster-heat');
 
+  console.log('overlay presets');
+  // How every layer looks, set in one gesture; a saved one belongs to the workflow in this window.
+  const presetValue = `(${q(tid('overlay-preset'))}?.value ?? null)`;
+  const setPreset = (name) =>
+    page.evaluate(`(() => { const s = ${q(tid('overlay-preset'))}; s.value = ${JSON.stringify(name)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await page.click(`${tid('image-viewer')} [aria-label="Overlay layers"]`);
+  await page.waitFor(`${presetValue} === 'Everything'`, 'the presets, showing Everything');
+  await page.click('[aria-label^="Show heat"]');
+  v = await settled('primary', `v.rasters.drawn.length === 1`, 'the heat map hidden');
+  check((await page.evaluate(presetValue)) === '', 'with a layer hidden the overlays match no preset');
+  await page.click(tid('overlay-preset-save'));
+  await page.fill(tid('overlay-preset-name'), 'Inspection');
+  await page.waitFor(`${presetValue} === 'Inspection'`, 'the saved preset');
+  check(true, 'how the layers look is saved as the preset Inspection');
+  await setPreset('Everything');
+  v = await settled('primary', `v.rasters.drawn.length === 2`, 'every layer drawn again');
+  check(v.layers.length >= 2, 'one choice of Everything draws every layer again');
+  await setPreset('Inspection');
+  v = await settled('primary', `v.rasters.drawn.length === 1 && v.rasters.drawn[0].key.startsWith('mask')`, 'the Inspection preset again');
+  check(true, 'one choice of Inspection hides the heat map again');
+  await setPreset('Everything');
+  await settled('primary', `v.rasters.drawn.length === 2`, 'every layer drawn for what follows');
+  await page.click(`${tid('image-viewer')} [aria-label="Overlay layers"]`);
+
   console.log('rendered into an image by the workflow');
   await choose(0, `o.value === 'render:image'`);
   v = await settled('primary', `v.image?.node === 'render'`, 'the rendered image');
@@ -186,7 +210,8 @@ async function main() {
   let c = await settled('compare', `v.image?.node === 'half' && v.link?.kind === 'same_acquisition'`, 'the half-resolution image linked');
   check(c.image.width === W / 2 && c.link.exact && c.link.following, 'the half-resolution copy links as the same acquisition, exactly');
   let p = await of('primary');
-  const middle = { x: p.area.left + p.area.width / 2, y: p.area.top + p.area.height / 2 };
+  // About the pixel that is pointed at afterwards: it is in view in a pane of any width.
+  const middle = at(p, inside.x, inside.y);
   // The wheel; when the hosted runner's real window is smaller than the
   // emulated page the browser drops it (as in compare.mjs): then the pane's
   // own "Zoom in" button, and the scenario says so. A wheel that arrived is
@@ -216,7 +241,19 @@ async function main() {
   await page.click('[data-e2e-target="2"]');
   p = await settled('primary', `v.analysis.tool === 'measure'`, 'the measure tool');
   await page.waitFor(`${pane(0)}.querySelector('[data-testid="measurements"]') !== null`, 'the measurement panel');
-  await page.drag(at(p, 40, 45), at(p, 80, 45));
+  // Two panes beside the properties (there since a node was chosen) leave each pane so
+  // narrow that the measurement panel and the zoom lie over the picture. Room is made as a
+  // person would make it: the properties put away (Ctrl Shift B).
+  if (await page.evaluate(`document.querySelector('[data-testid="inspector"]') !== null`)) {
+    await page.key('B', { code: 'KeyB', keyCode: 66, modifiers: 10 });
+    await page.waitFor(`document.querySelector('[data-testid="inspector"]') === null`, 'the properties put away');
+    await page.pause(500);
+  }
+  p = await settled('primary', `v.analysis.tool === 'measure'`, 'the primary pane after the room changed');
+  const ends = [at(p, 40, 45), at(p, 80, 45)];
+  const onPicture = await page.evaluate(`${JSON.stringify(ends)}.map(({ x, y }) => { const e = document.elementFromPoint(x, y); return (e?.tagName === 'CANVAS' || e?.closest('svg')) && ${pane(0)}.contains(e) ? 'picture' : (e?.closest('[data-testid]')?.dataset.testid ?? e?.tagName ?? 'nothing'); })`);
+  check(onPicture.every((s) => s === 'picture'), `both ends of the measurement are on the picture, under nothing else (${onPicture.join(', ')})`);
+  await page.drag(ends[0], ends[1]);
   p = await settled('primary', `v.measurements.items.length === 1 && v.measurements.items[0].values !== null`, 'the measured segment');
   const m = p.measurements.items[0];
   const length = Math.hypot(m.shape.to[0] - m.shape.from[0], m.shape.to[1] - m.shape.from[1]);
@@ -239,9 +276,9 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'rasters-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page
-      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, rasters: v.rasters, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
+      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, rasters: v.rasters, layers: v.layers, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
       .catch((e) => `unavailable: ${e.message}`);
     failure.message += `\nwindow: ${state}`;
   }

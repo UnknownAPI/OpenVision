@@ -91,7 +91,7 @@ async function main() {
     })()`);
   const select = async (node) => {
     await page.click(`${tid(`node-${node}`)} .truncate`);
-    await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)}`, `${node} in the inspector`);
   };
   const layerOf = async (node, port) => {
     await select(node);
@@ -127,6 +127,25 @@ async function main() {
   check(true, `the four components are drawn as overlays (layers: ${v.layers.map((l) => `${l.key}×${l.overlays}`).join(', ')})`);
   await shot('90-segmentation-blobs');
 
+  console.log('an instance chosen in the image and in the results');
+  // A click on a blob: it is emphasised, its card says which and its values, its row is selected.
+  const blobs = v.layers.find((l) => l.key.includes('blobs') && l.overlays === 4);
+  check(blobs?.at != null, 'a point on a blob is known');
+  await page.mouse('mouseMoved', blobs.at.x, blobs.at.y, { buttons: 0 });
+  await page.mouse('mousePressed', blobs.at.x, blobs.at.y);
+  await page.mouse('mouseReleased', blobs.at.x, blobs.at.y);
+  v = await settled('primary', `v.instance !== null && v.instance.key.includes('blobs')`, 'the blob chosen');
+  check(v.instance.of === 4 && v.instance.facts.length > 0, `the chosen blob is item ${v.instance.item + 1} of 4, with its values (${v.instance.facts.map((f) => `${f.name} ${f.text}`).join(', ')})`);
+  check((await page.evaluate(text(tid('instance-card')))).includes(`Item ${v.instance.item + 1} of 4`), 'the viewer shows its card');
+  const row = (item) => `${tid('inspector-output-blobs')} ${tid(`value-item-${item}`)}`;
+  await page.waitFor(`${q(row(v.instance.item))}?.getAttribute('aria-selected') === 'true'`, 'its row selected in the results');
+  check(true, 'its row in the results is selected with it');
+  const other = (v.instance.item + 1) % 4;
+  await page.click(row(other));
+  v = await settled('primary', `v.instance?.item === ${other}`, 'the blob chosen by its row');
+  check((await page.evaluate(text(tid('instance-card')))).includes(`Item ${other + 1} of 4`), 'a row of the results chooses its blob in the image');
+  await shot('90b-segmentation-instance');
+
   console.log('the label image as a raster overlay');
   await layerOf('label_overlay', 'drawing');
   v = await settled('primary', `v.rasters.drawn.length === 1 && v.rasters.drawn[0].loaded`, 'the label raster drawn');
@@ -154,9 +173,9 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'segmentation-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page
-      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, rasters: v.rasters, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
+      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, rasters: v.rasters, layers: v.layers, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
       .catch((e) => `unavailable: ${e.message}`);
     failure.message += `\nwindow: ${state}`;
   }

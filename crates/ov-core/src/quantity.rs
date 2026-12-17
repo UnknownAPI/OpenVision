@@ -41,6 +41,15 @@ pub fn quantity_convert_node_id(definition: &TypeDefinition) -> Result<NodeTypeI
     NodeTypeId::new(format!("{}.convert", definition.id))
 }
 
+/// The name with its indefinite article, by its first letter ("an Angle").
+fn article(name: &str) -> String {
+    let vowel = name
+        .chars()
+        .next()
+        .is_some_and(|c| "AEIOUaeiou".contains(c));
+    format!("{} {name}", if vowel { "an" } else { "a" })
+}
+
 fn chosen<'a>(units: &'a [UnitDefinition], variant: &str) -> Result<&'a UnitDefinition, NodeError> {
     units
         .iter()
@@ -92,7 +101,7 @@ impl Registrar {
             TypeDefinition::enumeration(
                 unit_type.clone(),
                 format!("{name} Unit"),
-                format!("A unit in which a {name} can be expressed."),
+                format!("A unit in which {} can be expressed.", article(&name)),
                 variants,
             )
             .with_default_variant(VariantId::new(base_unit.as_str())?),
@@ -106,7 +115,10 @@ impl Registrar {
             quantity_from_number_node_id(definition)?,
             format!("{name} from Number"),
         )
-        .with_description(format!("Attaches a unit to a number, giving a {name}."))
+        .with_description(format!(
+            "Attaches a unit to a number, giving {}.",
+            article(&name)
+        ))
         .with_category(category)
         .with_input(InputDefinition::new(
             QUANTITY_NUMBER_PORT,
@@ -134,7 +146,8 @@ impl Registrar {
             format!("{name} to Number"),
         )
         .with_description(format!(
-            "The magnitude of a {name} in the chosen unit, as a plain number."
+            "The magnitude of {} in the chosen unit, as a plain number.",
+            article(&name)
         ))
         .with_category(category)
         .with_input(InputDefinition::new(

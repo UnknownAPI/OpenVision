@@ -10,6 +10,7 @@ pub mod cache;
 pub mod compile;
 pub mod debug;
 pub mod execute;
+mod interface;
 mod ops;
 pub mod plan;
 pub mod profile;
@@ -31,16 +32,19 @@ pub use cache::{Cache, CacheOutcome, CacheStatistics, NotKept};
 pub use compile::{
     BindingDependencies, CompileResult, GraphAnalysis, NodeTypes, OperationBody, Plan,
     binding_dependencies, compile, describe_diagnostic, operation_definition, rewrite_expression,
+    takes,
 };
 pub use debug::{
     BreakEvent, BreakWhen, Breakpoint, DebugCommand, DebugControl, DebugFrame, DebugSettings,
-    FrameValues, MAX_WATCHES, PausePoint, PauseReason, Watched,
+    Evaluation, EvaluationProblem, FrameValues, MAX_WATCHES, PausePoint, PauseReason, Watched,
+    evaluate_over,
 };
 pub use execute::{
     Budget, EffectPolicy, ExecutionReport, Executor, InputProbe, InstantiateError, NestedRun,
     NodeReport, NodeStatus, PublishedValue, RunObserver, RunOptions, RunProgress, RunStatus,
     SkipReason, TraceLevel, TraceOptions, Validity,
 };
+pub use interface::{Interface, InterfaceSection};
 /// Line and column (one-based, in characters) of a byte offset in the text
 /// of an expression.
 pub use ov_expr::Reference as ExpressionReference;

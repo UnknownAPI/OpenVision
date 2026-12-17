@@ -3,4 +3,4 @@
 /**
  * What a difference is about.
  */
-export type ChangedPart = "node" | "connection" | "parameter" | "expression" | "resource" | "operation" | "node_type" | "order" | "variable" | "input" | "output" | "function" | "description";
+export type ChangedPart = "node" | "connection" | "parameter" | "expression" | "resource" | "operation" | "node_type" | "order" | "variable" | "input" | "output" | "function" | "arrangement" | "description";

@@ -50,7 +50,7 @@
 <figure>
   <canvas
     bind:this={canvas}
-    class="border"
+    class="border rounded-md"
     style:width="{SIZE}px"
     style:height="{SIZE}px"
     onpointermove={move}

@@ -778,6 +778,24 @@ fn overlays_of_a_literal_are_computed_and_a_handle_moves_without_editing() {
     );
     assert_eq!(moved["literal"]["width"], 10.0, "{moved}");
     assert_eq!(moved["literal"]["height"], 6.0);
+    let shifted = call(
+        &mut s,
+        "move_shape",
+        json!({"document": doc, "type": ty, "literal": literal, "from": [9.0, 9.0], "to": [12.0, 8.0]}),
+    );
+    assert_eq!(shifted["literal"]["center"]["x"], 13.0, "{shifted}");
+    assert_eq!(shifted["literal"]["center"]["y"], 9.0);
+    let corners = json!({"vertices": [{"x": 0, "y": 0}, {"x": 4, "y": 0}, {"x": 4, "y": 4}, {"x": 0, "y": 4}]});
+    let left = call(
+        &mut s,
+        "remove_handle",
+        json!({"document": doc, "type": "std.polygon", "literal": corners, "handle": "v2"}),
+    );
+    assert_eq!(
+        left["literal"]["vertices"].as_array().unwrap().len(),
+        3,
+        "{left}"
+    );
     // A rectangle drawn corner to corner, the way the catalog says.
     let catalog = call(
         &mut s,

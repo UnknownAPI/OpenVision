@@ -244,7 +244,8 @@ export class OptimizeModel {
     const timer = setTimeout(() => {
       const id = this.id;
       if (id === null) return;
-      void this.#look(id)
+      // The list says how far it is, as the search does.
+      void Promise.all([this.#look(id), this.load()])
         // It is asked again; what a person asks for says what is wrong.
         .catch(() => undefined)
         .then(() => {
@@ -280,7 +281,7 @@ export class OptimizeModel {
   async openChosen(): Promise<void> {
     const [chosen, about] = [this.chosen, this.view?.record.definition.evaluation.predictions];
     if (!chosen || about?.from !== 'workflow') return;
-    if (await this.#data.app.openWith(inDataset(this.#data.path ?? '', about.path), chosen.patch)) this.#data.leave();
+    if (await this.#data.app.bench.openWith(inDataset(this.#data.path ?? '', about.path), chosen.patch)) this.#data.leave();
   }
   /** Judges the chosen settings on samples the search never saw: a study. */
   async evaluate(trial: number, partition: string): Promise<string | null> {

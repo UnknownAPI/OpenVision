@@ -3,14 +3,57 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted the same day, merged with PR #11 once CI passed on its last commit).
+Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
+
+## M9.25 now (2026-12-17, technically accepted, owner usability acceptance pending)
+
+- **Technically accepted on 2026-12-17; owner usability acceptance pending.** The owner authorized provisional technical acceptance and, to avoid waiting, the merge of PR #12 into main before the integrated CI run 50035402663 and release run 50035393176 on `252c0fc` had finished; their results are recorded in docs/handoff.md when they are in. The final implementation is tagged `m9.25-technical-acceptance` (`252c0fc`); its standard and full builds are kept outside the repository for the owner's review. Still open and not claimed: the owner's review of the audit (P3, P4), the hands-on checklist of the owner acceptance package, the 118 partly verified rows, the independent human usability evaluation (P5, P135, P146, E120), the deferrals to M11 (E68, E105) and E70; the accepted limitations P40 and P127 stand. No manual review by the owner and no human usability validation has taken place.
+- M9.5 is specified on `claude/m9.5-ai-engineering-assistant` and awaits the owner's review.
+
+- **Acceptance ledger** ([m9.25-acceptance-review.md](m9.25-acceptance-review.md)), reviewed row by
+  row against `11a2733` with a Kinds column (I implementation, T tests, D desktop in graphical CI,
+  P performance, H a person): 143 verified, 118 implemented and partly verified, 0 partly
+  implemented (P149 closed by CI run 49915231407 on `ae996ed`, all 18 jobs; P150 with this
+  handoff), 7 blocked, 2 proposed for deferral; after the owner's decisions of 2026-12-17: 144
+  verified, 118 partly verified, 2 blocked (P3, P4 until the owner has reviewed the audit), 6
+  deferred (P5, P135, P146, E120 to the usability evaluation before the first stable production
+  release, roadmap; E68, E105 to M11); P10 accepted. P24 (an edge on every field, `--field-edge`)
+  and P116 (every checkbox the one of app.css) were changed as decided; P40 and P127 accepted as
+  they are; E70's folders recorded as deferred. M9.25 is not accepted yet: the owner reviews the
+  release build, PR #13 is merged first if authorized, then the integrated branch needs full CI and
+  release packaging. On
+  2026-12-17 P147 moved to verified (its gap was the green graphical suite, met on `ae996ed`) and
+  P33, P46, P137, P138 name the six runs as done, with the runner without a GPU as what remains.
+- **Owner acceptance package** ([m9.25-owner-acceptance.md](m9.25-owner-acceptance.md)): the nine
+  open decisions with the specification's text and a recommendation each, the 118 partly verified
+  rows by kind of gap, a hands-on checklist with links to the CI films, performance and readiness.
+- **Fixed in this phase**: connections in large graphs (candidates were quadratic and held the
+  session lock: `ov_session::candidates`, off the lock; 1000 nodes 8.08 s to 19 ms; tests in
+  `crates/ov-session/tests/large_graphs.rs` and `bench/connecting.mjs` at 50 to 1000 nodes); a
+  reopened window waits for the old web view's processes (the 1006 error was the scenario asking a
+  page of a window that had ended); the bar with several nodes gives way in ten measured steps and a
+  group can be named at every width; a dataset view keeps the picture asked for last
+  (`data_show` turns) and lets go of every other; Task Center states tested one by one, and (found by
+  `engineering.mjs` on `1801d74`) the Task Center no longer shows a look that a newer one overtook,
+  nor the previous look while it opens: a stopped recording was seen as still stopping.
+- **CI on `ae996ed`** (run 49915231407): all 18 jobs passed on Windows, Linux and macOS, Desktop
+  with all 37 scenarios and the ONNX desktop scenarios (two macOS jobs that got no runner at first
+  passed when rerun on the same commit).
+- **Performance**: six repeated `interaction.mjs` runs on `0b30a88` all passed; the table with
+  median, p95, p99, late frames and run ranges is in
+  [interaction-performance.md](interaction-performance.md#six-runs-of-one-commit). Only dragging from
+  the library over 1000 nodes has late frames (2 to 3) in every run. CI runner without GPU.
+- **Release (PR #13, `44d1046`)**: all six configurations passed in run 49567840993. Nothing
+  published or merged.
+- **Next**: the owner's hands-on review of the tagged builds and of the audit (P3, P4); M9.5 only after its specification is approved.
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
-| `main` | Milestones 1–8.5 and the real-world showcase | `969cf89`: PR #10 (M8.5), merged 2026-12-13 with the owner's approval, parents `4ac5953` and `b49ac08`; its tree equals the M8.5 head; CI run 49143801101 on that head passed 17 of 17 jobs. Before: `4ac5953`: PR #9 (M8), merged 2026-12-13 with the owner's approval, parents `af8accd` and `c4222c4`; its tree equals the M8 head; CI run 49090192932 on that head passed 14 of 14 jobs. Before: `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m9-performance-engineering-optimization` | Milestone 9, accepted by the owner on 2026-12-14 | from `main` at `969cf89`, the baseline commit of M9; PR #11, to be merged as soon as CI has passed on its last commit (authorized for M9 only) |
+| `main` | Milestones 1–9 and the real-world showcase | `6589a4b`: PR #11 (M9), merged 2026-12-14 with the owner's approval, parents `969cf89` and `176bf19`; its tree equals the M9 head; CI run 49227414444 on that head passed 17 of 17 jobs. Before: `969cf89`: PR #10 (M8.5), merged 2026-12-13 with the owner's approval, parents `4ac5953` and `b49ac08`; its tree equals the M8.5 head; CI run 49143801101 on that head passed 17 of 17 jobs. Before: `4ac5953`: PR #9 (M8), merged 2026-12-13 with the owner's approval, parents `af8accd` and `c4222c4`; its tree equals the M8 head; CI run 49090192932 on that head passed 14 of 14 jobs. Before: `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
+| `claude/m9.25-product-experience-redesign` | Milestone 9.25 | from `main` at `6589a4b`, the baseline commit of M9.25; draft pull request; merging it needs a separate approval |
+| `claude/m9-performance-engineering-optimization` | merged work (PR #11) | still on the remote; deleting it needs the owner's approval |
 | `claude/m8.5-model-training-active-learning` | merged work (PR #10) | still on the remote; deleting it needs the owner's approval |
 | `claude/m8-dataset-annotation-validation` | merged work (PR #9) | still on the remote; deleting it needs the owner's approval |
 | `claude/m7-baseline` | merged work (PR #8) | still on the remote; deleting it needs the owner's approval |
@@ -21,7 +64,180 @@ Last updated: 2026-12-14 (M8.5 merged with PR #10 as `969cf89`; M9 accepted the 
 
 ## Where things stand
 
-- Specification: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);
+- **M9.25: the approved window is being completed** (2026-12-14, checkpoint B). In the
+  application: round sheets on the graph, panels in pixels with wide handles, Ctrl K, tabs, two
+  workflows beside each other, a Project Explorer on the index, and a window that is found again
+  as it was ([ADR 0081](adr/0081-several-documents-in-one-window.md), [ux/README.md](ux/README.md#the-window)).
+  The library and the way of a node from it into the graph are new
+  ([design-system.md](ux/design-system.md#placing-a-node)): `insertion_offer`, `followers` and
+  `apply_edits_moving` in the session, `graph/carry.svelte.ts` and `graph/propose.ts` in the window.
+  Checked by component tests and `pnpm check:window` (a page, not the application).
+  **Latest increment** (2026-12-14): connections that end nowhere or at a port they do not fit
+  (`wire_ends`, `conversions`), what belongs to a node (`reach`), a graph put in order
+  (`arrangement`), back and forth (`shell/way.svelte.ts`), arrangements of the window by name, and
+  a preview beside what was before it ([design-system.md](ux/design-system.md#wires-and-finding-ones-way)).
+  Tested in the session, as components and in a page; `e2e/wiring.mjs` is new and **not yet read in
+  CI**.
+  **After it**: keys a person can change, more room around things, less movement also where a
+  script moves the view (`shell/motion.test.ts`), and shapes that were measured or annotated
+  carried to properties and to samples (`Session::shape_values`).
+  **Latest** (same day): the design review of the whole application the owner asked for. One set of
+  controls drawn by the window and none by the browser, classes, properties, inputs, studies,
+  searches, trainings and proposals designed around what a person decides, standard names for
+  metrics, professional wording. Rules: [design-system.md](ux/design-system.md#controls) and
+  `CLAUDE.md`; what was found and what is open: [surfaces.md](ux/surfaces.md). Looked at in pages
+  and tested as components; **the application has not been read in CI with it, and no person has
+  judged it**. CI run 49381878328 on `cb868bd` failed in two Windows scenarios: `picture` found a
+  fault of the window (keys without effect after a button, corrected), `wiring` read the state
+  from a menu that *Only the graph* puts away (it reads it above the graph now).
+  Run 49401191007 on `1c05fee` was replaced by the next push; before that its ONNX scenarios failed:
+  eight scenarios knew the chosen node by a line the inspector no longer has. It says its node and
+  type as data now (`data-node`, `data-type`), and the scenarios read that. **Not yet read in CI.**
+  Run 49406638301 on `a3820bd` (the first that ran to its end since the review began): 14 of 17 jobs
+  passed. `picture` found a fault of the dataset service (a shape was compared by how its numbers
+  are written), corrected with a test; `dataset-studio`, `training`, `optimization` and `window`
+  read words that had changed; `wiring` expected a node that its own step had cut off; on macOS a
+  test of the thread budget counted threads other tests of the process had taken and has a process
+  of its own now (`crates/ov-core/tests/threads.rs`). The steps after those have **not run yet**.
+  Next: what surfaces.md has open.
+  **Newest** (2026-12-15, `f36ae69` to `3774080`): the user asked to validate the real application
+  before more redesign. The recorded run of the **built application** in graphical CI on `27e978a`
+  (Recordings 49512665268) passed 16 of 19 scenarios; the three failures (graph-editing lost the note
+  tool with several nodes chosen, journeys measured a place before its list opened, window toggled
+  properties with nothing chosen) are corrected in `383d8d9` and are to be read again. Since then:
+  properties linger 250 ms, can be **pinned or put away** (Ctrl Shift B), and move the graph only
+  when they cover the choice, only on the side that shrank, never during a press, drag, wire or
+  carry and never back (`graph/uncover.ts`); the bottom bar keeps Run, Debug, Live, undo, status,
+  find and note in place and only zoom/fit/map give way to the arrange tools; what folds away is in
+  **More tools**; **Live** shows unavailable, off, idle, pending, running, cancelling and failed from
+  the model's state; Option and a digit work on a Mac; the calibration tab survives place switches;
+  the node in the hand **unfolds from its head** and says its name when the graph is far away; the
+  graph no longer draws over the top bar; **places can be contributed** (`contributePlace`).
+  New real-app evidence comes from `e2e/sizes.mjs` (four sizes, scales 1 and 2, light and dark;
+  in both CI jobs) and from `interaction.mjs` measuring the library drag on 1000 nodes and during a
+  run. Later the same day (`175ef78` to `e25a2b0`): Ctrl F finds a node; `e2e/keyboard.mjs` goes
+  through the window without the pointer; what the recorded pictures of `04d02a4` showed was
+  corrected (notices over the breadcrumbs, notices moving the studios, a stale count of a running
+  optimization, a failed picture preview that said nothing, graph text in the gaps between sheets);
+  scenarios that looked for a dot in the Save button now look at the tab's "Not saved"; the
+  popups check stopped at its own start button; a panel resize stored the viewport at every
+  frame (the late frames at 1000 nodes), now once. Recorded run on `04d02a4`: 18 of 20 passed
+  (picture, window). **The scenarios sizes, keyboard and the changed ones have not run yet.**
+  Checked locally by 699 component tests and `pnpm check:window`.
+  **Before it** (2026-12-15, after `6783dbd`): the window has fewer islands, as the user asked. One
+  bar at the top on the window's ground holds the **place switch** (Workflow, Datasets, Calibrate,
+  Learning Center; Alt 1 to 4), the document tabs (the active name opens the file menu), Save and
+  the tasks; it is the same in every place. The panel's view row became a **switch** with groups,
+  hints and counts; **Inputs, Variables and Outputs are views of their own** (Ctrl 2 to 4), the
+  Overview shows them as three cards. The **properties come with a chosen node** and go without
+  one (no toggle; the chosen node is moved into sight if they cover it). **One bar below the
+  graph**: Run, Debug, **Live** (a custom switch, also in the viewer header), undo, status, find,
+  note, zoom, map; with several nodes chosen it is the group and arrange tools instead. Zoom has
+  keys now (Ctrl =, Ctrl -, Ctrl 0) and the bar folds labels and secondary buttons when narrow.
+  Found on the way: `useSvelteFlow().zoomIn` acts on a stale store, so zoom goes through
+  `setZoom` (`zoomGraph`). A place switch opens by itself while a study result is carried. Checked
+  by 680 component tests and `pnpm check:window`; the CI scenarios were adapted by reading
+  (`e2e/cdp.mjs` looks through the panel views for what it cannot find) and **have not run**.
+  Not judged by a person.
+  **Before it** (2026-12-15, `6482eb4` to `e223536`): inputs and outputs of a workflow arranged,
+  grouped and renamed; the **Learning Center** as a place of its own with learning paths, method
+  comparisons, computed figures, a parameter reference per node and revised algorithm notes
+  ([learning.md](learning.md), [ADR 0085](adr/0085-learning-center.md)); node descriptions rewritten
+  and audited against their code (one fault found and corrected: Tolerance 255 was refused by
+  golden and surface inspection). Checked by `tests/learning.rs`, the crates' tests, two example
+  suites, 671 component tests and pages; **not yet read in CI, not judged by a person**.
+  `e2e/journeys.mjs` reads a node page through `learn-page`, which still exists. Open: a CI step
+  through the Learning Center and through arranging inputs; keyboard-only journeys; node
+  descriptions outside the pages with notes are terse but were not audited one by one.
+  **Before it**, three things that belong together:
+  *A shape and its place.* Equal size is no relation any more. `ov_session::carry_shape`,
+  `Session::place_shape` and the operation `carry` of the dataset service relate two pictures by
+  what they are, or say what is missing and what a person may assume
+  ([design-system.md](ux/design-system.md#carrying-things)). On the way a fault was corrected:
+  `shape_values` gave pixel numbers in the name of the frame for a crop or a resized picture.
+  *One journey through a dataset.* The operation `journey` of the training service counts what
+  is done and what waits; the window leads there, back from there (`DataModel.place`, `stand`,
+  `follow`, `annotateAmong`; `Alt Left` too), and from what a study got wrong to the next
+  samples, from a new version to training and evaluation
+  ([dataset-studio.md](dataset-studio.md#three-ways-in-one-service)).
+  *Files.* Closing asks *Save*; the Project Explorer makes workflows and datasets and lists
+  what a folder needs from outside.
+  Tested in session, services and as components; looked at in pages. **Not yet read in CI**;
+  `e2e/picture.mjs` puts a shape on another sample, asked and answered, and has not run yet
+  anywhere. Next: a shape to a property of a workflow in a scenario, a film and a measurement
+  of one way between two parts, the keyboard alone through the whole window, hover, pressed and
+  cancelled states in one review.
+  CI: run 49368191011 on `7c7e55d` failed in three Windows scenarios; three macOS jobs were
+  cancelled, the others passed. `wiring` read the revision from a part that *Only the graph* puts
+  away; the canvas says it now. `window` wanted to rename a picture an experiment names, which is
+  rightly refused; it checks the refusal and then renames. `journeys` typed the subject of a commit
+  with a helper that ends with Enter, and so committed before it was asked to: it types now without
+  it. Recordings run 49368177807: a page was asked while it was still being opened. All four were
+  faults of the scenarios; the corrections are still to be read in CI. The three runs before
+  (49338157835, 49358441994, 49361840282) are covered by these corrections and those in `975eedf`
+  and `7c7e55d`.
+  **Before it** (same day): the Task Center (`src-tauri/src/tasks.rs`, [tasks.md](tasks.md)),
+  the Learning Center ([learning.md](learning.md), [ADR 0082](adr/0082-learning-as-contributions.md)),
+  Git as it is installed ([version-control.md](version-control.md), [ADR 0083](adr/0083-git-as-it-is-installed.md)),
+  samples and results carried between the parts of the window
+  ([design-system.md](ux/design-system.md#carrying-things), `sample_inputs`), and ten of the known
+  problems corrected. Tested headless and as components; `e2e/journeys.mjs` is new and **not yet
+  read in CI**.
+  **Before that** (same day): what changed in a document, said and taken back one by one
+  (`Session::changes`, `panels/Changes.svelte`); renaming with all references
+  (`ProjectIndex::rename`, [projects.md](projects.md)); debugging at the node
+  ([debugging.md](debugging.md)); unsaved changes set aside as an experiment, run on both sides
+  and taken over ([experiments.md](experiments.md)). Tested headless and as components; `window.mjs`
+  has new parts for changes, experiment and renaming, **not yet read in CI**; the marks at the
+  nodes have no scenario of the application yet.
+  CI run 49327682617 on `e60c9eb`: two Windows steps failed, the macOS jobs got no machine. `measurement`: a fault of the window, the
+  edges under a plot had lost a digit; corrected. `picture`: the scenario compared the order of keys
+  of a file, not only its values; corrected. Both corrections are still to be read in CI.
+  CI run 49264591568 on `14d4949`, the first whose Windows scenarios got far into the new window: most
+  passed; eight failed, and the OpenCV one. Two causes were faults of the window, corrected since: the
+  value under the pointer wrapped the line below a narrow picture and moved the picture (seven
+  scenarios), and *fit view* left no room beside the graph (the graph library reads a number as
+  pixels). The last was a tolerance of `interaction.mjs` in the wrong unit. **The runs on the commit
+  with these corrections and with `e2e/placing.mjs` are still to be read.**
+  Run 49280445724 on `ab89576` passed everywhere but in four Windows scenarios. `calibration`: the
+  measure panel moved the picture; it no longer does. `placing`: the canvas panned while the hand only
+  crossed its edge; it now waits 180 ms. `interaction`: the scenario added a second node. `inspection`
+  timed out on its overlays, cause unknown; it now prints the layers. **None of these corrections has
+  been read in CI yet.**
+  Checkpoint C (library and placing) was approved by the owner on 2026-12-14.
+  The image viewer is redone ([image-viewer.md](image-viewer.md), [design-system.md](ux/design-system.md#the-picture)):
+  floating tools, live sizes, shapes moved by their outline, vertices taken out
+  (`Session::move_shape`, `remove_handle`), layers of one line. The annotation editor has the same foot ([dataset-studio.md](dataset-studio.md)):
+  `AnnotationTools.svelte`; a handle of the last selection is let go of when something new is
+  selected (Delete removed a vertex the new one did not have).
+  On the desk machine the browser without a window drew at no even pace on 2026-12-14 (stills of
+  seconds with an idle processor, before these changes as well): checks of `bench/shell.mjs` that count on
+  time failed there, different ones each run. CI runs them.
+  The owner accepted the direction of viewer and annotation on 2026-12-14; **checkpoint D stays
+  open** until the application is verified, filmed in CI and looked at. Run 49301648231 on `f109daa`
+  failed in four Windows scenarios. Two were faults of the application, corrected: half a step of
+  the wheel at 200 %, and a very small picture that could not be enlarged. Two were faults of the
+  scenarios (a revision is never given twice; the list of nodes was not open). `inspection` passed
+  there and in two runs before, after one failure on `ab89576` **whose cause is still not known**:
+  the scenario now says whether a click did nothing, and `recordings.yml` repeats it ten times
+  (artifact `repeated`). `e2e/picture.mjs` is new: looking, drawing, changing, painting and going
+  from sample to sample in the application at the pace of a hand; it has not run yet.
+  [Every interaction](ux/interactions.md) of viewer, annotation and properties is in the catalogue.
+  The properties are new ([design-system.md](ux/design-system.md#properties)): `lib/properties`,
+  numbers that are pulled, what they do seen meanwhile, several nodes together, expressions in
+  colour. Component tests and `bench/properties.mjs`; in the application `engineering.mjs`, to be read.
+  The studios have one build ([design-system.md](ux/design-system.md#the-studios)): datasets,
+  evaluation, searches, training, Model Manager, calibration by steps, *Timings* on one axis of
+  time. Component tests and pages; `calibration.mjs`, `onnx.mjs`, `optimization.mjs` and
+  `training.mjs` are still to be read on them.
+  Run 49317282972 on `69d39f3`: `inspection` passes, also ten times of ten in *Recordings*
+  (49317271963). Red: an example that names the version of the SDK (corrected), two lines of
+  status that were cut off in narrow panels and the keys after maximising (faults of the
+  application, corrected), and `rasters`, which pointed outside a narrower pane (the scenario).
+  **Next:** read the runs on this state and show the films; then debugging, scratchpads,
+  comparison and the Project Explorer, problems still open in [known-problems.md](ux/known-problems.md). [Report of the first review](m9.25-first-review.md),
+  [270 criteria](m9.25-acceptance-review.md), [audit](ux/audit.md), [concepts](ux/concepts.md).
+- Specification of M5: [specifications/m5-vision-studio.md](specifications/m5-vision-studio.md);
   status per criterion in the roadmap's Milestone 5 table.
 - **M5.0 (closing M4).** A read-only test interface
   (`window.__openvisionTest`, `viewer/probe.ts`; debug builds started with

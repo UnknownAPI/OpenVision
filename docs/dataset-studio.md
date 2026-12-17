@@ -27,6 +27,15 @@ ov data query plates --where '{"is": "partition", "partition": "train"}'
 ov data freeze plates --message "first"
 ```
 
+**What waits next** is said by one operation, `journey` of the training service, which sees
+both parts: for each step from pictures to the samples chosen for the next round whether it is
+done, open, optional or waits for another, how many samples are meant, and the filter that
+finds them. It is counted from the dataset each time and kept nowhere. Leakage is only looked
+for in checksums and groups there; how alike pictures are is compared under *Partitions*.
+
+The window opens a dataset again with the filter, the order and the sample one was at. That
+is kept on this computer, not in the dataset.
+
 ## The folder
 
 ```
@@ -91,19 +100,35 @@ rejected, needs correction.
 
 ### The editor
 
+The tools float over the foot of the picture. One button stands for the shape
+used last, the others are behind the arrow beside it; what the brush can be told
+appears with the brush. While a shape is drawn or changed its size is said
+beside the hand, and a dragged shape is drawn as the backend makes it. A polygon
+says when the next edge would cross it, and that it ends at its first corner.
+`pnpm check:window` drives this in a page with a stand-in for the service
+(`bench/annotate.mjs`), which is not the application.
+
 Tools are made from the types the class allows. One gesture is one change
 and one step of undo.
 
 | Key | |
 | --- | --- |
 | `V` | select and move |
-| `B`, `E` | brush, eraser |
+| `B`, `E`, `G` | brush, eraser, fill |
+| `R` | draw a shape; again: the next shape of the class |
+| `A` | point and find, when a workflow helps |
+| `1` to `9` | the class with that number, with the tool it was last drawn with |
+| `Shift 1`, `0` | one pixel of the image on one of the screen; the whole picture |
+| `Backspace` or `Ctrl Z` while corners are clicked | takes the last corner back |
 | `N`, `P` | next and previous sample |
-| `0`, `1` | whole picture, one pixel to one |
 | wheel, space and drag | zoom, move the picture |
 | arrows | move the selection by a pixel |
 | `Escape` | give a gesture up |
-| `Ctrl+C`, `Ctrl+V`, `Ctrl+D`, `Delete` | copy, paste, duplicate, remove |
+| `Ctrl+C`, `Ctrl+V`, `Ctrl+D` | copy, paste, duplicate |
+| `Delete`, `Backspace` | while corners are clicked the last corner; with a corner chosen that corner; otherwise the annotation |
+| `[`, `]` | with *Select* the next handle; with the brush its size |
+| arrows, with `Shift` ten | move the chosen handle or annotation; presses in a row are one change when they rest |
+| `Escape` | gives up what is being drawn or changed; removes nothing |
 | `Ctrl+Z`, `Ctrl+Y` | undo, redo |
 
 - Numbers of a geometry can be typed. Snapping to pixel corners and to points
@@ -117,10 +142,23 @@ and one step of undo.
   spatial relation and linking is not offered.
 - What lies in a locked partition can be looked at and not changed.
 
+**A shape of another picture** (operation `carry`): it is placed only where its picture and
+the sample are related. `from` names the picture with its size, frame and the checksum of its
+acquisition, and the sample or annotation it is of; the service looks that up again
+(`source-changed`). Without a relation the answer says why (`images-not-registered`,
+`no-frame-relationship`, `frame-only-by-name`, `shape-in-another-frame`, `outside-picture`) and
+what a person may `assume`; nothing is written until then. The proposal keeps where it is from,
+how it was moved and what was assumed.
+
 ## Proposals
 
+The *Proposals* page is built as *Samples*: the filter of the samples above
+(what the proposals are for), the ways to propose at the left (with a workflow,
+from a sample, many reviewed at once; each says what is set), what a preview
+found in the middle, and the settings of the way chosen at the side.
+
 Any workflow can propose. Rules say what becomes of its outputs: annotations
-of a class, the class they name, or a metadata value. *Try it* stores
+of a class, the class they name, or a metadata value. *Preview proposals* stores
 nothing. Stored proposals name the workflow with its checksum, the models and
 the score, and are no ground truth before a person accepted them.
 
@@ -131,7 +169,10 @@ the score, and are no ground truth before a person accepted them.
   a segmentation model, [inference.md](inference.md#prompts)). *Refine* asks
   again, starting from the area found, if the workflow has an input for a
   mask. Points given while it computes are asked together afterwards, and an
-  answer for a sample that was left is dropped. No model comes with
+  answer for a sample that was left is dropped. A point or a box is drawn the
+  moment it is given, with a dashed ring while its answer is on its way; an
+  answer to earlier points is drawn faint and cannot be kept until the answer
+  to the newest ones is there. No model comes with
   OpenVision; a workflow for MobileSAM is in
   `fixtures/pretrained/workflows`. Two assistants stay loaded until every
   dataset is closed or a file they name changes.
@@ -170,6 +211,11 @@ pictures that look alike on both sides of a border, and says **what it did not
 look at**. Finding nothing proves nothing.
 
 ## Quality
+
+Built as *Samples* too: the filter above says what is analysed, the analyses
+are listed at the left with what each found (or that it was not run, or is out
+of date), the middle shows what the chosen one found, and its settings stand
+at the side.
 
 - **Checks** of every annotation and value, which can be switched off or
   weighted by rule.

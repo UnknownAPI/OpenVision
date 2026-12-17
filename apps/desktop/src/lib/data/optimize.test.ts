@@ -90,9 +90,16 @@ describe('what a search found', () => {
     await opened();
     const trials = backend.data.searches.trials!;
     expect(at('trials').querySelectorAll('tbody tr')).toHaveLength(trials.trials.length);
-    expect(text('trial-1')).toContain('as it is');
-    await waitFor(() => expect(text(`trial-${best()}`)).toContain('nothing better'));
+    expect(text('trial-1')).toContain('baseline');
+    await waitFor(() => expect(text(`trial-${best()}`)).toContain('Pareto-optimal'));
     expect(text('optimize-done')).toBe(`${ran().done} of ${ran().of} trials`);
+  });
+
+  it('marks the dot of the trial that is looked at', async () => {
+    await opened();
+    expect(screen.queryAllByTestId('plot-chosen')).toHaveLength(0);
+    await click(`trial-${best()}`);
+    await waitFor(() => expect(screen.getAllByTestId('plot-chosen').length).toBeGreaterThan(0));
   });
 
   it('takes nothing over by itself: a person chooses, says why and opens the workflow', async () => {
@@ -102,14 +109,14 @@ describe('what a search found', () => {
     expect(at('trial-choose')).toHaveProperty('disabled', true);
     await fireEvent.input(at('trial-reason'), { target: { value: 'no dust' } });
     await click('trial-choose');
-    await waitFor(() => expect(text('trial-chosen')).toContain('The workflow file is as it was'));
+    await waitFor(() => expect(text('trial-chosen')).toContain('The workflow file is unchanged'));
     expect(backend.data.callsTo('select')).toEqual([{ op: 'select', optimization: 'o0001', trial: best(), reason: 'no dust' }]);
     expect(backend.callsTo('applyPatch')).toEqual([]);
 
     await click('trial-open');
     await waitFor(() => expect(backend.callsTo('applyPatch')).toEqual([[backend.data.searches.select!.patch]]));
     // An unsaved change in the editor, which can be undone.
-    await waitFor(() => expect(model.doc?.dirty).toBe(true));
+    await waitFor(() => expect(model.bench.active.doc?.dirty).toBe(true));
     expect(backend.callsTo('saveDocument')).toEqual([]);
   });
 
@@ -133,6 +140,17 @@ describe('what a search found', () => {
     await waitFor(() => expect(at('optimization').dataset.status).toBe('stopping'));
     // It is asked again and has ended meanwhile.
     await waitFor(() => expect(at('optimization').dataset.status).toBe('ended'), { timeout: 3000 });
+  });
+
+  it('says in the list how far a running search is, as the search does', async () => {
+    const running = { ...ran(), status: 'running' as const, done: 3 };
+    const list = backend.data.searches.optimizations!;
+    const line = list.optimizations.find((o) => o.id === 'o0001')!;
+    backend.data.first.set('optimization', [running, running]);
+    backend.data.first.set('optimizations', [list, { ...list, optimizations: list.optimizations.map((o) => (o === line ? { ...o, trials: 3, status: 'running' as const } : o)) }]);
+    await opened();
+    await waitFor(() => expect(text('optimization-o0001')).toContain('3 trials'), { timeout: 3000 });
+    expect(text('optimization-o0001')).toContain('running');
   });
 
   it('says why an operation was refused', async () => {

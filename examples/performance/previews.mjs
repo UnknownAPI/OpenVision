@@ -3,7 +3,7 @@
 //   node previews.mjs path/to/preview_bench
 //
 // Build it with: cargo build --release -p ov-cli --features opencv,onnx --example preview_bench
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
@@ -70,6 +70,28 @@ console.log('| --- | --- | ---: | ---: | ---: | ---: |');
 for (const r of rows) {
   const next = r.ms.slice(1);
   console.log(`| ${r.name} | ${r.level} | ${r.ms[0]?.toFixed(1)} | ${median(next)?.toFixed(1)} | ${Math.max(...next).toFixed(1)} | ${r.ran.at(-1)} of ${r.ran.at(-1) + r.reused.at(-1)} |${r.problem ? ` ${r.problem}` : ''}`);
+}
+// What a process of its own holds at most while it goes through the steps of one
+// case, as Windows counts it: the program, its libraries, the pictures, the
+// models and what is kept for the next step.
+const peak = (one) =>
+  new Promise((done, failed) => {
+    const only = join(cache, 'preview-one.json');
+    writeFileSync(only, JSON.stringify([one]));
+    const child = spawn(exe, [only, 'stay'], { stdio: ['pipe', 'pipe', 'ignore'] });
+    child.on('error', failed);
+    child.stdout.once('data', () => {
+      const { stdout } = spawnSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${child.pid}).PeakWorkingSet64`], { encoding: 'utf8' });
+      child.stdin.end();
+      Number(stdout) > 0 ? done(Number(stdout) / 1e6) : failed(new Error('it could not be read'));
+    });
+  });
+if (process.platform === 'win32') {
+  console.log('\n| Setting moved | Level | Highest working set: one step (MB) | twelve steps (MB) |\n| --- | --- | ---: | ---: |');
+  for (const [i, one] of cases.entries()) {
+    rows[i].peak_mb = { one_step: await peak({ ...one, steps: one.steps.slice(0, 1) }), all_steps: await peak(one) };
+    console.log(`| ${one.name} | ${one.level} | ${rows[i].peak_mb.one_step.toFixed(0)} | ${rows[i].peak_mb.all_steps.toFixed(0)} |`);
+  }
 }
 const to = join(here, 'results', 'previews.json');
 writeFileSync(to, JSON.stringify({ processor: cpus()[0].model, threads: cpus().length, date: new Date().toISOString(), cases: rows }, null, 1));

@@ -13,4 +13,9 @@ path: string,
  * Where it is named: a node (`load_model`, `function/node`) or a key of
  * the document (`workflow`).
  */
-from: string, missing: boolean, };
+from: string, missing: boolean, 
+/**
+ * Named by its full path, or not in the folder of the project: where
+ * the folder is copied to, it is not found.
+ */
+outside?: boolean, };

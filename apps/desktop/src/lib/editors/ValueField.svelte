@@ -6,6 +6,7 @@
   // type contributed by an extension gets an editor without frontend code.
   // A specialised editor registered for the type's identifier takes
   // precedence. Types without constants are shown read-only.
+  import { Select } from '$lib/components/ui/select';
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
   import type { Literal } from '$lib/bindings/Literal';
@@ -27,6 +28,7 @@
     placeholder = '',
     label = '',
     range = null,
+    onlive,
   }: {
     /** The constant; `null` is "no value" (and the absent optional). */
     value: Literal | null;
@@ -39,6 +41,8 @@
     label?: string;
     /** For a number: the values the port accepts. */
     range?: NumberRange | null;
+    /** The value while a number in it is pulled or typed; null: nothing became of it. */
+    onlive?: (value: Literal | null, by: 'hand' | 'typed') => void;
   } = $props();
 
   const head = $derived(typeHead(type));
@@ -70,6 +74,27 @@
     return kind === 'struct' || kind === 'list';
   }
 
+  /**
+   * How much of a line a field of a structure takes, in sixths: numbers that
+   * stand together stand side by side (x and y, width and height), nine of
+   * them as a matrix, and so do a place and the one it leads to.
+   */
+  const spans = $derived.by(() => {
+    const fields = definition?.kind === 'struct' ? definition.fields : [];
+    const kinds = fields.map((f) => (f.type === 'core.float' || f.type === 'core.int' ? 'number' : f.type === 'core.string' && (f.id === 'from' || f.id === 'to') ? 'way' : 'other'));
+    const taken = fields.map(() => 6);
+    for (let at = 0; at < kinds.length; ) {
+      let end = at + 1;
+      while (end < kinds.length && kinds[end] === kinds[at]) end += 1;
+      const many = end - at;
+      const short = fields.slice(at, end).every((f) => f.display_name.length <= 7);
+      const across = kinds[at] === 'other' || many < 2 || !short ? 1 : many === 9 ? 3 : 2;
+      for (let i = at; i < end - (many % across); i += 1) taken[i] = 6 / across;
+      at = end;
+    }
+    return taken;
+  });
+
   function addItem() {
     if (inner === null) return;
     const initial = initialLiteral(inner, types);
@@ -78,16 +103,16 @@
 </script>
 
 {#if Custom}
-  <Custom {value} {type} {types} {onchange} {disabled} {placeholder} {label} />
+  <Custom {value} {type} {types} {onchange} {onlive} {range} {disabled} {placeholder} {label} />
 {:else if definition?.kind === 'scalar'}
   {#if definition.repr === 'bool'}
     <BoolEditor {value} {type} {onchange} {disabled} {label} />
   {:else}
-    <ScalarEditor {value} {type} {onchange} {disabled} {placeholder} {label} {range} />
+    <ScalarEditor {value} {type} {onchange} {onlive} {disabled} {placeholder} {label} {range} />
   {/if}
 {:else if definition?.kind === 'enum'}
-  <select
-    class="ov-select w-full"
+  <Select
+    class="w-full"
     aria-label={label || definition.display_name}
     data-testid="enum-editor"
     value={typeof value === 'string' ? value : ''}
@@ -95,14 +120,14 @@
     {disabled}
   >
     {#if typeof value !== 'string'}
-      <option value="" disabled>{placeholder || 'choose…'}</option>
+      <option value="" disabled>{placeholder || 'Select…'}</option>
     {:else if !definition.variants.some((variant) => variant.id === value)}
       <option {value}>{value} (not a variant)</option>
     {/if}
     {#each definition.variants as variant (variant.id)}
       <option value={variant.id} title={variant.description}>{variant.display_name}</option>
     {/each}
-  </select>
+  </Select>
 {:else if definition?.kind === 'quantity'}
   <div class="flex items-start gap-1" data-testid="quantity-editor">
     <div class="min-w-0 flex-1">
@@ -110,15 +135,16 @@
         value={quantity?.value ?? null}
         type="core.float"
         onchange={(magnitude) => onchange({ value: magnitude, unit: unitId })}
+        onlive={onlive && ((magnitude, by) => onlive(magnitude === null ? null : { value: magnitude, unit: unitId }, by))}
         {disabled}
         {placeholder}
         label={label || definition.display_name}
       />
     </div>
-    <select
-      class="ov-select w-auto shrink-0"
+    <Select
+      class="w-auto shrink-0"
       aria-label="{label || definition.display_name} unit"
-      title="The unit of the number. Changing it keeps the number and changes what it means."
+      title="Unit. Changing it keeps the number and does not convert it."
       data-testid="unit-editor"
       value={unitId}
       onchange={(event) => onchange({ value: quantity?.value ?? 0, unit: event.currentTarget.value })}
@@ -130,13 +156,13 @@
       {#each definition.units as unit (unit.id)}
         <option value={unit.id} title={unit.display_name}>{unit.symbol}</option>
       {/each}
-    </select>
+    </Select>
   </div>
 {:else if definition?.kind === 'optional' && inner !== null}
   <div class="flex items-start gap-1.5" data-testid="optional-editor">
     <input
       type="checkbox"
-      class="mt-1.5 size-3.5 shrink-0 accent-primary"
+      class="mt-1.5 shrink-0"
       aria-label="{label || 'Value'} is present"
       checked={value !== null}
       onchange={(event) => {
@@ -150,7 +176,7 @@
       {#if value === null}
         <span class="font-mono text-xs leading-6 text-muted-foreground italic">none</span>
       {:else}
-        <ValueField {value} type={inner} {types} {onchange} {disabled} {label} />
+        <ValueField {value} type={inner} {types} {onchange} {onlive} {disabled} {label} />
       {/if}
     </div>
   </div>
@@ -158,13 +184,14 @@
   <div class="flex flex-col gap-0.5" data-testid="list-editor">
     {#each items as item, index (index)}
       <div class="flex items-start gap-1">
-        <span class="w-4 shrink-0 text-right font-mono text-[10px] leading-6 text-muted-foreground">{index}</span>
+        <span class="w-4 shrink-0 text-right font-mono text-2xs leading-6 text-muted-foreground">{index}</span>
         <div class="min-w-0 flex-1">
           <ValueField
             value={item}
             type={inner}
             {types}
             onchange={(next) => setItem(index, next)}
+            onlive={onlive && ((next, by) => onlive(next === null ? null : items.map((existing, i) => (i === index ? next : existing)), by))}
             {disabled}
             label="{label || 'Item'} {index}"
           />
@@ -180,29 +207,31 @@
       </div>
     {/each}
     <button
-      class="flex items-center gap-1 self-start px-1 text-[10px] text-muted-foreground hover:text-foreground disabled:opacity-40"
+      class="flex items-center gap-1 self-start px-1 text-2xs text-muted-foreground hover:text-foreground disabled:opacity-40"
       aria-label="Add item to {label || 'list'}"
       onclick={addItem}
       disabled={disabled || initialLiteral(inner, types) === undefined}
     >
-      <Plus class="size-3" />{items.length === 0 ? 'empty — add item' : 'add item'}
+      <Plus class="size-3" />{items.length === 0 ? 'Add first item' : 'Add item'}
     </button>
   </div>
 {:else if definition?.kind === 'struct'}
-  <div class="flex flex-col gap-0.5 border-l pl-1.5" data-testid="struct-editor">
-    {#each definition.fields as field (field.id)}
+  <div class="struct" data-testid="struct-editor">
+    {#each definition.fields as field, index (field.id)}
       <!-- A structured field gets its label on a line of its own: labels
            side by side at every level would leave a nested editor less
            width than a narrow panel has. -->
       {@const nested = structured(field.type)}
-      <div class={nested ? 'flex flex-col' : 'flex items-start gap-1.5'} title={field.description} data-testid="struct-field-{field.id}">
-        <span class="{nested ? '' : 'w-20 shrink-0'} truncate text-[10px] leading-6 text-muted-foreground">{field.display_name}</span>
+      {@const span = spans[index]}
+      <div class={nested ? 'flex flex-col' : `flex items-start ${span === 6 ? 'gap-1.5' : 'gap-1'}`} style="grid-column: span {span}" title={field.description} data-testid="struct-field-{field.id}">
+        <span class="{nested ? '' : span === 6 ? 'w-16 shrink-0' : 'min-w-3 shrink-0'} truncate text-2xs leading-6 text-muted-foreground">{field.display_name}</span>
         <div class="min-w-0 flex-1">
           <ValueField
             value={record[field.id] ?? field.default ?? null}
             type={field.type}
             {types}
             onchange={(next) => onchange({ ...record, [field.id]: next })}
+            onlive={onlive && ((next, by) => onlive(next === null ? null : { ...record, [field.id]: next }, by))}
             {disabled}
             label={field.display_name}
           />
@@ -219,3 +248,13 @@
     {value === null ? placeholder || `${formatType(type, types)} — no constant form` : formatLiteral(value)}
   </span>
 {/if}
+
+<style>
+  .struct {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.125rem 0.375rem;
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--border);
+  }
+</style>

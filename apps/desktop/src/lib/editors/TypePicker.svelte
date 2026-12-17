@@ -2,6 +2,7 @@
   // Chooses a concrete type: a registered type and, for a type constructor
   // such as List or Optional, its arguments (recursively). The choices are
   // the catalog's type definitions; nothing is listed by hand.
+  import { Select } from '$lib/components/ui/select';
   import type { Type } from '$lib/bindings/Type';
   import { applyType, plainTypes, typeArgs, typeHead, type TypeMap } from '$lib/types';
   import TypePicker from './TypePicker.svelte';
@@ -54,13 +55,13 @@
 </script>
 
 <span class="inline-flex max-w-full min-w-0 flex-wrap items-center gap-0.5" data-testid="type-picker">
-  <select class="ov-select max-w-full min-w-0" aria-label={label} value={head ?? ''} onchange={(event) => choose(event.currentTarget.value)}>
-    {#if allowNone}<option value="">{allowNone}</option>{:else if head === null}<option value="" disabled>choose…</option>{/if}
+  <Select class="max-w-full min-w-0" aria-label={label} value={head ?? ''} onchange={(event) => choose(event.currentTarget.value)}>
+    {#if allowNone}<option value="">{allowNone}</option>{:else if head === null}<option value="" disabled>Select…</option>{/if}
     {#if head !== null && !types.has(head)}<option value={head}>{head} (not registered)</option>{/if}
     {#each plainTypes(types) as definition (definition.id)}
       <option value={definition.id} title={definition.description}>{definition.display_name}</option>
     {/each}
-  </select>
+  </Select>
   {#if params.length > 0 && depth < 4}
     <span class="text-muted-foreground">&lt;</span>
     {#each params as param, index (param.id)}

@@ -61,6 +61,7 @@ export function drawOverlay(
   style: { color: string; width: number; opacity: number; line?: LineStyle; fill?: boolean; labels?: boolean },
   withHandles: boolean,
   selected: string | null = null,
+  near: string | null = null,
 ): void {
   context.save();
   // A colour the workflow chose (a pass/fail drawing) wins over the layer's.
@@ -160,9 +161,21 @@ export function drawOverlay(
   if (withHandles) {
     for (const handle of overlay.handles ?? []) {
       const [x, y] = map(handle.x, handle.y);
+      // Larger under the hand; one that turns the shape is round.
+      const half = HANDLE_SIZE + (handle.id === near ? 1.5 : 0);
       // A handle that inserts a vertex is hollow: dragging it adds one.
-      if (handle.role === 'insert') context.strokeRect(x - HANDLE_SIZE + 0.5, y - HANDLE_SIZE + 0.5, 2 * HANDLE_SIZE - 1, 2 * HANDLE_SIZE - 1);
-      else context.fillRect(x - HANDLE_SIZE, y - HANDLE_SIZE, 2 * HANDLE_SIZE, 2 * HANDLE_SIZE);
+      if (handle.role === 'insert') context.strokeRect(x - half + 0.5, y - half + 0.5, 2 * half - 1, 2 * half - 1);
+      else {
+        context.beginPath();
+        if (handle.role === 'rotate') context.arc(x, y, half + 0.5, 0, 2 * Math.PI);
+        else context.rect(x - half, y - half, 2 * half, 2 * half);
+        context.fill();
+        context.save();
+        context.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+        context.lineWidth = 1;
+        context.stroke();
+        context.restore();
+      }
       // The selected handle (moved by the arrow keys) is ringed.
       if (handle.id === selected) context.strokeRect(x - HANDLE_SIZE - 2.5, y - HANDLE_SIZE - 2.5, 2 * HANDLE_SIZE + 5, 2 * HANDLE_SIZE + 5);
     }

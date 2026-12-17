@@ -104,10 +104,12 @@ export function ticks(range: Range, count = 5): number[] {
   return out;
 }
 
-/** Index of the sample of `series` nearest to `x` (its x values ascend). */
+/** Index of the sample of `series` nearest to `x` (the x values of a line and of bars ascend). */
 export function nearestIndex(series: PlotSeries, x: number): number | null {
   const xs = series.x;
   if (xs.length === 0) return null;
+  // Points stand in any order.
+  if (series.kind === 'points') return xs.reduce((best, v, i) => (Math.abs(v - x) < Math.abs(xs[best]! - x) ? i : best), 0);
   let lo = 0;
   let hi = xs.length - 1;
   while (hi - lo > 1) {
@@ -136,6 +138,46 @@ export function readout(plot: Plot, x: number, visible: Set<string>): Reading[] 
       const axis = (s.side ?? 'left') === 'right' ? plot.y2_axis : plot.y_axis;
       return [{ id: s.id, label: s.label, x: s.x[i] ?? x, y: s.y[i] ?? null, unit: axis?.unit ?? null }];
     });
+}
+
+/** The number of one series at one place. */
+export interface PlotPoint {
+  series: string;
+  index: number;
+}
+
+/**
+ * What is under a place of the window: the nearest dot within `reach` pixels,
+ * or the bar it is over. A line has no points of its own to choose.
+ */
+export function pointUnder(plot: Plot, visible: Set<string>, at: { x: number; y: number }, place: (x: number, y: number, side: PlotSide) => { x: number; y: number }, reach = 10): PlotPoint | null {
+  let best: PlotPoint | null = null;
+  let least = reach;
+  for (const s of plot.series) {
+    if (!visible.has(s.id) || s.kind === 'line') continue;
+    s.x.forEach((x, index) => {
+      const y = s.y[index];
+      if (y === null || y === undefined) return;
+      const p = place(x, y, s.side ?? 'left');
+      if (s.kind === 'bars') {
+        const zero = place(x, 0, s.side ?? 'left');
+        const half = Math.abs(place(x + barWidth(s) / 2, 0, s.side ?? 'left').x - zero.x);
+        if (Math.abs(at.x - p.x) <= half && at.y >= Math.min(p.y, zero.y) - 3 && at.y <= Math.max(p.y, zero.y) + 3 && least === reach) best = { series: s.id, index };
+        return;
+      }
+      const far = Math.hypot(p.x - at.x, p.y - at.y);
+      if (far < least) [best, least] = [{ series: s.id, index }, far];
+    });
+  }
+  return best;
+}
+
+/** Every number of a plot as a table to paste; what is not defined stays empty. */
+export function asTable(plot: Plot): string {
+  const named = (axis: { label: string; unit?: string | null } | undefined) => (axis ? `${axis.label}${axis.unit ? ` [${axis.unit}]` : ''}` : '');
+  const rows = plot.series.flatMap((s) => s.x.map((x, i) => [s.label, x, s.y[i] ?? ''].join('\t')));
+  const right = plot.series.some((s) => s.side === 'right') ? ` / ${named(plot.y2_axis)}` : '';
+  return [['series', named(plot.x_axis), named(plot.y_axis) + right].join('\t'), ...rows].join('\n');
 }
 
 /** How a marker is told apart without colour: a glyph and a word. */

@@ -8,6 +8,25 @@
   "dirty": false,
   "functions": {},
   "inputs_revision": 0,
+  "interface": {
+    "inputs": [
+      {
+        "members": [
+          "measurements"
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "members": [
+          "limits",
+          "pass",
+          "reason",
+          "report"
+        ]
+      }
+    ]
+  },
   "layout": {
     "nodes": {
       "count": {
@@ -215,6 +234,7 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 1,
   "revision": 1,
   "subgraphs": {},
   "valid": true,
@@ -224,7 +244,7 @@
   "workflow": {
     "description": "Judges repeated measurements of one dimension against a tolerance.",
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {
       "measurements": {
         "default": [

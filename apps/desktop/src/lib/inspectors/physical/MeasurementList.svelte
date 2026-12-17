@@ -11,7 +11,7 @@
   const emphasised = $derived(source !== null && emphasis.current?.key === source ? emphasis.current.item : null);
 </script>
 
-<div class="text-[10px]" data-testid="physical-measurements">
+<div class="text-2xs" data-testid="physical-measurements">
   <div class="text-muted-foreground">{len} measurement{len === 1 ? '' : 's'}{len > items.length ? ` (${items.length} shown)` : ''}</div>
   <table class="w-full border-collapse">
     <thead><tr class="border-b text-left text-muted-foreground"><th class="font-normal">#</th><th class="font-normal">measurand</th><th class="font-normal">value</th></tr></thead>

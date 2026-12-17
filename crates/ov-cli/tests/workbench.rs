@@ -206,6 +206,15 @@ fn a_project_says_what_uses_what() {
     assert_eq!(usage["used_by"][0]["path"], "foreground_ratio.ovtest.json");
     let (code, no) = ov(&at.0, &["project", "usage", ".", "none.json"]);
     assert_eq!((code, &no["error"]["code"]), (2, &json!("not-found")));
+    let rename = ["project", "rename", ".", "sample.ppm", "pictures/part.ppm"];
+    let (code, plan) = ov(&at.0, &[&rename[..], &["--preview"]].concat());
+    assert_eq!((code, &plan["done"]), (0, &json!(false)), "{plan}");
+    assert!(!plan["changes"].as_array().unwrap().is_empty() && at.0.join("sample.ppm").exists());
+    let (code, no) = ov(&at.0, &["project", "rename", ".", "sample.ppm", "part.png"]);
+    assert_eq!(
+        (code, &no["refused"][0]["code"]),
+        (1, &json!("other-ending"))
+    );
 
     let args = ["dependencies", WORKFLOW, "threshold"];
     let (_, found) = ov(&at.0, &args);

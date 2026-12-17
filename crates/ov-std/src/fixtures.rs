@@ -240,12 +240,15 @@ fn register_nodes(r: &mut Registrar) {
         node(
             "std.fixture.locate",
             "Locate Part",
-            "A dynamic fixture from the foreground (non-zero) pixels of a mask: the origin of \
-             the fixture frame is their centroid, its x axis their principal axis, pointing \
-             towards the longer tail of the part. Fails with `localization-failed` when there \
-             are fewer foreground pixels than Minimum Area, and with `localization-ambiguous` \
-             when Orient is set and the region has no distinct axis (a disc). There is no \
-             fallback to an earlier pose.",
+            "Determines the position and orientation of a part from the \
+            foreground (non-zero) pixels of a mask, as a fixture. The origin \
+            of the fixture's frame is their centroid and its x axis their \
+            principal axis, pointing towards the longer tail of the part (for a \
+            part symmetric end to end, that direction is arbitrary). \
+            Fails with `localization-failed` when there are fewer foreground \
+            pixels than Minimum Area, and with `localization-ambiguous` when \
+            Orient is set and the region has no distinct axis, such as a disc. \
+            An earlier pose is never used instead.",
         )
         .with_input(input("mask", "Mask", core_types::IMAGE))
         .with_input(

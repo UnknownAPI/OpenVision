@@ -1,8 +1,10 @@
 // End-to-end test of graph productivity in the built application: moving a
 // node is undone and redone, two nodes are multi-selected and aligned, the
-// selection is framed as a coloured group, a note is added, written and
-// dragged, a node is found by name, nodes are copied and pasted (and the
-// paste undone), and saving puts groups and notes in the layout file only.
+// two are dragged together and put back by one undo, the selection is framed
+// as a coloured group, a note is added, written and dragged, a node is found
+// by name, nodes are copied and pasted (and the paste undone), a node is
+// folded to its name and connected ports, and saving puts groups, notes and
+// the folded node in the layout file only.
 //
 // Run from apps/desktop after `pnpm tauri build --debug --no-bundle`:
 //   node e2e/graph-editing.mjs
@@ -82,7 +84,7 @@ async function main() {
   };
 
   await page.waitFor(`${count('.ov-node')} === 7`, 'the seven nodes', 30_000);
-  await page.click('.svelte-flow__controls-fitview');
+  await page.click('[data-testid="fit-view"]');
   await page.pause(300);
 
   console.log('moving a node is an undo step');
@@ -112,7 +114,13 @@ async function main() {
   await page.waitFor(`${count('.svelte-flow__node.selected')} === 2`, 'two selected nodes');
   check(true, 'Ctrl+click adds a node to the selection');
   const thresholdBefore = await position('threshold');
-  await page.click(tid('arrange-left'));
+  // The six ways stand in the bar where there is room, otherwise in the Arrange menu (SelectionTools.svelte).
+  if (await page.evaluate(`${q(tid('arrange-left'))} !== null`)) await page.click(tid('arrange-left'));
+  else {
+    await page.click(tid('arrange-menu'));
+    await page.waitFor(`${q(tid('arrange-menu-left'))}?.checkVisibility() === true`, 'the Arrange menu');
+    await page.click(tid('arrange-menu-left'));
+  }
   const left = Math.min(moved.x, thresholdBefore.x);
   await waitPosition('gray', (p) => p.x === left, 'gray aligned');
   await waitPosition('threshold', (p) => p.x === left, 'threshold aligned');
@@ -121,6 +129,22 @@ async function main() {
   await ctrl('z', 'KeyZ', 90);
   await waitPosition('threshold', (p) => same(p, thresholdBefore) || same(p, moved), 'undo of the alignment');
   check(same(await position('threshold'), thresholdBefore) || same(await position('gray'), moved), 'aligning is one undo step');
+
+  console.log('two chosen nodes dragged together');
+  await page.waitFor(`${count('.svelte-flow__node.selected')} === 2`, 'both nodes still chosen');
+  const pair = { gray: await position('gray'), threshold: await position('threshold') };
+  const offset = { x: pair.threshold.x - pair.gray.x, y: pair.threshold.y - pair.gray.y };
+  const grip = await page.centre(`${tid('node-gray')} .truncate`);
+  await page.drag(grip, { x: grip.x + 70, y: grip.y + 55 }, 10);
+  await waitPosition('threshold', (p) => !same(p, pair.threshold), 'the second chosen node to come along');
+  await page.pause(300);
+  const after = { gray: await position('gray'), threshold: await position('threshold') };
+  check(!same(after.gray, pair.gray) && after.threshold.x - after.gray.x === offset.x && after.threshold.y - after.gray.y === offset.y, `both chosen nodes move and keep their offset (${offset.x}, ${offset.y})`);
+  check((await page.evaluate(count('.svelte-flow__node.selected'))) === 2, 'and both stay chosen');
+  await unfocus();
+  await ctrl('z', 'KeyZ', 90);
+  await waitPosition('gray', (p) => same(p, pair.gray), 'undo to put the first back');
+  check(same(await position('threshold'), pair.threshold), 'one undo puts both back');
 
   console.log('group with a colour');
   await page.waitFor(`${count('.svelte-flow__node.selected')} === 2`, 'the selection to stay');
@@ -162,6 +186,23 @@ async function main() {
   await page.waitFor(`${count('.ov-node')} === 7`, 'undo of the paste');
   check(true, 'the paste is undone');
 
+  console.log('a node folded to its name and connected ports');
+  const tall = await page.evaluate(`${q(tid('node-ratio'))}.getBoundingClientRect().height`);
+  const wires = await page.evaluate(count('.svelte-flow__edge'));
+  await page.click(tid('fold-ratio'));
+  await page.waitFor(`${q(tid('node-ratio'))}.dataset.collapsed === 'true'`, 'the node to fold');
+  check((await page.evaluate(count(`${tid('node-ratio')} [data-testid^="input-"]`))) === 0, 'folded, the node lists no ports');
+  check((await page.evaluate(`${q(tid('node-ratio'))}.getBoundingClientRect().height`)) < tall, 'and takes less room');
+  const named = await page.evaluate(text(`${tid('node-ratio')} ${tid('folded-ports')}`));
+  check(named.includes('A, B') && named.includes('Result'), `its connected ports are named (${named.replace(/\s+/g, ' ')})`);
+  check((await page.evaluate(count('.svelte-flow__edge'))) === wires, 'its connections are still drawn');
+  await unfocus();
+  await ctrl('z', 'KeyZ', 90);
+  await page.waitFor(`${q(tid('node-ratio'))}.dataset.collapsed === 'false'`, 'undo to unfold it');
+  check(true, 'folding is one undo step');
+  await page.click(tid('fold-ratio'));
+  await page.waitFor(`${q(tid('node-ratio'))}.dataset.collapsed === 'true'`, 'the node to fold again');
+
   console.log('save: presentation goes to the layout only');
   await ctrl('s', 'KeyS', 83);
   await page.waitFor(`!${text(tid('status-bar'))}.includes('Modified')`, 'the save');
@@ -170,6 +211,7 @@ async function main() {
   check(layout.format_version === 4, 'the layout is written in version 4');
   check(layout.groups?.g1?.label === 'Pre-processing' && !!layout.groups.g1.color, 'the group and its colour are in the layout');
   check(layout.comments?.c1?.text === 'Threshold tuned on batch 7', 'the note is in the layout');
+  check(layout.nodes?.ratio?.collapsed === true, 'the folded node is folded in the layout');
   const workflow = JSON.parse(readFileSync(workflowPath, 'utf8'));
   check(JSON.stringify(workflow) === JSON.stringify(workflowBefore), 'the workflow file is unchanged');
   writeFileSync(join(output, 'graph-editing.png'), await page.screenshot());
@@ -184,7 +226,7 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'graph-editing-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page
       .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, error: document.querySelector('[role="alert"]')?.innerText ?? null, selected: ${count('.svelte-flow__node.selected')} })`)
       .catch((e) => `unavailable: ${e.message}`);

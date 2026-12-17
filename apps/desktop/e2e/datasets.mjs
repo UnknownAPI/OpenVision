@@ -237,7 +237,7 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'datasets-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page
       .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, bottom: ${text(tid('bottom-panel'))}.slice(0, 1500), error: document.querySelector('[role="alert"]')?.innerText ?? null })`)
       .catch((e) => `unavailable: ${e.message}`);

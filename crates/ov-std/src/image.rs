@@ -395,6 +395,9 @@ pub fn register(registrar: &mut Registrar) {
             .with_category(CATEGORY)
             .with_input(
                 InputDefinition::new(PortId::from_static("path"), "Path", core_types::STRING)
+                    .naming_file(&[
+                        ".png", ".jpg", ".jpeg", ".bmp", ".pnm", ".pgm", ".ppm", ".pbm",
+                    ])
                     .with_description("File to load."),
             )
             .with_input(
@@ -446,7 +449,7 @@ pub fn register(registrar: &mut Registrar) {
     registrar.register_node(
         NodeDefinition::new(NodeTypeId::from_static("std.image.threshold"), "Threshold")
             .with_description(
-                "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
+                "Compares every pixel of a gray8 image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
             )
             .with_category(CATEGORY)
             .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
@@ -555,7 +558,7 @@ pub fn register(registrar: &mut Registrar) {
             NodeTypeId::from_static("std.image.count_nonzero"),
             "Count Foreground Pixels",
         )
-        .with_description("Counts the non-zero pixels of a grayscale image.")
+        .with_description("Counts the non-zero pixels of a gray8 image.")
         .with_category(CATEGORY)
         .with_input(InputDefinition::new(IMAGE, "Image", core_types::IMAGE))
         .with_output(

@@ -19,8 +19,8 @@
   kind="instances"
   empty="No instance."
   columns={[
-    { title: 'class', text: (i) => str(i, 'label') || String(num(i, 'class_id') ?? '') },
-    { title: 'score', text: score, mono: true },
-    { title: 'mask cells', text: (i) => String(num(i, 'cells') ?? ''), mono: true },
+    { title: 'Class', text: (i) => str(i, 'label') || String(num(i, 'class_id') ?? '') },
+    { title: 'Score', text: score, mono: true },
+    { title: 'Mask cells', text: (i) => String(num(i, 'cells') ?? ''), mono: true },
   ]}
 />

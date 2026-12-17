@@ -1,64 +1,119 @@
+<div align="center">
+
 # OpenVision
 
-An open-source, cross-platform industrial machine vision platform: a visual
-programming IDE, a headless execution engine and an extension SDK. The goal is
-a tool comparable in purpose to commercial vision suites, in which users are
-never limited to the functionality the original developers shipped.
+**An open, extensible platform for industrial machine vision.**
+Build inspections as graphs, prove them on datasets, train and release models,
+and run the very same workflow headless, from the command line or from an AI agent.
 
-**Status: milestones 1 to 8 are done, milestone 8.5 (training and active
-learning) is in progress.** There is a headless engine
-with a CLI and an MCP server, and a desktop editor on top of them. There is no
-camera interface and no production runtime yet, and no statement
-about physical accuracy on a real set-up. [docs/roadmap.md](docs/roadmap.md)
-says exactly what is and is not implemented,
-[docs/desktop.md](docs/desktop.md#limitations) the limits of the editor.
+[Try it](#try-it) · [What it does](#what-it-does) · [Documentation](#documentation) · [Roadmap](docs/roadmap.md) · [License](#license)
 
-## What works today
+<img src="docs/images/readme/inspection.png" alt="OpenVision Studio: an industrial inspection workflow, its measurements drawn over the part, and the samples of a caliper in the results" width="100%">
 
-- Strongly typed, versioned workflow files (`*.ovflow.json`) with declared
-  inputs and published outputs.
-- An extension SDK (`ov-core`) through which *all* types and nodes are
-  registered — including the built-in ones.
-- Validation with structured diagnostics, cycle detection and a
-  dependency-ordered execution plan.
-- An executor with per-node timing, failure propagation, cancellation and
-  output validity states.
-- Composition and control flow in the workflow format: subgraphs called
-  like functions, `if` and `match` that run only the chosen branch,
-  `for_each` and `repeat` with a bound in the file, state variables with a
-  required order, `try` with a fallback, run budgets.
-- Changes as data: atomic transactions, patches with references and dry
-  runs, extracting nodes into a subgraph; a content hash guards files.
-- Traces of nested runs at three levels, bounded, with inclusive and own
-  time.
-- Spatial foundations: quantities with explicit units, planar geometry
-  with invariants, named coordinate frames and transforms, fixtures found
-  in the image (and checked against the acquisition they belong to),
-  regions of interest with explicit clipping, overlays and handle editing,
-  and measurements that need a calibration to become millimetres.
-- A standard library (arithmetic, logic, collections, image load /
-  grayscale / threshold / crop, geometry, frames, fixtures, regions,
-  measurements) and an independent example extension that adds its own
-  types, functions and an annulus region with overlay and handles.
-- Classical vision (own and, optionally, OpenCV), camera calibration with
-  uncertainties, and inference through an optional ONNX Runtime.
-- Datasets with immutable versions, an annotation editor, partitions, quality
-  checks and evaluation with confidence intervals
-  ([docs/dataset-studio.md](docs/dataset-studio.md),
-  [docs/evaluation.md](docs/evaluation.md)).
-- Training on these datasets, optional and in a process of its own:
-  classifiers, detectors, segmenters, keypoints, text, embeddings and four
-  anomaly methods, exported as ONNX models that are proven, evaluated and
-  released by a person; and a choice of the samples worth annotating next
-  ([docs/training.md](docs/training.md)).
-- A CLI: `ov nodes | types | functions | inspect | validate | patch | run | test | bench | migrate | calibration | data | eval | train | …`,
-  with JSON output for programs ([docs/machine-interface.md](docs/machine-interface.md)).
-- A headless editing session (`ov-session`): edit commands, undo/redo,
-  validation, layout sidecar, runs with intermediate results.
-- OpenVision Studio, a desktop editor (Tauri 2, Svelte 5): node library,
-  graph editor, inspector, problems, results, timings and an image viewer.
-  Nodes are drawn from backend definitions — an extension's node needs no
-  frontend code.
+</div>
+
+OpenVision is a visual programming studio, a headless execution engine and an
+extension SDK, written in Rust with a Tauri 2 and Svelte 5 desktop editor. It is
+meant to be comparable in purpose to commercial vision suites, with one
+difference: nothing is reserved to the people who wrote it. Every type and every
+node, the built-in ones included, is registered through the same SDK an
+extension uses.
+
+> [!NOTE]
+> **Status.** Milestones 1 to 9 are done; milestone 9.25, a redesign of the
+> desktop experience, is in progress. There is no camera interface and no
+> production runtime yet, and no claim about physical accuracy on a real
+> set-up. [docs/roadmap.md](docs/roadmap.md) says exactly what is and is not
+> implemented, [docs/desktop.md](docs/desktop.md#limitations) the limits of the
+> editor.
+
+## What it does
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Workflows as graphs
+Typed, versioned workflow files (`*.ovflow.json`) with declared inputs and
+published outputs. Subgraphs called like functions, `if` and `match` that run
+only the chosen branch, bounded `for_each` and `repeat`, state variables with
+a required order, `try` with a fallback, run budgets.
+
+</td>
+<td width="50%" valign="top">
+
+### See every step
+Run on change, look at what any node made, compare images, pause a debug run
+at a node or a failure, step, watch values, profile time and memory, and reuse
+results that did not change.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+<img src="docs/images/readme/workflow-dark.png" alt="A workflow in the dark theme: its graph, the image a node made, its properties and the timings of a run">
+
+</td>
+<td valign="top">
+
+<img src="docs/images/readme/debug.png" alt="A debug run paused after a node that failed, with the values computed so far">
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### Classical vision and metrology
+Thresholds, blobs, edges, calipers, fitting, pattern search, fixtures and
+coordinate frames, regions of interest with handles, measurements with units,
+camera calibration with uncertainties. OpenCV is available as an option, never
+a requirement.
+
+</td>
+<td valign="top">
+
+### Datasets, studies and models
+Datasets with frozen versions, an annotation editor, partitions, quality
+checks and evaluation with confidence intervals. Training (optional, in a
+process of its own), ONNX export proven by OpenVision's own runtime, and
+release by a person, never by a metric.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+<img src="docs/images/readme/calibration.png" alt="The calibration studio: a planar calibration with its reprojection errors and diagnostic plots">
+
+</td>
+<td valign="top">
+
+<img src="docs/images/readme/annotation.png" alt="Annotating a sample of a dataset: boxes, polygons and a brush, each annotation reviewed by a person">
+
+</td>
+</tr>
+</table>
+
+### And around it
+
+- **One backend for people, programs and agents.** A CLI with JSON output for
+  programs, `ov nodes | inspect | validate | patch | run | test | bench | data | eval | train | …`
+  ([machine interface](docs/machine-interface.md)), and an MCP server
+  ([`ov-mcp`](docs/mcp.md)) with permissions for anything costly or lasting.
+  Changes are data: transactions, patches with dry runs, undo and redo.
+- **Extensions first.** `ov-core` is the whole SDK. An extension's node is
+  drawn by the editor with no frontend code
+  ([extension SDK](docs/extension-sdk.md)).
+- **Optional native power.** OpenCV and ONNX Runtime (CPU, and WebGPU as an
+  option) are loaded only in builds that ask for them; the default build links
+  no native library.
+- **Searches and experiments.** Parameter searches (grid, random, Bayesian,
+  evolution) that never see locked test data, recordings looked at without
+  running anything, and a task center for long work.
+- **Version control by meaning.** Git status, comparison of workflows by what
+  changed in them rather than by lines, and commits from the editor, never
+  made automatically.
 
 ## Try it
 
@@ -67,16 +122,10 @@ Requires stable Rust (1.85 or newer).
 ```sh
 cargo run -p ov-cli -- run examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- test examples/foreground-ratio/foreground_ratio.ovtest.json
-cargo run -p ov-cli -- test examples/dimensional-inspection/dimensional_inspection.ovtest.json
-cargo run -p ov-cli -- test examples/width-tolerances/width_tolerances.ovtest.json
-cargo run -p ov-cli -- test examples/component-inspection/component_inspection.ovtest.json
-cargo run -p ov-cli -- test examples/fixtured-inspection/fixtured_inspection.ovtest.json
-cargo run -p ov-cli -- run examples/component-inspection/component_inspection.ovflow.json --events
-cargo run --release -p ov-cli -- bench examples/foreground-ratio/foreground_ratio.ovflow.json -i image_path=sample.ppm
 cargo run -p ov-cli -- nodes
 ```
 
-The desktop editor additionally needs Node.js ≥ 22, pnpm and the
+The desktop editor additionally needs Node.js 22 or newer, pnpm and the
 [Tauri prerequisites](https://tauri.app/start/prerequisites/):
 
 ```sh
@@ -85,58 +134,56 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-Then open `examples/foreground-ratio/foreground_ratio.ovflow.json` and press
-Run. A workflow saved from the editor runs unchanged with `ov run`.
+Open `examples/foreground-ratio/foreground_ratio.ovflow.json` and press Run.
+A workflow saved from the editor runs unchanged with `ov run`.
 
-`examples/dimensional-inspection` judges a list of measurements against a
-tolerance. It needs no image and shows the programming model: a structure
-constant, an enum that selects the strategy, configuration variables,
-expressions, generic collection nodes, and types and functions contributed
-by the example extension ([examples/dimensional-inspection/README.md](examples/dimensional-inspection/README.md)).
+For agents, build the MCP server and point a client at a project:
 
-`examples/component-inspection` inspects every detected component of a
-part with one reusable subgraph: a loop that calls it, a `match` on the
-inspection mode, a `try` around the statistics, and a suite that tells
-accepted, rejected and invalid inspections apart. Its detections are
-supplied as data.
+```sh
+cargo build --release -p ov-mcp
+claude mcp add openvision -- /absolute/path/to/ov-mcp --root /absolute/path/to/project
+```
 
-`examples/fixtured-inspection` finds a part in an image, places regions of
-interest defined in the part's frame (one of them a shape from the example
-extension) through the fixture, and measures their foreground in mm² with a
-calibration and tolerances. Its suite covers moved and rotated parts,
-rejected parts, and invalid inspections (no part, a region off the image)
-([examples/fixtured-inspection/README.md](examples/fixtured-inspection/README.md)).
+### Examples worth opening
+
+| Example | Shows |
+| --- | --- |
+| [dimensional-inspection](examples/dimensional-inspection/README.md) | the programming model without an image: structures, enums, variables, expressions, an extension's types |
+| [component-inspection](examples/component-inspection/) | one reusable subgraph per detected component: a loop, a `match`, a `try`, accepted, rejected and invalid parts told apart |
+| [fixtured-inspection](examples/fixtured-inspection/README.md) | a part found in the image, regions placed through its fixture, areas in mm² with tolerances |
+| [industrial-inspection](examples/industrial-inspection/) | classical inspection tools on industrial images |
+| [calibration](examples/calibration/) | planar and camera calibration, measurement through it, and refusal where it does not hold |
+| [hybrid-ai](examples/hybrid-ai/) | a model and classical measurement in one workflow |
+| [model-training](examples/model-training/README.md) | models trained on licensed pictures, compared with classical and hybrid inspections |
 
 ## Documentation
 
 | Topic | Document |
 | --- | --- |
-| Goals and principles | [docs/product-vision.md](docs/product-vision.md) |
-| Crates and dependency rules | [docs/architecture.md](docs/architecture.md) |
-| Operating OpenVision by AI agents: principles, current state, plan | [docs/ai-native-architecture.md](docs/ai-native-architecture.md) |
-| Milestones and status | [docs/roadmap.md](docs/roadmap.md) |
-| Subgraphs, nested execution, budgets | [docs/subgraphs.md](docs/subgraphs.md) |
-| Branches and bounded loops: `if`, `match`, `for_each`, `repeat` | [docs/control-flow.md](docs/control-flow.md) |
-| State variables, effects and resources, `try` | [docs/state-and-effects.md](docs/state-and-effects.md) |
-| Transactions, patches with references and dry runs, extracting a subgraph | [docs/transactions.md](docs/transactions.md) |
-| The command line for programs: JSON schemas, exit codes, `inspect`, `patch`, the compact projection | [docs/machine-interface.md](docs/machine-interface.md) |
-| Traces of nested runs, levels and bounds, progress, debugging in the editor | [docs/tracing.md](docs/tracing.md) |
-| Measured performance | [docs/benchmark-results.md](docs/benchmark-results.md) |
-| Building, testing, conventions | [docs/development.md](docs/development.md) |
-| Writing extensions | [docs/extension-sdk.md](docs/extension-sdk.md) |
-| Graph and execution semantics | [docs/execution-model.md](docs/execution-model.md) |
-| Types, values, images | [docs/type-system.md](docs/type-system.md) |
-| Standard node library | [docs/standard-library.md](docs/standard-library.md) |
-| Variables | [docs/variables.md](docs/variables.md) |
-| Expressions | [docs/expressions.md](docs/expressions.md) |
-| File formats | [docs/project-format.md](docs/project-format.md) |
-| Editing API for frontends | [docs/editing-session.md](docs/editing-session.md) |
-| Desktop application | [docs/desktop.md](docs/desktop.md) |
-| Workflow tests, testing OpenVision | [docs/testing.md](docs/testing.md) |
-| Benchmarks | [docs/benchmarking.md](docs/benchmarking.md) |
-| Decisions | [docs/adr/](docs/adr/) |
+| Goals and principles | [product-vision.md](docs/product-vision.md) |
+| Crates and dependency rules | [architecture.md](docs/architecture.md) |
+| Milestones and status | [roadmap.md](docs/roadmap.md) |
+| The desktop application | [desktop.md](docs/desktop.md), [design system](docs/ux/design-system.md) |
+| Graph and execution semantics | [execution-model.md](docs/execution-model.md) |
+| Subgraphs, branches, loops, state and effects | [subgraphs.md](docs/subgraphs.md), [control-flow.md](docs/control-flow.md), [state-and-effects.md](docs/state-and-effects.md) |
+| Types, values, images, expressions, variables | [type-system.md](docs/type-system.md), [expressions.md](docs/expressions.md), [variables.md](docs/variables.md) |
+| Standard node library | [standard-library.md](docs/standard-library.md) |
+| Writing extensions | [extension-sdk.md](docs/extension-sdk.md) |
+| File formats | [project-format.md](docs/project-format.md) |
+| Changes as data | [transactions.md](docs/transactions.md), [editing-session.md](docs/editing-session.md) |
+| Programs and AI agents | [machine-interface.md](docs/machine-interface.md), [mcp.md](docs/mcp.md), [ai-native-architecture.md](docs/ai-native-architecture.md) |
+| Datasets, evaluation, training | [dataset-studio.md](docs/dataset-studio.md), [evaluation.md](docs/evaluation.md), [training.md](docs/training.md) |
+| OpenCV and ONNX Runtime | [opencv.md](docs/opencv.md), [onnxruntime.md](docs/onnxruntime.md) |
+| Performance | [performance.md](docs/performance.md), [benchmark-results.md](docs/benchmark-results.md), [interaction-performance.md](docs/interaction-performance.md) |
+| Tracing and debugging | [tracing.md](docs/tracing.md) |
+| Testing | [testing.md](docs/testing.md), [benchmarking.md](docs/benchmarking.md) |
+| Building and conventions | [development.md](docs/development.md) |
+| Decisions | [adr/](docs/adr/) |
 
 ## License
 
 Apache-2.0 (see [LICENSE](LICENSE) and
-[ADR 0007](docs/adr/0007-apache-2-license.md)).
+[ADR 0007](docs/adr/0007-apache-2-license.md)). The typefaces Geist and Geist
+Mono that come with the editor are under the SIL Open Font License 1.1.
+
+<sub>The pictures above are taken by the end-to-end scenarios from the built application on Windows in CI, with the workflows and images of `examples/`.</sub>

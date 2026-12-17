@@ -1,6 +1,11 @@
 <script lang="ts">
   // Says what a study is about. Nothing here can give a workflow what it
   // is compared with: the service refuses it.
+  import X from '@lucide/svelte/icons/x';
+  import { Suggest } from '$lib/components/ui/field';
+  import { NumberField } from '$lib/components/ui/number';
+  import { Select } from '$lib/components/ui/select';
+  import { untrack } from 'svelte';
   import type { FieldValue } from '$lib/bindings/data/FieldValue';
   import type { Gate } from '$lib/bindings/data/Gate';
   import type { Level } from '$lib/bindings/data/Level';
@@ -9,10 +14,11 @@
   import type { UseReport } from '$lib/bindings/data/UseReport';
   import type { Loose } from '$lib/backend/data';
   import { Button } from '$lib/components/ui/button';
+  import { Section } from '$lib/components/ui/section';
   import type { DataModel } from '$lib/state/data.svelte';
-  import type { TypeMap } from '$lib/types';
+  import { formatType, type TypeMap } from '$lib/types';
   import Parameters from './Parameters.svelte';
-  import { field, parseField, withValue } from './show';
+  import { METRICS, field, parseField, withValue } from './show';
   import WorkflowForm from './WorkflowForm.svelte';
 
   let { data, types, done }: { data: DataModel; types: TypeMap; done: () => void } = $props();
@@ -22,7 +28,8 @@
 
   let name = $state('');
   let objective = $state('');
-  let version = $state('');
+  // The one that led here, or the newest.
+  let version = $state(untrack(() => data.evaluate.about ?? data.overview?.versions.at(-1)?.id ?? ''));
   let partition = $state('');
   let from = $state<'workflow' | 'file'>('workflow');
   let file = $state<string | null>(null);
@@ -45,13 +52,6 @@
 
   type Draft = { metric: string; minimum: string; maximum: string; fewest: number; interval: boolean };
   let gates = $state<Draft[]>([]);
-  const METRICS = [
-    ['acceptance.false_acceptance', 'defective parts accepted'],
-    ['acceptance.false_rejection', 'good parts rejected'],
-    ['acceptance.defect_recall', 'defective parts found'],
-    ['objects.recall', 'things found'],
-    ['objects.precision', 'found things that are there'],
-  ];
 
   let use = $state.raw<UseReport | null>(null);
   $effect(() => {
@@ -73,7 +73,7 @@
     if (!changed || !parameter) return [];
     const each = steps.split(',').map((s) => parseField(parameter.kind, s)).filter((v): v is FieldValue => v !== null && v !== undefined);
     return [
-      { name: 'as it is', recipe: { steps: [], seed } },
+      { name: 'unchanged', recipe: { steps: [], seed } },
       ...each.map((v) => ({
         name: `${parameter.name} ${field(v)}${parameter.unit ? ` ${parameter.unit}` : ''}`,
         ...(typeof v === 'number' ? { value: v } : {}),
@@ -119,95 +119,114 @@
     const d = definition();
     if (d && (await data.evaluate.create(d))) done();
   }
+  /** What a reading can be taken from: the outputs the workflow declares, and their fields. */
+  const readings = $derived((choice.face?.outputs ?? []).flatMap((o) => [{ value: o.id, text: formatType(o.type, types) }, ...o.fields.map((f) => ({ value: `${o.id}.${f}`, text: `Field of ${o.id}` }))]));
+  const conditions = $derived(Math.max(0, levels().length - 1));
+  const criteria = $derived(gates.filter((g) => numeric(g.minimum) !== undefined || numeric(g.maximum) !== undefined).length);
+  /** What still has to be said before it can start. */
+  const missing = $derived(
+    name.trim() === '' ? 'Enter a name' : version === '' ? 'Select a dataset version' : from === 'file' ? (file === null ? 'Choose a prediction file' : '') : !choice.use ? 'Choose a workflow' : !choice.ready ? 'Assign every required workflow input' : choice.rules.length === 0 && score.trim() === '' && decision.trim() === '' ? 'Map an output, or select a score or decision' : '',
+  );
+  const plan = $derived.by(() => {
+    const samples = use?.samples ?? 0;
+    const runs = from === 'workflow' && conditions > 0 ? `, ${samples * (conditions + 1)} runs in ${conditions + 1} conditions` : '';
+    return `${samples} ${samples === 1 ? 'sample' : 'samples'}${runs}${criteria > 0 ? `, ${criteria} acceptance ${criteria === 1 ? 'criterion' : 'criteria'}` : ''}`;
+  });
   const ready = $derived(name.trim() !== '' && version !== '' && (from === 'file' ? file !== null : choice.ready && (choice.rules.length > 0 || score.trim() !== '' || decision.trim() !== '')));
 </script>
 
 <form
-  class="flex max-w-4xl flex-col gap-3 p-4"
+  class="flex max-w-3xl flex-col gap-3 p-4"
   onsubmit={(e) => {
     e.preventDefault();
     void start();
   }}
   data-testid="study-form"
 >
-  <label class="flex items-center gap-2"><span class="w-32 shrink-0">Name</span><input class="ov-select flex-1" bind:value={name} data-testid="study-name" /></label>
-  <label class="flex items-center gap-2"><span class="w-32 shrink-0">What it should show</span><input class="ov-select flex-1" bind:value={objective} /></label>
-  <div class="flex items-center gap-2">
-    <span class="w-32 shrink-0">On</span>
-    <select class="ov-select" bind:value={version} aria-label="Version" data-testid="study-version">
-      <option value="">a frozen version…</option>
-      {#each [...overview.versions].reverse() as v (v.id)}<option value={v.id}>{v.id} · {v.message}</option>{/each}
-    </select>
-    <select class="ov-select" bind:value={partition} aria-label="Partition" data-testid="study-partition">
-      <option value="">all samples</option>
-      {#each overview.header.partitions as p (p.id)}<option value={p.id}>{p.name}{p.locked ? ' (locked)' : ''}</option>{/each}
-    </select>
-    {#if use}<span class="text-muted-foreground">{use.samples} samples</span>{/if}
+  <div class="flex flex-col gap-1">
+    <label class="ov-row"><span>Name</span><input class="ov-field" bind:value={name} placeholder="e.g. Line 2, spring release" data-testid="study-name" /></label>
+    <label class="ov-row"><span>Purpose</span><input class="ov-field" bind:value={objective} placeholder="Optional: the question this study answers" /></label>
+    <div class="ov-row">
+      <span>Dataset</span>
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <Select bind:value={version} aria-label="Version" data-testid="study-version">
+          <option value="">Select a version</option>
+          {#each [...overview.versions].reverse() as v (v.id)}<option value={v.id} title={v.message}>{v.id}{v.message ? ` · ${v.message}` : ''}</option>{/each}
+        </Select>
+        <Select bind:value={partition} aria-label="Partition" data-testid="study-partition">
+          <option value="">All samples</option>
+          {#each overview.header.partitions as p (p.id)}<option value={p.id}>{p.name}{p.locked ? ' (locked)' : ''}</option>{/each}
+        </Select>
+        {#if use}<span class="text-muted-foreground">{use.samples} samples</span>{/if}
+      </div>
+    </div>
+    {#each use?.warnings ?? [] as w, i (i)}<p class="ov-text text-warning">{w}</p>{/each}
   </div>
-  {#each use?.warnings ?? [] as w, i (i)}<p class="text-amber-600 dark:text-amber-400">{w}</p>{/each}
 
-  <fieldset class="flex flex-col gap-2 border p-3">
-    <legend class="px-1 font-semibold">What is evaluated</legend>
-    <select class="ov-select self-start" bind:value={from} aria-label="Where the predictions come from"><option value="workflow">a workflow</option><option value="file">a file with predictions</option></select>
+  <Section title="Evaluation subject">
+    <div class="ov-pick self-start" role="group" aria-label="Evaluation subject">
+      <button type="button" aria-pressed={from === 'workflow'} onclick={() => (from = 'workflow')} data-testid="study-from-workflow">Workflow</button>
+      <button type="button" aria-pressed={from === 'file'} title="Predictions computed elsewhere" onclick={() => (from = 'file')} data-testid="study-from-file">Prediction file</button>
+    </div>
     {#if from === 'file'}
-      <div class="flex items-center gap-2">
-        <Button size="xs" variant="outline" onclick={async () => (file = (await data.api.pickFile('Predictions', ['jsonl', 'json'])) ?? file)}>Choose…</Button><span class="truncate">{file ?? ''}</span>
+      <div class="flex items-center gap-2 pt-1">
+        <Button size="xs" variant="outline" onclick={async () => (file = (await data.api.pickFile('Predictions', ['jsonl', 'json'])) ?? file)}>Choose file…</Button><span class="truncate text-muted-foreground" title={file}>{file ?? 'No file selected'}</span>
       </div>
     {:else}
-      <WorkflowForm {data} {choice} {types} />
-      <div class="grid gap-2 md:grid-cols-2">
-        <label class="flex items-center gap-2" title="One number per image: higher is more likely defective"><span class="w-28 shrink-0">Score</span><input class="ov-select flex-1 font-mono" bind:value={score} placeholder="output or output.field" data-testid="study-score" /></label>
-        <label class="flex items-center gap-2" title="A text or yes/no that says what happens to the part"><span class="w-28 shrink-0">Decision</span><input class="ov-select flex-1 font-mono" bind:value={decision} placeholder="output or output.field" data-testid="study-decision" /></label>
-        <label class="flex items-center gap-2"><span class="w-28 shrink-0">Also read</span><input class="ov-select flex-1 font-mono" bind:value={values} placeholder="outputs, with commas" /></label>
-        <label class="flex items-center gap-2"><span class="w-28 shrink-0">A run takes at most</span><input class="ov-select w-16" bind:value={seconds} /> s</label>
-      </div>
-    {/if}
-  </fieldset>
-
-  <details class="border p-3">
-    <summary class="cursor-pointer font-semibold">What counts as right</summary>
-    <div class="mt-2 flex flex-wrap items-center gap-3">
-      <label>A thing is found from an overlap of <input type="number" min="0.05" max="1" step="any" class="ov-select w-16" bind:value={overlap} /></label>
-      <label>intervals of <input type="number" min="50" max="99.9" step="any" class="ov-select w-16" bind:value={confidence} /> %</label>
-      <label>from <input type="number" min="0" step="100" class="ov-select w-20" bind:value={resamples} /> resamples</label>
-    </div>
-  </details>
-
-  <details class="border p-3" data-testid="study-conditions">
-    <summary class="cursor-pointer font-semibold">Under changed conditions</summary>
-    <p class="my-2 text-muted-foreground">Every image is tried as it is and changed step by step. Changed images are no further samples.</p>
-    <div class="flex flex-col gap-2">
-      <select class="ov-select self-start" bind:value={transformation} onchange={() => ((parameters = {}), (varied = ''))} aria-label="What is changed" data-testid="study-transformation">
-        <option value="">nothing</option>
-        {#each transformations as t (t.id)}<option value={t.id}>{t.title}</option>{/each}
-      </select>
-      {#if changed}
-        <p class="text-muted-foreground">{changed.description}</p>
-        <div class="flex items-center gap-2">
-          <select class="ov-select" bind:value={varied} aria-label="What is varied" data-testid="study-varied"><option value="">varied…</option>{#each changed.parameters as p (p.id)}<option value={p.id}>{p.name}{p.unit ? ` [${p.unit}]` : ''}</option>{/each}</select>
-          <input class="ov-select flex-1" bind:value={steps} placeholder="values, with commas" aria-label="Values" data-testid="study-steps" />
-          <label>seed <input type="number" class="ov-select w-16" bind:value={seed} /></label>
-        </div>
-        <div class="max-w-md"><Parameters fields={changed.parameters.filter((p) => p.id !== varied)} values={parameters} onchange={(id, v) => (parameters = withValue(parameters, id, v))} /></div>
+      <div class="pt-1"><WorkflowForm {data} {choice} {types} /></div>
+      {#if choice.face}
+        <label class="ov-row" title="One score per image; higher means more likely defective"><span>Score</span><Suggest class="w-full font-mono" offers={readings} bind:value={score} label="Score" placeholder="None" testid="study-score" /></label>
+        <label class="ov-row" title="Text or Boolean that determines the inspection outcome"><span>Decision</span><Suggest class="w-full font-mono" offers={readings} bind:value={decision} label="Decision" placeholder="None" testid="study-decision" /></label>
+        <details>
+          <summary class="py-1 text-muted-foreground">More options{values.trim() || numeric(seconds) !== undefined ? ' (modified)' : ''}</summary>
+          <label class="ov-row"><span>Additional outputs</span><input class="ov-field font-mono" bind:value={values} placeholder="Output names, separated by commas" /></label>
+          <div class="ov-row"><span>Timeout per run</span><NumberField optional min={0} unit="s" class="w-28" label="Timeout per run" placeholder="none" value={numeric(seconds) ?? null} onchange={(n) => (seconds = n === null ? '' : String(n))} /></div>
+        </details>
       {/if}
-    </div>
-  </details>
+    {/if}
+  </Section>
 
-  <fieldset class="flex flex-col gap-2 border p-3">
-    <legend class="px-1 font-semibold">What must hold</legend>
-    <p class="text-muted-foreground">Passing this is evidence on these samples. It releases nothing for production.</p>
+  <Section title="Matching and confidence" folds open={false} summary="IoU ≥ {overlap} · {confidence} % confidence">
+    <div class="ov-row" title="A predicted object counts as found from this intersection over union"><span>Minimum overlap (IoU)</span><NumberField min={0.05} max={1} step={0.05} class="w-28" label="Minimum overlap" bind:value={overlap} /></div>
+    <div class="ov-row"><span>Confidence level</span><NumberField min={50} max={99.9} unit="%" class="w-28" label="Confidence level" bind:value={confidence} /></div>
+    <div class="ov-row" title="Resamples of the bootstrap that estimates confidence intervals"><span>Bootstrap resamples</span><NumberField min={0} step={100} class="w-28" label="Bootstrap resamples" bind:value={resamples} /></div>
+  </Section>
+
+  <Section title="Robustness" folds open={false} testid="study-conditions" summary={changed ? `${changed.title}: ${conditions} ${conditions === 1 ? 'condition' : 'conditions'}` : 'Not tested'} note="Each image is evaluated unchanged and under each perturbation. Perturbed images are not counted as additional samples.">
+    <div class="ov-row">
+      <span>Perturbation</span>
+      <Select bind:value={transformation} onchange={() => ((parameters = {}), (varied = ''))} aria-label="Perturbation" data-testid="study-transformation">
+        <option value="">None</option>
+        {#each transformations as t (t.id)}<option value={t.id} title={t.description}>{t.title}</option>{/each}
+      </Select>
+    </div>
+    {#if changed}
+      <div class="ov-row">
+        <span>Varied parameter</span>
+        <Select bind:value={varied} aria-label="Varied parameter" data-testid="study-varied"><option value="">Select a parameter</option>{#each changed.parameters as p (p.id)}<option value={p.id} title={p.description}>{p.name}{p.unit ? ` [${p.unit}]` : ''}</option>{/each}</Select>
+      </div>
+      <label class="ov-row"><span>Values</span><input class="ov-field" bind:value={steps} placeholder="Separated by commas, e.g. 5, 10, 20" aria-label="Values" data-testid="study-steps" /></label>
+      <Parameters fields={changed.parameters.filter((p) => p.id !== varied)} values={parameters} onchange={(id, v) => (parameters = withValue(parameters, id, v))} />
+      <div class="ov-row" title="The same seed gives the same perturbed images"><span>Random seed</span><NumberField whole class="w-28" label="Random seed" bind:value={seed} /></div>
+    {/if}
+  </Section>
+
+  <Section title="Acceptance criteria" summary={criteria > 0 ? `${criteria} set` : 'None'} note="Meeting the criteria is evidence for these samples only. It does not approve anything for production.">
     {#each gates as g, i (i)}
-      <div class="flex flex-wrap items-center gap-2">
-        <input class="ov-select w-56 font-mono" list="study-metrics" bind:value={g.metric} aria-label="Metric" data-testid="gate-metric" />
-        <input class="ov-select w-16" bind:value={g.minimum} placeholder="at least" aria-label="At least" data-testid="gate-minimum" />
-        <input class="ov-select w-16" bind:value={g.maximum} placeholder="at most" aria-label="At most" data-testid="gate-maximum" />
-        <label>from <input type="number" min="1" class="ov-select w-14" bind:value={g.fewest} /> parts</label>
-        <label class="flex items-center gap-1"><input type="checkbox" bind:checked={g.interval} />the whole interval must</label>
-        <Button size="xs" variant="ghost" onclick={() => (gates = gates.filter((_, j) => j !== i))}>Remove</Button>
+      <div class="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2">
+        <Suggest class="w-56" offers={METRICS.map(([value, text]) => ({ value, text }))} bind:value={g.metric} label="Metric" testid="gate-metric" />
+        <label class="flex items-center gap-1">≥ <input class="ov-field w-16" bind:value={g.minimum} placeholder="min" aria-label="At least" data-testid="gate-minimum" /></label>
+        <label class="flex items-center gap-1">≤ <input class="ov-field w-16" bind:value={g.maximum} placeholder="max" aria-label="At most" data-testid="gate-maximum" /></label>
+        <label class="flex items-center gap-1" title="The criterion is not met with fewer independent parts than this">Minimum parts <NumberField min={1} whole class="w-16" label="Minimum parts" bind:value={g.fewest} /></label>
+        <label class="flex items-center gap-1.5" title="The confidence interval, not only the estimate, must meet the limit"><input type="checkbox" bind:checked={g.interval} />Entire confidence interval</label>
+        <button type="button" class="ov-quiet ml-auto" aria-label="Remove criterion" title="Remove criterion" onclick={() => (gates = gates.filter((_, j) => j !== i))}><X class="size-3.5" /></button>
       </div>
     {/each}
-    <datalist id="study-metrics">{#each METRICS as [id, title] (id)}<option value={id}>{title}</option>{/each}</datalist>
-    <Button class="self-start" size="xs" variant="outline" onclick={() => (gates = [...gates, { metric: METRICS[0]![0]!, minimum: '', maximum: '', fewest: 30, interval: false }])} data-testid="gate-add">Add a requirement</Button>
-  </fieldset>
-  <Button class="self-start" size="sm" type="submit" disabled={!ready || data.busy !== null} data-testid="study-start">Evaluate</Button>
+    <Button class="self-start" size="xs" variant="outline" onclick={() => (gates = [...gates, { metric: METRICS[0]![0], minimum: '', maximum: '', fewest: 30, interval: false }])} data-testid="gate-add">Add criterion</Button>
+  </Section>
+
+  <div class="ov-actions">
+    <span class="min-w-0 flex-1 {missing ? 'text-muted-foreground' : ''}" data-testid="study-plan">{missing || plan}</span>
+    <Button size="sm" type="submit" disabled={!ready || data.busy !== null} data-testid="study-start">Evaluate</Button>
+  </div>
 </form>

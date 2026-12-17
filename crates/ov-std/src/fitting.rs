@@ -1043,6 +1043,7 @@ fn variant(id: &'static str, name: &str, description: &str) -> EnumVariant {
 /// The fit's own inputs (method, inlier distance, iterations, seed,
 /// minimum inliers), shared with the find tools.
 pub(crate) fn fit_inputs(definition: NodeDefinition, distance: f64) -> NodeDefinition {
+    let ransac = PortId::from_static("method");
     definition
         .with_input(
             input("method", "Method", METHOD).with_default(Literal::String("ransac".into())),
@@ -1063,12 +1064,14 @@ pub(crate) fn fit_inputs(definition: NodeDefinition, distance: f64) -> NodeDefin
             input("max_iterations", "Maximum Iterations", core_types::INT)
                 .with_default(Literal::Int(500))
                 .with_description("RANSAC samples drawn.")
+                .applies_when(ransac.clone(), vec![Literal::String("ransac".into())])
                 .advanced(),
         )
         .with_input(
             input("seed", "Seed", core_types::INT)
                 .with_default(Literal::Int(1))
                 .with_description("RANSAC's random seed: the same seed, the same fit.")
+                .applies_when(ransac, vec![Literal::String("ransac".into())])
                 .advanced(),
         )
 }
@@ -1224,31 +1227,31 @@ pub fn register(r: &mut Registrar) -> Result<(), RegistryError> {
             "std.fit.line",
             "Fit Line",
             LINE,
-            "a line (total least squares: perpendicular distances)",
+            "a line, minimizing perpendicular distances (total least squares),",
         ),
         (
             Kind::Circle,
             "std.fit.circle",
             "Fit Circle",
             CIRCLE,
-            "a circle (geometric distances; collinear points are degenerate)",
+            "a circle, minimizing geometric distances,",
         ),
         (
             Kind::Ellipse,
             "std.fit.ellipse",
             "Fit Ellipse",
             ELLIPSE,
-            "an ellipse (Halíř–Flusser direct fit; geometric residuals)",
+            "an ellipse (direct fit after Halíř and Flusser, geometric residuals),",
         ),
     ] {
         let node = NodeDefinition::new(NodeTypeId::from_static(id), name)
             .with_description(format!(
-                "Fits {what} to points of one frame, by Least Squares, RANSAC (seeded) or \
-                 Huber, with optional weights. Reports the inliers (within Inlier Distance), \
-                 outliers, the signed residual of every point, RMS and maximum residual of the \
-                 inliers. Never a fit from too few or degenerate points: the geometry is then \
-                 absent and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, \
-                 `too-many-points`, `value-out-of-range`."
+                "Fits {what} to points of one frame by least squares, RANSAC (seeded) or \
+                 Huber, with optional weights. Returns the inliers (within Inlier Distance) and \
+                 outliers, the signed residual of every point, and the RMS and maximum residual \
+                 of the inliers. Too few or degenerate points (for a circle, points on one line) \
+                 give no result, and Status says why. Codes: `frame-mismatch`, \
+                 `weights-mismatch`, `too-many-points`, `value-out-of-range`."
             ))
             .with_category(CATEGORY)
             .with_input(input("points", "Points", Type::list(POINT.into())))

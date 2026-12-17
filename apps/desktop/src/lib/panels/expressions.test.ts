@@ -4,7 +4,7 @@
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { complete, expressionFor, namesIn, quoteName, suggest, wordStart } from '$lib/expression';
+import { complete, expressionFor, namesIn, quoteName, spelled, suggest, wordStart } from '$lib/expression';
 import { registerBuiltins } from '$lib/extensibility/builtins';
 import { graphOf, projectGraph } from '$lib/graph/projection';
 import { AppModel } from '$lib/state/app.svelte';
@@ -12,7 +12,7 @@ import editCommands from '../../test/fixtures/edit-commands.json';
 import { FakeBackend, fixtures } from '../../test/fake-backend';
 import BottomPanel from './BottomPanel.svelte';
 import Inspector from './Inspector.svelte';
-import WorkflowPanel from './WorkflowPanel.svelte';
+import WorkflowPanel from '../../test/WorkflowViews.svelte';
 
 beforeAll(registerBuiltins);
 
@@ -99,9 +99,13 @@ describe('expressions in the inspector', () => {
 
     const row = screen.getByTestId('inspector-input-a');
     expect((within(row).getByLabelText('Source of A') as HTMLSelectElement).value).toBe('expression');
-    const { area, type, problems, apply } = editorIn(row);
+    const { editor, area, type, problems, apply } = editorIn(row);
     expect(area.value).toBe('abs(@measured - nominal)');
+    // What comes with the answer has its line before: nothing below moves then.
+    const lines = editor.childElementCount;
+    expect(within(editor).getByTestId('expression-about').textContent?.trim()).toBe('');
     await waitFor(() => expect(type()).toBe('Float'));
+    expect(editor.childElementCount).toBe(lines);
     expect(within(row).getByTestId('expression-reads').textContent).toContain('nominal, @measured');
     expect(problems()).toHaveLength(0);
     expect(apply().disabled).toBe(true);
@@ -183,6 +187,42 @@ describe('expressions in the inspector', () => {
     expect(options.map((option) => option.textContent?.trim().split(/\s+/)[0])).toEqual(['tolerance']);
     await fireEvent.click(options[0] as HTMLElement);
     await waitFor(() => expect(area.value).toBe('1 + tolerance'));
+  });
+
+  it('chooses a completion with the arrows and closes the list before it gives up the text', async () => {
+    const { model } = await ready();
+    model.selectedNode = 'check';
+    render(Inspector, { model });
+    const row = screen.getByTestId('inspector-input-a');
+    const { area } = editorIn(row);
+    await typeInto(area, 'm');
+    const names = within(await within(row).findByTestId('expression-suggestions')).getAllByRole('option');
+    expect(names.length).toBeGreaterThan(1);
+    const second = names[1]!.textContent!.trim().split(/\s+/)[0]!;
+    await fireEvent.keyDown(area, { key: 'ArrowDown' });
+    expect(area.getAttribute('aria-activedescendant')).toBe(names[1]!.id);
+    await fireEvent.keyDown(area, { key: 'Tab' });
+    await waitFor(() => expect(area.value.startsWith(second)).toBe(true));
+
+    await typeInto(area, 'm');
+    await within(row).findByTestId('expression-suggestions');
+    await fireEvent.keyDown(area, { key: 'Escape' });
+    expect(within(row).queryByTestId('expression-suggestions')).toBeNull();
+    expect(area.value).toBe('m');
+  });
+
+  it('is coloured by how it is spelled, and never loses a letter', () => {
+    const text = 'if @limit > 1.5e3 and not $blobs.count then max(`my name`, "a \\" b") else none // why\n+ "open';
+    const parts = spelled(text);
+    expect(parts.map((p) => p.text).join('')).toBe(text);
+    const as = (what: string) => parts.filter((p) => p.as === what).map((p) => p.text);
+    expect(as('word')).toEqual(['if', 'and', 'not', 'then', 'else', 'none']);
+    expect(as('reference')).toEqual(['@limit', '$blobs.count']);
+    expect(as('number')).toEqual(['1.5e3']);
+    expect(as('function')).toEqual(['max']);
+    expect(as('name')).toEqual(['`my name`']);
+    expect(as('text')).toEqual(['"a \\" b"', '"open']);
+    expect(as('comment')).toEqual(['// why']);
   });
 
   it('turns another source into an expression only when it is applied', async () => {

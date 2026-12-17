@@ -48,6 +48,15 @@
   "dirty": false,
   "functions": {},
   "inputs_revision": 0,
+  "interface": {
+    "outputs": [
+      {
+        "members": [
+          "blob_count"
+        ]
+      }
+    ]
+  },
   "layout": {
     "nodes": {
       "blobs": {
@@ -104,13 +113,14 @@
     "automatic": true,
     "blockers": []
   },
+  "results_revision": 1,
   "revision": 1,
   "subgraphs": {},
   "valid": false,
   "variable_expressions": {},
   "workflow": {
     "format": "openvision.workflow",
-    "format_version": 5,
+    "format_version": 6,
     "inputs": {},
     "name": "Broken",
     "nodes": {

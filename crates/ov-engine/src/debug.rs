@@ -127,6 +127,86 @@ fn compute(
     compiled.evaluate(&mut read).map_err(|e| e.message)
 }
 
+/// Why an expression typed against values has no value: a stable `code`
+/// (those of the language, `expression-unavailable` or
+/// `expression-evaluation`) and where in the text, when one place is meant.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EvaluationProblem {
+    pub code: &'static str,
+    pub message: String,
+    pub span: Option<ov_core::TextSpan>,
+}
+
+/// An expression typed against values that are there: its type, when it has
+/// one, and its value or why there is none.
+#[derive(Clone, Debug)]
+pub struct Evaluation {
+    pub ty: Option<Type>,
+    pub value: Result<Value, EvaluationProblem>,
+}
+
+/// Parses, types and computes `text` over `values` with the language
+/// workflows use (`docs/expressions.md`): typed, bounded and without effects.
+/// Nothing but `values` can be read.
+pub fn evaluate_over(text: &str, values: &FrameValues, registry: &Registry) -> Evaluation {
+    let problem = |error: ov_expr::ExprError| EvaluationProblem {
+        code: error.kind.code(),
+        message: error.message,
+        span: Some(error.span),
+    };
+    let parsed = match ov_expr::parse(text) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            return Evaluation {
+                ty: None,
+                value: Err(problem(error)),
+            };
+        }
+    };
+    let compiled: Compiled<Name> = match ov_expr::check(&parsed, values, registry, None) {
+        Checked::Ok(compiled) => compiled,
+        Checked::Unavailable => {
+            return Evaluation {
+                ty: None,
+                value: Err(EvaluationProblem {
+                    code: "expression-unavailable",
+                    message: "it reads something that has no value".to_owned(),
+                    span: None,
+                }),
+            };
+        }
+        Checked::Errors(errors) => {
+            let first = errors.into_iter().next().map_or_else(
+                || EvaluationProblem {
+                    code: "expression-syntax",
+                    message: "it is not valid here".to_owned(),
+                    span: None,
+                },
+                problem,
+            );
+            return Evaluation {
+                ty: None,
+                value: Err(first),
+            };
+        }
+    };
+    let mut read = |name: &Name| {
+        let value = values.read(name).cloned();
+        value.ok_or_else(|| "it reads something that has no value".to_owned())
+    };
+    let value = compiled
+        .evaluate(&mut read)
+        .map_err(|error| EvaluationProblem {
+            code: "expression-evaluation",
+            message: error.message,
+            span: error.span,
+        });
+    Evaluation {
+        ty: Some(compiled.ty().clone()),
+        value,
+    }
+}
+
 /// What a watch shows at a pause.
 #[derive(Clone, Debug)]
 pub struct Watched {

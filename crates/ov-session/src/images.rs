@@ -117,6 +117,11 @@ pub struct ImageStore {
 }
 
 impl ImageStore {
+    /// The next handle follows `first`; handles already given stay.
+    pub fn number_from(&mut self, first: u64) {
+        self.next = self.next.max(first);
+    }
+
     /// Keeps `image` alive and returns a new handle for it.
     pub fn insert(&mut self, image: Image) -> ImageInfo {
         let info = self.describe(&image);

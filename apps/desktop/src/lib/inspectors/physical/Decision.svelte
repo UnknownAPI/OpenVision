@@ -24,8 +24,8 @@
     <span class="text-muted-foreground">{str(value, 'measurand')}</span>
     <span class="text-sm font-semibold {OUTCOME[outcome] ?? ''}" data-testid="physical-outcome">{outcome}</span>
   </div>
-  <div class="text-[10px]" data-testid="physical-decision-reason">{str(value, 'reason')}</div>
-  <table class="text-[10px]">
+  <div class="text-2xs" data-testid="physical-decision-reason">{str(value, 'reason')}</div>
+  <table class="text-2xs">
     <tbody>
       {#each rows as [name, text] (name)}{#if text}<tr><td class="pr-2 text-muted-foreground">{name}</td><td class="font-mono">{text}</td></tr>{/if}{/each}
     </tbody>

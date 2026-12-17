@@ -18,9 +18,9 @@
   kind="detections"
   empty="No detection (nothing above the score threshold)."
   columns={[
-    { title: 'class', text: (i) => str(i, 'label') || String(num(i, 'class_id') ?? '') },
-    { title: 'score', text: score, mono: true },
-    { title: 'centre', text: (i) => point(i, 'center'), mono: true },
-    { title: 'size', text: (i) => size(i, 'bounds'), mono: true },
+    { title: 'Class', text: (i) => str(i, 'label') || String(num(i, 'class_id') ?? '') },
+    { title: 'Score', text: score, mono: true },
+    { title: 'Centre', text: (i) => point(i, 'center'), mono: true },
+    { title: 'Size', text: (i) => size(i, 'bounds'), mono: true },
   ]}
 />

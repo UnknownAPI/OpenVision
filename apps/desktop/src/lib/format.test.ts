@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fileName, formatDuration, frameText, formatLiteral, formatValue, isLiteralType, parseLiteral, shortType, typeColor } from './format';
-import { centered, fit, samplePixel, toImage, zoomAt, MAX_SCALE } from './viewer/transform';
+import { centered, fit, pinched, samplePixel, toImage, turned, wheelFactor, zoomAt, FIT_SCALE, MAX_SCALE, ZOOM_STEP } from './viewer/transform';
 
 describe('parseLiteral', () => {
   it('parses integers strictly', () => {
@@ -44,6 +44,7 @@ describe('formatting', () => {
   it('formats literals and run-time values', () => {
     expect(formatLiteral('a')).toBe('"a"');
     expect(formatLiteral(false)).toBe('false');
+    expect(formatLiteral({ center: { x: 3.25, y: 3 }, radius: 2, frame: null })).toBe('center (x 3.25, y 3), radius 2');
     expect(formatValue(0.6875)).toBe('0.6875');
     expect(
       formatValue({ type: 'core.tensor', element: 'f32', shape: [1, 3, 2, 2], bytes: 48, preview: [0.5, null, 2] }),
@@ -86,7 +87,17 @@ describe('image viewer geometry', () => {
   });
 
   it('limits magnification of tiny images', () => {
-    expect(fit({ width: 4000, height: 4000 }, { width: 1, height: 1 }).scale).toBe(MAX_SCALE);
+    expect(fit({ width: 4000, height: 4000 }, { width: 1, height: 1 }).scale).toBe(FIT_SCALE);
+    // A look closer than the whole of it is always possible.
+    expect(MAX_SCALE).toBeGreaterThan(FIT_SCALE);
+  });
+
+  it('zooms by one step a notch, whatever the scale of the display', () => {
+    for (const ratio of [1, 1.25, 1.5, 2, 2.5]) expect(wheelFactor({ deltaY: -100 / ratio }, ratio)).toBeCloseTo(ZOOM_STEP, 9);
+    expect(wheelFactor({ deltaY: -100 }, 2)).toBeCloseTo(ZOOM_STEP, 9);
+    expect(turned({ deltaY: -7 }, 2)).toBe(-7);
+    expect(pinched({ deltaY: -7, ctrlKey: true }, 2)).toBe(true);
+    expect(pinched({ deltaY: -40, ctrlKey: true }, 2.5)).toBe(false);
   });
 
   it('centres at a given scale', () => {

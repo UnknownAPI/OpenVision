@@ -317,7 +317,7 @@
       "name": "Example Imaging Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 15,
+        "minor": 17,
         "patch": 0
       },
       "version": {
@@ -333,7 +333,7 @@
       "name": "Example Spatial Extension",
       "sdk_version": {
         "major": 0,
-        "minor": 15,
+        "minor": 17,
         "patch": 0
       },
       "version": {
@@ -349,12 +349,12 @@
       "name": "OpenVision Core Types",
       "sdk_version": {
         "major": 0,
-        "minor": 15,
+        "minor": 17,
         "patch": 0
       },
       "version": {
         "major": 0,
-        "minor": 15,
+        "minor": 17,
         "patch": 0
       }
     },
@@ -365,7 +365,7 @@
       "name": "OpenVision Standard Library",
       "sdk_version": {
         "major": 0,
-        "minor": 15,
+        "minor": 17,
         "patch": 0
       },
       "version": {
@@ -1524,7 +1524,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.annulus"
     },
     {
       "definition": {
@@ -1572,7 +1573,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.annulus"
     },
     {
       "definition": {
@@ -1630,7 +1632,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.component_result"
     },
     {
       "definition": {
@@ -1692,7 +1695,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.component_result"
     },
     {
       "definition": {
@@ -1719,12 +1723,41 @@
             "default": 1,
             "description": "How far away the compared neighbours are, in pixels: 1 for the adjacent ones, more for gradual edges.",
             "display_name": "Reach",
+            "group": "Neighbourhood",
             "id": "reach",
             "range": {
               "max": 8.0,
               "min": 1.0
             },
             "type": "core.int"
+          },
+          {
+            "advanced": true,
+            "default": false,
+            "description": "Cut strong edges off at a ceiling, to see weak ones.",
+            "display_name": "Limit",
+            "group": "Display",
+            "id": "limit",
+            "type": "core.bool"
+          },
+          {
+            "advanced": true,
+            "applies_when": {
+              "input": "limit",
+              "is": [
+                true
+              ]
+            },
+            "default": 64.0,
+            "description": "Largest contrast drawn; stronger edges are drawn at it.",
+            "display_name": "Ceiling",
+            "group": "Display",
+            "id": "ceiling",
+            "range": {
+              "max": 255.0,
+              "min": 1.0
+            },
+            "type": "core.float"
           }
         ],
         "outputs": [
@@ -1934,7 +1967,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.dimension_report"
     },
     {
       "definition": {
@@ -1996,7 +2030,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.dimension_report"
     },
     {
       "definition": {
@@ -2480,7 +2515,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.margin_decision"
     },
     {
       "definition": {
@@ -2554,7 +2590,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.margin_decision"
     },
     {
       "definition": {
@@ -2594,7 +2631,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.ring_check"
     },
     {
       "definition": {
@@ -2635,7 +2673,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.ring_check"
     },
     {
       "definition": {
@@ -2687,7 +2726,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.shift"
     },
     {
       "definition": {
@@ -2742,7 +2782,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.spatial"
+      "extension": "example.spatial",
+      "structure": "example.shift"
     },
     {
       "definition": {
@@ -2856,7 +2897,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.tolerance"
     },
     {
       "definition": {
@@ -2875,6 +2917,9 @@
             "default": null,
             "description": "",
             "display_name": "Path",
+            "files": [
+              ".ovtolerance.json"
+            ],
             "id": "path",
             "type": "core.string"
           }
@@ -2938,7 +2983,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "example.imaging"
+      "extension": "example.imaging",
+      "structure": "example.tolerance"
     },
     {
       "definition": {
@@ -3014,7 +3060,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.affine2d"
     },
     {
       "definition": {
@@ -3206,7 +3253,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.affine2d"
     },
     {
       "definition": {
@@ -3299,7 +3347,7 @@
           "stateful": false
         },
         "category": "Quantities",
-        "description": "Attaches a unit to a number, giving a Angle.",
+        "description": "Attaches a unit to a number, giving an Angle.",
         "display_name": "Angle from Number",
         "id": "std.angle.from_number",
         "inputs": [
@@ -3340,7 +3388,7 @@
           "stateful": false
         },
         "category": "Quantities",
-        "description": "The magnitude of a Angle in the chosen unit, as a plain number.",
+        "description": "The magnitude of an Angle in the chosen unit, as a plain number.",
         "display_name": "Angle to Number",
         "id": "std.angle.to_number",
         "inputs": [
@@ -3422,7 +3470,7 @@
           "stateful": false
         },
         "category": "Quantities",
-        "description": "Attaches a unit to a number, giving a Area.",
+        "description": "Attaches a unit to a number, giving an Area.",
         "display_name": "Area from Number",
         "id": "std.area.from_number",
         "inputs": [
@@ -3463,7 +3511,7 @@
           "stateful": false
         },
         "category": "Quantities",
-        "description": "The magnitude of a Area in the chosen unit, as a plain number.",
+        "description": "The magnitude of an Area in the chosen unit, as a plain number.",
         "display_name": "Area to Number",
         "id": "std.area.to_number",
         "inputs": [
@@ -3685,7 +3733,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.blob"
     },
     {
       "definition": {
@@ -3900,7 +3949,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.blob"
     },
     {
       "definition": {
@@ -3952,7 +4002,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.calibration"
     },
     {
       "definition": {
@@ -4007,7 +4058,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.calibration"
     },
     {
       "definition": {
@@ -4018,7 +4070,7 @@
           "stateful": false
         },
         "category": "Calipers",
-        "description": "Finds edges along an oriented rectangle of a gray8 image: samples bilinearly, averages across (projection), smooths (Gaussian), differentiates and takes the gradient extrema of at least Minimum Contrast and of the asked Transition, to subpixel (parabola). Selection picks first, last, strongest, closest to Expected Distance, or all. Status says why nothing was found (`no_edge`, `wrong_transition`); Candidates lists every extremum of either transition; Profile is what the caliper saw. Codes: `frame-mismatch`, `roi-outside-image` (Border Require Inside, or wholly outside), `too-many-samples`, `pixel-mapping-unsupported`.",
+        "description": "Locates edges along a search line with subpixel precision. Gray values are sampled across the caliper (the projection width) and averaged into one profile along it, which is smoothed and differentiated; extrema of the gradient that reach Minimum Contrast and have the requested Transition are edges, their position interpolated between samples by the Subpixel method. Selection returns the first, last or strongest edge, the one closest to Expected Distance, or all of them. Without an edge, Status says why (`no_edge`, `wrong_transition`); Candidates lists every extremum of either transition, and Profile holds the averaged gray values for inspection. Codes: `frame-mismatch`, `roi-outside-image` (Border set to Require Inside, or the caliper entirely outside), `too-many-samples`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
         "display_name": "Caliper",
         "id": "std.caliper.find_edges",
         "inputs": [
@@ -4197,7 +4249,7 @@
           "stateful": false
         },
         "category": "Calipers",
-        "description": "Measures a width (part, gap, bead, slot) with a caliper: pairs an edge of the First transition with a later edge of the Second, keeps pairs with a width from Minimum to Maximum Width and reports one (Selection). Width and Length (with a calibration of the image's frame) are absent when no pair qualifies — never a zero width; Status says why (`missing_first`, `missing_second`, `no_pair_in_range`, `no_edge`).",
+        "description": "Measures the distance between two opposite edges with one caliper: the width of a part, a gap, a bead or a slot. Each edge of the First transition is paired with every later edge of the Second; pairs with a width from Minimum to Maximum Width qualify, and Selection returns one. Width, and Length when the image's frame is calibrated, are absent when no pair qualifies, never zero; Status says why (`missing_first`, `missing_second`, `no_pair_in_range`, `no_edge`). The limits are in image pixels; Width is in units of the image's frame. Codes: `invalid-range` and those of Caliper.",
         "display_name": "Edge Pair",
         "id": "std.caliper.find_pair",
         "inputs": [
@@ -4289,21 +4341,21 @@
           },
           {
             "default": 0.0,
-            "description": "Pixels.",
+            "description": "Image pixels, along the caliper.",
             "display_name": "Minimum Width",
             "id": "min_width",
             "type": "core.float"
           },
           {
             "default": 1000000.0,
-            "description": "Pixels.",
+            "description": "Image pixels, along the caliper.",
             "display_name": "Maximum Width",
             "id": "max_width",
             "type": "core.float"
           },
           {
             "default": 0.0,
-            "description": "Pixels (Selection Closest).",
+            "description": "Image pixels, along the caliper (Selection Closest).",
             "display_name": "Nominal Width",
             "id": "nominal",
             "type": "core.float"
@@ -4441,7 +4493,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.circle"
     },
     {
       "definition": {
@@ -4482,7 +4535,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.circle"
     },
     {
       "definition": {
@@ -4619,7 +4673,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.contour"
     },
     {
       "definition": {
@@ -4700,7 +4755,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.contour"
     },
     {
       "definition": {
@@ -4922,7 +4978,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.convexity_defect"
     },
     {
       "definition": {
@@ -4998,7 +5055,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.convexity_defect"
     },
     {
       "definition": {
@@ -5067,7 +5125,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.descriptors"
     },
     {
       "definition": {
@@ -5189,7 +5248,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.descriptors"
     },
     {
       "definition": {
@@ -6031,7 +6091,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.feature_match"
     },
     {
       "definition": {
@@ -6093,7 +6154,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.feature_match"
     },
     {
       "definition": {
@@ -6104,7 +6166,7 @@
           "stateful": false
         },
         "category": "Features",
-        "description": "Robust estimation (RANSAC) of the transform mapping From Points onto To Points (pairwise correspondences, e.g. from Matched Points): translation, rigid, similarity, affine or homography. Minimal samples are drawn with a generator seeded by Random Seed, so the result is reproducible; the iteration count adapts to the inlier ratio for Confidence and never exceeds Maximum Iterations; the model is refitted by least squares on the inliers. An inlier maps within Threshold of its target (in To Points' frame units). No acceptable model (fewer than Minimum Inliers, degenerate samples) is a result, not an error: Valid is false and the registration's Failure says why. Affine is the same transform for models short of a homography.",
+        "description": "Estimates the transform that maps From Points onto To Points from corresponding pairs (for example from Matched Points), robust to wrong pairs (RANSAC): translation, rigid, similarity, affine or homography. Samples are drawn with a generator seeded by Random Seed, so the result is reproducible; the number of iterations adapts to the share of inliers for the requested Confidence and never exceeds Maximum Iterations. The model is then refitted by least squares on the inliers; the refit is kept unless it loses inliers. A pair is an inlier when it maps within Threshold of its target, in the units of the To Points' frame. Finding no acceptable model (fewer than Minimum Inliers, or only degenerate samples) is a result, not an error: Valid is false and the registration's Failure says why.",
         "display_name": "Estimate Transform",
         "id": "std.features.estimate_transform",
         "inputs": [
@@ -6497,7 +6559,7 @@
           "stateful": false
         },
         "category": "Find",
-        "description": "Finds a circular edge: radial calipers on the Expected circle (or an arc of it). Each caliper reports one edge (Transition, Selection, Minimum Contrast); the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
+        "description": "Locates a circular edge with calipers placed radially on the Expected circle or an arc of it. Each caliper returns one edge (Transition, Selection, Minimum Contrast), and the shape is fitted to the edges by least squares, RANSAC (seeded) or Huber. Returns the shape (absent unless the fit is valid), the status, inliers and outliers, the signed residual of every edge, the RMS and maximum residual, all edge points and the calipers placed, in the image's frame. Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
         "display_name": "Find Circle",
         "id": "std.find.circle",
         "inputs": [
@@ -6619,7 +6681,7 @@
           },
           {
             "default": "strongest",
-            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). Not `all`.",
+            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). `all` acts as First.",
             "display_name": "Selection",
             "id": "selection",
             "type": "std.edge_selection"
@@ -6679,6 +6741,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -6687,6 +6755,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -6856,7 +6930,7 @@
           "stateful": false
         },
         "category": "Find",
-        "description": "Finds an elliptical edge: calipers on rays from the Expected ellipse's centre, each centred on the ellipse. Each caliper reports one edge (Transition, Selection, Minimum Contrast); the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
+        "description": "Finds an elliptical edge: calipers on rays from the Expected ellipse's centre, each centred on the ellipse. Each caliper returns one edge (Transition, Selection, Minimum Contrast), and the shape is fitted to the edges by least squares, RANSAC (seeded) or Huber. Returns the shape (absent unless the fit is valid), the status, inliers and outliers, the signed residual of every edge, the RMS and maximum residual, all edge points and the calipers placed, in the image's frame. Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
         "display_name": "Find Ellipse",
         "id": "std.find.ellipse",
         "inputs": [
@@ -6978,7 +7052,7 @@
           },
           {
             "default": "strongest",
-            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). Not `all`.",
+            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). `all` acts as First.",
             "display_name": "Selection",
             "id": "selection",
             "type": "std.edge_selection"
@@ -7038,6 +7112,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -7046,6 +7126,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -7215,7 +7301,7 @@
           "stateful": false
         },
         "category": "Find",
-        "description": "Finds a straight edge: calipers spread along the Expected rectangle's width, each searching across it (its height). Each caliper reports one edge (Transition, Selection, Minimum Contrast); the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
+        "description": "Locates a straight edge with calipers distributed along the width of the Expected rectangle, each searching across it (along its height). Each caliper returns one edge (Transition, Selection, Minimum Contrast), and the shape is fitted to the edges by least squares, RANSAC (seeded) or Huber. Returns the shape (absent unless the fit is valid), the status, inliers and outliers, the signed residual of every edge, the RMS and maximum residual, all edge points and the calipers placed, in the image's frame. Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
         "display_name": "Find Line",
         "id": "std.find.line",
         "inputs": [
@@ -7302,7 +7388,7 @@
           },
           {
             "default": "strongest",
-            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). Not `all`.",
+            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). `all` acts as First.",
             "display_name": "Selection",
             "id": "selection",
             "type": "std.edge_selection"
@@ -7362,6 +7448,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -7370,6 +7462,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -7539,7 +7637,7 @@
           "stateful": false
         },
         "category": "Find",
-        "description": "Finds a rectangular outline: calipers on each side of the Expected rectangle, a robust line per side, the rectangle (centre, width, height, angle: the sides' mean direction) and the corners where the side lines meet. No rectangle unless all four sides fit; Side Status says which failed. Each caliper reports one edge (Transition, Selection, Minimum Contrast); the edges are fitted by Least Squares, RANSAC (seeded) or Huber. Outputs the geometry (absent unless the fit is valid), the status, inliers, outliers, signed residuals, RMS and maximum residual, every edge point and the calipers placed (image frame). Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
+        "description": "Finds a rectangular outline: calipers on each side of the Expected rectangle, a robust line per side, the rectangle (centre, width, height, angle: the sides' mean direction) and the corners where the side lines meet. No rectangle unless all four sides fit; Side Status says which failed. Each caliper returns one edge (Transition, Selection, Minimum Contrast), and the shape is fitted to the edges by least squares, RANSAC (seeded) or Huber. Returns the shape (absent unless the fit is valid), the status, inliers and outliers, the signed residual of every edge, the RMS and maximum residual, all edge points and the calipers placed, in the image's frame. Codes: `invalid-region`, `frame-mismatch`, `pixel-mapping-unsupported`, `unsupported-format`, `value-out-of-range`.",
         "display_name": "Find Rectangle",
         "id": "std.find.rectangle",
         "inputs": [
@@ -7626,7 +7724,7 @@
           },
           {
             "default": "strongest",
-            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). Not `all`.",
+            "description": "Which edge each caliper reports: first, last, strongest, or closest to the expected shape (the caliper's middle). `all` acts as First.",
             "display_name": "Selection",
             "id": "selection",
             "type": "std.edge_selection"
@@ -7686,6 +7784,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -7694,6 +7798,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -7879,7 +7989,7 @@
           "stateful": false
         },
         "category": "Fitting",
-        "description": "Fits a circle (geometric distances; collinear points are degenerate) to points of one frame, by Least Squares, RANSAC (seeded) or Huber, with optional weights. Reports the inliers (within Inlier Distance), outliers, the signed residual of every point, RMS and maximum residual of the inliers. Never a fit from too few or degenerate points: the geometry is then absent and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
+        "description": "Fits a circle, minimizing geometric distances, to points of one frame by least squares, RANSAC (seeded) or Huber, with optional weights. Returns the inliers (within Inlier Distance) and outliers, the signed residual of every point, and the RMS and maximum residual of the inliers. Too few or degenerate points (for a circle, points on one line) give no result, and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
         "display_name": "Fit Circle",
         "id": "std.fit.circle",
         "inputs": [
@@ -7936,6 +8046,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -7944,6 +8060,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -8051,7 +8173,7 @@
           "stateful": false
         },
         "category": "Fitting",
-        "description": "Fits an ellipse (Halíř–Flusser direct fit; geometric residuals) to points of one frame, by Least Squares, RANSAC (seeded) or Huber, with optional weights. Reports the inliers (within Inlier Distance), outliers, the signed residual of every point, RMS and maximum residual of the inliers. Never a fit from too few or degenerate points: the geometry is then absent and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
+        "description": "Fits an ellipse (direct fit after Halíř and Flusser, geometric residuals), to points of one frame by least squares, RANSAC (seeded) or Huber, with optional weights. Returns the inliers (within Inlier Distance) and outliers, the signed residual of every point, and the RMS and maximum residual of the inliers. Too few or degenerate points (for a circle, points on one line) give no result, and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
         "display_name": "Fit Ellipse",
         "id": "std.fit.ellipse",
         "inputs": [
@@ -8108,6 +8230,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -8116,6 +8244,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -8223,7 +8357,7 @@
           "stateful": false
         },
         "category": "Fitting",
-        "description": "Fits a line (total least squares: perpendicular distances) to points of one frame, by Least Squares, RANSAC (seeded) or Huber, with optional weights. Reports the inliers (within Inlier Distance), outliers, the signed residual of every point, RMS and maximum residual of the inliers. Never a fit from too few or degenerate points: the geometry is then absent and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
+        "description": "Fits a line, minimizing perpendicular distances (total least squares), to points of one frame by least squares, RANSAC (seeded) or Huber, with optional weights. Returns the inliers (within Inlier Distance) and outliers, the signed residual of every point, and the RMS and maximum residual of the inliers. Too few or degenerate points (for a circle, points on one line) give no result, and Status says why. Codes: `frame-mismatch`, `weights-mismatch`, `too-many-points`, `value-out-of-range`.",
         "display_name": "Fit Line",
         "id": "std.fit.line",
         "inputs": [
@@ -8280,6 +8414,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 500,
             "description": "RANSAC samples drawn.",
             "display_name": "Maximum Iterations",
@@ -8288,6 +8428,12 @@
           },
           {
             "advanced": true,
+            "applies_when": {
+              "input": "method",
+              "is": [
+                "ransac"
+              ]
+            },
             "default": 1,
             "description": "RANSAC's random seed: the same seed, the same fit.",
             "display_name": "Seed",
@@ -8429,7 +8575,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.fixture"
     },
     {
       "definition": {
@@ -8481,7 +8628,7 @@
           "stateful": false
         },
         "category": "Fixtures",
-        "description": "A dynamic fixture from the foreground (non-zero) pixels of a mask: the origin of the fixture frame is their centroid, its x axis their principal axis, pointing towards the longer tail of the part. Fails with `localization-failed` when there are fewer foreground pixels than Minimum Area, and with `localization-ambiguous` when Orient is set and the region has no distinct axis (a disc). There is no fallback to an earlier pose.",
+        "description": "Determines the position and orientation of a part from the foreground (non-zero) pixels of a mask, as a fixture. The origin of the fixture's frame is their centroid and its x axis their principal axis, pointing towards the longer tail of the part (for a part symmetric end to end, that direction is arbitrary). Fails with `localization-failed` when there are fewer foreground pixels than Minimum Area, and with `localization-ambiguous` when Orient is set and the region has no distinct axis, such as a disc. An earlier pose is never used instead.",
         "display_name": "Locate Part",
         "id": "std.fixture.locate",
         "inputs": [
@@ -8577,7 +8724,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.fixture"
     },
     {
       "definition": {
@@ -8698,7 +8846,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.frame_tree"
     },
     {
       "definition": {
@@ -8737,7 +8886,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.frame_tree"
     },
     {
       "definition": {
@@ -9686,7 +9836,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.homography"
     },
     {
       "definition": {
@@ -9865,7 +10016,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.homography"
     },
     {
       "definition": {
@@ -10047,7 +10199,7 @@
           "stateful": false
         },
         "category": "Image",
-        "description": "Counts the non-zero pixels of a grayscale image.",
+        "description": "Counts the non-zero pixels of a gray8 image.",
         "display_name": "Count Foreground Pixels",
         "id": "std.image.count_nonzero",
         "inputs": [
@@ -10280,6 +10432,16 @@
             "default": null,
             "description": "File to load.",
             "display_name": "Path",
+            "files": [
+              ".png",
+              ".jpg",
+              ".jpeg",
+              ".bmp",
+              ".pnm",
+              ".pgm",
+              ".ppm",
+              ".pbm"
+            ],
             "id": "path",
             "type": "core.string"
           },
@@ -10772,7 +10934,7 @@
           "stateful": false
         },
         "category": "Image",
-        "description": "Compares every pixel of a grayscale image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
+        "description": "Compares every pixel of a gray8 image with a level. In the default mode pixels above the level become 255 and all others 0. Frame, origin and source are kept.",
         "display_name": "Threshold",
         "id": "std.image.threshold",
         "inputs": [
@@ -11035,7 +11197,7 @@
           "stateful": false
         },
         "category": "Inspection",
-        "description": "Inspects a bead (glue, sealant, weld) along a path: calipers across the path at evenly spaced stations measure its width and the displacement of its centre (offset). Reports every sample (invalid ones with their status), statistics, width and offset violations (Out of Tolerance), the missing segments (runs without a bead, wrapping around a closed path), the longest one and continuity. Codes: `invalid-region`, `invalid-range`, `value-out-of-range`, `unsupported-format`, `frame-mismatch`.",
+        "description": "Inspects a bead of adhesive, sealant or weld along a path. Calipers placed across the path at evenly spaced stations measure its width and the displacement of its centre (offset). Returns every sample (invalid ones with their status), statistics, the samples whose width or offset is out of tolerance, the missing segments (consecutive stations without a bead, continuing across the start of a closed path), the longest of them, and the continuity. Codes: `invalid-region`, `invalid-range`, `value-out-of-range`, `unsupported-format`, `frame-mismatch`.",
         "display_name": "Inspect Bead",
         "id": "std.inspect.bead",
         "inputs": [
@@ -11069,7 +11231,7 @@
           },
           {
             "default": null,
-            "description": "Places a path given in the fixture's frame.",
+            "description": "Places a path or region given in the fixture's frame.",
             "display_name": "Fixture",
             "id": "fixture",
             "type": {
@@ -11287,7 +11449,7 @@
           "stateful": false
         },
         "category": "Inspection",
-        "description": "Measures a gap (or a width) at evenly spaced calipers along a rotated rectangle: each caliper searches across it (the rectangle's height) for an edge pair. Every caliper is a sample — with its width and offset, or invalid with its status — plus widths, statistics with coverage, and whether all are within the tolerance. In the image's frame or the fixture's. Codes: `invalid-region`, `invalid-range`, `value-out-of-range`, `unsupported-format`, `frame-mismatch`.",
+        "description": "Measures a gap or a width at evenly spaced positions along a rotated rectangle: at each position a caliper searches across the rectangle (along its height) for an edge pair. Every position is a sample with its width and offset, or invalid with its status; the node also returns the widths, statistics with the coverage of valid samples, and whether all are within the tolerance. In the image's frame or the fixture's. Codes: `invalid-region`, `invalid-range`, `value-out-of-range`, `unsupported-format`, `frame-mismatch`.",
         "display_name": "Measure Gaps",
         "id": "std.inspect.gaps",
         "inputs": [
@@ -11307,7 +11469,7 @@
           },
           {
             "default": null,
-            "description": "Places a path given in the fixture's frame.",
+            "description": "Places a path or region given in the fixture's frame.",
             "display_name": "Fixture",
             "id": "fixture",
             "type": {
@@ -11502,7 +11664,7 @@
           "stateful": false
         },
         "category": "Inspection",
-        "description": "Compares a gray8 image with a reference (golden) image placed on it — in the same frame, or through an alignment such as a pattern match's pose — pixel by pixel (bilinear). Outputs the absolute difference image, the defect mask (deviations beyond Tolerance, regions of at least Minimum Area), the defect regions as blobs with their difference statistics, and comparison statistics. No pass or fail: decide with the statistics or the regions. Without an alignment when one is asked for, or with too little overlap, there is no evidence and Status says why. Codes: `unsupported-format`, `size-mismatch`, `frame-mismatch`, `invalid-transform`, `pixel-mapping-unsupported`, `value-out-of-range`.",
+        "description": "Compares a gray8 image with a reference image of a good part, pixel by pixel. The reference is placed in the same frame or through an alignment such as the pose of a pattern match, and sampled bilinearly. Returns the absolute difference image, the defect mask (differences beyond Tolerance in regions of at least Minimum Area), the defect regions as blobs with their difference statistics, and comparison statistics. It gives no verdict: decide on the statistics or the regions. Without the alignment it requires, or with too little overlap, nothing is compared, and Status says why. Codes: `unsupported-format`, `size-mismatch`, `frame-mismatch`, `invalid-transform`, `pixel-mapping-unsupported`, `value-out-of-range`.",
         "display_name": "Compare with Golden Image",
         "id": "std.inspect.golden",
         "inputs": [
@@ -11674,7 +11836,7 @@
           "stateful": false
         },
         "category": "Inspection",
-        "description": "Checks the components of an assembly: for every expected region (in the image's frame or a fixture's), measures the mean intensity or the foreground ratio of its pixels and says whether the component is present (within the range), absent, or unknown (too little of it on the image). Counts and Complete (all present). Codes: `unsupported-format`, `invalid-region`, `invalid-range`, `frame-mismatch`, `stale-fixture`, `value-out-of-range`.",
+        "description": "Checks whether the components of an assembly are present. For every expected region, in the image's frame or a fixture's, it measures the mean gray value or the foreground ratio and reports present (within the range), absent, or unknown (too little of the region lies on the image). Returns the counts and Complete, which is true when every component is present. Codes: `unsupported-format`, `invalid-region`, `invalid-range`, `frame-mismatch`, `stale-fixture`, `value-out-of-range`.",
         "display_name": "Check Presence",
         "id": "std.inspect.presence",
         "inputs": [
@@ -11805,7 +11967,7 @@
           "stateful": false
         },
         "category": "Inspection",
-        "description": "Finds defect candidates on a surface without a reference: every inspected pixel is compared with the mean of the inspected pixels around it (Background Size); regions brighter or darker by more than Tolerance and of at least Minimum Area are defects, elongated ones (Scratch Elongation, Scratch Length) scratches, the others bright or dark spots. Reports the defects, their mask, the contrast image and statistics, among them the defect ratio (contamination). No verdict. Classical only (no learned model). Codes: `unsupported-format`, `size-mismatch`, `value-out-of-range`.",
+        "description": "Finds defects on a uniform surface without a reference image. Every inspected pixel is compared with the mean of the inspected pixels in a window around it (Background Size); connected pixels brighter or darker by more than Tolerance, covering at least Minimum Area, are defects. Elongated defects (Scratch Elongation, Scratch Length) are classified as scratches, the others as bright or dark spots. Returns the defects, their mask, the contrast image and statistics, including the share of defective area. It gives no verdict. Codes: `unsupported-format`, `size-mismatch`, `value-out-of-range`.",
         "display_name": "Inspect Surface",
         "id": "std.inspect.surface",
         "inputs": [
@@ -11984,7 +12146,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.keypoint"
     },
     {
       "definition": {
@@ -12053,7 +12216,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.keypoint"
     },
     {
       "definition": {
@@ -12216,7 +12380,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.line2d"
     },
     {
       "definition": {
@@ -12257,7 +12422,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.line2d"
     },
     {
       "definition": {
@@ -17179,7 +17345,7 @@
           "stateful": false
         },
         "category": "Pattern",
-        "description": "Searches a gray8 image for a pattern model by the direction of its edges rather than its gray values: robust to uneven illumination, brightness and reduced contrast, to contrast reversal with Polarity Any, and to occlusion (missing edges lower the score by their share). The model's template is reduced to at most Maximum Features edge points per pyramid level; poses from Minimum to Maximum Angle and Scale are searched coarse to fine (bounded by Maximum Poses: `too-many-poses`; cancellation checked) and refined to subpixel. The score is the mean alignment of the edge points (−1 to 1 for Same, 0 to 1 for Any; not a probability); image gradients below Minimum Contrast count 0. A match needs Minimum Score and Minimum Coverage (the share of edge points that agree); Evidence reports coverage and the best other orientation separately. Outcome says whether the pose can be used: Pose is present only for one clear match (`found`), not for ambiguous orientations, competing places or insufficient evidence. Matches are `std.pattern_match`, usable for fixtures.",
+        "description": "Locates a trained pattern by the direction of its edges rather than by its gray values. This makes it robust to uneven illumination and reduced contrast, to inverted contrast with Polarity set to Any, and to partial occlusion, since missing edges lower the score only by their share. The pattern is reduced to at most Maximum Features edge points per pyramid level; positions, angles from Minimum to Maximum Angle and scales from Minimum to Maximum Scale are searched from coarse to fine (limited by Maximum Poses: `too-many-poses`) and refined to subpixel precision. The score is the mean agreement of the edge directions: from −1 to 1 with Polarity Same, from 0 to 1 with Any; it is not a probability. Image gradients below Minimum Contrast count as 0. A match needs Minimum Score and Minimum Coverage (the share of edge points that agree); Evidence reports the coverage and the best other orientation. Outcome says whether the pose can be used: Pose is present only for one clear match (`found`), not for ambiguous orientations, competing positions or insufficient evidence. Matches can serve as fixtures.",
         "display_name": "Find Shape",
         "id": "std.pattern.find_shape",
         "inputs": [
@@ -17451,7 +17617,7 @@
           "stateful": false
         },
         "category": "Pattern",
-        "description": "Prepares a pattern model from a region of a gray8 image (the pixels of the region's bounding box): checks it (at least 8×8 pixels: `pattern-too-small`; contrast in the used pixels: `pattern-without-contrast`), places the template in the model's Frame with Origin (default: the region's centre) at (0, 0), and checksums it. Matching is a separate node; a model can be matched in many images and runs.",
+        "description": "Creates a pattern model from a region of a gray8 image, using the pixels of the region's bounding box. The region must be at least 8 × 8 pixels (`pattern-too-small`) and have contrast in the pixels used (`pattern-without-contrast`). The template is placed in the model's Frame with Origin (by default the centre of the region) at (0, 0), and a checksum identifies it. Searching is done by Find Shape; one model can be searched for in any number of images.",
         "display_name": "Train Pattern",
         "id": "std.pattern.train",
         "inputs": [
@@ -17602,7 +17768,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.pattern_match"
     },
     {
       "definition": {
@@ -17685,7 +17852,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.pattern_match"
     },
     {
       "definition": {
@@ -17778,7 +17946,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.pattern_model"
     },
     {
       "definition": {
@@ -17880,7 +18049,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.pattern_model"
     },
     {
       "definition": {
@@ -18172,7 +18342,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.point2d"
     },
     {
       "definition": {
@@ -18220,7 +18391,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.point2d"
     },
     {
       "definition": {
@@ -18259,7 +18431,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.polygon"
     },
     {
       "definition": {
@@ -18298,7 +18471,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.polygon"
     },
     {
       "definition": {
@@ -18665,7 +18839,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.rectangle"
     },
     {
       "definition": {
@@ -18713,7 +18888,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.rectangle"
     },
     {
       "definition": {
@@ -18758,7 +18934,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.region"
     },
     {
       "definition": {
@@ -18804,7 +18981,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.region"
     },
     {
       "definition": {
@@ -18909,7 +19087,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.registration"
     },
     {
       "definition": {
@@ -19025,7 +19204,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.registration"
     },
     {
       "definition": {
@@ -19094,7 +19274,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.residual_statistics"
     },
     {
       "definition": {
@@ -19168,7 +19349,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.residual_statistics"
     },
     {
       "definition": {
@@ -19345,7 +19527,7 @@
           "stateful": false
         },
         "category": "Regions",
-        "description": "Gray-level statistics of a gray8 image inside a region: the number of pixels, how many are not zero (foreground of a mask) and their mean. The region is placed through the fixture if one is given.",
+        "description": "Counts and averages the pixels of a gray8 image inside a region: the number of pixels, how many are not zero (the foreground of a mask), and their mean gray value. The region is placed through the fixture, if one is given.",
         "display_name": "Region Statistics",
         "id": "std.roi.statistics",
         "inputs": [
@@ -19464,7 +19646,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.rotated_rectangle"
     },
     {
       "definition": {
@@ -19522,7 +19705,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.rotated_rectangle"
     },
     {
       "definition": {
@@ -19533,7 +19717,7 @@
           "stateful": false
         },
         "category": "Segmentation",
-        "description": "Measures the regions of a label image (gray32s, gray16) or of a mask (gray8, labelled first with Connectivity) and keeps those that pass the filters, in the chosen order. Measurements are in the image's frame (docs/segmentation.md). Rejected regions are listed only when Keep Rejected is on (diagnostics).",
+        "description": "Measures connected regions and keeps those that pass the filters, in the chosen order. Takes a label image (gray32s, gray16), or a mask (gray8) which is first divided into regions with the chosen Connectivity. Measurements are in the image's frame (see docs/segmentation.md). Rejected regions are listed only when Keep Rejected is on, for diagnosis.",
         "display_name": "Blob Analysis",
         "id": "std.segment.blobs",
         "inputs": [
@@ -19772,7 +19956,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.segment.colour_class"
     },
     {
       "definition": {
@@ -19834,7 +20019,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.segment.colour_class"
     },
     {
       "definition": {
@@ -19845,7 +20031,7 @@
           "stateful": false
         },
         "category": "Segmentation",
-        "description": "Gives every pixel the number (1, 2, …) of the colour class it is nearest to, as a gray32s label image; 0 where it is farther from each class than that class's tolerance. Distances are CIE 1976 differences (L*a*b*, D65), which follow what people see better than differences of red, green and blue; lightness counts, so even lighting matters. Separate regions of one colour have one number: label the mask of a class to tell them apart. Codes: `unsupported-format`, `value-out-of-range`.",
+        "description": "Assigns every pixel to the nearest of the reference colours whose tolerance it is within. The result is a gray32s label image with the number (1, 2, …) of the class, and 0 where a pixel is farther from every class than that class's tolerance. Distances are CIE 1976 colour differences (L*a*b*, D65), which match perceived differences better than differences of red, green and blue; lightness is part of them, so the illumination must be constant. Separate regions of one colour share one number: label the mask of a class to separate them. Codes: `unsupported-format`, `value-out-of-range`.",
         "display_name": "Segment Colours",
         "id": "std.segment.colours",
         "inputs": [
@@ -19902,7 +20088,7 @@
           "stateful": false
         },
         "category": "Segmentation",
-        "description": "Grows a region from each seed point over touching pixels whose value is within Tolerance of what Compare With names (every channel of an rgb8 image). Gives a gray32s label image in which the region of the first seed is 1, of the second 2, …, and the pixels of each; a pixel belongs to the first region that reaches it. A seed outside the image or the mask, or inside an earlier region, grows nothing (area 0). With `mean` the order pixels join in matters: it is breadth first and always the same. Codes: `unsupported-format`, `size-mismatch`, `frame-mismatch`, `value-out-of-range`.",
+        "description": "Grows a region from each seed point over neighbouring pixels whose value is within Tolerance of the reference that Compare With names (every channel of an rgb8 image). Returns a gray32s label image in which the region of the first seed is 1, of the second 2, and so on, and the pixels of each region; a pixel belongs to the first region that reaches it. A seed outside the image or the mask, or inside an earlier region, grows nothing (area 0). With Compare With set to the mean, the order in which pixels join matters: it is breadth first and always the same. Codes: `unsupported-format`, `size-mismatch`, `frame-mismatch`, `value-out-of-range`.",
         "display_name": "Grow Regions",
         "id": "std.segment.grow",
         "inputs": [
@@ -20008,7 +20194,7 @@
           "stateful": false
         },
         "category": "Segmentation",
-        "description": "Numbers the connected regions of a mask (non-zero inside) 1, 2, … in the order their first pixel comes in a row-by-row scan, as a gray32s label image (0 background) of the mask's size, frame and source. Deterministic; any number of regions.",
+        "description": "Gives every connected region of a mask (non-zero pixels) its own number, 1, 2, …, in the order in which its first pixel is met in a row-by-row scan. The result is a gray32s label image (0 for the background) with the size, frame and source of the mask. Deterministic, for any number of regions.",
         "display_name": "Label Components",
         "id": "std.segment.label",
         "inputs": [
@@ -20291,7 +20477,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.segment2d"
     },
     {
       "definition": {
@@ -20332,7 +20519,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.segment2d"
     },
     {
       "definition": {
@@ -20523,7 +20711,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.statistics"
     },
     {
       "definition": {
@@ -20658,7 +20847,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.statistics"
     },
     {
       "definition": {
@@ -23347,7 +23537,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.transform2d"
     },
     {
       "definition": {
@@ -23419,7 +23610,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.transform2d"
     },
     {
       "definition": {
@@ -23510,7 +23702,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.vector2d"
     },
     {
       "definition": {
@@ -23558,7 +23751,8 @@
         "type_params": [],
         "version": 1
       },
-      "extension": "openvision.std"
+      "extension": "openvision.std",
+      "structure": "std.vector2d"
     }
   ],
   "operations": [
@@ -24504,7 +24698,7 @@
         "serializable": true
       },
       "default": "rad",
-      "description": "A unit in which a Angle can be expressed.",
+      "description": "A unit in which an Angle can be expressed.",
       "display_name": "Angle Unit",
       "id": "std.angle.unit",
       "invariants": [],
@@ -24586,7 +24780,7 @@
         "serializable": true
       },
       "default": "m2",
-      "description": "A unit in which a Area can be expressed.",
+      "description": "A unit in which an Area can be expressed.",
       "display_name": "Area Unit",
       "id": "std.area.unit",
       "invariants": [],
@@ -25768,7 +25962,7 @@
           "id": "last"
         },
         {
-          "description": "The one of largest contrast (the first of equals).",
+          "description": "The one of largest contrast (the last of equals).",
           "display_name": "Strongest",
           "id": "strongest"
         },

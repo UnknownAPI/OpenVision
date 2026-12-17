@@ -118,3 +118,58 @@ fn an_image_is_measured_through_the_calibration_its_workflow_loads() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A preview of a measurement through a calibration is the measurement: the
+/// same value, unit and uncertainty as a run with the same change, never one
+/// taken from a smaller picture, and never the workflow's result.
+#[test]
+fn a_calibrated_measurement_is_previewed_as_it_is_measured() {
+    let mut registry = Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_calib::CalibrationExtension).unwrap();
+    let registry = Arc::new(registry);
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/calibration/thick_part.ovflow.json");
+    let mut session = Session::new(Arc::clone(&registry));
+    session.open(&file).unwrap();
+    let measured = |outputs: &std::collections::BTreeMap<ov_core::NodeId, Vec<_>>, of: &str| {
+        let all: &Vec<ov_session::OutputView> = &outputs[&ov_core::NodeId::new(of).unwrap()];
+        all.iter()
+            .map(|o| (o.port.clone(), serde_json::to_value(&o.value).unwrap()))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let before = session.run().unwrap();
+    // The plane of the table instead of the top of the part: 10.6 for 10 mm.
+    let change = ov_session::EditCommand::SetBinding {
+        node: ov_core::NodeId::new("height").unwrap(),
+        port: ov_core::PortId::new("number").unwrap(),
+        binding: Some(ov_engine::Binding::Const(
+            serde_json::from_value(0.0.into()).unwrap(),
+        )),
+    };
+    for of in ["hole_a", "width", "parallel"] {
+        let request = |level| ov_session::PreviewRequest {
+            node: Some(ov_core::NodeId::new(of).unwrap()),
+            changes: vec![change.clone()],
+            ..ov_session::PreviewRequest::new(session.revision(), level)
+        };
+        let exact = request(ov_session::PreviewLevel::Exact);
+        let approximate = request(ov_session::PreviewLevel::Approximate);
+        let seen = session.preview(&exact).unwrap();
+        assert!(seen.reduction.is_none() && seen.temporary && !seen.authoritative);
+        let refused = session.preview(&approximate).unwrap_err();
+        assert_eq!(
+            ov_session::ErrorView::from(&refused).diagnostics[0]
+                .code
+                .to_string(),
+            "preview-not-approximable"
+        );
+        let mut other = Session::new(Arc::clone(&registry));
+        other.open(&file).unwrap();
+        other.apply(change.clone()).unwrap();
+        let run = other.run().unwrap();
+        let shown = measured(&seen.node_outputs, of);
+        assert_eq!(shown, measured(&run.node_outputs, of), "{of}");
+        assert_ne!(shown, measured(&before.node_outputs, of), "{of}");
+    }
+}

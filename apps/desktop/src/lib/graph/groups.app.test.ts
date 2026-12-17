@@ -20,14 +20,16 @@ describe('node groups', () => {
     const { model, backend } = await ready();
     render(App, { model });
     const revision = model.doc!.revision;
-    model.focusNode('threshold');
+    model.select(['threshold', 'invert']);
     await tick();
 
+    // With several nodes chosen the bar below the graph is what can be done with them.
+    expect(screen.getByTestId('toolbar').dataset.several).toBe('true');
     await fireEvent.input(screen.getByLabelText('Group label'), { target: { value: 'Segmentation' } });
     await fireEvent.click(screen.getByTestId('group-selection'));
     await tick();
 
-    expect(backend.callsTo('updateLayout')).toEqual([[{ op: 'set_group', id: 'g1', group: { label: 'Segmentation', nodes: ['threshold'] } }]]);
+    expect(backend.callsTo('updateLayout')).toEqual([[{ op: 'set_group', id: 'g1', group: { label: 'Segmentation', nodes: ['threshold', 'invert'] } }]]);
     expect(backend.callsTo('applyEdit')).toEqual([]);
     expect(backend.callsTo('applyEdits')).toEqual([]);
     expect(model.doc!.revision).toBe(revision);
@@ -35,7 +37,7 @@ describe('node groups', () => {
 
     model.select([]);
     await fireEvent.click(screen.getByTestId('group-select-g1'));
-    expect(model.selection).toEqual(['threshold']);
+    expect([...model.selection].sort()).toEqual(['invert', 'threshold']);
 
     await fireEvent.click(screen.getByLabelText('Ungroup Segmentation'));
     await tick();
@@ -82,14 +84,14 @@ describe('canvas notes and arranging', () => {
   it('colours a group', async () => {
     const { model, backend } = await ready();
     render(App, { model });
-    model.focusNode('threshold');
+    model.select(['threshold', 'invert']);
     await tick();
     await fireEvent.click(screen.getByTestId('group-selection'));
     await tick();
     await fireEvent.click(screen.getByTestId('group-colour-g1'));
     await tick();
     expect(backend.callsTo('updateLayout').at(-1)).toEqual([
-      { op: 'set_group', id: 'g1', group: { label: 'Group 1', nodes: ['threshold'], color: '#f59e0b' } },
+      { op: 'set_group', id: 'g1', group: { label: 'Group 1', nodes: ['threshold', 'invert'], color: '#f59e0b' } },
     ]);
   });
 

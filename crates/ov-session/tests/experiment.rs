@@ -39,6 +39,33 @@ fn find(promotion: &Promotion, id: &str, at: Option<&str>) -> usize {
     found.unwrap_or_else(|| panic!("no change of {id}: {promotion:?}"))
 }
 
+/// What was tried in the window is kept and taken over later, from a file.
+#[test]
+fn unsaved_changes_are_set_aside_and_taken_over_again() {
+    let mut project = Project::new("experiment-aside");
+    let saved = project.session.workflow().clone();
+    (project.session)
+        .apply(set("threshold", "threshold", json!(200)))
+        .unwrap();
+    let edited = project.session.workflow().clone();
+    let aside = Experiment::set_aside(&project.session, "brighter");
+    assert_eq!(
+        (aside.base(), aside.session().workflow()),
+        (&saved, &edited)
+    );
+    assert_eq!(project.session.workflow(), &edited);
+
+    let file = project.folder.join("brighter.ovexp.json");
+    aside.save(&file).unwrap();
+    project.session.undo().unwrap();
+    let kept = Experiment::open(&file, project.registry()).unwrap();
+    let promotion = kept.promotion(&project.session);
+    assert_eq!(promotion.changes.len(), 1);
+    kept.promote(&mut project.session, &promotion, None)
+        .unwrap();
+    assert_eq!(project.session.workflow(), &edited);
+}
+
 #[test]
 fn an_experiment_leaves_the_document_alone() {
     let project = Project::new("experiment-apart");
@@ -262,4 +289,58 @@ fn an_experiment_goes_on_after_the_program_was_closed() {
         (2, Some(Literal::Int(13 * 48)))
     );
     assert_eq!(read.compare(1, 2).unwrap().differing.len(), 2);
+}
+
+/// The copy of an experiment is edited as a document of its own, with the
+/// ordinary session: commands, undo, runs. Kept, it goes into the experiment
+/// file; the workflow it began from stays as it is to the byte.
+#[test]
+fn the_copy_is_edited_as_a_document_and_kept_in_the_experiment() {
+    let project = Project::new("experiment-copy");
+    let workflow_file = std::fs::read(project.file()).unwrap();
+    let file = project.folder.join("copy.ovexp.json");
+    let mut experiment = Experiment::begin(&project.session, "copy");
+    let level = BTreeMap::from([(interface("level"), Literal::Int(60))]);
+    experiment.set_values(level.clone(), BTreeMap::new());
+    let base = run(&mut experiment, Side::Base);
+    experiment.save(&file).unwrap();
+
+    let mut copy = Experiment::edit_copy(&file, project.registry()).unwrap();
+    assert_eq!(copy.path(), None, "it has no workflow file of its own");
+    assert!(!copy.is_dirty() && !copy.has_unsaved_work());
+    assert_eq!(
+        copy.layout().run_inputs,
+        level,
+        "it runs with the experiment's values"
+    );
+    copy.apply(set("threshold", "threshold", json!(200)))
+        .unwrap();
+    copy.apply(set("threshold", "threshold", json!(150)))
+        .unwrap();
+    copy.undo().unwrap();
+    assert!(copy.is_dirty() && copy.state().can_undo);
+    // The ordinary engine runs it, without effects to act on.
+    let ran = copy.run().unwrap();
+    assert_eq!(ran.report.status, ov_engine::RunStatus::Completed);
+    assert!(
+        copy.save(None).is_err(),
+        "there is no workflow file to save over"
+    );
+
+    Experiment::keep_copy(&file, &mut copy).unwrap();
+    assert!(!copy.is_dirty(), "kept, nothing is unsaved");
+    assert_eq!(std::fs::read(project.file()).unwrap(), workflow_file);
+    let kept = Experiment::open(&file, project.registry()).unwrap();
+    assert_eq!(kept.session().workflow(), copy.workflow());
+    assert_eq!(kept.base(), project.session.workflow());
+    assert_eq!(kept.runs().len(), 1, "its runs stay");
+    assert_eq!(kept.inputs(), &level);
+    let changes = kept.changes().changes;
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!(changes[0].id, "threshold");
+    // What its runs read is kept with them.
+    let files: Vec<&str> = base.files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(files, ["picture.ppm"]);
+    assert_eq!(kept.runs()[0].files, base.files);
+    assert!(base.files[0].bytes > 0 && base.files[0].hash.is_some());
 }

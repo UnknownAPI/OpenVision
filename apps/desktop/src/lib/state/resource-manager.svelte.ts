@@ -7,6 +7,7 @@
 // operation and every check, and the frontend keeps no model of its own.
 
 import type { CatalogResourceFormat } from '$lib/bindings/CatalogResourceFormat';
+import type { ResourceComparison } from '$lib/bindings/ResourceComparison';
 import type { ResourceInfo } from '$lib/bindings/ResourceInfo';
 import type { ResourceSummary } from '$lib/bindings/ResourceSummary';
 import type { ResourceUse } from '$lib/bindings/ResourceUse';
@@ -259,6 +260,10 @@ export class ResourceModel {
   usesRevision = $state<number | null>(null);
   /** A resource file read and checked to be shown. */
   shown = $state.raw<ResourceInfo | null>(null);
+  /** What the one shown differs in from another one of its kind. */
+  comparison = $state.raw<ResourceComparison | null>(null);
+  /** Something new is being made of a file, instead of looking at one. */
+  making = $state(false);
 
   constructor(app: AppModel) {
     this.#app = app;
@@ -354,13 +359,13 @@ export class ResourceModel {
       } catch (error) {
         const failure = toBackendError(error);
         if (failure.diagnostics[0]?.code !== 'workflow-exists') throw failure;
-        if (!(await backend.confirm(`${failure.message}\n\nReplace the workflow?`))) return;
+        if (!(await backend.confirm(`Replace the workflow? ${failure.message}`, { action: 'Replace', danger: true }))) return;
         written = await backend.createStarter(main, path, true);
       }
     });
     if (written === null) return null;
     this.starter = written;
-    await this.#app.open(written);
+    await this.#app.bench.open(written);
     return written;
   }
 
@@ -422,7 +427,7 @@ export class ResourceModel {
       } catch (error) {
         const failure = toBackendError(error);
         if (failure.diagnostics[0]?.code !== 'resource-exists') throw failure;
-        if (!(await backend.confirm(`${failure.message}\n\nReplace the existing files?`))) return;
+        if (!(await backend.confirm(`Replace the existing files? ${failure.message}`, { action: 'Replace', danger: true }))) return;
         info = await backend.createResource(source, options, path, true);
       }
     });
@@ -450,18 +455,32 @@ export class ResourceModel {
   }
 
   /** Reads and checks a resource file the person picks, to show it. */
-  async inspect(): Promise<void> {
+  async inspect(file?: string): Promise<void> {
     const backend = this.#app.backend;
-    const path = await backend.pickResourcePath(this.#appCatalogFormats().map((f) => f.suffix));
+    const path = file ?? (await backend.pickResourcePath(this.#appCatalogFormats().map((f) => f.suffix)));
     if (path === null) return;
     await this.#app.attempt(async () => {
       this.shown = await backend.inspectResource(path);
+      this.comparison = null;
+      this.making = false;
+    });
+  }
+
+  /** What the one shown and another file of its format differ in; the service compares. */
+  async compare(other: string): Promise<void> {
+    const before = this.shown?.files[0];
+    if (before === undefined) return;
+    await this.#app.attempt(async () => {
+      const found = await this.#app.backend.workbench({ op: 'compare_resources', before, after: other });
+      if (this.shown?.files[0] === before) this.comparison = found;
     });
   }
 
   /** Shows what a loader node's file holds, as last checked. */
   show(use: ResourceUse): void {
     this.shown = use.info;
+    this.comparison = null;
+    this.making = false;
   }
 
   /**

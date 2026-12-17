@@ -134,6 +134,8 @@ async function main() {
   await page.fill(variable('spec', '[aria-label="Plus"]'), '0.075');
   await page.waitFor(`${text(tid('status-bar'))}.includes('Modified')`, 'the edit to mark the document as changed');
   check((await status()).includes('0 errors'), 'the edited workflow is valid');
+  // What one looks at below the graph stays there when something runs: the trace was open.
+  await page.click(tid('tab-results'));
   await run();
   await page.waitFor(`${value('accepted')} === 'false' && ${value('defects')} === '1'`, 'the run with the tighter specification', 30_000);
   check((await page.evaluate(validity('accepted'))) === 'valid', 'a rejected part is a valid result');
@@ -173,7 +175,7 @@ try {
   await main();
 } catch (error) {
   failure = error;
-  if (page) writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+  if (page) writeFileSync(join(output, 'components-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
 }
 app.kill();
 await new Promise((resolve) => setTimeout(resolve, 300));

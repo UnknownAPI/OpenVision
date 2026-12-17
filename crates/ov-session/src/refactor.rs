@@ -9,8 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ov_core::{InterfaceId, NodeId, PortId, Registry, SubgraphId, Type, VariableId};
 use ov_engine::{
-    Binding, ExpressionReference, GraphMut, NodeInstance, NodeKind, NodeTypes, OutputSource,
-    Subgraph, Workflow, WorkflowInput, WorkflowOutput, compile, rewrite_expression,
+    Binding, ExpressionReference, GraphMut, Interface, NodeInstance, NodeKind, NodeTypes,
+    OutputSource, Subgraph, Variable, Workflow, WorkflowInput, WorkflowOutput, compile,
+    operation_definition, rewrite_expression,
 };
 
 use crate::edit::EditError;
@@ -454,6 +455,7 @@ pub(crate) fn extract(
         category: String::new(),
         inputs: incoming.inputs,
         outputs: outgoing.outputs,
+        interface: Interface::default(),
         variables: BTreeMap::new(),
         nodes: moved,
     };
@@ -551,4 +553,333 @@ pub(crate) fn rename_variable(
         }
     }
     Ok(())
+}
+
+/// Gives a node another identifier and updates everything in its graph that
+/// names it: connections, expressions, `after` lists and published outputs.
+pub(crate) fn rename_node(graph: GraphMut<'_>, id: &NodeId, to: &NodeId) -> Result<(), EditError> {
+    if !graph.nodes.contains_key(id) {
+        return Err(EditError::UnknownNode(id.clone()));
+    }
+    if id == to {
+        return Ok(());
+    }
+    if graph.nodes.contains_key(to) {
+        return Err(EditError::DuplicateNode(to.clone()));
+    }
+    if let Some(instance) = graph.nodes.remove(id) {
+        graph.nodes.insert(to.clone(), instance);
+    }
+    each_binding(graph.nodes, graph.variables, &mut |binding| match binding {
+        Binding::Connection { node, .. } if node == id => *node = to.clone(),
+        Binding::Expression(text) => {
+            let rewritten = rewrite_expression(text, |reference| match reference {
+                ExpressionReference::Output { node, port } if node == id.as_str() => {
+                    Some(ExpressionReference::Output {
+                        node: to.to_string(),
+                        port: port.clone(),
+                    })
+                }
+                _ => None,
+            });
+            // Text that does not parse names nothing and is left alone.
+            if let Some(rewritten) = rewritten {
+                *text = rewritten;
+            }
+        }
+        _ => {}
+    });
+    for instance in graph.nodes.values_mut() {
+        if instance.after.remove(id) {
+            instance.after.insert(to.clone());
+        }
+    }
+    for output in graph.outputs.values_mut() {
+        if &output.source.node == id {
+            output.source.node = to.clone();
+        }
+    }
+    Ok(())
+}
+
+/// Gives an input (or, with `output`, an output) of the workflow or of a
+/// subgraph another identifier and updates everything in the workflow that
+/// names it. Refused where the nodes that run the subgraph would get other
+/// ports than the renamed one.
+pub(crate) fn rename_interface(
+    workflow: &mut Workflow,
+    registry: &Registry,
+    within: Option<&SubgraphId>,
+    output: bool,
+    id: &InterfaceId,
+    to: &InterfaceId,
+) -> Result<(), EditError> {
+    let refuse = |reason: String| EditError::NotRenamable {
+        id: id.clone(),
+        to: to.clone(),
+        reason,
+    };
+    // Branches of one node have to publish the same outputs.
+    if let Some(body) = within.filter(|_| output) {
+        let other = |s: &&SubgraphId| {
+            *s != body && (workflow.subgraphs.get(*s)).is_some_and(|s| s.outputs.contains_key(id))
+        };
+        for (name, node) in all_nodes(workflow).into_iter().flatten() {
+            let runs = node.kind.subgraphs();
+            if let Some(other) = runs.iter().find(|s| runs.contains(&body) && other(s)) {
+                return Err(refuse(format!(
+                    "node `{name}` runs `{body}` or `{other}`, which have to publish the same outputs"
+                )));
+            }
+        }
+    }
+    // What a loop carries is an input and an output with one name.
+    let carried = within.is_some_and(|body| {
+        let graphs = all_nodes(workflow);
+        graphs
+            .into_iter()
+            .flatten()
+            .any(|(_, node)| match &node.kind {
+                NodeKind::ForEach(o) => &o.body == body && o.carry.contains(id),
+                NodeKind::Repeat(o) => &o.body == body && o.carry.contains(id),
+                _ => false,
+            })
+    });
+    let ports = |workflow: &Workflow, node: &NodeInstance| {
+        let d = operation_definition(
+            &workflow.subgraphs,
+            &workflow.variables,
+            registry,
+            &node.kind,
+        );
+        d.map(|d| {
+            let ins: BTreeSet<String> = d.inputs.iter().map(|p| p.id.to_string()).collect();
+            let outs: BTreeSet<String> = d.outputs.iter().map(|p| p.id.to_string()).collect();
+            (ins, outs)
+        })
+    };
+    // The ports every node that runs the subgraph has before.
+    let before: Vec<_> = match within {
+        None => Vec::new(),
+        Some(body) => all_nodes(workflow)
+            .into_iter()
+            .flatten()
+            .filter(|(_, node)| node.kind.subgraphs().contains(&body))
+            .map(|(name, node)| (name.clone(), ports(workflow, node)))
+            .collect(),
+    };
+    for side in [false, true] {
+        if side == output || carried {
+            rename_one(workflow, within, side, id, to)?;
+        }
+    }
+    let Some(body) = within else { return Ok(()) };
+    let after: Vec<_> = all_nodes(workflow)
+        .into_iter()
+        .flatten()
+        .filter(|(_, node)| node.kind.subgraphs().contains(&body))
+        .map(|(_, node)| ports(workflow, node))
+        .collect();
+    for ((node, before), after) in before.into_iter().zip(after) {
+        let (Some(before), Some(after)) = (before, after) else {
+            continue;
+        };
+        let expected = |ports: &BTreeSet<String>, found: &BTreeSet<String>, side: bool| {
+            if side != output && !carried {
+                return ports == found;
+            }
+            let mut wanted = ports.clone();
+            if found.contains(to.as_str()) && !ports.contains(to.as_str()) {
+                wanted.insert(to.to_string());
+                // Another branch may still have the old one.
+                if side || !found.contains(id.as_str()) {
+                    wanted.remove(id.as_str());
+                }
+            }
+            &wanted == found && !(ports.contains(id.as_str()) && ports.contains(to.as_str()))
+        };
+        if !expected(&before.0, &after.0, false) || !expected(&before.1, &after.1, true) {
+            return Err(refuse(format!(
+                "node `{node}` would have other ports than before; it has a port of its own with that name, or runs another subgraph that shares this one"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The nodes of the workflow and of every subgraph.
+fn all_nodes(workflow: &Workflow) -> Vec<&BTreeMap<NodeId, NodeInstance>> {
+    std::iter::once(&workflow.nodes)
+        .chain(workflow.subgraphs.values().map(|s| &s.nodes))
+        .collect()
+}
+
+fn rename_one(
+    workflow: &mut Workflow,
+    within: Option<&SubgraphId>,
+    output: bool,
+    id: &InterfaceId,
+    to: &InterfaceId,
+) -> Result<(), EditError> {
+    let Some(graph) = workflow.graph_mut(within) else {
+        return Err(EditError::UnknownSubgraph(
+            within
+                .cloned()
+                .unwrap_or_else(|| SubgraphId::from_static("workflow")),
+        ));
+    };
+    if output {
+        if id != to && graph.outputs.contains_key(to) {
+            return Err(EditError::DuplicateInterface(to.clone()));
+        }
+        let declared = (graph.outputs.remove(id))
+            .ok_or_else(|| EditError::UnknownWorkflowOutput(id.clone()))?;
+        graph.outputs.insert(to.clone(), declared);
+    } else {
+        if id != to && graph.inputs.contains_key(to) {
+            return Err(EditError::DuplicateInterface(to.clone()));
+        }
+        let declared =
+            (graph.inputs.remove(id)).ok_or_else(|| EditError::UnknownWorkflowInput(id.clone()))?;
+        graph.inputs.insert(to.clone(), declared);
+        each_binding(graph.nodes, graph.variables, &mut |binding| match binding {
+            Binding::Input(input) if input == id => *input = to.clone(),
+            Binding::Expression(text) => {
+                let rewritten = rewrite_expression(text, |reference| match reference {
+                    ExpressionReference::Input(name) if name == id.as_str() => {
+                        Some(ExpressionReference::Input(to.to_string()))
+                    }
+                    _ => None,
+                });
+                if let Some(rewritten) = rewritten {
+                    *text = rewritten;
+                }
+            }
+            _ => {}
+        });
+    }
+    graph.interface.replace(output, id, Some(to));
+
+    let Some(body) = within else { return Ok(()) };
+    let (Ok(port), Ok(renamed)) = (PortId::new(id.as_str()), PortId::new(to.as_str())) else {
+        return Ok(());
+    };
+    // Which inputs other branches of the same node still have under this name.
+    let shared: BTreeSet<SubgraphId> = (workflow.subgraphs.iter())
+        .filter(|(other, s)| *other != body && s.inputs.contains_key(id))
+        .map(|(other, _)| other.clone())
+        .collect();
+    let mut graphs = vec![(
+        &mut workflow.nodes,
+        &mut workflow.variables,
+        &mut workflow.outputs,
+    )];
+    graphs.extend(
+        (workflow.subgraphs.values_mut()).map(|s| (&mut s.nodes, &mut s.variables, &mut s.outputs)),
+    );
+    for (nodes, variables, outputs) in graphs {
+        let mut callers = BTreeSet::new();
+        for (node, instance) in nodes.iter_mut() {
+            if !instance.kind.subgraphs().contains(&body) {
+                continue;
+            }
+            callers.insert(node.clone());
+            let swap = |name: &mut Option<InterfaceId>| {
+                if name.as_ref() == Some(id) {
+                    *name = Some(to.clone());
+                }
+            };
+            let mut own = false;
+            match &mut instance.kind {
+                NodeKind::ForEach(o) => {
+                    if output {
+                        swap(&mut o.keep);
+                        if o.carry.remove(id) {
+                            o.carry.insert(to.clone());
+                        }
+                    } else {
+                        own = &o.item == id || o.index.as_ref() == Some(id);
+                        if &o.item == id {
+                            o.item = to.clone();
+                        }
+                        swap(&mut o.index);
+                    }
+                }
+                NodeKind::Repeat(o) => {
+                    if output {
+                        swap(&mut o.stop);
+                        if o.carry.remove(id) {
+                            o.carry.insert(to.clone());
+                        }
+                    } else {
+                        own = o.index.as_ref() == Some(id);
+                        swap(&mut o.index);
+                    }
+                }
+                _ => {}
+            }
+            if output || own {
+                continue;
+            }
+            let kept = instance
+                .kind
+                .subgraphs()
+                .iter()
+                .any(|s| shared.contains(*s));
+            let binding = match kept {
+                true => instance.inputs.get(&port).cloned(),
+                false => instance.inputs.remove(&port),
+            };
+            if let Some(binding) = binding {
+                instance.inputs.insert(renamed.clone(), binding);
+            }
+        }
+        if !output || callers.is_empty() {
+            continue;
+        }
+        each_binding(nodes, variables, &mut |binding| match binding {
+            Binding::Connection { node, port: from } if from == &port && callers.contains(node) => {
+                *from = renamed.clone();
+            }
+            Binding::Expression(text) => {
+                let rewritten = rewrite_expression(text, |reference| match reference {
+                    ExpressionReference::Output { node, port: from }
+                        if from == port.as_str() && callers.iter().any(|c| c.as_str() == node) =>
+                    {
+                        Some(ExpressionReference::Output {
+                            node: node.clone(),
+                            port: renamed.to_string(),
+                        })
+                    }
+                    _ => None,
+                });
+                if let Some(rewritten) = rewritten {
+                    *text = rewritten;
+                }
+            }
+            _ => {}
+        });
+        for declared in outputs.values_mut() {
+            if declared.source.port == port && callers.contains(&declared.source.node) {
+                declared.source.port = renamed.clone();
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Every binding of a graph: those of nodes and the sources of variables.
+fn each_binding(
+    nodes: &mut BTreeMap<NodeId, NodeInstance>,
+    variables: &mut BTreeMap<VariableId, Variable>,
+    change: &mut dyn FnMut(&mut Binding),
+) {
+    for instance in nodes.values_mut() {
+        instance.inputs.values_mut().for_each(&mut *change);
+    }
+    for variable in variables.values_mut() {
+        if let Some(source) = &mut variable.source {
+            change(source);
+        }
+    }
 }

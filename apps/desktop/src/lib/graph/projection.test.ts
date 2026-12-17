@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogNode } from '$lib/bindings/CatalogNode';
 import { fixtures } from '../../test/fake-backend';
-import { edgeId, groupLibrary, parseEdgeId, projectGraph } from './projection';
+import { edgeId, heldView, parseEdgeId, projectGraph } from './projection';
 
 function definitions(nodes: CatalogNode[] = fixtures.catalog().nodes) {
   return new Map(nodes.map((node) => [node.definition.id, node]));
@@ -231,22 +231,11 @@ describe('edge ids', () => {
   });
 });
 
-describe('groupLibrary', () => {
-  const nodes = fixtures.catalog().nodes;
-
-  it('groups every registered node by category, sorted', () => {
-    const groups = groupLibrary(nodes, '');
-    expect(groups.flatMap((g) => g.nodes)).toHaveLength(nodes.length);
-    expect(groups.map((g) => g.category)).toEqual([...groups.map((g) => g.category)].sort((a, b) => a.localeCompare(b)));
-    const example = groups.find((g) => g.category === 'Image/Example');
-    expect(example?.nodes.map((n) => n.definition.id)).toEqual(['example.contrast_map', 'example.count_drawn', 'example.image.flip', 'example.image.invert', 'example.image.tone']);
-  });
-
-  it('searches names, ids, categories and descriptions', () => {
-    const ids = (search: string) => groupLibrary(nodes, search).flatMap((g) => g.nodes.map((n) => n.definition.id));
-    expect(ids('example.image')).toEqual(['example.image.flip', 'example.image.invert', 'example.image.tone']);
-    expect(ids('GRAYSCALE')).toContain('std.image.to_grayscale');
-    expect(ids('logic').every((id) => id.startsWith('std.logic.'))).toBe(true);
-    expect(ids('no such node')).toEqual([]);
+describe('a node in the hand', () => {
+  it('is drawn from its definition alone, as it will stand in the graph', () => {
+    const definition = fixtures.catalog().nodes.find((n) => n.definition.inputs.length > 0)!.definition;
+    const view = heldView('n1', 'Held', definition, new Map());
+    expect(view.inputs.map((i) => i.id)).toEqual(definition.inputs.map((i) => i.id));
+    expect(view.inputs.some((i) => i.kind === 'unbound')).toBe(false);
   });
 });

@@ -17,9 +17,9 @@
   kind="keypoints"
   rejected={(i) => flag(i, 'visible') === false}
   columns={[
-    { title: 'name', text: (i) => str(i, 'name') },
-    { title: 'point', text: (i) => point(i, 'point'), mono: true },
-    { title: 'score', text: score, mono: true },
-    { title: 'visible', text: (i) => str(i, 'visible') },
+    { title: 'Name', text: (i) => str(i, 'name') },
+    { title: 'Point', text: (i) => point(i, 'point'), mono: true },
+    { title: 'Score', text: score, mono: true },
+    { title: 'Visible', text: (i) => str(i, 'visible') },
   ]}
 />

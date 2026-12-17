@@ -1,6 +1,7 @@
 // What a run left behind: a profile, a recording, work in the background.
+import { tick } from 'svelte';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answers } from '$lib/bindings/workbench/Answers';
 import type { TaskRecord } from '$lib/bindings/tasks/TaskRecord';
 import { registerBuiltins } from '$lib/extensibility/builtins';
@@ -30,10 +31,10 @@ describe('a profile', () => {
     expect(screen.queryByTestId('profile')).toBeNull();
     await fireEvent.click(screen.getByTestId('profile-measure'));
     await waitFor(() => expect(text('profile-work-threshold')).toContain('60 %'));
-    expect(text('profile-work-threshold')).toContain('makes the run longer');
-    expect(text('profile-work-count')).toContain('others take longer meanwhile');
+    expect(text('profile-work-threshold')).toContain('Extends the run');
+    expect(text('profile-work-count')).toContain('Slows concurrent nodes');
     // A test is not built for speed, and that is said beside every number.
-    expect(document.body.textContent).toContain('not an optimized build');
+    expect(document.body.textContent).toContain('Not an optimized build');
     expect(text('profile-memory')).toContain('images');
     await fireEvent.click(screen.getByTestId('profile-work-threshold'));
     expect(model.selection).toEqual(['threshold']);
@@ -99,12 +100,98 @@ describe('work in the background', () => {
     backend.files.tasks = { tasks: [task({}), task({ id: 'k0000', status: 'completed' })], active: 1, waiting: 0 } as unknown as Answers['tasks'];
     backend.files.task_cancel = task({ status: 'cancelling' });
     render(Tasks, { model });
-    await waitFor(() => expect(text('tasks-open')).toBe('1 in the background'));
+    await waitFor(() => expect(text('tasks-open')).toBe('Search o0001, 4 of 16'));
     await fireEvent.click(screen.getByTestId('tasks-open'));
-    expect(text('task-k0001')).toContain('4 of 16');
+    await waitFor(() => expect(text('task-k0001')).toContain('4 of 16'));
     expect(screen.queryByTestId('task-stop-k0000')).toBeNull();
     await fireEvent.click(screen.getByTestId('task-stop-k0001'));
     await waitFor(() => expect(backend.callsTo('workbench')).toContainEqual([{ op: 'task_cancel', folder: 'C:/sets/plates', task: 'k0001' }]));
+  });
+
+  it('says what ended while nobody looked, and leads to what it made when asked', async () => {
+    await model.data.openAt('C:/sets/plates');
+    backend.windowWork = [task({ id: 'k0007', kind: 'workflow.record', title: 'Recording of part', result: { recording: 'C:/runs/a' } })];
+    backend.files.tasks = { tasks: [], active: 0, waiting: 0 };
+    await model.tasks.load();
+    backend.windowWork = [task({ id: 'k0007', status: 'completed', title: 'Recording of part', result: { recording: 'C:/runs/a' } })];
+    await model.tasks.load();
+    render(Tasks, { model });
+    expect(text('tasks-open')).toContain('Recording of part: completed');
+    expect(model.bottomTab).not.toBe('debug');
+    await fireEvent.click(screen.getByTestId('tasks-open'));
+    expect(model.tasks.news).toEqual([]);
+    await waitFor(() => expect(screen.queryByTestId('task-go-k0007')).not.toBeNull());
+    await fireEvent.click(screen.getByTestId('task-go-k0007'));
+    await waitFor(() => expect(model.recordingWanted).toBe('C:/runs/a'));
+    expect([model.bottomTab, model.tasks.open]).toEqual(['debug', false]);
+  });
+
+  it('opened, lists what is true now: a task begun and stopped since the last look too', async () => {
+    backend.windowWork = [];
+    await model.tasks.load();
+    render(Tasks, { model });
+    backend.windowWork = [task({ id: 'k0009', status: 'cancelled', title: 'Where the time of heavy goes' })];
+    model.tasks.show();
+    await waitFor(() => expect(screen.getByTestId('task-k0009').dataset.status).toBe('cancelled'));
+  });
+
+  it('opened, never shows first what the last look found: a stopped task is not seen stopping', async () => {
+    backend.windowWork = [task({ id: 'k0010', status: 'cancelling' })];
+    await model.tasks.load();
+    render(Tasks, { model });
+    backend.windowWork = [task({ id: 'k0010', status: 'cancelled' })];
+    await model.tasks.show();
+    await tick();
+    expect(screen.getByTestId('task-k0010').dataset.status).toBe('cancelled');
+  });
+
+  it('keeps the newer of two looks that cross: one asked while the task stopped and answered late is not shown', async () => {
+    render(Tasks, { model });
+    let answer!: (tasks: TaskRecord[]) => void;
+    vi.spyOn(model.backend, 'windowTasks').mockReturnValueOnce(new Promise((done) => (answer = done)));
+    const early = model.tasks.load();
+    backend.windowWork = [task({ id: 'k0012', status: 'cancelled' })];
+    await model.tasks.show();
+    await waitFor(() => expect(screen.getByTestId('task-k0012').dataset.status).toBe('cancelled'));
+    answer([task({ id: 'k0012', status: 'cancelling' })]);
+    await early;
+    await tick();
+    expect(screen.getByTestId('task-k0012').dataset.status).toBe('cancelled');
+    expect(model.tasks.all.map((t) => t.task.status)).toEqual(['cancelled']);
+  });
+
+  it('follows a task through each state it is in, and offers Stop only while stopping can be asked', async () => {
+    render(Tasks, { model });
+    const row = () => screen.getByTestId('task-k0011');
+    const shows = async (status: string, stop: boolean) => {
+      await model.tasks.load();
+      await waitFor(() => expect(row().dataset.status).toBe(status));
+      expect(screen.queryByTestId('task-stop-k0011') !== null).toBe(stop);
+    };
+    backend.windowWork = [task({ id: 'k0011', status: 'running' })];
+    model.tasks.show();
+    await shows('running', true);
+    backend.windowWork = [task({ id: 'k0011', status: 'cancelling' })];
+    await shows('cancelling', false);
+    backend.windowWork = [task({ id: 'k0011', status: 'cancelled' })];
+    await shows('cancelled', false);
+    // Others end as they end.
+    for (const status of ['completed', 'failed'] as const) {
+      backend.windowWork = [task({ id: 'k0011', status: 'running' })];
+      await shows('running', true);
+      backend.windowWork = [task({ id: 'k0011', status, ...(status === 'failed' ? { failure: { code: 'no-samples', message: 'there are none' } } : {}) })];
+      await shows(status, false);
+    }
+    expect(row().textContent).toContain('there are none');
+  });
+
+  it('goes to the search of the dataset a task belongs to, also from elsewhere', async () => {
+    await model.data.openAt('C:/sets/plates');
+    model.data.leave();
+    const search = vi.spyOn(model.data.optimize, 'open').mockResolvedValue();
+    await model.tasks.go({ key: 'x', folder: 'C:/sets/plates', task: task({ status: 'interrupted', result: { optimization: 'o0001' } }) });
+    expect([model.data.open, model.data.tab, model.data.evaluate.part]).toEqual([true, 'evaluate', 'search']);
+    expect(search).toHaveBeenCalledWith('o0001');
   });
 });
 

@@ -135,6 +135,18 @@ async fn an_agent_tries_a_change_and_proposes_it() {
     });
     let no = c.ask("workbench_write", promote).await;
     assert_eq!(no, Err("person-required".into()));
+    // So is a commit: it is a statement of a person, and hooks run programs.
+    let commit = json!({"op": "git_commit", "folder": ".", "message": "x", "index": "x"});
+    let no = c.ask("workbench_write", commit).await;
+    assert_eq!(no, Err("person-required".into()));
+    // And fetching a pretrained model: a person agrees to its licence.
+    let fetch =
+        json!({"op": "download", "id": "squeezenet1.0-12", "folder": "pretrained", "licence": "x"});
+    let no = c.ask("workbench_write", fetch).await;
+    assert_eq!(no, Err("person-required".into()));
+    assert!(!root.0.join("pretrained").exists());
+    let outside = json!({"op": "git_status", "folder": ".."});
+    assert!(c.ask("workbench_ask", outside).await.is_err());
     assert_eq!(std::fs::read(root.0.join(WORKFLOW)).unwrap(), before);
     let tasks = json!({"op": "tasks", "folder": "."});
     let tasks = c.ask("workbench_ask", tasks).await.unwrap();

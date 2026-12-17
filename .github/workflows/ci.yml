@@ -365,9 +365,17 @@ jobs:
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - name: TypeScript and Svelte checks
-        run: pnpm check
+        run: for f in e2e/*.mjs; do node --check "$f" || exit 1; done; pnpm check
       - name: Unit and component tests
         run: pnpm test
+      - name: The window in a page (panels, menus, sizes, themes; not the application)
+        run: pnpm check:window
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-in-a-page
+          path: apps/desktop/bench/pictures/*.png
+          if-no-files-found: ignore
       - name: Build
         run: pnpm build
 
@@ -476,6 +484,11 @@ jobs:
         env:
           OV_E2E_CONNECT_MS: 90000
         run: node apps/desktop/e2e/roi-editing.mjs
+      - name: End-to-end looking, drawing and painting by hand
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/picture.mjs
       - name: End-to-end large image
         if: runner.os == 'Windows' && !cancelled()
         env:
@@ -563,6 +576,36 @@ jobs:
         run: node apps/desktop/e2e/optimization.mjs
       # Numbers of this runner, not of a desktop: see interaction.json among
       # the screenshots and docs/interaction-performance.md.
+      - name: End-to-end the window (panels, keys, theme, folder, two workflows, opened again)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/window.mjs
+      - name: End-to-end the window at four sizes, two scales, light and dark
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/sizes.mjs
+      - name: End-to-end the window by the keyboard alone (places, finding, running, run values, list of everything)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/keyboard.mjs
+      - name: End-to-end placing a node (from the library to the graph, by hand and by keyboard)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/placing.mjs
+      - name: End-to-end wiring (connections into nothing, what belongs to a node, in order, back and forth)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/wiring.mjs
+      - name: End-to-end journeys (explained, compared and committed, a sample of a study to the debugger)
+        if: runner.os == 'Windows' && !cancelled()
+        env:
+          OV_E2E_CONNECT_MS: 90000
+        run: node apps/desktop/e2e/journeys.mjs
       - name: End-to-end interaction (graphs, images, masks, lists, while computing)
         if: runner.os == 'Windows' && !cancelled()
         env:

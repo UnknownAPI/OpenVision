@@ -14,6 +14,8 @@ use ov_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::interface::Interface;
+
 /// Value of the `format` field identifying a workflow document.
 pub const WORKFLOW_FORMAT: &str = "openvision.workflow";
 /// The format version this build writes. Older versions are migrated when
@@ -34,7 +36,12 @@ pub const WORKFLOW_FORMAT: &str = "openvision.workflow";
 ///   come from, so that an installation without one can name it. Every
 ///   version-4 document is a valid version-5 document (with nothing
 ///   recorded), so the migration only restamps the version.
-pub const WORKFLOW_FORMAT_VERSION: u32 = 5;
+/// - 6: milestone 9.25. `interface`: order and sections of inputs and outputs
+///   ([`Interface`]). A document without it is the same document in version 5
+///   and is written as one, so that earlier builds still read it.
+pub const WORKFLOW_FORMAT_VERSION: u32 = 6;
+/// The version of a document that uses nothing of a later one.
+const PLAIN_WORKFLOW_FORMAT_VERSION: u32 = 5;
 /// The oldest format version this build can still read.
 pub const OLDEST_WORKFLOW_FORMAT_VERSION: u32 = 1;
 
@@ -53,6 +60,10 @@ pub struct Workflow {
     /// Published outputs. Everything else inside the workflow is private.
     #[serde(default)]
     pub outputs: BTreeMap<InterfaceId, WorkflowOutput>,
+    /// Order and sections of the inputs and outputs, for whoever looks at
+    /// them. Never affects a run.
+    #[serde(default, skip_serializing_if = "Interface::is_empty")]
+    pub interface: Interface,
     /// Named, typed values with an explicit scope. See [`Variable`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub variables: BTreeMap<VariableId, Variable>,
@@ -106,6 +117,10 @@ pub struct Subgraph {
     pub inputs: BTreeMap<InterfaceId, WorkflowInput>,
     #[serde(default)]
     pub outputs: BTreeMap<InterfaceId, WorkflowOutput>,
+    /// As in [`Workflow::interface`]: the order the ports have on the nodes
+    /// that run the subgraph.
+    #[serde(default, skip_serializing_if = "Interface::is_empty")]
+    pub interface: Interface,
     /// Constant and execution variables local to the subgraph.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub variables: BTreeMap<VariableId, Variable>,
@@ -118,6 +133,7 @@ pub struct Subgraph {
 pub struct Graph<'a> {
     pub inputs: &'a BTreeMap<InterfaceId, WorkflowInput>,
     pub outputs: &'a BTreeMap<InterfaceId, WorkflowOutput>,
+    pub interface: &'a Interface,
     pub variables: &'a BTreeMap<VariableId, Variable>,
     pub nodes: &'a BTreeMap<NodeId, NodeInstance>,
 }
@@ -127,6 +143,7 @@ pub struct Graph<'a> {
 pub struct GraphMut<'a> {
     pub inputs: &'a mut BTreeMap<InterfaceId, WorkflowInput>,
     pub outputs: &'a mut BTreeMap<InterfaceId, WorkflowOutput>,
+    pub interface: &'a mut Interface,
     pub variables: &'a mut BTreeMap<VariableId, Variable>,
     pub nodes: &'a mut BTreeMap<NodeId, NodeInstance>,
 }
@@ -136,6 +153,7 @@ impl Subgraph {
         Graph {
             inputs: &self.inputs,
             outputs: &self.outputs,
+            interface: &self.interface,
             variables: &self.variables,
             nodes: &self.nodes,
         }
@@ -145,6 +163,7 @@ impl Subgraph {
         GraphMut {
             inputs: &mut self.inputs,
             outputs: &mut self.outputs,
+            interface: &mut self.interface,
             variables: &mut self.variables,
             nodes: &mut self.nodes,
         }
@@ -995,6 +1014,7 @@ fn migrate_one(document: &mut serde_json::Value, version: u32) {
     // nodes, `after`).
     // 3 -> 4: version 4 only adds a subgraph's `category`.
     // 4 -> 5: version 5 only adds `requires`.
+    // 5 -> 6: version 6 only adds `interface`.
     // Nothing has to be rewritten.
     if let Some(object) = document.as_object_mut() {
         object.insert("format_version".into(), (version + 1).into());
@@ -1017,6 +1037,7 @@ impl Workflow {
             description: String::new(),
             inputs: BTreeMap::new(),
             outputs: BTreeMap::new(),
+            interface: Interface::default(),
             variables: BTreeMap::new(),
             subgraphs: BTreeMap::new(),
             nodes: BTreeMap::new(),
@@ -1029,6 +1050,7 @@ impl Workflow {
         Graph {
             inputs: &self.inputs,
             outputs: &self.outputs,
+            interface: &self.interface,
             variables: &self.variables,
             nodes: &self.nodes,
         }
@@ -1048,6 +1070,7 @@ impl Workflow {
             None => Some(GraphMut {
                 inputs: &mut self.inputs,
                 outputs: &mut self.outputs,
+                interface: &mut self.interface,
                 variables: &mut self.variables,
                 nodes: &mut self.nodes,
             }),
@@ -1079,6 +1102,7 @@ impl Workflow {
         workflow.description = root.description.clone();
         workflow.inputs = root.inputs.clone();
         workflow.outputs = root.outputs.clone();
+        workflow.interface = root.interface.clone();
         workflow.variables = root.variables.clone();
         workflow.nodes = root.nodes.clone();
         workflow.subgraphs = needed
@@ -1116,8 +1140,10 @@ impl Workflow {
         if !(OLDEST_WORKFLOW_FORMAT_VERSION..=WORKFLOW_FORMAT_VERSION).contains(&found) {
             return Err(WorkflowFileError::UnsupportedVersion { found });
         }
-        if found == WORKFLOW_FORMAT_VERSION {
-            let workflow = serde_json::from_str(text).map_err(WorkflowFileError::Invalid)?;
+        if found >= PLAIN_WORKFLOW_FORMAT_VERSION {
+            let mut workflow: Self =
+                serde_json::from_str(text).map_err(WorkflowFileError::Invalid)?;
+            workflow.format_version = WORKFLOW_FORMAT_VERSION;
             return Ok((workflow, None));
         }
         let mut document: serde_json::Value =
@@ -1135,10 +1161,31 @@ impl Workflow {
         ))
     }
 
+    /// The version [`Workflow::to_json`] writes: the oldest one that holds
+    /// the content.
+    pub fn written_version(&self) -> u32 {
+        let plain = self.interface.is_empty()
+            && (self.subgraphs.values()).all(|subgraph| subgraph.interface.is_empty());
+        match plain {
+            true => self.format_version.min(PLAIN_WORKFLOW_FORMAT_VERSION),
+            false => self.format_version,
+        }
+    }
+
     /// Serializes deterministically: pretty-printed, keys in a fixed order,
-    /// terminated by a newline.
+    /// terminated by a newline, in [`Workflow::written_version`].
     pub fn to_json(&self) -> Result<String, WorkflowFileError> {
-        let mut text = serde_json::to_string_pretty(self).map_err(WorkflowFileError::Serialize)?;
+        let version = self.written_version();
+        let mut text = if version != self.format_version {
+            let older = Self {
+                format_version: version,
+                ..self.clone()
+            };
+            serde_json::to_string_pretty(&older)
+        } else {
+            serde_json::to_string_pretty(self)
+        }
+        .map_err(WorkflowFileError::Serialize)?;
         text.push('\n');
         Ok(text)
     }

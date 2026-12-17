@@ -76,6 +76,33 @@ describe('trying values', () => {
     expect(JSON.stringify(edits)).toContain('"const":90');
   });
 
+
+  it('shows what it was and what it is, as the person switches', async () => {
+    await model.runWorkflow();
+    const last = model.run;
+    backend.onPreview = (request) => {
+      const view = answer(request);
+      const changed = Object.fromEntries(Object.entries(view.node_outputs).filter(([node]) => node === 'count').map(([node, outputs]) => [node, outputs.map((o) => ({ ...o, value: 4321 }))]));
+      return { ...view, node_outputs: changed };
+    };
+    model.focusNode('count');
+    model.trying.begin('count');
+    expect(model.trying.comparable).toBe(false);
+    model.trying.look();
+    await rest();
+    expect(model.trying.comparable).toBe(true);
+    const before = last!.node_outputs.count![0]!;
+    expect(model.trying.was('count', before.port)?.value).toEqual(before.value);
+    expect(model.outputsOf('count')[0]!.value).toBe(4321);
+    expect((await screen.findByTestId(`was-${before.port}`)).textContent).toContain('before:');
+    model.trying.before = true;
+    expect(model.outputsOf('count')[0]!.value).toEqual(before.value);
+    // One who goes on changing sees what that does.
+    model.trying.look();
+    expect(model.trying.before).toBe(false);
+    model.trying.discard();
+    expect(model.shownResults).toBe(last);
+  });
   it('discards without a trace', async () => {
     await fireEvent.click(screen.getByTestId('try-values'));
     model.trying.set('threshold', 90);

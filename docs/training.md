@@ -213,6 +213,10 @@ by itself or releases anything.
 Whether this is worth it depends on the data. Measured with 28 + 2 × 20
 labels and several starts: [examples/model-training](../examples/model-training/README.md).
 
+From a study, *Choose what to annotate next…* above its results begins a choice with exactly
+the kinds of mistakes that are listed. From a chosen sample the arrows go through those that
+are still open, and the way back leads to the queue as it is then.
+
 ## On another computer
 
 `ov train serve openvision.torch --token-file … --store …` offers a backend

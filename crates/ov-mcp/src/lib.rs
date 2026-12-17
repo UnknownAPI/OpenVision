@@ -46,6 +46,7 @@ pub fn registry_with(
     registry.load(&ov_calib::CalibrationExtension)?;
     registry.load(&ov_opencv::OpenCvExtension)?;
     registry.load(&ov_codes::CodesExtension)?;
+    registry.load(&ov_learn::LearnExtension)?;
     registry.load(&ov_ai::AiExtension)?;
     registry.load(&ov_ext_example::ExampleCalibrationExtension)?;
     // Standard output carries the protocol, and a plugin execution

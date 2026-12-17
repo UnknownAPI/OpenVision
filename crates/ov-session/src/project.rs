@@ -20,6 +20,10 @@ use crate::compare::resource_paths;
 pub const MAX_FILES: usize = 50_000;
 /// A larger JSON file is listed but not read for references.
 const MAX_JSON: u64 = 32 << 20;
+/// The file at the root of a project that says what it is called.
+pub const PROJECT_FILE: &str = "openvision.project.json";
+/// The format of [`PROJECT_FILE`].
+pub const PROJECT_FORMAT: &str = "openvision.project";
 
 /// What a file is to a person.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -49,6 +53,11 @@ pub struct Reference {
     /// the document (`workflow`).
     pub from: String,
     pub missing: bool,
+    /// Named by its full path, or not in the folder of the project: where
+    /// the folder is copied to, it is not found.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub outside: bool,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -147,7 +156,7 @@ type Stamp = Option<(std::time::SystemTime, u64)>;
 
 /// A path as the index writes it: relative to the root, with `/`, without
 /// `..`; `None` when it leaves the root.
-fn inside(root: &Path, path: &Path) -> Option<String> {
+pub(crate) fn inside(root: &Path, path: &Path) -> Option<String> {
     let mut parts: Vec<String> = Vec::new();
     for part in path.strip_prefix(root).ok()?.components() {
         match part {
@@ -237,6 +246,11 @@ impl ProjectIndex {
             }
         }
         did
+    }
+
+    /// The folder has more files than are looked at.
+    pub fn is_truncated(&self) -> bool {
+        self.truncated
     }
 
     pub fn entry(&self, path: &str) -> Option<&ProjectEntry> {
@@ -403,6 +417,8 @@ fn read(
         ov_engine::WORKFLOW_FORMAT => Category::Workflow,
         // It belongs to its workflow and is nothing by itself.
         crate::layout::LAYOUT_FORMAT => return None,
+        // What the project is called: its title, not one of its files.
+        PROJECT_FORMAT => return None,
         crate::dataset::DATASET_FORMAT | "openvision.dataset-store" => Category::Dataset,
         "openvision.test" => Category::Test,
         "openvision.study" | "openvision.optimization" | "openvision.training-experiment" => {
@@ -423,8 +439,10 @@ fn read(
     let folder = file.parent().unwrap_or(root);
     let refer = |written: &str, from: String| {
         let place = folder.join(written);
+        let within = inside(root, &place);
         Reference {
-            path: inside(root, &place).unwrap_or_else(|| written.to_owned()),
+            outside: within.is_none() || Path::new(written).is_absolute(),
+            path: within.unwrap_or_else(|| written.to_owned()),
             from,
             missing: !place.exists(),
         }

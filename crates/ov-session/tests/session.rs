@@ -867,7 +867,7 @@ fn an_older_file_is_upgraded_in_memory_and_backed_up_on_the_first_save() {
     assert_eq!(std::fs::read(&backup).unwrap(), original);
     let saved: serde_json::Value =
         serde_json::from_slice(&std::fs::read(project.workflow()).unwrap()).unwrap();
-    assert_eq!(saved["format_version"], ov_engine::WORKFLOW_FORMAT_VERSION);
+    assert_eq!(saved["format_version"], s.workflow().written_version());
 
     // An existing backup is never replaced: migrate "again" from a file that
     // differs from the first original.

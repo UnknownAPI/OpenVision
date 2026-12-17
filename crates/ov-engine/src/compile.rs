@@ -20,6 +20,7 @@ use ov_core::{
 use ov_expr::{Checked, Compiled, ErrorKind, Expr, ExprError, Missing, Scope};
 use serde::Serialize;
 
+use crate::interface::Interface;
 use crate::ops;
 use crate::workflow::{
     Binding, BodyChoices, Graph, MatchOperation, NodeInstance, NodeKind, Subgraph, Variable,
@@ -472,6 +473,21 @@ pub struct GraphAnalysis {
     pub bodies: BTreeMap<NodeId, Vec<OperationBody>>,
     /// What an editor may change about those subgraphs.
     pub body_choices: BTreeMap<NodeId, BodyChoices>,
+    /// Order and sections of all inputs and outputs the graph declares.
+    pub interface: Interface,
+}
+
+impl GraphAnalysis {
+    /// What only concerns whoever looks at the graph. The plan is made
+    /// before and without it.
+    fn present(&mut self, graph: Graph<'_>, subgraphs: &BTreeMap<SubgraphId, Subgraph>) {
+        self.interface = graph.interface.resolved(graph);
+        for (id, definition) in &mut self.definitions {
+            if let Some(instance) = graph.nodes.get(id) {
+                crate::interface::arrange(definition, &instance.kind, subgraphs);
+            }
+        }
+    }
 }
 
 /// One subgraph a structured operation can run.
@@ -511,6 +527,8 @@ pub struct CompileResult {
     pub bodies: BTreeMap<NodeId, Vec<OperationBody>>,
     /// What an editor may change about the subgraphs of each of them.
     pub body_choices: BTreeMap<NodeId, BodyChoices>,
+    /// Order and sections of all inputs and outputs of the workflow.
+    pub interface: Interface,
     /// The same for every subgraph.
     pub subgraphs: BTreeMap<SubgraphId, GraphAnalysis>,
 }
@@ -1858,6 +1876,67 @@ fn match_cases(
     ok.then_some(values)
 }
 
+/// Whether a node of `definition` takes `sources` at the named inputs, by
+/// the rules [`compile`] uses: the arguments its type parameters get from
+/// them, or `None`. `explicit` holds arguments that were chosen by hand.
+///
+/// An editor asks this for a node that is not in a graph yet. It says
+/// nothing of the other inputs, and a connection may still close a circle.
+pub fn takes(
+    registry: &Registry,
+    definition: &NodeDefinition,
+    explicit: &BTreeMap<TypeVarId, Type>,
+    sources: &[(&PortId, &Type)],
+) -> Option<BTreeMap<TypeVarId, Type>> {
+    let mut inference = infer::Inference::default();
+    for (var, ty) in explicit {
+        let bound = infer::Bound {
+            ty: ty.clone(),
+            origin: String::new(),
+            widenable: false,
+        };
+        inference.bindings.insert(var.clone(), bound);
+    }
+    // In the order of the ports, as the compiler goes through them.
+    let given = |input: &InputDefinition| {
+        let source = sources.iter().find(|(port, _)| **port == input.id)?;
+        Some(source.1)
+    };
+    if sources
+        .iter()
+        .any(|(port, _)| definition.input(port.as_str()).is_none())
+    {
+        return None;
+    }
+    for input in &definition.inputs {
+        if let Some(ty) = given(input) {
+            inference.unify(registry, &input.id, &input.ty, ty, true);
+        }
+    }
+    if !inference.conflicts.is_empty() || !inference.mismatches.is_empty() {
+        return None;
+    }
+    let chosen = inference.substitution();
+    let satisfied = definition.type_params.iter().all(|param| {
+        chosen.get(&param.id).is_none_or(|ty| {
+            param
+                .constraints
+                .iter()
+                .all(|capability| registry.capabilities(ty).has(*capability))
+        })
+    });
+    let fits = definition.inputs.iter().all(|input| {
+        given(input).is_none_or(|ty| {
+            let wanted = input.ty.substitute(&chosen);
+            !matches!(
+                registry.compatibility(ty, &wanted),
+                Compatibility::Incompatible
+            )
+        })
+    });
+    (satisfied && fits).then_some(chosen)
+}
+
 /// The ports of a structured operation, derived from the interfaces of the
 /// subgraphs it names. `None` for a node of a registered type and for an
 /// operation that names a subgraph which does not exist.
@@ -1885,7 +1964,11 @@ pub fn operation_definition(
         variables,
         &mut Vec::new(),
     )
-    .map(|operation| operation.definition)
+    .map(|operation| {
+        let mut definition = operation.definition;
+        crate::interface::arrange(&mut definition, kind, subgraphs);
+        definition
+    })
 }
 
 /// Validates `workflow` against `registry` and builds an execution plan.
@@ -1943,7 +2026,8 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         let Some(subgraph) = workflow.subgraphs.get(id) else {
             continue;
         };
-        let result = compile_graph(subgraph.graph(), registry, &compiled, true);
+        let mut result = compile_graph(subgraph.graph(), registry, &compiled, true);
+        (result.analysis).present(subgraph.graph(), &workflow.subgraphs);
         diagnostics.extend(
             result
                 .diagnostics
@@ -1959,7 +2043,8 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         analyses.insert(id.clone(), result.analysis);
     }
 
-    let root = compile_graph(workflow.graph(), registry, &compiled, false);
+    let mut root = compile_graph(workflow.graph(), registry, &compiled, false);
+    (root.analysis).present(workflow.graph(), &workflow.subgraphs);
     diagnostics.splice(0..0, root.diagnostics);
     // Say what is missing for every node of an unregistered type.
     for diagnostic in &mut diagnostics {
@@ -1994,6 +2079,7 @@ pub fn compile(workflow: &Workflow, registry: &Registry) -> CompileResult {
         definitions: root.analysis.definitions,
         bodies: root.analysis.bodies,
         body_choices: root.analysis.body_choices,
+        interface: root.analysis.interface,
         subgraphs: analyses,
     }
 }
@@ -2315,6 +2401,7 @@ fn compile_graph(
                 definitions,
                 bodies: bodies.clone(),
                 body_choices: body_choices.clone(),
+                interface: Interface::default(),
             },
             capabilities,
         };
@@ -2331,6 +2418,7 @@ fn compile_graph(
                 definitions,
                 bodies: bodies.clone(),
                 body_choices: body_choices.clone(),
+                interface: Interface::default(),
             },
             capabilities,
         };
@@ -2553,6 +2641,7 @@ fn compile_graph(
                 definitions,
                 bodies: bodies.clone(),
                 body_choices: body_choices.clone(),
+                interface: Interface::default(),
             },
             capabilities,
         };
@@ -2591,6 +2680,7 @@ fn compile_graph(
             definitions,
             bodies: bodies.clone(),
             body_choices: body_choices.clone(),
+            interface: Interface::default(),
         },
         capabilities,
     }

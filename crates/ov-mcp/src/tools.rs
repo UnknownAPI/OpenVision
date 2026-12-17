@@ -537,6 +537,39 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "move_shape",
+            "Move a whole value",
+            Permission::Read,
+            true,
+            "The literal moved as a whole, from under the point `from` to under the point `to` — in its own frame, or in the frame a `placement` maps it to. Works for every type whose values follow a mapping, also for one without a handle for all of it, such as a polygon. Changes nothing: apply the result with `edit_workflow`.",
+            object(
+                json!({
+                    "document": document(),
+                    "type": {}, "literal": {},
+                    "from": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+                    "to": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+                    "placement": {"type": "object"}
+                }),
+                &["document", "type", "literal", "from", "to"],
+            ),
+        ),
+        spec(
+            "remove_handle",
+            "Take out a vertex",
+            Permission::Read,
+            true,
+            "The literal without what one handle of its overlay stands for: a polygon without that vertex. Refused where nothing can be taken out, or too little would be left. Changes nothing: apply the result with `edit_workflow`.",
+            object(
+                json!({
+                    "document": document(),
+                    "type": {}, "literal": {},
+                    "handle": {"type": "string"},
+                    "placement": {"type": "object"}
+                }),
+                &["document", "type", "literal", "handle"],
+            ),
+        ),
+        spec(
             "create_geometry",
             "Create a value from points",
             Permission::Read,

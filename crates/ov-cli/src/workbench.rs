@@ -291,6 +291,19 @@ pub enum ProjectAction {
         #[arg(long)]
         json: bool,
     },
+    /// Gives a file another name or folder and changes the workflows, tests
+    /// and datasets that name it. Exit 1 if that is not possible.
+    Rename {
+        folder: PathBuf,
+        /// From the folder, with `/`.
+        path: String,
+        to: String,
+        /// Only say what would change.
+        #[arg(long)]
+        preview: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// What names a file, and what a change of it may concern.
     Usage {
         folder: PathBuf,
@@ -532,7 +545,7 @@ impl PreviewArgs {
 impl ProjectAction {
     pub fn json(&self) -> bool {
         match self {
-            Self::Find { json, .. } | Self::Usage { json, .. } => *json,
+            Self::Find { json, .. } | Self::Usage { json, .. } | Self::Rename { json, .. } => *json,
         }
     }
 
@@ -554,11 +567,231 @@ impl ProjectAction {
                 let fields = json!({ "folder": text(folder), "query": query });
                 request("project", fields, None)
             }
+            Self::Rename {
+                folder,
+                path,
+                to,
+                preview,
+                ..
+            } => {
+                let fields = json!({
+                    "folder": text(folder), "path": path, "to": to, "preview": preview,
+                });
+                request("project_rename", fields, None)
+            }
             Self::Usage { folder, path, .. } => {
                 let fields = json!({ "folder": text(folder), "path": path });
                 request("usage", fields, None)
             }
         }
+    }
+}
+
+/// Reading and preparing commits; what changes branches or files is git's own.
+#[derive(Subcommand)]
+pub enum GitAction {
+    /// The branch, what is changed, staged and in conflict.
+    Status {
+        folder: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Commits, the newest first; of one file, also under earlier names.
+    Log {
+        folder: PathBuf,
+        /// In the folder, with `/`.
+        path: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        offset: u32,
+        #[arg(long, default_value_t = 30)]
+        limit: u32,
+        #[arg(long)]
+        json: bool,
+    },
+    /// What one commit changed in the folder.
+    Show {
+        folder: PathBuf,
+        commit: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// The branches; none is changed.
+    Branches {
+        folder: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// What differs in one file: by meaning where it is understood.
+    Compare {
+        folder: PathBuf,
+        path: String,
+        /// A commit, `head` or `index`.
+        #[arg(long, default_value = "head")]
+        from: String,
+        /// Also `working`: the file as it is.
+        #[arg(long, default_value = "working")]
+        to: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Takes a file as a commit has it into a temporary folder.
+    Take {
+        folder: PathBuf,
+        path: String,
+        version: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Takes files as they are into the next commit.
+    Stage {
+        folder: PathBuf,
+        #[arg(required = true)]
+        paths: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Leaves files out of the next commit; they stay as they are.
+    Unstage {
+        folder: PathBuf,
+        #[arg(required = true)]
+        paths: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// A commit message from what is staged; nothing is committed.
+    Propose {
+        folder: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Commits what is staged; hooks run and may refuse.
+    Commit {
+        folder: PathBuf,
+        #[arg(long, short)]
+        message: String,
+        /// `index` as `status` or `propose` gave it: refused when something
+        /// else is staged by now.
+        #[arg(long)]
+        index: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// What both sides of a merge changed in a workflow.
+    Conflict {
+        folder: PathBuf,
+        path: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Writes the workflow with every conflict as decided; nothing is staged.
+    Resolve {
+        folder: PathBuf,
+        path: String,
+        /// `ID=ours` or `ID=theirs`, with the ids `conflict` gives.
+        #[arg(long = "decide", value_name = "ID=SIDE")]
+        decide: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+impl GitAction {
+    pub fn json(&self) -> bool {
+        match self {
+            Self::Status { json, .. }
+            | Self::Log { json, .. }
+            | Self::Show { json, .. }
+            | Self::Branches { json, .. }
+            | Self::Compare { json, .. }
+            | Self::Take { json, .. }
+            | Self::Stage { json, .. }
+            | Self::Unstage { json, .. }
+            | Self::Propose { json, .. }
+            | Self::Commit { json, .. }
+            | Self::Conflict { json, .. }
+            | Self::Resolve { json, .. } => *json,
+        }
+    }
+
+    pub fn request(&self) -> Result<Value, Failure> {
+        let (op, folder, rest) = match self {
+            Self::Status { folder, .. } => ("git_status", folder, json!({})),
+            Self::Log {
+                folder,
+                path,
+                offset,
+                limit,
+                ..
+            } => {
+                let rest = json!({ "path": path, "offset": offset, "limit": limit });
+                ("git_history", folder, rest)
+            }
+            Self::Show { folder, commit, .. } => ("git_files", folder, json!({ "commit": commit })),
+            Self::Branches { folder, .. } => ("git_branches", folder, json!({})),
+            Self::Compare {
+                folder,
+                path,
+                from,
+                to,
+                ..
+            } => (
+                "git_compare",
+                folder,
+                json!({ "path": path, "from": from, "to": to }),
+            ),
+            Self::Take {
+                folder,
+                path,
+                version,
+                ..
+            } => (
+                "git_version",
+                folder,
+                json!({ "path": path, "version": version }),
+            ),
+            Self::Stage { folder, paths, .. } => ("git_stage", folder, json!({ "paths": paths })),
+            Self::Unstage { folder, paths, .. } => {
+                ("git_unstage", folder, json!({ "paths": paths }))
+            }
+            Self::Propose { folder, .. } => ("git_propose", folder, json!({})),
+            Self::Commit {
+                folder,
+                message,
+                index,
+                ..
+            } => (
+                "git_commit",
+                folder,
+                json!({ "message": message, "index": index }),
+            ),
+            Self::Conflict { folder, path, .. } => {
+                ("git_conflict", folder, json!({ "path": path }))
+            }
+            Self::Resolve {
+                folder,
+                path,
+                decide,
+                ..
+            } => {
+                let mut decided = serde_json::Map::new();
+                for one in decide {
+                    // An id may have a `=` in it, a side has none.
+                    let Some((id, side)) = one.rsplit_once('=') else {
+                        let told = format!("`{one}` is not ID=ours or ID=theirs");
+                        return Err(Failure::new("invalid-argument", told));
+                    };
+                    decided.insert(id.to_owned(), json!(side));
+                }
+                (
+                    "git_resolve",
+                    folder,
+                    json!({ "path": path, "decided": decided }),
+                )
+            }
+        };
+        let mut asked = request(op, rest, None);
+        asked["folder"] = json!(text(folder));
+        Ok(asked)
     }
 }
 
@@ -606,6 +839,8 @@ fn is_yes(request: &Request, answer: &Value) -> bool {
         Request::CompareResources { .. } => none(&answer["differences"]),
         Request::ExperimentPromotion { .. } => answer["problem"].is_null(),
         Request::Project { query, .. } if query.problems => answer["total"] == 0,
+        Request::Learn { .. } => answer["total"] != 0,
+        Request::ProjectRename { .. } => answer["refused"] == json!([]),
         _ => true,
     }
 }
@@ -636,6 +871,24 @@ pub fn carry_out(registry: Registry, asked: Value, json: bool) -> Result<ExitCod
     progress.clear();
     let answer = answer.map_err(coded)?;
     give_as("workbench", op, &answer, json, is_yes(&request, &answer))
+}
+
+pub fn learn(
+    registry: Registry,
+    words: &[String],
+    copy: Option<PathBuf>,
+    json: bool,
+) -> Result<ExitCode, Failure> {
+    let wanted = words.join(" ");
+    let one = wanted.starts_with("node:") || wanted.starts_with("code:");
+    let asked = if let Some(folder) = copy {
+        json!({"op": "learn_copy", "id": wanted, "folder": text(&folder)})
+    } else if one || registry.learning_entry(&wanted).is_some() {
+        json!({"op": "learn_about", "id": wanted})
+    } else {
+        json!({"op": "learn", "text": wanted})
+    };
+    carry_out(registry, asked, json)
 }
 
 pub fn compare(

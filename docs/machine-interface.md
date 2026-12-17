@@ -110,7 +110,9 @@ and the MCP server give the same outputs for the same saved workflow.
 | `ov project find\|usage … --json` | files of a project and who uses them; exit 1 for `--problems` when there are some |
 | `ov reuse <workflow> --json`, `ov dependencies <workflow> <node> --json` | `openvision.workbench.reuse`, `.dependencies` ([performance.md](performance.md)) |
 | `ov tasks list\|show\|cancel <folder> … --json` | work that takes long, of every program ([tasks.md](tasks.md)) |
-| `ov workbench operations --json` | every operation of the eight rows above with an example for `ov workbench do` |
+| `ov learn <words> --json` | what explains something; with `node:<type>`, `code:<code>` or an id: one entry; with `--copy DIR`: the files of an example. Exit 1: nothing found |
+| `ov git status\|log\|show\|branches\|compare\|take\|stage\|unstage\|propose\|commit\|conflict\|resolve <folder> … --json` | version control of a folder, files compared by what they mean ([version-control.md](version-control.md)) |
+| `ov workbench operations --json` | every operation of the nine rows above with an example for `ov workbench do` |
 | `ov data operations --json` | `openvision.data.operations`: every operation with an example for `ov data do` |
 | `ov tool <id> [--args JSON\|@file]` | `openvision.tool-result` (always JSON; an extension's agent tool, as MCP calls it; `unknown-tool`, `tool-failed`, `invalid-arguments` exit 2) |
 

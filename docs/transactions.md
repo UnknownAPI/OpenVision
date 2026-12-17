@@ -159,7 +159,8 @@ unchanged.
 Edit errors (`EditError::code()`): `unknown-node-type`, `duplicate-node`,
 `unknown-node`, `unknown-input-port`, `unknown-output-port`,
 `unknown-type-parameter`, `unknown-input`, `unknown-output`,
-`unknown-variable`, `duplicate-variable`, `unknown-subgraph`,
+`unknown-variable`, `duplicate-variable`, `duplicate-interface`,
+`arranged-twice`, `not-renamable`, `unknown-subgraph`,
 `duplicate-subgraph`, `subgraph-in-use`, `unknown-operation`,
 `not-extractable`, `not-a-graph-command`, `invalid-id`.
 
@@ -237,8 +238,21 @@ nodes and of other variables) and `set` node that names it; inside a
 subgraph through `within`. The value an editor runs a configuration
 variable with follows. Refused when `to` exists (`duplicate-variable`).
 
-This is the one command that changes an identifier, and it is a breaking
-change for whoever supplies the variable from outside (`ov run --var`). To
+## Renaming an input or output
+
+```json
+{ "op": "rename_workflow_input", "id": "limit", "to": "width_limit" }
+```
+
+Rewrites bindings and expressions. Inside a function (`within`) it also rewrites the
+nodes that run it: their bindings, what reads their outputs, and the names a loop
+carries, counts or stops by. A branch that shares an input name with another keeps the
+port for that other one. Refused with `duplicate-interface` when `to` exists, and with
+`not-renamable` where a node would get other ports than the renamed one: branches of
+one node have to publish the same outputs.
+
+Changing an identifier is a breaking
+change for whoever supplies the variable from outside (`ov run`). To
 change what is displayed, set `name` with `set_variable`.
 
 ## Files changed by other programs

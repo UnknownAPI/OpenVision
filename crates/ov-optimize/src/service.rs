@@ -325,7 +325,8 @@ fn adjustable(source: &WorkflowSource, registry: &ov_core::Registry) -> Vec<Adju
         }
     };
     let mut out = Vec::new();
-    for (id, input) in &workflow.inputs {
+    let order = workflow.interface.input_order(workflow.graph());
+    for (id, input) in (order.iter()).filter_map(|id| workflow.inputs.get_key_value(id)) {
         // What has no value gets something of every sample.
         if input.default.is_none() {
             continue;
@@ -584,11 +585,11 @@ pub fn ask(
             let mut study =
                 o.final_study(&dataset, trial, query, version, desk.host(), by, watch)?;
             let summary = study.run(&dataset, desk.host(), watch)?;
-            to_json::<answers::evaluate>(&StudyView {
-                record: study.record().clone(),
-                summary: Some(summary),
-                choices: study.choices()?,
-            })
+            to_json::<answers::evaluate>(&StudyView::new(
+                study.record().clone(),
+                Some(summary),
+                study.choices()?,
+            ))
         }
         Request::Delete { optimization } => {
             if by.agent {

@@ -114,12 +114,14 @@ async function main() {
     const chosen = `document.querySelector('.svelte-flow__node[data-id="${node}"]')?.classList.contains('selected') ?? false`;
     await page.fill(tid('find-node'), node);
     for (let i = 0; i < 10 && !(await page.evaluate(chosen)); i++) await page.key('Enter', { keyCode: 13, text: '\r' });
-    await page.waitFor(`${text(tid('inspector'))}.includes(${JSON.stringify(`${node} ·`)})`, `${node} in the inspector`);
+    await page.waitFor(`${q(tid('inspector'))}?.dataset.node === ${JSON.stringify(node)}`, `${node} in the inspector`);
   };
   const layerOf = async (node, port) => {
     await select(node);
     await page.waitFor(`${q(tid(`overlay-toggle-${port}`))} !== null`, `the overlay toggle of ${node}.${port}`);
     await page.click(tid(`overlay-toggle-${port}`));
+    // Its own wait: a click that did nothing is not taken for an overlay that was not drawn.
+    await page.waitFor(`${q(tid(`overlay-toggle-${port}`))}?.getAttribute('aria-pressed') === 'true'`, `the overlay of ${node}.${port} to be switched on`);
   };
   const value = async (node, port = 'result') => {
     await select(node);
@@ -202,9 +204,9 @@ try {
   failure.message += `\napplication: ${app.exitCode === null && app.signalCode === null ? 'running' : `exited (code ${app.exitCode})`}`;
   if (appErrors) failure.message += `\napplication errors:\n${appErrors}`;
   if (page) {
-    writeFileSync(join(output, 'failure.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
+    writeFileSync(join(output, 'inspection-failed.png'), await page.screenshot().catch(() => Buffer.alloc(0)));
     const state = await page
-      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, image: v.image, view: v.view, rasters: v.rasters, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
+      .evaluate(`JSON.stringify({ status: ${text(tid('status-bar'))}, said: ${text(tid('image-info'))}, viewers: ${VIEWERS}.map((v) => ({ pane: v.pane, ready: v.ready, drawn: v.drawn, image: v.image, view: v.view, rasters: v.rasters, layers: v.layers, link: v.link, wheels: v.wheels, area: v.area, viewLog: v.viewLog, measurements: v.measurements })) })`)
       .catch((e) => `unavailable: ${e.message}`);
     failure.message += `\nwindow: ${state}`;
   }

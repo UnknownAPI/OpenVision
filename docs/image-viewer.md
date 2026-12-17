@@ -43,14 +43,30 @@ application on Windows by the end-to-end scenarios named below:
   handle selects it (drawn ringed); its position is shown in the status
   line as two number fields, and typing a coordinate moves it there. With
   the viewer focused the arrow keys move the selected handle by one image
-  pixel (Shift: ten) and `Esc` lets it go. With Shift held during a drag a
+  pixel (Shift: ten) and `Esc` lets it go; `[` and `]` choose one handle after another, and presses in a row are one change when they rest for 350 ms. With Shift held during a drag a
   handle is constrained by its role (`HandleRole`, see extension-sdk.md):
   axis, proportions or 15° steps; a drawing drag snaps to 0°/45°/90° (a
   rectangle drawn on the diagonal is a square). Typed, nudged and dragged
   positions all go through the same `move_handle` of the backend and are
   applied as one edit each (one undo step). A polygon has a hollow handle
-  in the middle of each edge; dragging it inserts a vertex. Removing a
-  vertex is not offered yet (edit the list in the inspector).
+  in the middle of each edge; dragging it inserts a vertex. *Delete* with a
+  vertex selected, or *Remove* beside its position, takes it out
+  (`Session::remove_handle`).
+- **The whole of a value** is taken by its outline and moved, also when it
+  has no handle for all of it, such as a polygon (`Session::move_shape`).
+  A handle keeps its distance from the pointer: nothing jumps when it is
+  taken. Sizes, angles and lengths are said beside the pointer while a
+  value is drawn or changed. With *Ctrl* held the pointer holds on to points
+  of the results drawn and to the corners and the middle of the picture.
+- **Tools** float over the foot of the picture and fade while a value is
+  drawn or changed: hand (`V`), draw (`D`), measure (`M`), profile (`P`),
+  layers, histogram, and the zoom. The space bar or the middle button moves
+  the picture with any tool. Layers, measurements and the histogram open
+  beside the picture, or below it when the pane is narrow, and never move
+  the picture. `pnpm check:window` drives all of this in a page with test
+  answers (`bench/viewer.mjs`), which is not the application.
+- **As large as the window** (`F`) shows the same part of the picture,
+  larger; going back restores the view when it was not changed meanwhile.
 - **Histogram.** The *Histogram* button shows the histogram of every channel
   of the visible part of the image (min, max, mean, σ), recomputed 120 ms
   after the view settles. The backend counts the source pixels
@@ -88,7 +104,9 @@ application on Windows by the end-to-end scenarios named below:
   lists the layers top first. Each layer has visibility, colour, line width
   (screen pixels, independent of zoom), line style (solid, dashed,
   dotted), fill (closed shapes, translucent), opacity and an order (raise,
-  lower); *hide all* and a global opacity apply to every layer. A layer can
+  lower); *hide all* and a global opacity apply to every layer. A layer is
+  one line of the list; its style, opacity and group fold out of its name.
+  *Alt* and a click on its eye shows it alone until the next click on an eye. A layer can
   belong to a group (any name): a group is shown or hidden as a whole and
   each layer keeps its own visibility. A locked layer is drawn but never
   picked. With more than three layers a filter narrows the list by name or
@@ -100,6 +118,16 @@ application on Windows by the end-to-end scenarios named below:
   so they cannot change a workflow. `layers.test.ts` (components) and, in
   the built app, `vision-studio.mjs` (grouping, style, lock, multi-pick,
   revision unchanged).
+- **Presets.** One choice in the *Preset* line of the layer list sets every
+  layer at once: *Everything* (every layer and group drawn, with text),
+  *Shapes only* (the same without text), or a preset saved for this workflow
+  with *+* (its layers, their visibility and style, the hidden groups, text
+  and opacity, e.g. *Inspection*). The line names the preset the overlays look
+  like now, *Custom* otherwise; a saved one can be deleted. Saved presets are
+  kept with the workflow's place in this window (`openvision.places`,
+  `shell/kept.ts`), never in the workflow file or its layout.
+  `viewer/presets.test.ts`, `panels/layers.test.ts`; in the built app
+  `rasters.mjs`.
 - **Styles from the workflow.** A drawing made with `std.draw` (or an
   extension's composite overlay) carries a colour and a label: the colour
   replaces the layer's (checked against the same list the backend
@@ -111,6 +139,21 @@ application on Windows by the end-to-end scenarios named below:
   drawn thicker, its row is marked in the layer list, and the node that
   produced it is selected when it is in the graph shown. Only overlays drawn
   over the shown image can be picked.
+- **Instances.** A click on an item of a list drawn over the image (a blob, a
+  detection, a component: `OutputView.overlay_items`) emphasises it, selects
+  its row in the results (`inspectors/ValueView.svelte` for any list, the AI
+  result tables) and shows a card with which item of how many it is and its
+  values. Where several overlap, a click again at the same place takes the
+  next of them, topmost first, and the card says *2 of 3 here*. A row chosen
+  in the results is emphasised in the image the same way
+  (`viewer/instances.ts`, `panels/instances.test.ts`; in the built app
+  `segmentation.mjs`).
+- **Calipers.** A rotated rectangle (the search region of a caliper) has a
+  handle for its position (centre), its size (corner), its angle (with the
+  width, on the middle of the far edge), and one each for its width alone
+  (the near edge) and its height alone (the long edge). They snap with Shift
+  as every handle does, show the dimensions beside the hand while dragged, and
+  a drag is one edit and one undo step (`measurement.mjs`).
 - **Overlays of other frames.** A layer's overlays of another frame than the
   image's (a measurement in the part frame) are drawn through the placement
   the run found for that frame (`placements_for`: a fixture, a transform)
@@ -125,7 +168,7 @@ The same histograms and profiles are offered to agents as the MCP tools
 Not implemented yet (Milestone 5 roadmap rows): minimap, coordinates in
 frames other than the image's, display look-up tables and contrast,
 more than two panes; for layers: grouping, locking, purposes (debug,
-diagnostic, operator …), presets, filters, styles that come from the
+diagnostic, operator …), filters, styles that come from the
 workflow, a choice among several fitting placements for run overlays.
 
 ## Coordinates

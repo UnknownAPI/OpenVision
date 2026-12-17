@@ -83,7 +83,7 @@ and returns its result:
 `get_catalog`, `get_document`, `new_document`, `open_document`,
 `save_document` (with `overwrite` for the person's explicit decision),
 `disk_status`, `reload_document`, `apply_edit`, `apply_edits` (several
-commands as one change), `undo`, `redo`, `update_layout`, `run_workflow`,
+commands as one change), `apply_edits_moving`, `insertion_offer`, `followers`, `undo`, `redo`, `update_layout`, `run_workflow`,
 `run_progress`, `cancel_run`, `get_last_run`.
 
 - Every command runs on a worker thread, never on the UI thread.
@@ -119,10 +119,15 @@ from its `NodeDefinition` in the catalog:
 - defaults → shown on unbound ports; starting value of a new constant
 - `advanced` inputs → folded into an "Advanced" section of the inspector,
   opened by itself when one of them is bound or has an error
-- `range` of a number input → the constant field refuses values outside it
-  and names the range in its tooltip (the backend checks constants again:
+- `range` of a number input → the constant field keeps to it while it is pulled,
+  refuses values outside it and says so (the backend checks constants again:
   `value-out-of-range`)
-- capabilities → badges (`stateful`, `non-deterministic`, `side effects`)
+- capabilities → words (`stateful`, `non-deterministic`, `side effects`)
+
+The form itself is `lib/properties` (`PropertyRow`, `OutputRow`, `ManyNodes`);
+how it behaves is in [ux/design-system.md](ux/design-system.md#properties). A
+value editor an extension registers may tell `onlive` what it shows while it
+changes; the value is then in the hand like a number that is pulled.
 
 The example extension's `example.image.invert` appears and works without the
 frontend knowing it exists. `projection.test.ts` goes further and renders a
@@ -244,10 +249,19 @@ When a connection is dragged from a port, the editor asks the backend which
 ports it may end at (`connection_candidates`). The backend tries each one
 with the compiler on a copy of the workflow, so implicit conversions, generic
 inference, capability constraints and cycles are judged exactly as validation
-judges them. Candidates are outlined, the others are dimmed and refuse the
-drop. Until the answer arrives nothing is ruled out; a port whose source type
-is still unknown (an unresolved generic node) is not ruled out either. The
-connection is validated again when it is made.
+judges them. In a graph whose nodes depend on each other through connections
+only, cycles are read from the connections once and pairs alike in everything
+the verdict depends on are compiled once (`ov_session::candidates`; tests
+compare the answer with trying every pair): 1000 nodes take about 20 ms instead
+of 8 s. The window works the answer out on a copy of the workflow, so the
+connection sent on letting go never waits behind it. Candidates are outlined,
+the others are dimmed and refuse the drop. Until the answer arrives nothing is
+ruled out; a port whose source type is still unknown (an unresolved generic
+node) is not ruled out either. The connection is validated again when it is
+made. `bench/connecting.mjs` drives the canvas at 50, 150, 151, 500 and 1000
+nodes (on both sides of the 150 nodes above which only what is in view is
+drawn): a new connection, undo, redo, panning its ends out of view and back,
+zooming and disconnecting.
 
 ### Extension points
 

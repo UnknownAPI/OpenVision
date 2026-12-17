@@ -31,6 +31,11 @@ pub struct InputDefinition {
     #[serde(rename = "type")]
     pub ty: Type,
     pub default: Option<Literal>,
+    /// Inputs of the same group stand together under this heading in editors
+    /// (`Acceptance limits`). Empty: without a heading.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>", optional))]
+    pub group: String,
     /// A setting most uses leave at its default: editors fold it away with
     /// the other advanced settings. It is an ordinary input in every other
     /// respect.
@@ -43,6 +48,31 @@ pub struct InputDefinition {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub range: Option<NumberRange>,
+    /// For a text input that names a file: what the name may end with
+    /// (`.png`), in lower case. Editors then offer the files there are and
+    /// take one that is dropped. It restricts nothing: the node says what it
+    /// can read when it runs. Empty: the text names no file.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub files: Vec<String>,
+    /// The input matters only while another input of the node has one of
+    /// some constant values (RANSAC's seed while the method is RANSAC).
+    /// Editors show it only then, and always when it is set or wrong. It
+    /// changes nothing when the node runs: the input keeps its value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub applies_when: Option<AppliesWhen>,
+}
+
+/// When an input matters (see [`InputDefinition::applies_when`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AppliesWhen {
+    /// Another input of the same node.
+    pub input: PortId,
+    /// The constant values of that input for which this one matters. A
+    /// connected input, whose value is known only in a run, counts as any.
+    pub is: Vec<Literal>,
 }
 
 /// The values a numeric input accepts, bounds included. Either bound may be
@@ -80,9 +110,25 @@ impl InputDefinition {
             description: String::new(),
             ty: ty.into(),
             default: None,
+            group: String::new(),
             advanced: false,
             range: None,
+            files: Vec::new(),
+            applies_when: None,
         }
+    }
+
+    /// Says that the input matters only while `input` is one of `is` (see
+    /// [`InputDefinition::applies_when`]).
+    pub fn applies_when(mut self, input: PortId, is: Vec<Literal>) -> Self {
+        self.applies_when = Some(AppliesWhen { input, is });
+        self
+    }
+
+    /// Shows the input under a heading (see [`InputDefinition::group`]).
+    pub fn in_group(mut self, title: impl Into<String>) -> Self {
+        self.group = title.into();
+        self
     }
 
     /// Marks the input as an advanced setting (see [`InputDefinition::advanced`]).
@@ -94,6 +140,13 @@ impl InputDefinition {
     /// Restricts a numeric input to `min..=max` (either may be `None`).
     pub fn with_range(mut self, min: Option<f64>, max: Option<f64>) -> Self {
         self.range = Some(NumberRange { min, max });
+        self
+    }
+
+    /// Says that the text names a file ending with one of `suffixes` (see
+    /// [`InputDefinition::files`]).
+    pub fn naming_file(mut self, suffixes: &[&str]) -> Self {
+        self.files = suffixes.iter().map(|s| s.to_lowercase()).collect();
         self
     }
 

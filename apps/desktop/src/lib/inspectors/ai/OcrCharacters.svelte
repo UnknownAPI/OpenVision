@@ -12,7 +12,7 @@
   const text = $derived(items.map((i) => str(i, 'text')).join(''));
 </script>
 
-<div class="text-[11px]" data-testid="ai-ocr-text">text: <span class="font-mono">{text}</span>{#if len > items.length} …{/if}</div>
+<div class="text-2xs" data-testid="ai-ocr-text">text: <span class="font-mono">{text}</span>{#if len > items.length} …{/if}</div>
 <ResultTable
   {items}
   {len}
@@ -21,10 +21,10 @@
   kind="characters"
   empty="No character (only blanks)."
   columns={[
-    { title: 'char', text: (i) => str(i, 'text'), mono: true },
-    { title: 'class', text: (i) => String(num(i, 'class_id') ?? ''), mono: true },
-    { title: 'step', text: (i) => String(num(i, 'step') ?? ''), mono: true },
-    { title: 'position', text: (i) => round(num(i, 'position') ?? 0), mono: true },
-    { title: 'score', text: score, mono: true },
+    { title: 'Character', text: (i) => str(i, 'text'), mono: true },
+    { title: 'Class', text: (i) => String(num(i, 'class_id') ?? ''), mono: true },
+    { title: 'Step', text: (i) => String(num(i, 'step') ?? ''), mono: true },
+    { title: 'Position', text: (i) => round(num(i, 'position') ?? 0), mono: true },
+    { title: 'Score', text: score, mono: true },
   ]}
 />

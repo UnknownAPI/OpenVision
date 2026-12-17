@@ -348,6 +348,8 @@ impl AgentService {
             "inspect_tensor" => json(self.inspect_tensor(&args)?),
             "literal_overlays" => json(self.literal_overlays(&args)?),
             "move_handle" => json(self.move_handle(&args)?),
+            "move_shape" => json(self.move_shape(&args)?),
+            "remove_handle" => json(self.remove_handle(&args)?),
             "create_geometry" => json(self.create_geometry(&args)?),
             "placements_for_image" => json(self.placements_for_image(&args)?),
             "image_histogram" => json(self.image_histogram(&args)?),
@@ -1713,6 +1715,41 @@ impl AgentService {
             "move_handle",
             json!({
                 "literal": moved,
+                "overlays": overlays,
+                "note": "Nothing changed: apply the literal with `edit_workflow` (set_binding or set_variable)."
+            }),
+        ))
+    }
+
+    fn move_shape(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let (ty, literal) = self.literal_and_type(args)?;
+        let placement = Self::placement(args)?;
+        let from: [f64; 2] = decode(args.get("from").unwrap_or(&Value::Null), "from")?;
+        let to: [f64; 2] = decode(args.get("to").unwrap_or(&Value::Null), "to")?;
+        let (_, session) = self.document_ref(args)?;
+        let moved = session.move_shape(&ty, &literal, from, to, placement.as_ref())?;
+        let overlays = session.literal_overlays(&ty, &moved, placement.as_ref())?;
+        Ok(result(
+            "move_shape",
+            json!({
+                "literal": moved,
+                "overlays": overlays,
+                "note": "Nothing changed: apply the literal with `edit_workflow` (set_binding or set_variable)."
+            }),
+        ))
+    }
+
+    fn remove_handle(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let (ty, literal) = self.literal_and_type(args)?;
+        let placement = Self::placement(args)?;
+        let handle = string(args, "handle")?.to_owned();
+        let (_, session) = self.document_ref(args)?;
+        let left = session.remove_handle(&ty, &literal, &handle)?;
+        let overlays = session.literal_overlays(&ty, &left, placement.as_ref())?;
+        Ok(result(
+            "remove_handle",
+            json!({
+                "literal": left,
                 "overlays": overlays,
                 "note": "Nothing changed: apply the literal with `edit_workflow` (set_binding or set_variable)."
             }),

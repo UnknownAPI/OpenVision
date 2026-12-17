@@ -153,6 +153,86 @@ fn frontend_fixtures_match_the_backend() {
     // The temporary directory is not part of the fixture.
     document["path"] = Value::from("foreground_ratio.ovflow.json");
     check("document.json", &json(&document), &mut stale);
+    // What an editor is told when an Invert is taken from the library.
+    let offer = session.insertion_offer(ov_session::EditCommand::AddNode {
+        node_type: ov_core::NodeTypeId::new("example.image.invert").unwrap(),
+        id: None,
+        position: None,
+    });
+    check("insertion-offer.json", &json(&offer.unwrap()), &mut stale);
+    // What was changed since the file was read, and what takes it back.
+    let mut edited = self::session();
+    edited
+        .open(&dir.join("foreground_ratio.ovflow.json"))
+        .unwrap();
+    for command in [
+        serde_json::json!({"op": "set_workflow_input", "id": "threshold", "input": {"type": "core.int", "default": 90}}),
+        serde_json::json!({"op": "remove_nodes", "nodes": ["invert"]}),
+        serde_json::json!({"op": "set_binding", "node": "compare", "port": "b", "binding": {"const": 0.5}}),
+    ] {
+        edited
+            .apply(serde_json::from_value(command).unwrap())
+            .unwrap();
+    }
+    let mut changes = serde_json::to_value(edited.changes(None).unwrap()).unwrap();
+    changes["with"] = Value::from("foreground_ratio.ovflow.json");
+    check("document-changes.json", &json(&changes), &mut stale);
+
+    // A chain of additions as interaction.mjs builds it, before and after the
+    // connection it draws (n0.result into n2.b): the page that checks wiring
+    // in large graphs repeats these nodes, and answers with what the session
+    // answered here.
+    let chain_path = dir.join("chain.ovflow.json");
+    let chain_nodes: serde_json::Map<String, Value> = (0..4)
+        .map(|i| {
+            let a = if i == 0 {
+                serde_json::json!({"const": 1.0})
+            } else {
+                serde_json::json!({"connection": {"node": format!("n{}", i - 1), "port": "result"}})
+            };
+            (format!("n{i}"), serde_json::json!({"type": "std.math.add", "type_version": 1, "inputs": {"a": a, "b": {"const": 1.0}}}))
+        })
+        .collect();
+    let chain = serde_json::json!({"format": "openvision.workflow", "format_version": 5, "name": "Chain",
+        "outputs": {"sum": {"type": "core.float", "source": {"node": "n3", "port": "result"}}}, "nodes": chain_nodes});
+    std::fs::write(&chain_path, chain.to_string()).unwrap();
+    let mut chained = self::session();
+    chained.open(&chain_path).unwrap();
+    let mut before = serde_json::to_value(chained.state()).unwrap();
+    before["path"] = Value::from("chain.ovflow.json");
+    check("chain-document.json", &json(&before), &mut stale);
+    // Where a connection from each port of the chain may end.
+    let mut asked = serde_json::Map::new();
+    for i in 0..4 {
+        let id = ov_core::NodeId::new(format!("n{i}")).unwrap();
+        for (port, direction, name) in [
+            ("result", ov_session::PortDirection::Output, "output"),
+            ("a", ov_session::PortDirection::Input, "input"),
+            ("b", ov_session::PortDirection::Input, "input"),
+        ] {
+            let port = ov_core::PortId::new(port).unwrap();
+            let found = chained.connection_candidates(&id, &port, direction);
+            asked.insert(
+                format!("{id}.{port} {name}"),
+                serde_json::to_value(found).unwrap(),
+            );
+        }
+    }
+    check(
+        "chain-candidates.json",
+        &json(&Value::Object(asked)),
+        &mut stale,
+    );
+    let revision = chained.state().revision;
+    chained
+        .transact(
+            Some(revision),
+            vec![serde_json::from_value(serde_json::json!({"op": "connect", "from_node": "n0", "from_port": "result", "to_node": "n2", "to_port": "b"})).unwrap()],
+        )
+        .unwrap();
+    let mut after = serde_json::to_value(chained.state()).unwrap();
+    after["path"] = Value::from("chain.ovflow.json");
+    check("chain-connected.json", &json(&after), &mut stale);
 
     let run = session.run().unwrap();
     check("run.json", &json(&run), &mut stale);
@@ -1155,6 +1235,7 @@ fn training_fixtures_match_the_service() {
         ask(json!({"op": "select", "name": "First look", "budget": 3, "seed": 1})),
     );
     keep("selections", ask(json!({"op": "selections"})));
+    keep("journey", ask(json!({"op": "journey"})));
     keep("overview", of_data(json!({"op": "overview"})));
 
     let mut answers = Value::Object(answers);
@@ -1283,14 +1364,48 @@ fn workbench_fixtures_match_the_operations() {
         unwatched(|watch| files.ask(request, watch)).unwrap_or_else(|e| panic!("{name}: {e}"))
     };
     let kept = root.0.join("run.ovrecording");
+    let calibration = repo("examples/calibration");
+    // A change that was set aside, run on both sides and looked at again.
+    let mut tried = session();
+    let part = root.0.join("part.ovflow.json");
+    std::fs::copy(&example, &part).unwrap();
+    std::fs::copy(
+        example.with_file_name("sample.ppm"),
+        root.0.join("sample.ppm"),
+    )
+    .unwrap();
+    tried.open(&part).unwrap();
+    let path = ov_core::Literal::String("sample.ppm".into());
+    tried.update_layout(LayoutUpdate::SetRunInput {
+        id: ov_core::InterfaceId::new("image_path").unwrap(),
+        value: Some(path),
+    });
+    let limit =
+        json!({"op": "set_binding", "node": "compare", "port": "b", "binding": {"const": 0.1}});
+    tried.apply(serde_json::from_value(limit).unwrap()).unwrap();
+    let aside = root.0.join("stricter.ovexp.json");
+    (ov_session::Experiment::set_aside(&tried, "stricter").save(&aside)).unwrap();
+    for side in ["base", "experiment"] {
+        ask(json!({"op": "experiment_run", "experiment": aside, "side": side}));
+    }
     let mut answers = json!({
+        "experiment": ask(json!({"op": "experiment", "experiment": aside})),
+        "experiment_compare": ask(json!({"op": "experiment_compare", "experiment": aside, "first": 1, "second": 2})),
+        "experiment_promotion": ask(json!({"op": "experiment_promotion", "experiment": aside})),
         "profile": ask(json!({"op": "profile", "workflow": example})),
         "record": ask(json!({"op": "record", "workflow": failing, "to": kept, "values": {"inputs": {"b": 0.0}}})),
         "recording": ask(json!({"op": "recording", "recording": kept})),
         "events": ask(json!({"op": "events", "recording": kept, "query": {"status": "failed"}})),
         "moment": ask(json!({"op": "moment", "recording": kept})),
         "tasks": ask(json!({"op": "tasks", "folder": root.0})),
+        "project": ask(json!({"op": "project", "folder": calibration})),
+        "usage": ask(json!({"op": "usage", "folder": calibration, "path": "bench.ovcalib.json"})),
+        "project_rename": ask(json!({"op": "project_rename", "folder": calibration, "path": "bench.ovcalib.json", "to": "line/bench.ovcalib.json", "preview": true})),
     });
+    // The size of a text file depends on how it was checked out.
+    for entry in answers["project"]["entries"].as_array_mut().unwrap() {
+        entry["bytes"] = json!(1000);
+    }
     steady(&mut answers, &root.0.to_string_lossy().replace('\\', "/"));
     steady_search(&mut answers);
     // Shares of a time differ from run to run.
@@ -1320,5 +1435,39 @@ fn workbench_fixtures_match_the_operations() {
         .into();
     let mut stale = Vec::new();
     check("workbench-answers.json", &json_of(&answers), &mut stale);
+    assert!(stale.is_empty(), "out of date: {stale:?}; see above");
+}
+
+/// What the Learn view shows: the list, the first tutorial, a node, a code, an
+/// example and a demonstration.
+#[test]
+fn learning_answers_are_up_to_date() {
+    let mut registry = ov_core::Registry::with_core().unwrap();
+    registry.load(&ov_std::StdExtension).unwrap();
+    registry.load(&ov_learn::LearnExtension).unwrap();
+    let page = |id: &str| {
+        let view = ov_session::learn::about(&registry, id).unwrap();
+        serde_json::to_value(view).unwrap()
+    };
+    let pages: std::collections::BTreeMap<&str, serde_json::Value> = [
+        "openvision.tutorial.first",
+        "openvision.demo.area",
+        "openvision.example.part-check",
+        "openvision.path.measure",
+        "openvision.comparison.defects",
+        "openvision.concept.caliper",
+        "node:std.image.threshold",
+        "node:std.inspect.surface",
+        "code:image-not-found",
+    ]
+    .map(|id| (id, page(id)))
+    .into();
+    let answers = serde_json::json!({
+        "list": ov_session::learn::find(&registry, "", None),
+        "nodes": ov_session::learn::find(&registry, "", Some(ov_core::learning::LearningKind::Node)),
+        "pages": pages,
+    });
+    let mut stale = Vec::new();
+    check("learning-answers.json", &json_of(&answers), &mut stale);
     assert!(stale.is_empty(), "out of date: {stale:?}; see above");
 }

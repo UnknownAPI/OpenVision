@@ -4,11 +4,22 @@
 // The frontend holds no workflow model of its own: every mutation is sent as
 // a command and answered with a complete `DocumentState` snapshot.
 
+import type { Leaving, Sure } from '$lib/shell/confirm.svelte';
+import type { Conversion } from '$lib/bindings/Conversion';
+import type { Reach } from '$lib/bindings/Reach';
+import type { Size } from '$lib/bindings/Size';
+import type { WireEnd } from '$lib/bindings/WireEnd';
+import type { NodeTypeId } from '$lib/bindings/NodeTypeId';
+import type { InsertionOffer } from '$lib/bindings/InsertionOffer';
 import type { ImageRelation } from '$lib/bindings/ImageRelation';
 import type { Plot } from '$lib/bindings/Plot';
 import type { TensorWindow } from '$lib/bindings/TensorWindow';
 import type { PlacementRef } from '$lib/bindings/PlacementRef';
 import type { CalibrationQuery } from '$lib/bindings/CalibrationQuery';
+import type { Assumption } from '$lib/bindings/Assumption';
+import type { Carry } from '$lib/bindings/Carry';
+import type { PictureSpace } from '$lib/bindings/PictureSpace';
+import type { ShapeValue } from '$lib/bindings/ShapeValue';
 import type { MeasureShape } from '$lib/bindings/MeasureShape';
 import type { Measurement } from '$lib/bindings/Measurement';
 import type { BatchProgress } from '$lib/bindings/BatchProgress';
@@ -24,12 +35,18 @@ import type { Patch } from '$lib/bindings/data/Patch';
 import type { PreviewRequest } from '$lib/bindings/PreviewRequest';
 import type { PreviewView } from '$lib/bindings/PreviewView';
 import type { WatchView } from '$lib/bindings/WatchView';
+import type { ExpressionAnswer } from '$lib/bindings/ExpressionAnswer';
 import type { Answers as WorkbenchAnswers } from '$lib/bindings/workbench/Answers';
 import type { ProfileView } from '$lib/bindings/workbench/ProfileView';
 import type { RecordingView } from '$lib/bindings/workbench/RecordingView';
+import type { TaskRecord } from '$lib/bindings/tasks/TaskRecord';
+import type { ExperimentView } from '$lib/bindings/workbench/ExperimentView';
 import type { Request as WorkbenchRequest } from '$lib/bindings/workbench/Request';
 import type { Diagnostic } from '$lib/bindings/Diagnostic';
+import type { Copied } from '$lib/bindings/Copied';
+import type { ImageInfo } from '$lib/bindings/ImageInfo';
 import type { DiskStatus } from '$lib/bindings/DiskStatus';
+import type { DocumentChanges } from '$lib/bindings/DocumentChanges';
 import type { DocumentState } from '$lib/bindings/DocumentState';
 import type { EditCommand } from '$lib/bindings/EditCommand';
 import type { ErrorView } from '$lib/bindings/ErrorView';
@@ -69,7 +86,34 @@ import type { Preview, Region, RegionRequest } from './preview';
 export type WorkbenchOp = WorkbenchRequest['op'] & keyof WorkbenchAnswers;
 export type WorkbenchAsk<O extends WorkbenchOp = WorkbenchOp> = { op: O } & Loose<Omit<Extract<WorkbenchRequest, { op: O }>, 'op'>>;
 
+/** A demonstration with one value: its pictures are fetched with `fetchLearning`. */
+export interface DemonstrationShown {
+  before: ImageInfo;
+  after: ImageInfo;
+  values: Record<string, string>;
+}
+
+/** The documents open in the window, by a number never given twice. */
+export interface DocumentsApi {
+  /** Oldest first; there is one from the start. */
+  list(): Promise<number[]>;
+  /** One more, empty. */
+  add(): Promise<number>;
+  /** The open document that shows this file, however the path is written. */
+  of(path: string): Promise<number | null>;
+  /** Without a question: the window has asked. */
+  close(id: number): Promise<boolean>;
+  /**
+   * Opens the copy of an experiment as a document of its own, edited like any
+   * other but kept in its experiment file; the one open already is said.
+   */
+  openExperiment(file: string): Promise<number>;
+  /** Everything below as this document has it. */
+  at(id: number): Backend;
+}
+
 export interface Backend {
+  documents: DocumentsApi;
   /** The Calibration Studio (`backend/studio.ts`). */
   studio: StudioApi;
   /** Datasets, annotations and evaluation (`backend/data.ts`). */
@@ -101,6 +145,22 @@ export interface Backend {
    * step, or nothing if any of them is refused.
    */
   applyEdits(commands: EditCommand[], expectedRevision: number | null): Promise<DocumentState>;
+  /** Like `applyEdits`, for a change that nodes of the graph of `subgraph` make room for: they move in the same undo step. */
+  applyEditsMoving(commands: EditCommand[], expectedRevision: number | null, subgraph: SubgraphId | null, moves: Record<NodeId, Position>): Promise<DocumentState>;
+  /** What differs from the saved file, or from the workflow file `other`; changes nothing. */
+  documentChanges(other: string | null): Promise<DocumentChanges>;
+  /** What the node `command` would add finds in the graph it is brought to; changes nothing. */
+  insertionOffer(command: EditCommand): Promise<InsertionOffer>;
+  /** The node types that take something `node` gives. */
+  followers(subgraph: SubgraphId | null, node: NodeId): Promise<NodeTypeId[]>;
+  /** The nodes that could stand at the other end of a connection that begins at this port; what is made for it first. */
+  wireEnds(subgraph: SubgraphId | null, node: NodeId, port: PortId, direction: PortDirection): Promise<WireEnd[]>;
+  /** The nodes that make of what `from` gives something `to` takes. */
+  conversions(subgraph: SubgraphId | null, from: PortRef, to: PortRef): Promise<Conversion[]>;
+  /** What a node reads and what reads it, however much lies between. */
+  reach(subgraph: SubgraphId | null, node: NodeId): Promise<Reach>;
+  /** Where the nodes of a graph would stand in order, drawn in these sizes; changes nothing. */
+  arrangement(subgraph: SubgraphId | null, sizes: Record<NodeId, Size>): Promise<Record<NodeId, Position>>;
   /**
    * The ports a connection starting at this port could end at, judged by the
    * compiler. `subgraph` is the graph the port is in; `null` is the
@@ -129,6 +189,10 @@ export interface Backend {
    * result as an edit.
    */
   moveHandle(type: Type, literal: Literal, handle: string, x: number, y: number, placement?: Placement | null): Promise<Literal>;
+  /** The constant moved as a whole, from under `from` to under `to`; changes nothing. */
+  moveShape(type: Type, literal: Literal, from: [number, number], to: [number, number], placement?: Placement | null): Promise<Literal>;
+  /** The constant without what a handle stands for (a vertex); changes nothing. */
+  removeHandle(type: Type, literal: Literal, handle: string): Promise<Literal>;
   /**
    * Outputs of the last run that place frame `frame` in the frame of image
    * `image` (fixtures, transforms); a stale one carries a problem.
@@ -176,6 +240,25 @@ export interface Backend {
   profileWorkflow(): Promise<ProfileView>;
   /** Runs the document once and keeps what happened in a new folder. */
   recordWorkflow(to: string): Promise<RecordingView>;
+  /** What one value does to the picture of a demonstration, by the nodes themselves. */
+  demonstrate(id: string, value: number): Promise<DemonstrationShown>;
+  /** Pixels of a picture of `demonstrate`. */
+  fetchLearning(handle: ImageHandle, maxDimension: number): Promise<Preview>;
+  /** Which steps of a tutorial hold in the document; `shown` is the type of the node one looks at. */
+  stepsReached(id: string, shown: string | null): Promise<boolean[]>;
+  /** An example or tutorial in a folder of this program; `fresh` in a new one. */
+  beginExample(id: string, fresh: boolean): Promise<Copied>;
+  /** Long work of this window that belongs to no dataset. */
+  windowTasks(): Promise<TaskRecord[]>;
+  cancelWindowTask(task: string): Promise<TaskRecord>;
+  /** Keeps what is not saved as an experiment in a new file; the document stays as it is. */
+  setAside(name: string, to: string): Promise<ExperimentView>;
+  /** The experiment file this document is the copy of; `null` for a workflow. */
+  documentExperiment(): Promise<string | null>;
+  /** Writes this document, the copy of an experiment, back into its experiment file. */
+  keepExperimentCopy(): Promise<DocumentState>;
+  /** Types and computes an expression over the values of the last run; nothing runs. */
+  evaluateExpression(text: string): Promise<ExpressionAnswer>;
   /** The operations on files the command line and agents have too (`ov_workbench`). */
   workbench<O extends WorkbenchOp>(request: WorkbenchAsk<O>): Promise<WorkbenchAnswers[O]>;
   /** Runs the debug run on to `target` and pauses there once; false without a debug run. */
@@ -210,6 +293,10 @@ export interface Backend {
    * `unit`: by the image's own scale, or `through` a calibrated mapping of
    * the last run (`CalibrationQuery.mappings`). Exploratory.
    */
+  /** The values that are exactly a shape drawn on the image, one for each type that has one. */
+  shapeValues(image: ImageHandle, shape: MeasureShape): Promise<ShapeValue[]>;
+  /** What a shape of any picture is as the value of an input; what is not known of the pictures is said. */
+  placeShape(subgraph: SubgraphId | null, node: string, port: string, shape: ShapeValue, from: PictureSpace, assume: Assumption | null): Promise<Carry>;
   measureImage(handle: ImageHandle, shape: MeasureShape, unit: string | null, through?: OutputRef | null): Promise<Measurement>;
   /** Keeps an image of the last run across runs, under a new handle (bounded; released with the document). */
   pinImage(handle: ImageHandle, label: string): Promise<PinnedImage>;
@@ -248,7 +335,9 @@ export interface Backend {
   pickImageFiles(): Promise<string[] | null>;
   /** A small picture of a sample of the open dataset (at most `maxDimension` pixels on its longer edge). */
   fetchThumbnail(sample: string, maxDimension: number): Promise<Preview>;
-  confirm(message: string): Promise<boolean>;
+  confirm(message: string, sure?: Sure): Promise<boolean>;
+  /** Told when the window is to be closed and something would be lost by it; the answer closes it or not. */
+  onLeaving(ask: (about: Leaving) => Promise<boolean>): void;
   /**
    * Saves output `port` of `node` from the last run as resource files
    * (ADR 0042); existing files are refused (`resource-exists`) unless

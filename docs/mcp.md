@@ -87,6 +87,8 @@ The server lists only the tools its profile allows. Every tool carries
 | `check_expression` | read | Compiles an expression for a target without changing anything. |
 | `literal_overlays` | read | How a value of a spatial type is drawn, optionally placed into another frame. |
 | `move_handle` | read | The value after a handle is dragged to a point. Nothing changes; apply the result with `edit_workflow`. |
+| `move_shape` | read | The value moved as a whole from one point to another, also a polygon, which has no handle for all of it. Nothing changes. |
+| `remove_handle` | read | The value without a vertex. Nothing changes. |
 | `create_geometry` | read | A value made from points the way a person draws it (the type's `creation` gesture in `search_catalog`), optionally through a placement. Nothing changes; apply the result with `edit_workflow`. |
 | `read_dataset` | read | A dataset manifest's samples (ids, paths, tags, expected classification), filtered and paged, and missing or changed files ([datasets.md](datasets.md)). |
 | `sample_image` | read | A PNG preview of one dataset sample's image file (under a root) without running anything. |
@@ -174,14 +176,15 @@ Tested over the protocol in `crates/ov-mcp/tests/optimize.rs`.
 | Tool | Permission | |
 | --- | --- | --- |
 | `workbench_operations` | read | Every operation of this service, with an example and the tool that carries it out, or `person`. |
-| `workbench_ask` | read | Runs and changes nothing: the plan, dependencies of a node, recorded runs and their events in pages, comparisons, experiments and what could be taken over as a patch, files of a project and who uses them, tasks. |
+| `workbench_ask` | read | Runs and changes nothing: the plan, dependencies of a node, recorded runs and their events in pages, comparisons, experiments and what could be taken over as a patch, files of a project and who uses them, tasks, what explains something, and what git knows of a folder with files compared by meaning. |
 | `workbench_run` | run | Runs a workflow and writes nothing: profile, what is used again, previews, a recorded run again. |
-| `workbench_write` | write | Writes files of its own: recordings, experiments and their runs, a preview as PNG; stops a task. |
+| `workbench_write` | write | Writes files of its own: recordings, experiments and their runs, a preview as PNG, the files of an example; stages files and writes a decided conflict; stops a task. |
 
 With `optimize_…` and `benchmark_workflow` these are what an agent needs to find
 a bottleneck, try something in an experiment, and propose it with evidence.
 Taking an experiment over into the workflow (`experiment_promote`) is a
-person's: an agent gets the patch and proposes it. Every run has the limits of
+person's: an agent gets the patch and proposes it. So is a commit (`git_commit`): an
+agent stages and proposes the message ([version-control.md](version-control.md)). Every run has the limits of
 the server. Tested over the protocol in `crates/ov-mcp/tests/workbench.rs`.
 
 ### Inspection views
@@ -388,7 +391,11 @@ presentation. No handler reimplements one.
 | Exploratory measurement | `ov_session::measure` / `Session::measure_image` | `measure_image` | `measure_image` | — |
 | Pin an image across runs | `Session::pin_image` / `unpin_image` | `pin_image`, `unpin_image` | `pin_image` (pins released with the session) | — |
 | Move a handle of a value | `Session::move_handle` | `move_handle` | `move_handle` | — |
+| Move a whole value | `Session::move_shape` | `move_shape` | `move_shape` | — |
+| Take a vertex out of a value | `Session::remove_handle` | `remove_handle` | `remove_handle` | — |
 | Create a value from drawn points | `Session::create_geometry` | `create_geometry` | `create_geometry` | — |
+| A shape of one picture on another, with what relates them | `carry_shape`, `Session::place_shape`; `ov_eval::service` `carry` | `place_shape` | `data_change` `carry` | `ov data do … carry` |
+| What a measured shape is as a value | `Session::shape_values` | `shape_values` | — (use `create_geometry`) | — |
 | Overlays of another frame | `ov_session::place_overlays` | `place_overlays` | overlays and placements of the last run in `inspect_workflow` view `spatial`; placing them is left to the client | — |
 | Datasets | `ov_session::{Dataset, OpenDataset, DatasetEdit}` | dataset commands | `read_dataset`, `edit_dataset` | `ov dataset` |
 | Batches | `Session::begin_batch`, `BatchJob::execute` | `run_batch`, `cancel_batch` | `run_batch`; cancelling the request cancels the batch (the same token as `run_workflow`) | `ov batch` |

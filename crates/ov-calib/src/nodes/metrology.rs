@@ -283,8 +283,9 @@ fn lengths(r: &mut Registrar) {
         "calib.measure.width",
         "Width",
         LENGTHS,
-        "The physical distance of two nearly parallel edges: a width, a gap or a spacing. It is \
-         the mean of the distances of each edge's middle from the other edge.",
+        "Measures the physical distance between two nearly parallel edges: a \
+        width, a gap or a spacing. It is the mean of the distances from the \
+        middle of each edge to the other edge.",
     )
     .takes::<Option<Line>>("first", "First Edge", "From Find Line, for example.")
     .takes::<Option<Line>>("second", "Second Edge", "The other edge.");
@@ -406,9 +407,11 @@ fn circles(r: &mut Registrar) {
         "calib.measure.circle",
         "Circle Diameter",
         LENGTHS,
-        "The diameter of a circle on the plane through edge positions found in the image: they \
-         are mapped first and the circle is fitted there, so that perspective and lens do not \
-         matter. The round-off of the part appears in the form error.",
+        "Measures the diameter of a circle on the calibrated plane from edge \
+        positions found in the image. The positions are mapped to the plane \
+        first and the circle is fitted there, so perspective and lens \
+        distortion do not bias it. Deviation of the part from roundness \
+        appears in the form error.",
     )
     .takes::<Points>(
         "points",
@@ -953,10 +956,11 @@ fn decisions<Q: Recorded + 'static>(r: &mut Registrar, names: &Names) {
             names.conform,
             &format!("{} Conformance", names.quantity),
             DECISIONS,
-            "Whether a measurement conforms to its limits, by a stated rule. An indeterminate \
-             result is not a rejected part, and an invalid measurement is neither: the workflow \
-             decides what happens to both. The rules follow the idea of guard bands; using one \
-             claims no compliance with a standard.",
+            "Decides whether a measurement conforms to its limits, by a stated \
+            decision rule. An indeterminate result is not a rejected part, and \
+            an invalid measurement is neither: the workflow decides what \
+            happens to both. The rules follow the idea of guard bands; using \
+            one does not claim compliance with a standard.",
         )
         .takes::<Q::Record>("measurement", "Measurement", "What was measured.")
         .takes_or::<Option<Q>>("lower", "Lower Limit", "None: no lower limit.", NONE)

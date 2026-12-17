@@ -26,6 +26,7 @@ ov-std.workspace = true
 ov-ext-example.workspace = true
 ov-opencv.workspace = true
 ov-codes.workspace = true
+ov-learn.workspace = true
 ov-ai.workspace = true
 ov-calib.workspace = true
 ov-calib-studio.workspace = true

@@ -7,82 +7,41 @@
 
 pub mod check;
 mod data;
+mod documents;
+mod learning;
 mod studio;
+mod tasks;
 mod workbench;
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use documents::{AppState, BatchRun, DebugRun, Doc};
 use ov_core::{
-    CancellationToken, Literal, NodeId, Overlay, Placement, PortId, Registry, SubgraphId, Type,
+    CancellationToken, Literal, NodeId, NodeTypeId, Overlay, Placement, PortId, Registry,
+    SubgraphId, Type,
 };
 use ov_session::{
-    BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Catalog, DatasetEdit,
-    DatasetView, DebugCommand, DebugControl, DebugSettings, DiskStatus, DocumentState, EditCommand,
-    ErrorView, ExpressionCheck, ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation,
-    ImageRequest, LayoutUpdate, MeasureShape, Measurement, OpenDataset, OutputRef, PauseView,
-    PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position, Profile,
-    RunProgressView, RunView, SampleId, Session, SessionError, WatchView, encode_preview,
-    encode_region, parse_image_request,
+    Assumption, BatchProgress, BatchReport, BatchRequest, Breakpoint, CalibrationQuery, Carry,
+    Catalog, Conversion, DatasetEdit, DatasetView, DebugCommand, DebugControl, DebugSettings,
+    DiskStatus, DocumentChanges, DocumentState, EditCommand, ErrorView, ExpressionCheck,
+    ExpressionTarget, Fragment, Histogram, ImageHandle, ImageRelation, ImageRequest,
+    InsertionOffer, LayoutUpdate, MeasureShape, Measurement, OpenDataset, OutputRef, PauseView,
+    PictureSpace, PinnedImage, PixelRect, PlacementCandidate, PortDirection, PortRef, Position,
+    Profile, Reach, RunProgressView, RunView, SampleId, Session, SessionError, ShapeValue, Size,
+    WatchView, WireEnd, encode_preview, encode_region, parse_image_request,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::http::{Response, StatusCode, header};
-use tauri::{Manager, State, WindowEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri::{Emitter, Manager, State, WindowEvent};
+use tauri_plugin_dialog::{
+    DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
+};
 
 /// Name of the URI scheme that serves image previews as binary data.
 const IMAGE_SCHEME: &str = "ovimage";
-
-struct AppState {
-    session: Mutex<Session>,
-    /// The dataset open beside the document, if any.
-    dataset: Mutex<Option<OpenDataset>>,
-    /// The batch in progress: its cancellation and the results so far.
-    batch: Mutex<Option<BatchRun>>,
-    /// The debug run in progress, if any.
-    debug: Mutex<Option<DebugRun>>,
-}
-
-struct DebugRun {
-    control: Arc<DebugControl>,
-    /// The view of the current pause, so that polling it does not give
-    /// its images new handles each time.
-    shown: Option<PauseView>,
-}
-
-struct BatchRun {
-    cancel: CancellationToken,
-    progress: Arc<Mutex<BatchProgress>>,
-}
-
-impl AppState {
-    fn new(session: Session, dataset: Option<OpenDataset>) -> Self {
-        Self {
-            session: Mutex::new(session),
-            dataset: Mutex::new(dataset),
-            batch: Mutex::new(None),
-            debug: Mutex::new(None),
-        }
-    }
-
-    /// A panic while the lock was held must not make the application
-    /// unusable; the session's own operations are all-or-nothing.
-    fn session(&self) -> MutexGuard<'_, Session> {
-        self.session.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn dataset(&self) -> MutexGuard<'_, Option<OpenDataset>> {
-        self.dataset.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn batch(&self) -> MutexGuard<'_, Option<BatchRun>> {
-        self.batch.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn debug(&self) -> MutexGuard<'_, Option<DebugRun>> {
-        self.debug.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -98,24 +57,24 @@ fn view(error: SessionError) -> ErrorView {
 // so that file access and workflow execution never block the UI thread.
 
 #[tauri::command(async)]
-fn get_catalog(state: State<'_, AppState>) -> Catalog {
+fn get_catalog(state: Doc) -> Catalog {
     state.session().catalog()
 }
 
 #[tauri::command(async)]
-fn get_document(state: State<'_, AppState>) -> DocumentState {
+fn get_document(state: Doc) -> DocumentState {
     state.session().state()
 }
 
 #[tauri::command(async)]
-fn new_document(state: State<'_, AppState>) -> DocumentState {
+fn new_document(state: Doc) -> DocumentState {
     let mut session = state.session();
     session.new_document();
     session.state()
 }
 
 #[tauri::command(async)]
-fn open_document(state: State<'_, AppState>, path: String) -> CommandResult<DocumentState> {
+fn open_document(state: Doc, path: String) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session.open(Path::new(&path)).map_err(view)?;
     Ok(session.state())
@@ -124,11 +83,7 @@ fn open_document(state: State<'_, AppState>, path: String) -> CommandResult<Docu
 /// Starts a workflow from a template: `template` is read, never written, and
 /// its content is saved as the new file `target`, which becomes the document.
 #[tauri::command(async)]
-fn new_from_template(
-    state: State<'_, AppState>,
-    template: String,
-    target: String,
-) -> CommandResult<DocumentState> {
+fn new_from_template(state: Doc, template: String, target: String) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session
         .new_from_template(Path::new(&template), Path::new(&target))
@@ -141,7 +96,7 @@ fn new_from_template(
 /// explicit decision to replace it anyway.
 #[tauri::command(async)]
 fn save_document(
-    state: State<'_, AppState>,
+    state: Doc,
     path: Option<String>,
     overwrite: Option<bool>,
 ) -> CommandResult<DocumentState> {
@@ -156,13 +111,13 @@ fn save_document(
 }
 
 #[tauri::command(async)]
-fn disk_status(state: State<'_, AppState>) -> CommandResult<DiskStatus> {
+fn disk_status(state: Doc) -> CommandResult<DiskStatus> {
     state.session().disk_status().map_err(view)
 }
 
 /// Replaces the document with its file as one change that undo reverts.
 #[tauri::command(async)]
-fn reload_document(state: State<'_, AppState>) -> CommandResult<DocumentState> {
+fn reload_document(state: Doc) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session.reload().map_err(view)?;
     Ok(session.state())
@@ -170,7 +125,7 @@ fn reload_document(state: State<'_, AppState>) -> CommandResult<DocumentState> {
 
 #[tauri::command(async)]
 fn apply_edit(
-    state: State<'_, AppState>,
+    state: Doc,
     command: EditCommand,
     expected_revision: Option<u64>,
 ) -> CommandResult<DocumentState> {
@@ -185,7 +140,7 @@ fn apply_edit(
 
 #[tauri::command(async)]
 fn apply_edits(
-    state: State<'_, AppState>,
+    state: Doc,
     commands: Vec<EditCommand>,
     expected_revision: Option<u64>,
 ) -> CommandResult<DocumentState> {
@@ -198,22 +153,101 @@ fn apply_edits(
     Ok(session.state())
 }
 
+/// Where the node `command` adds could be connected (`Session::insertion_offer`).
+#[tauri::command(async)]
+fn insertion_offer(state: Doc, command: EditCommand) -> CommandResult<InsertionOffer> {
+    state
+        .session()
+        .insertion_offer(command)
+        .map_err(|e| view(e.into()))
+}
+
+/// What differs from the saved file, or from another (`Session::changes`).
+#[tauri::command(async)]
+fn document_changes(state: Doc, with: Option<PathBuf>) -> CommandResult<DocumentChanges> {
+    state.session().changes(with.as_deref()).map_err(view)
+}
+
+/// The node types that may come after `node` (`Session::followers`).
+#[tauri::command(async)]
+fn followers(state: Doc, subgraph: Option<SubgraphId>, node: NodeId) -> Vec<NodeTypeId> {
+    state.session().followers(subgraph.as_ref(), &node)
+}
+
+/// What could stand at the open end of a connection (`Session::wire_ends`).
+#[tauri::command(async)]
+fn wire_ends(
+    state: Doc,
+    subgraph: Option<SubgraphId>,
+    node: NodeId,
+    port: PortId,
+    direction: PortDirection,
+) -> Vec<WireEnd> {
+    let session = state.session();
+    session.wire_ends(subgraph.as_ref(), &node, &port, direction)
+}
+
+/// What makes `from` fit `to` (`Session::conversions`).
+#[tauri::command(async)]
+fn conversions(
+    state: Doc,
+    subgraph: Option<SubgraphId>,
+    from: PortRef,
+    to: PortRef,
+) -> Vec<Conversion> {
+    let session = state.session();
+    session.conversions(subgraph.as_ref(), &from, &to)
+}
+
+/// What `node` reads and what reads it, all the way (`Session::reach`).
+#[tauri::command(async)]
+fn reach(state: Doc, subgraph: Option<SubgraphId>, node: NodeId) -> Reach {
+    state.session().reach(subgraph.as_ref(), &node)
+}
+
+/// The nodes of a graph in order, as a proposal (`Session::arrangement`).
+#[tauri::command(async)]
+fn arrangement(
+    state: Doc,
+    subgraph: Option<SubgraphId>,
+    sizes: BTreeMap<NodeId, Size>,
+) -> BTreeMap<NodeId, Position> {
+    state.session().arrangement(subgraph.as_ref(), &sizes)
+}
+
+/// One change for which other nodes make room (`Session::transact_moving`).
+#[tauri::command(async)]
+fn apply_edits_moving(
+    state: Doc,
+    commands: Vec<EditCommand>,
+    expected_revision: Option<u64>,
+    subgraph: Option<SubgraphId>,
+    moves: BTreeMap<NodeId, Position>,
+) -> CommandResult<DocumentState> {
+    let mut session = state.session();
+    session
+        .transact_moving(expected_revision, commands, subgraph.as_ref(), moves)
+        .map_err(view)?;
+    Ok(session.state())
+}
+
 #[tauri::command(async)]
 fn connection_candidates(
-    state: State<'_, AppState>,
+    state: Doc,
     subgraph: Option<SubgraphId>,
     node: NodeId,
     port: PortId,
     direction: PortDirection,
 ) -> Vec<PortRef> {
-    state
-        .session()
-        .connection_candidates_in(subgraph.as_ref(), &node, &port, direction)
+    // Worked out on a copy: an edit sent meanwhile (the connection itself,
+    // when the hand is quick) does not wait for the answer.
+    let query = state.session().candidate_query();
+    query.candidates(subgraph.as_ref(), &node, &port, direction)
 }
 
 #[tauri::command(async)]
 fn check_expression(
-    state: State<'_, AppState>,
+    state: Doc,
     subgraph: Option<SubgraphId>,
     target: ExpressionTarget,
     text: String,
@@ -226,7 +260,7 @@ fn check_expression(
 
 #[tauri::command(async)]
 fn literal_overlays(
-    state: State<'_, AppState>,
+    state: Doc,
     ty: Type,
     literal: Literal,
     placement: Option<Placement>,
@@ -239,7 +273,7 @@ fn literal_overlays(
 
 #[tauri::command(async)]
 fn placements_for(
-    state: State<'_, AppState>,
+    state: Doc,
     image: ImageHandle,
     frame: String,
 ) -> CommandResult<Vec<PlacementCandidate>> {
@@ -248,7 +282,7 @@ fn placements_for(
 
 #[tauri::command(async)]
 fn move_handle(
-    state: State<'_, AppState>,
+    state: Doc,
     ty: Type,
     literal: Literal,
     handle: String,
@@ -262,11 +296,36 @@ fn move_handle(
         .map_err(view)
 }
 
+/// The constant moved as a whole (`Session::move_shape`); changes nothing.
+#[tauri::command(async)]
+fn move_shape(
+    state: Doc,
+    ty: Type,
+    literal: Literal,
+    from: [f64; 2],
+    to: [f64; 2],
+    placement: Option<Placement>,
+) -> CommandResult<Literal> {
+    state
+        .session()
+        .move_shape(&ty, &literal, from, to, placement.as_ref())
+        .map_err(view)
+}
+
+/// The constant without a vertex (`Session::remove_handle`); changes nothing.
+#[tauri::command(async)]
+fn remove_handle(state: Doc, ty: Type, literal: Literal, handle: String) -> CommandResult<Literal> {
+    state
+        .session()
+        .remove_handle(&ty, &literal, &handle)
+        .map_err(view)
+}
+
 /// The literal of a value created by pointing at an image of `frame`
 /// (`Session::create_geometry`); changes nothing.
 #[tauri::command(async)]
 fn create_geometry(
-    state: State<'_, AppState>,
+    state: Doc,
     ty: Type,
     frame: String,
     points: Vec<[f64; 2]>,
@@ -278,9 +337,36 @@ fn create_geometry(
         .map_err(view)
 }
 
+/// The values a shape drawn on an image can be used as (`Session::shape_values`).
+#[tauri::command(async)]
+fn shape_values(
+    state: Doc,
+    image: ImageHandle,
+    shape: MeasureShape,
+) -> CommandResult<Vec<ShapeValue>> {
+    state.session().shape_values(image, &shape).map_err(view)
+}
+
+/// What a shape of any picture is as the value of an input (`Session::place_shape`).
+#[tauri::command(async)]
+fn place_shape(
+    state: Doc,
+    subgraph: Option<SubgraphId>,
+    node: NodeId,
+    port: PortId,
+    shape: ShapeValue,
+    from: PictureSpace,
+    assume: Option<Assumption>,
+) -> CommandResult<Carry> {
+    state
+        .session()
+        .place_shape(subgraph.as_ref(), (&node, &port), &shape, &from, assume)
+        .map_err(view)
+}
+
 #[tauri::command(async)]
 fn image_histogram(
-    state: State<'_, AppState>,
+    state: Doc,
     image: ImageHandle,
     region: Option<PixelRect>,
 ) -> CommandResult<Histogram> {
@@ -289,7 +375,7 @@ fn image_histogram(
 
 #[tauri::command(async)]
 fn image_profile(
-    state: State<'_, AppState>,
+    state: Doc,
     image: ImageHandle,
     from: [f64; 2],
     to: [f64; 2],
@@ -300,7 +386,7 @@ fn image_profile(
 /// Plot `index` of an output of the last run (ADR 0043).
 #[tauri::command(async)]
 fn output_plot(
-    state: State<'_, AppState>,
+    state: Doc,
     // The node's path: its id, or `call/0/node` inside subgraph runs.
     node: String,
     port: PortId,
@@ -315,7 +401,7 @@ fn output_plot(
 /// A bounded look into a tensor output of the last run (ADR 0056).
 #[tauri::command(async)]
 fn tensor_window(
-    state: State<'_, AppState>,
+    state: Doc,
     // The node's path: its id, or `call/0/node` inside subgraph runs.
     node: String,
     port: PortId,
@@ -332,7 +418,7 @@ fn tensor_window(
 /// A two-axis selection of a tensor output as a picture (ADR 0059).
 #[tauri::command(async)]
 fn tensor_feature_map(
-    state: State<'_, AppState>,
+    state: Doc,
     // The node's path: its id, or `call/0/node` inside subgraph runs.
     node: String,
     port: PortId,
@@ -347,7 +433,7 @@ fn tensor_feature_map(
 
 #[tauri::command(async)]
 fn relate_images(
-    state: State<'_, AppState>,
+    state: Doc,
     a: ImageHandle,
     b: ImageHandle,
     through: Option<ov_session::PlacementRef>,
@@ -364,7 +450,7 @@ fn relate_images(
 
 #[tauri::command(async)]
 fn sample_values(
-    state: State<'_, AppState>,
+    state: Doc,
     image: ImageHandle,
     x: u32,
     y: u32,
@@ -373,16 +459,13 @@ fn sample_values(
 }
 
 #[tauri::command(async)]
-fn image_calibration(
-    state: State<'_, AppState>,
-    image: ImageHandle,
-) -> CommandResult<CalibrationQuery> {
+fn image_calibration(state: Doc, image: ImageHandle) -> CommandResult<CalibrationQuery> {
     state.session().image_calibration(image).map_err(view)
 }
 
 #[tauri::command(async)]
 fn measure_image(
-    state: State<'_, AppState>,
+    state: Doc,
     image: ImageHandle,
     shape: MeasureShape,
     unit: Option<String>,
@@ -395,11 +478,7 @@ fn measure_image(
 }
 
 #[tauri::command(async)]
-fn pin_image(
-    state: State<'_, AppState>,
-    image: ImageHandle,
-    label: String,
-) -> CommandResult<PinnedImage> {
+fn pin_image(state: Doc, image: ImageHandle, label: String) -> CommandResult<PinnedImage> {
     state.session().pin_image(image, label).map_err(view)
 }
 
@@ -407,7 +486,7 @@ fn pin_image(
 /// files are replaced only with `overwrite`.
 #[tauri::command(async)]
 fn export_output(
-    state: State<'_, AppState>,
+    state: Doc,
     // The node's path: its id, or `call/0/node` inside subgraph runs.
     node: String,
     port: PortId,
@@ -427,10 +506,7 @@ fn export_output(
 
 /// Reads and checks a resource file and describes it.
 #[tauri::command(async)]
-fn inspect_resource(
-    state: State<'_, AppState>,
-    path: String,
-) -> CommandResult<ov_session::ResourceInfo> {
+fn inspect_resource(state: Doc, path: String) -> CommandResult<ov_session::ResourceInfo> {
     state
         .session()
         .inspect_resource(std::path::Path::new(&path))
@@ -443,7 +519,7 @@ fn inspect_resource(
 /// nothing is written.
 #[tauri::command(async)]
 fn preview_resource(
-    state: State<'_, AppState>,
+    state: Doc,
     format: String,
     source: String,
     options: serde_json::Value,
@@ -458,7 +534,7 @@ fn preview_resource(
 /// existing files are replaced only with `overwrite`.
 #[tauri::command(async)]
 fn create_resource(
-    state: State<'_, AppState>,
+    state: Doc,
     source: String,
     options: serde_json::Value,
     path: String,
@@ -484,7 +560,7 @@ fn create_resource(
 /// its path; an existing workflow is replaced only with `overwrite`.
 #[tauri::command(async)]
 fn create_starter(
-    state: State<'_, AppState>,
+    state: Doc,
     resource: String,
     to: String,
     overwrite: bool,
@@ -507,7 +583,7 @@ fn create_starter(
 
 /// The resource files the document's loader nodes read, checked now.
 #[tauri::command(async)]
-fn resource_uses(state: State<'_, AppState>) -> CommandResult<Vec<ov_session::ResourceUse>> {
+fn resource_uses(state: Doc) -> CommandResult<Vec<ov_session::ResourceUse>> {
     Ok(state.session().resource_uses())
 }
 
@@ -515,7 +591,7 @@ fn resource_uses(state: State<'_, AppState>) -> CommandResult<Vec<ov_session::Re
 /// applied).
 #[tauri::command(async)]
 fn replace_resource(
-    state: State<'_, AppState>,
+    state: Doc,
     subgraph: Option<SubgraphId>,
     node: NodeId,
     path: String,
@@ -527,10 +603,7 @@ fn replace_resource(
 }
 
 #[tauri::command(async)]
-fn reference_resource(
-    state: State<'_, AppState>,
-    path: String,
-) -> CommandResult<ov_session::ResourceReference> {
+fn reference_resource(state: Doc, path: String) -> CommandResult<ov_session::ResourceReference> {
     state
         .session()
         .reference_resource(std::path::Path::new(&path))
@@ -538,12 +611,12 @@ fn reference_resource(
 }
 
 #[tauri::command(async)]
-fn unpin_image(state: State<'_, AppState>, image: ImageHandle) -> CommandResult<()> {
+fn unpin_image(state: Doc, image: ImageHandle) -> CommandResult<()> {
     state.session().unpin_image(image).map_err(view)
 }
 
 #[tauri::command(async)]
-fn pinned_images(state: State<'_, AppState>) -> Vec<PinnedImage> {
+fn pinned_images(state: Doc) -> Vec<PinnedImage> {
     state.session().pinned_images()
 }
 
@@ -556,7 +629,7 @@ fn place_overlays(overlays: Vec<Overlay>, placement: Placement) -> CommandResult
 
 #[tauri::command(async)]
 fn copy_nodes(
-    state: State<'_, AppState>,
+    state: Doc,
     subgraph: Option<SubgraphId>,
     nodes: Vec<NodeId>,
 ) -> CommandResult<Fragment> {
@@ -568,7 +641,7 @@ fn copy_nodes(
 
 #[tauri::command(async)]
 fn paste_commands(
-    state: State<'_, AppState>,
+    state: Doc,
     subgraph: Option<SubgraphId>,
     fragment: Fragment,
     offset: Position,
@@ -580,21 +653,21 @@ fn paste_commands(
 }
 
 #[tauri::command(async)]
-fn undo(state: State<'_, AppState>) -> CommandResult<DocumentState> {
+fn undo(state: Doc) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session.undo().map_err(view)?;
     Ok(session.state())
 }
 
 #[tauri::command(async)]
-fn redo(state: State<'_, AppState>) -> CommandResult<DocumentState> {
+fn redo(state: Doc) -> CommandResult<DocumentState> {
     let mut session = state.session();
     session.redo().map_err(view)?;
     Ok(session.state())
 }
 
 #[tauri::command(async)]
-fn update_layout(state: State<'_, AppState>, update: LayoutUpdate) -> DocumentState {
+fn update_layout(state: Doc, update: LayoutUpdate) -> DocumentState {
     let mut session = state.session();
     session.update_layout(update);
     session.state()
@@ -605,7 +678,7 @@ fn update_layout(state: State<'_, AppState>, update: LayoutUpdate) -> DocumentSt
 /// keep editing, and can cancel. With `reuse` what did not change since an
 /// earlier run is not computed again; the report says so for each node.
 #[tauri::command(async)]
-fn run_workflow(state: State<'_, AppState>, reuse: bool) -> CommandResult<RunView> {
+fn run_workflow(state: Doc, reuse: bool) -> CommandResult<RunView> {
     let request = ov_session::RunRequest {
         reuse,
         ..Default::default()
@@ -621,7 +694,7 @@ fn run_workflow(state: State<'_, AppState>, reuse: bool) -> CommandResult<RunVie
 /// on and `cancel_run` stops it.
 #[tauri::command(async)]
 fn debug_workflow(
-    state: State<'_, AppState>,
+    state: Doc,
     data: State<'_, data::DataState>,
     settings: DebugSettings,
     run_to: Option<Breakpoint>,
@@ -658,7 +731,7 @@ fn debug_workflow(
 /// Where the debug run waits, with the values of its graph; `None` while
 /// it runs or when there is none.
 #[tauri::command(async)]
-fn debug_state(state: State<'_, AppState>) -> Option<PauseView> {
+fn debug_state(state: Doc) -> Option<PauseView> {
     let mut debug = state.debug();
     let run = debug.as_mut()?;
     let Some(point) = run.control.paused() else {
@@ -676,7 +749,7 @@ fn debug_state(state: State<'_, AppState>) -> Option<PauseView> {
 /// Continues, steps or pauses the debug run; false when the command does
 /// not apply (no debug run, or a step while it is running).
 #[tauri::command(async)]
-fn debug_command(state: State<'_, AppState>, command: DebugCommand) -> bool {
+fn debug_command(state: Doc, command: DebugCommand) -> bool {
     state
         .debug()
         .as_ref()
@@ -686,7 +759,7 @@ fn debug_command(state: State<'_, AppState>, command: DebugCommand) -> bool {
 /// Runs the debug run in progress on to `target` and pauses there once;
 /// false when there is no debug run.
 #[tauri::command(async)]
-fn debug_run_to(state: State<'_, AppState>, target: Breakpoint) -> bool {
+fn debug_run_to(state: Doc, target: Breakpoint) -> bool {
     match state.debug().as_ref() {
         Some(run) => {
             run.control.run_to(target);
@@ -699,7 +772,7 @@ fn debug_run_to(state: State<'_, AppState>, target: Breakpoint) -> bool {
 /// Replaces what the debug run in progress, if any, stops at and shows. A
 /// run that waits shows the new watches at once.
 #[tauri::command(async)]
-fn debug_settings(state: State<'_, AppState>, settings: DebugSettings) -> CommandResult<()> {
+fn debug_settings(state: Doc, settings: DebugSettings) -> CommandResult<()> {
     settings.check().map_err(no_expression)?;
     let mut debug = state.debug();
     if let Some(run) = debug.as_mut() {
@@ -713,7 +786,7 @@ fn debug_settings(state: State<'_, AppState>, settings: DebugSettings) -> Comman
 
 /// Computes an expression where the debug run waits; `None` when it does not.
 #[tauri::command(async)]
-fn debug_evaluate(state: State<'_, AppState>, text: String) -> Option<WatchView> {
+fn debug_evaluate(state: Doc, text: String) -> Option<WatchView> {
     let control = state.debug().as_ref().map(|run| run.control.clone())?;
     control.evaluate(&text).map(WatchView::from)
 }
@@ -732,11 +805,7 @@ fn dataset_error(error: ov_session::DatasetError) -> ErrorView {
 
 /// Creates a dataset manifest and opens it; an existing file is not replaced.
 #[tauri::command(async)]
-fn new_dataset(
-    state: State<'_, AppState>,
-    path: String,
-    name: String,
-) -> CommandResult<DatasetView> {
+fn new_dataset(state: Doc, path: String, name: String) -> CommandResult<DatasetView> {
     let open = OpenDataset::create(Path::new(&path), &name).map_err(dataset_error)?;
     let shown = open.view();
     *state.dataset() = Some(open);
@@ -744,7 +813,7 @@ fn new_dataset(
 }
 
 #[tauri::command(async)]
-fn open_dataset(state: State<'_, AppState>, path: String) -> CommandResult<DatasetView> {
+fn open_dataset(state: Doc, path: String) -> CommandResult<DatasetView> {
     let open = OpenDataset::open(Path::new(&path)).map_err(dataset_error)?;
     let shown = open.view();
     *state.dataset() = Some(open);
@@ -752,18 +821,18 @@ fn open_dataset(state: State<'_, AppState>, path: String) -> CommandResult<Datas
 }
 
 #[tauri::command(async)]
-fn close_dataset(state: State<'_, AppState>) {
+fn close_dataset(state: Doc) {
     *state.dataset() = None;
 }
 
 #[tauri::command(async)]
-fn get_dataset(state: State<'_, AppState>) -> Option<DatasetView> {
+fn get_dataset(state: Doc) -> Option<DatasetView> {
     state.dataset().as_ref().map(OpenDataset::view)
 }
 
 /// Applies and saves one change to the open dataset.
 #[tauri::command(async)]
-fn edit_dataset(state: State<'_, AppState>, edit: DatasetEdit) -> CommandResult<DatasetView> {
+fn edit_dataset(state: Doc, edit: DatasetEdit) -> CommandResult<DatasetView> {
     let mut dataset = state.dataset();
     let Some(open) = dataset.as_mut() else {
         return Err(view(SessionError::Batch("no dataset is open".into())));
@@ -776,7 +845,11 @@ fn edit_dataset(state: State<'_, AppState>, edit: DatasetEdit) -> CommandResult<
 /// session is locked only to prepare the batch; results are polled with
 /// `batch_progress` and the batch stopped with `cancel_batch`.
 #[tauri::command(async)]
-fn run_batch(state: State<'_, AppState>, request: BatchRequest) -> CommandResult<BatchReport> {
+fn run_batch(
+    state: Doc,
+    tasks: State<'_, tasks::WindowTasks>,
+    request: BatchRequest,
+) -> CommandResult<BatchReport> {
     let job = {
         let dataset = state.dataset();
         let Some(open) = dataset.as_ref() else {
@@ -796,15 +869,24 @@ fn run_batch(state: State<'_, AppState>, request: BatchRequest) -> CommandResult
         cancel: cancel.clone(),
         progress: Arc::clone(&progress),
     });
-    let report = job.execute(&cancel, |result| {
-        lock(&progress).results.push(result.clone())
+    let file = state.session().path().map(Path::to_path_buf);
+    let of = job.len() as u64;
+    let what = ("workflow.batch", format!("{of} samples of the dataset"));
+    let found = serde_json::json!({"batch": true});
+    let report = tasks.during(what, file.as_deref(), found, &cancel, |running| {
+        running.progress(0, of);
+        Ok(job.execute(&cancel, |result| {
+            let mut progress = lock(&progress);
+            progress.results.push(result.clone());
+            running.progress(progress.results.len() as u64, of);
+        }))
     });
     *state.batch() = None;
-    Ok(report)
+    report
 }
 
 #[tauri::command(async)]
-fn batch_progress(state: State<'_, AppState>) -> Option<BatchProgress> {
+fn batch_progress(state: Doc) -> Option<BatchProgress> {
     state
         .batch()
         .as_ref()
@@ -812,20 +894,20 @@ fn batch_progress(state: State<'_, AppState>) -> Option<BatchProgress> {
 }
 
 #[tauri::command(async)]
-fn cancel_batch(state: State<'_, AppState>) {
+fn cancel_batch(state: Doc) {
     if let Some(run) = state.batch().as_ref() {
         run.cancel.cancel();
     }
 }
 
 #[tauri::command(async)]
-fn cancel_run(state: State<'_, AppState>) {
+fn cancel_run(state: Doc) {
     state.session().cancel_run();
 }
 
 /// What the run in progress has done so far; `null` when none is running.
 #[tauri::command(async)]
-fn run_progress(state: State<'_, AppState>) -> Option<RunProgressView> {
+fn run_progress(state: Doc) -> Option<RunProgressView> {
     state.session().run_progress()
 }
 
@@ -861,7 +943,7 @@ fn e2e_dialog_answer() -> Option<serde_json::Value> {
 }
 
 #[tauri::command(async)]
-fn get_last_run(state: State<'_, AppState>) -> Option<RunView> {
+fn get_last_run(state: Doc) -> Option<RunView> {
     state.session().last_run().cloned()
 }
 
@@ -875,6 +957,7 @@ fn image_response(
     state: &AppState,
     studio: &studio::StudioState,
     data: &data::DataState,
+    learned: &learning::Demonstrations,
     path: &str,
     query: Option<&str>,
 ) -> Response<Cow<'static, [u8]>> {
@@ -890,16 +973,17 @@ fn image_response(
             .body(Cow::Owned(body))
             .unwrap_or_else(|_| Response::new(Cow::Borrowed(&[][..])))
     };
-    // A dataset thumbnail: `…/sample/<id>?max=<pixels>`.
+    // A dataset thumbnail: `…/sample/<id>?max=<pixels>&document=<number>`.
     if let Some(sample) = path.trim_start_matches('/').strip_prefix("sample/") {
-        let max = query
-            .unwrap_or_default()
-            .split('&')
-            .find_map(|pair| pair.strip_prefix("max="))
-            .and_then(|max| max.parse::<u32>().ok())
-            .unwrap_or(96);
+        let asked = |name: &str| {
+            let mut pairs = query.unwrap_or_default().split('&');
+            pairs.find_map(|pair| pair.strip_prefix(name)?.parse::<u32>().ok())
+        };
+        let max = asked("max=").unwrap_or(96);
+        let document = state.get(asked("document=").unwrap_or(0));
         // Only the file is looked up under the lock; it is read without it.
-        let file = match state.dataset().as_ref() {
+        let dataset = document.as_ref().map(|document| document.dataset());
+        let file = match dataset.as_ref().and_then(|dataset| dataset.as_ref()) {
             Some(open) => open.sample_file(&SampleId(sample.to_string())),
             None => {
                 return respond(
@@ -922,20 +1006,28 @@ fn image_response(
     let plain = path.trim_start_matches('/');
     let of_studio = plain.strip_prefix("studio/");
     let of_data = plain.strip_prefix("data/");
-    let request = match parse_image_request(of_studio.or(of_data).unwrap_or(path), query) {
-        Ok(request) => request,
-        Err(message) => {
-            return respond(StatusCode::BAD_REQUEST, "text/plain", message.into_bytes());
-        }
-    };
+    let of_learning = plain.strip_prefix("learning/");
+    let request =
+        match parse_image_request(of_studio.or(of_data).or(of_learning).unwrap_or(path), query) {
+            Ok(request) => request,
+            Err(message) => {
+                return respond(StatusCode::BAD_REQUEST, "text/plain", message.into_bytes());
+            }
+        };
     let handle = match request {
         ImageRequest::Preview { handle, .. } | ImageRequest::Region { handle, .. } => handle,
     };
     // Hold the lock only to take a reference-counted clone of the image.
-    let found = match (of_studio, of_data) {
-        (Some(_), _) => studio.image(handle).ok_or(SessionError::StaleImage(handle)),
-        (_, Some(_)) => data.image(handle).ok_or(SessionError::StaleImage(handle)),
-        _ => state.session().image(handle),
+    let found = match (of_studio, of_data, of_learning) {
+        (Some(_), _, _) => studio.image(handle).ok_or(SessionError::StaleImage(handle)),
+        (_, Some(_), _) => data.image(handle).ok_or(SessionError::StaleImage(handle)),
+        (_, _, Some(_)) => learned
+            .image(handle)
+            .ok_or(SessionError::StaleImage(handle)),
+        _ => match state.of_image(handle) {
+            Some(document) => document.session().image(handle),
+            None => Err(SessionError::StaleImage(handle)),
+        },
     };
     let image = match found {
         Ok(image) => image,
@@ -973,6 +1065,7 @@ fn build_registry(
     registry.load(&ov_calib::CalibrationExtension)?;
     registry.load(&ov_opencv::OpenCvExtension)?;
     registry.load(&ov_codes::CodesExtension)?;
+    registry.load(&ov_learn::LearnExtension)?;
     registry.load(&ov_ai::AiExtension)?;
     registry.load(&ov_ext_example::ExampleCalibrationExtension)?;
     registry.load(&ov_onnx::OnnxExtension)?;
@@ -1012,16 +1105,80 @@ fn context() -> tauri::Context<tauri::Wry> {
     context
 }
 
-/// What closing the window would lose.
-fn unsaved_work(session: &Session, calibration: bool) -> Vec<&'static str> {
-    let mut unsaved = Vec::new();
-    if session.has_unsaved_work() {
-        unsaved.push("the workflow");
+/// Whether the window was asked if it may close, and did not answer yet.
+#[derive(Default)]
+struct Leaving(AtomicBool);
+
+/// The answer to `leaving`: closes the window, or lets it be asked anew.
+#[tauri::command]
+fn answer_leaving(window: tauri::Window, leaving: State<'_, Leaving>, close: bool) {
+    leaving.0.store(false, Ordering::Release);
+    if close {
+        let _ = window.destroy();
     }
+}
+
+/// How the window calls the copy of an experiment.
+fn experiment_name(file: &Path) -> String {
+    let name = file.file_name().map(|f| f.to_string_lossy().into_owned());
+    format!("the experiment {}", name.unwrap_or_default())
+}
+
+/// What closing the window would lose.
+fn unsaved_work(documents: &[Arc<documents::Document>], calibration: bool) -> Vec<String> {
+    let mut unsaved = Vec::new();
+    let changed = documents.iter().filter_map(|document| {
+        let session = document.session();
+        let name = || match (document.experiment(), session.path()) {
+            (Some(experiment), _) => experiment_name(experiment),
+            (None, Some(path)) => {
+                (path.file_name()).map_or_else(String::new, |f| f.to_string_lossy().into_owned())
+            }
+            (None, None) => "a new workflow".to_owned(),
+        };
+        session.has_unsaved_work().then(name)
+    });
+    unsaved.extend(changed);
     if calibration {
-        unsaved.push("the calibration project");
+        unsaved.push("the calibration project".to_owned());
     }
     unsaved
+}
+
+/// Saves every workflow with unsaved work to its own file, as the window's
+/// *Save* does; what could not be saved is said, with why. A file another
+/// program changed is not replaced (`externally_modified`), and a new
+/// workflow has no file to go to: both stay open.
+fn save_all(documents: &[Arc<documents::Document>]) -> Vec<String> {
+    let mut left = Vec::new();
+    for document in documents {
+        let mut session = document.session();
+        if !session.has_unsaved_work() {
+            continue;
+        }
+        // The copy of an experiment goes back into its experiment file.
+        if let Some(experiment) = document.experiment() {
+            if let Err(error) = ov_session::Experiment::keep_copy(experiment, &mut session) {
+                left.push(format!("{} ({error})", experiment_name(experiment)));
+            }
+            continue;
+        }
+        let name = match session.path().and_then(Path::file_name) {
+            Some(file) => file.to_string_lossy().into_owned(),
+            None => "a new workflow".to_owned(),
+        };
+        if let Err(error) = session.save(None) {
+            let why = match error {
+                SessionError::NoPath => "it has no file yet".to_owned(),
+                SessionError::ExternallyModified { .. } => {
+                    "another program changed its file".to_owned()
+                }
+                other => other.to_string(),
+            };
+            left.push(format!("{name} ({why})"));
+        }
+    }
+    left
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -1038,7 +1195,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         resources: resources.clone(),
         ..Default::default()
     };
-    session.set_resources(resources);
+    session.set_resources(resources.clone());
     if let Some(path) = std::env::args_os().nth(1).map(PathBuf::from) {
         if let Err(error) = session.open(&path) {
             eprintln!("warning: cannot open `{}`: {error}", path.display());
@@ -1056,9 +1213,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         });
 
+    let state = AppState::new(registry.clone(), resources);
+    state.insert(session, dataset);
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(AppState::new(session, dataset))
+        .manage(state)
+        .manage(Leaving::default())
+        .manage(tasks::WindowTasks::new())
+        .manage(learning::Demonstrations::default())
         .manage(studio::StudioState::new(registry.clone()))
         .manage(data::DataState::new(registry, host, installed))
         .on_window_event(|window, event| {
@@ -1066,31 +1229,92 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 return;
             };
             let unsaved = unsaved_work(
-                &window.state::<AppState>().session(),
+                &window.state::<AppState>().all(),
                 window.state::<studio::StudioState>().unsaved(),
             );
-            if unsaved.is_empty() {
+            // Nothing here goes on without the window (docs/tasks.md).
+            let mut working = window.state::<tasks::WindowTasks>().active();
+            working.extend(window.state::<data::DataState>().working());
+            let mut why = Vec::new();
+            if !unsaved.is_empty() {
+                why.push(format!("Not saved: {}.", unsaved.join(" and ")));
+            }
+            if !working.is_empty() {
+                why.push(format!("Still at work: {}. It stops.", working.join(", ")));
+            }
+            if why.is_empty() {
                 return;
             }
             // Nothing is lost without a question, however the window is closed.
             api.prevent_close();
+            // The window asks, as it asks everything. Should it not answer, the
+            // next press on its cross is asked by the system.
+            let asked = &window.state::<Leaving>().0;
+            if !asked.swap(true, Ordering::AcqRel) {
+                let question = serde_json::json!({ "unsaved": unsaved, "working": working });
+                if window.emit("leaving", question).is_ok() {
+                    return;
+                }
+            }
             let closing = window.clone();
+            if unsaved.is_empty() {
+                window
+                    .dialog()
+                    .message(format!("{} Close all the same?", why.join(" ")))
+                    .title("OpenVision Studio")
+                    .kind(MessageDialogKind::Warning)
+                    .buttons(MessageDialogButtons::OkCancelCustom(
+                        "Stop and close".into(),
+                        "Keep working".into(),
+                    ))
+                    .show(move |close| {
+                        if close {
+                            let _ = closing.destroy();
+                        }
+                    });
+                return;
+            }
+            // Save, Don't save, Cancel: as the window asks it.
             window
                 .dialog()
-                .message(format!(
-                    "Not saved: {}. Close and lose the changes?",
-                    unsaved.join(" and ")
-                ))
+                .message(format!("{} Save before closing?", why.join(" ")))
                 .title("OpenVision Studio")
                 .kind(MessageDialogKind::Warning)
-                .buttons(MessageDialogButtons::OkCancelCustom(
-                    "Close without saving".into(),
-                    "Keep working".into(),
+                .buttons(MessageDialogButtons::YesNoCancelCustom(
+                    "Save".into(),
+                    "Don't save".into(),
+                    "Cancel".into(),
                 ))
-                .show(move |close| {
-                    if close {
+                .show_with_result(move |answer| {
+                    let save = match answer {
+                        MessageDialogResult::Yes => true,
+                        MessageDialogResult::No => false,
+                        MessageDialogResult::Custom(label) if label == "Save" => true,
+                        MessageDialogResult::Custom(label) if label == "Don't save" => false,
+                        _ => return,
+                    };
+                    if !save {
                         let _ = closing.destroy();
+                        return;
                     }
+                    let mut left = save_all(&closing.state::<AppState>().all());
+                    if closing.state::<studio::StudioState>().unsaved() {
+                        left.push("the calibration project (save it in its studio)".to_owned());
+                    }
+                    if left.is_empty() {
+                        let _ = closing.destroy();
+                        return;
+                    }
+                    // What could not be saved stays open, and is said.
+                    closing
+                        .dialog()
+                        .message(format!(
+                            "Not saved: {}. The window stays open.",
+                            left.join(", ")
+                        ))
+                        .title("OpenVision Studio")
+                        .kind(MessageDialogKind::Warning)
+                        .show(|_| {});
                 });
         })
         .register_asynchronous_uri_scheme_protocol(IMAGE_SCHEME, |context, request, responder| {
@@ -1101,7 +1325,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let uri = request.uri();
                 let studio = app.state::<studio::StudioState>();
                 let data = app.state::<data::DataState>();
-                let answer = image_response(&state, &studio, &data, uri.path(), uri.query());
+                let learned = app.state::<learning::Demonstrations>();
+                let answer =
+                    image_response(&state, &studio, &data, &learned, uri.path(), uri.query());
                 responder.respond(answer);
             });
         })
@@ -1114,6 +1340,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             create_starter,
             resource_uses,
             replace_resource,
+            documents::open_documents,
+            documents::add_document,
+            documents::document_of,
+            documents::close_document,
+            documents::open_experiment_copy,
+            documents::document_experiment,
             get_catalog,
             get_document,
             new_document,
@@ -1124,11 +1356,23 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             disk_status,
             reload_document,
             connection_candidates,
+            insertion_offer,
+            document_changes,
+            followers,
+            wire_ends,
+            conversions,
+            reach,
+            arrangement,
+            apply_edits_moving,
             check_expression,
             literal_overlays,
             placements_for,
             move_handle,
+            move_shape,
+            remove_handle,
             create_geometry,
+            shape_values,
+            place_shape,
             image_histogram,
             image_profile,
             output_plot,
@@ -1157,6 +1401,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             debug_run_to,
             new_from_template,
             e2e_dialog_answer,
+            answer_leaving,
             debug_settings,
             debug_evaluate,
             workbench::preview,
@@ -1164,6 +1409,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             workbench::apply_patch,
             workbench::profile_workflow,
             workbench::record_workflow,
+            workbench::set_aside,
+            workbench::keep_experiment_copy,
+            workbench::evaluate_expression,
+            learning::demonstrate,
+            learning::steps_reached,
+            learning::begin_example,
+            tasks::window_tasks,
+            tasks::window_task_cancel,
             workbench::workbench_ask,
             new_dataset,
             open_dataset,
@@ -1218,27 +1471,90 @@ mod tests {
 
     #[test]
     fn closing_asks_only_when_something_would_be_lost() {
-        let mut session = Session::new(Arc::new(build_registry(&Default::default()).unwrap()));
-        assert!(unsaved_work(&session, false).is_empty());
-        assert_eq!(unsaved_work(&session, true), ["the calibration project"]);
-        session
+        let registry = Arc::new(build_registry(&Default::default()).unwrap());
+        let state = AppState::new(registry, Default::default());
+        state.add();
+        state.add();
+        assert!(unsaved_work(&state.all(), false).is_empty());
+        assert_eq!(
+            unsaved_work(&state.all(), true),
+            ["the calibration project"]
+        );
+        (state.all()[1].session())
             .apply(EditCommand::AddNode {
                 id: Some("sum".parse().unwrap()),
                 node_type: "std.math.add".parse().unwrap(),
                 position: None,
             })
             .unwrap();
-        assert_eq!(unsaved_work(&session, false), ["the workflow"]);
+        assert_eq!(unsaved_work(&state.all(), false), ["a new workflow"]);
+    }
+
+    /// *Save* of the system's question when the window does not answer: what
+    /// has a file is saved, a file another program changed is not replaced,
+    /// and what cannot be saved is said and stays.
+    #[test]
+    fn closing_with_save_saves_what_it_may_and_says_what_it_did_not() {
+        let example = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../examples/foreground-ratio/foreground_ratio.ovflow.json");
+        let folder = std::env::temp_dir().join(format!("ov-closing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let [mine, theirs] = ["mine", "theirs"].map(|name| {
+            let file = folder.join(format!("{name}.ovflow.json"));
+            std::fs::copy(&example, &file).unwrap();
+            file
+        });
+        let registry = Arc::new(build_registry(&Default::default()).unwrap());
+        let state = AppState::new(registry.clone(), Default::default());
+        for file in [&mine, &theirs] {
+            let mut session = Session::new(registry.clone());
+            session.open(file).unwrap();
+            state.insert(session, None);
+        }
+        state.add();
+        let edit = |document: &Arc<documents::Document>, id: &str| {
+            (document.session())
+                .apply(EditCommand::AddNode {
+                    id: Some(id.parse().unwrap()),
+                    node_type: "std.math.add".parse().unwrap(),
+                    position: None,
+                })
+                .unwrap();
+        };
+        let all = state.all();
+        for document in &all {
+            edit(document, "sum");
+        }
+        let changed = std::fs::read_to_string(&theirs).unwrap() + "\n";
+        std::fs::write(&theirs, &changed).unwrap();
+        let left = save_all(&all);
+        assert_eq!(
+            left,
+            [
+                "theirs.ovflow.json (another program changed its file)",
+                "a new workflow (it has no file yet)"
+            ]
+        );
+        assert!(std::fs::read_to_string(&mine).unwrap().contains("\"sum\""));
+        assert_eq!(std::fs::read_to_string(&theirs).unwrap(), changed);
+        assert_eq!(
+            unsaved_work(&all, false),
+            ["theirs.ovflow.json", "a new workflow"]
+        );
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     /// A state whose session has run the example workflow once.
     fn state_after_run() -> (AppState, RunView) {
         let example = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../examples/foreground-ratio/foreground_ratio.ovflow.json");
-        let mut session = Session::new(Arc::new(build_registry(&Default::default()).unwrap()));
+        let registry = Arc::new(build_registry(&Default::default()).unwrap());
+        let mut session = Session::new(registry.clone());
         session.open(&example).unwrap();
-        let run = session.run().unwrap();
-        let state = AppState::new(session, None);
+        let state = AppState::new(registry, Default::default());
+        let id = state.insert(session, None);
+        let run = state.get(id).unwrap().session().run().unwrap();
         (state, run)
     }
 
@@ -1285,6 +1601,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &format!("/{}", info.handle.0),
             None,
         );
@@ -1312,6 +1629,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &format!("/{}", info.handle.0),
             Some("max=2"),
         );
@@ -1339,6 +1657,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &path,
             Some("x=0&y=0&w=2&h=1&level=0"),
         );
@@ -1353,6 +1672,7 @@ mod tests {
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &path,
             Some("x=99999&y=0&w=1&h=1"),
         );
@@ -1364,31 +1684,46 @@ mod tests {
         let (state, run) = state_after_run();
         let info = first_image(&run);
 
-        let unknown = image_response(&state, &studio(), &data(), "/987654321", None);
+        let unknown = image_response(
+            &state,
+            &studio(),
+            &data(),
+            &learning::Demonstrations::default(),
+            "/987654321",
+            None,
+        );
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
 
-        let malformed = image_response(&state, &studio(), &data(), "/not-a-handle", None);
+        let malformed = image_response(
+            &state,
+            &studio(),
+            &data(),
+            &learning::Demonstrations::default(),
+            "/not-a-handle",
+            None,
+        );
         assert_eq!(malformed.status(), StatusCode::BAD_REQUEST);
 
         // A new run releases the previous run's images: the old handle must
         // not resolve to anything, least of all to a different image.
-        let again = state.session().run().unwrap();
+        let again = state.all()[0].session().run().unwrap();
         assert_ne!(first_image(&again).handle, info.handle);
         let stale = image_response(
             &state,
             &studio(),
             &data(),
+            &learning::Demonstrations::default(),
             &format!("/{}", info.handle.0),
             None,
         );
         assert_eq!(stale.status(), StatusCode::NOT_FOUND);
-        assert_eq!(state.session().retained_images(), 4);
+        assert_eq!(state.all()[0].session().retained_images(), 4);
     }
 
     #[test]
     fn errors_cross_the_boundary_as_structured_data() {
         let (state, _) = state_after_run();
-        let error = state
+        let error = state.all()[0]
             .session()
             .apply(serde_json::from_str(r#"{"op": "remove_nodes", "nodes": ["nope"]}"#).unwrap())
             .map_err(view)

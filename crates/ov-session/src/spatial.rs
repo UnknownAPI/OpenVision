@@ -13,6 +13,7 @@ use ov_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::carry::PictureSpace;
 use crate::images::ImageInfo;
 
 /// Why two images are, or are not, spatially related.
@@ -198,6 +199,11 @@ pub fn relate_through(
 /// frames → not related (`images-not-registered`, `no-frame-relationship`);
 /// a mapping that is not invertible → `invalid-pixel-mapping`.
 pub fn relate(a: &ImageInfo, b: &ImageInfo) -> ImageRelation {
+    relate_pictures(&a.into(), &b.into())
+}
+
+/// [`relate`] of pictures that are not at hand, only where they are.
+pub fn relate_pictures(a: &PictureSpace, b: &PictureSpace) -> ImageRelation {
     for (name, info) in [("first", a), ("second", b)] {
         if info.to_frame.inverse().is_none() || info.to_source.inverse().is_none() {
             return unrelated(
@@ -530,6 +536,76 @@ pub enum MeasureShape {
         from: [f64; 2],
         to: [f64; 2],
     },
+}
+
+impl MeasureShape {
+    /// The points a person gives to draw it, and its corners if it has any:
+    /// what a value of a type is created from to see whether it is this shape.
+    pub(crate) fn given(&self) -> Vec<Vec<[f64; 2]>> {
+        match self {
+            Self::Segment { from, to } => vec![vec![*from, *to]],
+            Self::Circle { center, radius } => {
+                vec![vec![*center, [center[0] + radius, center[1]]]]
+            }
+            Self::Rectangle {
+                x,
+                y,
+                width,
+                height,
+            } => {
+                let (right, bottom) = (x + width, y + height);
+                vec![
+                    vec![[*x, *y], [right, bottom]],
+                    vec![[*x, *y], [right, *y], [right, bottom], [*x, bottom]],
+                ]
+            }
+            Self::Polygon { points } | Self::Polyline { points } => vec![points.clone()],
+            Self::Angle { .. } => Vec::new(),
+        }
+    }
+
+    /// Whether an overlay draws exactly this shape and nothing else. Corners
+    /// may be told in the other direction or from another one on.
+    pub(crate) fn is_drawn_by(&self, overlay: &ov_core::Overlay) -> bool {
+        use ov_core::Shape;
+        let near = |a: f64, b: f64| (a - b).abs() <= 1e-6 * (1.0 + a.abs().max(b.abs()));
+        let at = |a: &[f64; 2], b: &[f64; 2]| near(a[0], b[0]) && near(a[1], b[1]);
+        let [shape] = overlay.shapes.as_slice() else {
+            return false;
+        };
+        match (self, shape) {
+            (Self::Circle { center, radius }, Shape::Circle { x, y, radius: r }) => {
+                at(center, &[*x, *y]) && near(*radius, *r)
+            }
+            (Self::Circle { .. }, _) => false,
+            (_, Shape::Polyline { points, closed }) => {
+                let is_closed = matches!(self, Self::Rectangle { .. } | Self::Polygon { .. });
+                if *closed != is_closed {
+                    return false;
+                }
+                let Some(mine) = self.given().pop() else {
+                    return false;
+                };
+                let n = mine.len();
+                let turns = if *closed { n } else { 1 };
+                let back: Vec<_> = mine.iter().rev().copied().collect();
+                n == points.len()
+                    && [mine, back].iter().any(|way| {
+                        (0..turns).any(|by| (0..n).all(|i| at(&way[(i + by) % n], &points[i])))
+                    })
+            }
+            _ => false,
+        }
+    }
+}
+
+/// A value that is a shape drawn on an image.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShapeValue {
+    #[serde(rename = "type")]
+    pub ty: ov_core::TypeId,
+    pub value: ov_core::Literal,
 }
 
 /// One measured value.
