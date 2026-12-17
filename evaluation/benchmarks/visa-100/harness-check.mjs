@@ -28,6 +28,10 @@ if (!workspace || !ovMcp) throw new Error("usage: node harness-check.mjs --works
 
 const MODEL = "fake/scripted";
 let prices = { prompt: "0.000001", completion: "0.000002" };
+// When set, the connection of that request (by number) is cut.
+let cutAt = -1;
+// The script starts again with every run.
+let runStart = 0;
 const seen = [];
 const call = (name, args) => ({ id: `c${seen.length}`, type: "function", function: { name, arguments: JSON.stringify(args) } });
 const script = [
@@ -50,7 +54,8 @@ const server = createServer((req, res) => {
     }
     const sent = JSON.parse(body);
     seen.push(sent);
-    const turn = script[Math.min(seen.length - 1, script.length - 1)];
+    if (seen.length === cutAt) { req.socket.destroy(); return; }
+    const turn = script[Math.min(seen.length - 1 - runStart, script.length - 1)];
     const message = turn ? { role: "assistant", content: "", tool_calls: turn } : { role: "assistant", content: "Report: {\"done\": true}" };
     res.end(JSON.stringify({ choices: [{ message }], usage: { prompt_tokens: 1000, completion_tokens: 10, cost: 0.0001 } }));
   });
@@ -65,6 +70,7 @@ const expect = (what, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"}
 // 1. The orchestrated configuration.
 // The fake server answers while the harness runs, so it runs as a child.
 const asyncRun = (extra) => new Promise((resolve) => {
+  runStart = seen.length;
   const child = spawn(process.execPath, [join(here, "agent.mjs"), "--model", MODEL, "--stage", "3", "--workspace", workspace,
     "--ov-mcp", ovMcp, "--endpoint", endpoint, "--results", out, ...extra],
     { env: { ...process.env, OPENROUTER_API_KEY: "fake-key-for-the-local-fixture" } });
@@ -108,7 +114,17 @@ expect("the system message and the newest message are cache breakpoints",
   JSON.stringify(marks(lastTurn)) === JSON.stringify([0, newest]), JSON.stringify(marks(lastTurn)));
 expect("without --cache nothing is marked", seen.slice(0, plainSent).every((s) => marks(s).length === 0));
 
-// 3. The spending guard: one request could cost more than is left.
+// 3. A connection cut in the middle of the run: the harness still writes
+// its record, with what was spent before.
+cutAt = seen.length + 3;
+const cut = await asyncRun(["--config", "orchestrated"]);
+const cutRecord = readdirSync(out).filter((f) => f.endsWith("-orchestrated.json")).sort()
+  .map((f) => JSON.parse(readFileSync(join(out, f), "utf8"))).find((r) => r.stop?.startsWith("harness error"));
+expect("a failure in the middle of a run still leaves its record", cut.code === 0 && cutRecord?.usage?.cost > 0,
+  `${cut.code} ${cut.text.slice(-400)}`);
+cutAt = -1;
+
+// 4. The spending guard: one request could cost more than is left.
 prices = { prompt: "1", completion: "1" };
 const before = seen.length;
 const second = await asyncRun([]);

@@ -215,6 +215,8 @@ function boundImages() {
 }
 
 let closing = false;
+// Whatever goes wrong, the record is written: what was spent stays counted.
+try {
 while (true) {
   const over = record.calls.length >= maxCalls ? "call budget"
     : (Date.now() - started) / 1000 > maxSeconds ? "time budget"
@@ -327,6 +329,9 @@ while (true) {
     messages.push({ role: "user", about: `turn ${record.turns.length}`, content: [{ type: "text", text: "Images returned by the tools above:" },
       ...images.map((c) => ({ type: "image_url", image_url: { url: `data:${c.mimeType};base64,${c.data}` } }))] });
   }
+}
+} catch (error) {
+  stop = `harness error: ${error.stack ?? error}`;
 }
 
 record.seconds = Math.round((Date.now() - started) / 1000);
