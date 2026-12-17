@@ -9,7 +9,7 @@ rust-version.workspace = true
 [features]
 # Derives TypeScript bindings (used by frontends; off by default).
 ts = ["dep:ts-rs"]
-# Derives JSON Schemas of requests (for agents; ADR 0090).
+# Derives JSON Schemas of requests (for agents; ADR 0092).
 schema = ["dep:schemars"]
 
 [dependencies]
