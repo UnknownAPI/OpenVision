@@ -116,11 +116,13 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Search the catalog",
             Permission::Read,
             true,
-            "Lists catalog entries of one kind, optionally filtered by words (all must occur in id, name or description; id matches rank first), node category or extension; paginated and deterministic.",
+            "Lists catalog entries of one kind, optionally filtered by words (all must occur in id, name or description; id matches rank first), node category, extension, or for nodes by the type of an input or output port (`input_type`, `output_type`: a type id such as `core.image`); paginated and deterministic.",
             object(
                 json!({
                     "kind": {"type": "string", "enum": ["nodes", "types", "functions", "operations", "extensions", "agent_tools", "capabilities", "backends"]},
                     "query": {"type": "string"},
+                    "input_type": {"type": "string", "description": "Nodes with an input port of this type (also inside a list or optional)."},
+                    "output_type": {"type": "string", "description": "Nodes with an output port of this type."},
                     "category": {"type": "string", "description": "Node category, e.g. `Regions`."},
                     "extension": {"type": "string", "description": "Extension id, e.g. `openvision.std`."},
                     "cursor": cursor, "limit": limit
@@ -133,13 +135,14 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Describe a catalog entry",
             Permission::Read,
             true,
-            "The full definition of one node type (ports, types, defaults, capabilities), type (fields, variants, units, invariants, overlay and placement support), function (all signatures), structured operation, extension, agent tool, or the expression language.",
+            "The full definition of catalog entries: node types (ports, types, defaults, capabilities), types (fields, variants, units, invariants, overlay and placement support), functions (all signatures), structured operations, extensions, agent tools, the expression language, or an edit command of `edit_workflow` (its complete schema, derived from the type that reads it). Several at once with `ids` (at most 20): read every node you plan to use in one call before building.",
             object(
                 json!({
-                    "kind": {"type": "string", "enum": ["node", "type", "function", "operation", "extension", "agent_tool", "expression_language"]},
-                    "id": {"type": "string", "description": "The entry's id; any text for `expression_language`."}
+                    "kind": {"type": "string", "enum": ["node", "type", "function", "operation", "extension", "agent_tool", "expression_language", "edit_command"]},
+                    "id": {"type": "string", "description": "The entry's id; any text for `expression_language`; for `edit_command` its `op` (`add_node`, `connect`, …), or leave it out to list them."},
+                    "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 20, "description": "Several entries of the same kind instead of `id`."}
                 }),
-                &["kind", "id"],
+                &["kind"],
             ),
         ),
         spec(
@@ -241,7 +244,7 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             "Edit a workflow",
             Permission::Edit,
             false,
-            "Applies edit commands as one transaction (one revision, one undo step) or, with `dry_run`, only evaluates them. Commands are the editing session's (`add_node`, `connect`, `set_binding`, `set_variable`, `remove_node`, …; see docs/mcp.md); an operation may carry `\"ref\"` and later ones refer to what it created with `{\"$ref\": name}`. `policy` `structural` accepts a draft, `executable` requires a workflow that compiles. A change needs the document's current `expected_revision`; on any error nothing changes.",
+            "Applies edit commands as one transaction (one revision, one undo step) or, with `dry_run`, only evaluates them. Commands are the editing session's (`add_node`, `connect`, `set_binding`, `set_variable`, `remove_node`, …): `describe` with kind `edit_command` gives each one's schema; read it before a first edit; an operation may carry `\"ref\"` and later ones refer to what it created with `{\"$ref\": name}`. `policy` `structural` accepts a draft, `executable` requires a workflow that compiles. A change needs the document's current `expected_revision`; on any error nothing changes.",
             object(
                 json!({
                     "document": document(),

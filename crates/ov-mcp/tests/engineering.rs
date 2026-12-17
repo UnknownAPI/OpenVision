@@ -1,0 +1,163 @@
+//! The engineering operations of M9.5 phase 1b (ADR 0092) through
+//! `AgentService::call`: batch discovery, edit command schemas and
+//! refusals that say where a request is wrong.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::path::{Path, PathBuf};
+
+use ov_mcp::{AgentService, Config, Permission, ToolError};
+use serde_json::{Value, json};
+
+fn workspace(name: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("ov-mcp-eng-{name}"));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    root
+}
+
+fn service(root: &Path, profile: Permission) -> AgentService {
+    let config = Config::new(&[root.to_path_buf()], profile).unwrap();
+    AgentService::new(ov_mcp::registry().unwrap(), config)
+}
+
+fn call(service: &mut AgentService, tool: &str, args: Value) -> Value {
+    match service.call(tool, args, None) {
+        Ok(output) => output.json,
+        Err(error) => panic!("{tool} failed: {}", error.to_json()),
+    }
+}
+
+fn fail(service: &mut AgentService, tool: &str, args: Value) -> ToolError {
+    match service.call(tool, args, None) {
+        Ok(output) => panic!("{tool} succeeded: {}", output.json),
+        Err(error) => error,
+    }
+}
+
+#[test]
+fn several_nodes_are_described_in_one_call() {
+    let root = workspace("describe");
+    let mut s = service(&root, Permission::Read);
+    let first: Vec<String> = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "limit": 3}),
+    )["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["id"].as_str().unwrap().to_owned())
+        .collect();
+    let mut ids: Vec<Value> = first.iter().map(|i| json!(i)).collect();
+    ids.push(json!("std.no.such.node"));
+    let out = call(&mut s, "describe", json!({"kind": "node", "ids": ids}));
+    let entries = out["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 3);
+    for (e, id) in entries.iter().zip(&first) {
+        assert_eq!(e["id"], json!(id));
+        assert_eq!(e["item"]["definition"]["id"], json!(id), "{e}");
+    }
+    assert_eq!(out["not_found"], json!(["std.no.such.node"]));
+    let e = fail(
+        &mut s,
+        "describe",
+        json!({"kind": "node", "ids": vec!["a"; 21]}),
+    );
+    assert_eq!(e.code, "invalid-arguments");
+}
+
+#[test]
+fn nodes_are_found_by_the_types_of_their_ports() {
+    let root = workspace("types");
+    let mut s = service(&root, Permission::Read);
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "input_type": "core.image", "output_type": "core.bool", "limit": 100}),
+    );
+    let items = found["items"].as_array().unwrap();
+    assert!(!items.is_empty(), "{found}");
+    let ids: Vec<Value> = items.iter().take(20).map(|i| i["id"].clone()).collect();
+    let described = call(&mut s, "describe", json!({"kind": "node", "ids": ids}));
+    for e in described["entries"].as_array().unwrap() {
+        let d = &e["item"]["definition"];
+        let mentions = |ports: &Value, ty: &str| {
+            ports.as_array().unwrap().iter().any(|p| {
+                let p = p.as_object().unwrap();
+                let ty_of = p.get("type").or_else(|| p.get("ty")).unwrap();
+                ty_of.to_string().contains(&format!("\"{ty}\""))
+            })
+        };
+        assert!(mentions(&d["inputs"], "core.image"), "{}", d["id"]);
+        assert!(mentions(&d["outputs"], "core.bool"), "{}", d["id"]);
+    }
+    let all = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "limit": 1}),
+    );
+    assert!(found["total"].as_u64().unwrap() < all["total"].as_u64().unwrap());
+    let e = fail(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "types", "input_type": "core.image"}),
+    );
+    assert_eq!(e.code, "invalid-arguments");
+}
+
+#[test]
+fn edit_commands_have_schemas_and_a_wrong_shape_is_explained() {
+    let root = workspace("edit");
+    let mut s = service(&root, Permission::Edit);
+    let list = call(&mut s, "describe", json!({"kind": "edit_command"}));
+    let commands = list["commands"].as_array().unwrap();
+    assert!(
+        commands.contains(&json!("add_node")) && commands.contains(&json!("connect")),
+        "{list}"
+    );
+    let add = call(
+        &mut s,
+        "describe",
+        json!({"kind": "edit_command", "id": "add_node"}),
+    );
+    assert_eq!(
+        add["item"]["schema"]["properties"]["op"]["const"],
+        "add_node"
+    );
+    assert!(
+        add["item"]["schema"]["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("node_type")),
+        "{add}"
+    );
+
+    let doc = call(&mut s, "new_workflow", json!({"name": "probe"}))["document"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // The baseline's stage 11 mistake: a command without `op`.
+    let e = fail(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "dry_run": true, "operations": [{"id": "blobs", "node_type": "std.segment.blobs"}]}),
+    );
+    let problems = e.details.as_ref().unwrap()["problems"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(problems[0]["path"], "/operations/0/op", "{}", e.to_json());
+    assert_eq!(problems[0]["problem"], "missing");
+    assert!(e.message.contains("/operations/0/op"));
+    // A command that refers to an earlier one by `$ref` is not a problem.
+    let fine = call(
+        &mut s,
+        "edit_workflow",
+        json!({"document": doc, "dry_run": true, "operations": [
+            {"op": "add_node", "ref": "a", "node_type": "std.image.load"},
+            {"op": "remove_nodes", "nodes": [{"$ref": "a"}]}
+        ]}),
+    );
+    assert!(fine["outcome"].is_object(), "{fine}");
+}

@@ -624,9 +624,19 @@ impl AgentService {
         let query = optional_string(args, "query")?.unwrap_or("").trim();
         let category = optional_string(args, "category")?;
         let extension = optional_string(args, "extension")?;
+        let typed = self.nodes_by_port_type(
+            optional_string(args, "input_type")?,
+            optional_string(args, "output_type")?,
+        );
+        if typed.is_some() && kind != "nodes" {
+            return Err(ToolError::invalid_arguments(
+                "`input_type` and `output_type` apply to kind `nodes`",
+            ));
+        }
         let mut scored: Vec<(u32, Entry)> = self
             .entries(kind)?
             .into_iter()
+            .filter(|e| typed.as_ref().is_none_or(|t| t.contains(&e.id)))
             .filter(|e| category.is_none_or(|c| e.category.eq_ignore_ascii_case(c)))
             .filter(|e| extension.is_none_or(|x| e.extension == x))
             .filter_map(|e| {
@@ -646,8 +656,60 @@ impl AgentService {
         ))
     }
 
+    /// The node types with an input (and an output) port whose type is or
+    /// contains the given type id; `None` when neither is asked.
+    fn nodes_by_port_type(
+        &self,
+        input: Option<&str>,
+        output: Option<&str>,
+    ) -> Option<std::collections::BTreeSet<String>> {
+        if input.is_none() && output.is_none() {
+            return None;
+        }
+        let mentions = |ty: &ov_core::Type, id: &str| {
+            serde_json::to_string(ty).is_ok_and(|t| t.contains(&format!("\"{id}\"")))
+        };
+        Some(
+            self.registry
+                .nodes()
+                .filter(|n| {
+                    input.is_none_or(|i| n.definition.inputs.iter().any(|p| mentions(&p.ty, i)))
+                        && output
+                            .is_none_or(|o| n.definition.outputs.iter().any(|p| mentions(&p.ty, o)))
+                })
+                .map(|n| n.definition.id.as_str().to_owned())
+                .collect(),
+        )
+    }
+
     fn describe(&self, args: &Args) -> Result<Value, ToolError> {
         let kind = string(args, "kind")?;
+        if let Some(ids) = args.get("ids").and_then(Value::as_array) {
+            if ids.len() > 20 {
+                return Err(ToolError::invalid_arguments("at most 20 `ids` at once"));
+            }
+            let mut found = Vec::new();
+            let mut missing = Vec::new();
+            for id in ids.iter().filter_map(Value::as_str) {
+                let mut one = args.clone();
+                one.remove("ids");
+                one.insert("id".into(), id.into());
+                match self.describe(&one) {
+                    Ok(v) => {
+                        found.push(json!({"id": id, "item": v.get("item").cloned().unwrap_or(v)}))
+                    }
+                    Err(e) if e.code == "not-found" => missing.push(id.to_owned()),
+                    Err(e) => return Err(e),
+                }
+            }
+            return Ok(result(
+                "describe",
+                json!({"kind": kind, "entries": found, "not_found": missing}),
+            ));
+        }
+        if kind == "edit_command" {
+            return describe_edit_command(optional_string(args, "id")?);
+        }
         let id = string(args, "id")?;
         let missing = || ToolError::new("not-found", format!("there is no {kind} `{id}`"));
         let definition = match kind {
@@ -1050,12 +1112,32 @@ impl AgentService {
                 .to_owned(),
             operations,
         };
+        let shapes = edit_command_problems(&patch.operations);
         let (id, session) = self.document(args)?;
         let outcome = if dry_run {
-            session.check_patch(&patch)?
+            session.check_patch(&patch)
         } else {
-            session.apply_patch(&patch)?
+            session.apply_patch(&patch)
         };
+        // A command of the wrong shape: say where, against its schema.
+        let outcome = outcome.map_err(|e| {
+            let e = ToolError::from(e);
+            if shapes.is_empty() {
+                e
+            } else {
+                let more = match shapes.len() {
+                    1 => String::new(),
+                    n => format!(" (and {} more)", n - 1),
+                };
+                let message = format!(
+                    "not an edit command {}{more}; `describe` with kind `edit_command` gives each command's schema",
+                    shapes[0].line()
+                );
+                let mut details = e.details.clone().unwrap_or_else(|| json!({}));
+                details["problems"] = json!(shapes);
+                ToolError { message, details: Some(details), ..e }
+            }
+        })?;
         Ok(result(
             "edit_workflow",
             json!({"document": id, "outcome": outcome}),
@@ -2299,6 +2381,50 @@ fn edges_of(nodes: &serde_json::Map<String, Value>) -> Vec<(String, String)> {
 /// A node's path in a run: its id at the top level, inside subgraph runs
 /// the steps that lead there (`call/0/hole`: node, run index, …, node),
 /// as `run_workflow` lists them.
+/// The schema of one edit command, or the list of them.
+fn describe_edit_command(op: Option<&str>) -> Result<Value, ToolError> {
+    let full = crate::schema::full::<ov_session::EditCommand>();
+    let Some(op) = op else {
+        return Ok(result(
+            "describe",
+            json!({"kind": "edit_command", "commands": crate::schema::operations(&full, "op"),
+                   "note": "Each command may also carry `ref` (a name) so that a later command of the same transaction uses what it created as {\"$ref\": name}."}),
+        ));
+    };
+    let schema = crate::schema::operation(&full, "op", op)
+        .ok_or_else(|| ToolError::new("not-found", format!("there is no edit command `{op}`")))?;
+    Ok(result(
+        "describe",
+        json!({"kind": "edit_command", "id": op, "item": {"schema": schema,
+               "ref": "optional: a name for what this command creates, used later as {\"$ref\": name}"}}),
+    ))
+}
+
+/// What is wrong with the shapes of a transaction's commands, each checked
+/// against its derived schema; `ref` and `{"$ref": …}` are the patch's own.
+fn edit_command_problems(operations: &[Value]) -> Vec<crate::schema::Problem> {
+    let full = crate::schema::full::<ov_session::EditCommand>();
+    let mut problems = Vec::new();
+    for (i, op) in operations.iter().enumerate() {
+        let mut op = op.clone();
+        if let Some(o) = op.as_object_mut() {
+            o.remove("ref");
+        }
+        let schema = op
+            .get("op")
+            .and_then(Value::as_str)
+            .and_then(|name| crate::schema::operation(&full, "op", name));
+        for mut p in crate::schema::check(&op, schema.as_ref().unwrap_or(&full)) {
+            p.path = format!(
+                "/operations/{i}{}",
+                if p.path == "/" { "" } else { &p.path }
+            );
+            problems.push(p);
+        }
+    }
+    problems
+}
+
 fn node_path(path: &str) -> Result<String, ToolError> {
     let parts: Vec<&str> = path.split('/').collect();
     let valid = parts.len() % 2 == 1

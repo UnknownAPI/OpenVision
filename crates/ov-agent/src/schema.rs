@@ -249,6 +249,14 @@ fn walk(
     if depth > 64 {
         return;
     }
+    // A reference of a transaction (`{"$ref": name}`) stands for what an
+    // earlier command created; the service resolves and checks it.
+    if value
+        .as_object()
+        .is_some_and(|o| o.len() == 1 && o.contains_key("$ref"))
+    {
+        return;
+    }
     let merged = merge(schema, defs);
     let schema = &merged;
     let at = |problem, expected: Value| Problem {
@@ -551,6 +559,32 @@ fn portable(
     }
 }
 
+impl Problem {
+    /// One line for a message: the place, the problem, what was found and,
+    /// when it is short, what was expected (the details keep all of it).
+    pub fn line(&self) -> String {
+        let expected = self.expected.to_string();
+        let expected = if expected.len() > 160 {
+            match self.expected.get("one_of").and_then(Value::as_array) {
+                Some(values) => format!("one of {} values, listed in the details", values.len()),
+                None => "see the details".to_owned(),
+            }
+        } else {
+            expected
+        };
+        let found = self.found.to_string();
+        let found = if found.len() > 80 {
+            format!("{}…", &found[..found.floor_char_boundary(80)])
+        } else {
+            found
+        };
+        format!(
+            "at `{}`: {}, found {found}, expected {expected}",
+            self.path, self.problem
+        )
+    }
+}
+
 /// A request of a service, or a refusal that says what is wrong in it.
 pub fn parse<T: JsonSchema + serde::de::DeserializeOwned + 'static>(
     asked: Value,
@@ -565,14 +599,17 @@ pub fn parse<T: JsonSchema + serde::de::DeserializeOwned + 'static>(
                 Some(s) => check(&asked, &s),
                 None => check(&asked, &schema),
             };
-            let first = problems.first().map_or(String::new(), |p| {
-                format!(
-                    " at `{}`: {} (expected {}, found {})",
-                    p.path, p.problem, p.expected, p.found
-                )
-            });
+            // The checker's account when it has one; serde's otherwise.
+            let what = match problems.first() {
+                Some(p) => p.line(),
+                None => e.to_string(),
+            };
+            let more = match problems.len() {
+                0 | 1 => String::new(),
+                n => format!(" (and {} more)", n - 1),
+            };
             Err(crate::ToolError::invalid_arguments(format!(
-                "`request`: {e}{first}; `{catalog}` with `op` gives the operation's complete schema"
+                "`request` {what}{more}; `{catalog}` with `op` gives the operation's complete schema"
             ))
             .with_details(json!({"op": op, "problems": problems, "schema_from": catalog})))
         }
