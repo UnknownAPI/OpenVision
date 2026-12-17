@@ -130,6 +130,11 @@ node native/onnxruntime/smoke.mjs        # the package, outside the developer en
   - the packaged **release** application (no test build; driven through
     WebView2's remote debugging) opens `classify_brightness` and runs it
     on ONNX Runtime: `dark`, 0.96705 as computed by hand.
+    On hosted runners (`OV_SMOKE_APP=check`, the release workflow) WebView2
+    takes no debugging port from outside a release build; there the
+    application classifies in its headless check mode (`openvision-studio
+    --check`) and is started to open its window (docs/releasing.md,
+    "Verification limits").
 - **Not verified.** A machine without the Visual C++ runtime installed
   (this one has it in System32, so the app-local copies were not what
   made it work); an installer (`pnpm tauri build` with bundling) and

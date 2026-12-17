@@ -60,6 +60,9 @@ CI (`.github/workflows/ci.yml`) runs three independent jobs: `headless`
 (check, test, build) and `desktop` (Clippy, adapter tests, application
 build, end-to-end on Windows). It runs on every push to a pull request.
 
+Release packages (installers, CLI archives, both variants, every platform) are
+built by `.github/workflows/release.yml`: see [releasing.md](releasing.md).
+
 ## Layout
 
 ```
@@ -162,6 +165,16 @@ Apache-2.0) or `(MIT OR Apache-2.0) AND Unicode-3.0` (`cargo metadata`,
 2026-12-11). The pretrained models and photographs it is run on are fetched
 on purpose by `fixtures/pretrained/fetch.mjs` and never committed; their
 licences are in `fixtures/pretrained/manifest.json`.
+
+Tools that build the release packages (`.github/workflows/release.yml`,
+[releasing.md](releasing.md)), fetched by the Tauri CLI at build time; a part
+of some of them ends up in a package:
+
+| Tool | Used by | In the package | Licence |
+| --- | --- | --- | --- |
+| NSIS | the Windows `-setup.exe` | the installer's own code | zlib/libpng; parts bzip2 and CPL-1.0 |
+| WiX Toolset 3 | the Windows `.msi` | the MSI's custom-action helpers | MS-RL |
+| linuxdeploy, AppImage runtime (appimagetool) | the Linux `.AppImage` | the AppImage runtime | MIT |
 
 Native libraries of a build with OpenCV (`native/opencv/vcpkg.json`, linked
 statically; a distributed binary carries their notices, docs/opencv.md):
