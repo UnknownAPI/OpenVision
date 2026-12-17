@@ -114,10 +114,12 @@ if (modelFrom) {
     { resource, path: "inspect_model.ovflow.json", overwrite: true, decision: { threshold: 500 } });
   check("no threshold without a source", unsourced.error?.code === "no-decision", unsourced.error?.message);
   const sourced = await step("with a threshold and its source", "create_starter_workflow",
-    { resource, path: "inspect_model.ovflow.json", overwrite: true, decision: { threshold: 500, threshold_source: "a demonstration value of this proof, not a tolerance" } });
+    { resource, path: "inspect_model.ovflow.json", overwrite: true, decision: { threshold: 500, threshold_source: "a demonstration value of this proof, not a tolerance", review_margin: 200 } });
   const decided = await ask("pass or fail on validation", "data_run", { op: "run_samples", workflow: { path: "inspect_model.ovflow.json" },
-    request: { query: validation, limit: 20, outputs: ["defect_area", "pass"] } });
+    request: { query: validation, limit: 20, outputs: ["defect_area", "pass", "review_required"] } });
   check("a proposed decision runs", sourced.decision?.approved === false && decided.answer?.outputs?.pass?.valid === 20, JSON.stringify(decided.answer?.outputs ?? decided.error).slice(0, 300));
+  check("parts near the threshold are sent for review", sourced.decision?.review?.approved === false && decided.answer?.outputs?.review_required?.valid === 20,
+    JSON.stringify(decided.answer?.outputs?.review_required ?? decided.error).slice(0, 300));
 }
 
 await mcp.close();

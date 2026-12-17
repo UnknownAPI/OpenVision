@@ -813,7 +813,7 @@ impl Task {
             {
                 steps.push(json!({"tool": "create_starter_workflow",
                     "why": format!("model {} exists and no workflow was made in this task: this makes an inspection from it in one call, the image as its input; its decision stays open until you give a threshold with its source", m.id),
-                    "arguments": {"resource": m.resource, "to": "workflows/<name>.ovflow.json"}}));
+                    "arguments": {"resource": m.resource, "path": "workflows/<name>.ovflow.json"}}));
             }
             steps.push(json!({"tool": "new_workflow",
                 "why": "or build the inspection yourself: `new_workflow`, then one `edit_workflow` with every operation (an operation's `ref` names what later ones use), then `save_workflow`"}));

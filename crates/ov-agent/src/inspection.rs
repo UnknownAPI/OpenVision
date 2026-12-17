@@ -14,6 +14,9 @@ pub struct Decision {
     /// Where the threshold comes from (a study, an experiment, a person's
     /// specification); recorded in the workflow.
     pub source: Option<String>,
+    /// An experimental band around the threshold in which a part goes to a
+    /// person for review; none when left out.
+    pub review_margin: Option<f64>,
 }
 
 /// What [`add_decision`] made, for the answer.
@@ -50,6 +53,17 @@ pub fn add_decision(
         .is_some_and(|t| !t.is_finite() || t < 0.0)
     {
         return Err(bad("the threshold is a finite number, 0 or more"));
+    }
+    if decision
+        .review_margin
+        .is_some_and(|m| !m.is_finite() || m < 0.0)
+    {
+        return Err(bad("the review margin is a finite number, 0 or more"));
+    }
+    if decision.review_margin.is_some() && decision.threshold.is_none() {
+        return Err(bad(
+            "a review margin is a band around a threshold: give the threshold and its source too",
+        ));
     }
     take_an_image(&mut workflow);
     let (measure, ty, about, expression) = match decoder.as_str() {
@@ -98,8 +112,20 @@ pub fn add_decision(
             workflow["outputs"]["pass"] = json!({"type": "core.bool",
                 "description": format!("Whether {measure} is at most `{limit}` ({source})."),
                 "source": {"node": "decision", "port": "result"}});
-            json!({"state": "proposed", "output": "pass", "rule": format!("{measure} <= {threshold}"), "input": limit,
-                   "source": source, "approved": false})
+            let mut made = json!({"state": "proposed", "output": "pass", "rule": format!("{measure} <= {threshold}"), "input": limit,
+                   "source": source, "approved": false,
+                   "invalid": "a run whose model or measure fails is invalid, not a rejection: no `pass` is published then"});
+            if let Some(margin) = decision.review_margin {
+                workflow["inputs"]["review_margin"] = json!({"type": "core.float", "default": margin,
+                    "description": format!("Experimental: a part whose {measure} lies within this distance of `{limit}` goes to a person for review. Proposed, not approved.")});
+                workflow["nodes"]["review"] = json!({"type": "std.value.identity", "type_version": 1,
+                    "inputs": {"value": {"expression": format!("@review_margin > 0 and abs($measure.result - @{limit}) <= @review_margin")}}});
+                workflow["outputs"]["review_required"] = json!({"type": "core.bool",
+                    "description": format!("Whether {measure} is too close to `{limit}` to decide without a person."),
+                    "source": {"node": "review", "port": "result"}});
+                made["review"] = json!({"output": "review_required", "input": "review_margin", "margin": margin, "approved": false});
+            }
+            made
         }
         ("ai.anomaly.decode", None, _) => {
             // The decoder's thresholds are the training's, recorded in the model.
@@ -178,6 +204,7 @@ mod tests {
             &Decision {
                 threshold: None,
                 source: None,
+                review_margin: None,
             },
         )
         .unwrap();
@@ -196,6 +223,7 @@ mod tests {
             &Decision {
                 threshold: None,
                 source: None,
+                review_margin: None,
             },
         )
         .unwrap();
@@ -208,6 +236,7 @@ mod tests {
             &Decision {
                 threshold: Some(10.0),
                 source: None,
+                review_margin: None,
             },
         );
         assert_eq!(unsourced.err().unwrap().code, "no-decision");
@@ -218,6 +247,7 @@ mod tests {
         let d = Decision {
             threshold: Some(120.0),
             source: Some("study e0003, choose_threshold".into()),
+            review_margin: None,
         };
         let (w, made) = add_decision(starter("ai.segment.semantic"), &d).unwrap();
         assert_eq!(made.decision["approved"], false);
@@ -234,5 +264,34 @@ mod tests {
         );
         let other = add_decision(starter("ai.classify"), &d);
         assert_eq!(other.err().unwrap().code, "no-decision");
+    }
+
+    #[test]
+    fn a_review_band_sends_close_parts_to_a_person() {
+        let d = Decision {
+            threshold: Some(500.0),
+            source: Some("study e0004".into()),
+            review_margin: Some(50.0),
+        };
+        let (w, made) = add_decision(starter("ai.segment.semantic"), &d).unwrap();
+        assert_eq!(made.decision["review"]["approved"], false);
+        assert_eq!(w["inputs"]["review_margin"]["default"], 50.0);
+        assert_eq!(
+            w["nodes"]["review"]["inputs"]["value"]["expression"],
+            "@review_margin > 0 and abs($measure.result - @max_defect_area) <= @review_margin"
+        );
+        assert_eq!(w["outputs"]["review_required"]["type"], "core.bool");
+        let without = Decision {
+            threshold: None,
+            source: None,
+            review_margin: Some(5.0),
+        };
+        assert_eq!(
+            add_decision(starter("ai.segment.semantic"), &without)
+                .err()
+                .unwrap()
+                .code,
+            "no-decision"
+        );
     }
 }

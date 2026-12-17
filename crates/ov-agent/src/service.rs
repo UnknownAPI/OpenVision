@@ -1689,6 +1689,7 @@ impl AgentService {
                     .get("threshold_source")
                     .and_then(Value::as_str)
                     .map(str::to_owned),
+                review_margin: d.get("review_margin").and_then(Value::as_f64),
             }),
             Some(_) => return Err(ToolError::invalid_arguments("`decision` is an object")),
         };

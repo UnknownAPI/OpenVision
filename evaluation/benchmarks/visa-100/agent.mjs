@@ -8,6 +8,17 @@
 //
 //   node agent.mjs --model <id> --stage N [--workspace DIR] [--ov-mcp PATH]
 //                  [--commit SHA] [--max-calls N] [--max-seconds N] [--max-cost USD]
+//                  [--config baseline|orchestrated]
+//
+// Configurations (recorded as `config`): `baseline` is the harness of the
+// controlled comparisons, unchanged: every tool declared, every image kept
+// in the history. `orchestrated` is a separately identified configuration:
+// the server lists tools progressively, the harness opens a server task for
+// the stage (goal and budgets) and reports its token and spending use to it,
+// and the history keeps the images of the last two calls that returned some
+// (older ones are replaced by a note; the model can ask for them again).
+// In both, no request is sent whose conservative estimate could take the
+// total over the authorized amount.
 //
 // No model id is built in: it is named on the command line and recorded.
 // The agent gets the MCP server's tools and one tool of the harness,
@@ -35,6 +46,9 @@ const exe = process.platform === "win32" ? ".exe" : "";
 const ovMcp = arg("ov-mcp", join(here, "../../../target/debug/ov-mcp" + exe));
 const commit = arg("commit", "unrecorded");
 if (!model) throw new Error("--model is required: no model is built in");
+const config = arg("config", "baseline");
+if (!["baseline", "orchestrated"].includes(config)) throw new Error("--config is baseline or orchestrated");
+const orchestrated = config === "orchestrated";
 const stage = STAGES[stageNumber];
 if (!stage) throw new Error(`no stage ${stageNumber}`);
 const maxCalls = Number(arg("max-calls", stage.calls));
@@ -69,9 +83,22 @@ if (!workspace) {
 }
 
 const profile = stage.profile ?? "run";
-const serverArgs = ["--root", root, "--profile", profile, ...(stage.training ? ["--allow-training"] : [])];
+const serverArgs = ["--root", root, "--profile", profile, ...(stage.training ? ["--allow-training"] : []),
+  ...(orchestrated ? ["--tools", "progressive"] : [])];
 const mcp = await McpClient.start(ovMcp, serverArgs);
-const tools = await mcp.tools();
+let tools = await mcp.tools();
+
+// Prices of the model as the provider lists them, for the check before
+// each request. Without them nothing is sent.
+const price = await fetch(`${endpoint}/models`).then((r) => r.json())
+  .then((b) => (b.data ?? []).find((m) => m.id === model)?.pricing)
+  .catch(() => null);
+if (!price || !(Number(price.prompt) > 0) || !(Number(price.completion) > 0)) {
+  throw new Error(`no prices for ${model} at ${endpoint}: nothing is sent without them`);
+}
+// A request's cost at most: every character a token, each image 3000
+// tokens, and 16000 tokens of answer. Real requests cost less.
+const ceiling = (body, images) => (body.length + images * 3000) * Number(price.prompt) + 16000 * Number(price.completion);
 // What exists, apart from what this session may call: every tool of the
 // server (a full profile lists them all), the extensions and backends built
 // in, and what the session's permissions hide.
@@ -80,7 +107,7 @@ const allTools = await full.tools();
 const info = await full.call("server_info", {}).catch((e) => ({ error: e.message }));
 const summary = await full.call("catalog_summary", {}).catch((e) => ({ error: e.message }));
 const backends = await full.call("train_ask", { request: { op: "backends" } }).catch((e) => ({ error: e.message }));
-const available = new Set(tools.map((t) => t.name));
+let available = new Set(tools.map((t) => t.name));
 const environment = {
   commit,
   server: info.server ?? info.version ?? null,
@@ -94,7 +121,7 @@ const environment = {
 };
 await full.close();
 
-const functions = [...tools.map((t) => ({
+const declare = () => [...tools.map((t) => ({
   type: "function",
   function: { name: t.name, description: t.description ?? "", parameters: t.inputSchema },
 })), {
@@ -105,6 +132,7 @@ const functions = [...tools.map((t) => ({
     parameters: { type: "object", properties: { seconds: { type: "integer", minimum: 1, maximum: 300 } }, required: ["seconds"] },
   },
 }];
+let functions = declare();
 
 // What earlier stages reported: an engineer's notes carried over, nothing more.
 const earlier = readdirSync(results).filter((f) => f.endsWith(".json")).sort()
@@ -125,7 +153,22 @@ const system = `You are a machine vision engineer working with OpenVision throug
 const messages = [{ role: "system", content: system },
   { role: "user", content: (notes ? `Notes from the earlier stages of this project:\n\n${notes}\n\n---\n\n` : "") + stage.goal }];
 
-const record = { benchmark: "visa-100", stage: stageNumber, name: stage.name, model, provider: endpoint,
+// In the orchestrated configuration the stage is a task the server keeps.
+let task = null;
+if (orchestrated) {
+  task = await mcp.call("begin_task", { goal: stage.goal.slice(0, 4000), calls: maxCalls,
+    limits: { seconds: maxSeconds, usd: maxCost } });
+  tools = await mcp.tools();
+  available = new Set(tools.map((t) => t.name));
+  functions = declare();
+  const { rules, ...opened } = task;
+  messages[1].content += `\n\n---\n\nThe server keeps this work as task ${task.task}; every result carries its status. ` +
+    `State your plan and the conditions that show the work is done with \`revise_plan\` (\`done_when\`), and change them when the evidence calls for it. ` +
+    `The task as it was opened:\n${JSON.stringify(opened)}\nIts rules: ${rules.join("; ")}.`;
+}
+
+const record = { benchmark: "visa-100", stage: stageNumber, name: stage.name, model, provider: endpoint, config,
+  prices: { prompt: price.prompt, completion: price.completion }, task_opened: task,
   started: new Date().toISOString(), workspace: workspace ?? null, profile,
   training_allowed: !!stage.training, budget: { calls: maxCalls, seconds: maxSeconds, cost: maxCost },
   environment, calls: [], waits: [], turns: [], usage: { prompt_tokens: 0, completion_tokens: 0, cost: 0 } };
@@ -144,6 +187,19 @@ function compact() {
   }
 }
 
+// Images in the history: in the orchestrated configuration only those of
+// the last two calls that returned some stay; the pixels of older ones are
+// gone from the conversation, and the note says so.
+const IMAGES_KEPT = 2;
+function boundImages() {
+  if (!orchestrated) return;
+  const carrying = messages.filter((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url"));
+  for (const m of carrying.slice(0, -IMAGES_KEPT)) {
+    const n = m.content.filter((c) => c.type === "image_url").length;
+    m.content = `[${n} image(s) returned by the tools of an earlier turn (${m.about ?? "see the calls above"}) are no longer in this conversation: their pixels cannot be seen now; call the tool again to see them.]`;
+  }
+}
+
 let closing = false;
 while (true) {
   const over = record.calls.length >= maxCalls ? "call budget"
@@ -155,6 +211,15 @@ while (true) {
     messages.push({ role: "user", content: `The ${over} of this stage is spent: no more tool calls. Give your report now, as asked.` });
   }
   compact();
+  boundImages();
+  if (orchestrated) {
+    const now = await mcp.tools();
+    if (now.length !== tools.length) {
+      tools = now;
+      available = new Set(tools.map((t) => t.name));
+      functions = declare();
+    }
+  }
   // What this request carries, by source, for the attribution of tokens
   // (spec 18.1, item 8); the bytes as sent, images counted apart.
   const sent = { tools: JSON.stringify(functions).length, system: 0, goal: 0, assistant: 0, results: 0, images: 0, messages: messages.length };
@@ -165,11 +230,23 @@ while (true) {
     else if (Array.isArray(m.content)) sent.images += m.content.filter((c) => c.type === "image_url").length;
     else sent.goal += m.content.length;
   }
+  const body0 = JSON.stringify({ model, messages: messages.map(({ compacted, about, ...m }) => m), tools: functions });
+  const most = ceiling(body0, sent.images);
+  if (before + record.usage.cost + most > AUTHORIZED) {
+    stop = `spending guard: this request could cost up to USD ${most.toFixed(3)}, more than is left of the USD ${AUTHORIZED}`;
+    break;
+  }
+  if (orchestrated && !closing && record.usage.cost + most > maxCost * 1.5) {
+    stop = "cost budget (checked before the request)";
+    closing = true;
+    messages.push({ role: "user", content: "The cost budget of this stage is nearly spent: no more tool calls. Give your report now, as asked." });
+  }
+  record.guard = { most_recent_ceiling: +most.toFixed(4) };
   const response = await fetch(`${endpoint}/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json",
       "X-Title": "OpenVision VisA-100 benchmark" },
-    body: JSON.stringify({ model, messages: messages.map(({ compacted, ...m }) => m), tools: functions,
+    body: JSON.stringify({ model, messages: messages.map(({ compacted, about, ...m }) => m), tools: functions,
       usage: { include: true }, ...(closing ? { tool_choice: "none" } : {}) }),
   });
   const body = await response.json().catch(() => ({ error: { message: `HTTP ${response.status}` } }));
@@ -178,6 +255,10 @@ while (true) {
   record.usage.prompt_tokens += usage.prompt_tokens ?? 0;
   record.usage.completion_tokens += usage.completion_tokens ?? 0;
   record.usage.cost += usage.cost ?? 0;
+  if (orchestrated) {
+    await mcp.call("task_status", { usage: { tokens: record.usage.prompt_tokens + record.usage.completion_tokens, usd: record.usage.cost } })
+      .catch(() => null);
+  }
   const message = body.choices?.[0]?.message;
   if (!message) { stop = "empty response"; break; }
   record.turns.push({ at: Math.round((Date.now() - started) / 1000), text: message.content ?? "",
@@ -219,7 +300,7 @@ while (true) {
     messages.push({ role: "tool", tool_call_id: call.id, content: limit(JSON.stringify(error ? { error } : result), 12000) });
   }
   if (images.length) {
-    messages.push({ role: "user", content: [{ type: "text", text: "Images returned by the tools above:" },
+    messages.push({ role: "user", about: `turn ${record.turns.length}`, content: [{ type: "text", text: "Images returned by the tools above:" },
       ...images.map((c) => ({ type: "image_url", image_url: { url: `data:${c.mimeType};base64,${c.data}` } }))] });
   }
 }
@@ -228,6 +309,8 @@ record.seconds = Math.round((Date.now() - started) / 1000);
 record.stop = stop;
 record.answer = answer;
 record.errors = record.calls.filter((c) => !c.ok).map((c) => `${c.tool}: ${c.code}`);
+// The server's own account of the task, for the record (not a call of the agent's).
+if (orchestrated) record.task_final = await mcp.call("task_status", {}).catch((e) => ({ error: e.message }));
 await mcp.close();
 // The check is made by the harness with its own server, as a reviewer.
 const reviewer = await McpClient.start(ovMcp, ["--root", root, "--profile", "write", "--allow-training"]);
@@ -238,8 +321,12 @@ if (answer === null && record.check.passed) record.check.note = "passed on the p
 await reviewer.close();
 if (!workspace) rmSync(root, { recursive: true, force: true });
 
-const name = `${record.started.slice(0, 19).replaceAll(":", "")}-stage${stageNumber}-${model.replace(/[^a-z0-9.-]+/gi, "_")}.json`;
-writeFileSync(join(results, name), JSON.stringify(record, null, 2) + "\n");
+const name = `${record.started.slice(0, 19).replaceAll(":", "")}-stage${stageNumber}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${orchestrated ? "-orchestrated" : ""}.json`;
+// A record goes to results/ unless another folder is named (a run against
+// the fake provider of harness-check.mjs); spending is always counted from results/.
+const out = arg("results", results);
+mkdirSync(out, { recursive: true });
+writeFileSync(join(out, name), JSON.stringify(record, null, 2) + "\n");
 console.log(JSON.stringify({ stage: stageNumber, model, passed: record.check.passed, reason: record.check.reason,
   calls: record.calls.length, errors: record.errors.length, waits: record.waits.length, stop, seconds: record.seconds,
-  tokens: record.usage, spent_total: +(before + record.usage.cost).toFixed(3), file: `results/${name}` }, null, 1));
+  tokens: record.usage, spent_total: +(before + record.usage.cost).toFixed(3), file: join(out, name) }, null, 1));
