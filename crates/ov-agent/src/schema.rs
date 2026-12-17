@@ -470,6 +470,23 @@ pub enum Projection {
 }
 
 /// `schema` as a provider of the given kind accepts it.
+/// A schema in the form a request's `form` asks for (`full` when absent).
+pub fn shaped(
+    schema: Option<Value>,
+    args: &serde_json::Map<String, Value>,
+) -> Result<Value, crate::ToolError> {
+    let Some(schema) = schema else {
+        return Ok(Value::Null);
+    };
+    match args.get("form").and_then(Value::as_str) {
+        None | Some("full") => Ok(schema),
+        Some("portable") => Ok(project(&schema, Projection::Portable { depth: 6 })),
+        Some(other) => Err(crate::ToolError::invalid_arguments(format!(
+            "`form` is `full` or `portable`, not `{other}`"
+        ))),
+    }
+}
+
 pub fn project(schema: &Value, projection: Projection) -> Value {
     match projection {
         Projection::Full => schema.clone(),
@@ -515,6 +532,20 @@ fn portable(
             for (k, v) in o {
                 match k.as_str() {
                     "$defs" | "$schema" | "$id" | "format" | "pattern" | "title" => {}
+                    // Names of properties are names, never keywords (a
+                    // binding has a property `const`).
+                    "properties" => {
+                        let named = v.as_object().map(|p| {
+                            p.iter()
+                                .map(|(name, s)| (name.clone(), portable(s, defs, depth, open)))
+                                .collect::<Map<_, _>>()
+                        });
+                        out.insert(k.clone(), named.map_or_else(|| v.clone(), Value::Object));
+                    }
+                    // Values, not schemas.
+                    "default" | "examples" | "enum" => {
+                        out.insert(k.clone(), v.clone());
+                    }
                     // Keys of a map: what their values are, without the
                     // key pattern.
                     "patternProperties" => {

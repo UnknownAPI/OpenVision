@@ -348,3 +348,45 @@ fn a_task_is_bounded_by_the_server_and_reports_what_happened() {
     );
     assert!(after.get("task_status").is_none());
 }
+
+#[test]
+fn a_portable_schema_is_served_on_request() {
+    let root = workspace("portable");
+    let mut s = service(&root, Permission::Read);
+    for (tool, args) in [
+        (
+            "describe",
+            json!({"kind": "edit_command", "id": "set_binding", "form": "portable"}),
+        ),
+        ("data_operations", json!({"op": "page", "form": "portable"})),
+        (
+            "train_operations",
+            json!({"op": "create", "form": "portable"}),
+        ),
+    ] {
+        let out = call(&mut s, tool, args);
+        let schema = if tool == "describe" {
+            &out["item"]["schema"]
+        } else {
+            &out["operations"][0]["schema"]
+        };
+        let text = schema.to_string();
+        assert!(
+            !text.contains("\"$ref\"")
+                && !text.contains("\"oneOf\"")
+                && !text.contains("\"$defs\""),
+            "{tool}: {text:.400}"
+        );
+        assert!(text.contains("\"properties\""), "{tool}");
+        assert!(
+            !text.contains("\"properties\":{\"enum\""),
+            "{tool}: a property became a keyword"
+        );
+    }
+    let e = fail(
+        &mut s,
+        "data_operations",
+        json!({"op": "page", "form": "small"}),
+    );
+    assert_eq!(e.code, "invalid-arguments");
+}

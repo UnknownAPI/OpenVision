@@ -56,7 +56,10 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
             Permission::Read,
             true,
             "Every operation on datasets, annotations and evaluation studies: its name, what it does, an example request and the tool that carries it out (`data_ask`, `data_run` or `data_change`). With `op`: that one, with its complete request schema (derived from the type that reads it: fields, which are required, variants, allowed values, bounds and defaults). Read it before a first request of an operation.",
-            object(json!({"op": {"type": "string"}}), &[]),
+            object(
+                json!({"op": {"type": "string"}, "form": {"type": "string", "enum": ["full", "portable"], "description": "With `op`: `portable` gives the schema without references, `oneOf` or `const`, for clients that accept less of JSON Schema; it accepts the same requests."}}),
+                &[],
+            ),
         ),
         spec(
             "data_ask",
@@ -216,6 +219,11 @@ impl AgentService {
         {
             *edit = "left out; ask again with `apply`".into();
         }
+        // An import report lists every file; its counts say the same in
+        // brief, so long lists are cut and say so.
+        if matches!(op, "import" | "preview_import") {
+            shorten_lists(&mut answer, 20, 0);
+        }
         bounded(tool, op, &answer, permission == Permission::Write)
     }
 
@@ -311,6 +319,45 @@ impl AgentService {
     }
 }
 
+/// Lists longer than `keep` keep their first `keep` items; a sibling
+/// `<name>_shown` says how many of how many.
+fn shorten_lists(value: &mut Value, keep: usize, depth: u32) {
+    if depth > 8 {
+        return;
+    }
+    if let Value::Object(map) = value {
+        let mut notes = Vec::new();
+        for (key, v) in map.iter_mut() {
+            match v {
+                // A shape's points or mask: `sample` gives them whole.
+                Value::Object(g)
+                    if key == "geometry"
+                        && serde_json::to_string(&*g).map_or(0, |s| s.len()) > 200 =>
+                {
+                    let kind = g.get("type").or_else(|| g.get("kind")).cloned();
+                    *v = json!({"type": kind, "left_out": "the geometry; `sample` gives the annotation whole"});
+                }
+                Value::Array(items) => {
+                    // Examples show the shape of what comes; three do.
+                    let most = if key == "examples" { keep.min(3) } else { keep };
+                    if items.len() > most {
+                        notes.push((
+                            format!("{key}_shown"),
+                            json!(format!("the first {most} of {}", items.len())),
+                        ));
+                        items.truncate(most);
+                    }
+                    items
+                        .iter_mut()
+                        .for_each(|i| shorten_lists(i, keep, depth + 1));
+                }
+                other => shorten_lists(other, keep, depth + 1),
+            }
+        }
+        map.extend(notes);
+    }
+}
+
 /// The result of a tool, unless it is more than an agent can read.
 pub(crate) fn bounded(
     tool: &str,
@@ -353,8 +400,10 @@ fn data_operations(args: &Args) -> Result<Value, ToolError> {
     // One operation: with its complete request schema, derived from the
     // type that reads it.
     if let (Some(op), [entry]) = (wanted, operations.as_mut_slice()) {
-        entry["schema"] = crate::schema::operation(&crate::schema::full::<Request>(), "op", op)
-            .unwrap_or(Value::Null);
+        entry["schema"] = crate::schema::shaped(
+            crate::schema::operation(&crate::schema::full::<Request>(), "op", op),
+            args,
+        )?;
     }
     if operations.is_empty() {
         return Err(ToolError::new(

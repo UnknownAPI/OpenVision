@@ -35,7 +35,10 @@ pub(crate) fn tools() -> Vec<ToolSpec> {
             Permission::Read,
             true,
             "Every operation on training backends, experiments, models and the choice of samples: its name, what it does, an example request and the tool that carries it out (`train_ask`, `train_run`, `train_configure`, `train_execute`, or `person`: only a person can). With `op`: that one, with its complete request schema (derived from the type that reads it: fields, which are required, variants, allowed values, bounds and defaults). Read it before a first request of an operation.",
-            object(json!({"op": {"type": "string"}}), &[]),
+            object(
+                json!({"op": {"type": "string"}, "form": {"type": "string", "enum": ["full", "portable"], "description": "With `op`: `portable` gives the schema without references, `oneOf` or `const`, for clients that accept less of JSON Schema; it accepts the same requests."}}),
+                &[],
+            ),
         ),
         spec(
             "train_ask",
@@ -221,8 +224,10 @@ fn operations(args: &Args) -> Result<Value, ToolError> {
     // One operation: with its complete request schema, derived from the
     // type that reads it.
     if let (Some(op), [entry]) = (wanted, all.as_mut_slice()) {
-        entry["schema"] = crate::schema::operation(&crate::schema::full::<Request>(), "op", op)
-            .unwrap_or(Value::Null);
+        entry["schema"] = crate::schema::shaped(
+            crate::schema::operation(&crate::schema::full::<Request>(), "op", op),
+            args,
+        )?;
     }
     if all.is_empty() {
         return Err(ToolError::new(

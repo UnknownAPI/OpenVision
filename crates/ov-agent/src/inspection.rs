@@ -51,6 +51,7 @@ pub fn add_decision(
     {
         return Err(bad("the threshold is a finite number, 0 or more"));
     }
+    take_an_image(&mut workflow);
     let (measure, ty, about, expression) = match decoder.as_str() {
         "ai.segment.semantic" => {
             workflow["nodes"]["area"] = json!({"type": "std.image.count_nonzero", "type_version": 1,
@@ -121,13 +122,71 @@ pub fn add_decision(
     ))
 }
 
+/// An inspection takes the image itself, as datasets, studies and the
+/// camera give it: the starter's loading of a file becomes an input.
+fn take_an_image(workflow: &mut Value) {
+    let loads = workflow["nodes"]["load"]["type"] == "std.image.load";
+    if !loads {
+        return;
+    }
+    if let Some(nodes) = workflow["nodes"].as_object_mut() {
+        nodes.remove("load");
+    }
+    if let Some(inputs) = workflow["inputs"].as_object_mut() {
+        inputs.remove("image_path");
+        inputs.insert(
+            "image".into(),
+            json!({"type": "core.image", "description": "The image to inspect."}),
+        );
+    }
+    fn rebind(v: &mut Value) {
+        match v {
+            Value::Object(o) => {
+                let from_load = o
+                    .get("connection")
+                    .is_some_and(|c| c["node"] == "load" && c["port"] == "image");
+                if from_load {
+                    o.remove("connection");
+                    o.insert("input".into(), json!("image"));
+                } else {
+                    o.values_mut().for_each(rebind);
+                }
+            }
+            Value::Array(a) => a.iter_mut().for_each(rebind),
+            _ => {}
+        }
+    }
+    rebind(&mut workflow["nodes"]);
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
     fn starter(decoder: &str) -> Value {
-        json!({"nodes": {"decode": {"type": decoder}}, "outputs": {}, "inputs": {}})
+        json!({"nodes": {"decode": {"type": decoder},
+                         "load": {"type": "std.image.load", "inputs": {"path": {"input": "image_path"}}},
+                         "preprocess": {"type": "ai.preprocess", "inputs": {"image": {"connection": {"node": "load", "port": "image"}}}}},
+               "outputs": {}, "inputs": {"image_path": {"type": "core.string"}}})
+    }
+
+    #[test]
+    fn an_inspection_takes_the_image_itself() {
+        let (w, _) = add_decision(
+            starter("ai.anomaly.decode"),
+            &Decision {
+                threshold: None,
+                source: None,
+            },
+        )
+        .unwrap();
+        assert!(w["nodes"].get("load").is_none() && w["inputs"].get("image_path").is_none());
+        assert_eq!(w["inputs"]["image"]["type"], "core.image");
+        assert_eq!(
+            w["nodes"]["preprocess"]["inputs"]["image"],
+            json!({"input": "image"})
+        );
     }
 
     #[test]

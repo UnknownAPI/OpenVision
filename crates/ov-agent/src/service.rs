@@ -916,7 +916,7 @@ impl AgentService {
             ));
         }
         if kind == "edit_command" {
-            return describe_edit_command(optional_string(args, "id")?);
+            return describe_edit_command(optional_string(args, "id")?, args);
         }
         let id = string(args, "id")?;
         let missing = || ToolError::new("not-found", format!("there is no {kind} `{id}`"));
@@ -2647,7 +2647,7 @@ fn edges_of(nodes: &serde_json::Map<String, Value>) -> Vec<(String, String)> {
 /// the steps that lead there (`call/0/hole`: node, run index, …, node),
 /// as `run_workflow` lists them.
 /// The schema of one edit command, or the list of them.
-fn describe_edit_command(op: Option<&str>) -> Result<Value, ToolError> {
+fn describe_edit_command(op: Option<&str>, args: &Args) -> Result<Value, ToolError> {
     let full = crate::schema::full::<ov_session::EditCommand>();
     let Some(op) = op else {
         return Ok(result(
@@ -2658,6 +2658,7 @@ fn describe_edit_command(op: Option<&str>) -> Result<Value, ToolError> {
     };
     let schema = crate::schema::operation(&full, "op", op)
         .ok_or_else(|| ToolError::new("not-found", format!("there is no edit command `{op}`")))?;
+    let schema = crate::schema::shaped(Some(schema), args)?;
     Ok(result(
         "describe",
         json!({"kind": "edit_command", "id": op, "item": {"schema": schema,
