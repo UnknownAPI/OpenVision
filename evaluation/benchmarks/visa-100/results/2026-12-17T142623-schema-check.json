@@ -1,0 +1,180 @@
+{
+ "benchmark": "visa-100",
+ "kind": "schema check with a real provider",
+ "model": "google/gemini-4-hydrogen",
+ "provider": "https://openrouter.ai/api/v1",
+ "at": "2026-12-17T14:26:23.917Z",
+ "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/proof-1b",
+ "requests": [
+  {
+   "case": "query",
+   "form": "full",
+   "schema_bytes": 8985,
+   "http": 400,
+   "provider_error": "{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"ref loops are only supported if they include optional or nullable property values, or a potentially-zero-length array items, but a ref loop of required fields was found at $defs.Condition.oneOf.2.properties.of\\\",\\n    \\\"status\\\": \\\"INVALID_ARGUMENT\\\"\\n  }\\n}\\n\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"400\",\"previous_errors\":[{\"code\":400,\"me",
+   "ms": 1516,
+   "usage": {}
+  },
+  {
+   "case": "query",
+   "form": "portable",
+   "schema_bytes": 2746948,
+   "http": 400,
+   "provider_error": "{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"Request contains an invalid argument.\\\",\\n    \\\"status\\\": \\\"INVALID_ARGUMENT\\\"\\n  }\\n}\\n\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"400\",\"previous_errors\":[{\"code\":400,\"message\":\"Provider returned error\",\"provider_name\":\"Google\",\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"Request contains an invalid argument.\\\",\\n    \\\"s",
+   "ms": 3817,
+   "usage": {}
+  },
+  {
+   "case": "import",
+   "form": "full",
+   "schema_bytes": 3620,
+   "http": 200,
+   "provider_error": null,
+   "ms": 25766,
+   "usage": {
+    "prompt_tokens": 1005,
+    "completion_tokens": 3050,
+    "total_tokens": 4055,
+    "cost": 0.0243825,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0243825,
+     "upstream_inference_prompt_cost": 0.0015075,
+     "upstream_inference_completions_cost": 0.022875
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 3014,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "classes": {},
+    "format": "openvision.format.masks",
+    "duplicates": "",
+    "source": "pcb"
+   },
+   "accepted": false,
+   "server": "invalid-arguments: `request` at `/duplicates`: unknown-value, found \"\", expected {\"one_of\":[\"skip\"]}; `data_operations` with `op` gives the operation's complete schema"
+  },
+  {
+   "case": "import",
+   "form": "portable",
+   "schema_bytes": 3389,
+   "http": 200,
+   "provider_error": null,
+   "ms": 86267,
+   "usage": {
+    "prompt_tokens": 1067,
+    "completion_tokens": 17513,
+    "total_tokens": 18580,
+    "cost": 0.132948,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.132948,
+     "upstream_inference_prompt_cost": 0.0016005,
+     "upstream_inference_completions_cost": 0.1313475
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 17471,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "format": "openvision.format.masks",
+    "parameters": {
+     "class": "anomaly"
+    },
+    "duplicates": "merge",
+    "source": "pcb"
+   },
+   "accepted": true,
+   "server": "accepted"
+  },
+  {
+   "case": "edit command",
+   "form": "full",
+   "schema_bytes": 3120,
+   "http": 400,
+   "provider_error": "{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"ref loops are only supported if they include optional or nullable property values, or a potentially-zero-length array items, but a ref loop of required fields was found at $defs.Binding.oneOf.0.properties.const.anyOf.6.additionalProperties\\\",\\n    \\\"status\\\": \\\"INVALID_ARGUMENT\\\"\\n  }\\n}\\n\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"400\",\"pre",
+   "ms": 676,
+   "usage": {}
+  },
+  {
+   "case": "edit command",
+   "form": "portable",
+   "schema_bytes": 70595,
+   "http": 200,
+   "provider_error": null,
+   "ms": 2503,
+   "usage": {
+    "prompt_tokens": 17738,
+    "completion_tokens": 110,
+    "total_tokens": 17848,
+    "cost": 0.027432,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.027432,
+     "upstream_inference_prompt_cost": 0.026607,
+     "upstream_inference_completions_cost": 0.000825
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 79,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "node": "bright",
+    "port": "threshold",
+    "binding": {
+     "const": 128
+    }
+   },
+   "accepted": false,
+   "server": "operation-rejected: operation 0: there is no node `bright`"
+  },
+  {
+   "case": "study",
+   "form": "full",
+   "schema_bytes": 31656,
+   "http": 400,
+   "provider_error": "{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"ref loops are only supported if they include optional or nullable property values, or a potentially-zero-length array items, but a ref loop of required fields was found at $defs.Condition.oneOf.2.properties.of\\\",\\n    \\\"status\\\": \\\"INVALID_ARGUMENT\\\"\\n  }\\n}\\n\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"400\",\"previous_errors\":[{\"code\":400,\"me",
+   "ms": 596,
+   "usage": {}
+  },
+  {
+   "case": "study",
+   "form": "portable",
+   "schema_bytes": 2972430,
+   "http": 400,
+   "provider_error": "{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"Request contains an invalid argument.\\\",\\n    \\\"status\\\": \\\"INVALID_ARGUMENT\\\"\\n  }\\n}\\n\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"400\",\"previous_errors\":[{\"code\":400,\"message\":\"Provider returned error\",\"provider_name\":\"Google\",\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"Request contains an invalid argument.\\\",\\n    \\\"s",
+   "ms": 4103,
+   "usage": {}
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 19810,
+  "completion_tokens": 20673,
+  "cost": 0.18476250000000002
+ }
+}

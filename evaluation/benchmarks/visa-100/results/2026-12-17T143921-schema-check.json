@@ -1,0 +1,59 @@
+{
+ "benchmark": "visa-100",
+ "kind": "schema check with a real provider",
+ "model": "google/gemini-4-hydrogen",
+ "provider": "https://openrouter.ai/api/v1",
+ "at": "2026-12-17T14:39:21.209Z",
+ "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/proof-1b",
+ "requests": [
+  {
+   "case": "query",
+   "form": "portable",
+   "schema_bytes": 8839,
+   "http": 200,
+   "provider_error": null,
+   "ms": 4948,
+   "usage": {
+    "prompt_tokens": 2590,
+    "completion_tokens": 342,
+    "total_tokens": 2932,
+    "cost": 0.00645,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00645,
+     "upstream_inference_prompt_cost": 0.003885,
+     "upstream_inference_completions_cost": 0.002565
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 310,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "limit": 10,
+    "query": {
+     "condition": {
+      "is": "all",
+      "of": [
+       {}
+      ]
+     }
+    }
+   },
+   "accepted": false,
+   "server": "invalid-arguments: `request` at `/query/condition/of/0/is`: missing, found null, expected {\"one_of\":[\"all\",\"any\",\"not\",\"text\",\"tag\",\"partition\",\"group\",\"field\",\"annotations\",\"status\",\"size\",\"origin\",\"derived\",\"grouped\",\"listed\"]}; `data_operations` with `op` gives the operation's complete schema"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 2590,
+  "completion_tokens": 342,
+  "cost": 0.00645
+ }
+}

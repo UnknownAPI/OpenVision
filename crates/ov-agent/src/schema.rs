@@ -238,6 +238,20 @@ fn discriminator<'a>(
     None
 }
 
+/// The values of a union whose every variant is one constant.
+fn constants(options: &[Value], defs: &Map<String, Value>) -> Option<Vec<Value>> {
+    let mut values = Vec::new();
+    for o in options {
+        let o = merge(o, defs);
+        match (o.get("const"), o.get("enum").and_then(Value::as_array)) {
+            (Some(c), _) => values.push(c.clone()),
+            (None, Some(e)) => values.extend(e.iter().cloned()),
+            _ => return None,
+        }
+    }
+    Some(values)
+}
+
 fn walk(
     value: &Value,
     schema: &Value,
@@ -304,8 +318,27 @@ fn walk(
                     found: Value::Null,
                 }),
             }
+        } else if let Some(values) = constants(options, defs) {
+            // An enumeration whose values each have their own description.
+            if !values.contains(value) {
+                out.push(at("unknown-value", json!({"one_of": values})));
+            }
         } else {
             let mut best: Option<Vec<Problem>> = None;
+            // A branch of the value's own kind explains better than `null`.
+            let kinds: Vec<&Value> = options
+                .iter()
+                .filter(|o| {
+                    merge(o, defs)
+                        .get("type")
+                        .is_none_or(|t| type_fits(value, t))
+                })
+                .collect();
+            let options: Vec<&Value> = if kinds.is_empty() {
+                options.iter().collect()
+            } else {
+                kinds
+            };
             for o in options {
                 let mut p = Vec::new();
                 walk(value, o, defs, path, &mut p, depth + 1);
@@ -480,7 +513,11 @@ pub fn shaped(
     };
     match args.get("form").and_then(Value::as_str) {
         None | Some("full") => Ok(schema),
-        Some("portable") => Ok(project(&schema, Projection::Portable { depth: 6 })),
+        // A recursive definition (a query's conditions, a literal's items)
+        // is written out twice on a path (a provider gives an object without properties no shape); deeper, a description says it has the same shapes.
+        // Providers refuse recursive references, and inlining several
+        // levels multiplies the size.
+        Some("portable") => Ok(project(&schema, Projection::Portable { depth: 2 })),
         Some(other) => Err(crate::ToolError::invalid_arguments(format!(
             "`form` is `full` or `portable`, not `{other}`"
         ))),
@@ -518,7 +555,7 @@ fn portable(
                     let about = d.get("description").and_then(Value::as_str).unwrap_or("");
                     return json!({
                         "type": "object",
-                        "description": format!("A `{name}` (nested deeper than this declaration shows; see the operation's full schema). {about}").trim().to_owned()
+                        "description": format!("A `{name}`: the same shapes as the `{name}` this one is nested in, written out above. {about}").trim().to_owned()
                     });
                 }
                 *open.entry(name.to_owned()).or_default() += 1;

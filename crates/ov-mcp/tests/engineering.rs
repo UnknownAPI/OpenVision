@@ -390,3 +390,36 @@ fn a_portable_schema_is_served_on_request() {
     );
     assert_eq!(e.code, "invalid-arguments");
 }
+
+#[test]
+fn an_enumeration_lists_all_its_values_and_portable_schemas_stay_small() {
+    let root = workspace("enum");
+    std::fs::create_dir_all(root.join("pcb")).unwrap();
+    let mut s = service(&root, Permission::Write);
+    call(
+        &mut s,
+        "data_change",
+        json!({"dataset": "d", "request": {"op": "create", "name": "x"}}),
+    );
+    let e = fail(
+        &mut s,
+        "data_ask",
+        json!({"dataset": "d", "request": {"op": "preview_import", "source": "pcb", "duplicates": ""}}),
+    );
+    let values = e.details.as_ref().unwrap()["problems"][0]["expected"]["one_of"].clone();
+    assert_eq!(values, json!(["skip", "merge", "add"]), "{}", e.to_json());
+    for (tool, args) in [
+        ("data_operations", json!({"op": "page", "form": "portable"})),
+        (
+            "data_operations",
+            json!({"op": "create_study", "form": "portable"}),
+        ),
+        (
+            "describe",
+            json!({"kind": "edit_command", "id": "set_binding", "form": "portable"}),
+        ),
+    ] {
+        let size = call(&mut s, tool, args.clone()).to_string().len();
+        assert!(size < 80_000, "{args}: {size} bytes");
+    }
+}
