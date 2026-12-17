@@ -1,0 +1,178 @@
+//! A deterministic provider for tests and graphical CI: it answers from a
+//! script and records every request. It is never offered as a provider in
+//! the application, and runs with it are never presented as
+//! demonstrations.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+
+use ov_core::CancellationToken;
+use serde_json::Value;
+
+use crate::provider::{
+    Capabilities, Completion, ErrorKind, ModelInfo, ModelProvider, ProviderError, ProviderInfo,
+    Request, StopReason, StreamEvent, ToolCall, Usage,
+};
+use crate::transfer::TransferClass;
+
+/// One scripted answer.
+#[derive(Clone, Debug)]
+pub enum Step {
+    /// Text in the given pieces, then tool calls (`(id, name, arguments)`).
+    Answer {
+        text: Vec<String>,
+        calls: Vec<(String, String, Value)>,
+        usage: Usage,
+    },
+    /// A tool call whose arguments are not a JSON object.
+    Malformed {
+        id: String,
+        name: String,
+        raw: String,
+    },
+    Fail(ErrorKind, String),
+    /// Waits until cancelled (to test cancellation).
+    Hang,
+}
+
+impl Step {
+    pub fn text(text: &str) -> Self {
+        Step::Answer {
+            text: text.split_inclusive(' ').map(str::to_owned).collect(),
+            calls: vec![],
+            usage: Usage::default(),
+        }
+    }
+
+    pub fn call(id: &str, name: &str, arguments: Value) -> Self {
+        Step::Answer {
+            text: vec![],
+            calls: vec![(id.into(), name.into(), arguments)],
+            usage: Usage::default(),
+        }
+    }
+
+    pub fn with_usage(self, usage: Usage) -> Self {
+        match self {
+            Step::Answer { text, calls, .. } => Step::Answer { text, calls, usage },
+            other => other,
+        }
+    }
+}
+
+pub struct MockProvider {
+    endpoint: String,
+    pub model: ModelInfo,
+    script: Mutex<VecDeque<Step>>,
+    /// Every request received, in order.
+    pub requests: Arc<Mutex<Vec<Request>>>,
+}
+
+impl MockProvider {
+    /// A mock at `endpoint` (its transfer class follows from it) with a
+    /// model that takes images and tools.
+    pub fn new(endpoint: &str, steps: Vec<Step>) -> Self {
+        Self {
+            endpoint: endpoint.to_owned(),
+            model: ModelInfo {
+                id: "fixture-model".into(),
+                name: Some("Scripted fixture".into()),
+                capabilities: Capabilities {
+                    image_input: Some(true),
+                    tool_calls: Some(true),
+                    parallel_tool_calls: Some(true),
+                    streaming: Some(true),
+                    prompt_cache: Some(false),
+                    context_length: Some(100_000),
+                    output_limit: Some(4000),
+                },
+                prices: Default::default(),
+            },
+            script: Mutex::new(steps.into()),
+            requests: Arc::default(),
+        }
+    }
+
+    pub fn with_capabilities(mut self, capabilities: Capabilities) -> Self {
+        self.model.capabilities = capabilities;
+        self
+    }
+}
+
+impl ModelProvider for MockProvider {
+    fn info(&self) -> ProviderInfo {
+        ProviderInfo {
+            kind: "mock".into(),
+            endpoint: self.endpoint.clone(),
+            transfer: TransferClass::of(&self.endpoint),
+        }
+    }
+
+    fn models(&self, _cancel: &CancellationToken) -> Result<Vec<ModelInfo>, ProviderError> {
+        Ok(vec![self.model.clone()])
+    }
+
+    fn complete(
+        &self,
+        request: &Request,
+        cancel: &CancellationToken,
+        sink: &mut dyn FnMut(StreamEvent),
+    ) -> Result<Completion, ProviderError> {
+        if let Ok(mut r) = self.requests.lock() {
+            r.push(request.clone());
+        }
+        let step = self
+            .script
+            .lock()
+            .ok()
+            .and_then(|mut s| s.pop_front())
+            .unwrap_or_else(|| Step::text("(the script has ended)"));
+        match step {
+            Step::Answer { text, calls, usage } => {
+                let mut whole = String::new();
+                for piece in text {
+                    if cancel.is_cancelled() {
+                        return Err(ProviderError::new(ErrorKind::Cancelled, "cancelled"));
+                    }
+                    whole.push_str(&piece);
+                    sink(StreamEvent::TextDelta { text: piece });
+                }
+                let calls: Vec<ToolCall> = calls
+                    .into_iter()
+                    .map(|(id, name, arguments)| ToolCall {
+                        id,
+                        name,
+                        arguments,
+                    })
+                    .collect();
+                for call in &calls {
+                    sink(StreamEvent::ToolCall { call: call.clone() });
+                }
+                sink(StreamEvent::Usage {
+                    usage: usage.clone(),
+                });
+                Ok(Completion {
+                    text: whole,
+                    stop: if calls.is_empty() {
+                        StopReason::End
+                    } else {
+                        StopReason::ToolCalls
+                    },
+                    tool_calls: calls,
+                    usage,
+                })
+            }
+            Step::Malformed { id, name, raw } => Err(ProviderError::new(
+                ErrorKind::MalformedToolCall,
+                format!("call {id} of `{name}`: arguments are not a JSON object: {raw}"),
+            )),
+            Step::Fail(kind, message) => Err(ProviderError::new(kind, message)),
+            Step::Hang => {
+                while !cancel.is_cancelled() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                Err(ProviderError::new(ErrorKind::Cancelled, "cancelled"))
+            }
+        }
+    }
+}

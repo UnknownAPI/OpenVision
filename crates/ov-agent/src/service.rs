@@ -263,6 +263,14 @@ impl AgentService {
         &self.config
     }
 
+    /// The grant of the host that embeds the tools (the assistant's mode):
+    /// the highest permission and whether training is allowed. No tool
+    /// calls it.
+    pub fn set_grant(&mut self, profile: Permission, allow_training: bool) {
+        self.config.profile = profile;
+        self.config.allow_training = allow_training;
+    }
+
     /// The resources runs act on: what `ov run` and the desktop provide,
     /// the example extension's in-memory journal, fresh per document.
     pub(crate) fn resources() -> ov_core::Resources {
