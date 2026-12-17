@@ -230,8 +230,12 @@ while (true) {
     else if (Array.isArray(m.content)) sent.images += m.content.filter((c) => c.type === "image_url").length;
     else sent.goal += m.content.length;
   }
-  const body0 = JSON.stringify({ model, messages: messages.map(({ compacted, about, ...m }) => m), tools: functions });
-  const most = ceiling(body0, sent.images);
+  // Images are counted by number, not by the characters of their encoding.
+  const textOnly = messages.map(({ compacted, about, ...m }) => (Array.isArray(m.content)
+    ? { ...m, content: m.content.map((c) => (c.type === "image_url" ? { type: "image_url" } : c)) } : m));
+  const imagesSent = messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter((c) => c.type === "image_url").length : 0), 0);
+  const textChars = JSON.stringify({ model, messages: textOnly, tools: functions }).length;
+  const most = ceiling("", 0) + (textChars + imagesSent * 3000) * Number(price.prompt);
   if (before + record.usage.cost + most > AUTHORIZED) {
     stop = `spending guard: this request could cost up to USD ${most.toFixed(3)}, more than is left of the USD ${AUTHORIZED}`;
     break;
@@ -245,7 +249,7 @@ while (true) {
     closing = true;
     messages.push({ role: "user", content: "The cost budget of this stage is nearly spent: no more tool calls. Give your report now, as asked." });
   }
-  record.guard = { most_recent_ceiling: +most.toFixed(4) };
+  record.guard = { most_recent_ceiling: +most.toFixed(4), characters: textChars, images: imagesSent };
   const response = await fetch(`${endpoint}/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json",

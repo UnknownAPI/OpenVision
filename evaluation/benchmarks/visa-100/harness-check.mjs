@@ -32,9 +32,9 @@ const seen = [];
 const call = (name, args) => ({ id: `c${seen.length}`, type: "function", function: { name, arguments: JSON.stringify(args) } });
 const script = [
   [call("capabilities", {})],
-  [call("data_image", { dataset: "dataset", sample: "s000001", max_dimension: 64 })],
-  [call("data_image", { dataset: "dataset", sample: "s000002", max_dimension: 64 })],
-  [call("data_image", { dataset: "dataset", sample: "s000003", max_dimension: 64 })],
+  [call("data_image", { dataset: "dataset", sample: "s000001", max_dimension: 512 })],
+  [call("data_image", { dataset: "dataset", sample: "s000002", max_dimension: 512 })],
+  [call("data_image", { dataset: "dataset", sample: "s000003", max_dimension: 512 })],
   [call("search_catalog", { kind: "nodes", query: "threshold", limit: 2 })],
   null,
 ];
@@ -90,6 +90,11 @@ expect("the record names its configuration", record.config === "orchestrated" &&
 expect("the task received the usage", record.task_final?.budgets?.usd?.reported > 0, JSON.stringify(record.task_final?.budgets));
 const status = record.calls.length;
 expect("every scripted call was made", status === 5, String(status));
+// Images are counted by number: three thumbnails must not look like
+// hundreds of thousands of tokens.
+const encoded = JSON.stringify(seen.at(-1).messages).length;
+expect("the ceiling counts images by number, not by their encoding",
+  record.guard?.images === 2 && record.guard.characters < encoded - 100000, `${JSON.stringify(record.guard)}; ${encoded} characters sent`);
 
 // 2. The spending guard: one request could cost more than is left.
 prices = { prompt: "1", completion: "1" };
