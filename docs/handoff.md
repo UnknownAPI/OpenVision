@@ -17,8 +17,14 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
 - Found in the MCP inventory and to be corrected in phase 1: approving a calibration is
   refused to an agent only by a tool description (G1); taking over or deleting an
   experiment, Git commits and downloads are refused only in the MCP adapter (G2).
-- Next: the owner's review. No implementation before it; the scripted reference agent
-  and the baseline friction report of the benchmark come first after approval.
+- Approved by the owner on 2026-12-17 (OpenRouter through the OpenAI-compatible adapter;
+  no spending limit beyond the account's credit; the surface and the dependencies).
+- Phase 1 begun: G1 and G2 closed in the services (`Decider::Agent` in
+  `ov-calib-studio`, `Workbench::for_agent`), G8 corrected; the 79 tools moved into
+  `ov-agent`, `ov-mcp` is the protocol adapter, every MCP test passing unchanged.
+- Next in phase 1: schemas derived from types (`schemars`), the permission matrix by
+  mode, audit and idempotent call ids; the benchmark's scripted reference and baseline.
+  A run with OpenRouter needs the owner to set `OPENROUTER_API_KEY` in their own shell.
 
 ## M9.25 now (2026-12-17, technically accepted, owner usability acceptance pending)
 

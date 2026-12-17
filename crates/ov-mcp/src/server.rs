@@ -13,8 +13,7 @@ use rmcp::model::{
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 
-use crate::error::ToolError;
-use crate::service::AgentService;
+use ov_agent::{AgentService, ToolError};
 
 /// What the server tells a client when it connects.
 pub const INSTRUCTIONS: &str = "OpenVision: build, inspect, edit, run, test and benchmark \

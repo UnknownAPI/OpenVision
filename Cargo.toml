@@ -7,6 +7,7 @@ members = [
     "crates/ov-std",
     "crates/ov-session",
     "crates/ov-cli",
+    "crates/ov-agent",
     "crates/ov-mcp",
     "crates/ov-opencv",
     "crates/ov-codes",
@@ -36,6 +37,7 @@ default-members = [
     "crates/ov-std",
     "crates/ov-session",
     "crates/ov-cli",
+    "crates/ov-agent",
     "crates/ov-mcp",
     "crates/ov-opencv",
     "crates/ov-codes",
@@ -72,6 +74,7 @@ ov-eval = { path = "crates/ov-eval" }
 ov-optimize = { path = "crates/ov-optimize" }
 ov-tasks = { path = "crates/ov-tasks" }
 ov-workbench = { path = "crates/ov-workbench" }
+ov-agent = { path = "crates/ov-agent" }
 ov-metrics = { path = "crates/ov-metrics" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-train = { path = "crates/ov-train" }

@@ -5,6 +5,9 @@ the catalog of OpenVision as [Model Context Protocol](https://modelcontextprotoc
 tools. It is the same backend the desktop editor and the `ov` CLI use: the server
 decides nothing about workflows itself. Validation, editing, execution and spatial
 semantics belong to `ov-session` and `ov-engine` ([ADR 0026](adr/0026-mcp-server.md)).
+The tools themselves live in `ov-agent`, which every agent adapter shares (this
+server and, from M9.5, the desktop's assistant; [ADR 0087](adr/0087-one-tool-layer-for-every-agent.md));
+`ov-mcp` only translates the protocol.
 
 It needs no Tauri, GUI, language model, API key, cloud service or network
 connection. It speaks MCP over **stdio** (protocol versions 2025-11-25 and
