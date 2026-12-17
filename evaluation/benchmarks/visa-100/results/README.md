@@ -129,6 +129,90 @@ next, in the answer to a schema or a description; the inspection-from-a-model an
 operations named where an agent looks first), then measure the progressive tool listing
 and bounded image context separately from this comparison.
 
+## Orchestration and context, targeted (2026-12-17)
+
+A separately identified configuration, `orchestrated` (`agent.mjs --config
+orchestrated`), against the four failed stages. Only stage 5 was run: its failures
+already showed what limits the others. What differs from the comparison above:
+
+- The server keeps the stage as a task (`begin_task`), judges its typed completion
+  conditions from the project, and names the next step. Readings are held back
+  once calls, money, tokens or time are down to the share kept for building; a reason
+  releases four more.
+- Tools are listed progressively (`--tools progressive`).
+- Only the images of the last two calls stay in the history.
+- The harness reports billed usage to the task after every turn.
+
+`--cache` adds prompt-cache breakpoints. `harness-check.mjs` checks all of it against a
+local fake provider, with no spending (18 of 18).
+
+Prerequisites: a copy of `visa-100-phase1b` after its stage 11 (dataset v0001, model
+m0001, study e0001, `workflows/first.ovflow.json`), a fresh copy for each model
+comparison run. These isolated runs are not end-to-end results, and a reused study
+(e0001) does not count as this task's evaluation: the server reports it as prior
+evidence.
+
+| Run | Model | Commit | Calls | Turns | Stop | USD |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | gemini-4-hydrogen | d8c344a | 29 | 7 | harness defect: the stage budget checked against the authorization ceiling | 0.28 |
+| 2 | gemini-4-hydrogen | d8c344a | 62 | 14 | stage budget; 29 catalog searches, no workflow | 1.04 |
+| 3 | gemini-4-hydrogen | d933123 | 30 | – | harness defect: the guard counted image encodings as tokens | 0.18 |
+| 4 | gemini-4-hydrogen | d933123 | 74 | – | stage budget; the money reserve refused 5 readings, released once, then `new_workflow` | 1.07 |
+| 5 | gemini-4-hydrogen | a547681 | 70 | 15 | stage budget; read `guidance building` at call 2, then 64 readings, then `new_workflow` | 0.96 |
+| 6 | claude-sonnet-5.5 | a547681 | 20 | 13 | stage budget; reserve held, released once, no workflow | 1.01 |
+| 7 | claude-sonnet-5.5, `--cache` | 30a5347 | 12 | 8 | budget of USD 0.35, a measurement | 0.31 |
+| 8 | claude-sonnet-5.5, `--cache` | 30a5347 | ? | ? | exception in the harness after about 40 min, no record (now fixed) | 0.53 (account) |
+| 9 | claude-sonnet-5.5, `--cache` | cd2e611 | 20 | 10 | the provider refused: too little credit left for its requests in flight | 0.57 |
+
+No run saved a workflow. **The central objective is still unmet**, now with two models.
+
+What the records show:
+
+- **The mechanism works; the models do not take its direction.** In every run the
+  server's state was right: conditions judged from the project, prior study e0001
+  reported as prior evidence, next steps named, the reserve applied. Both models
+  released the reserve with a plausible reason ("need exact port schemas") and kept
+  reading. The `redirect` summaries did not change their course.
+- **Context cost is what binds, not the call budget.** Billed prompts grew to 45 to
+  60 thousand tokens a turn, so a USD 1 stage buys 11 to 15 turns, and a model that
+  reads for ten turns has no money left to build. Calls were never the limit.
+- **Caching measured on billed tokens:** a turn whose prefix is cached costs about a
+  fifth (Claude: USD 0.017 to 0.019 against 0.06 to 0.07). Over the same 20 calls,
+  run 9 cost USD 0.57 against run 6's 1.01. But the history was read from the cache
+  on only some turns: the system prefix (19,615 tokens) was read every time, the rest
+  was written again. Progressive listing changes the tool list, and image bounding
+  rewrites older messages; either change invalidates everything after it. So
+  **progressive exposure and image bounding cost cache hits**, which character
+  counts cannot show.
+- **The progressive listing's size:** 22 to 26 thousand characters of tools in the
+  first turns, 52 to 55 thousand after the model's first `use_tools`, against about
+  66 thousand for all tools. Both models asked for most groups early.
+- **Images:** with bounding, at most two calls' images were sent (6 to 28 images a
+  turn). The runs were too short to show whether a model asks again for an image whose
+  pixels were removed: run 9 asked for the same samples twice, with both answers
+  still in its context.
+- **Model comparison, controlled part:** runs 5 and 6 share the commit, server,
+  configuration, stage budget and workspace origin. Claude made fewer calls (20
+  against 70), one or two per turn instead of five, and was refused less. Neither
+  built anything. Caching differs between the providers' models and was off in both.
+  Runs 7 to 9 are exploratory.
+- **Spending:** USD 17.80 by the records, USD 17.71 by the provider account (the
+  estimate for run 8 was taken while requests were still running and is probably
+  high). USD 2.20 of the USD 20 remains as contingency. The uninterrupted end-to-end
+  assignment and Gemini with `--cache` were not run.
+
+Platform and model limitations, kept apart:
+
+- Platform, fixed during these runs: three harness defects (runs 1, 3, 8), and conditions
+  could name a partition that does not exist (`val`).
+- Platform, open: the cost of a turn grows with the history, and the tool list and
+  image bounding break the provider's prompt cache. A stable prefix, or a summary of
+  older results instead of the results themselves, would let a fixed budget buy more
+  turns.
+- Model: with a recipe that is executable as written in its context
+  (`guidance building`), and the next step in every result, neither model went from
+  reading to building within the budget.
+
 ## Engineering results
 
 The only evaluation made is study **e0001**: model m0001 (the stage 6 segmenter)

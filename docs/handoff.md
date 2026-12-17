@@ -5,7 +5,7 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.5 now (2026-12-17, phase 1b built; controlled comparison done)
+## M9.5 now (2026-12-17, orchestration built; targeted runs done; the end goal unmet)
 
 - Branch `claude/m9.5-ai-engineering-assistant`, up to date with main after PR #12 (M9.25,
   tag `m9.25-technical-acceptance`); draft pull request for review.
@@ -52,12 +52,29 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
   descriptions; no final evaluated workflow. Report in the results README. Training runs
   need `OV_TRAINING_WORKERS` set to the main checkout's `training/torch` (the worktree
   has no environment).
-- Spent: USD 11.87 of the 20 authorized (account usage checked against the records).
-  Left by the owner's allocation: about 5.50 for a second model, 1.55 reserve.
-- Next: shorten the way from a goal to a first change (the next step in answers to
-  schemas and descriptions; inspection-from-a-model and dataset runs where an agent looks
-  first), then measure progressive tools and image context apart from the comparison, then
-  the second model after discovering models and prices.
+- **Orchestration built** (owner's directive after phase 1b): engineering tasks as server
+  state (`task.rs`: typed completion conditions judged from the project, plan revisions
+  with reasons, the next step from the state, a share of calls, money, tokens and time
+  kept for building, reported usage), a review band for model inspections
+  (`review_margin`), `guidance building` (a measure-and-decide transaction checked
+  against the server), and the harness configuration `orchestrated` (progressive tools,
+  the images of two calls, usage reported to the task, optional `--cache`) with a
+  pre-request guard against the authorization; `harness-check.mjs` checks the harness
+  against a fake provider (18 of 18).
+- **Targeted runs (stage 5 only), nine:** no workflow saved, with Gemini or with
+  `anthropic/claude-sonnet-5.5`. The server's state was right in every run. Both models
+  released the reserve and kept reading. Context cost binds: 45 to 60 thousand tokens a
+  turn, so USD 1 buys 11 to 15 turns. Caching costs a fifth per cached turn, but the
+  progressive listing and image bounding break the cached prefix. Results README,
+  "Orchestration and context, targeted".
+- Spent: USD 17.80 by the records (17.71 by the account), of the 20 authorized. The
+  remaining 2.20 is the contingency; the end-to-end assignment of both models and Gemini
+  with `--cache` were not run. The provider refuses long requests at this credit level.
+- Next: the approved provider infrastructure and native assistant phases (spec), which
+  need no paid runs to build. A stable prompt prefix under progressive listing and image
+  bounding, and summaries of old results instead of the results, are the open platform
+  questions for context cost. Any further paid run needs the owner's authorization
+  beyond the contingency.
 - Earlier next (done): the owner's approval of the amendment; then phase 1b in slices: batch node
   definitions and the workflow transaction first, then datasets in runs and imports,
   model to inspection, references, availability, the task lifecycle; token attribution of
