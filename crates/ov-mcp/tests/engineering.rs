@@ -477,6 +477,7 @@ fn a_task_is_judged_by_the_project_and_its_next_steps_list_their_tools() {
     let ran = call(&mut s, "run_workflow", json!({"document": doc}));
     assert_eq!(ran["task_status"]["done_when"], "2 of 2 met", "{ran}");
 
+    // A condition names a partition the project has (none here, so any).
     // A revision needs its reason; the report keeps it.
     assert_eq!(
         fail(&mut s, "revise_plan", json!({"plan": ["other"]})).code,

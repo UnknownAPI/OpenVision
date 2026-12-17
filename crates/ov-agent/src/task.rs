@@ -125,6 +125,8 @@ pub fn same_path(a: &str, b: &str) -> bool {
 pub struct Survey {
     /// Datasets by root-relative folder.
     pub datasets: Vec<String>,
+    /// The partitions the datasets have.
+    pub partitions: BTreeSet<String>,
     /// Workflow files by root-relative path, with when they last changed.
     pub workflows: BTreeMap<String, u128>,
     /// Studies by `dataset/id`.
@@ -336,6 +338,27 @@ fn conditions_of(v: Option<&Value>) -> Result<Option<Vec<Condition>>, ToolError>
         .map(Some)
 }
 
+/// A condition names a partition the project has, or none.
+fn known_partitions(conditions: &[Condition], survey: &Survey) -> Result<(), ToolError> {
+    for c in conditions {
+        if let Some(p) = &c.partition
+            && !survey.partitions.is_empty()
+            && !survey.partitions.contains(p)
+        {
+            return Err(ToolError::invalid_arguments(format!(
+                "no dataset here has a partition `{p}`; there are: {}",
+                survey
+                    .partitions
+                    .iter()
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )));
+        }
+    }
+    Ok(())
+}
+
 impl Tasks {
     pub fn begin(
         &mut self,
@@ -373,11 +396,13 @@ impl Tasks {
             None => (budget / 4).clamp(budget.min(4), 12),
         };
         self.next += 1;
+        let conditions = conditions_of(args.get("done_when"))?.unwrap_or_default();
+        known_partitions(&conditions, &survey)?;
         let task = Task {
             id: format!("g{}", self.next),
             goal: goal.to_owned(),
             criteria: strings(args.get("success")),
-            conditions: conditions_of(args.get("done_when"))?.unwrap_or_default(),
+            conditions,
             plan: plan_of(args.get("plan"))?.unwrap_or_default(),
             revisions: Vec::new(),
             declared_blockers: Vec::new(),
@@ -591,6 +616,7 @@ impl Tasks {
             changed.push("plan");
         }
         if let Some(c) = conditions {
+            known_partitions(&c, &t.now)?;
             t.conditions = c;
             changed.push("done_when");
         }
@@ -1195,6 +1221,34 @@ mod tests {
         let report = tasks.end(&args(json!({"outcome": "achieved"}))).unwrap();
         assert_eq!(report["verified"]["conditions_met"], 3, "{report}");
         assert_eq!(report["verified"]["outcome_supported"], true);
+    }
+
+    #[test]
+    fn a_condition_names_a_partition_the_project_has() {
+        let mut s = survey();
+        s.partitions = ["train", "validation", "test"].map(String::from).into();
+        let mut tasks = Tasks::default();
+        let e = tasks
+            .begin(
+                &args(
+                    json!({"goal": "g", "done_when": [{"kind": "evaluated", "partition": "val"}]}),
+                ),
+                s.clone(),
+            )
+            .unwrap_err();
+        assert!(
+            e.message.contains("there are: test, train, validation"),
+            "{}",
+            e.message
+        );
+        tasks.begin(&args(json!({"goal": "g"})), s).unwrap();
+        assert!(
+            tasks
+                .revise(&args(
+                    json!({"reason": "r", "done_when": [{"kind": "evaluated", "partition": "val"}]})
+                ))
+                .is_err()
+        );
     }
 
     #[test]

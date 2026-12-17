@@ -236,7 +236,11 @@ while (true) {
     stop = `spending guard: this request could cost up to USD ${most.toFixed(3)}, more than is left of the USD ${AUTHORIZED}`;
     break;
   }
-  if (orchestrated && !closing && record.usage.cost + most > maxCost * 1.5) {
+  // The stage's budget is checked against what the next request is likely
+  // to cost (the last one's, grown by a half); the ceiling above guards the
+  // authorization only, being far above any real request.
+  const likely = (record.turns.at(-1)?.usage?.cost ?? 0) * 1.5;
+  if (orchestrated && !closing && record.usage.cost + likely > maxCost) {
     stop = "cost budget (checked before the request)";
     closing = true;
     messages.push({ role: "user", content: "The cost budget of this stage is nearly spent: no more tool calls. Give your report now, as asked." });

@@ -606,6 +606,17 @@ impl AgentService {
                 .map(|mut o| o.json["answer"].take())
             };
             let place = root.join(&dataset);
+            if let Some(answer) = ask(self, "data_ask", "overview") {
+                for p in answer
+                    .pointer("/header/partitions")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|p| p["id"].as_str())
+                {
+                    survey.partitions.insert(p.to_owned());
+                }
+            }
             if let Some(answer) = ask(self, "data_ask", "studies") {
                 for s in answer["studies"].as_array().into_iter().flatten() {
                     let id = s["id"].as_str().unwrap_or_default().to_owned();
