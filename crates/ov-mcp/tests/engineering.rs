@@ -270,3 +270,81 @@ fn a_text_file_is_read_in_bounded_pieces_and_only_inside_the_roots() {
     let outside = fail(&mut s, "read_text", json!({"path": "../../Cargo.toml"}));
     assert_ne!(outside.code, "invalid-arguments", "{}", outside.to_json());
 }
+
+#[test]
+fn a_task_is_bounded_by_the_server_and_reports_what_happened() {
+    let root = workspace("task");
+    let mut s = service(&root, Permission::Edit);
+    // Without a task nothing changes.
+    let plain = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "limit": 1}),
+    );
+    assert!(plain.get("task_status").is_none());
+
+    let begun = call(
+        &mut s,
+        "begin_task",
+        json!({"goal": "find nodes", "calls": 6, "success": ["a node is found"]}),
+    );
+    assert_eq!(begun["task"], "g1");
+    let found = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "limit": 1}),
+    );
+    assert_eq!(found["task_status"]["calls_used"], 1);
+    assert_eq!(found["task_status"]["calls_left"], 5);
+
+    // The same malformed request: refused twice, then not carried out.
+    let wrong = json!({"kind": "nodes", "input_type": "core.image", "query": 5});
+    for _ in 0..2 {
+        assert_eq!(
+            fail(&mut s, "search_catalog", wrong.clone()).code,
+            "invalid-arguments"
+        );
+    }
+    let third = fail(&mut s, "search_catalog", wrong.clone());
+    assert_eq!(third.code, "repeated-request");
+    assert_eq!(
+        third.details.as_ref().unwrap()["task_status"]["calls_used"],
+        4
+    );
+    // A changed request is carried out.
+    call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "input_type": "core.image", "query": "threshold"}),
+    );
+    call(&mut s, "describe", json!({"kind": "edit_command"}));
+    // Out of calls: only the task's own tools work.
+    assert_eq!(
+        fail(&mut s, "describe", json!({"kind": "edit_command"})).code,
+        "budget-exhausted"
+    );
+    let status = call(&mut s, "task_status", json!({}));
+    assert_eq!(status["calls"]["used"], 6);
+    assert_eq!(status["errors"]["invalid-arguments"], 2);
+    assert_eq!(status["errors"]["repeated-request"], 1);
+    assert_eq!(status["images_examined"], 0);
+
+    assert_eq!(
+        fail(&mut s, "end_task", json!({"outcome": "great"})).code,
+        "invalid-arguments"
+    );
+    let report = call(
+        &mut s,
+        "end_task",
+        json!({"outcome": "achieved", "summary": "found it"}),
+    );
+    assert_eq!(report["claimed_outcome"], "achieved");
+    assert_eq!(report["calls"]["refused_over_budget"], 1);
+    assert_eq!(fail(&mut s, "task_status", json!({})).code, "no-task");
+    let after = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "limit": 1}),
+    );
+    assert!(after.get("task_status").is_none());
+}

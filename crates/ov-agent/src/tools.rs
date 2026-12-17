@@ -217,6 +217,43 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             object(json!({}), &[]),
         ),
         spec(
+            "begin_task",
+            "Begin an engineering task",
+            Permission::Read,
+            true,
+            "Opens a bounded task: its goal, the success criteria and a budget of calls (60 when left out, at most 1000) that the server enforces. Every later call counts and its result carries `task_status` (calls used and left; `no_progress` after many calls without a change, run or file). A request refused for its shape is not carried out a third time unchanged. `end_task` reports what the server recorded: calls, errors, workflows run, files written, images whose pixels were returned.",
+            object(
+                json!({
+                    "goal": {"type": "string"},
+                    "success": {"type": "array", "items": {"type": "string"}, "description": "What must be true at the end."},
+                    "calls": {"type": "integer", "minimum": 1, "maximum": 1000}
+                }),
+                &["goal"],
+            ),
+        ),
+        spec(
+            "task_status",
+            "Where the task stands",
+            Permission::Read,
+            true,
+            "The open task: goal, criteria, calls used and left, errors by code, tools used, and the evidence the server recorded.",
+            object(json!({}), &[]),
+        ),
+        spec(
+            "end_task",
+            "End the task with a report",
+            Permission::Read,
+            true,
+            "Ends the open task. `outcome` is what you claim (achieved, partly_achieved, not_achieved, blocked); the report beside it is what the server recorded, so the two can be compared.",
+            object(
+                json!({
+                    "outcome": {"type": "string", "enum": ["achieved", "partly_achieved", "not_achieved", "blocked"]},
+                    "summary": {"type": "string"}
+                }),
+                &["outcome"],
+            ),
+        ),
+        spec(
             "use_tools",
             "List more tools",
             Permission::Read,

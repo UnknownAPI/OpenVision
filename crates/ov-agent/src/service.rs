@@ -57,6 +57,7 @@ pub struct AgentService {
     pub(crate) next_document: u64,
     /// The groups of tools listed when the listing grows as needed.
     listed: std::collections::BTreeSet<&'static str>,
+    tasks: crate::task::Tasks,
 }
 
 pub(crate) type Args = serde_json::Map<String, Value>;
@@ -251,6 +252,7 @@ impl AgentService {
             training: ov_train::service::TrainingDesk::new(Default::default()),
             next_document: 0,
             listed: ["core"].into_iter().collect(),
+            tasks: Default::default(),
         }
     }
 
@@ -296,6 +298,43 @@ impl AgentService {
         arguments: Value,
         cancel: Option<CancellationToken>,
     ) -> Result<ToolOutput, ToolError> {
+        // An open task counts and bounds every call (ADR 0092).
+        if self.tasks.open.is_none() && !crate::task::OWN.contains(&name) {
+            return self.dispatch(name, arguments, cancel);
+        }
+        let asked = arguments.clone();
+        let admitted = self.tasks.admit(name, &asked);
+        let outcome = admitted.and_then(|()| self.dispatch(name, arguments, cancel));
+        let status = self.tasks.record(
+            name,
+            &asked,
+            outcome.as_ref().map(|o| (&o.json, o.images.len())),
+        );
+        match (outcome, status) {
+            (Ok(mut out), Some(status)) => {
+                if let Some(o) = out.json.as_object_mut() {
+                    o.insert("task_status".into(), status);
+                }
+                Ok(out)
+            }
+            (Err(mut e), Some(status)) => {
+                let mut details = e.details.take().unwrap_or_else(|| json!({}));
+                if details.is_object() {
+                    details["task_status"] = status;
+                }
+                e.details = Some(details);
+                Err(e)
+            }
+            (outcome, None) => outcome,
+        }
+    }
+
+    fn dispatch(
+        &mut self,
+        name: &str,
+        arguments: Value,
+        cancel: Option<CancellationToken>,
+    ) -> Result<ToolOutput, ToolError> {
         let Some(spec) = tools::all(&self.registry)
             .into_iter()
             .find(|tool| tool.name == name)
@@ -331,6 +370,9 @@ impl AgentService {
         match name {
             "server_info" => json(self.server_info()),
             "capabilities" => json(self.capabilities()),
+            "begin_task" => json(result("begin_task", self.tasks.begin(&args)?)),
+            "task_status" => json(result("task_status", self.tasks.status()?)),
+            "end_task" => json(result("end_task", self.tasks.end(&args)?)),
             "read_text" => json(self.read_text(&args)?),
             "use_tools" => json(self.use_tools(&args)?),
             "catalog_summary" => json(self.catalog_summary()),

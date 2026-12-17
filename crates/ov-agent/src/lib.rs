@@ -18,6 +18,7 @@ mod optimize;
 pub mod png;
 pub mod schema;
 pub mod service;
+mod task;
 pub mod tools;
 mod train;
 mod workbench;
