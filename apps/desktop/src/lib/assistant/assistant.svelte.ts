@@ -39,6 +39,7 @@ export interface AssistantHost {
     selection: string[];
     viewing: ViewedImage | null;
     refresh(): Promise<boolean>;
+    revealNode(subgraph: null, node: string): void;
   };
   readonly project: { folder: string | null };
 }
@@ -258,6 +259,21 @@ export class AssistantModel {
 
   forgetImage(image: ViewedImage): void {
     this.images = this.images.filter((i) => i !== image);
+  }
+
+  /** The node a step read or changed in the document in front of the person, if it names one. */
+  sourceOf(item: Item): string | null {
+    if (item.kind !== 'step') return null;
+    const args = (item.detail as { arguments?: { document?: unknown; node?: unknown } } | null)?.arguments;
+    const id = this.#host.active.id;
+    const here = id === null ? undefined : this.#adopted.get(id);
+    if (typeof args?.node !== 'string' || here === undefined || args.document !== here) return null;
+    return this.#host.active.doc !== null && (this.#host.active.doc as { workflow?: { nodes?: Record<string, unknown> } }).workflow?.nodes?.[args.node] ? args.node : null;
+  }
+
+  /** Shows the node a step is about in the graph. */
+  showSource(node: string): void {
+    this.#host.active.revealNode(null, node);
   }
 
   /** "Explain this node", from where the node is. */

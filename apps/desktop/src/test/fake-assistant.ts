@@ -7,6 +7,7 @@ import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
 import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
 import type { Entry } from '$lib/bindings/assistant/Entry';
 import type { HostState } from '$lib/bindings/assistant/HostState';
+import type { Listing } from '$lib/bindings/assistant/Listing';
 import type { Mode } from '$lib/bindings/assistant/Mode';
 import type { Proposal } from '$lib/bindings/assistant/Proposal';
 import type { ProviderSettings } from '$lib/bindings/assistant/ProviderSettings';
@@ -48,6 +49,7 @@ export class FakeAssistant implements AssistantApi {
   #events: AssistantEvent[] = [];
   #end: TurnEnd | null = null;
   #given = 0;
+  listing: Listing = { all: true, groups: [], full_chars: 40000 };
 
   #state(): HostState {
     return {
@@ -60,6 +62,7 @@ export class FakeAssistant implements AssistantApi {
       consented: [],
       spent: { usage, tool_calls: 0, requests: 0, seconds: 0 },
       limits: { usd: null, tokens: null, tool_calls: null, requests: null, seconds: null },
+      listing: this.listing,
     };
   }
 
@@ -87,8 +90,10 @@ export class FakeAssistant implements AssistantApi {
   };
   #begin(turn: { events: AssistantEvent[]; end: TurnEnd }) {
     [this.#events, this.#end, this.#given] = [turn.events, turn.end, 0];
+    const asked = new Map<string, unknown>();
     for (const e of turn.events) {
-      if (e.type === 'tool_finished') this.#entries.push({ kind: 'tool', id: e.id, tool: e.tool, arguments: {}, ok: e.ok, evidence: e.evidence, summary: e.summary, result: '{}', images: 0 });
+      if (e.type === 'tool_started') asked.set(e.id, e.arguments);
+      if (e.type === 'tool_finished') this.#entries.push({ kind: 'tool', id: e.id, tool: e.tool, arguments: asked.get(e.id) ?? {}, ok: e.ok, evidence: e.evidence, summary: e.summary, result: '{}', images: 0 });
       if (e.type === 'proposal_made') {
         this.#proposals.set(e.proposal.id, e.proposal);
         this.#entries.push({ kind: 'proposal', id: e.proposal.id, status: 'proposed' });

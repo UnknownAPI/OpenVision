@@ -319,6 +319,17 @@ impl AgentService {
             .collect()
     }
 
+    /// Lists every permitted tool (`false`) or the groups asked for so far,
+    /// beginning with `core` (`true`): a host chooses by its model's context.
+    pub fn set_progressive_tools(&mut self, on: bool) {
+        self.config.progressive_tools = on;
+    }
+
+    /// The groups listed when the listing grows as needed.
+    pub fn listed_groups(&self) -> Vec<String> {
+        self.listed.iter().map(|g| (*g).to_owned()).collect()
+    }
+
     /// Whether calls since the last question changed which tools are
     /// listed (an adapter tells its client then): `use_tools`, a call of a
     /// tool not listed, or a next step that names one.

@@ -33,6 +33,12 @@
   const about = $derived([...new Set([...assistant.references, ...selection])]);
   const spent = $derived(assistant.state?.spent.usage.cost ?? null);
   const remote = $derived(assistant.state?.transfer === 'remote');
+  /** How the tools reach the model: all at once (a prefix that stays the same), or by group for a small context. */
+  const listing = $derived.by(() => {
+    const l = assistant.state?.listing;
+    if (!l) return '';
+    return l.all ? 'Every tool is listed in each request.' : `Tools are listed by group to fit the model's context: ${l.groups.join(', ')}. The model asks for more when it needs them.`;
+  });
 
   $effect(() => {
     void assistant.items;
@@ -122,7 +128,11 @@
               <span class="shrink-0">{item.evidence ? evidence[item.evidence] : 'Working'}</span>
               <span class="min-w-0 flex-1 truncate">{item.summary}</span>
             </button>
-            {#if unfolded[key]}<pre class="ov-field my-1 max-h-48 overflow-auto p-2 font-mono text-2xs whitespace-pre-wrap" data-testid="assistant-step-detail">{detail(item)}</pre>{/if}
+            {#if unfolded[key]}
+              {@const source = assistant.sourceOf(item)}
+              {#if source}<Button variant="link" size="xs" class="h-auto px-0 text-2xs" onclick={() => assistant.showSource(source)} data-testid="assistant-step-source">Show {source} in the graph</Button>{/if}
+              <pre class="ov-field my-1 max-h-48 overflow-auto p-2 font-mono text-2xs whitespace-pre-wrap" data-testid="assistant-step-detail">{detail(item)}</pre>
+            {/if}
           </div>
         {:else if item.kind === 'proposal'}
           <ProposalCard proposal={item.proposal} {types} busy={assistant.running || assistant.trying !== null} trying={assistant.trying === item.proposal.id} tryIt={() => assistant.tryProposal(item.proposal.id)} accept={() => assistant.accept(item.proposal.id)} reject={() => assistant.reject(item.proposal.id)} />
@@ -183,7 +193,7 @@
         data-testid="assistant-input"
       ></textarea>
       <div class="mt-1 flex items-center gap-2 text-2xs text-muted-foreground">
-        <span class="min-w-0 flex-1 truncate" data-testid="assistant-model">
+        <span class="min-w-0 flex-1 truncate" data-testid="assistant-model" title={listing}>
           {assistant.state?.conversation.model ?? assistant.provider?.settings?.model?.id ?? ''}{remote ? ' · remote' : ' · on this computer'}{spent !== null && spent > 0 ? ` · $${spent.toFixed(3)}` : ''}
         </span>
         <button class="underline decoration-dotted underline-offset-2 hover:text-foreground" onclick={() => (setup = true)}>Model…</button>

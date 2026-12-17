@@ -24,7 +24,12 @@ Anthropic and Gemini adapters are phase 6 and do not exist yet.
   leaves no permanent panel or button. Entry points: *Ask the assistant…* in the
   palette and **Ctrl+Shift+A** (the specification names Ctrl I, which already opens
   the picture), *Explain this node* in the properties and the palette, *Diagnose* in
-  the palette when there are diagnostics or the last run failed.
+  the palette when there are diagnostics or the last run failed, *Ask about the image
+  in view* in the palette. The specification also names context menus; the window has
+  none anywhere (node actions are in the properties' header and the palette), so the
+  assistant adds none rather than introducing the first.
+- A step that read or changed a node of the document in front of the person offers
+  *Show … in the graph* when unfolded: the evidence opens at its source.
 - What the question is about goes with it as references (the selected nodes) and
   the context card; the workflow's path, revision, hash and diagnostics are read
   from the document itself, not from the window.
@@ -81,6 +86,21 @@ that file (`ov_assistant::mock::script`): each step is `{ "text": … }`,
 `{ "call": { "id", "name", "arguments" } }`, `{ "fail": "<error code>" }` or
 `{ "hang": true }`. The tools it calls are the real ones. A release build ignores
 the variable. `e2e/assistant.mjs` uses it.
+
+## Context
+
+- The system text and the tool listing come first and stay the same within a mode;
+  the context card goes with each message, so the prefix a provider caches is not
+  broken by what the person looks at. A cache breakpoint is set at the end of the
+  history where the person enabled it.
+- Tools are listed all at once unless the full listing (counted in characters, an
+  upper bound of its tokens) would take more than a quarter of the model's known
+  context, or the context is unknown and the model runs on this computer. Then they
+  are listed by group, beginning with `core`; a group is added only when the model
+  asks (`use_tools`), and the window says so: a context change is never silent. The
+  model line's tooltip says which way is used.
+- Old tool results and images leave the history first when it grows too long, each
+  with a note that says what left and how to see it again (call the tool again).
 
 ## Codes
 

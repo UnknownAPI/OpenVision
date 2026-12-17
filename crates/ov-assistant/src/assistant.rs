@@ -33,6 +33,25 @@ pub const APPROVAL_LIFETIME: u64 = 15 * 60;
 
 const SYSTEM: &str = include_str!("system.md");
 
+/// The tool listing may take at most this share (one in four) of a model's
+/// context; a larger one is listed by group.
+const LISTING_SHARE: u64 = 4;
+
+/// How the tools are listed to the model (spec section 10): all at once,
+/// which keeps the prefix of every request the same and cacheable, or by
+/// group when all of them would crowd the model's context. The groups grow
+/// only when the model asks (`use_tools`), and the window says so.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct Listing {
+    pub all: bool,
+    /// The groups listed when not all are.
+    pub groups: Vec<String>,
+    /// The length of the full listing, in characters (an upper bound of
+    /// its tokens).
+    pub full_chars: u64,
+}
+
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -155,6 +174,9 @@ pub struct Assistant {
     /// Ids of consequential calls carried out: never twice.
     executed: BTreeSet<String>,
     next_proposal: u64,
+    /// The length of the full tool listing, and whether tools are listed by group.
+    full_listing: u64,
+    grouped: bool,
     started: Instant,
 }
 
@@ -172,7 +194,7 @@ impl Assistant {
         let mut conversation = Conversation::new(conversation_id, mode, now());
         conversation.provider = Some(provider.info());
         conversation.model = Some(model.id.clone());
-        Self {
+        let mut assistant = Self {
             service,
             provider,
             model,
@@ -188,7 +210,39 @@ impl Assistant {
             calls: BTreeMap::new(),
             executed: BTreeSet::new(),
             next_proposal: 0,
+            full_listing: 0,
+            grouped: false,
             started: Instant::now(),
+        };
+        assistant.plan_listing();
+        assistant
+    }
+
+    /// Chooses how tools are listed: all of them unless they would take
+    /// more than a quarter of the model's context, or, with the context
+    /// unknown, unless the model runs on this computer (where small contexts
+    /// are common). Decided once per mode, so the listing stays the same.
+    fn plan_listing(&mut self) {
+        self.service.set_progressive_tools(false);
+        let full = serde_json::to_string(&self.tool_definitions()).map_or(0, |s| s.len()) as u64;
+        let by_group = match self.model.capabilities.context_length {
+            Some(context) => full.saturating_mul(LISTING_SHARE) > context,
+            None => self.provider.info().transfer == TransferClass::Local,
+        };
+        self.service.set_progressive_tools(by_group);
+        self.grouped = by_group;
+        self.full_listing = full;
+    }
+
+    pub fn listing(&self) -> Listing {
+        Listing {
+            all: !self.grouped,
+            groups: if self.grouped {
+                self.service.listed_groups()
+            } else {
+                vec![]
+            },
+            full_chars: self.full_listing,
         }
     }
 
@@ -261,6 +315,7 @@ impl Assistant {
         let (profile, training) = mode.grant();
         self.service.set_grant(profile, training);
         self.conversation.mode = mode;
+        self.plan_listing();
     }
 
     pub fn conversation(&self) -> &Conversation {
@@ -784,6 +839,14 @@ impl Assistant {
             }
         };
         let summary = summarize(&call.name, ok, &text);
+        if self.service.take_listing_changed() {
+            sink(AssistantEvent::Notice {
+                text: format!(
+                    "The model asked for more tools: listed now are {}. The next request is longer.",
+                    self.service.listed_groups().join(", ")
+                ),
+            });
+        }
         sink(AssistantEvent::ToolFinished {
             id: call.id.clone(),
             tool: call.name.clone(),

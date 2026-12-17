@@ -44,6 +44,7 @@ pub struct HostState {
     pub consented: Vec<TransferKind>,
     pub spent: crate::budget::Spent,
     pub limits: crate::budget::Limits,
+    pub listing: crate::assistant::Listing,
 }
 
 #[derive(Default)]
@@ -410,6 +411,7 @@ fn state_of(a: &Assistant) -> HostState {
         consented: a.consented(),
         spent: a.spent.clone(),
         limits: a.limits.clone(),
+        listing: a.listing(),
     }
 }
 

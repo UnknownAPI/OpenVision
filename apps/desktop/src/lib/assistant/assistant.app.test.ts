@@ -39,7 +39,7 @@ describe('the assistant', () => {
     const { model, assistant } = await ready();
     assistant.turns.push({
       events: [
-        { type: 'tool_started', id: 'c1', tool: 'inspect_workflow', arguments: { view: 'node' } },
+        { type: 'tool_started', id: 'c1', tool: 'inspect_workflow', arguments: { document: 'd1', view: 'node', node: 'threshold' } },
         { type: 'tool_finished', id: 'c1', tool: 'inspect_workflow', ok: true, evidence: 'read', summary: 'Read node threshold', revision: 3 },
         ...answer('It separates the part from the background.'),
       ],
@@ -62,6 +62,10 @@ describe('the assistant', () => {
     expect(screen.queryByTestId('assistant-step-detail')).toBeNull();
     await fireEvent.click(screen.getByTestId('assistant-step').querySelector('button')!);
     expect(screen.getByTestId('assistant-step-detail')).toBeTruthy();
+    // The step names its source in the document: shown in the graph on request.
+    model.select([]);
+    await fireEvent.click(await screen.findByTestId('assistant-step-source'));
+    expect(model.selection).toEqual(['threshold']);
   });
 
   it('sends the image in view as a reference, never its pixels', async () => {
@@ -163,7 +167,7 @@ describe('the lines of a conversation', () => {
     const p = proposalFixture();
     const kept = itemsOf({
       conversation: { format: '', format_version: 1, id: 'c', title: '', created: 0, updated: 0, mode: 'suggest', provider: null, model: null, usage: {} as never, transfers: [], entries: [{ kind: 'proposal', id: 'p1', status: 'proposed' }, { kind: 'assistant', text: 'x' }, { kind: 'proposal', id: 'p1', status: 'accepted' }] },
-      mode: 'suggest', proposals: [{ ...p, status: 'accepted' }], running: false, image_input: null, transfer: 'local', consented: [], spent: {} as never, limits: {} as never,
+      mode: 'suggest', proposals: [{ ...p, status: 'accepted' }], running: false, image_input: null, transfer: 'local', consented: [], spent: {} as never, limits: {} as never, listing: { all: true, groups: [], full_chars: 0 },
     });
     expect(kept.filter((i) => i.kind === 'proposal')).toHaveLength(1);
     expect(kept.at(-1)).toMatchObject({ kind: 'proposal' });

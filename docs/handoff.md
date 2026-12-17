@@ -20,10 +20,15 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
   `e2e/assistant.mjs` (scripted fixture provider) is written and in `pnpm e2e`, not
   yet run (graphical CI only). No real model has used the assistant; autonomous
   engineering stays unverified.
-- Next: the Task Center showing assistant turns; image and region attachments from
-  the viewer (and the context card's viewer, dataset and task fields); results of a
-  proposal's run on its card; then the remaining entry points. A paid demonstration
-  only once the integrated product is ready and the owner authorizes it.
+- Since then: each piece of the assistant's work is a Task Center task
+  (`ov_assistant::Activity`); the image in view is attached as a reference whose
+  pixels the backend reads (`AgentService::image_for_person`); a proposal is tried on
+  a copy before the person decides (`Session::begin_patch_preview`, *Try it*);
+  `e2e/assistant.mjs` has its CI step. PR #14's description is current.
+- Next: the remaining entry points (study failures, training, calibration, profile,
+  a viewer context menu), the context card's dataset and task fields, the transfer
+  list in the window, then phase 6 adapters. A paid demonstration only once the
+  integrated product is ready and the owner authorizes it.
 
 ### Before the assistant (orchestration built; targeted runs done; the end goal unmet)
 

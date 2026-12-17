@@ -421,3 +421,52 @@ fn a_proposal_is_tried_on_a_copy_before_the_person_decides() {
     h.accept("p1").unwrap();
     assert_eq!(session.lock().unwrap().revision(), base + 1);
 }
+
+#[test]
+fn tools_are_listed_all_at_once_unless_they_would_crowd_the_models_context() {
+    let root = project("listing");
+    let make = |context: Option<u64>, steps: &str| {
+        let provider = Arc::new(MockProvider::new(
+            "http://127.0.0.1:9/v1",
+            script(steps).unwrap(),
+        ));
+        let mut model = provider.model.clone();
+        model.capabilities.context_length = context;
+        let config = Config::new(std::slice::from_ref(&root), Permission::Read).unwrap();
+        let service = AgentService::new(ov_agent::registry().unwrap(), config);
+        Assistant::new(service, provider, model, Mode::ReadAndExplain, "l1")
+    };
+    let roomy = make(Some(10_000_000), "[]");
+    let listing = roomy.listing();
+    assert!(listing.all && listing.groups.is_empty());
+    let all = roomy.tool_definitions().len();
+    // Small: by group, beginning with the core; the same when a local model says nothing.
+    let small = make(Some(listing.full_chars), "[]");
+    assert!(!small.listing().all);
+    assert_eq!(small.listing().groups, ["core"]);
+    assert!(small.tool_definitions().len() < all);
+    assert!(!make(None, "[]").listing().all);
+    // A group grows only when the model asks, and the person is told.
+    let h = Host::new(
+        make(
+            Some(listing.full_chars),
+            r#"[{"call": {"id": "c1", "name": "use_tools", "arguments": {"groups": ["images"]}}}, {"text": "Ready."}]"#,
+        ),
+        &root,
+    );
+    h.send(
+        "Look at the picture.".into(),
+        ContextCard::default(),
+        vec![],
+    )
+    .unwrap();
+    let (end, events) = wait(&h);
+    assert_eq!(end, TurnEnd::Answered);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AssistantEvent::Notice { text } if text.contains("core, images"))),
+        "{events:?}"
+    );
+    assert_eq!(h.state().unwrap().listing.groups, ["core", "images"]);
+}

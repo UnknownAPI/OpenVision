@@ -87,6 +87,7 @@ await scenario(
     await page.click(`${tid('assistant-step')} button`);
     await there('assistant-step-detail');
     check((await text('assistant-step-detail')).includes('inspect_workflow') || (await text('assistant-step-detail')).includes('mask'), 'it unfolds into the call and its result');
+    check((await text('assistant-step-source')) === 'Show mask in the graph', 'the step opens its source');
     await shot('assistant-answer');
 
     console.log('a proposal accepted and taken back');
