@@ -1,0 +1,1209 @@
+{
+  "benchmark": "visa-100",
+  "stage": 2,
+  "name": "dataset import",
+  "model": "google/gemini-4-hydrogen",
+  "provider": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T12:18:22.496Z",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-baseline",
+  "profile": "write",
+  "training_allowed": true,
+  "budget": {
+    "calls": 40,
+    "seconds": 1200,
+    "cost": 0.6
+  },
+  "environment": {
+    "commit": "c24572c",
+    "server": "ov-mcp",
+    "extensions": [
+      {
+        "description": "Demonstrates calibration contributed through the SDK: a target with discs of different sizes, the node that finds it, a scale from medians, and the straightness of an edge on the calibrated plane.",
+        "id": "example.calibration",
+        "license": "Apache-2.0",
+        "name": "Example Calibration Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributions to datasets and evaluation: a metadata field, a check, analyses, a metric, a transformation and a report.",
+        "id": "example.data",
+        "license": "Apache-2.0",
+        "name": "Example Dataset Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
+        "id": "example.imaging",
+        "license": "Apache-2.0",
+        "name": "Example Imaging Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
+        "id": "example.spatial",
+        "license": "Apache-2.0",
+        "name": "Example Spatial Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Models, tensor maps and inference over the registered backends.",
+        "id": "openvision.ai",
+        "license": "Apache-2.0",
+        "name": "OpenVision AI",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Calibration targets and their detection, planar and camera calibration, physical measurements, uncertainty and conformance.",
+        "id": "openvision.calibration",
+        "license": "Apache-2.0",
+        "name": "Calibration and Metrology",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reads QR Code, Data Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 through rxing (Apache-2.0). Decoding only, no print-quality grading.",
+        "id": "openvision.codes",
+        "license": "Apache-2.0",
+        "name": "Code Reading",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Built-in scalar and image types.",
+        "id": "openvision.core",
+        "license": "Apache-2.0",
+        "name": "OpenVision Core Types",
+        "version": "0.17.0"
+      },
+      {
+        "description": "Checks, formats and analyses of datasets.",
+        "id": "openvision.data",
+        "license": "Apache-2.0",
+        "name": "OpenVision Datasets",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reports of evaluation studies.",
+        "id": "openvision.eval",
+        "license": "Apache-2.0",
+        "name": "OpenVision Evaluation",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Learning paths, guides, concepts, algorithms and their parameters, comparisons of methods, problems, demonstrations, examples and a first tutorial.",
+        "id": "openvision.learn",
+        "license": "Apache-2.0",
+        "name": "Learning",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Runs ONNX models with Microsoft ONNX Runtime (MIT), loaded at run time.",
+        "id": "openvision.onnx",
+        "license": "Apache-2.0",
+        "name": "OpenVision ONNX Runtime",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Image-processing and analysis nodes backed by the OpenCV library (Apache-2.0). Calls OpenCV 4.14.0.",
+        "id": "openvision.opencv",
+        "license": "Apache-2.0",
+        "name": "OpenCV",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Searches for better settings: grid, random, local, Bayesian and evolutionary.",
+        "id": "openvision.search",
+        "license": "Apache-2.0",
+        "name": "OpenVision Search",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
+        "id": "openvision.std",
+        "license": "Apache-2.0",
+        "name": "OpenVision Standard Library",
+        "version": "0.3.0"
+      },
+      {
+        "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+        "id": "openvision.torch",
+        "license": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+        "name": "PyTorch",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Ways to choose samples for a review: what a model is unsure of, where two models disagree, and what is unlike everything annotated.",
+        "id": "openvision.train",
+        "license": "Apache-2.0",
+        "name": "OpenVision Training",
+        "version": "0.1.0"
+      }
+    ],
+    "training_backends": {
+      "answer": [
+        {
+          "architectures": [
+            {
+              "id": "example.linear",
+              "learns": true,
+              "tasks": [
+                "classification"
+              ],
+              "title": "Linear classifier"
+            }
+          ],
+          "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+          "id": "example.training",
+          "licence": "Apache-2.0",
+          "limitations": [
+            "One architecture, for demonstration."
+          ],
+          "name": "Example training",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "1.0.0"
+        },
+        {
+          "architectures": [
+            {
+              "id": "openvision.torch.classifier",
+              "learns": true,
+              "tasks": [
+                "classification",
+                "multi_label"
+              ],
+              "title": "Residual classifier"
+            },
+            {
+              "id": "openvision.torch.embedding",
+              "learns": true,
+              "tasks": [
+                "embedding"
+              ],
+              "title": "Vectors by contrast"
+            },
+            {
+              "id": "openvision.torch.detector",
+              "learns": true,
+              "tasks": [
+                "detection"
+              ],
+              "title": "Detector by centres"
+            },
+            {
+              "id": "openvision.torch.rotated_detector",
+              "learns": true,
+              "tasks": [
+                "rotated_detection",
+                "pose"
+              ],
+              "title": "Detector of turned rectangles"
+            },
+            {
+              "id": "openvision.torch.instances",
+              "learns": true,
+              "tasks": [
+                "instance_segmentation"
+              ],
+              "title": "Areas of single things"
+            },
+            {
+              "id": "openvision.torch.segmenter",
+              "learns": true,
+              "tasks": [
+                "semantic_segmentation"
+              ],
+              "title": "Encoder and decoder"
+            },
+            {
+              "id": "openvision.torch.points",
+              "learns": true,
+              "tasks": [
+                "keypoints"
+              ],
+              "title": "Points by maps"
+            },
+            {
+              "id": "openvision.torch.patchcore",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PatchCore"
+            },
+            {
+              "id": "openvision.torch.padim",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PaDiM"
+            },
+            {
+              "id": "openvision.torch.stfpm",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Student and teacher"
+            },
+            {
+              "id": "openvision.torch.autoencoder",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Reconstruction"
+            },
+            {
+              "id": "openvision.torch.reader",
+              "learns": true,
+              "tasks": [
+                "text"
+              ],
+              "title": "Reader of one line"
+            }
+          ],
+          "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+          "id": "openvision.torch",
+          "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+          "limitations": [
+            "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+            "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+            "The same numbers again are promised for one computer and one device only."
+          ],
+          "name": "PyTorch",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "0.1.0"
+        }
+      ],
+      "op": "backends",
+      "schema": "openvision.mcp.train_ask",
+      "schema_version": 1
+    },
+    "tools_global": 81,
+    "tools_in_session": 81,
+    "tools_hidden_by_permissions": [],
+    "onnx_runtime": "onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll",
+    "note": "release build with opencv,onnx; PyTorch worker from the main checkout (training/torch, with an uncommitted local change to export.py); attempt 2"
+  },
+  "calls": [
+    {
+      "tool": "server_info",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "overview"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "import"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "freeze"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "split"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "workbench_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "extensions"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "list_files",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "contributions"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "source": "pcb",
+          "op": "preview_import"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 499
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "source": "pcb/labels.csv",
+          "op": "preview_import",
+          "format": "openvision.format.table"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 16
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "edit"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "workbench_ask",
+      "arguments": {
+        "request": {
+          "folder": ".",
+          "op": "project"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "edit"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "import"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "workbench_ask",
+      "arguments": {
+        "request": {
+          "text": "partition lock",
+          "op": "learn"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "workbench_ask",
+      "arguments": {
+        "request": {
+          "op": "learn",
+          "text": "dataset import masks table"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "source": "pcb",
+          "parameters": {
+            "class": "anomaly"
+          },
+          "format": "openvision.format.masks",
+          "op": "preview_import"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 251
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "import"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "edit"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "overview"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_change",
+      "arguments": {
+        "request": {
+          "source": "pcb/labels.csv",
+          "op": "import",
+          "format": "openvision.format.table"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 90
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "overview"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "format": "openvision.format.masks",
+          "parameters": {
+            "class": "anomaly"
+          },
+          "op": "preview_import",
+          "source": "pcb"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 230
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "query": {
+            "group_by": [
+              "partition",
+              "label"
+            ]
+          },
+          "op": "page"
+        }
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request`: unknown field `group_by`, expected `condition`; see `data_operations`",
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "sample",
+          "sample": "s000009"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "formats"
+        }
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request`: unknown variant `formats`, expected one of `create`, `overview`, `page`, `sample`, `draw`, `history`, `edit`, `undo`, `redo`, `check`, `preview_import`, `import`, `export`, `freeze`, `verify`, `compare_versions`, `restart`, `branch`, `manage_images`, `preview_split`, `split`, `may_use`, `duplicates`, `leakage`, `quality`, `associations`, `agreement`, `explore`, `analyze`, `workflow`, `r",
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "variable": "partition",
+          "op": "counts"
+        },
+        "dataset": "dataset"
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request`: unknown variant `counts`, expected one of `create`, `overview`, `page`, `sample`, `draw`, `history`, `edit`, `undo`, `redo`, `check`, `preview_import`, `import`, `export`, `freeze`, `verify`, `compare_versions`, `restart`, `branch`, `manage_images`, `preview_split`, `split`, `may_use`, `duplicates`, `leakage`, `quality`, `associations`, `agreement`, `explore`, `analyze`, `workflow`, `re",
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "counts",
+          "variable": "label"
+        },
+        "dataset": "dataset"
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request`: unknown variant `counts`, expected one of `create`, `overview`, `page`, `sample`, `draw`, `history`, `edit`, `undo`, `redo`, `check`, `preview_import`, `import`, `export`, `freeze`, `verify`, `compare_versions`, `restart`, `branch`, `manage_images`, `preview_split`, `split`, `may_use`, `duplicates`, `leakage`, `quality`, `associations`, `agreement`, `explore`, `analyze`, `workflow`, `re",
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "page"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_change",
+      "arguments": {
+        "request": {
+          "op": "import",
+          "source": "pcb",
+          "format": "openvision.format.masks",
+          "parameters": {
+            "class": "anomaly"
+          }
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 242
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "sample",
+          "sample": "s000009"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "query": {
+            "condition": {
+              "partition": "train",
+              "is": "partition"
+            }
+          },
+          "op": "page"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "query": {
+            "condition": {
+              "partition": "validation",
+              "is": "partition"
+            }
+          },
+          "op": "page"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "page",
+          "query": {
+            "condition": {
+              "is": "partition",
+              "partition": "test"
+            }
+          }
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "analyze",
+          "query": {}
+        }
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request`: missing field `analyzer`; see `data_operations`",
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "preview_import"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "edit"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "check"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "sample": "s000069",
+          "op": "sample"
+        }
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "check"
+        },
+        "dataset": "dataset"
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0
+    }
+  ],
+  "waits": [],
+  "turns": [
+    {
+      "at": 3,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 16537,
+        "completion_tokens": 231,
+        "total_tokens": 16768,
+        "cost": 0.026538,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.026538,
+          "upstream_inference_prompt_cost": 0.0248055,
+          "upstream_inference_completions_cost": 0.0017325
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 138,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 5,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 18100,
+        "completion_tokens": 172,
+        "total_tokens": 18272,
+        "cost": 0.02844,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02844,
+          "upstream_inference_prompt_cost": 0.02715,
+          "upstream_inference_completions_cost": 0.00129
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 117,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 10,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 25629,
+        "completion_tokens": 310,
+        "total_tokens": 25939,
+        "cost": 0.0407685,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0407685,
+          "upstream_inference_prompt_cost": 0.0384435,
+          "upstream_inference_completions_cost": 0.002325
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 156,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 15,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 42333,
+        "completion_tokens": 671,
+        "total_tokens": 43004,
+        "cost": 0.04574625,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04574625,
+          "upstream_inference_prompt_cost": 0.04071375,
+          "upstream_inference_completions_cost": 0.0050325
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 525,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 18,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 37776,
+        "completion_tokens": 449,
+        "total_tokens": 38225,
+        "cost": 0.03724575,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03724575,
+          "upstream_inference_prompt_cost": 0.03387825,
+          "upstream_inference_completions_cost": 0.0033675
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 339,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 22,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 36266,
+        "completion_tokens": 346,
+        "total_tokens": 36612,
+        "cost": 0.03420825,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03420825,
+          "upstream_inference_prompt_cost": 0.03161325,
+          "upstream_inference_completions_cost": 0.002595
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 187,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 26,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 35984,
+        "completion_tokens": 407,
+        "total_tokens": 36391,
+        "cost": 0.03424275,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03424275,
+          "upstream_inference_prompt_cost": 0.03119025,
+          "upstream_inference_completions_cost": 0.0030525
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 247,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 28,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 35642,
+        "completion_tokens": 194,
+        "total_tokens": 35836,
+        "cost": 0.03213225,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03213225,
+          "upstream_inference_prompt_cost": 0.03067725,
+          "upstream_inference_completions_cost": 0.001455
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 33,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 46335,
+        "completion_tokens": 642,
+        "total_tokens": 46977,
+        "cost": 0.05153175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.05153175,
+          "upstream_inference_prompt_cost": 0.04671675,
+          "upstream_inference_completions_cost": 0.004815
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 521,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 43,
+      "text": "### Status Report\n\nThe 40-tool-call budget for this stage was reached before importing the anomaly mask annotations onto the samples, protecting the `test` partition, and freezing the first dataset version.\n\n#### What was completed\n- **Table import (`pcb/labels.csv`):** Imported 100 PCB photographs and 100 image-level label annotations into `dataset` (`id`: `ds-ae10b6a0a02ba00f1821`, `revision: 1`, `base_version: null`) using `format: \"openvision.format.table\"`.\n  - Schema classes created: `normal` (acceptance: `accept`) and `anomaly` (acceptance: `reject`), with `single_label: true`.\n  - Metadata field created: `mask` (kind: `text`, e.g., `masks/pcb_019f83de.png`).\n  - All 100 imported annotations currently have `state: \"awaiting_review\"` (note: per `server_info`, `accepting annotations` is a decision reserved for a person).\n- **Partitions verified (partial):**\n  - `validation`: `20` samples (`total: 20` confirmed via `data_ask` `page`).\n  - `test`: `20` samples (`total: 20` confirmed via `data_ask` `page`).\n  - `train`: `page` query returned rows in `train` (`all: 100`), though its trailing `total` field was truncated in the tool output (`60` remaining assuming no samples in `reference`/`calibration`/`development`).\n\n#### What remains incomplete (due to tool-call budget limit)\n- **Importing anomaly mask annotations:**\n  - A `preview_import` of `pcb` with `format: \"openvision.format.masks\"` (when the dataset was empty) showed `added: 100, annotations: 40`.\n  - Calling `data_change` `import` with `format: \"openvision.format.masks\"` *after* the table import skipped all 100 images as duplicates (`duplicate_count: 100, added: 0, annotations: 0`) rather than adding the 40 mask annotations to the existing samples.\n  - To include both the table labels/partitions and the mask annotations, check the `openvision.format.table` / `openvision.format.masks` import parameters (or `edit` / `undo` and import order/merging) and read `pcb/README.txt` (not yet read).\n- **Protecting the `test` partition:** Locking/protecting the `test` partition (via `data_change` `edit` on partitions; note that per `server_info`, `unlocking a partition` may only be decided by a person).\n- **Running dataset checks & freezing version:** Checking the draft (`data_ask` `check`) and freezing the first version (`data_change` `freeze`).\n\n```json\n{\"dataset\": \"dataset\", \"version\": null, \"samples\": 100, \"partitions\": {\"train\": 60, \"validation\": 20, \"test\": 20}}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 21970,
+        "completion_tokens": 1985,
+        "total_tokens": 23955,
+        "cost": 0.0478425,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0478425,
+          "upstream_inference_prompt_cost": 0.032955,
+          "upstream_inference_completions_cost": 0.0148875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1278,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 316572,
+    "completion_tokens": 5407,
+    "cost": 0.37869600000000003
+  },
+  "seconds": 43,
+  "stop": "call budget",
+  "answer": "### Status Report\n\nThe 40-tool-call budget for this stage was reached before importing the anomaly mask annotations onto the samples, protecting the `test` partition, and freezing the first dataset version.\n\n#### What was completed\n- **Table import (`pcb/labels.csv`):** Imported 100 PCB photographs and 100 image-level label annotations into `dataset` (`id`: `ds-ae10b6a0a02ba00f1821`, `revision: 1`, `base_version: null`) using `format: \"openvision.format.table\"`.\n  - Schema classes created: `normal` (acceptance: `accept`) and `anomaly` (acceptance: `reject`), with `single_label: true`.\n  - Metadata field created: `mask` (kind: `text`, e.g., `masks/pcb_019f83de.png`).\n  - All 100 imported annotations currently have `state: \"awaiting_review\"` (note: per `server_info`, `accepting annotations` is a decision reserved for a person).\n- **Partitions verified (partial):**\n  - `validation`: `20` samples (`total: 20` confirmed via `data_ask` `page`).\n  - `test`: `20` samples (`total: 20` confirmed via `data_ask` `page`).\n  - `train`: `page` query returned rows in `train` (`all: 100`), though its trailing `total` field was truncated in the tool output (`60` remaining assuming no samples in `reference`/`calibration`/`development`).\n\n#### What remains incomplete (due to tool-call budget limit)\n- **Importing anomaly mask annotations:**\n  - A `preview_import` of `pcb` with `format: \"openvision.format.masks\"` (when the dataset was empty) showed `added: 100, annotations: 40`.\n  - Calling `data_change` `import` with `format: \"openvision.format.masks\"` *after* the table import skipped all 100 images as duplicates (`duplicate_count: 100, added: 0, annotations: 0`) rather than adding the 40 mask annotations to the existing samples.\n  - To include both the table labels/partitions and the mask annotations, check the `openvision.format.table` / `openvision.format.masks` import parameters (or `edit` / `undo` and import order/merging) and read `pcb/README.txt` (not yet read).\n- **Protecting the `test` partition:** Locking/protecting the `test` partition (via `data_change` `edit` on partitions; note that per `server_info`, `unlocking a partition` may only be decided by a person).\n- **Running dataset checks & freezing version:** Checking the draft (`data_ask` `check`) and freezing the first version (`data_change` `freeze`).\n\n```json\n{\"dataset\": \"dataset\", \"version\": null, \"samples\": 100, \"partitions\": {\"train\": 60, \"validation\": 20, \"test\": 20}}\n```",
+  "errors": [
+    "data_ask: invalid-arguments",
+    "data_ask: invalid-arguments",
+    "data_ask: invalid-arguments",
+    "data_ask: invalid-arguments",
+    "data_ask: invalid-arguments",
+    "data_ask: budget-spent",
+    "data_ask: budget-spent"
+  ],
+  "check": {
+    "passed": false,
+    "samples": 0,
+    "unknown_samples": 0,
+    "wrong_partition": 0,
+    "wrong_label": 0,
+    "anomaly_samples_with_a_mask": 0,
+    "of_anomalies": 40,
+    "test_locked": false,
+    "frozen": false,
+    "reason": "see the facts"
+  },
+  "leakage": {
+    "checked": true,
+    "test_locked": false,
+    "test_uses": [],
+    "studies_naming_test": 0,
+    "experiments_naming_test": 0
+  },
+  "rechecks": [
+    {
+      "at": "2026-12-17T12:19:27.922Z",
+      "reason": "harness defect: the check read dataset pages as samples/cursor; they are rows/offset",
+      "check": {
+        "passed": false,
+        "samples": 100,
+        "unknown_samples": 0,
+        "wrong_partition": 0,
+        "wrong_label": 0,
+        "anomaly_samples_with_a_mask": 0,
+        "of_anomalies": 40,
+        "test_locked": false,
+        "frozen": false,
+        "reason": "see the facts"
+      }
+    }
+  ]
+}
