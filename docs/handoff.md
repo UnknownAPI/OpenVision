@@ -5,7 +5,7 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.5 now (2026-12-17, specification awaiting review)
+## M9.5 now (2026-12-17, specification approved, phase 1 in progress)
 
 - Branch `claude/m9.5-ai-engineering-assistant`, up to date with main after PR #12 (M9.25,
   tag `m9.25-technical-acceptance`); draft pull request for review.
@@ -22,9 +22,17 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
 - Phase 1 begun: G1 and G2 closed in the services (`Decider::Agent` in
   `ov-calib-studio`, `Workbench::for_agent`), G8 corrected; the 79 tools moved into
   `ov-agent`, `ov-mcp` is the protocol adapter, every MCP test passing unchanged.
-- Next in phase 1: schemas derived from types (`schemars`), the permission matrix by
-  mode, audit and idempotent call ids; the benchmark's scripted reference and baseline.
-  A run with OpenRouter needs the owner to set `OPENROUTER_API_KEY` in their own shell.
+- **Baseline through MCP done** (2026-12-17, `c24572c`, release build with OpenCV, ONNX
+  Runtime and PyTorch on CPU, `google/gemini-4-hydrogen` through OpenRouter): all eleven
+  VisA-100 stages, 19 runs, 715 calls, USD 5.45 of the 10 authorized; 4 of 11 stages
+  passed (discovery, analysis, training, ONNX verification); no final workflow; the test
+  partition untouched. Report, MCP limitations L1 to L9 and prioritized improvements:
+  [results](../evaluation/benchmarks/visa-100/results/README.md). The benchmark project
+  lives outside the repository at `Documents/OpenVision-benchmark/visa-100-baseline`.
+- Next in phase 1: schemas derived from types (`schemars`, the baseline's first priority),
+  the permission matrix by mode, an availability block, audit and idempotent call ids; a
+  scripted reference for stages 3 to 11. The harness reads `OPENROUTER_API_KEY` from the
+  owner's environment and never stores it.
 
 ## M9.25 now (2026-12-17, technically accepted, owner usability acceptance pending)
 

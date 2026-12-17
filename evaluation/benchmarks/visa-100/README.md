@@ -1,6 +1,6 @@
 # VisA-100: a benchmark of agent engineering through OpenVision's tools
 
-Status: **stage 1 written and run with a real model (2026-12-17, [results](results/README.md)); stages 2 to 11 to be written.** It measures how well an agent can
+Status: **all eleven stages written; the baseline through MCP was run with a real model on 2026-12-17: 4 of 11 stages passed, USD 5.45 ([results and report](results/README.md)).** It measures how well an agent can
 do machine vision engineering through OpenVision's tools, first through the MCP
 server as it is (the baseline), and at the end of M9.5 again through MCP and through
 the embedded assistant ([specification](../../../docs/specifications/m9.5-integrated-ai-engineering-assistant.md),

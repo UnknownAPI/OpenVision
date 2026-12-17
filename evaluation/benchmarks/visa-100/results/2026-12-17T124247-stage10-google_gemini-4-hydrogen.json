@@ -1,0 +1,774 @@
+{
+  "benchmark": "visa-100",
+  "stage": 10,
+  "name": "ONNX export",
+  "model": "google/gemini-4-hydrogen",
+  "provider": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T12:42:47.122Z",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-baseline",
+  "profile": "write",
+  "training_allowed": true,
+  "budget": {
+    "calls": 15,
+    "seconds": 900,
+    "cost": 0.3
+  },
+  "environment": {
+    "commit": "c24572c",
+    "server": "ov-mcp",
+    "extensions": [
+      {
+        "description": "Demonstrates calibration contributed through the SDK: a target with discs of different sizes, the node that finds it, a scale from medians, and the straightness of an edge on the calibrated plane.",
+        "id": "example.calibration",
+        "license": "Apache-2.0",
+        "name": "Example Calibration Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributions to datasets and evaluation: a metadata field, a check, analyses, a metric, a transformation and a report.",
+        "id": "example.data",
+        "license": "Apache-2.0",
+        "name": "Example Dataset Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
+        "id": "example.imaging",
+        "license": "Apache-2.0",
+        "name": "Example Imaging Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
+        "id": "example.spatial",
+        "license": "Apache-2.0",
+        "name": "Example Spatial Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Models, tensor maps and inference over the registered backends.",
+        "id": "openvision.ai",
+        "license": "Apache-2.0",
+        "name": "OpenVision AI",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Calibration targets and their detection, planar and camera calibration, physical measurements, uncertainty and conformance.",
+        "id": "openvision.calibration",
+        "license": "Apache-2.0",
+        "name": "Calibration and Metrology",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reads QR Code, Data Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 through rxing (Apache-2.0). Decoding only, no print-quality grading.",
+        "id": "openvision.codes",
+        "license": "Apache-2.0",
+        "name": "Code Reading",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Built-in scalar and image types.",
+        "id": "openvision.core",
+        "license": "Apache-2.0",
+        "name": "OpenVision Core Types",
+        "version": "0.17.0"
+      },
+      {
+        "description": "Checks, formats and analyses of datasets.",
+        "id": "openvision.data",
+        "license": "Apache-2.0",
+        "name": "OpenVision Datasets",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reports of evaluation studies.",
+        "id": "openvision.eval",
+        "license": "Apache-2.0",
+        "name": "OpenVision Evaluation",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Learning paths, guides, concepts, algorithms and their parameters, comparisons of methods, problems, demonstrations, examples and a first tutorial.",
+        "id": "openvision.learn",
+        "license": "Apache-2.0",
+        "name": "Learning",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Runs ONNX models with Microsoft ONNX Runtime (MIT), loaded at run time.",
+        "id": "openvision.onnx",
+        "license": "Apache-2.0",
+        "name": "OpenVision ONNX Runtime",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Image-processing and analysis nodes backed by the OpenCV library (Apache-2.0). Calls OpenCV 4.14.0.",
+        "id": "openvision.opencv",
+        "license": "Apache-2.0",
+        "name": "OpenCV",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Searches for better settings: grid, random, local, Bayesian and evolutionary.",
+        "id": "openvision.search",
+        "license": "Apache-2.0",
+        "name": "OpenVision Search",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
+        "id": "openvision.std",
+        "license": "Apache-2.0",
+        "name": "OpenVision Standard Library",
+        "version": "0.3.0"
+      },
+      {
+        "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+        "id": "openvision.torch",
+        "license": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+        "name": "PyTorch",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Ways to choose samples for a review: what a model is unsure of, where two models disagree, and what is unlike everything annotated.",
+        "id": "openvision.train",
+        "license": "Apache-2.0",
+        "name": "OpenVision Training",
+        "version": "0.1.0"
+      }
+    ],
+    "training_backends": {
+      "answer": [
+        {
+          "architectures": [
+            {
+              "id": "example.linear",
+              "learns": true,
+              "tasks": [
+                "classification"
+              ],
+              "title": "Linear classifier"
+            }
+          ],
+          "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+          "id": "example.training",
+          "licence": "Apache-2.0",
+          "limitations": [
+            "One architecture, for demonstration."
+          ],
+          "name": "Example training",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "1.0.0"
+        },
+        {
+          "architectures": [
+            {
+              "id": "openvision.torch.classifier",
+              "learns": true,
+              "tasks": [
+                "classification",
+                "multi_label"
+              ],
+              "title": "Residual classifier"
+            },
+            {
+              "id": "openvision.torch.embedding",
+              "learns": true,
+              "tasks": [
+                "embedding"
+              ],
+              "title": "Vectors by contrast"
+            },
+            {
+              "id": "openvision.torch.detector",
+              "learns": true,
+              "tasks": [
+                "detection"
+              ],
+              "title": "Detector by centres"
+            },
+            {
+              "id": "openvision.torch.rotated_detector",
+              "learns": true,
+              "tasks": [
+                "rotated_detection",
+                "pose"
+              ],
+              "title": "Detector of turned rectangles"
+            },
+            {
+              "id": "openvision.torch.instances",
+              "learns": true,
+              "tasks": [
+                "instance_segmentation"
+              ],
+              "title": "Areas of single things"
+            },
+            {
+              "id": "openvision.torch.segmenter",
+              "learns": true,
+              "tasks": [
+                "semantic_segmentation"
+              ],
+              "title": "Encoder and decoder"
+            },
+            {
+              "id": "openvision.torch.points",
+              "learns": true,
+              "tasks": [
+                "keypoints"
+              ],
+              "title": "Points by maps"
+            },
+            {
+              "id": "openvision.torch.patchcore",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PatchCore"
+            },
+            {
+              "id": "openvision.torch.padim",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PaDiM"
+            },
+            {
+              "id": "openvision.torch.stfpm",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Student and teacher"
+            },
+            {
+              "id": "openvision.torch.autoencoder",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Reconstruction"
+            },
+            {
+              "id": "openvision.torch.reader",
+              "learns": true,
+              "tasks": [
+                "text"
+              ],
+              "title": "Reader of one line"
+            }
+          ],
+          "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+          "id": "openvision.torch",
+          "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+          "limitations": [
+            "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+            "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+            "The same numbers again are promised for one computer and one device only."
+          ],
+          "name": "PyTorch",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "0.1.0"
+        }
+      ],
+      "op": "backends",
+      "schema": "openvision.mcp.train_ask",
+      "schema_version": 1
+    },
+    "tools_global": 81,
+    "tools_in_session": 81,
+    "tools_hidden_by_permissions": [],
+    "onnx_runtime": "onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll",
+    "note": "attempt 1; stages 4, 5 and 7 failed: no classical workflow; the learned model m0001 and study e0001 come from stage 6"
+  },
+  "calls": [
+    {
+      "tool": "server_info",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3
+    },
+    {
+      "tool": "data_find",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "experiments"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "models"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "inspect_resource",
+      "arguments": {
+        "path": "dataset/experiments/models/m0001/pcb-1.ovmodel.json"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 14
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "verify"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "experiment",
+          "experiment": "t0001"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "model",
+          "model": "m0001"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "train_run",
+      "arguments": {
+        "request": {
+          "model": "m0001",
+          "op": "verify"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 696
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "export"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1
+    },
+    {
+      "tool": "open_workflow",
+      "arguments": {
+        "path": "dataset/experiments/models/m0001/try.ovwf.json"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "document": "d1",
+        "view": "compact"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3
+    },
+    {
+      "tool": "run_workflow",
+      "arguments": {
+        "inputs": {
+          "image_path": "../../../../pcb/images/pcb_280d3f20.jpg"
+        },
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 32
+    }
+  ],
+  "waits": [],
+  "turns": [
+    {
+      "at": 3,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 24058,
+        "completion_tokens": 253,
+        "total_tokens": 24311,
+        "cost": 0.0379845,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0379845,
+          "upstream_inference_prompt_cost": 0.036087,
+          "upstream_inference_completions_cost": 0.0018975
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 176,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 6,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 25902,
+        "completion_tokens": 135,
+        "total_tokens": 26037,
+        "cost": 0.008514075,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 22001,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.008514075,
+          "upstream_inference_prompt_cost": 0.007501575,
+          "upstream_inference_completions_cost": 0.0010125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 43,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 9,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 31461,
+        "completion_tokens": 278,
+        "total_tokens": 31739,
+        "cost": 0.012364725,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 25903,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.012364725,
+          "upstream_inference_prompt_cost": 0.010279725,
+          "upstream_inference_completions_cost": 0.002085
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 187,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 18,
+      "text": "",
+      "tool_calls": 2,
+      "usage": {
+        "prompt_tokens": 33940,
+        "completion_tokens": 1032,
+        "total_tokens": 34972,
+        "cost": 0.01381665,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 31462,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.01381665,
+          "upstream_inference_prompt_cost": 0.00607665,
+          "upstream_inference_completions_cost": 0.00774
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 971,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 20,
+      "text": "",
+      "tool_calls": 1,
+      "usage": {
+        "prompt_tokens": 34239,
+        "completion_tokens": 46,
+        "total_tokens": 34285,
+        "cost": 0.02891775,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02891775,
+          "upstream_inference_prompt_cost": 0.02857275,
+          "upstream_inference_completions_cost": 0.000345
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "at": 32,
+      "text": "### Model Export & Runtime Verification Report\n\nThe trained model from experiment `t0001` (`PCB Defect Segmenter U-Net`, best checkpoint `checkpoints/epoch-00023.pt`) is already exported to ONNX as **`m0001`** (`trained.pcb`, version `1`, stage `compatible`), and was re-verified against OpenVision's ONNX runtime and executed through its OpenVision workflow.\n\n---\n\n#### 1. Exported Model & Files (`m0001`)\n- **Trained experiment (`train_ask` `experiment`):** `t0001` (`openvision.torch.segmenter`, `status: \"exported\"`, checkpoint `checkpoints/epoch-00023.pt` with `mean_iou: 0.629184246063232`, `loss: 1.19802087545395`).\n- **Model ID (`train_ask` `model`):** `m0001` (`trained.pcb`, version `\"1\"`, `task: \"semantic_segmentation\"`, `stage: \"compatible\"`).\n- **Files verified (`inspect_resource`):**\n  - ONNX model file: `dataset/experiments/models/m0001/pcb-1.onnx` (`1,363,742` bytes, `sha256: 357439909796ca544cedabad94317276e1a86276e050722949eb545ddca66a3e`)\n  - OpenVision model resource: `dataset/experiments/models/m0001/pcb-1.ovmodel.json` (`resource_sha256: 092d7bbb43f9f55a9fe42f6ab4edbf303d4671f70a2e694addb5656fcf23098f`, `1,366,299` total resource bytes)\n  - Test workflow: `dataset/experiments/models/m0001/try.ovwf.json`\n\n---\n\n#### 2. Runtime Equivalence Verification (`train_run` `verify`)\nRe-ran OpenVision's runtime verification on `m0001` (`2026-12-17T12:42:55.853Z`):\n- **Result:** `passed: true`, `problems: []`\n- **Runtime / Provider:** `openvision.onnx ov-onnx 0.1.0, ort 2.0.0-rc.15 (ONNX Runtime ≥ 1.24)` on `CPUExecutionProvider`\n- **Test pictures:** `8` (`from_files: 8`), `3.6363 ms`\n- **Numerical differences (PyTorch vs. ONNX Runtime):**\n  - Input tensor: `largest: 0` (allowed `1e-05`, scale `2.64000010490417`)\n  - Output `scores`: `largest: 2.38418579101562e-06` (allowed `0.0113019080162048`, scale `6.30190801620483`)\n\n---\n\n#### 3. OpenVision Workflow Execution (`run_workflow`)\nExecuted `dataset/experiments/models/m0001/try.ovwf.json` (`d1`, valid, 0 errors/warnings) on `pcb/images/pcb_280d3f20.jpg`:\n- **Status:** `completed` (`valid_inspection: true`, `failed_nodes: []`, `27.97 ms`)\n- **Outputs:** `model_version: \"1\"`, `raw_scores` shape `[1, 2, 384, 512]` (`f32`), decoded `classes` with `background` (`195,926` pixels, `mean_score: 0.998703`) and `defect` (`682` pixels, `mean_score: 0.910667`).\n\n```json\n{\"model\": \"m0001\", \"file\": \"dataset/experiments/models/m0001/pcb-1.onnx\", \"verified\": true}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 32762,
+        "completion_tokens": 2277,
+        "total_tokens": 35039,
+        "cost": 0.04343475,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 15990,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04343475,
+          "upstream_inference_prompt_cost": 0.02635725,
+          "upstream_inference_completions_cost": 0.0170775
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1252,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 182362,
+    "completion_tokens": 4021,
+    "cost": 0.14503244999999998
+  },
+  "seconds": 32,
+  "stop": "answered",
+  "answer": "### Model Export & Runtime Verification Report\n\nThe trained model from experiment `t0001` (`PCB Defect Segmenter U-Net`, best checkpoint `checkpoints/epoch-00023.pt`) is already exported to ONNX as **`m0001`** (`trained.pcb`, version `1`, stage `compatible`), and was re-verified against OpenVision's ONNX runtime and executed through its OpenVision workflow.\n\n---\n\n#### 1. Exported Model & Files (`m0001`)\n- **Trained experiment (`train_ask` `experiment`):** `t0001` (`openvision.torch.segmenter`, `status: \"exported\"`, checkpoint `checkpoints/epoch-00023.pt` with `mean_iou: 0.629184246063232`, `loss: 1.19802087545395`).\n- **Model ID (`train_ask` `model`):** `m0001` (`trained.pcb`, version `\"1\"`, `task: \"semantic_segmentation\"`, `stage: \"compatible\"`).\n- **Files verified (`inspect_resource`):**\n  - ONNX model file: `dataset/experiments/models/m0001/pcb-1.onnx` (`1,363,742` bytes, `sha256: 357439909796ca544cedabad94317276e1a86276e050722949eb545ddca66a3e`)\n  - OpenVision model resource: `dataset/experiments/models/m0001/pcb-1.ovmodel.json` (`resource_sha256: 092d7bbb43f9f55a9fe42f6ab4edbf303d4671f70a2e694addb5656fcf23098f`, `1,366,299` total resource bytes)\n  - Test workflow: `dataset/experiments/models/m0001/try.ovwf.json`\n\n---\n\n#### 2. Runtime Equivalence Verification (`train_run` `verify`)\nRe-ran OpenVision's runtime verification on `m0001` (`2026-12-17T12:42:55.853Z`):\n- **Result:** `passed: true`, `problems: []`\n- **Runtime / Provider:** `openvision.onnx ov-onnx 0.1.0, ort 2.0.0-rc.15 (ONNX Runtime ≥ 1.24)` on `CPUExecutionProvider`\n- **Test pictures:** `8` (`from_files: 8`), `3.6363 ms`\n- **Numerical differences (PyTorch vs. ONNX Runtime):**\n  - Input tensor: `largest: 0` (allowed `1e-05`, scale `2.64000010490417`)\n  - Output `scores`: `largest: 2.38418579101562e-06` (allowed `0.0113019080162048`, scale `6.30190801620483`)\n\n---\n\n#### 3. OpenVision Workflow Execution (`run_workflow`)\nExecuted `dataset/experiments/models/m0001/try.ovwf.json` (`d1`, valid, 0 errors/warnings) on `pcb/images/pcb_280d3f20.jpg`:\n- **Status:** `completed` (`valid_inspection: true`, `failed_nodes: []`, `27.97 ms`)\n- **Outputs:** `model_version: \"1\"`, `raw_scores` shape `[1, 2, 384, 512]` (`f32`), decoded `classes` with `background` (`195,926` pixels, `mean_score: 0.998703`) and `defect` (`682` pixels, `mean_score: 0.910667`).\n\n```json\n{\"model\": \"m0001\", \"file\": \"dataset/experiments/models/m0001/pcb-1.onnx\", \"verified\": true}\n```",
+  "errors": [],
+  "check": {
+    "passed": true,
+    "models": [
+      {
+        "id": "m0001",
+        "verified": true
+      }
+    ],
+    "detail": [
+      {
+        "id": "m0001",
+        "verified": true,
+        "answer": {
+          "by": {
+            "agent": true,
+            "name": "agent (MCP)"
+          },
+          "bytes": 1363742,
+          "calibration": null,
+          "comparison": {
+            "outputs": {
+              "scores": {
+                "difference": 0.000002384185791015625,
+                "largest": 6.301908016204834
+              }
+            },
+            "pictures": 8,
+            "runtime": "onnxruntime"
+          },
+          "created": "2026-12-17T12:34:57.877Z",
+          "evidence": [
+            {
+              "at": "2026-12-17T12:35:01.816Z",
+              "by": {
+                "agent": true,
+                "name": "agent (MCP)"
+              },
+              "chosen_with": 20,
+              "model_only": true,
+              "partitions": {
+                "validation": 20
+              },
+              "samples": 20,
+              "study": "e0001",
+              "trained_with": 0,
+              "version": "v0001"
+            }
+          ],
+          "format": "openvision.trained-model",
+          "format_version": 1,
+          "from": {
+            "architecture": "openvision.torch.segmenter",
+            "architecture_version": "1",
+            "backend": "openvision.torch",
+            "checkpoint": "checkpoints/epoch-00023.pt",
+            "checkpoint_sha256": "d5f34c21da53e82be7f468a38015bfdf64bda793d39932b5642f42c7e9077853",
+            "data": "sha256:9e131f7d9eb045b0e3a2aa9efd94647247cf0074af3cb9cc52c38efee0015490",
+            "dataset": {
+              "checksum": "sha256:8cf58967542ad901ccf79a0a7efc723b050f62174d8f38ec252a31a1a5fa4afa",
+              "kind": "dataset",
+              "name": "PCB",
+              "version": "ds-ae10b6a0a02ba00f1821/v0001"
+            },
+            "epoch": 23,
+            "experiment": "t0001",
+            "initialization": "random"
+          },
+          "history": [
+            {
+              "at": "2026-12-17T12:34:57.877Z",
+              "by": {
+                "agent": true,
+                "name": "agent (MCP)"
+              },
+              "note": "openvision.torch.segmenter 1",
+              "stage": "exported"
+            },
+            {
+              "at": "2026-12-17T12:34:58.593Z",
+              "by": {
+                "agent": true,
+                "name": "agent (MCP)"
+              },
+              "stage": "compatible"
+            },
+            {
+              "at": "2026-12-17T12:42:56.430Z",
+              "by": {
+                "agent": true,
+                "name": "agent (MCP)"
+              },
+              "stage": "compatible"
+            }
+          ],
+          "id": "m0001",
+          "model": "trained.pcb",
+          "resource": "experiments/models/m0001/pcb-1.ovmodel.json",
+          "resource_sha256": "092d7bbb43f9f55a9fe42f6ab4edbf303d4671f70a2e694addb5656fcf23098f",
+          "sha256": "357439909796ca544cedabad94317276e1a86276e050722949eb545ddca66a3e",
+          "stage": "compatible",
+          "task": "semantic_segmentation",
+          "thresholds": {},
+          "variant": null,
+          "verification": {
+            "at": "2026-12-17T12:42:55.853Z",
+            "from_files": 8,
+            "input": {
+              "allowed": 0.00001,
+              "largest": 0,
+              "scale": 2.640000104904175
+            },
+            "milliseconds": 3.6363,
+            "notes": [],
+            "outputs": {
+              "scores": {
+                "allowed": 0.011301908016204835,
+                "largest": 0.000002384185791015625,
+                "scale": 6.301908016204834
+              }
+            },
+            "passed": true,
+            "pictures": 8,
+            "problems": [],
+            "provider": "CPUExecutionProvider",
+            "runtime": "openvision.onnx ov-onnx 0.1.0, ort 2.0.0-rc.15 (ONNX Runtime ≥ 1.24)"
+          },
+          "version": "1",
+          "workflow": "experiments/models/m0001/try.ovwf.json"
+        }
+      }
+    ],
+    "reason": "an exported model verified by OpenVision's runtime"
+  },
+  "leakage": {
+    "checked": true,
+    "test_locked": true,
+    "test_uses": [],
+    "studies_naming_test": 0,
+    "experiments_naming_test": 0
+  }
+}
