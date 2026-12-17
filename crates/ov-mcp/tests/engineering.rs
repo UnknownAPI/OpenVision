@@ -172,7 +172,7 @@ fn declared(s: &AgentService) -> usize {
 #[test]
 fn the_listing_grows_as_needed_and_nothing_is_hidden_for_good() {
     let root = workspace("progressive");
-    let mut config = Config::new(&[root.clone()], Permission::Write).unwrap();
+    let mut config = Config::new(std::slice::from_ref(&root), Permission::Write).unwrap();
     config.allow_training = true;
     let full = AgentService::new(ov_mcp::registry().unwrap(), config.clone());
     config.progressive_tools = true;
