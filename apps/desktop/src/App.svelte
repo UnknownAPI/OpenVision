@@ -209,7 +209,7 @@
         {#if bench.assistant.open}
         <!-- The assistant takes the place of the properties while it is open. -->
         <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Assistant" transition:sheet={{ x: 28 }}>
-          <AssistantSheet assistant={bench.assistant} selection={model.selection} />
+          <AssistantSheet assistant={bench.assistant} selection={model.selection} types={model.types} />
         </aside>
         {:else}
         <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>

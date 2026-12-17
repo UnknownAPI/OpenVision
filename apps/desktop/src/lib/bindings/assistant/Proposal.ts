@@ -26,6 +26,12 @@ check: unknown,
  */
 changes: unknown, status: ProposalStatus, 
 /**
+ * What the workflow with the change gave when the person tried it on a
+ * copy (`AgentService::preview_patch`): status, outputs beside those of
+ * the document's last run, failed nodes. Absent until tried.
+ */
+trial?: unknown, 
+/**
  * The revision the accepted change made.
  */
 applied_revision?: number | null, };

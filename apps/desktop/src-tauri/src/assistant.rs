@@ -427,6 +427,15 @@ pub fn assistant_accept(
     state.host()?.accept(&proposal).map_err(view)
 }
 
+/// Runs the workflow with a proposal in it on a copy; the document stays.
+#[tauri::command(async)]
+pub fn assistant_try(
+    state: State<'_, AssistantState>,
+    proposal: String,
+) -> CommandResult<Proposal> {
+    state.host()?.try_proposal(&proposal).map_err(view)
+}
+
 #[tauri::command(async)]
 pub fn assistant_reject(state: State<'_, AssistantState>, proposal: String) -> CommandResult<()> {
     state.host()?.reject(&proposal).map_err(view)

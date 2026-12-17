@@ -119,6 +119,7 @@ const assistant: AssistantApi = {
   cancel: () => ask('assistant_cancel'),
   state: () => ask('assistant_state'),
   accept: (proposal) => ask('assistant_accept', { proposal }),
+  try: (proposal) => ask('assistant_try', { proposal }),
   reject: (proposal) => ask('assistant_reject', { proposal }),
   decide: (request, grant) => ask('assistant_decide', { request, grant }),
   consent: (kinds) => ask('assistant_consent', { kinds }),

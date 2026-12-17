@@ -1370,6 +1370,50 @@ impl AgentService {
         Ok(to_json(&changes))
     }
 
+    /// What a patch would give: the workflow with it runs on a copy (a
+    /// preview: nodes with effects never run, the document and its last run
+    /// stay as they are), beside the outputs of the document's last run.
+    /// The session is held only to begin and to finish, not while it runs.
+    pub fn preview_patch(
+        &self,
+        document: &str,
+        operations: &[Value],
+        revision: u64,
+    ) -> Result<Value, ToolError> {
+        let shared = self.documents.get(document).ok_or_else(|| {
+            ToolError::new("unknown-document", format!("no open document `{document}`"))
+        })?;
+        let patch = Patch {
+            format: ov_session::PATCH_FORMAT.to_owned(),
+            format_version: ov_session::PATCH_FORMAT_VERSION,
+            expected_revision: Some(revision),
+            expected_content_hash: None,
+            policy: ValidationPolicy::Structural,
+            description: String::new(),
+            operations: operations.to_vec(),
+        };
+        let job = lock(&shared.session).begin_patch_preview(&patch)?;
+        let outcome = job.execute()?;
+        let mut session = lock(&shared.session);
+        let view = session.finish_preview(outcome)?;
+        let before = session
+            .last_run()
+            .filter(|run| run.revision == revision)
+            .map(|run| to_json(&run.report.outputs));
+        let report = view.report.as_ref();
+        Ok(json!({
+            "status": report.map(|r| to_json(&r.status)),
+            "authoritative": view.authoritative,
+            "outputs": report.map(|r| to_json(&r.outputs)),
+            "before": before,
+            "failed": report.map(|r| r.nodes.iter()
+                .filter(|n| n.status == ov_engine::NodeStatus::Failed)
+                .map(|n| json!({"node": n.node, "error": n.error.as_ref().map(|e| e.message.clone())}))
+                .collect::<Vec<_>>()),
+            "diagnostics": report.map(|r| to_json(&r.diagnostics)),
+        }))
+    }
+
     /// Lets go of a document without closing it for its other owners.
     pub fn release(&mut self, document: &str) -> bool {
         self.documents.remove(document).is_some()

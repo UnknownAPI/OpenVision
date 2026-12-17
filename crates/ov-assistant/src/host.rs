@@ -357,6 +357,11 @@ impl Host {
         accepted
     }
 
+    /// What the workflow with the proposal would give, run on a copy.
+    pub fn try_proposal(&self, proposal: &str) -> Result<Proposal, ToolError> {
+        self.idle()?.try_proposal(proposal)
+    }
+
     pub fn reject(&self, proposal: &str) -> Result<(), ToolError> {
         let mut a = self.idle()?;
         a.reject_proposal(proposal)?;

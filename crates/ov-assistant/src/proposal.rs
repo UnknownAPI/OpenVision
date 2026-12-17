@@ -42,6 +42,12 @@ pub struct Proposal {
     #[cfg_attr(feature = "ts", ts(type = "unknown"))]
     pub changes: Value,
     pub status: ProposalStatus,
+    /// What the workflow with the change gave when the person tried it on a
+    /// copy (`AgentService::preview_patch`): status, outputs beside those of
+    /// the document's last run, failed nodes. Absent until tried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(type = "unknown", optional))]
+    pub trial: Option<Value>,
     /// The revision the accepted change made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub applied_revision: Option<u64>,

@@ -34,6 +34,8 @@ export interface AssistantApi {
   cancel(): Promise<void>;
   state(): Promise<HostState>;
   accept(proposal: string): Promise<Proposal>;
+  /** Runs the workflow with the proposal on a copy; the document stays. */
+  try(proposal: string): Promise<Proposal>;
   reject(proposal: string): Promise<void>;
   decide(request: string, grant: boolean): Promise<void>;
   consent(kinds: TransferKind[]): Promise<void>;

@@ -98,6 +98,8 @@ export class AssistantModel {
   draft = $state('');
   /** Nodes the next message is about. */
   references = $state.raw<string[]>([]);
+  /** The proposal being tried on a copy. */
+  trying = $state<string | null>(null);
   /** Images the next message is about: the backend reads their pixels. */
   images = $state.raw<ViewedImage[]>([]);
   conversations = $state.raw<Listed[]>([]);
@@ -315,6 +317,14 @@ export class AssistantModel {
   }
 
   /** One change of the document, one undo step. */
+  /** Runs the workflow with the proposal on a copy, for the person to see what it gives. */
+  async tryProposal(proposal: string): Promise<void> {
+    this.trying = proposal;
+    await this.#guard(() => this.#api.try(proposal));
+    this.trying = null;
+    await this.#reload();
+  }
+
   async accept(proposal: string): Promise<void> {
     const done = await this.#guard(() => this.#api.accept(proposal));
     await this.#reload();

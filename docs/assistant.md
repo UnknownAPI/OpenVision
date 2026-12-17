@@ -33,6 +33,10 @@ Anthropic and Gemini adapters are phase 6 and do not exist yet.
   difference the compare view shows, `Session::patch_changes`), the check on a copy,
   and Accept / Reject. Accepting is one revision and one undo step of the person's
   document; a proposal whose document changed is refused as `stale-revision`.
+  *Try it* runs the workflow with the change on a copy (`Session::begin_patch_preview`,
+  a full preview: nodes with effects never run, the document and its last run stay)
+  and shows its outputs beside those of the last run of the same version. It is the
+  person's act and changes nothing; Accept is still needed.
 - *Ask about the image in view* (palette) attaches the image the picture shows and,
   when zoomed, the part in view. The window sends only a reference (document, image
   handle, region, name); the backend reads the pixels as `get_image` does (at most

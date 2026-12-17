@@ -1349,6 +1349,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             assistant::assistant_cancel,
             assistant::assistant_state,
             assistant::assistant_accept,
+            assistant::assistant_try,
             assistant::assistant_reject,
             assistant::assistant_decide,
             assistant::assistant_consent,

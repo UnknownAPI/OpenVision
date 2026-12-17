@@ -114,6 +114,21 @@ export class FakeAssistant implements AssistantApi {
     this.#proposals.set(proposal, p);
     return p;
   };
+  /** What a trial of a proposal gives. */
+  trial: unknown = {
+    status: 'completed',
+    authoritative: true,
+    outputs: { count: { value: 12, validity: { state: 'valid' }, unit: 'px' } },
+    before: { count: { value: 30, validity: { state: 'valid' }, unit: 'px' } },
+    failed: [],
+    diagnostics: [],
+  };
+  try = async (proposal: string) => {
+    this.calls.push(['try', proposal]);
+    const p = { ...this.#proposals.get(proposal)!, trial: this.trial };
+    this.#proposals.set(proposal, p);
+    return p;
+  };
   reject = async (proposal: string) => {
     this.calls.push(['reject', proposal]);
     this.#proposals.set(proposal, { ...this.#proposals.get(proposal)!, status: 'rejected' });

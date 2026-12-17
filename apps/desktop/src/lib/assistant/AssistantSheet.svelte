@@ -15,11 +15,12 @@
   import { Button } from '$lib/components/ui/button';
   import { Select } from '$lib/components/ui/select';
   import type { Mode } from '$lib/bindings/assistant/Mode';
+  import type { TypeMap } from '$lib/types';
   import { KINDS, MODES, nameOf, type AssistantModel, type Item } from './assistant.svelte';
   import AssistantSetup from './AssistantSetup.svelte';
   import ProposalCard from './ProposalCard.svelte';
 
-  let { assistant, selection }: { assistant: AssistantModel; selection: string[] } = $props();
+  let { assistant, selection, types }: { assistant: AssistantModel; selection: string[]; types: TypeMap } = $props();
 
   let list: HTMLElement | undefined = $state();
   let field: HTMLTextAreaElement | undefined = $state();
@@ -124,7 +125,7 @@
             {#if unfolded[key]}<pre class="ov-field my-1 max-h-48 overflow-auto p-2 font-mono text-2xs whitespace-pre-wrap" data-testid="assistant-step-detail">{detail(item)}</pre>{/if}
           </div>
         {:else if item.kind === 'proposal'}
-          <ProposalCard proposal={item.proposal} busy={assistant.running} accept={() => assistant.accept(item.proposal.id)} reject={() => assistant.reject(item.proposal.id)} />
+          <ProposalCard proposal={item.proposal} {types} busy={assistant.running || assistant.trying !== null} trying={assistant.trying === item.proposal.id} tryIt={() => assistant.tryProposal(item.proposal.id)} accept={() => assistant.accept(item.proposal.id)} reject={() => assistant.reject(item.proposal.id)} />
         {:else if item.kind === 'approval'}
           {#if assistant.waiting?.end === 'waiting_for_approval' && assistant.waiting.id === item.request.id}
             <section class="ov-float my-1 flex flex-col gap-1.5 px-3 py-2 text-xs" aria-label="Approval" data-testid="assistant-approval">

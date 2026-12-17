@@ -367,3 +367,57 @@ fn an_attached_image_is_read_from_the_document_and_reaches_the_model_with_its_ma
     );
     assert_eq!(provider.requests.lock().unwrap().len(), 1);
 }
+
+#[test]
+fn a_proposal_is_tried_on_a_copy_before_the_person_decides() {
+    let root = project("try");
+    for f in [
+        "foreground_ratio.ovflow.json",
+        "foreground_ratio.ovflow.layout.json",
+        "sample.ppm",
+    ] {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/foreground-ratio")
+            .join(f);
+        std::fs::copy(from, root.join(f)).unwrap();
+    }
+    let mut s = ov_session::Session::new(ov_agent::registry().unwrap());
+    s.open(&root.join("foreground_ratio.ovflow.json")).unwrap();
+    s.run().unwrap();
+    let base = s.revision();
+    let before = s.workflow().clone();
+    let session = Arc::new(Mutex::new(s));
+    let steps = json!([
+        {"call": {"id": "p1", "name": "propose_change", "arguments": {
+            "document": "d1", "expected_revision": base, "summary": "a stricter threshold",
+            "operations": [{"op": "set_binding", "node": "threshold", "port": "threshold", "binding": {"const": 250}}]}}},
+        {"text": "Proposed."}
+    ]);
+    let h = host(&root, &steps.to_string(), Mode::Suggest);
+    assert_eq!(h.adopt(Arc::clone(&session)).unwrap(), "d1");
+    h.send("Be stricter.".into(), ContextCard::default(), vec![])
+        .unwrap();
+    let (end, _) = wait(&h);
+    assert_eq!(end, TurnEnd::Answered);
+    let tried = h.try_proposal("p1").unwrap();
+    let trial = tried.trial.expect("a trial");
+    assert_eq!(trial["status"], "completed", "{trial}");
+    assert!(trial["outputs"]["foreground_pixels"].is_object(), "{trial}");
+    assert!(trial["before"]["foreground_pixels"].is_object(), "{trial}");
+    assert_ne!(
+        trial["outputs"]["foreground_pixels"], trial["before"]["foreground_pixels"],
+        "{trial}"
+    );
+    // The document is as it was; the proposal still waits for the person.
+    assert_eq!(session.lock().unwrap().workflow(), &before);
+    assert_eq!(session.lock().unwrap().revision(), base);
+    assert!(
+        h.state()
+            .unwrap()
+            .proposals
+            .iter()
+            .any(|p| p.id == "p1" && p.trial.is_some())
+    );
+    h.accept("p1").unwrap();
+    assert_eq!(session.lock().unwrap().revision(), base + 1);
+}

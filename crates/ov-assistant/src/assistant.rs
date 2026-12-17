@@ -879,6 +879,7 @@ impl Assistant {
             check: check.json.clone(),
             changes,
             status: ProposalStatus::Proposed,
+            trial: None,
             applied_revision: None,
         };
         self.proposals.insert(proposal.id.clone(), proposal.clone());
@@ -901,6 +902,33 @@ impl Assistant {
     /// The person accepts a proposal, from the window: applied as one
     /// transaction at its base revision. A document changed since is
     /// refused and left as it is.
+    /// Runs the workflow with a proposal in it on a copy, for the person to
+    /// see what it would give before deciding. A person's act like
+    /// accepting: the mode does not limit it, and it changes nothing.
+    pub fn try_proposal(&mut self, id: &str) -> Result<Proposal, ToolError> {
+        let proposal = self
+            .proposals
+            .get(id)
+            .ok_or_else(|| ToolError::new("not-found", format!("no proposal `{id}`")))?;
+        if proposal.status != ProposalStatus::Proposed {
+            return Err(ToolError::new(
+                "decided",
+                format!("proposal `{id}` is already {:?}", proposal.status).to_lowercase(),
+            ));
+        }
+        let trial = self.service.preview_patch(
+            &proposal.document,
+            &proposal.operations,
+            proposal.base_revision,
+        )?;
+        let proposal = self
+            .proposals
+            .get_mut(id)
+            .ok_or_else(|| ToolError::new("not-found", format!("no proposal `{id}`")))?;
+        proposal.trial = Some(trial);
+        Ok(proposal.clone())
+    }
+
     pub fn accept_proposal(&mut self, id: &str) -> Result<Proposal, ToolError> {
         let proposal = self
             .proposals

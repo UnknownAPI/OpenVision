@@ -99,6 +99,16 @@ describe('the assistant', () => {
     expect(screen.getByTestId('assistant-proposal-changes').textContent).toContain('threshold.level');
     expect(screen.getByTestId('assistant-proposal-check').textContent).toContain('would run');
     expect(assistant.calls.some((c) => c[0] === 'accept')).toBe(false);
+    // Tried on a copy first: its outputs beside the last run's, nothing changed.
+    await fireEvent.click(screen.getByTestId('assistant-try'));
+    const tried = await screen.findByTestId('assistant-proposal-trial');
+    expect(tried.textContent).toContain('Tried on a copy: it ran.');
+    const output = screen.getByTestId('assistant-trial-output');
+    expect(output.textContent).toContain('count');
+    expect(output.textContent).toContain('30');
+    expect(output.textContent).toContain('12');
+    expect(screen.getByTestId('assistant-proposal').dataset.status).toBe('proposed');
+    expect(screen.getByTestId('assistant-try').textContent).toBe('Try again');
     let refreshed = 0;
     const refresh = model.refresh.bind(model);
     model.refresh = () => ((refreshed += 1), refresh());

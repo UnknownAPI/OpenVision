@@ -2,13 +2,35 @@
   // A change the assistant proposes: what it says it does, what it would
   // change (each change with its two sides, as when two versions are
   // compared), whether the result would run; Accept applies it as one undo
-  // step, Reject leaves the workflow as it is.
+  // step, Reject leaves the workflow as it is. "Try it" runs the workflow
+  // with the change on a copy and shows its outputs beside the last run's.
   import type { DocumentChanges } from '$lib/bindings/DocumentChanges';
+  import type { PublishedValue } from '$lib/bindings/PublishedValue';
+  import type { TypeMap } from '$lib/types';
+  import ValueView from '$lib/inspectors/ValueView.svelte';
   import type { Proposal } from '$lib/bindings/assistant/Proposal';
   import { partName, sides } from '$lib/changes';
   import { Button } from '$lib/components/ui/button';
 
-  let { proposal, busy, accept, reject }: { proposal: Proposal; busy: boolean; accept: () => void; reject: () => void } = $props();
+  let {
+    proposal,
+    types,
+    busy,
+    trying,
+    tryIt,
+    accept,
+    reject,
+  }: { proposal: Proposal; types: TypeMap; busy: boolean; trying: boolean; tryIt: () => void; accept: () => void; reject: () => void } = $props();
+
+  type Trial = {
+    status: string | null;
+    authoritative: boolean;
+    outputs: Record<string, PublishedValue | null> | null;
+    before: Record<string, PublishedValue | null> | null;
+    failed: { node: string; error: string | null }[] | null;
+  };
+  const trial = $derived((proposal.trial ?? null) as Trial | null);
+  const said = { completed: 'Tried on a copy: it ran.', failed: 'Tried on a copy: it failed.', cancelled: 'Tried on a copy: it was stopped.' } as Record<string, string>;
 
   const found = $derived((proposal.changes ?? null) as DocumentChanges | null);
   const errors = $derived(((proposal.check as { outcome?: { diagnostics?: { severity: string }[] } })?.outcome?.diagnostics ?? []).filter((d) => d.severity === 'error').length);
@@ -47,10 +69,26 @@
   <p class="text-2xs {runs ? 'text-muted-foreground' : 'text-warning'}" data-testid="assistant-proposal-check">
     {runs ? 'Checked on a copy: the result would run.' : `Checked on a copy: the result would not run (${errors} ${errors === 1 ? 'error' : 'errors'}).`}
   </p>
+  {#if trial}
+    <div class="flex flex-col gap-0.5" data-testid="assistant-proposal-trial">
+      <p class="text-2xs {trial.status === 'completed' ? 'text-muted-foreground' : 'text-warning'}">{said[trial.status ?? ''] ?? 'Tried on a copy.'}{trial.before ? '' : ' The last run is of another version: nothing to compare with.'}</p>
+      {#each Object.entries(trial.outputs ?? {}) as [id, now] (id)}
+        {@const was = trial.before?.[id] ?? null}
+        <span class="flex min-w-0 flex-wrap items-baseline gap-1 text-2xs" data-testid="assistant-trial-output">
+          <span class="font-mono">{id}</span>
+          {#if was?.value != null}<span class="text-muted-foreground line-through"><ValueView value={was.value} {types} /></span>{/if}
+          {#if now?.value != null}<span aria-label="with the change"><ValueView value={now.value} {types} /></span>{:else}<span class="text-warning">no valid value</span>{/if}
+          {#if now?.unit}<span class="text-muted-foreground">{now.unit}</span>{/if}
+        </span>
+      {/each}
+      {#each trial.failed ?? [] as f (f.node)}<span class="text-2xs text-warning">{f.node}: {f.error ?? 'failed'}</span>{/each}
+    </div>
+  {/if}
   {#if proposal.status === 'proposed'}
     <div class="flex gap-1.5">
       <Button size="xs" disabled={busy} onclick={accept} data-testid="assistant-accept">Accept</Button>
       <Button size="xs" variant="outline" disabled={busy} onclick={reject} data-testid="assistant-reject">Reject</Button>
+      {#if runs}<Button size="xs" variant="ghost" disabled={busy} onclick={tryIt} title="Run the workflow with this change on a copy; the workflow stays as it is" data-testid="assistant-try">{trying ? 'Trying…' : trial ? 'Try again' : 'Try it'}</Button>{/if}
     </div>
   {:else}
     <p class="text-2xs text-muted-foreground" role="status">{state[proposal.status]}</p>
