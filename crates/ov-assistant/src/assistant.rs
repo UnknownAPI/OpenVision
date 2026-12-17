@@ -866,6 +866,10 @@ impl Assistant {
             ));
         }
         self.next_proposal += 1;
+        let changes = self
+            .service
+            .patch_changes(document, &operations, revision)
+            .unwrap_or(Value::Null);
         let proposal = Proposal {
             id: format!("p{}", self.next_proposal),
             document: document.to_owned(),
@@ -873,6 +877,7 @@ impl Assistant {
             summary,
             operations,
             check: check.json.clone(),
+            changes,
             status: ProposalStatus::Proposed,
             applied_revision: None,
         };

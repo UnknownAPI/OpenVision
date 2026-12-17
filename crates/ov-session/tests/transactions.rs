@@ -885,3 +885,32 @@ fn a_patch_refers_to_the_subgraphs_an_operation_creates_and_reports_what_it_affe
         ]
     );
 }
+
+#[test]
+fn what_a_patch_would_change_is_said_with_both_sides_and_changes_nothing() {
+    let mut s = session();
+    s.apply(taken()).unwrap();
+    let revision = s.revision();
+    let before = serde_json::to_value(s.state()).unwrap();
+    let mut request = patch(json!({
+        "format": "openvision.patch", "format_version": 1, "policy": "structural",
+        "operations": [
+            {"op": "set_binding", "node": "add", "port": "b", "binding": {"const": 5.0}}
+        ]
+    }));
+    request.expected_revision = Some(revision);
+    let changes = s.patch_changes(&request).unwrap();
+    assert_eq!(changes.revision, revision);
+    assert!(!changes.same_meaning);
+    let text = serde_json::to_string(&changes).unwrap();
+    assert!(text.contains("add"), "{text}");
+    assert!(!changes.changes.is_empty());
+    // Nothing changed.
+    assert_eq!(serde_json::to_value(s.state()).unwrap(), before);
+    // A stale patch is refused like any other.
+    request.expected_revision = Some(revision + 7);
+    assert!(matches!(
+        s.patch_changes(&request).unwrap_err(),
+        PatchError::StaleRevision { .. }
+    ));
+}

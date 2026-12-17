@@ -208,6 +208,11 @@ fn a_proposal_changes_nothing_until_accepted_and_is_one_undo_step() {
         .expect("a proposal");
     assert!(proposal.executable());
     assert!(proposal.check.pointer("/outcome/changes").is_some());
+    assert!(
+        !proposal.changes["changes"].as_array().unwrap().is_empty(),
+        "{}",
+        proposal.changes
+    );
     // Nothing changed yet.
     assert_eq!(revision(&mut a, &document), base);
     let accepted = a.accept_proposal(&proposal.id).unwrap();

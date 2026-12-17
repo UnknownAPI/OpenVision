@@ -80,6 +80,7 @@ ov-tasks = { path = "crates/ov-tasks" }
 ov-workbench = { path = "crates/ov-workbench" }
 ov-agent = { path = "crates/ov-agent" }
 ov-assistant = { path = "crates/ov-assistant" }
+ov-provider-openai = { path = "crates/ov-provider-openai" }
 ov-metrics = { path = "crates/ov-metrics" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-train = { path = "crates/ov-train" }

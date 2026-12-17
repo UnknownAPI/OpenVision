@@ -111,8 +111,36 @@ impl Host {
     pub fn send(
         &self,
         text: String,
-        card: ContextCard,
+        mut card: ContextCard,
         attachments: Vec<Attachment>,
+    ) -> Result<(), ToolError> {
+        // What the card says of the workflow comes from the document itself.
+        if let Some(w) = card.workflow.as_mut() {
+            let brief = self.idle()?.service().brief(&w.document).ok_or_else(|| {
+                ToolError::new(
+                    "unknown-document",
+                    format!("no open document `{}`", w.document),
+                )
+            })?;
+            w.path = brief.path;
+            w.revision = brief.revision;
+            w.content_hash = brief.content_hash;
+            w.errors = brief.errors;
+            w.warnings = brief.warnings;
+        }
+        self.begin(move |a, cancel, sink| a.turn(&text, &card, attachments, cancel, sink))
+    }
+
+    /// Continues after the person decided on an approval or gave consent.
+    pub fn proceed(&self) -> Result<(), ToolError> {
+        self.begin(|a, cancel, sink| a.resume_turn(cancel, sink))
+    }
+
+    fn begin(
+        &self,
+        work: impl FnOnce(&mut Assistant, &CancellationToken, &mut dyn FnMut(AssistantEvent)) -> TurnEnd
+        + Send
+        + 'static,
     ) -> Result<(), ToolError> {
         let mut log = lock(&self.log);
         if log.running {
@@ -129,7 +157,7 @@ impl Host {
         let store = self.store.clone();
         std::thread::spawn(move || {
             let mut a = lock(&assistant);
-            let end = a.turn(&text, &card, attachments, &cancel, &mut |e| {
+            let end = work(&mut a, &cancel, &mut |e| {
                 lock(&events).events.push(e);
             });
             // A conversation that cannot be saved is said, not lost silently.
@@ -233,4 +261,39 @@ fn state_of(a: &Assistant) -> HostState {
         spent: a.spent.clone(),
         limits: a.limits.clone(),
     }
+}
+
+/// The provider the person configured, as kept in the application's
+/// settings. No secret: the key is in the platform's credential store under
+/// the endpoint's name, and only whether there is one is shown.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct ProviderSettings {
+    /// An OpenAI-compatible base address, e.g. `http://127.0.0.1:11434/v1`.
+    pub endpoint: String,
+    /// The model chosen, with what discovery or the person said about it.
+    pub model: Option<crate::ModelInfo>,
+    /// Mark cache breakpoints in requests (for endpoints that take them).
+    #[serde(default)]
+    pub cache_breakpoints: bool,
+    /// Fields added to every request body (an endpoint's own options).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+    pub extra_body: Option<serde_json::Value>,
+    #[serde(default)]
+    pub limits: crate::budget::Limits,
+    /// The project allows no remote provider.
+    #[serde(default)]
+    pub remote_forbidden: bool,
+}
+
+/// The settings as the window shows them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct ProviderView {
+    pub settings: Option<ProviderSettings>,
+    pub has_key: bool,
+    pub transfer: Option<crate::transfer::TransferClass>,
+    /// A scripted fixture answers instead of a model (graphical CI only).
+    pub fixture: bool,
 }

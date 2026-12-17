@@ -116,6 +116,7 @@ import variablesDocumentJson from './fixtures/variables-document.json';
 
 import { FakeData } from './fake-data';
 import { FakeStudio } from './fake-studio';
+import { FakeAssistant } from './fake-assistant';
 
 const clone = <T>(value: unknown): T => structuredClone(value) as T;
 
@@ -182,6 +183,7 @@ export type Call = [method: string, ...args: unknown[]];
 
 export class FakeBackend implements Backend {
   studio = new FakeStudio();
+  assistant = new FakeAssistant();
   data = new FakeData();
 
   calls: Call[] = [];

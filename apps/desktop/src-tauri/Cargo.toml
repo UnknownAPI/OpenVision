@@ -43,6 +43,9 @@ ov-tasks.workspace = true
 ov-train.workspace = true
 ov-workbench.workspace = true
 ov-onnx.workspace = true
+ov-agent.workspace = true
+ov-assistant = { workspace = true, features = ["keyring"] }
+ov-provider-openai.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }

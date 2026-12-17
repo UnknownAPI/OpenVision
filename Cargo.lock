@@ -2854,7 +2854,9 @@ dependencies = [
 name = "ov-desktop"
 version = "0.1.0"
 dependencies = [
+ "ov-agent",
  "ov-ai",
+ "ov-assistant",
  "ov-calib",
  "ov-calib-studio",
  "ov-codes",
@@ -2867,6 +2869,7 @@ dependencies = [
  "ov-onnx",
  "ov-opencv",
  "ov-optimize",
+ "ov-provider-openai",
  "ov-session",
  "ov-std",
  "ov-tasks",

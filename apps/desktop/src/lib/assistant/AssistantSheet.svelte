@@ -1,0 +1,209 @@
+<script lang="ts">
+  // The assistant at the place of the properties (spec section 8): the
+  // conversation, one line per tool step that unfolds into the call and its
+  // result, proposals with their difference, approvals and consent, and
+  // what the next message is about. Streaming text is added below what one
+  // reads; the list follows it only while one is at its end.
+  import X from '@lucide/svelte/icons/x';
+  import Check from '@lucide/svelte/icons/check';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import SquarePen from '@lucide/svelte/icons/square-pen';
+  import History from '@lucide/svelte/icons/history';
+  import { tick } from 'svelte';
+  import { Button } from '$lib/components/ui/button';
+  import { Select } from '$lib/components/ui/select';
+  import type { Mode } from '$lib/bindings/assistant/Mode';
+  import { KINDS, MODES, type AssistantModel, type Item } from './assistant.svelte';
+  import AssistantSetup from './AssistantSetup.svelte';
+  import ProposalCard from './ProposalCard.svelte';
+
+  let { assistant, selection }: { assistant: AssistantModel; selection: string[] } = $props();
+
+  let list: HTMLElement | undefined = $state();
+  let field: HTMLTextAreaElement | undefined = $state();
+  let atEnd = true;
+  let unfolded = $state<Record<string, boolean>>({});
+  let setup = $state(false);
+  let history = $state(false);
+
+  const evidence: Record<string, string> = { read: 'Read', executed: 'Ran', measured: 'Measured', changed: 'Changed', suggested: 'Proposed', failed: 'Failed' };
+  const about = $derived([...new Set([...assistant.references, ...selection])]);
+  const spent = $derived(assistant.state?.spent.usage.cost ?? null);
+  const remote = $derived(assistant.state?.transfer === 'remote');
+
+  $effect(() => {
+    void assistant.items;
+    if (!atEnd || !list) return;
+    const shown = list;
+    void tick().then(() => (shown.scrollTop = shown.scrollHeight));
+  });
+
+  $effect(() => {
+    if (assistant.open) void tick().then(() => field?.focus());
+  });
+
+  function scrolled() {
+    if (list) atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 24;
+  }
+
+  function key(event: KeyboardEvent) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      void assistant.ask();
+    }
+  }
+
+  function detail(item: Item & { kind: 'step' }): string {
+    return JSON.stringify(item.detail, null, 2);
+  }
+
+  async function showHistory() {
+    history = !history;
+    if (history) await assistant.listConversations();
+  }
+</script>
+
+<div class="flex h-full flex-col" data-testid="assistant">
+  <div class="flex h-8 shrink-0 items-center gap-1 pr-1.5 pl-3 text-2xs text-muted-foreground">
+    <span class="min-w-0 flex-1 truncate" title={assistant.state?.conversation.title ?? ''}>Assistant</span>
+    <Select
+      class="h-6 w-28 text-2xs"
+      aria-label="What the assistant may do"
+      value={assistant.mode}
+      disabled={assistant.running}
+      onchange={(e) => void assistant.setMode(e.currentTarget.value as Mode)}
+      data-testid="assistant-mode"
+    >
+      {#each MODES as mode (mode.id)}<option value={mode.id} title={mode.hint}>{mode.name}</option>{/each}
+    </Select>
+    <Button variant="ghost" size="icon-xs" aria-label="Conversations" title="Earlier conversations of this project" aria-expanded={history} onclick={showHistory} data-testid="assistant-history"><History /></Button>
+    <Button variant="ghost" size="icon-xs" aria-label="New conversation" title="Start a new conversation" disabled={assistant.running} onclick={() => assistant.fresh()} data-testid="assistant-new"><SquarePen /></Button>
+    <Button variant="ghost" size="icon-xs" aria-label="Close the assistant" title="Close the assistant (the conversation is kept)" onclick={() => assistant.hide()} data-testid="assistant-close"><X /></Button>
+  </div>
+
+  {#if !assistant.configured || setup}
+    <AssistantSetup {assistant} done={() => (setup = false)} />
+  {:else}
+    {#if history}
+      <div class="mx-3 mb-1 flex max-h-40 flex-col overflow-auto text-xs" aria-label="Conversations" data-testid="assistant-conversations">
+        {#each assistant.conversations as c (c.id)}
+          <button class="ov-row flex items-baseline gap-2 rounded px-2 py-1 text-left hover:bg-accent" onclick={() => ((history = false), void assistant.resume(c.id))}>
+            <span class="min-w-0 flex-1 truncate">{c.title}</span>
+            <span class="text-2xs text-muted-foreground">{c.entries}</span>
+          </button>
+        {:else}
+          <p class="px-2 py-1 text-2xs text-muted-foreground">No earlier conversation in this project.</p>
+        {/each}
+      </div>
+    {/if}
+
+    <div class="min-h-0 flex-1 overflow-auto px-3" bind:this={list} onscroll={scrolled} role="log" aria-live="polite" aria-label="Conversation" data-testid="assistant-log">
+      {#if assistant.items.length === 0}
+        <p class="ov-text py-2 text-xs text-muted-foreground">
+          Ask about the workflow, a node or a result. The assistant works with the tools of OpenVision on the open workflow; a change it suggests is a proposal you accept or reject.
+        </p>
+      {/if}
+      {#each assistant.items as item, i (i)}
+        {#if item.kind === 'user'}
+          <div class="ov-text my-2 rounded-md bg-secondary px-2.5 py-1.5 text-xs whitespace-pre-wrap" data-testid="assistant-message">
+            {item.text}
+            {#if item.references.length}<span class="mt-1 block text-2xs text-muted-foreground">About {item.references.join(', ')}</span>{/if}
+          </div>
+        {:else if item.kind === 'answer'}
+          <div class="ov-text my-2 text-xs whitespace-pre-wrap" data-testid="assistant-answer">{item.text}{#if item.streaming && assistant.running}<span class="caret" aria-hidden="true"></span>{/if}</div>
+        {:else if item.kind === 'step'}
+          {@const key = `${item.id}-${i}`}
+          <div class="text-2xs" data-testid="assistant-step" data-ok={item.ok}>
+            <button class="flex w-full items-center gap-1.5 rounded py-0.5 text-left text-muted-foreground hover:text-foreground" aria-expanded={unfolded[key] === true} onclick={() => (unfolded[key] = !unfolded[key])}>
+              {#if item.ok === null}<LoaderCircle class="size-3 shrink-0 animate-spin" />{:else if item.ok}<Check class="size-3 shrink-0" />{:else}<CircleAlert class="size-3 shrink-0 text-warning" />{/if}
+              <span class="shrink-0">{item.evidence ? evidence[item.evidence] : 'Working'}</span>
+              <span class="min-w-0 flex-1 truncate">{item.summary}</span>
+            </button>
+            {#if unfolded[key]}<pre class="ov-field my-1 max-h-48 overflow-auto p-2 font-mono text-2xs whitespace-pre-wrap" data-testid="assistant-step-detail">{detail(item)}</pre>{/if}
+          </div>
+        {:else if item.kind === 'proposal'}
+          <ProposalCard proposal={item.proposal} busy={assistant.running} accept={() => assistant.accept(item.proposal.id)} reject={() => assistant.reject(item.proposal.id)} />
+        {:else if item.kind === 'approval'}
+          {#if assistant.waiting?.end === 'waiting_for_approval' && assistant.waiting.id === item.request.id}
+            <section class="ov-float my-1 flex flex-col gap-1.5 px-3 py-2 text-xs" aria-label="Approval" data-testid="assistant-approval">
+              <span class="font-semibold">The assistant asks to {item.request.tool.replaceAll('_', ' ')}</span>
+              <p class="ov-text text-2xs text-muted-foreground">{item.request.reason}</p>
+              <div class="flex gap-1.5">
+                <Button size="xs" onclick={() => assistant.decide(item.request.id, true)} data-testid="assistant-allow">Allow once</Button>
+                <Button size="xs" variant="outline" onclick={() => assistant.decide(item.request.id, false)} data-testid="assistant-refuse">Refuse</Button>
+              </div>
+            </section>
+          {/if}
+        {:else if item.kind === 'notice'}
+          <p class="ov-text my-1 text-2xs text-muted-foreground" role="status">{item.text}</p>
+        {:else}
+          <p class="ov-text my-1 text-2xs text-destructive" role="alert" data-testid="assistant-error">{item.message} <span class="font-mono opacity-70">[{item.code}]</span></p>
+        {/if}
+      {/each}
+      {#if assistant.waiting?.end === 'waiting_for_transfer_consent'}
+        {@const kinds = assistant.waiting.kinds}
+        <section class="ov-float my-1 flex flex-col gap-1.5 px-3 py-2 text-xs" aria-label="Sending to a remote model" data-testid="assistant-consent">
+          <span class="font-semibold">Send to {assistant.state?.conversation.provider?.endpoint ?? 'the remote model'}?</span>
+          <p class="ov-text text-2xs text-muted-foreground">The model runs outside this computer. It needs {kinds.map((k) => KINDS[k]).join(', ')} of this project. Nothing has been sent yet.</p>
+          <div class="flex gap-1.5">
+            <Button size="xs" onclick={() => assistant.consent(kinds)} data-testid="assistant-consent-allow">Allow for this conversation</Button>
+            <Button size="xs" variant="outline" onclick={() => assistant.decline()}>Don't send</Button>
+          </div>
+        </section>
+      {/if}
+    </div>
+
+    {#if assistant.error}<p class="ov-text mx-3 mt-1 text-2xs text-destructive" role="alert" data-testid="assistant-failure">{assistant.error}</p>{/if}
+
+    <div class="shrink-0 px-3 pt-1 pb-2">
+      {#if about.length}
+        <div class="mb-1 flex flex-wrap gap-1 text-2xs" aria-label="About">
+          {#each about as node (node)}<span class="rounded bg-secondary px-1.5 py-0.5 font-mono" data-testid="assistant-reference">{node}</span>{/each}
+        </div>
+      {/if}
+      <textarea
+        class="ov-field h-16 w-full resize-none text-xs"
+        placeholder="Ask about this workflow…"
+        aria-label="Message to the assistant"
+        bind:this={field}
+        bind:value={assistant.draft}
+        onkeydown={key}
+        data-testid="assistant-input"
+      ></textarea>
+      <div class="mt-1 flex items-center gap-2 text-2xs text-muted-foreground">
+        <span class="min-w-0 flex-1 truncate" data-testid="assistant-model">
+          {assistant.state?.conversation.model ?? assistant.provider?.settings?.model?.id ?? ''}{remote ? ' · remote' : ' · on this computer'}{spent !== null && spent > 0 ? ` · $${spent.toFixed(3)}` : ''}
+        </span>
+        <button class="underline decoration-dotted underline-offset-2 hover:text-foreground" onclick={() => (setup = true)}>Model…</button>
+        {#if assistant.running}
+          <Button size="xs" variant="outline" onclick={() => assistant.stop()} data-testid="assistant-stop">Stop</Button>
+        {:else}
+          <Button size="xs" disabled={assistant.draft.trim() === ''} onclick={() => assistant.ask()} data-testid="assistant-send">Send</Button>
+        {/if}
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .caret {
+    display: inline-block;
+    width: 0.4em;
+    height: 1em;
+    margin-left: 1px;
+    vertical-align: text-bottom;
+    background: currentColor;
+    opacity: 0.4;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .caret {
+      animation: blink 1s steps(2) infinite;
+    }
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+</style>

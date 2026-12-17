@@ -35,6 +35,12 @@ pub struct Proposal {
     /// diagnostics, whether the result is executable.
     #[cfg_attr(feature = "ts", ts(type = "unknown"))]
     pub check: Value,
+    /// Each change with its two sides (`Session::patch_changes`), for the
+    /// person to review: the same difference the window shows when two
+    /// versions of a workflow are compared.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+    pub changes: Value,
     pub status: ProposalStatus,
     /// The revision the accepted change made.
     #[serde(default, skip_serializing_if = "Option::is_none")]

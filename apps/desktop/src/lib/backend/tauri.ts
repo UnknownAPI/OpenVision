@@ -59,6 +59,7 @@ import type { TransformedPoint } from '$lib/bindings/TransformedPoint';
 import { decodePreview, decodeRegion, type RegionRequest } from './preview';
 import type { DataApi, ShownSample } from './data';
 import type { ShownView, StudioApi, TaskDone } from './studio';
+import type { AssistantApi } from './assistant';
 
 /**
  * A scripted answer to a file dialog (debug builds started by an
@@ -104,6 +105,30 @@ async function pixels(path: string, query: string): Promise<ArrayBuffer> {
 const regionQuery = (r: RegionRequest) => `x=${r.x}&y=${r.y}&w=${r.width}&h=${r.height}&level=${r.level}`;
 /** How many pictures the window asked the dataset views for (`data_show`'s `turn`). */
 let shownTurn = 0;
+
+// Tauri takes the arguments of a command in camel case.
+const assistant: AssistantApi = {
+  settings: () => ask('assistant_settings'),
+  configure: (settings, key, forgetKey) => ask('assistant_configure', { settings, key, forgetKey }),
+  models: () => ask('assistant_models'),
+  start: (root, mode, conversation) => ask('assistant_start', { root, mode, conversation }),
+  attach: (document) => ask('assistant_attach', { document }),
+  send: (text, card, attachments) => ask('assistant_send', { text, card, attachments }),
+  progress: (after) => ask('assistant_progress', { after }),
+  proceed: () => ask('assistant_proceed'),
+  cancel: () => ask('assistant_cancel'),
+  state: () => ask('assistant_state'),
+  accept: (proposal) => ask('assistant_accept', { proposal }),
+  reject: (proposal) => ask('assistant_reject', { proposal }),
+  decide: (request, grant) => ask('assistant_decide', { request, grant }),
+  consent: (kinds) => ask('assistant_consent', { kinds }),
+  mode: (mode) => ask('assistant_mode', { mode }),
+  rename: (title) => ask('assistant_rename', { title }),
+  conversations: (root) => ask('assistant_conversations', { root }),
+  conversation: (root, id) => ask('assistant_conversation', { root, id }),
+  deleteConversation: (root, id) => ask('assistant_delete_conversation', { root, id }),
+  exportConversation: (root, id) => ask('assistant_export', { root, id }),
+};
 
 const studio: StudioApi = {
   methods: () => ask<Method[]>('studio_methods'),
@@ -162,6 +187,7 @@ function backendOf(document: number | null): Backend {
   const call = <T>(command: string, args?: Record<string, unknown>) => ask<T>(command, document === null ? args : { ...args, document });
   return {
     studio,
+    assistant,
     data,
     documents: {
       list: () => call<number[]>('open_documents'),

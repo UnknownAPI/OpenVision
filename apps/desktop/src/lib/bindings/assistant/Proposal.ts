@@ -18,7 +18,13 @@ operations: unknown,
  * `edit_workflow`'s check of the patch on a copy: the change summary,
  * diagnostics, whether the result is executable.
  */
-check: unknown, status: ProposalStatus, 
+check: unknown, 
+/**
+ * Each change with its two sides (`Session::patch_changes`), for the
+ * person to review: the same difference the window shows when two
+ * versions of a workflow are compared.
+ */
+changes: unknown, status: ProposalStatus, 
 /**
  * The revision the accepted change made.
  */

@@ -1584,6 +1584,26 @@ impl Session {
         Ok(changes)
     }
 
+    /// What `patch` would change, as [`Session::changes`] says it: each
+    /// change with its two sides, for a person to review before the patch
+    /// is applied. Changes nothing, like [`Session::check_patch`].
+    pub fn patch_changes(
+        &self,
+        patch: &crate::patch::Patch,
+    ) -> Result<DocumentChanges, crate::patch::PatchError> {
+        let (prepared, _) = self.evaluate_patch(patch)?;
+        let here = self.layout.pruned_for(&self.workflow);
+        let after = self.layout.pruned_for(&prepared.workflow);
+        let mut changes = document_changes(
+            (&self.workflow, &here),
+            (&prepared.workflow, &after),
+            &self.registry,
+        );
+        changes.revision = self.revision;
+        changes.with = None;
+        Ok(changes)
+    }
+
     /// Starts a workflow from a template: the workflow file `template` (and
     /// its layout sidecar, if any) is read, never written, and its content
     /// is saved as `target`, a file that must not exist yet, which becomes

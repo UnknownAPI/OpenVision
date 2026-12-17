@@ -7,6 +7,7 @@
 import type { Leaving } from './confirm.svelte';
 import { untrack } from 'svelte';
 import type { Backend } from '$lib/backend/api';
+import { AssistantModel } from '$lib/assistant/assistant.svelte';
 import type { Catalog } from '$lib/bindings/Catalog';
 import type { Fragment } from '$lib/bindings/Fragment';
 import type { Patch } from '$lib/bindings/data/Patch';
@@ -75,6 +76,8 @@ export class Workbench {
   readonly learn: LearnModel;
   /** The folder one works in, and its files. */
   readonly project: ProjectModel = new ProjectModel(this);
+  /** The engineering assistant: at the place of the properties while it is open. */
+  readonly assistant: AssistantModel = new AssistantModel(this);
   /** A contributed place that is shown (`places` of the registry), when none of the others is. */
   elsewhere = $state<string | null>(null);
 

@@ -308,7 +308,10 @@ impl Session {
         Ok(outcome)
     }
 
-    fn evaluate_patch(&self, patch: &Patch) -> Result<(Prepared, PatchOutcome), PatchError> {
+    pub(crate) fn evaluate_patch(
+        &self,
+        patch: &Patch,
+    ) -> Result<(Prepared, PatchOutcome), PatchError> {
         if patch.format != PATCH_FORMAT {
             return Err(PatchError::WrongFormat(patch.format.clone()));
         }

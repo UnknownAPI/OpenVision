@@ -45,6 +45,16 @@ struct Document {
     session: SharedSession,
 }
 
+/// An open document in brief ([`AgentService::brief`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DocumentBrief {
+    pub path: Option<String>,
+    pub revision: u64,
+    pub content_hash: String,
+    pub errors: usize,
+    pub warnings: usize,
+}
+
 /// A session several owners act on, one at a time.
 pub type SharedSession = Arc<std::sync::Mutex<Session>>;
 
@@ -1307,6 +1317,49 @@ impl AgentService {
         }
         let id = self.insert_document(session)?;
         Ok(id)
+    }
+
+    /// What a context card says of an open document: its file as shown,
+    /// revision, content hash, errors and warnings.
+    pub fn brief(&self, document: &str) -> Option<DocumentBrief> {
+        let session = lock(&self.documents.get(document)?.session);
+        let diagnostics = session.diagnostics();
+        let errors = diagnostics
+            .iter()
+            .filter(|d| d.severity == ov_core::Severity::Error)
+            .count();
+        Some(DocumentBrief {
+            path: session.path().map(|p| self.config.shown(p)),
+            revision: session.revision(),
+            content_hash: ov_engine::content_hash(session.workflow()).unwrap_or_default(),
+            errors,
+            warnings: diagnostics.len() - errors,
+        })
+    }
+
+    /// What `operations` would change in `document` at `revision`, each
+    /// change with its two sides (`Session::patch_changes`). Changes
+    /// nothing; needs no grant (it reads).
+    pub fn patch_changes(
+        &self,
+        document: &str,
+        operations: &[Value],
+        revision: u64,
+    ) -> Result<Value, ToolError> {
+        let shared = self.documents.get(document).ok_or_else(|| {
+            ToolError::new("unknown-document", format!("no open document `{document}`"))
+        })?;
+        let patch = Patch {
+            format: ov_session::PATCH_FORMAT.to_owned(),
+            format_version: ov_session::PATCH_FORMAT_VERSION,
+            expected_revision: Some(revision),
+            expected_content_hash: None,
+            policy: ValidationPolicy::Structural,
+            description: String::new(),
+            operations: operations.to_vec(),
+        };
+        let changes = lock(&shared.session).patch_changes(&patch)?;
+        Ok(to_json(&changes))
     }
 
     /// Lets go of a document without closing it for its other owners.
