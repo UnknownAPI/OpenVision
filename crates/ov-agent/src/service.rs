@@ -3529,7 +3529,14 @@ fn root_spellings(roots: &[PathBuf]) -> Vec<String> {
     for r in roots {
         let full = r.display().to_string();
         let plain = full.strip_prefix(r"\\?\").unwrap_or(&full).to_owned();
-        for s in [full.clone(), plain.clone(), plain.replace('\\', "/")] {
+        // Also as written inside a JSON text of a message (backslashes doubled).
+        for s in [
+            full.clone(),
+            plain.clone(),
+            plain.replace('\\', "/"),
+            full.replace('\\', "\\\\"),
+            plain.replace('\\', "\\\\"),
+        ] {
             if !s.is_empty() && !out.contains(&s) {
                 out.push(s);
             }
@@ -3547,6 +3554,7 @@ fn relative_text(text: &str, roots: &[PathBuf]) -> String {
     for spelling in root_spellings(roots) {
         if out.contains(&spelling) {
             out = out
+                .replace(&format!("{spelling}\\\\"), "")
                 .replace(&format!("{spelling}\\"), "")
                 .replace(&format!("{spelling}/"), "")
                 .replace(&spelling, ".");
@@ -3578,5 +3586,39 @@ fn relative_to_roots(value: &mut Value, roots: &[PathBuf]) {
         Value::Array(items) => items.iter_mut().for_each(|v| relative_to_roots(v, roots)),
         Value::Object(map) => map.values_mut().for_each(|v| relative_to_roots(v, roots)),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod relative_tests {
+    use super::*;
+
+    #[test]
+    fn a_project_path_is_relative_in_every_spelling_before_the_home_folder_is_hidden() {
+        let root = PathBuf::from(r"\\?\C:\Users\someone\AppData\Local\Temp\project");
+        let roots = [root];
+        for (text, want) in [
+            (
+                r"\\?\C:\Users\someone\AppData\Local\Temp\project\set\m.onnx",
+                r"set\m.onnx",
+            ),
+            (
+                r"C:\Users\someone\AppData\Local\Temp\project\set\m.onnx",
+                r"set\m.onnx",
+            ),
+            (
+                "C:/Users/someone/AppData/Local/Temp/project/set/m.onnx",
+                "set/m.onnx",
+            ),
+            // Inside a JSON text: backslashes doubled.
+            (
+                r"\\\\?\\C:\\Users\\someone\\AppData\\Local\\Temp\\project\\set\\m.onnx",
+                r"set\\m.onnx",
+            ),
+        ] {
+            let got = relative_text(text, &roots);
+            assert_eq!(got, want, "{text}");
+            assert!(!got.contains('~'));
+        }
     }
 }
