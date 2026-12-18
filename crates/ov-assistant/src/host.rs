@@ -386,6 +386,13 @@ impl Host {
         Ok(())
     }
 
+    /// No remote model from now on (a project's policy changed). Only ever
+    /// closes: opening again takes a new conversation.
+    pub fn forbid_remote(&self) -> Result<(), ToolError> {
+        self.idle()?.forbid_remote(true);
+        Ok(())
+    }
+
     pub fn set_mode(&self, mode: Mode) -> Result<(), ToolError> {
         let mut a = self.idle()?;
         a.set_mode(mode);

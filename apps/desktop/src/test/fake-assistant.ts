@@ -136,6 +136,16 @@ export class FakeAssistant implements AssistantApi {
     this.#proposals.set(proposal, p);
     return p;
   };
+  remoteForbidden = false;
+  policy = async (root: string) => {
+    this.calls.push(['policy', root]);
+    return { remote_forbidden: this.remoteForbidden };
+  };
+  setPolicy = async (root: string, remoteForbidden: boolean) => {
+    this.calls.push(['setPolicy', root, remoteForbidden]);
+    this.remoteForbidden = remoteForbidden;
+    return { remote_forbidden: remoteForbidden };
+  };
   reject = async (proposal: string) => {
     this.calls.push(['reject', proposal]);
     this.#proposals.set(proposal, { ...this.#proposals.get(proposal)!, status: 'rejected' });

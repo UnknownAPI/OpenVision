@@ -16,6 +16,7 @@ import type { Listed } from '$lib/bindings/assistant/Listed';
 import type { Mode } from '$lib/bindings/assistant/Mode';
 import type { Proposal } from '$lib/bindings/assistant/Proposal';
 import type { ProviderView } from '$lib/bindings/assistant/ProviderView';
+import type { ProjectPolicy } from '$lib/bindings/assistant/ProjectPolicy';
 import type { TransferKind } from '$lib/bindings/assistant/TransferKind';
 import type { TurnEnd } from '$lib/bindings/assistant/TurnEnd';
 
@@ -99,6 +100,8 @@ export class AssistantModel {
   draft = $state('');
   /** Nodes the next message is about. */
   references = $state.raw<string[]>([]);
+  /** What the project allows; `null` until a folder is known. */
+  policy = $state.raw<ProjectPolicy | null>(null);
   /** The proposal being tried on a copy. */
   trying = $state<string | null>(null);
   /** Images the next message is about: the backend reads their pixels. */
@@ -155,6 +158,23 @@ export class AssistantModel {
 
   hide(): void {
     this.open = false;
+  }
+
+  /** Reads what the project of the conversation allows. */
+  async loadPolicy(): Promise<void> {
+    const root = this.#folder();
+    this.policy = root === null ? null : await this.#guard(() => this.#api.policy(root));
+  }
+
+  /**
+   * The person's choice for the project. Forbidding applies at once to the
+   * open conversation; allowing again applies from the next one.
+   */
+  async setRemoteForbidden(on: boolean): Promise<void> {
+    const root = this.#folder();
+    if (root === null) return;
+    const kept = await this.#guard(() => this.#api.setPolicy(root, on));
+    if (kept) this.policy = kept;
   }
 
   async #ensure(): Promise<boolean> {

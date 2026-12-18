@@ -10,6 +10,7 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import SquarePen from '@lucide/svelte/icons/square-pen';
   import History from '@lucide/svelte/icons/history';
+  import Shield from '@lucide/svelte/icons/shield';
   import ImageIcon from '@lucide/svelte/icons/image';
   import { tick } from 'svelte';
   import { Button } from '$lib/components/ui/button';
@@ -28,6 +29,13 @@
   let unfolded = $state<Record<string, boolean>>({});
   let setup = $state(false);
   let history = $state(false);
+  let privacy = $state(false);
+  async function showPrivacy() {
+    privacy = !privacy;
+    history = false;
+    if (privacy) await assistant.loadPolicy();
+  }
+  const sent = $derived(assistant.state?.conversation.transfers ?? []);
 
   const evidence: Record<string, string> = { read: 'Read', executed: 'Ran', measured: 'Measured', changed: 'Changed', suggested: 'Proposed', failed: 'Failed' };
   const about = $derived([...new Set([...assistant.references, ...selection])]);
@@ -68,6 +76,7 @@
 
   async function showHistory() {
     history = !history;
+    privacy = false;
     if (history) await assistant.listConversations();
   }
 </script>
@@ -86,6 +95,7 @@
       {#each MODES as mode (mode.id)}<option value={mode.id} title={mode.hint}>{mode.name}</option>{/each}
     </Select>
     <Button variant="ghost" size="icon-xs" aria-label="Conversations" title="Earlier conversations of this project" aria-expanded={history} onclick={showHistory} data-testid="assistant-history"><History /></Button>
+    <Button variant="ghost" size="icon-xs" aria-label="Privacy" title="What leaves this computer, and what this project allows" aria-expanded={privacy} onclick={() => void showPrivacy()} data-testid="assistant-privacy"><Shield /></Button>
     <Button variant="ghost" size="icon-xs" aria-label="New conversation" title="Start a new conversation" disabled={assistant.running} onclick={() => assistant.fresh()} data-testid="assistant-new"><SquarePen /></Button>
     <Button variant="ghost" size="icon-xs" aria-label="Close the assistant" title="Close the assistant (the conversation is kept)" onclick={() => assistant.hide()} data-testid="assistant-close"><X /></Button>
   </div>
@@ -93,6 +103,27 @@
   {#if !assistant.configured || setup}
     <AssistantSetup {assistant} done={() => (setup = false)} />
   {:else}
+    {#if privacy}
+      <section class="mx-3 mb-1 flex max-h-56 flex-col gap-1.5 overflow-auto text-xs" aria-label="Privacy" data-testid="assistant-privacy-panel">
+        <p class="ov-text text-2xs text-muted-foreground">
+          {remote ? 'The model answers from elsewhere: each kind of content is sent only after you allow it.' : 'The model runs on this computer: nothing of the project leaves it.'}
+        </p>
+        {#if assistant.policy}
+          <label class="flex items-center gap-1.5">
+            <input type="checkbox" checked={assistant.policy.remote_forbidden} onchange={(e) => void assistant.setRemoteForbidden(e.currentTarget.checked)} data-testid="assistant-remote-forbidden" />
+            This project allows no model outside this computer
+          </label>
+          {#if assistant.policy.problem}<p class="ov-text text-2xs text-warning" role="alert">{assistant.policy.problem}</p>{/if}
+          {#if !assistant.policy.remote_forbidden && remote}<p class="text-2xs text-muted-foreground">Allowing again applies from the next conversation.</p>{/if}
+        {/if}
+        <span class="font-medium">Sent in this conversation</span>
+        {#each sent as t, i (i)}
+          <span class="text-2xs" data-testid="assistant-sent">{t.kinds.map((k) => KINDS[k]).join(', ')}{t.images ? `, ${t.images} ${t.images === 1 ? 'image' : 'images'}` : ''} · {t.characters.toLocaleString()} characters · {t.endpoint}</span>
+        {:else}
+          <span class="text-2xs text-muted-foreground" data-testid="assistant-sent-none">Nothing has left this computer.</span>
+        {/each}
+      </section>
+    {/if}
     {#if history}
       <div class="mx-3 mb-1 flex max-h-40 flex-col overflow-auto text-xs" aria-label="Conversations" data-testid="assistant-conversations">
         {#each assistant.conversations as c (c.id)}

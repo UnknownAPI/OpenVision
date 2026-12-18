@@ -168,6 +168,7 @@ impl Config {
             .map_err(|e| ToolError::new("not-found", format!("the directory of `{path}`: {e}")))?;
         let resolved = parent.join(name);
         self.inside(&resolved, path)?;
+        self.not_reserved(&resolved, path)?;
         if resolved.is_dir() {
             return Err(ToolError::invalid_arguments(format!(
                 "`{path}` is a directory"
@@ -182,6 +183,10 @@ impl Config {
     /// `..`, `.` or a prefix among the missing part is refused, so nothing
     /// is created outside the roots.
     pub fn writable_creating(&self, path: &str) -> Result<PathBuf, ToolError> {
+        // Before any folder is made: none in the person's own folder.
+        if path.split(['/', '\\']).any(is_reserved) {
+            return Err(reserved(path));
+        }
         // Checked on the path as given: Windows resolves `x/..` without
         // `x`, so a missing folder followed by `..` would otherwise pass;
         // `components()` drops a `.` inside a path: look at the segments.
@@ -279,6 +284,26 @@ impl Config {
         resolved.is_some_and(|resolved| self.roots.iter().any(|root| resolved.starts_with(root)))
     }
 
+    /// `.openvision` in a project holds what belongs to the person and the
+    /// application (conversations, the assistant's project policy, task
+    /// records): written by the services that own it, never by a tool.
+    fn not_reserved(&self, resolved: &Path, given: &str) -> Result<(), ToolError> {
+        let within = self
+            .roots
+            .iter()
+            .find_map(|root| resolved.strip_prefix(root).ok());
+        match within {
+            Some(rest)
+                if rest
+                    .components()
+                    .any(|c| c.as_os_str().to_str().is_some_and(is_reserved)) =>
+            {
+                Err(reserved(given))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn inside(&self, resolved: &Path, given: &str) -> Result<(), ToolError> {
         if self.roots.iter().any(|root| resolved.starts_with(root)) {
             Ok(())
@@ -304,4 +329,20 @@ impl Config {
         }
         path.display().to_string()
     }
+}
+
+/// The folder of a project that tools never write in.
+pub const RESERVED_FOLDER: &str = ".openvision";
+
+fn is_reserved(name: &str) -> bool {
+    name.eq_ignore_ascii_case(RESERVED_FOLDER)
+}
+
+fn reserved(given: &str) -> ToolError {
+    ToolError::new(
+        "path-reserved",
+        format!(
+            "`{given}` is in `{RESERVED_FOLDER}`, which holds the person's conversations and settings: no tool writes there"
+        ),
+    )
 }

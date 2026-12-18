@@ -96,6 +96,20 @@ that file (`ov_assistant::mock::script`): each step is `{ "text": … }`,
 `{ "hang": true }`. The tools it calls are the real ones. A release build ignores
 the variable. `e2e/assistant.mjs` uses it.
 
+## Privacy
+
+- *Privacy* in the sheet says whether the model runs on this computer, lists what
+  was sent in this conversation (kinds, images, characters, address) and holds the
+  project's switch *This project allows no model outside this computer*.
+- The switch is kept in the project's `.openvision/assistant.json`
+  (`ov_assistant::policy`), written only by the window: no tool writes anywhere in
+  `.openvision` (`path-reserved`), so no model can loosen it. It adds to the
+  application's own setting and never loosens it; forbidding applies at once to the
+  open conversation, allowing again from the next one. A policy file that cannot be
+  read forbids remote models and says why.
+- A key is in no request body, no conversation and no file of the project: a test
+  runs a turn with a sentinel key through the real adapter and searches them.
+
 ## Context
 
 - The system text and the tool listing come first and stay the same within a mode;
@@ -123,6 +137,7 @@ Besides the codes of the tools (docs/mcp.md) and the backend:
 | `not-a-folder` | The project folder the assistant would work in is not a folder. |
 | `invalid-settings` | `assistant.json` cannot be read. |
 | `credential-store` | The system's credential store refused to keep or remove the key. |
+| `policy-not-saved` | The project's policy could not be written. |
 | `conversation-not-saved` | The conversation file could not be written. |
 | `not-in-mode` | The tool is not available in the current mode. |
 | `approval-required` | The call waits for the person's approval. |

@@ -235,6 +235,7 @@ never a protocol error:
 | `path-outside-roots` | A path leaves the roots (after resolving `..` and links). |
 | `wrong-tool` | The operation, as asked, belongs to another of `data_ask`, `data_run` and `data_change`. |
 | `answer-too-large` | The answer of a dataset operation is over the limit: ask for a page or a narrower query. |
+| `path-reserved` | A path in a project's `.openvision`, which holds the person's conversations and settings: no tool writes there. |
 | `release-limit` | An engineering task released its building reserve twice, or without progress since the last release. |
 | `person-required` | Only a person does this: confirm annotations, unlock a partition, delete a study. |
 | `path-not-allowed` | A dataset or study names a file outside the roots. |

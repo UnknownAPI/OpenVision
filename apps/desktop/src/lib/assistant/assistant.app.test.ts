@@ -147,6 +147,19 @@ describe('the assistant', () => {
     expect(assistant.calls.find((c) => c[0] === 'consent')).toEqual(['consent', ['workflow_structure', 'image']]);
   });
 
+  it('shows what left the computer and keeps the project closed to remote models when asked', async () => {
+    const { model, assistant } = await ready();
+    render(App, { model });
+    await model.bench.assistant.show();
+    await fireEvent.click(await screen.findByTestId('assistant-privacy'));
+    expect((await screen.findByTestId('assistant-sent-none')).textContent).toContain('Nothing has left');
+    const box = (await screen.findByTestId('assistant-remote-forbidden')) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await fireEvent.click(box);
+    await waitFor(() => expect(assistant.calls.some((c) => c[0] === 'setPolicy' && c[1] === 'C:/project' && c[2] === true)).toBe(true));
+    expect(model.bench.assistant.policy?.remote_forbidden).toBe(true);
+  });
+
   it('refuses to start without a folder to work in', async () => {
     const { model, backend } = await ready();
     model.bench.project.folder = null;

@@ -19,6 +19,7 @@ pub mod credentials;
 pub mod host;
 pub mod mock;
 pub mod mode;
+pub mod policy;
 pub mod proposal;
 pub mod provider;
 pub mod transfer;
@@ -53,6 +54,7 @@ mod bindings {
         crate::host::ImageAttachment::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::host::ProviderView::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::host::ProviderKind::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::policy::ProjectPolicy::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::assistant::Listing::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::conversation::Listed::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
     }

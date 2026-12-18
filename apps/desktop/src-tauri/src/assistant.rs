@@ -263,11 +263,43 @@ pub fn assistant_start(
         }
         assistant.forbid_remote(s.remote_forbidden);
     }
+    // The project's own choice adds to the application's; never loosens it.
+    let policy = ov_assistant::policy::load(&root);
+    if policy.remote_forbidden {
+        assistant.forbid_remote(true);
+    }
     let activity = Arc::new(TaskActivity::new(tasks.tasks()));
     let host = Arc::new(Host::new(assistant, &root).with_activity(activity));
     let shown = host.state().map_err(view)?;
     *lock(&state.host) = Some(host);
     Ok(shown)
+}
+
+/// What the project allows the assistant.
+#[tauri::command(async)]
+pub fn assistant_policy(root: String) -> ov_assistant::policy::ProjectPolicy {
+    ov_assistant::policy::load(Path::new(&root))
+}
+
+/// The person's choice for the project: kept in its `.openvision`, where no
+/// tool writes, and applied at once to a conversation open on it.
+#[tauri::command(async)]
+pub fn assistant_set_policy(
+    state: State<'_, AssistantState>,
+    root: String,
+    remote_forbidden: bool,
+) -> CommandResult<ov_assistant::policy::ProjectPolicy> {
+    let root = PathBuf::from(root);
+    ov_assistant::policy::save(&root, remote_forbidden)
+        .map_err(|e| failed("policy-not-saved", e.to_string()))?;
+    let policy = ov_assistant::policy::load(&root);
+    if let Some(host) = lock(&state.host).clone()
+        && host.root() == root
+        && policy.remote_forbidden
+    {
+        host.forbid_remote().map_err(view)?;
+    }
+    Ok(policy)
 }
 
 /// What the Task Center is told about a piece of the assistant's work.

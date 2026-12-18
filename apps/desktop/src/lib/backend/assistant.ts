@@ -3,6 +3,7 @@
 // its own: it reads the host's state and the events of the turn in progress.
 
 import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
+import type { ProjectPolicy } from '$lib/bindings/assistant/ProjectPolicy';
 import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
 import type { Conversation } from '$lib/bindings/assistant/Conversation';
 import type { HostState } from '$lib/bindings/assistant/HostState';
@@ -34,6 +35,9 @@ export interface AssistantApi {
   cancel(): Promise<void>;
   state(): Promise<HostState>;
   accept(proposal: string): Promise<Proposal>;
+  /** What the project allows (`.openvision/assistant.json`, written only through the window). */
+  policy(root: string): Promise<ProjectPolicy>;
+  setPolicy(root: string, remoteForbidden: boolean): Promise<ProjectPolicy>;
   /** Runs the workflow with the proposal on a copy; the document stays. */
   try(proposal: string): Promise<Proposal>;
   reject(proposal: string): Promise<void>;

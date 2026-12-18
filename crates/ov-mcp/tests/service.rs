@@ -273,6 +273,23 @@ fn paths_outside_the_roots_are_refused() {
         assert_eq!(error.code, "path-outside-roots", "{path}");
     }
     assert!(!escaped.exists());
+    // The person's own folder of the project: never written by a tool,
+    // whether it exists or would be made, whatever its case.
+    std::fs::create_dir_all(root.join(".openvision/conversations")).unwrap();
+    for (path, create) in [
+        (".openvision/conversations/c1.ovflow.json", false),
+        (".OpenVision/x.ovflow.json", false),
+        (".openvision/new/x.ovflow.json", true),
+        ("fresh/.openvision/x.ovflow.json", true),
+    ] {
+        let error = fail(
+            &mut s,
+            "save_workflow",
+            json!({"document": doc, "path": path, "create_folders": create}),
+        );
+        assert_eq!(error.code, "path-reserved", "{path}: {}", error.to_json());
+    }
+    assert!(!root.join(".openvision/new").exists() && !root.join("fresh").exists());
     // `list_files` reports paths relative to the root, and only workflow and
     // test files.
     let files = call(&mut s, "list_files", json!({"limit": 100}));

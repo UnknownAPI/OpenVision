@@ -381,6 +381,34 @@ fn the_assistant_answers_through_the_adapter_on_the_real_tool_layer() {
         "{tool}"
     );
     assert_eq!(assistant.spent.usage.cached_input_tokens, Some(1000));
+    // The key, a sentinel here, is in no request body, in nothing the turn
+    // told, and in no file of the project once the conversation is kept.
+    ov_assistant::conversation::ConversationStore::of_project(&root)
+        .save(assistant.conversation())
+        .unwrap();
+    for raw in server.requests.lock().unwrap().iter() {
+        let body = raw.split("\r\n\r\n").nth(1).unwrap_or("");
+        assert!(!body.contains("sk-test-sentinel"));
+    }
+    let mut pending = vec![root.clone()];
+    let mut seen = 0;
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                seen += 1;
+                let bytes = std::fs::read(&path).unwrap();
+                assert!(
+                    !String::from_utf8_lossy(&bytes).contains("sk-test-sentinel"),
+                    "the key is in {}",
+                    path.display()
+                );
+            }
+        }
+    }
+    assert!(seen >= 2, "the conversation was kept");
 }
 
 #[test]
