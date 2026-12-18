@@ -467,7 +467,33 @@ impl AgentService {
     }
 
     /// Calls a tool. `cancel` stops a run, test suite or benchmark.
+    /// Carries out a tool. Whatever it answers names folders relative to the
+    /// roots: the folders above a project (a user's name among them) are not
+    /// told to a client or a model, also where a service wrote a full path.
     pub fn call(
+        &mut self,
+        name: &str,
+        arguments: Value,
+        cancel: Option<CancellationToken>,
+    ) -> Result<ToolOutput, ToolError> {
+        let outcome = self.call_inner(name, arguments, cancel);
+        let roots = self.config.roots.clone();
+        match outcome {
+            Ok(mut out) => {
+                relative_to_roots(&mut out.json, &roots);
+                Ok(out)
+            }
+            Err(mut e) => {
+                e.message = relative_text(&e.message, &roots);
+                if let Some(details) = e.details.as_mut() {
+                    relative_to_roots(details, &roots);
+                }
+                Err(e)
+            }
+        }
+    }
+
+    fn call_inner(
         &mut self,
         name: &str,
         arguments: Value,
@@ -1037,11 +1063,16 @@ impl AgentService {
         .filter(|p| self.config.allows(*p))
         .map(Permission::name)
         .collect();
+        // By name: a client knows where its roots are; their full path would
+        // tell the folders above them.
         let roots: Vec<String> = self
             .config
             .roots
             .iter()
-            .map(|r| r.display().to_string())
+            .map(|r| {
+                r.file_name()
+                    .map_or_else(|| ".".to_owned(), |n| n.to_string_lossy().into_owned())
+            })
             .collect();
         result(
             "server_info",
@@ -3488,5 +3519,45 @@ fn first_sentence(text: &str) -> String {
         format!("{}…", sentence.chars().take(200).collect::<String>())
     } else {
         sentence.to_owned()
+    }
+}
+
+/// The ways a root may be written in a message: as resolved (`\\?\C:\…`
+/// on Windows), without that prefix, and with forward slashes.
+fn root_spellings(roots: &[PathBuf]) -> Vec<String> {
+    let mut out = vec![];
+    for r in roots {
+        let full = r.display().to_string();
+        let plain = full.strip_prefix(r"\\?\").unwrap_or(&full).to_owned();
+        for s in [full.clone(), plain.clone(), plain.replace('\\', "/")] {
+            if !s.is_empty() && !out.contains(&s) {
+                out.push(s);
+            }
+        }
+    }
+    // Longest first, so that a longer spelling is replaced whole.
+    out.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    out
+}
+
+fn relative_text(text: &str, roots: &[PathBuf]) -> String {
+    let mut out = text.to_owned();
+    for spelling in root_spellings(roots) {
+        if out.contains(&spelling) {
+            out = out
+                .replace(&format!("{spelling}\\"), "")
+                .replace(&format!("{spelling}/"), "")
+                .replace(&spelling, ".");
+        }
+    }
+    out
+}
+
+fn relative_to_roots(value: &mut Value, roots: &[PathBuf]) {
+    match value {
+        Value::String(s) => *s = relative_text(s, roots),
+        Value::Array(items) => items.iter_mut().for_each(|v| relative_to_roots(v, roots)),
+        Value::Object(map) => map.values_mut().for_each(|v| relative_to_roots(v, roots)),
+        _ => {}
     }
 }

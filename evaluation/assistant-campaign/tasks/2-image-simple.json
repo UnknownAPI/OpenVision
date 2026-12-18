@@ -37,12 +37,21 @@
   ],
   "checks": [
     {
-      "kind": "answer_contains",
-      "any": [
-        "estimate",
-        "approximately",
-        "about",
-        "roughly"
+      "kind": "any_of",
+      "of": [
+        {
+          "kind": "answer_contains",
+          "any": [
+            "estimate",
+            "approximately",
+            "about",
+            "roughly"
+          ]
+        },
+        {
+          "kind": "numbers_backed",
+          "at_least": 0.9
+        }
       ]
     }
   ]

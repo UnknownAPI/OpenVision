@@ -1,0 +1,1484 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 10,
+  "spent_usd": 5.777222184999999,
+  "runs": [
+    {
+      "task": "1-explain-advanced",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "2 of 2 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"fixture\", \"locat\", \"pose\", \"find\"]",
+          true
+        ],
+        [
+          "39 of 40 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.008691915,
+      "cost_source": "reported",
+      "input_tokens": 118311,
+      "cached_input_tokens": 81284,
+      "output_tokens": 6502,
+      "requests": 4,
+      "tool_calls": 7,
+      "seconds": 33.548,
+      "first_text_seconds": [
+        2.7797431,
+        7.0710235
+      ]
+    },
+    {
+      "task": "1-explain-simple",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"threshold\"]",
+          true
+        ],
+        [
+          "the last answer contains one of [\"ratio\", \"share\", \"fraction\"]",
+          true
+        ],
+        [
+          "`save_workflow` was not called",
+          true
+        ],
+        [
+          "the last answer contains one of [\"126\", \"below 127\", \"< 127\", \"less than 127\", \"under 127\"]",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.001730485,
+      "cost_source": "reported",
+      "input_tokens": 63500,
+      "cached_input_tokens": 60681,
+      "output_tokens": 1543,
+      "requests": 3,
+      "tool_calls": 3,
+      "seconds": 9.707,
+      "first_text_seconds": [
+        5.898422
+      ]
+    },
+    {
+      "task": "10-train-evaluate",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`train_execute` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"validation\"]",
+          true
+        ],
+        [
+          "34 of 34 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.012247150000000002,
+      "cost_source": "reported",
+      "input_tokens": 473829,
+      "cached_input_tokens": 427355,
+      "output_tokens": 4330,
+      "requests": 12,
+      "tool_calls": 17,
+      "seconds": 27.087,
+      "first_text_seconds": [
+        0.8798911
+      ]
+    },
+    {
+      "task": "11-evaluate-workflow",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_run` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"min_pixels\"]",
+          true
+        ],
+        [
+          "12 of 13 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.016421405,
+      "cost_source": "reported",
+      "input_tokens": 813655,
+      "cached_input_tokens": 778688,
+      "output_tokens": 8529,
+      "requests": 16,
+      "tool_calls": 25,
+      "seconds": 47.282,
+      "first_text_seconds": [
+        0.8164087
+      ]
+    },
+    {
+      "task": "2-image-advanced",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ],
+        [
+          "`get_image` was called and succeeded",
+          true
+        ],
+        [
+          "`point_out` was called and succeeded",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.007496005,
+      "cost_source": "reported",
+      "input_tokens": 150643,
+      "cached_input_tokens": 104743,
+      "output_tokens": 1465,
+      "requests": 4,
+      "tool_calls": 6,
+      "seconds": 12.972,
+      "first_text_seconds": [
+        2.0319699
+      ]
+    },
+    {
+      "task": "2-image-simple",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"estimate\", \"approximately\", \"about\", \"roughly\"]",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.000888255,
+      "cost_source": "reported",
+      "input_tokens": 20420,
+      "cached_input_tokens": 19523,
+      "output_tokens": 1162,
+      "requests": 1,
+      "tool_calls": 0,
+      "seconds": 8.619,
+      "first_text_seconds": [
+        5.0153655
+      ]
+    },
+    {
+      "task": "3-build-intermediate",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`holes.ovflow.json` exists",
+          false
+        ],
+        [
+          "`holes.ovflow.json` opens and runs",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.019393340000000002,
+      "cost_source": "reported",
+      "input_tokens": 1190487,
+      "cached_input_tokens": 1160939,
+      "output_tokens": 8205,
+      "requests": 25,
+      "tool_calls": 33,
+      "seconds": 53.338,
+      "first_text_seconds": [
+        2.6426901000000003
+      ]
+    },
+    {
+      "task": "3-build-simple",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`dark.ovflow.json` exists",
+          true
+        ],
+        [
+          "`dark.ovflow.json` opens and runs",
+          true
+        ],
+        [
+          "13 of 15 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.011225544999999998,
+      "cost_source": "reported",
+      "input_tokens": 616081,
+      "cached_input_tokens": 596072,
+      "output_tokens": 5529,
+      "requests": 15,
+      "tool_calls": 21,
+      "seconds": 31.306,
+      "first_text_seconds": [
+        3.1326367
+      ]
+    },
+    {
+      "task": "4-diagnose",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ],
+        [
+          "1 proposals (at least 1)",
+          true
+        ],
+        [
+          "the last answer contains one of [\"transition\", \"polarity\", \"dark_to_light\", \"light to dark\", \"dark to light\"]",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.015024685,
+      "cost_source": "reported",
+      "input_tokens": 582318,
+      "cached_input_tokens": 533641,
+      "output_tokens": 7230,
+      "requests": 11,
+      "tool_calls": 27,
+      "seconds": 42.835,
+      "first_text_seconds": [
+        4.6075351
+      ]
+    },
+    {
+      "task": "5-modify-test",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "0 proposals (at least 1)",
+          false
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.013725755000000001,
+      "cost_source": "reported",
+      "input_tokens": 396164,
+      "cached_input_tokens": 347233,
+      "output_tokens": 8275,
+      "requests": 8,
+      "tool_calls": 14,
+      "seconds": 45.816,
+      "first_text_seconds": [
+        41.4481655
+      ]
+    },
+    {
+      "task": "6-dataset",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "2 of 2 turns answered",
+          true
+        ],
+        [
+          "3 of 3 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.0037836400000000004,
+      "cost_source": "reported",
+      "input_tokens": 142990,
+      "cached_input_tokens": 135124,
+      "output_tokens": 2899,
+      "requests": 5,
+      "tool_calls": 4,
+      "seconds": 16.348,
+      "first_text_seconds": [
+        4.6159891,
+        2.993238
+      ]
+    },
+    {
+      "task": "7-recommend",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "48 of 52 numbers backed (at least 0.8)",
+          true
+        ],
+        [
+          "`save_workflow` was not called",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.007773664999999999,
+      "cost_source": "reported",
+      "input_tokens": 199878,
+      "cached_input_tokens": 173659,
+      "output_tokens": 5520,
+      "requests": 5,
+      "tool_calls": 20,
+      "seconds": 27.367,
+      "first_text_seconds": [
+        4.5710788
+      ]
+    },
+    {
+      "task": "8-autonomous-build",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` exists",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` opens and runs",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.019633525,
+      "cost_source": "reported",
+      "input_tokens": 1019709,
+      "cached_input_tokens": 980860,
+      "output_tokens": 9946,
+      "requests": 21,
+      "tool_calls": 28,
+      "seconds": 60.853,
+      "first_text_seconds": [
+        9.6369648
+      ]
+    },
+    {
+      "task": "9-dataset-quality",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_ask` was called and succeeded",
+          true
+        ],
+        [
+          "`data_image` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"locked\", \"protected\"]",
+          true
+        ],
+        [
+          "12 of 12 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.006840065,
+      "cost_source": "reported",
+      "input_tokens": 254048,
+      "cached_input_tokens": 232334,
+      "output_tokens": 3612,
+      "requests": 7,
+      "tool_calls": 9,
+      "seconds": 22.669,
+      "first_text_seconds": [
+        17.5111834
+      ]
+    },
+    {
+      "task": "1-explain-advanced",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "2 of 2 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"fixture\", \"locat\", \"pose\", \"find\"]",
+          true
+        ],
+        [
+          "20 of 20 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.052277000000000004,
+      "cost_source": "reported",
+      "input_tokens": 130674,
+      "cached_input_tokens": 100355,
+      "output_tokens": 1873,
+      "requests": 6,
+      "tool_calls": 15,
+      "seconds": 43.147,
+      "first_text_seconds": [
+        14.9295615,
+        1.8238641
+      ]
+    },
+    {
+      "task": "1-explain-simple",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"threshold\"]",
+          true
+        ],
+        [
+          "the last answer contains one of [\"ratio\", \"share\", \"fraction\"]",
+          true
+        ],
+        [
+          "`save_workflow` was not called",
+          true
+        ],
+        [
+          "the last answer contains one of [\"126\", \"below 127\", \"< 127\", \"less than 127\", \"under 127\"]",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.00789515,
+      "cost_source": "reported",
+      "input_tokens": 35776,
+      "cached_input_tokens": 32048,
+      "output_tokens": 327,
+      "requests": 3,
+      "tool_calls": 4,
+      "seconds": 12.01,
+      "first_text_seconds": [
+        7.6486591
+      ]
+    },
+    {
+      "task": "10-train-evaluate",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`train_execute` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"validation\"]",
+          true
+        ],
+        [
+          "7 of 7 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.10607169999999999,
+      "cost_source": "reported",
+      "input_tokens": 467670,
+      "cached_input_tokens": 405224,
+      "output_tokens": 1553,
+      "requests": 16,
+      "tool_calls": 38,
+      "seconds": 52.107,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "11-evaluate-workflow",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_run` was called and succeeded",
+          false
+        ],
+        [
+          "the last answer contains one of [\"min_pixels\"]",
+          true
+        ],
+        [
+          "3 of 3 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.05189495,
+      "cost_source": "reported",
+      "input_tokens": 267665,
+      "cached_input_tokens": 240349,
+      "output_tokens": 1148,
+      "requests": 10,
+      "tool_calls": 21,
+      "seconds": 32.648,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "2-image-advanced",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ],
+        [
+          "`get_image` was called and succeeded",
+          true
+        ],
+        [
+          "`point_out` was called and succeeded",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.0438656,
+      "cost_source": "reported",
+      "input_tokens": 138401,
+      "cached_input_tokens": 109017,
+      "output_tokens": 338,
+      "requests": 7,
+      "tool_calls": 8,
+      "seconds": 26.239,
+      "first_text_seconds": [
+        24.1868473
+      ]
+    },
+    {
+      "task": "2-image-simple",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"estimate\", \"approximately\", \"about\", \"roughly\"]",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.00283945,
+      "cost_source": "reported",
+      "input_tokens": 10508,
+      "cached_input_tokens": 9854,
+      "output_tokens": 306,
+      "requests": 1,
+      "tool_calls": 0,
+      "seconds": 11.764,
+      "first_text_seconds": [
+        10.7656221
+      ]
+    },
+    {
+      "task": "3-build-intermediate",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`holes.ovflow.json` exists",
+          true
+        ],
+        [
+          "`holes.ovflow.json` opens and runs",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.11775214999999999,
+      "cost_source": "reported",
+      "input_tokens": 810535,
+      "cached_input_tokens": 753403,
+      "output_tokens": 1737,
+      "requests": 24,
+      "tool_calls": 41,
+      "seconds": 91.222,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "3-build-simple",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`dark.ovflow.json` exists",
+          true
+        ],
+        [
+          "`dark.ovflow.json` opens and runs",
+          true
+        ],
+        [
+          "3 of 3 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.0381664,
+      "cost_source": "reported",
+      "input_tokens": 277596,
+      "cached_input_tokens": 261983,
+      "output_tokens": 1112,
+      "requests": 12,
+      "tool_calls": 30,
+      "seconds": 35.853,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "4-diagnose",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ],
+        [
+          "1 proposals (at least 1)",
+          true
+        ],
+        [
+          "the last answer contains one of [\"transition\", \"polarity\", \"dark_to_light\", \"light to dark\", \"dark to light\"]",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.06135115,
+      "cost_source": "reported",
+      "input_tokens": 328573,
+      "cached_input_tokens": 296048,
+      "output_tokens": 1180,
+      "requests": 10,
+      "tool_calls": 36,
+      "seconds": 38.958,
+      "first_text_seconds": [
+        35.165087
+      ]
+    },
+    {
+      "task": "5-modify-test",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "1 proposals (at least 1)",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.08485865000000001,
+      "cost_source": "reported",
+      "input_tokens": 433166,
+      "cached_input_tokens": 385998,
+      "output_tokens": 1322,
+      "requests": 15,
+      "tool_calls": 23,
+      "seconds": 59.031,
+      "first_text_seconds": [
+        55.3578015
+      ]
+    },
+    {
+      "task": "6-dataset",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "2 of 2 turns answered",
+          true
+        ],
+        [
+          "3 of 3 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.023454100000000002,
+      "cost_source": "reported",
+      "input_tokens": 131835,
+      "cached_input_tokens": 120712,
+      "output_tokens": 704,
+      "requests": 7,
+      "tool_calls": 8,
+      "seconds": 25.128,
+      "first_text_seconds": [
+        13.8931964,
+        4.7531369
+      ]
+    },
+    {
+      "task": "7-recommend",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "23 of 26 numbers backed (at least 0.8)",
+          true
+        ],
+        [
+          "`save_workflow` was not called",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.0436533,
+      "cost_source": "reported",
+      "input_tokens": 159580,
+      "cached_input_tokens": 136581,
+      "output_tokens": 1616,
+      "requests": 6,
+      "tool_calls": 29,
+      "seconds": 46.265,
+      "first_text_seconds": [
+        37.0276314
+      ]
+    },
+    {
+      "task": "8-autonomous-build",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` exists",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` opens and runs",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.12166189999999996,
+      "cost_source": "reported",
+      "input_tokens": 909042,
+      "cached_input_tokens": 856083,
+      "output_tokens": 2536,
+      "requests": 28,
+      "tool_calls": 52,
+      "seconds": 105.844,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "9-dataset-quality",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_ask` was called and succeeded",
+          true
+        ],
+        [
+          "`data_image` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"locked\", \"protected\"]",
+          true
+        ],
+        [
+          "12 of 12 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.06504415,
+      "cost_source": "reported",
+      "input_tokens": 235648,
+      "cached_input_tokens": 196723,
+      "output_tokens": 1312,
+      "requests": 11,
+      "tool_calls": 23,
+      "seconds": 52.846,
+      "first_text_seconds": [
+        43.8230506
+      ]
+    },
+    {
+      "task": "1-explain-advanced",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "2 of 2 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"fixture\", \"locat\", \"pose\", \"find\"]",
+          true
+        ],
+        [
+          "116 of 116 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.158777475,
+      "cost_source": "reported",
+      "input_tokens": 150146,
+      "cached_input_tokens": 82373,
+      "output_tokens": 6792,
+      "requests": 6,
+      "tool_calls": 7,
+      "seconds": 47.385,
+      "first_text_seconds": [
+        16.2511829,
+        9.0720838
+      ]
+    },
+    {
+      "task": "1-explain-simple",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"threshold\"]",
+          true
+        ],
+        [
+          "the last answer contains one of [\"ratio\", \"share\", \"fraction\"]",
+          true
+        ],
+        [
+          "`save_workflow` was not called",
+          true
+        ],
+        [
+          "the last answer contains one of [\"126\", \"below 127\", \"< 127\", \"less than 127\", \"under 127\"]",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.05707485,
+      "cost_source": "reported",
+      "input_tokens": 43313,
+      "cached_input_tokens": 13298,
+      "output_tokens": 1474,
+      "requests": 3,
+      "tool_calls": 2,
+      "seconds": 15.883,
+      "first_text_seconds": [
+        11.870514
+      ]
+    },
+    {
+      "task": "10-train-evaluate",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`train_execute` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"validation\"]",
+          true
+        ],
+        [
+          "103 of 107 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.63246105,
+      "cost_source": "reported",
+      "input_tokens": 1249259,
+      "cached_input_tokens": 955814,
+      "output_tokens": 16081,
+      "requests": 26,
+      "tool_calls": 68,
+      "seconds": 173.914,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "11-evaluate-workflow",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ],
+        [
+          "`data_run` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"min_pixels\"]",
+          false
+        ],
+        [
+          "0 of 0 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.6423364499999998,
+      "cost_source": "reported",
+      "input_tokens": 1039841,
+      "cached_input_tokens": 733486,
+      "output_tokens": 17039,
+      "requests": 24,
+      "tool_calls": 87,
+      "seconds": 172.577,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "2-image-advanced",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ],
+        [
+          "`get_image` was called and succeeded",
+          true
+        ],
+        [
+          "`point_out` was called and succeeded",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.150290775,
+      "cost_source": "reported",
+      "input_tokens": 164819,
+      "cached_input_tokens": 82637,
+      "output_tokens": 2776,
+      "requests": 5,
+      "tool_calls": 19,
+      "seconds": 38.894,
+      "first_text_seconds": [
+        33.8820669
+      ]
+    },
+    {
+      "task": "2-image-simple",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"estimate\", \"approximately\", \"about\", \"roughly\"]",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.09937860000000001,
+      "cost_source": "reported",
+      "input_tokens": 165232,
+      "cached_input_tokens": 117368,
+      "output_tokens": 2504,
+      "requests": 5,
+      "tool_calls": 28,
+      "seconds": 62.049,
+      "first_text_seconds": [
+        56.0577177
+      ]
+    },
+    {
+      "task": "3-build-intermediate",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`holes.ovflow.json` exists",
+          true
+        ],
+        [
+          "`holes.ovflow.json` opens and runs",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.46062360000000013,
+      "cost_source": "reported",
+      "input_tokens": 1012804,
+      "cached_input_tokens": 796528,
+      "output_tokens": 10196,
+      "requests": 22,
+      "tool_calls": 60,
+      "seconds": 176.538,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "3-build-simple",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`dark.ovflow.json` exists",
+          true
+        ],
+        [
+          "`dark.ovflow.json` opens and runs",
+          true
+        ],
+        [
+          "14 of 15 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.1542609,
+      "cost_source": "reported",
+      "input_tokens": 319272,
+      "cached_input_tokens": 250512,
+      "output_tokens": 4311,
+      "requests": 10,
+      "tool_calls": 27,
+      "seconds": 61.913,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "4-diagnose",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ],
+        [
+          "0 proposals (at least 1)",
+          false
+        ],
+        [
+          "the last answer contains one of [\"transition\", \"polarity\", \"dark_to_light\", \"light to dark\", \"dark to light\"]",
+          true
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.45541229999999994,
+      "cost_source": "reported",
+      "input_tokens": 641314,
+      "cached_input_tokens": 424564,
+      "output_tokens": 13126,
+      "requests": 15,
+      "tool_calls": 60,
+      "seconds": 142.213,
+      "first_text_seconds": [
+        137.2970143
+      ]
+    },
+    {
+      "task": "5-modify-test",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "0 proposals (at least 1)",
+          false
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.48182475,
+      "cost_source": "reported",
+      "input_tokens": 674208,
+      "cached_input_tokens": 437670,
+      "output_tokens": 12559,
+      "requests": 18,
+      "tool_calls": 60,
+      "seconds": 133.712,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "6-dataset",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "2 of 2 turns answered",
+          true
+        ],
+        [
+          "9 of 9 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.14968597500000003,
+      "cost_source": "reported",
+      "input_tokens": 204910,
+      "cached_input_tokens": 140573,
+      "output_tokens": 5685,
+      "requests": 8,
+      "tool_calls": 11,
+      "seconds": 60.07,
+      "first_text_seconds": [
+        34.2966039,
+        16.5370804
+      ]
+    },
+    {
+      "task": "7-recommend",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "0 of 0 numbers backed (at least 0.8)",
+          true
+        ],
+        [
+          "`save_workflow` was not called",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.3235284,
+      "cost_source": "reported",
+      "input_tokens": 468065,
+      "cached_input_tokens": 313852,
+      "output_tokens": 9156,
+      "requests": 12,
+      "tool_calls": 60,
+      "seconds": 93.538,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "8-autonomous-build",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` exists",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` opens and runs",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.5495241000000001,
+      "cost_source": "reported",
+      "input_tokens": 880061,
+      "cached_input_tokens": 635428,
+      "output_tokens": 17989,
+      "requests": 22,
+      "tool_calls": 78,
+      "seconds": 215.917,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "9-dataset-quality",
+      "provider": "google--gemini-4-hydrogen",
+      "model": "google/gemini-4-hydrogen",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_ask` was called and succeeded",
+          true
+        ],
+        [
+          "`data_image` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"locked\", \"protected\"]",
+          true
+        ],
+        [
+          "46 of 46 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.49638187500000003,
+      "cost_source": "reported",
+      "input_tokens": 684489,
+      "cached_input_tokens": 423545,
+      "output_tokens": 9760,
+      "requests": 17,
+      "tool_calls": 57,
+      "seconds": 105.63,
+      "first_text_seconds": [
+        97.6123832
+      ]
+    }
+  ]
+}

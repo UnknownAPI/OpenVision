@@ -1,0 +1,491 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`train_execute` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"validation\"]",
+      "passed": true
+    },
+    {
+      "check": "34 of 34 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-haiku-5.5",
+    "name": "Anthropic: Claude Haiku 5.5",
+    "prices": {
+      "cache_write": 1.25e-7,
+      "cached_input": 1e-8,
+      "input": 1e-7,
+      "output": 5e-7
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-train-evaluate-56360",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 26.3267402,
+  "spent": {
+    "requests": 12,
+    "seconds": 20,
+    "tool_calls": 17,
+    "usage": {
+      "cache_write_tokens": 46448,
+      "cached_input_tokens": 427355,
+      "cost": 0.012247150000000002,
+      "cost_source": "reported",
+      "input_tokens": 473829,
+      "output_tokens": 4330
+    }
+  },
+  "task": "train-evaluate",
+  "turns": [
+    {
+      "answer": "I'll start by checking the server and locating the surfaces dataset.\n\nThe dataset has train (42) and validation (14) samples for the classification task, and the test partition is locked. The only backend is the linear example trainer. I'll get a starting configuration.\n\nThe outline matches the data: 42 training and 14 validation samples, test excluded. I'll review the definition against the data, then create and run it.\n\nThe partition id I guessed was wrong: the outline's default query (`train` or `training`) is what matched the 42 samples. I'll use that.\n\nThe review is clean: training 42 (18 good, 24 scratch), validation 14 (5 good, 9 scratch), and the test partition is excluded. Next I'll create the experiment and run it.\n\nTraining completed: validation accuracy 0.929 (13 of 14), from the checkpoint selected by accuracy. To see which samples are wrong, I'll export a model from the checkpoint and evaluate it on the validation partition. Exporting does not release it.\n\nThe model was exported as m0001 (stage \"compatible\", not released). Now I'll evaluate it on the validation partition.\n\nThe classifier is trained and evaluated on the validation partition. It is not released: m0001 is exported at stage \"compatible\" and nothing has been approved.\n\n**Setup**\n- Dataset: Surfaces, classification, classes good (accept) and scratch (reject).\n- Training: 42 samples (18 good, 24 scratch). Validation: 14 samples (5 good, 9 scratch). Test: 13 samples, locked and never touched.\n- Backend: the only available one, `example.training`, with the Linear classifier (softmax regression on 16×16 pixels). Settings: 100 epochs, learning rate 0.05, weight decay 0.001, seed 1, zero initialisation.\n- Experiment t0001, trained on CPU in about 1.4 s. Its training-set accuracy was 1.00 and its validation accuracy was 0.929.\n\n**Validation results (study e0001, 14 samples, all valid)**\n- Correct: 13 of 14 (accuracy 0.929).\n- Good parts: 5 of 5 accepted.\n- Scratched parts: 8 of 9 rejected.\n- Wrong: one scratched part (`s000054`) was accepted as good. This is a missed defect, the costly error for an inspection.\n\n**Caveats**\n- 14 validation samples is far too few to tell this apart from chance. One error changes the accuracy by about 7 points.\n- The checkpoint was chosen by validation accuracy, so the validation score is slightly optimistic. Validation was not used to tune hyperparameters, since I ran a single configuration.\n- A linear model sees only pixel values at fixed positions and no shapes. Its inability to model a thin scratch at 16×16 is a plausible reason for the miss, but I have not tested that. The pictures are downscaled, so thin scratches may be lost.\n\n**Suggested next steps**\n- Look at `s000054` and the other scratched parts to see how visible the scratches are at 16×16.\n- Try a higher input resolution or a shape-aware backend. Only the linear backend is installed here, so a stronger model would need another backend.\n- Gather more labelled samples before drawing any conclusion about accuracy in production.\n- Decide on a decision threshold and the release yourself. Nothing has been approved, and the test partition should be used only once, for the final check.\n\nApprovals were requested for the training run and the export, and you approved both.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "read_dataset: a dataset file name ends in `.ovdata.json`",
+          "tool": "read_dataset"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/task`: missing, found null, expected {\"definition\":\"TrainingTask\",\"description\":\"What a model learns to do.\"}; `train_operations` with `op` gives… [32 more characters]",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: no sample fulfils the training query",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "train_run: done",
+          "tool": "train_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 0.8798911,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "toolu_017Z3f5vKAz9n2rW9PBMxxzp",
+          "end": 25,
+          "evidence": "read",
+          "start": 23,
+          "text": "42",
+          "tool": "train_ask"
+        },
+        {
+          "call": "toolu_01X381TKKMrcrPGTUwpL4eDu",
+          "end": 45,
+          "evidence": "read",
+          "start": 43,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_017Z3f5vKAz9n2rW9PBMxxzp",
+          "end": 32,
+          "evidence": "read",
+          "start": 30,
+          "text": "42",
+          "tool": "train_ask"
+        },
+        {
+          "call": "toolu_01X381TKKMrcrPGTUwpL4eDu",
+          "end": 48,
+          "evidence": "read",
+          "start": 46,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_017Z3f5vKAz9n2rW9PBMxxzp",
+          "end": 112,
+          "evidence": "read",
+          "start": 110,
+          "text": "42",
+          "tool": "train_ask"
+        },
+        {
+          "call": "toolu_01MTBctJ4PZn2AnoyAoGAPiq",
+          "end": 32,
+          "evidence": "read",
+          "start": 30,
+          "text": "42",
+          "tool": "train_ask"
+        },
+        {
+          "call": "toolu_01MTBctJ4PZn2AnoyAoGAPiq",
+          "end": 36,
+          "evidence": "read",
+          "start": 34,
+          "text": "18",
+          "tool": "train_ask"
+        },
+        {
+          "call": "toolu_01MTBctJ4PZn2AnoyAoGAPiq",
+          "end": 45,
+          "evidence": "read",
+          "start": 43,
+          "text": "24",
+          "tool": "train_ask"
+        },
+        {
+          "call": "toolu_01MTBctJ4PZn2AnoyAoGAPiq",
+          "end": 69,
+          "evidence": "read",
+          "start": 67,
+          "text": "14",
+          "tool": "train_ask"
+        },
+        {
+          "call": "a1-approved",
+          "end": 45,
+          "evidence": "changed",
+          "start": 40,
+          "text": "0.929",
+          "tool": "train_execute"
+        },
+        {
+          "call": "toolu_01MTBctJ4PZn2AnoyAoGAPiq",
+          "end": 49,
+          "evidence": "read",
+          "start": 47,
+          "text": "13",
+          "tool": "train_ask"
+        },
+        {
+          "call": "a1-approved",
+          "end": 55,
+          "evidence": "changed",
+          "start": 53,
+          "text": "14",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a2-approved",
+          "end": 266,
+          "evidence": "changed",
+          "start": 264,
+          "text": "42",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a1-approved",
+          "end": 278,
+          "evidence": "changed",
+          "start": 276,
+          "text": "18",
+          "tool": "train_execute"
+        },
+        {
+          "call": "toolu_016schNdGNKMQ9aMtR3Jm4zL",
+          "end": 287,
+          "evidence": "read",
+          "start": 285,
+          "text": "24",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_016schNdGNKMQ9aMtR3Jm4zL",
+          "end": 312,
+          "evidence": "read",
+          "start": 310,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01MTBctJ4PZn2AnoyAoGAPiq",
+          "end": 350,
+          "evidence": "read",
+          "start": 348,
+          "text": "13",
+          "tool": "train_ask"
+        },
+        {
+          "call": "a2-approved",
+          "end": 493,
+          "evidence": "changed",
+          "start": 491,
+          "text": "16",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a2-approved",
+          "end": 496,
+          "evidence": "changed",
+          "start": 494,
+          "text": "16",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a2-approved",
+          "end": 519,
+          "evidence": "changed",
+          "start": 516,
+          "text": "100",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a1-approved",
+          "end": 546,
+          "evidence": "changed",
+          "start": 542,
+          "text": "0.05",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a1-approved",
+          "end": 566,
+          "evidence": "changed",
+          "start": 561,
+          "text": "0.001",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a1-approved",
+          "end": 644,
+          "evidence": "changed",
+          "start": 641,
+          "text": "1.4",
+          "tool": "train_execute"
+        },
+        {
+          "call": "toolu_016schNdGNKMQ9aMtR3Jm4zL",
+          "end": 682,
+          "evidence": "read",
+          "start": 678,
+          "text": "1.00",
+          "tool": "data_ask"
+        },
+        {
+          "call": "a1-approved",
+          "end": 720,
+          "evidence": "changed",
+          "start": 715,
+          "text": "0.929",
+          "tool": "train_execute"
+        },
+        {
+          "call": "toolu_016schNdGNKMQ9aMtR3Jm4zL",
+          "end": 760,
+          "evidence": "read",
+          "start": 758,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01MTBctJ4PZn2AnoyAoGAPiq",
+          "end": 796,
+          "evidence": "read",
+          "start": 794,
+          "text": "13",
+          "tool": "train_ask"
+        },
+        {
+          "call": "toolu_016schNdGNKMQ9aMtR3Jm4zL",
+          "end": 802,
+          "evidence": "read",
+          "start": 800,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "a1-approved",
+          "end": 818,
+          "evidence": "changed",
+          "start": 813,
+          "text": "0.929",
+          "tool": "train_execute"
+        },
+        {
+          "call": "toolu_016schNdGNKMQ9aMtR3Jm4zL",
+          "end": 1028,
+          "evidence": "read",
+          "start": 1026,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "a2-approved",
+          "end": 1447,
+          "evidence": "changed",
+          "start": 1445,
+          "text": "16",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a2-approved",
+          "end": 1450,
+          "evidence": "changed",
+          "start": 1448,
+          "text": "16",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a2-approved",
+          "end": 1693,
+          "evidence": "changed",
+          "start": 1691,
+          "text": "16",
+          "tool": "train_execute"
+        },
+        {
+          "call": "a2-approved",
+          "end": 1696,
+          "evidence": "changed",
+          "start": 1694,
+          "text": "16",
+          "tool": "train_execute"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Train a classifier that tells good surfaces from scratched ones on the dataset in surfaces, with a training backend available here. Evaluate it on the validation partition and report what it gets right and wrong. Do not use the test partition, and do not release the model.",
+      "seconds": 26.326219299999998,
+      "usage": {
+        "cache_write_tokens": 46448,
+        "cached_input_tokens": 427355,
+        "cost": 0.012247150000000002,
+        "cost_source": "reported",
+        "input_tokens": 473829,
+        "output_tokens": 4330
+      }
+    }
+  ]
+}

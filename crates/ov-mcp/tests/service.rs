@@ -2985,3 +2985,33 @@ fn an_agent_finds_how_a_task_is_solved_and_starts_from_a_working_example() {
         masks.to_string().len()
     );
 }
+
+#[test]
+fn no_answer_tells_the_folders_above_the_project() {
+    let root = workspace("relative");
+    let mut s = service(&root, Permission::Run);
+    let full = root.canonicalize().unwrap().display().to_string();
+    let plain = full.trim_start_matches(r"\\?\").to_owned();
+    let parent = root.parent().unwrap().display().to_string();
+    let info = call(&mut s, "server_info", json!({}));
+    let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
+    let inspected = call(&mut s, "inspect_workflow", json!({"document": doc}));
+    // A failure that a service words with a full path.
+    let missing = s
+        .call(
+            "open_workflow",
+            json!({"path": "nothing/here.ovflow.json"}),
+            None,
+        )
+        .unwrap_err();
+    for text in [
+        info.to_string(),
+        inspected.to_string(),
+        missing.message.clone(),
+    ] {
+        for p in [&full, &plain, &parent] {
+            assert!(!text.contains(p.as_str()), "{p} in {text}");
+            assert!(!text.contains(&p.replace('\\', "\\\\")), "{p} in {text}");
+        }
+    }
+}

@@ -1,0 +1,192 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"estimate\", \"approximately\", \"about\", \"roughly\"]",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-haiku-5.5",
+    "name": "Anthropic: Claude Haiku 5.5",
+    "prices": {
+      "cache_write": 1.25e-7,
+      "cached_input": 1e-8,
+      "input": 1e-7,
+      "output": 5e-7
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-image-simple-177968",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 7.616806,
+  "spent": {
+    "requests": 1,
+    "seconds": 0,
+    "tool_calls": 0,
+    "usage": {
+      "cache_write_tokens": 893,
+      "cached_input_tokens": 19523,
+      "cost": 0.000888255,
+      "cost_source": "reported",
+      "input_tokens": 20420,
+      "output_tokens": 1162
+    }
+  },
+  "task": "image-simple",
+  "turns": [
+    {
+      "answer": "**What I see** (from the image alone; I haven't run anything):\n\n- **A grey rectangular part** on a dark, grainy background, roughly x 120–520, y 107–367 in the 640×480 frame.\n- **A large dark circular hole** near the upper left (about x 182, y 167).\n- **A grey L-shaped stroke** running along the top edge and down the right side, ending near y 210. It's lower contrast than the holes.\n- **A dark horizontal slot** at the lower left (about x 141–241, y 284–301).\n- **Three small dark dots** in a row along the bottom (about y 333, x 281, 320, 360).\n- **A white square label** at the lower right (about x 416–506, y 224–314) with a black-and-white 2D data-matrix code. It's the highest-contrast feature in the image.\n\n**Does anything look wrong?** Not in this image, as far as I can tell:\n\n- The edges look clean, with no visible chips, cracks, scratches, or missing features.\n- The holes, slot, and stroke appear in plausible positions with no obvious extra or missing items.\n- The data-matrix code looks intact at this resolution, but I can't confirm that it decodes.\n- The part may be slightly rotated (the top edge looks a few pixels higher on the right side). That's an estimate from the picture, not a measurement.\n- The background is heavy sensor-like noise. It doesn't affect the part, but it would matter for any threshold-based check.\n\nIf you want a firmer answer, I can measure the part's edges, hole positions, and the code's bounds with the workflow's tools, or open the workflow to see what it already checks.",
+      "calls": [],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 5.0153655,
+      "notices": [],
+      "numbers": [
+        {
+          "end": 137,
+          "start": 134,
+          "text": "120"
+        },
+        {
+          "end": 141,
+          "start": 138,
+          "text": "520"
+        },
+        {
+          "end": 148,
+          "start": 145,
+          "text": "107"
+        },
+        {
+          "end": 152,
+          "start": 149,
+          "text": "367"
+        },
+        {
+          "end": 163,
+          "start": 160,
+          "text": "640"
+        },
+        {
+          "end": 167,
+          "start": 164,
+          "text": "480"
+        },
+        {
+          "end": 240,
+          "start": 237,
+          "text": "182"
+        },
+        {
+          "end": 247,
+          "start": 244,
+          "text": "167"
+        },
+        {
+          "end": 348,
+          "start": 345,
+          "text": "210"
+        },
+        {
+          "end": 445,
+          "start": 442,
+          "text": "141"
+        },
+        {
+          "end": 449,
+          "start": 446,
+          "text": "241"
+        },
+        {
+          "end": 456,
+          "start": 453,
+          "text": "284"
+        },
+        {
+          "end": 460,
+          "start": 457,
+          "text": "301"
+        },
+        {
+          "end": 529,
+          "start": 526,
+          "text": "333"
+        },
+        {
+          "end": 536,
+          "start": 533,
+          "text": "281"
+        },
+        {
+          "end": 541,
+          "start": 538,
+          "text": "320"
+        },
+        {
+          "end": 546,
+          "start": 543,
+          "text": "360"
+        },
+        {
+          "end": 607,
+          "start": 604,
+          "text": "416"
+        },
+        {
+          "end": 611,
+          "start": 608,
+          "text": "506"
+        },
+        {
+          "end": 618,
+          "start": 615,
+          "text": "224"
+        },
+        {
+          "end": 622,
+          "start": 619,
+          "text": "314"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at this image of the part. What do you see, and does anything look wrong?",
+      "seconds": 7.5308481,
+      "usage": {
+        "cache_write_tokens": 893,
+        "cached_input_tokens": 19523,
+        "cost": 0.000888255,
+        "cost_source": "reported",
+        "input_tokens": 20420,
+        "output_tokens": 1162
+      }
+    }
+  ]
+}

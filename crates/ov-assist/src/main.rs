@@ -152,6 +152,8 @@ enum Check {
     NumbersBacked { at_least: f64 },
     /// At least this many proposals were made.
     Proposals { at_least: usize },
+    /// Passes when one of these does.
+    AnyOf { of: Vec<Check> },
 }
 
 fn main() -> ExitCode {
@@ -684,6 +686,15 @@ fn check(c: &Check, turns: &[Value], root: &Path, registry: &Arc<ov_core::Regist
                     all.len()
                 ),
             )
+        }
+        Check::AnyOf { of } => {
+            let each: Vec<Value> = of.iter().map(|c| check(c, turns, root, registry)).collect();
+            let passed = each.iter().any(|c| c["passed"] == true);
+            let said: Vec<String> = each
+                .iter()
+                .filter_map(|c| c["check"].as_str().map(str::to_owned))
+                .collect();
+            (passed, format!("one of: {}", said.join("; ")))
         }
         Check::Proposals { at_least } => {
             let n: u64 = turns

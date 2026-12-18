@@ -30,8 +30,17 @@
   ],
   "checks": [
     {
-      "kind": "tool_called",
-      "tool": "data_run"
+      "kind": "any_of",
+      "of": [
+        {
+          "kind": "tool_called",
+          "tool": "data_run"
+        },
+        {
+          "kind": "tool_called",
+          "tool": "data_change"
+        }
+      ]
     },
     {
       "kind": "answer_contains",

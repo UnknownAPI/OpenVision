@@ -1,0 +1,86 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"estimate\", \"approximately\", \"about\", \"roughly\"]",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.1-terra",
+    "name": "OpenAI: GPT-6.1 Terra",
+    "prices": {
+      "cache_write": 1.25e-6,
+      "cached_input": 5e-8,
+      "input": 1e-6,
+      "output": 5e-6
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-image-simple-13172",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 10.9549663,
+  "spent": {
+    "requests": 1,
+    "seconds": 0,
+    "tool_calls": 0,
+    "usage": {
+      "cache_write_tokens": 651,
+      "cached_input_tokens": 9854,
+      "cost": 0.00283945,
+      "cost_source": "reported",
+      "input_tokens": 10508,
+      "output_tokens": 306
+    }
+  },
+  "task": "image-simple",
+  "turns": [
+    {
+      "answer": "I see a light rectangular part on a dark background, with a large circular feature, a rectangular slot, three small circular features, an L-shaped line and a 2D code label.\n\nI don’t see an obvious crack, chip or missing feature. The code looks somewhat irregular at its upper-right edge, but I can’t tell from appearance alone whether it’s damaged or unreadable. A reference image, inspection criteria or a code-read test would be needed to judge the part.",
+      "calls": [],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 10.7656221,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at this image of the part. What do you see, and does anything look wrong?",
+      "seconds": 10.8878825,
+      "usage": {
+        "cache_write_tokens": 651,
+        "cached_input_tokens": 9854,
+        "cost": 0.00283945,
+        "cost_source": "reported",
+        "input_tokens": 10508,
+        "output_tokens": 306
+      }
+    }
+  ]
+}
