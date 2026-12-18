@@ -211,11 +211,12 @@
       {#if at.shown.inspector}
         {#if bench.assistant.open}
         <!-- The assistant takes the place of the properties while it is open. -->
-        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Assistant" transition:sheet={{ x: 28 }}>
+        <!-- Global: the outer block (the place of the properties) comes and goes too. -->
+        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Assistant" transition:sheet|global={{ x: 28 }}>
           <AssistantSheet assistant={bench.assistant} selection={model.selection} types={model.types} />
         </aside>
         {:else}
-        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>
+        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet|global={{ x: 28 }}>
           <div class="flex h-8 shrink-0 items-center gap-0.5 pr-1.5 pl-3 text-2xs text-muted-foreground">
             <span class="flex-1">Properties</span>
             {#if model.selection.length === 1}

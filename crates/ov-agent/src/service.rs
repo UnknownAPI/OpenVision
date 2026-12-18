@@ -588,6 +588,9 @@ impl AgentService {
                 json(result(name, answer))
             }
             "read_text" => json(self.read_text(&args)?),
+            "find_learning" => json(self.find_learning(&args)?),
+            "read_learning" => json(self.read_learning(&args)?),
+            "copy_example" => json(self.copy_example(&args)?),
             "use_tools" => json(self.use_tools(&args)?),
             "catalog_summary" => json(self.catalog_summary()),
             "search_catalog" => json(self.search_catalog(&args)?),
@@ -647,6 +650,72 @@ impl AgentService {
     // ----- discovery -------------------------------------------------------
 
     /// Lines of a text file, bounded, confined to the roots, marked as data.
+    fn find_learning(&self, args: &Args) -> Result<Value, ToolError> {
+        let query = optional_string(args, "query")?.unwrap_or("");
+        let kind = match optional_string(args, "kind")? {
+            None => None,
+            Some(k) => Some(
+                serde_json::from_value::<ov_core::learning::LearningKind>(json!(k))
+                    .map_err(|_| ToolError::invalid_arguments(format!("no kind `{k}`")))?,
+            ),
+        };
+        let page = ov_session::learn::find(&self.registry, query, kind);
+        let found: Vec<Value> = page
+            .found
+            .iter()
+            .take(25)
+            .map(|f| json!({"id": f.id, "kind": f.kind, "title": f.title, "summary": f.summary, "topic": f.topic}))
+            .collect();
+        Ok(result(
+            "find_learning",
+            json!({"total": page.total, "shown": found.len(), "found": found}),
+        ))
+    }
+
+    fn read_learning(&self, args: &Args) -> Result<Value, ToolError> {
+        let id = string(args, "id")?;
+        let view = ov_session::learn::about(&self.registry, id)
+            .map_err(|e| ToolError::new(e.code(), e.to_string()))?;
+        let mut value = to_json(&view);
+        // Pictures and demonstrations are for the window; their data is large.
+        if let Some(entry) = value.get_mut("entry").and_then(Value::as_object_mut) {
+            for heavy in ["figure", "demonstration", "pictures"] {
+                entry.remove(heavy);
+            }
+        }
+        Ok(result("read_learning", value))
+    }
+
+    fn copy_example(&self, args: &Args) -> Result<Value, ToolError> {
+        let id = string(args, "id")?;
+        let short = id.rsplit('.').next().unwrap_or(id);
+        let folder = optional_string(args, "folder")?.map_or_else(
+            || format!("examples/{short}"),
+            |f| f.trim_end_matches(['/', '\\']).to_owned(),
+        );
+        // The folder is checked as the place of a file in it: under a root,
+        // never in `.openvision`, made where missing.
+        let probe = self
+            .config
+            .writable_creating(&format!("{folder}/{short}.ovflow.json"))?;
+        let target = probe
+            .parent()
+            .ok_or_else(|| ToolError::invalid_arguments(format!("`{folder}` names no folder")))?;
+        let copied = ov_session::learn::copy(&self.registry, id, target)
+            .map_err(|e| ToolError::new(e.code(), e.to_string()))?;
+        let shown = |p: &str| self.config.shown(&target.join(p));
+        Ok(result(
+            "copy_example",
+            json!({
+                "folder": self.config.shown(target),
+                "open": copied.open.as_deref().map(shown),
+                "written": copied.written.iter().map(|p| shown(p)).collect::<Vec<_>>(),
+                "kept": copied.kept.iter().map(|p| shown(p)).collect::<Vec<_>>(),
+                "next": "Open the workflow with `open_workflow`, run it on one of its images, then adapt it to the task.",
+            }),
+        ))
+    }
+
     fn read_text(&self, args: &Args) -> Result<Value, ToolError> {
         use std::io::BufRead;
         const KINDS: &[&str] = &["md", "txt", "csv", "tsv", "json", "yaml", "yml"];
@@ -1220,12 +1289,41 @@ impl AgentService {
             })
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.id.cmp(&b.1.id)));
-        let briefs: Vec<Value> = scored.iter().map(|(_, e)| e.brief()).collect();
+        // A list of nodes to choose from: the first sentence of each
+        // description; `describe` gives the whole. (Extensions keep theirs:
+        // the next sentence says whether they are available.)
+        let briefs: Vec<Value> = scored
+            .iter()
+            .map(|(_, e)| {
+                let mut b = e.brief();
+                if kind == "nodes"
+                    && let Some(d) = b.get("description").and_then(Value::as_str)
+                {
+                    b["description"] = first_sentence(d).into();
+                }
+                b
+            })
+            .collect();
         let (items, next_cursor, total) = page(&briefs, args, self.config.max_page)?;
-        Ok(result(
-            "search_catalog",
-            json!({"kind": kind, "query": query, "total": total, "items": items, "next_cursor": next_cursor}),
-        ))
+        let mut answer = json!({"kind": kind, "query": query, "total": total, "items": items, "next_cursor": next_cursor});
+        // An empty answer for a category says which there are, rather than
+        // leaving the name to be guessed again.
+        if total == 0
+            && let Some(asked) = category
+        {
+            let categories: std::collections::BTreeSet<String> = self
+                .entries(kind)?
+                .into_iter()
+                .map(|e| e.category)
+                .filter(|c| !c.is_empty())
+                .collect();
+            answer["note"] = format!(
+                "no {kind} in category `{asked}`; the categories are listed in `categories`"
+            )
+            .into();
+            answer["categories"] = json!(categories);
+        }
+        Ok(result("search_catalog", answer))
     }
 
     /// The node types with an input (and an output) port whose type is or
@@ -3361,4 +3459,18 @@ fn spatial_outputs(run: &RunView, _config: &Config) -> Value {
         }
     }
     json!({"overlays": overlays, "placements": placements, "plots": plots})
+}
+
+/// The first sentence of a description, at most 200 characters.
+fn first_sentence(text: &str) -> String {
+    let end = text
+        .char_indices()
+        .find(|(i, c)| *c == '.' && text[i + 1..].starts_with([' ', '\n']))
+        .map_or(text.len(), |(i, _)| i + 1);
+    let sentence = &text[..end];
+    if sentence.chars().count() > 200 {
+        format!("{}…", sentence.chars().take(200).collect::<String>())
+    } else {
+        sentence.to_owned()
+    }
 }

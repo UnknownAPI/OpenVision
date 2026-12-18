@@ -47,6 +47,13 @@ first, so that a learned model has a baseline to beat.
 | Countable objects with boxes | Detection |
 | Dimensions and tolerances | Calibrated measurement (edges, calipers, fitting) |
 
+Begin from what works. `find_learning` with the words of the task finds worked
+examples (whole inspections that run, with their images) and the methods behind the
+nodes (when they suit, their parameters, common mistakes); `read_learning` reads one,
+and `copy_example` puts an example's files into the project. Open it, run it on one
+image, then change one thing at a time: a running workflow you adapt reaches a
+result sooner than one composed node by node from definitions.
+
 - With few labelled defects, a supervised model learns little and its
   validation numbers are noisy: an anomaly method trained on normal images is
   usually the stronger first attempt.

@@ -2887,3 +2887,94 @@ fn save_workflow_creates_missing_folders_on_request_and_only_inside_a_root() {
     assert!(!root.join("missing").exists());
     assert!(!root.join("escape").exists() && !root.join("new/dot").exists());
 }
+
+#[test]
+fn an_agent_finds_how_a_task_is_solved_and_starts_from_a_working_example() {
+    let root = workspace("learning");
+    let mut s = service(&root, Permission::Write);
+    let examples = call(&mut s, "find_learning", json!({"kind": "example"}));
+    assert!(examples["total"].as_u64().unwrap() >= 5, "{examples}");
+    let methods = call(&mut s, "find_learning", json!({"query": "golden template"}));
+    assert!(
+        methods["found"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["kind"] == "node"),
+        "{methods}"
+    );
+    let precision = call(
+        &mut s,
+        "read_learning",
+        json!({"id": "openvision.example.precision"}),
+    );
+    assert!(
+        !precision["files"].as_array().unwrap().is_empty(),
+        "{precision}"
+    );
+    assert!(precision["entry"].get("figure").is_none());
+    let copied = call(
+        &mut s,
+        "copy_example",
+        json!({"id": "openvision.example.precision", "folder": "start/precision"}),
+    );
+    let written = copied["written"].as_array().unwrap();
+    assert!(
+        written
+            .iter()
+            .any(|w| w.as_str().unwrap().ends_with(".ovflow.json")),
+        "{copied}"
+    );
+    let opened = copied["open"].as_str().unwrap().to_owned();
+    assert!(opened.starts_with("start/precision/"), "{opened}");
+    let doc = open(&mut s, &opened);
+    let checked = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "compact"}),
+    );
+    assert!(
+        !checked.to_string().contains("\"severity\":\"error\""),
+        "{checked}"
+    );
+    // Again: nothing overwritten.
+    let again = call(
+        &mut s,
+        "copy_example",
+        json!({"id": "openvision.example.precision", "folder": "start/precision"}),
+    );
+    assert!(again["written"].as_array().unwrap().is_empty(), "{again}");
+    // Never into the person's folder; and copying needs the write grant.
+    let reserved = fail(
+        &mut s,
+        "copy_example",
+        json!({"id": "openvision.example.precision", "folder": ".openvision/x"}),
+    );
+    assert_eq!(reserved.code, "path-reserved");
+    let mut reader = service(&root, Permission::Read);
+    let denied = fail(
+        &mut reader,
+        "copy_example",
+        json!({"id": "openvision.example.precision"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+    // A category that does not exist says which do.
+    let none = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "category": "Masks"}),
+    );
+    assert_eq!(none["total"], 0);
+    assert!(none["categories"].as_array().unwrap().len() > 3, "{none}");
+    // Node lists carry one sentence per node.
+    let masks = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "mask", "limit": 50}),
+    );
+    assert!(
+        masks.to_string().len() < 16_000,
+        "{} bytes",
+        masks.to_string().len()
+    );
+}

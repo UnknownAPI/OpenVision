@@ -157,6 +157,11 @@ impl Config {
 
     /// A file that may not exist yet, in an existing directory under a root.
     pub fn writable(&self, path: &str) -> Result<PathBuf, ToolError> {
+        // On the path as given, first: on a file system that tells case
+        // apart a missing `.OpenVision` would otherwise be only `not-found`.
+        if path.split(['/', '\\']).any(is_reserved) {
+            return Err(reserved(path));
+        }
         let candidate = self.join(path)?;
         let (Some(parent), Some(name)) = (candidate.parent(), candidate.file_name()) else {
             return Err(ToolError::invalid_arguments(format!(

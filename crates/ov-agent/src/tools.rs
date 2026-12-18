@@ -352,6 +352,39 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "find_learning",
+            "Find examples and methods",
+            Permission::Read,
+            true,
+            "What OpenVision teaches people, searched by words: worked examples of whole inspections (`kind` `example`: a workflow that runs, with its images, to copy with `copy_example` and adapt), algorithms with when they suit and when not (`node`), concepts, problems and what their codes mean. Start here when you do not yet know how a task is usually solved: an example that works is a better first step than composing nodes one by one.",
+            object(
+                json!({
+                    "query": {"type": "string", "description": "Words of the task or technique: `presence check`, `golden template`, `measure width`."},
+                    "kind": {"type": "string", "enum": ["guide", "tutorial", "example", "concept", "node", "problem", "path", "comparison"]}
+                }),
+                &[],
+            ),
+        ),
+        spec(
+            "read_learning",
+            "Read an example or method",
+            Permission::Read,
+            true,
+            "One entry of `find_learning` by its id: what it is for, how it works step by step, when it suits and when not, the parameters that matter, common mistakes, the node types it uses, alternatives, and for an example the files it brings (copy them with `copy_example`). Pictures are left out.",
+            object(json!({"id": {"type": "string"}}), &["id"]),
+        ),
+        spec(
+            "copy_example",
+            "Copy an example into the project",
+            Permission::Write,
+            false,
+            "Writes the files of an example (`find_learning` kind `example`) into `folder` under the roots (`examples/<name>` when left out): a workflow that runs, with what it needs, to open, run and adapt to the task. A file already there is left as it is and listed as kept. Examples whose data must be fetched by a person bring no files.",
+            object(
+                json!({"id": {"type": "string"}, "folder": {"type": "string"}}),
+                &["id"],
+            ),
+        ),
+        spec(
             "read_text",
             "Read a text file",
             Permission::Read,

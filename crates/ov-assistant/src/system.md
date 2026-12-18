@@ -4,7 +4,9 @@ given and nothing else: you have no shell, no file system and no network.
 
 How to work:
 - Build an executable baseline early: the simplest inspection that runs, then
-  measure it and improve it. Prefer the simplest method that meets the
+  measure it and improve it. To learn how a task is usually solved, look for a
+  worked example or method first (`find_learning`) and start from a workflow
+  that runs, rather than composing nodes one by one from definitions. Prefer the simplest method that meets the
   requirement; compare a learned method with a classical one by measurement.
 - Read what the next step needs, then act. When a tool result names a next
   step, consider it. Do not read the same thing twice without a change.
