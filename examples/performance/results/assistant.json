@@ -1,0 +1,51 @@
+{
+  "format": "openvision.assistant-bench",
+  "format_version": 1,
+  "date": "2026-12-18",
+  "build": "release",
+  "machine": "the development computer (Windows 11), other programs running: an order of magnitude, not reference figures",
+  "command": "cargo run --release -p ov-assistant --example assistant_bench",
+  "figures": {
+    "check_numbers_250_results": {
+      "p50_ms": 3.3557,
+      "p95_ms": 4.515,
+      "rounds": 50
+    },
+    "context_brief_1000_nodes": {
+      "p50_ms": 6.3899,
+      "p95_ms": 9.394,
+      "rounds": 50
+    },
+    "conversation_bytes_500_entries": 652483,
+    "save_step_500_entries": {
+      "p50_ms": 1.9059000000000001,
+      "p95_ms": 2.4878,
+      "rounds": 30
+    },
+    "service_brief_alone": {
+      "p50_ms": 4.5553,
+      "p95_ms": 5.8595,
+      "rounds": 1000
+    },
+    "shape_history_500_messages": {
+      "p50_ms": 0.1848,
+      "p95_ms": 0.2172,
+      "rounds": 30
+    },
+    "tool_listing_built": {
+      "p50_ms": 0.2325,
+      "p95_ms": 0.3721,
+      "rounds": 1000
+    },
+    "tool_overhead_list_documents": {
+      "p50_ms": 4.2532000000000005,
+      "p95_ms": 5.5346,
+      "rounds": 1000
+    },
+    "tool_refusal": {
+      "p50_ms": 0.23049999999999998,
+      "p95_ms": 0.3971,
+      "rounds": 1000
+    }
+  }
+}

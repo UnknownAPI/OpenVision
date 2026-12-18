@@ -231,6 +231,32 @@ The window keeps four things apart:
   scans the adapters). The desktop then needs one `ProviderKind` and one arm in
   `provider()`.
 
+## Performance
+
+What the assistant's own work costs, beside the model and the services
+(`cargo run --release -p ov-assistant --example assistant_bench`; figures of the
+development computer in `examples/performance/results/assistant.json`, an order of
+magnitude, not reference figures):
+
+| Measure (spec section 16) | p95 here | Requirement |
+| --- | --- | --- |
+| The workflow brief of the context card, 1000 nodes | 9 ms | card within 50 ms |
+| The tool layer around a call (listing, permission, dispatch) | 0.4 ms | under 5 ms |
+| Checking an answer's numbers against 250 results of 4 KB | 4.5 ms | (not set) |
+| Shaping a history of 500 messages | 0.2 ms | (not set) |
+| Saving the conversation after a step, 500 entries (0.65 MB) | 2.5 ms | (not set) |
+| Cancelling a stalled provider stream | under 250 ms (adapter tests) | 250 ms |
+
+A call of `list_documents` with a 1000-node document open takes 5.5 ms, of which the
+document's brief (its content hash and diagnostics) is 5.9 ms on its own: the time
+is the service's, not the layer's. The context card for a dataset names it and its
+version only, so its size does not matter.
+
+The window's figures (the sheet's first frame, streaming 100 words a second while
+the graph moves, 500 kept entries resumed and scrolled, memory after closing) are
+measured by `e2e/assistant-performance.mjs` in graphical CI and written to
+`assistant-performance.json` of its output; they are not measured locally.
+
 ## Codes
 
 Besides the codes of the tools (docs/mcp.md) and the backend:

@@ -34,6 +34,9 @@ pub enum Step {
     Fail(ErrorKind, String),
     /// Streams this text, then the connection breaks (`network`).
     Interrupted(String),
+    /// Streams this text a word every `pace_ms` (to measure the window
+    /// while an answer arrives at the pace of a model).
+    Paced { text: String, pace_ms: u64 },
     /// Waits until cancelled (to test cancellation).
     Hang,
 }
@@ -78,6 +81,9 @@ pub struct ScriptStep {
     pub fail: Option<ErrorKind>,
     #[serde(default)]
     pub hang: bool,
+    /// With `text`: a word every this many milliseconds.
+    #[serde(default)]
+    pub pace_ms: Option<u64>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -99,6 +105,8 @@ pub fn script(text: &str) -> Result<Vec<Step>, serde_json::Error> {
                 Step::Hang
             } else if let Some(kind) = s.fail {
                 Step::Fail(kind, "scripted failure".into())
+            } else if let (Some(text), Some(pace_ms)) = (s.text.clone(), s.pace_ms) {
+                Step::Paced { text, pace_ms }
             } else {
                 Step::Answer {
                     text: s
@@ -228,6 +236,23 @@ impl ModelProvider for MockProvider {
                     e.retry_after = Some(0);
                 }
                 Err(e)
+            }
+            Step::Paced { text, pace_ms } => {
+                for word in text.split_inclusive(' ') {
+                    if cancel.is_cancelled() {
+                        return Err(ProviderError::new(ErrorKind::Cancelled, "cancelled"));
+                    }
+                    sink(StreamEvent::TextDelta {
+                        text: word.to_owned(),
+                    });
+                    std::thread::sleep(std::time::Duration::from_millis(pace_ms));
+                }
+                Ok(Completion {
+                    text,
+                    tool_calls: vec![],
+                    usage: Usage::default(),
+                    stop: StopReason::End,
+                })
             }
             Step::Interrupted(text) => {
                 for word in text.split_inclusive(' ') {
