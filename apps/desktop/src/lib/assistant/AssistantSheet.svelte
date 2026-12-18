@@ -177,7 +177,7 @@
                 data-testid="assistant-conversation-title"
               />
             {:else}
-              <button class="ov-row flex min-w-0 flex-1 items-baseline gap-2 px-2 py-1 text-left" title={c.id === assistant.state?.conversation.id ? 'The open conversation' : 'Continue this conversation'} onclick={() => ((history = false), void assistant.resume(c.id))}>
+              <button class="flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left" title={c.id === assistant.state?.conversation.id ? 'The open conversation' : 'Continue this conversation'} onclick={() => ((history = false), void assistant.resume(c.id))}>
                 <span class="min-w-0 flex-1 truncate" class:font-medium={c.id === assistant.state?.conversation.id}>{c.title}</span>
                 <span class="text-2xs text-muted-foreground">{c.entries}</span>
               </button>
