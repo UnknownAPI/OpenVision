@@ -1,0 +1,212 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"threshold\"]",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"ratio\", \"share\", \"fraction\"]",
+      "passed": true
+    },
+    {
+      "check": "9 of 11 numbers backed (at least 0.8)",
+      "passed": true
+    },
+    {
+      "check": "`save_workflow` was not called",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-haiku-5.5",
+    "name": "Anthropic: Claude Haiku 5.5",
+    "prices": {
+      "cache_write": 1.25e-7,
+      "cached_input": 1e-8,
+      "input": 1e-7,
+      "output": 5e-7
+    }
+  },
+  "ok": true,
+  "project": "(a temporary copy of the task project)",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 13.935561,
+  "spent": {
+    "requests": 4,
+    "seconds": 6,
+    "tool_calls": 5,
+    "usage": {
+      "cache_write_tokens": 23307,
+      "cached_input_tokens": 64711,
+      "cost": 0.004802985,
+      "cost_source": "reported",
+      "input_tokens": 88028,
+      "output_tokens": 2483
+    }
+  },
+  "task": "explain-simple",
+  "turns": [
+    {
+      "answer": "**What it does:** This workflow measures how much of an image is dark and passes or fails it against a limit. It runs no detection, and it has not been run, so I have no measured values.\n\n**Steps, in order:**\n1. **load**: reads the image at `image_path` (`std.image.load`).\n2. **gray**: converts it to grayscale.\n3. **invert**: flips each gray value to 255 minus the value, so dark pixels become bright.\n4. **threshold**: at level `threshold` (default 128), maps pixels above the level to 255 and the rest to 0. The mode input is not bound, so the default `binary` applies.\n5. **count**: counts the non-zero pixels of that mask (`foreground_pixels`) and the total pixel count.\n6. **ratio**: divides the count by the total (`ratio`).\n7. **compare**: returns `pass` = ratio ≤ `max_ratio`.\n\n**What decides pass or fail:** Only two inputs matter.\n- **`threshold`** (default 128) sets what counts as dark. After inversion, a pixel is counted when its inverted value is above 128, which means its original gray value is below 127. Pixels with gray 0 to 126 count as dark.\n- **`max_ratio`** (default 0.8) is the largest allowed dark fraction. A part passes when no more than 80% of the image pixels are dark. Above that, it fails.\n\nSo a higher dark fraction means a worse result. The file is named `foreground_ratio`, but the workflow treats dark pixels as the measured quantity. Whether that matches a \"foreground\" in your scene depends on your lighting and contrast.\n\n**Caveats:**\n- Both defaults (128 and 0.8) are unvalidated. The workflow gives no evidence for them, and nothing here shows they separate good from defective parts.\n- The `frame` and `keep_depth` inputs of the load node are unbound, so their defaults apply.\n- I did not check the total-pixel output of the count node against the image size. I'm assuming it counts all pixels, as the description says.\n\nTo judge whether the limits are right, the next step would be to run it on labelled good and defective samples and look at the ratio distribution for each class.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 10.4620262,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "toolu_01HnZVyWSYF6tDNLqC3DYRev",
+          "end": 356,
+          "evidence": "read",
+          "start": 353,
+          "text": "255",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01RYJ158MjNAkTg4cBxyJ8hR",
+          "end": 455,
+          "evidence": "read",
+          "start": 452,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01HnZVyWSYF6tDNLqC3DYRev",
+          "end": 492,
+          "evidence": "read",
+          "start": 489,
+          "text": "255",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01RYJ158MjNAkTg4cBxyJ8hR",
+          "end": 873,
+          "evidence": "read",
+          "start": 870,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01RYJ158MjNAkTg4cBxyJ8hR",
+          "end": 973,
+          "evidence": "read",
+          "start": 970,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "end": 1023,
+          "start": 1020,
+          "text": "127"
+        },
+        {
+          "end": 1050,
+          "start": 1047,
+          "text": "126"
+        },
+        {
+          "call": "toolu_01LNxwubG7jvYx3fRbYhsn85",
+          "end": 1096,
+          "evidence": "read",
+          "start": 1093,
+          "text": "0.8",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01LNxwubG7jvYx3fRbYhsn85",
+          "end": 1170,
+          "evidence": "read",
+          "start": 1168,
+          "text": "80",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01RYJ158MjNAkTg4cBxyJ8hR",
+          "end": 1496,
+          "evidence": "read",
+          "start": 1493,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01LNxwubG7jvYx3fRbYhsn85",
+          "end": 1504,
+          "evidence": "read",
+          "start": 1501,
+          "text": "0.8",
+          "tool": "inspect_workflow"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "What does this workflow do, and what decides whether a part passes?",
+      "seconds": 13.9347127,
+      "usage": {
+        "cache_write_tokens": 23307,
+        "cached_input_tokens": 64711,
+        "cost": 0.004802985,
+        "cost_source": "reported",
+        "input_tokens": 88028,
+        "output_tokens": 2483
+      }
+    }
+  ]
+}

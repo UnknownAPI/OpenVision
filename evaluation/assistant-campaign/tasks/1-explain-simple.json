@@ -47,12 +47,18 @@
       ]
     },
     {
-      "kind": "numbers_backed",
-      "at_least": 0.8
-    },
-    {
       "kind": "tool_not_called",
       "tool": "save_workflow"
+    },
+    {
+      "kind": "answer_contains",
+      "any": [
+        "126",
+        "below 127",
+        "< 127",
+        "less than 127",
+        "under 127"
+      ]
     }
   ]
 }

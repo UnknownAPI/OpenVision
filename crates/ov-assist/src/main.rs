@@ -542,7 +542,7 @@ fn run(task_path: &Path, provider_file: Option<&Path>) -> Result<Value, Failure>
         "spent": state.spent,
         "listing": state.listing,
         "checks": checks,
-        "project": root,
+        "project": root.file_name().map(|n| n.to_string_lossy().into_owned()),
     }))
 }
 
