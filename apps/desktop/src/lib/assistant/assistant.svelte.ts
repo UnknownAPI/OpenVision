@@ -272,7 +272,7 @@ export class AssistantModel {
     return named;
   }
 
-  #card(document: string | null): ContextCard {
+  #card(document: string | null, extra: Partial<ContextCard> = {}): ContextCard {
     const selection = [...new Set([...this.references, ...this.#host.active.selection])];
     return {
       project: this.#host.project.folder,
@@ -282,17 +282,25 @@ export class AssistantModel {
       image: this.images.length === 0 ? null : refOf(this.images[0]!),
       dataset: null,
       tasks: [],
+      ...extra,
     };
   }
 
   /** Sends what the person wrote, with what they have in front of them. */
-  async ask(text: string = this.draft): Promise<void> {
+  async ask(text: string = this.draft, extra: Partial<ContextCard> = {}): Promise<void> {
     const message = text.trim();
-    if (message === '' || this.running) return;
+    if (message === '') return;
+    // Asked from somewhere while an answer runs: kept as the next message,
+    // for the person to send when the answer is done.
+    if (this.running) {
+      this.draft = message;
+      await this.show();
+      return;
+    }
     await this.show();
     if (!(await this.#ensure())) return;
     const document = await this.#document();
-    const card = this.#card(document);
+    const card = this.#card(document, extra);
     const images: ImageAttachment[] = document === null ? [] : this.images.map((i) => ({ document, image: i.handle, region: i.region, label: i.label }));
     const references = [...(card.selection ?? []), ...this.images.map(nameOf)];
     const sent = await this.#guard(() => this.#api.send(message, card, images));
@@ -350,6 +358,43 @@ export class AssistantModel {
   explainNode(node: string): Promise<void> {
     this.references = [node];
     return this.ask(`Explain the node \`${node}\`: what it does in this workflow, what its settings mean here, and what it produced in the last run if there was one.`);
+  }
+
+  /** "Explain this bottleneck", from the profile; `measured` is what the engine measured, in words. */
+  explainBottleneck(measured: string): Promise<void> {
+    return this.ask(`${measured} Explain why this part takes the time it does and what could make the workflow faster with the same results. Propose only changes that keep the results; say what would have to be measured again to know.`);
+  }
+
+  /** "Analyse these failures", from the results of a study. `which` says the results, in words. */
+  analyseFailures(study: string, which: string, dataset: { path: string; version: string | null }): Promise<void> {
+    return this.ask(
+      `Analyse ${which} of study ${study} on dataset ${dataset.path}${dataset.version ? ` version ${dataset.version}` : ''}. Look at the images and the workflow's intermediate results of these samples, find what they have in common, say what is established and what is not, and propose what to change in the workflow or what to annotate. Do not change acceptance thresholds or tolerances on your own: ask me.`,
+      { place: 'data', dataset },
+    );
+  }
+
+  /** "Explain this training", from an experiment. */
+  explainTraining(experiment: string, dataset: { path: string; version: string | null } | null): Promise<void> {
+    return this.ask(
+      `Explain training experiment ${experiment}: its configuration, what its curves and metrics say on which partition, whether it over- or under-fits, and what to try next. A training metric approves nothing: say what a study would have to show.`,
+      { place: 'training', dataset },
+    );
+  }
+
+  /** "Explain this calibration", from the calibration studio. */
+  explainCalibration(what: string): Promise<void> {
+    return this.ask(
+      `Explain the calibration ${what}: what was estimated, how well the views agree, which views or regions are weak and what would make it better. Accepting a calibration is my decision.`,
+      { place: 'calibration' },
+    );
+  }
+
+  /** "Improve this node…", from where the node is. */
+  improveNode(node: string): Promise<void> {
+    this.references = [node];
+    return this.ask(
+      `Look at how the node \`${node}\` does its work in this workflow: its settings, its inputs and what it produced in the last run. Propose changes that would make it more robust or more exact, as a proposal I can try and accept, and say how each would be checked. Do not change acceptance thresholds or tolerances on your own: ask me.`,
+    );
   }
 
   /** "Diagnose", from a failed run or a diagnostic. */

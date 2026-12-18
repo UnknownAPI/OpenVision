@@ -209,6 +209,50 @@ describe('the assistant', () => {
     await waitFor(() => expect(assistant.calls).toContainEqual(['delete', 'C:/project', 'c0']));
   });
 
+  it('is asked from the places where questions arise, with what they are about', async () => {
+    const { model, assistant } = await ready();
+    for (let n = 0; n < 5; n++) assistant.turns.push({ events: answer('Seen.'), end: { end: 'answered' } });
+    render(App, { model });
+    const bench = model.bench;
+    model.select(['threshold']);
+    const improve = command('assist.improve-node');
+    expect(can(bench, improve)).toBe(true);
+    const settled = () => waitFor(() => expect(bench.assistant.running).toBe(false), { timeout: 5000 });
+    await improve.run(bench);
+    // Asked again while it answers: the question waits in the field.
+    await bench.assistant.explainBottleneck('Measured while busy.');
+    expect(bench.assistant.draft).toContain('Measured while busy.');
+    bench.assistant.draft = '';
+    await settled();
+    await bench.assistant.analyseFailures('s0001', 'the 4 results shown (false accept)', { path: 'C:/project/plates', version: 'v0001' });
+    await settled();
+    await bench.assistant.explainTraining('e0002', { path: 'C:/project/plates', version: 'v0001' });
+    await settled();
+    await bench.assistant.explainCalibration('camera.ovcal.json (board, pinhole, validated)');
+    await settled();
+    await bench.assistant.explainBottleneck('A profile measured blobs with 61 % of the own time.');
+    await settled();
+    const sent = assistant.calls.filter((c) => c[0] === 'send');
+    expect(sent).toHaveLength(5);
+    expect(sent[0]![1]).toContain('`threshold`');
+    expect(sent[0]![2]).toMatchObject({ selection: ['threshold'] });
+    expect(sent[1]![1]).toContain('study s0001');
+    expect(sent[1]![2]).toMatchObject({ place: 'data', dataset: { path: 'C:/project/plates', version: 'v0001' } });
+    expect(sent[2]![2]).toMatchObject({ place: 'training' });
+    expect(sent[3]![2]).toMatchObject({ place: 'calibration' });
+    expect(sent[4]![1]).toContain('61 %');
+    // None of them may set an acceptance threshold on its own.
+    for (const s of [sent[0]!, sent[1]!]) expect(s[1]).toContain('Do not change acceptance thresholds');
+  });
+
+  it('floats beside a studio, where the properties are not', async () => {
+    const { model } = await ready();
+    render(App, { model });
+    model.bench.data.open = true;
+    await model.bench.assistant.show();
+    expect(await screen.findByTestId('assistant-beside')).toBeTruthy();
+  });
+
   it('refuses to start without a folder to work in', async () => {
     const { model, backend } = await ready();
     model.bench.project.folder = null;

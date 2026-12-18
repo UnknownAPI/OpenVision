@@ -65,6 +65,10 @@ export class StudioModel {
   get #app(): AppModel {
     return this.#at();
   }
+  /** The assistant of the window, asked from the studio. */
+  get assistant() {
+    return this.#at().bench.assistant;
+  }
 
   /** Whether the studio takes the window in place of the graph. */
   open = $state(false);

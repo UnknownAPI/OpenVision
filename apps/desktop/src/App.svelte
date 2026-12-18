@@ -165,6 +165,9 @@
       </div>
       {#if bench.learn.beside}
         <div class="ov-float absolute top-14 right-2.5 bottom-2.5 z-40 flex w-80 max-w-[calc(100%-1.25rem)] flex-col pt-2" role="dialog" aria-label="Learn" data-testid="learn-beside"><LearnView {model} /></div>
+      {:else if bench.assistant.open}
+        <!-- In a studio the assistant floats beside it, as Learn does. -->
+        <aside class="ov-float absolute top-14 right-2.5 bottom-2.5 z-40 flex w-96 max-w-[calc(100%-1.25rem)] flex-col overflow-hidden" aria-label="Assistant" data-testid="assistant-beside"><AssistantSheet assistant={bench.assistant} selection={[]} types={model.types} /></aside>
       {/if}
     </div>
   {:else}

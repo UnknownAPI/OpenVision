@@ -33,6 +33,16 @@ against its real service.
   in view* in the palette. The specification also names context menus; the window has
   none anywhere (node actions are in the properties' header and the palette), so the
   assistant adds none rather than introducing the first.
+- Where a question arises, with what it is about: *Improve this node…* (palette);
+  *Analyse these results* over filtered results of a study (the study, dataset and
+  version go with it); *Ask the assistant about it* in a training experiment's menu;
+  *Ask about this calibration* in the calibration studio's results; *Ask about the
+  slowest part* in the profile's findings, with what the engine measured. Questions
+  that could lead to a decision say so: the assistant does not set acceptance
+  thresholds or tolerances on its own, a training metric approves nothing, accepting
+  a calibration is the person's. In the dataset and calibration studios the sheet
+  floats beside them, as *Learn* does. Asked while an answer runs, a question waits
+  in the field to be sent.
 - A step that read or changed a node of the document in front of the person offers
   *Show … in the graph* when unfolded: the evidence opens at its source.
 - What the question is about goes with it as references (the selected nodes) and
