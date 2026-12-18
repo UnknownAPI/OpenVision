@@ -3004,6 +3004,12 @@ fn no_answer_tells_the_folders_above_the_project() {
             None,
         )
         .unwrap_err();
+    // A path in the project is said relative to it, never through `~`, so
+    // that it can be given back as an argument (the project may lie under
+    // the home folder, as a temporary folder does).
+    let listed = call(&mut s, "list_files", json!({}));
+    assert!(!listed.to_string().contains('~'), "{listed}");
+    assert!(!missing.message.contains('~'), "{}", missing.message);
     // A path under the home folder elsewhere (an installation) is said as `~`.
     if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
         let home = home.to_string_lossy().into_owned();

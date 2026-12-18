@@ -3542,8 +3542,18 @@ fn root_spellings(roots: &[PathBuf]) -> Vec<String> {
 
 fn relative_text(text: &str, roots: &[PathBuf]) -> String {
     let mut out = text.to_owned();
-    // A path elsewhere under the user's home folder (an installation, a
-    // cache) is said as `~`: the user's name is not told.
+    // First what is under a root: relative to it, so that it can be used
+    // again as an argument (a project may itself lie under the home folder).
+    for spelling in root_spellings(roots) {
+        if out.contains(&spelling) {
+            out = out
+                .replace(&format!("{spelling}\\"), "")
+                .replace(&format!("{spelling}/"), "")
+                .replace(&spelling, ".");
+        }
+    }
+    // Then a path elsewhere under the user's home folder (an installation,
+    // a cache) is said as `~`: the user's name is not told.
     for var in ["USERPROFILE", "HOME"] {
         if let Some(home) = std::env::var_os(var).map(|h| h.to_string_lossy().into_owned())
             && home.len() > 3
@@ -3557,14 +3567,6 @@ fn relative_text(text: &str, roots: &[PathBuf]) -> String {
                     out = out.replace(&spelling, "~");
                 }
             }
-        }
-    }
-    for spelling in root_spellings(roots) {
-        if out.contains(&spelling) {
-            out = out
-                .replace(&format!("{spelling}\\"), "")
-                .replace(&format!("{spelling}/"), "")
-                .replace(&spelling, ".");
         }
     }
     out

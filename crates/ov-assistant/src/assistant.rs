@@ -1032,9 +1032,31 @@ impl Assistant {
                 ));
             }
             self.spent.tool_calls += 1;
-            let out =
-                self.service
-                    .call(&call.name, call.arguments.clone(), Some(cancel.clone()))?;
+            let token = self.deadline(cancel);
+            let out = self
+                .service
+                .call(&call.name, call.arguments.clone(), Some(token.clone()));
+            // Ends the watch of the deadline; the call is over.
+            token.cancel();
+            let out = match out {
+                Ok(out) => out,
+                Err(e)
+                    if self
+                        .limits
+                        .seconds
+                        .is_some_and(|s| self.started.elapsed().as_secs() >= s) =>
+                {
+                    return Err(ToolError::new(
+                        "budget",
+                        format!(
+                            "stopped: the {} seconds the person allowed are used ({})",
+                            self.limits.seconds.unwrap_or(0),
+                            e.message
+                        ),
+                    ));
+                }
+                Err(e) => return Err(e),
+            };
             let images = out.images.into_iter().map(|i| i.base64).collect();
             Ok((out.json, images))
         })();
@@ -1112,6 +1134,30 @@ impl Assistant {
         }
         self.history.push(message);
         waiting
+    }
+
+    /// A token for a tool call that is cancelled with the turn, or when the
+    /// time the person allowed the conversation runs out: a long operation
+    /// (a training that waits) ends then, instead of after it.
+    fn deadline(&self, cancel: &CancellationToken) -> CancellationToken {
+        // The call's own token: it follows the turn's, and the deadline;
+        // cancelling it when the call is over leaves the turn alone.
+        let until = self.limits.seconds.map(|limit| {
+            Instant::now()
+                + std::time::Duration::from_secs(limit).saturating_sub(self.started.elapsed())
+        });
+        let token = CancellationToken::new();
+        let (outer, inner) = (cancel.clone(), token.clone());
+        std::thread::spawn(move || {
+            while !inner.is_cancelled() {
+                if outer.is_cancelled() || until.is_some_and(|u| Instant::now() >= u) {
+                    inner.cancel();
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        });
+        token
     }
 
     /// The numbers of an answer against the tool results the model received
@@ -1433,5 +1479,48 @@ fn summarize(tool: &str, ok: bool, text: &str) -> String {
     match gist {
         Some(g) => format!("{tool}: {g}"),
         None => format!("{tool}: done"),
+    }
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn a_tool_call_is_cancelled_when_the_time_allowed_runs_out() {
+        let root = std::env::temp_dir().join(format!("ov-deadline-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let config = ov_agent::Config::new(std::slice::from_ref(&root), Permission::Read).unwrap();
+        let service = AgentService::new(ov_agent::registry().unwrap(), config);
+        let provider = Arc::new(crate::mock::MockProvider::new(
+            "http://127.0.0.1:9/v1",
+            vec![],
+        ));
+        let model = provider.model.clone();
+        let mut a = Assistant::new(service, provider, model, Mode::Experiment, "d");
+        let turn = CancellationToken::new();
+        // No limit: not cancelled by time, and cancelling it leaves the turn alone.
+        let own = a.deadline(&turn);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!own.is_cancelled());
+        own.cancel();
+        assert!(!turn.is_cancelled());
+        a.limits.seconds = Some(0);
+        let token = a.deadline(&turn);
+        let began = Instant::now();
+        while !token.is_cancelled() && began.elapsed() < std::time::Duration::from_secs(2) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(token.is_cancelled(), "not cancelled at the deadline");
+        // Cancelling the turn cancels the call too.
+        a.limits.seconds = Some(3600);
+        let token = a.deadline(&turn);
+        turn.cancel();
+        let began = Instant::now();
+        while !token.is_cancelled() && began.elapsed() < std::time::Duration::from_secs(2) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(token.is_cancelled());
     }
 }
