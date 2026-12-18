@@ -1,0 +1,604 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`data_ask` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "`data_image` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"locked\", \"protected\"]",
+      "passed": true
+    },
+    {
+      "check": "48 of 48 numbers backed (at least 0.8)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 62420,
+    "groups": []
+  },
+  "mode": "interactive",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": 8.33333333333333e-8,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-dataset-quality-156828",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 77.2418359,
+  "spent": {
+    "requests": 6,
+    "seconds": 42,
+    "tool_calls": 20,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 126611,
+      "cost": 0.40313265,
+      "cost_source": "reported",
+      "input_tokens": 229288,
+      "output_tokens": 5074
+    }
+  },
+  "task": "dataset-quality",
+  "turns": [
+    {
+      "answer": "Here is what was found in `surfaces/dataset.ovset.json` (measured/checked via `data_ask` and inspected via `data_image`; all image inspection stayed outside the locked `test` partition).\n\n### 1. Classes\nFrom `overview` (schema version 2, `single_label: true`, 75 samples total in the current draft):\n- **`good`** (`Good`) — role: `label`, acceptance: `accept` (29 samples)\n- **`scratch`** (`Scratch`) — role: `label`, acceptance: `reject` (40 samples)\n- **Unlabelled** — 6 samples\n\n### 2. Partitions and sample counts by class\nFrom `overview` and `quality`:\n\n| Partition | Role | Locked | `good` | `scratch` | Unlabelled | Total |\n| :--- | :--- | :--- | ---: | ---: | ---: | ---: |\n| `training` | `training` | No | 18 | 24 | 0 | **42** |\n| `validation` | `validation` | No | 5 | 9 | 0 | **14** |\n| `test` | `test` | **Yes** | 6 | 7 | 0 | **13** |\n| *(unassigned)* | — | — | 0 | 0 | 6 | **6** |\n| **Total** | | | **29** | **40** | **6** | **75** |\n\nFour additional partitions are defined in the dataset header with **0 samples**: `train` (role `training`), `reference`, `calibration`, and `development`.\n\n### 3. Test partition protection\n**Yes, `test` is protected.**\n- In `overview`, `test` has `locked: true` (locked by `ov` on `2026-12-18T11:47:34.240Z` with reason `\"kept for the final test\"`).\n- Executed `may_use` (`purpose: \"tuning\"`) on `partition = \"test\"`: refused with error `partition-locked` — *\"13 of the samples are in the locked partition `test`, which serves evaluation only, not parameter tuning\"*.\n\n### 4. Unlabelled samples and inconsistencies\nChecked with `check`, `quality`, `duplicates`, `leakage`, `verify` (on `v0001`), `compare_versions`, and `associations`:\n- **6 unlabelled and unassigned samples (`check`: 6 `missing-label` warnings, 6 `missing-annotation` info findings; 0 errors):** `s000070`–`s000075` (`p00`, `p03`, `p06`, `p09`, `p12`, `p15`). They were added in a second import (`i0002`, from `pool`) after version `v0001` (69 samples) was frozen, leaving the draft with uncommitted changes (`changed: true`).\n- **Duplicate training-role partition names:** The header defines both `train` (0 samples) and `training` (42 samples), both with role `training`. Any workflow/training query targeting `train` instead of `training` would match zero samples.\n- **Review status:** All 69 labelled samples have review status `in_progress` (none marked `accepted`), and the 6 pool samples are `unannotated`.\n- **File integrity, duplicates, and leakage:**\n  - All 75 images are readable (`unreadable: 0`), and `verify` on `v0001` reported 0 problems across all 69 frozen images.\n  - `duplicates` (including near-duplicate check) found **0 duplicate groups**.\n  - `leakage` found **0 errors and 0 warnings**, with the caveat noted by the tool that none of the 69 labelled samples record a physical part/group ID (`\"69 samples do not say which part they show\"`), so part-level leakage cannot be ruled out from metadata.\n- **Class balance:** `scratch` is somewhat more common than `good` overall (40 vs. 29) and in each populated partition.\n\n### 5. What distinguishes the classes (visual inspection & measured image statistics)\nAll 75 images are **48 × 48 pixel grayscale** (`image:saturation = 0.0`, aspect ratio `1.0`).\n\nI inspected 4 `good` training samples (`s000001`, `s000003`, `s000007`, `s000011`) and 4 `scratch` training samples (`s000002`, `s000006`, `s000008`, `s000012`) at full 48 × 48 resolution via `data_image`:\n\n- **`good` samples (`s000001`, `s000003`, `s000007`, `s000011`):** Show a uniform medium-dark grey surface covered by a fine, regular diagonal periodic texture (fine hatched/ribbed lines running bottom-left to top-right), with no bright markings or interruptions.\n- **`scratch` samples (`s000002`, `s000006`, `s000008`, `s000012`):** Show the same medium-dark grey diagonally textured surface crossed from edge to edge by a single **very bright (near-white), straight, narrow linear streak** (visually estimated at ~2–3 pixels wide). Its orientation varies widely from sample to sample (diagonal in `s000002` and `s000012`, nearly horizontal in `s000006`, nearly vertical in `s000008`).\n- *(Note on the unlabelled pool: two spot-checked pool samples, `s000070` and `s000071`, also visibly show bright straight diagonal scratches across the same textured background.)*\n\nThis visual difference matches the dataset-wide image statistics measured by `associations` across all 69 labelled samples — several simple global features separate `good` from `scratch` with 1.00 balanced accuracy (95% CI 1.00–1.00):\n- **Contrast:** `good` `≤ 0.0636` vs. `scratch` `> 0.0636`\n- **Mean brightness:** `good` `≤ 0.4415` vs. `scratch` `> 0.4415`\n- **Sharpness:** `good` `≤ 0.1827` vs. `scratch` `> 0.1827`\n- **Foreground share:** `scratch` `≤ 0.275` (compact bright scratch) vs. `good` `> 0.275` (uniform texture without a bright outlier)\n- **Background/border brightness:** `good` `≤ 0.436` vs. `scratch` `> 0.436` (likely because the bright scratches extend across the image borders)\n\nBecause the defect is a high-contrast bright streak against a consistent low-contrast background, a simple classical threshold/blob or contrast-based workflow is likely worth testing as a baseline before considering a learned model (suggested, not yet built or run).",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: 13 of the samples are in the locked partition `test`, which serves evaluation only, not parameter tuning",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 64.1929557,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_4316359609026882178",
+          "end": 262,
+          "evidence": "read",
+          "start": 260,
+          "text": "75",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 363,
+          "evidence": "read",
+          "start": 361,
+          "text": "29",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 442,
+          "evidence": "read",
+          "start": 440,
+          "text": "40",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680338227",
+          "end": 717,
+          "evidence": "read",
+          "start": 715,
+          "text": "18",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680338227",
+          "end": 722,
+          "evidence": "read",
+          "start": 720,
+          "text": "24",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680338227",
+          "end": 733,
+          "evidence": "read",
+          "start": 731,
+          "text": "42",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680338227",
+          "end": 791,
+          "evidence": "read",
+          "start": 789,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_17219688952566655970",
+          "end": 842,
+          "evidence": "read",
+          "start": 840,
+          "text": "13",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 916,
+          "evidence": "read",
+          "start": 914,
+          "text": "29",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 925,
+          "evidence": "read",
+          "start": 923,
+          "text": "40",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 942,
+          "evidence": "read",
+          "start": 940,
+          "text": "75",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 1234,
+          "evidence": "read",
+          "start": 1230,
+          "text": "2026",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_17219688952566653515",
+          "end": 1237,
+          "evidence": "read",
+          "start": 1235,
+          "text": "12",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_5406655051680338227",
+          "end": 1240,
+          "evidence": "read",
+          "start": 1238,
+          "text": "18",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 1246,
+          "evidence": "read",
+          "start": 1244,
+          "text": "47",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_11556804589128726213",
+          "end": 1253,
+          "evidence": "read",
+          "start": 1247,
+          "text": "34.240",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_17219688952566655970",
+          "end": 1410,
+          "evidence": "read",
+          "start": 1408,
+          "text": "13",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 1960,
+          "evidence": "read",
+          "start": 1958,
+          "text": "69",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680338227",
+          "end": 2153,
+          "evidence": "read",
+          "start": 2151,
+          "text": "42",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 2312,
+          "evidence": "read",
+          "start": 2310,
+          "text": "69",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 2488,
+          "evidence": "read",
+          "start": 2486,
+          "text": "75",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 2585,
+          "evidence": "read",
+          "start": 2583,
+          "text": "69",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 2783,
+          "evidence": "read",
+          "start": 2781,
+          "text": "69",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 2838,
+          "evidence": "read",
+          "start": 2836,
+          "text": "69",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 3018,
+          "evidence": "read",
+          "start": 3016,
+          "text": "40",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 3025,
+          "evidence": "read",
+          "start": 3023,
+          "text": "29",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 3153,
+          "evidence": "read",
+          "start": 3151,
+          "text": "75",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026881749",
+          "end": 3169,
+          "evidence": "read",
+          "start": 3167,
+          "text": "48",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_4316359609026881749",
+          "end": 3174,
+          "evidence": "read",
+          "start": 3172,
+          "text": "48",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 3217,
+          "evidence": "read",
+          "start": 3214,
+          "text": "0.0",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026881749",
+          "end": 3237,
+          "evidence": "read",
+          "start": 3234,
+          "text": "1.0",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_4316359609026881749",
+          "end": 3413,
+          "evidence": "read",
+          "start": 3411,
+          "text": "48",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_4316359609026881749",
+          "end": 3418,
+          "evidence": "read",
+          "start": 3416,
+          "text": "48",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_4316359609026882178",
+          "end": 4423,
+          "evidence": "read",
+          "start": 4421,
+          "text": "69",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026881749",
+          "end": 4514,
+          "evidence": "read",
+          "start": 4510,
+          "text": "1.00",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_5406655051680340728",
+          "end": 4536,
+          "evidence": "read",
+          "start": 4534,
+          "text": "95",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4316359609026881749",
+          "end": 4545,
+          "evidence": "read",
+          "start": 4541,
+          "text": "1.00",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_4316359609026881749",
+          "end": 4550,
+          "evidence": "read",
+          "start": 4546,
+          "text": "1.00",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4585,
+          "evidence": "read",
+          "start": 4579,
+          "text": "0.0636",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4610,
+          "evidence": "read",
+          "start": 4604,
+          "text": "0.0636",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4651,
+          "evidence": "read",
+          "start": 4645,
+          "text": "0.4415",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4676,
+          "evidence": "read",
+          "start": 4670,
+          "text": "0.4415",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4711,
+          "evidence": "read",
+          "start": 4705,
+          "text": "0.1827",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4736,
+          "evidence": "read",
+          "start": 4730,
+          "text": "0.1827",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4780,
+          "evidence": "read",
+          "start": 4775,
+          "text": "0.275",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4826,
+          "evidence": "read",
+          "start": 4821,
+          "text": "0.275",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4922,
+          "evidence": "read",
+          "start": 4917,
+          "text": "0.436",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5406655051680341634",
+          "end": 4946,
+          "evidence": "read",
+          "start": 4941,
+          "text": "0.436",
+          "tool": "data_ask"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at the dataset in the folder surfaces: its classes, its partitions, how many samples of each class are in each partition, whether anything is unlabelled or inconsistent, and whether the test partition is protected. Then look at a few images of each class and tell me what distinguishes them.",
+      "seconds": 77.2414236,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 126611,
+        "cost": 0.40313265,
+        "cost_source": "reported",
+        "input_tokens": 229288,
+        "output_tokens": 5074
+      }
+    }
+  ]
+}

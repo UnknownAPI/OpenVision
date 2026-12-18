@@ -1,0 +1,281 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`data_run` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"min_pixels\"]",
+      "passed": true
+    },
+    {
+      "check": "5 of 5 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-evaluate-workflow-132600",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 44.1415172,
+  "spent": {
+    "requests": 10,
+    "seconds": 39,
+    "tool_calls": 22,
+    "usage": {
+      "cache_write_tokens": 29083,
+      "cached_input_tokens": 253716,
+      "cost": 0.1077891,
+      "cost_source": "reported",
+      "input_tokens": 282829,
+      "output_tokens": 965
+    }
+  },
+  "task": "evaluate-workflow",
+  "turns": [
+    {
+      "answer": "On the `surfaces` validation partition (`v0001`, study `e0001`), `check.ovflow.json` **rejected 0 of 5 good surfaces** and **missed 0 of 9 scratched surfaces**. All 14 runs were valid.\n\n**Recommendation: keep `min_pixels` at 60.** Every good surface had 0 bright pixels, and every scratched surface had 122–158. The current cutoff separates all 14 validation samples, so these results give no reason to change it. That does not establish the error rate in production.\n\nThe workflow was left unchanged, and no test samples were accessed.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "open_workflow: done",
+          "tool": "open_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "data_run: done",
+          "tool": "data_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: Each command may also carry `ref` (a name) so that a later command of the same transaction uses what it created as {\"$re… [10 more characters]",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "end_task: Validation-only study e0001 (surfaces v0001) recorded 0/5 good surfaces falsely rejected and 0/9 scratched surfaces miss… [217 more characters]",
+          "tool": "end_task"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [
+        "rate-limited; trying again in 15 s"
+      ],
+      "numbers": [
+        {
+          "call": "call_e6eaafa41fae4aa3b04ebd5e7f430c49",
+          "end": 167,
+          "evidence": "read",
+          "start": 165,
+          "text": "14",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_e6eaafa41fae4aa3b04ebd5e7f430c49",
+          "end": 227,
+          "evidence": "read",
+          "start": 225,
+          "text": "60",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_e6eaafa41fae4aa3b04ebd5e7f430c49",
+          "end": 306,
+          "evidence": "read",
+          "start": 303,
+          "text": "122",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_e6eaafa41fae4aa3b04ebd5e7f430c49",
+          "end": 310,
+          "evidence": "read",
+          "start": 307,
+          "text": "158",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_e6eaafa41fae4aa3b04ebd5e7f430c49",
+          "end": 347,
+          "evidence": "read",
+          "start": 345,
+          "text": "14",
+          "tool": "end_task"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Evaluate the rule-based check check.ovflow.json on the validation partition of the dataset in surfaces: how many good surfaces does it reject and how many scratches does it miss? Then tell me, from the results, whether min_pixels should change; propose it but do not apply it, and do not look at the test partition.",
+      "seconds": 44.1412861,
+      "usage": {
+        "cache_write_tokens": 29083,
+        "cached_input_tokens": 253716,
+        "cost": 0.1077891,
+        "cost_source": "reported",
+        "input_tokens": 282829,
+        "output_tokens": 965
+      }
+    }
+  ]
+}

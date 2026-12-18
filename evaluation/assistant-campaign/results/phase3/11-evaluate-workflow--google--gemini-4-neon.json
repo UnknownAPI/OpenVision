@@ -1,0 +1,653 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`data_run` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"min_pixels\"]",
+      "passed": true
+    },
+    {
+      "check": "22 of 22 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": 8.33333333333333e-8,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-evaluate-workflow-115292",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 242.9279364,
+  "spent": {
+    "requests": 22,
+    "seconds": 197,
+    "tool_calls": 60,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 758620,
+      "cost": 0.918822,
+      "cost_source": "reported",
+      "input_tokens": 951948,
+      "output_tokens": 15003
+    }
+  },
+  "task": "evaluate-workflow",
+  "turns": [
+    {
+      "answer": "### Validation Results (`check.ovflow.json` on `surfaces`, `validation` partition)\n\nEvaluated via study **`e0002`** (dataset `surfaces`, frozen version `v0001`, `validation` partition: 14 samples — 5 `good`, 9 `scratch`; 0 invalid runs; `test` partition untouched) with the current workflow setting **`min_pixels = 60`** (`bright_pixels > min_pixels`, threshold `180`):\n\n- **Good surfaces rejected (false rejections):** **0 / 5** (0.0%; 95% Wilson CI: 0.0%–43.4%)\n- **Scratches missed (false acceptances):** **0 / 9** (0.0%; 95% Wilson CI: 0.0%–29.9%; defect recall: 9 / 9 = 100%, 95% Wilson CI: 70.1%–100%)\n- **Overall accuracy:** **14 / 14** (100%; 95% Wilson CI: 78.5%–100%), AUROC = **1.0**\n\n#### Measured `bright_pixels` distribution (`validation`, `e0002`)\n- **`good` (5 samples):** `0` on every sample (`s000009`, `s000019`, `s000029`, `s000039`, `s000",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "open_workflow: done",
+          "tool": "open_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "data_run: done",
+          "tool": "data_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_documents: done",
+          "tool": "list_documents"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "data_run: done",
+          "tool": "data_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "find_learning: done",
+          "tool": "find_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "data_run: done",
+          "tool": "data_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "data_run: done",
+          "tool": "data_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_5561048604903096198",
+          "end": 187,
+          "evidence": "read",
+          "start": 185,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903095019",
+          "end": 317,
+          "evidence": "read",
+          "start": 315,
+          "text": "60",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_8561362284666242899",
+          "end": 366,
+          "evidence": "read",
+          "start": 363,
+          "text": "180",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 434,
+          "evidence": "read",
+          "start": 431,
+          "text": "0.0",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903095019",
+          "end": 439,
+          "evidence": "read",
+          "start": 437,
+          "text": "95",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 455,
+          "evidence": "read",
+          "start": 452,
+          "text": "0.0",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_8561362284666244708",
+          "end": 461,
+          "evidence": "read",
+          "start": 457,
+          "text": "43.4",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 522,
+          "evidence": "read",
+          "start": 519,
+          "text": "0.0",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903095019",
+          "end": 527,
+          "evidence": "read",
+          "start": 525,
+          "text": "95",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 543,
+          "evidence": "read",
+          "start": 540,
+          "text": "0.0",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_8561362284666244708",
+          "end": 549,
+          "evidence": "read",
+          "start": 545,
+          "text": "29.9",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 578,
+          "evidence": "read",
+          "start": 575,
+          "text": "100",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903095019",
+          "end": 583,
+          "evidence": "read",
+          "start": 581,
+          "text": "95",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_8561362284666244708",
+          "end": 600,
+          "evidence": "read",
+          "start": 596,
+          "text": "70.1",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 605,
+          "evidence": "read",
+          "start": 602,
+          "text": "100",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 636,
+          "evidence": "read",
+          "start": 634,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 641,
+          "evidence": "read",
+          "start": 639,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 648,
+          "evidence": "read",
+          "start": 645,
+          "text": "100",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903095019",
+          "end": 653,
+          "evidence": "read",
+          "start": 651,
+          "text": "95",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_8561362284666244708",
+          "end": 670,
+          "evidence": "read",
+          "start": 666,
+          "text": "78.5",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 675,
+          "evidence": "read",
+          "start": 672,
+          "text": "100",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_5561048604903096198",
+          "end": 692,
+          "evidence": "read",
+          "start": 689,
+          "text": "1.0",
+          "tool": "data_ask"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Evaluate the rule-based check check.ovflow.json on the validation partition of the dataset in surfaces: how many good surfaces does it reject and how many scratches does it miss? Then tell me, from the results, whether min_pixels should change; propose it but do not apply it, and do not look at the test partition.",
+      "seconds": 242.926947,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 758620,
+        "cost": 0.918822,
+        "cost_source": "reported",
+        "input_tokens": 951948,
+        "output_tokens": 15003
+      }
+    }
+  ]
+}

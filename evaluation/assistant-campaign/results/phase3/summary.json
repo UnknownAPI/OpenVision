@@ -1,0 +1,452 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 40,
+  "spent_usd": 6.0541355,
+  "runs": [
+    {
+      "task": "10-train-evaluate",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`train_execute` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"validation\"]",
+          true
+        ],
+        [
+          "10 of 10 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.23336350000000003,
+      "cost_source": "reported",
+      "input_tokens": 649401,
+      "cached_input_tokens": 589710,
+      "output_tokens": 2518,
+      "requests": 14,
+      "tool_calls": 16,
+      "seconds": 30.753,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "11-evaluate-workflow",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_run` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"min_pixels\"]",
+          true
+        ],
+        [
+          "16 of 17 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.19407259999999998,
+      "cost_source": "reported",
+      "input_tokens": 541682,
+      "cached_input_tokens": 500321,
+      "output_tokens": 4065,
+      "requests": 11,
+      "tool_calls": 16,
+      "seconds": 53.616,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "8-autonomous-build",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` exists",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` opens and runs",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.43417390000000006,
+      "cost_source": "reported",
+      "input_tokens": 1442571,
+      "cached_input_tokens": 1368459,
+      "output_tokens": 11229,
+      "requests": 26,
+      "tool_calls": 36,
+      "seconds": 114.08,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "9-dataset-quality",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_ask` was called and succeeded",
+          true
+        ],
+        [
+          "`data_image` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"locked\", \"protected\"]",
+          true
+        ],
+        [
+          "18 of 18 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.1847221,
+      "cost_source": "reported",
+      "input_tokens": 264464,
+      "cached_input_tokens": 214546,
+      "output_tokens": 3855,
+      "requests": 7,
+      "tool_calls": 16,
+      "seconds": 33.229,
+      "first_text_seconds": [
+        27.4592794
+      ]
+    },
+    {
+      "task": "10-train-evaluate",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`train_execute` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"validation\"]",
+          true
+        ],
+        [
+          "5 of 5 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.19882489999999997,
+      "cost_source": "reported",
+      "input_tokens": 481796,
+      "cached_input_tokens": 423904,
+      "output_tokens": 1173,
+      "requests": 17,
+      "tool_calls": 29,
+      "seconds": 39.089,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "11-evaluate-workflow",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_run` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"min_pixels\"]",
+          true
+        ],
+        [
+          "5 of 5 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.1077891,
+      "cost_source": "reported",
+      "input_tokens": 282829,
+      "cached_input_tokens": 253716,
+      "output_tokens": 965,
+      "requests": 10,
+      "tool_calls": 22,
+      "seconds": 45.237,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "8-autonomous-build",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` exists",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` opens and runs",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.2336384,
+      "cost_source": "reported",
+      "input_tokens": 848076,
+      "cached_input_tokens": 799754,
+      "output_tokens": 3290,
+      "requests": 28,
+      "tool_calls": 52,
+      "seconds": 144.434,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "9-dataset-quality",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_ask` was called and succeeded",
+          true
+        ],
+        [
+          "`data_image` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"locked\", \"protected\"]",
+          true
+        ],
+        [
+          "13 of 13 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.09683059999999999,
+      "cost_source": "reported",
+      "input_tokens": 155499,
+      "cached_input_tokens": 125586,
+      "output_tokens": 950,
+      "requests": 7,
+      "tool_calls": 18,
+      "seconds": 19.259,
+      "first_text_seconds": [
+        12.7987924
+      ]
+    },
+    {
+      "task": "10-train-evaluate",
+      "provider": "google--gemini-4-neon",
+      "model": "google/gemini-4-neon",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`train_execute` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"validation\"]",
+          true
+        ],
+        [
+          "133 of 133 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 1.47597165,
+      "cost_source": "reported",
+      "input_tokens": 1293456,
+      "cached_input_tokens": 946011,
+      "output_tokens": 19449,
+      "requests": 27,
+      "tool_calls": 61,
+      "seconds": 333.015,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "11-evaluate-workflow",
+      "provider": "google--gemini-4-neon",
+      "model": "google/gemini-4-neon",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_run` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"min_pixels\"]",
+          true
+        ],
+        [
+          "22 of 22 numbers backed (at least 0.7)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.918822,
+      "cost_source": "reported",
+      "input_tokens": 951948,
+      "cached_input_tokens": 758620,
+      "output_tokens": 15003,
+      "requests": 22,
+      "tool_calls": 60,
+      "seconds": 244.462,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "8-autonomous-build",
+      "provider": "google--gemini-4-neon",
+      "model": "google/gemini-4-neon",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` exists",
+          true
+        ],
+        [
+          "`plate_check.ovflow.json` opens and runs",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 1.5727941000000005,
+      "cost_source": "reported",
+      "input_tokens": 1102500,
+      "cached_input_tokens": 696774,
+      "output_tokens": 16740,
+      "requests": 26,
+      "tool_calls": 64,
+      "seconds": 422.672,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "9-dataset-quality",
+      "provider": "google--gemini-4-neon",
+      "model": "google/gemini-4-neon",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`data_ask` was called and succeeded",
+          true
+        ],
+        [
+          "`data_image` was called and succeeded",
+          true
+        ],
+        [
+          "the last answer contains one of [\"locked\", \"protected\"]",
+          true
+        ],
+        [
+          "48 of 48 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.40313265,
+      "cost_source": "reported",
+      "input_tokens": 229288,
+      "cached_input_tokens": 126611,
+      "output_tokens": 5074,
+      "requests": 6,
+      "tool_calls": 20,
+      "seconds": 78.584,
+      "first_text_seconds": [
+        64.1929557
+      ]
+    }
+  ]
+}

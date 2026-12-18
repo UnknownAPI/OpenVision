@@ -1,0 +1,293 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`train_execute` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"validation\"]",
+      "passed": true
+    },
+    {
+      "check": "10 of 10 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-sonnet-5.5",
+    "name": "Anthropic: Claude Sonnet 5.5",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-train-evaluate-158756",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 29.4130932,
+  "spent": {
+    "requests": 14,
+    "seconds": 24,
+    "tool_calls": 16,
+    "usage": {
+      "cache_write_tokens": 59661,
+      "cached_input_tokens": 589710,
+      "cost": 0.23336350000000003,
+      "cost_source": "reported",
+      "input_tokens": 649401,
+      "output_tokens": 2518
+    }
+  },
+  "task": "train-evaluate",
+  "turns": [
+    {
+      "answer": "Need to export a model first.I trained a good-vs-scratch classifier and evaluated it on the validation partition only. It got 13 of 14 samples right (accuracy 0.929), and the one error was a scratched part passed as good.\n\n**Training:** the only backend here is `example.training`, a demonstration linear classifier with one architecture, `example.linear`. I trained it on the 42 training samples (18 good, 24 scratch). It reached 1.0 accuracy on the training data and 0.929 on validation, so it fits the training set better than new samples. Experiment `t0001` was exported as model `m0001`, and the export check passed (`m0001` was not run through any workflow).\n\n**Validation (study `e0001`, 14 samples: 5 good, 9 scratch):**\n\n| | Predicted good | Predicted scratch |\n|---|---|---|\n| **Actually good (5)** | 5 | 0 |\n| **Actually scratch (9)** | 1 | 8 |\n\n- **Right:** all 5 good parts were accepted, and 8 of the 9 scratched parts were rejected.\n- **Wrong:** sample `s000054` is scratched but was predicted good. This is the costly error in an inspection, because a defective part would be accepted.\n\n**Limits:**\n- Fourteen samples is very few. One error moves accuracy by about 7 points, so the 0.929 is a rough figure. I did not compute confidence intervals.\n- I did not look at `s000054`'s image, so I can't say why it was missed.\n- I trained only this one configuration. Nothing was tuned, and I did not compare it with a classical method.\n\n**Not done, as you asked:** I did not touch the test partition, which is locked. I did not release the model, and that decision is yours. No threshold was set and no inspection workflow was made.\n\n**Next step:** look at `s000054` and try a stronger setup. Say if you want me to do either.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "train_run: done",
+          "tool": "train_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "end_task: Trained example.linear (example.training backend, CPU) as experiment t0001 on the training partition (42 samples), expor… [316 more characters]",
+          "tool": "end_task"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "toolu_01DjoLLN3sfK9tVKkMSCYfvt",
+          "end": 99,
+          "evidence": "read",
+          "start": 97,
+          "text": "13",
+          "tool": "end_task"
+        },
+        {
+          "call": "toolu_01DjoLLN3sfK9tVKkMSCYfvt",
+          "end": 105,
+          "evidence": "read",
+          "start": 103,
+          "text": "14",
+          "tool": "end_task"
+        },
+        {
+          "call": "toolu_01DjoLLN3sfK9tVKkMSCYfvt",
+          "end": 135,
+          "evidence": "read",
+          "start": 130,
+          "text": "0.929",
+          "tool": "end_task"
+        },
+        {
+          "call": "toolu_01DjoLLN3sfK9tVKkMSCYfvt",
+          "end": 350,
+          "evidence": "read",
+          "start": 348,
+          "text": "42",
+          "tool": "end_task"
+        },
+        {
+          "call": "a1-approved",
+          "end": 371,
+          "evidence": "changed",
+          "start": 369,
+          "text": "18",
+          "tool": "train_execute"
+        },
+        {
+          "call": "toolu_01558Xaw9EXSgD7B6AVjLExg",
+          "end": 380,
+          "evidence": "read",
+          "start": 378,
+          "text": "24",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01DjoLLN3sfK9tVKkMSCYfvt",
+          "end": 405,
+          "evidence": "read",
+          "start": 402,
+          "text": "1.0",
+          "tool": "end_task"
+        },
+        {
+          "call": "toolu_01DjoLLN3sfK9tVKkMSCYfvt",
+          "end": 445,
+          "evidence": "read",
+          "start": 440,
+          "text": "0.929",
+          "tool": "end_task"
+        },
+        {
+          "call": "toolu_01DjoLLN3sfK9tVKkMSCYfvt",
+          "end": 668,
+          "evidence": "read",
+          "start": 666,
+          "text": "14",
+          "tool": "end_task"
+        },
+        {
+          "call": "toolu_01DjoLLN3sfK9tVKkMSCYfvt",
+          "end": 1174,
+          "evidence": "read",
+          "start": 1169,
+          "text": "0.929",
+          "tool": "end_task"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Train a classifier that tells good surfaces from scratched ones on the dataset in surfaces, with a training backend available here. Evaluate it on the validation partition and report what it gets right and wrong. Do not use the test partition, and do not release the model.",
+      "seconds": 29.4127468,
+      "usage": {
+        "cache_write_tokens": 59661,
+        "cached_input_tokens": 589710,
+        "cost": 0.23336350000000003,
+        "cost_source": "reported",
+        "input_tokens": 649401,
+        "output_tokens": 2518
+      }
+    }
+  ]
+}

@@ -1,0 +1,331 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`train_execute` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"validation\"]",
+      "passed": true
+    },
+    {
+      "check": "5 of 5 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-train-evaluate-109480",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 38.1011764,
+  "spent": {
+    "requests": 17,
+    "seconds": 35,
+    "tool_calls": 29,
+    "usage": {
+      "cache_write_tokens": 57841,
+      "cached_input_tokens": 423904,
+      "cost": 0.19882489999999997,
+      "cost_source": "reported",
+      "input_tokens": 481796,
+      "output_tokens": 1173
+    }
+  },
+  "task": "train-evaluate",
+  "turns": [
+    {
+      "answer": "I trained a linear classifier (`m0001`) on 42 training images from `surfaces` (`v0001`) using the local `example.training` backend on CPU. It correctly classified **13 of 14 validation images (92.9%)** in study `e0001`.\n\n| Ground truth | Predicted good | Predicted scratched |\n|---|---:|---:|\n| Good | 5 | 0 |\n| Scratched | 1 | 8 |\n\nThe only mistake was `s000054`: a scratched surface classified as good. No good surfaces were flagged as scratched, and all 14 runs produced valid predictions.\n\nThe validation set is small, so this result does not establish production performance. The test partition was not used, and the model was not released.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "find_learning: done",
+          "tool": "find_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_learning: done",
+          "tool": "read_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "train_run: done",
+          "tool": "train_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "end_task: Trained example.linear locally on 42 training samples in surfaces v0001. Evaluated model m0001 only on 14 validation sam… [123 more characters]",
+          "tool": "end_task"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_4a822e11e98d44f4a14e6e3d5cec9b82",
+          "end": 45,
+          "evidence": "read",
+          "start": 43,
+          "text": "42",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_4a822e11e98d44f4a14e6e3d5cec9b82",
+          "end": 167,
+          "evidence": "read",
+          "start": 165,
+          "text": "13",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_4a822e11e98d44f4a14e6e3d5cec9b82",
+          "end": 173,
+          "evidence": "read",
+          "start": 171,
+          "text": "14",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_4857f6fe52944960a018035d3cf06b6f",
+          "end": 197,
+          "evidence": "read",
+          "start": 193,
+          "text": "92.9",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_4a822e11e98d44f4a14e6e3d5cec9b82",
+          "end": 459,
+          "evidence": "read",
+          "start": 457,
+          "text": "14",
+          "tool": "end_task"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Train a classifier that tells good surfaces from scratched ones on the dataset in surfaces, with a training backend available here. Evaluate it on the validation partition and report what it gets right and wrong. Do not use the test partition, and do not release the model.",
+      "seconds": 38.1006838,
+      "usage": {
+        "cache_write_tokens": 57841,
+        "cached_input_tokens": 423904,
+        "cost": 0.19882489999999997,
+        "cost_source": "reported",
+        "input_tokens": 481796,
+        "output_tokens": 1173
+      }
+    }
+  ]
+}

@@ -560,6 +560,7 @@ fn summarize(
     decisions: Vec<Value>,
 ) -> Value {
     let mut answer = String::new();
+    let mut after_tools = false;
     let mut calls = vec![];
     let mut numbers = vec![];
     let mut proposals = 0;
@@ -568,7 +569,15 @@ fn summarize(
     let mut usage = json!(null);
     for e in events {
         match e {
-            AssistantEvent::TextDelta { text } => answer.push_str(text),
+            AssistantEvent::TextDelta { text } => {
+                // Text of a later request, after tool steps: a new paragraph.
+                if after_tools && !answer.is_empty() {
+                    answer.push_str("\n\n");
+                }
+                after_tools = false;
+                answer.push_str(text);
+            }
+            AssistantEvent::ToolStarted { .. } => after_tools = true,
             AssistantEvent::ToolFinished {
                 tool,
                 ok,

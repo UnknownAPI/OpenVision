@@ -2944,6 +2944,13 @@ fn an_agent_finds_how_a_task_is_solved_and_starts_from_a_working_example() {
         json!({"id": "openvision.example.precision", "folder": "start/precision"}),
     );
     assert!(again["written"].as_array().unwrap().is_empty(), "{again}");
+    // Into the project itself, named as `.`.
+    let here = call(
+        &mut s,
+        "copy_example",
+        json!({"id": "openvision.example.precision", "folder": "."}),
+    );
+    assert!(!here["written"].as_array().unwrap().is_empty(), "{here}");
     // Never into the person's folder; and copying needs the write grant.
     let reserved = fail(
         &mut s,

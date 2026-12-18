@@ -699,9 +699,14 @@ impl AgentService {
         );
         // The folder is checked as the place of a file in it: under a root,
         // never in `.openvision`, made where missing.
-        let probe = self
-            .config
-            .writable_creating(&format!("{folder}/{short}.ovflow.json"))?;
+        // `.` or nothing: the project itself.
+        let folder = folder.trim_start_matches("./").trim_start_matches(".\\");
+        let probe_path = if folder.is_empty() || folder == "." {
+            format!("{short}.ovflow.json")
+        } else {
+            format!("{folder}/{short}.ovflow.json")
+        };
+        let probe = self.config.writable_creating(&probe_path)?;
         let target = probe
             .parent()
             .ok_or_else(|| ToolError::invalid_arguments(format!("`{folder}` names no folder")))?;
