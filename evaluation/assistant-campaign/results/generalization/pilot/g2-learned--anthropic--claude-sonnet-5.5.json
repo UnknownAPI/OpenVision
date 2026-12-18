@@ -175,7 +175,7 @@
         {
           "evidence": "failed",
           "ok": false,
-          "summary": "train_execute: the environment of `openvision.torch` is not installed: `ov train setup openvision.torch` installs it into `C:\\Users\\birli\\Documents\\rust\\OpenVision-m9.5\\traini… [49 more characters]",
+          "summary": "train_execute: the environment of `openvision.torch` is not installed: `ov train setup openvision.torch` installs it into `~\\Documents\\rust\\OpenVision-m9.5\\traini… [49 more characters]",
           "tool": "train_execute"
         },
         {
