@@ -146,14 +146,14 @@ impl AgentService {
             | Request::Environment { .. }
             | Request::Architecture { .. }
             | Request::Selectors {} => PathBuf::new(),
-            _ => self.config.existing(string(args, "dataset")?)?,
+            _ => plain(self.config.existing(string(args, "dataset")?)?),
         };
         for (what, path) in request.paths() {
             let place = match what {
                 PathUse::Read => self.config.existing(path)?,
                 PathUse::Write => self.config.writable(path)?,
             };
-            *path = place.to_string_lossy().into_owned();
+            *path = plain(place).to_string_lossy().into_owned();
         }
         let by = Author {
             name: "agent (MCP)".into(),
@@ -236,4 +236,40 @@ fn operations(args: &Args) -> Result<Value, ToolError> {
         ));
     }
     Ok(result("train_operations", json!({ "operations": all })))
+}
+
+/// A resolved path in its ordinary form: Windows' verbatim prefix (`\\?\C:\…`)
+/// taken off where the path needs none (a drive letter, under the length
+/// limit). Training workers are other programs, which join file names with
+/// `/`; a verbatim path takes no `/`, and the export failed on it.
+fn plain(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.len() < 240 && rest.as_bytes().get(1) == Some(&b':') => {
+            PathBuf::from(rest)
+        }
+        _ => path,
+    }
+}
+
+#[cfg(test)]
+mod plain_tests {
+    use super::*;
+
+    #[test]
+    fn a_verbatim_path_is_given_to_a_worker_in_its_ordinary_form() {
+        assert_eq!(
+            plain(PathBuf::from(r"\\?\C:\p\set")),
+            PathBuf::from(r"C:\p\set")
+        );
+        // A share, or a path too long for the ordinary form, stays as it is.
+        assert_eq!(
+            plain(PathBuf::from(r"\\?\UNC\host\share")),
+            PathBuf::from(r"\\?\UNC\host\share")
+        );
+        assert_eq!(
+            plain(PathBuf::from("/home/p/set")),
+            PathBuf::from("/home/p/set")
+        );
+    }
 }

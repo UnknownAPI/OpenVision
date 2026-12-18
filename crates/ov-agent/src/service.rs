@@ -1063,17 +1063,22 @@ impl AgentService {
         .filter(|p| self.config.allows(*p))
         .map(Permission::name)
         .collect();
-        // By name: a client knows where its roots are; their full path would
-        // tell the folders above them.
-        let roots: Vec<String> = self
-            .config
-            .roots
-            .iter()
-            .map(|r| {
-                r.file_name()
-                    .map_or_else(|| ".".to_owned(), |n| n.to_string_lossy().into_owned())
-            })
-            .collect();
+        // A single root is `.`: every path a tool takes or gives is relative
+        // to it (its name read as a folder in it misled a model). Several are
+        // named, as paths name them. Never their full path, which would tell
+        // the folders above them.
+        let roots: Vec<String> = if self.config.roots.len() == 1 {
+            vec![".".to_owned()]
+        } else {
+            self.config
+                .roots
+                .iter()
+                .map(|r| {
+                    r.file_name()
+                        .map_or_else(|| ".".to_owned(), |n| n.to_string_lossy().into_owned())
+                })
+                .collect()
+        };
         result(
             "server_info",
             json!({
