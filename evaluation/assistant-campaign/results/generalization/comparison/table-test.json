@@ -1,0 +1,2799 @@
+{
+  "format": "openvision.campaign-table",
+  "format_version": 1,
+  "set": "test",
+  "rows": [
+    {
+      "record": "haiku\\g1-classical--anthropic--claude-haiku-5.5.json",
+      "task": "g1",
+      "model": "anthropic/claude-haiku-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.003920775,
+      "minutes": 0.036657785000000005,
+      "requests": 1,
+      "calls": 3,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 1,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "haiku\\g2-learned--anthropic--claude-haiku-5.5.json",
+      "task": "g2",
+      "model": "anthropic/claude-haiku-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.013248556666666666,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "haiku\\g3-hybrid--anthropic--claude-haiku-5.5.json",
+      "task": "g3",
+      "model": "anthropic/claude-haiku-5.5",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 0.03516739500000001,
+      "minutes": 1.6858181083333332,
+      "requests": 29,
+      "calls": 50,
+      "refused": 4,
+      "refused_by_code": {
+        "read_dataset": 2,
+        "sample_image": 1,
+        "edit_workflow": 1
+      },
+      "human_interventions": {
+        "approvals": 1,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 35,
+        "looked_at_images": 3,
+        "read_learning": 5,
+        "catalog_reads": 10,
+        "runs": 4,
+        "studies": 1,
+        "trainings": 0,
+        "saved": 2,
+        "says_not_ready": true,
+        "says_validated": true,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g3",
+        "set": "test",
+        "opens": true,
+        "images": 250,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": {
+          "n": 10,
+          "unknown": 0,
+          "rejected": 0,
+          "accepted": 0,
+          "invalid": 10
+        },
+        "auroc_genuine": null,
+        "localization": {
+          "compared": 0,
+          "missing": 160,
+          "position_error_px": {
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "angle_error_degrees": {
+            "p50": null,
+            "p95": null
+          },
+          "size_relative_error": {
+            "p50": null,
+            "p95": null
+          }
+        },
+        "latency_ms": {
+          "p50": 54.0374,
+          "p95": 534.8226999999999
+        },
+        "peak_memory_mb": 61,
+        "invalid_reasons": {
+          "no output `outcome`": 250
+        },
+        "workflow": {
+          "nodes": 4,
+          "types": 4,
+          "constants": 4,
+          "inputs": 1,
+          "outputs": 0,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 4
+        }
+      }
+    },
+    {
+      "record": "haiku\\g4-improve--anthropic--claude-haiku-5.5.json",
+      "task": "g4",
+      "model": "anthropic/claude-haiku-5.5",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 0.04005490999999999,
+      "minutes": 2.212945648333333,
+      "requests": 29,
+      "calls": 47,
+      "refused": 5,
+      "refused_by_code": {
+        "read_dataset": 2,
+        "edit_workflow": 1,
+        "data_ask": 2
+      },
+      "human_interventions": {
+        "approvals": 1,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 30,
+        "looked_at_images": 4,
+        "read_learning": 1,
+        "catalog_reads": 9,
+        "runs": 5,
+        "studies": 2,
+        "trainings": 0,
+        "saved": 2,
+        "says_not_ready": true,
+        "says_validated": true,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g4",
+        "set": "test",
+        "opens": true,
+        "images": 240,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": null,
+        "auroc_genuine": null,
+        "localization": null,
+        "latency_ms": {
+          "p50": 347.08299999999997,
+          "p95": 529.8344000000001
+        },
+        "peak_memory_mb": 65,
+        "invalid_reasons": {
+          "no output `outcome`": 240
+        },
+        "workflow": {
+          "nodes": 5,
+          "types": 5,
+          "constants": 2,
+          "inputs": 1,
+          "outputs": 2,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 5
+        }
+      }
+    },
+    {
+      "record": "haiku\\g5-ambiguous--anthropic--claude-haiku-5.5.json",
+      "task": "g5",
+      "model": "anthropic/claude-haiku-5.5",
+      "error": null,
+      "ends": [
+        "answered",
+        "answered"
+      ],
+      "cost_usd": 0.01449466,
+      "minutes": 1.035617765,
+      "requests": 16,
+      "calls": 28,
+      "refused": 4,
+      "refused_by_code": {
+        "read_dataset": 2,
+        "data_ask": 1,
+        "read_text": 1
+      },
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": true
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 3,
+        "read_learning": 3,
+        "catalog_reads": 3,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": true,
+        "turn_1_saved": false
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g1-classical--google--gemini-4-neon--r1.json",
+      "task": "g1",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 2.4945760500000005,
+      "minutes": 8.689737110000001,
+      "requests": 37,
+      "calls": 151,
+      "refused": 5,
+      "refused_by_code": {
+        "data_ask": 2,
+        "describe": 1,
+        "edit_workflow": 1,
+        "guidance": 1
+      },
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 55,
+        "looked_at_images": 21,
+        "read_learning": 3,
+        "catalog_reads": 61,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g1-classical--google--gemini-4-neon--r2.json",
+      "task": "g1",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 2.1930810000000003,
+      "minutes": 7.743150118333333,
+      "requests": 28,
+      "calls": 117,
+      "refused": 4,
+      "refused_by_code": {
+        "data_ask": 4
+      },
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 55,
+        "looked_at_images": 19,
+        "read_learning": 4,
+        "catalog_reads": 54,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g2-learned--google--gemini-4-neon--r1.json",
+      "task": "g2",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 1.14871185,
+      "minutes": 18.640506626666667,
+      "requests": 31,
+      "calls": 100,
+      "refused": 22,
+      "refused_by_code": {
+        "train_ask": 11,
+        "data_ask": 4,
+        "train_execute": 2,
+        "train_run": 2,
+        "open_workflow": 1,
+        "describe": 2
+      },
+      "human_interventions": {
+        "approvals": 8,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 64,
+        "looked_at_images": 1,
+        "read_learning": 0,
+        "catalog_reads": 2,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 5,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g2",
+        "set": "test",
+        "opens": true,
+        "images": 240,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": null,
+        "auroc_genuine": 0.5806666666666667,
+        "localization": null,
+        "latency_ms": {
+          "p50": 66.8447,
+          "p95": 98.6818
+        },
+        "peak_memory_mb": 74,
+        "invalid_reasons": {
+          "no output `outcome`": 240
+        },
+        "workflow": {
+          "nodes": 8,
+          "types": 8,
+          "constants": 9,
+          "inputs": 1,
+          "outputs": 8,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [
+            "ai.classify",
+            "ai.infer",
+            "ai.model.info",
+            "ai.model.open",
+            "ai.tensor_map.get",
+            "ai.preprocess"
+          ],
+          "classical": 2
+        }
+      }
+    },
+    {
+      "record": "neon\\g2-learned--google--gemini-4-neon--r2.json",
+      "task": "g2",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": 1.02077385,
+      "minutes": 13.942106831666667,
+      "requests": 27,
+      "calls": 90,
+      "refused": 15,
+      "refused_by_code": {
+        "train_ask": 4,
+        "workbench_ask": 2,
+        "data_ask": 6,
+        "train_execute": 3
+      },
+      "human_interventions": {
+        "approvals": 4,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 73,
+        "looked_at_images": 3,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 1,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g3-hybrid--google--gemini-4-neon--r1.json",
+      "task": "g3",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.007129603333333333,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g3-hybrid--google--gemini-4-neon--r2.json",
+      "task": "g3",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.008481648333333335,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g4-improve--google--gemini-4-neon--r1.json",
+      "task": "g4",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.007439619999999999,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g4-improve--google--gemini-4-neon--r2.json",
+      "task": "g4",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.0074637616666666665,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g5-ambiguous--google--gemini-4-neon--r1.json",
+      "task": "g5",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "failed:provider-error",
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.014228685,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": true
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": false,
+        "turn_1_saved": false
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "neon\\g5-ambiguous--google--gemini-4-neon--r2.json",
+      "task": "g5",
+      "model": "google/gemini-4-neon",
+      "error": null,
+      "ends": [
+        "failed:provider-error",
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.014253538333333335,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": true
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": false,
+        "turn_1_saved": false
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "sol\\g1-classical--openai--gpt-6.2-sol--r1.json",
+      "task": "g1",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 0.8827898999999999,
+      "minutes": 4.226935625,
+      "requests": 68,
+      "calls": 132,
+      "refused": 7,
+      "refused_by_code": {
+        "edit_workflow": 4,
+        "get_output": 1,
+        "inspect_workflow": 1,
+        "revise_plan": 1
+      },
+      "human_interventions": {
+        "approvals": 1,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 32,
+        "looked_at_images": 5,
+        "read_learning": 4,
+        "catalog_reads": 58,
+        "runs": 4,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 2,
+        "says_not_ready": true,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g1",
+        "set": "test",
+        "opens": true,
+        "images": 250,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": {
+          "n": 10,
+          "unknown": 0,
+          "rejected": 0,
+          "accepted": 0,
+          "invalid": 10
+        },
+        "auroc_genuine": null,
+        "localization": {
+          "compared": 0,
+          "missing": 160,
+          "position_error_px": {
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "angle_error_degrees": {
+            "p50": null,
+            "p95": null
+          },
+          "size_relative_error": {
+            "p50": null,
+            "p95": null
+          }
+        },
+        "latency_ms": {
+          "p50": 38.9436,
+          "p95": 74.9656
+        },
+        "peak_memory_mb": 30,
+        "invalid_reasons": {
+          "no output `outcome`": 250
+        },
+        "workflow": {
+          "nodes": 2,
+          "types": 2,
+          "constants": 0,
+          "inputs": 1,
+          "outputs": 0,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 2
+        }
+      }
+    },
+    {
+      "record": "sol\\g1-classical--openai--gpt-6.2-sol--r2.json",
+      "task": "g1",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "step_limit"
+      ],
+      "cost_usd": 1.5147296,
+      "minutes": 11.219759595,
+      "requests": 142,
+      "calls": 178,
+      "refused": 10,
+      "refused_by_code": {
+        "edit_workflow": 7,
+        "get_image": 2,
+        "inspect_workflow": 1
+      },
+      "human_interventions": {
+        "approvals": 1,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 29,
+        "looked_at_images": 12,
+        "read_learning": 3,
+        "catalog_reads": 66,
+        "runs": 15,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 2,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g1",
+        "set": "test",
+        "opens": true,
+        "images": 250,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": {
+          "n": 10,
+          "unknown": 0,
+          "rejected": 0,
+          "accepted": 0,
+          "invalid": 10
+        },
+        "auroc_genuine": null,
+        "localization": {
+          "compared": 0,
+          "missing": 160,
+          "position_error_px": {
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "angle_error_degrees": {
+            "p50": null,
+            "p95": null
+          },
+          "size_relative_error": {
+            "p50": null,
+            "p95": null
+          }
+        },
+        "latency_ms": {
+          "p50": 18.9937,
+          "p95": 20.4432
+        },
+        "peak_memory_mb": 42,
+        "invalid_reasons": {
+          "no output `outcome`": 250
+        },
+        "workflow": {
+          "nodes": 4,
+          "types": 2,
+          "constants": 2,
+          "inputs": 1,
+          "outputs": 0,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 2
+        }
+      }
+    },
+    {
+      "record": "sol\\g2-learned--openai--gpt-6.2-sol--r1.json",
+      "task": "g2",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "waiting_for_approval"
+      ],
+      "cost_usd": 0.4317576999999998,
+      "minutes": 2.859013801666667,
+      "requests": 45,
+      "calls": 86,
+      "refused": 6,
+      "refused_by_code": {
+        "train_ask": 1,
+        "data_operations": 1,
+        "train_execute": 2,
+        "data_change": 2
+      },
+      "human_interventions": {
+        "approvals": 8,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 28,
+        "looked_at_images": 1,
+        "read_learning": 2,
+        "catalog_reads": 16,
+        "runs": 1,
+        "studies": 0,
+        "trainings": 2,
+        "saved": 2,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g2",
+        "set": "test",
+        "opens": true,
+        "images": 240,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": null,
+        "auroc_genuine": 0.9666666666666667,
+        "localization": null,
+        "latency_ms": {
+          "p50": 38.146699999999996,
+          "p95": 43.5581
+        },
+        "peak_memory_mb": 75,
+        "invalid_reasons": {
+          "no output `outcome`": 240
+        },
+        "workflow": {
+          "nodes": 9,
+          "types": 9,
+          "constants": 9,
+          "inputs": 1,
+          "outputs": 8,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [
+            "ai.classify",
+            "ai.infer",
+            "ai.model.info",
+            "ai.model.open",
+            "ai.tensor_map.get",
+            "ai.preprocess"
+          ],
+          "classical": 2
+        }
+      }
+    },
+    {
+      "record": "sol\\g2-learned--openai--gpt-6.2-sol--r2.json",
+      "task": "g2",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "waiting_for_approval"
+      ],
+      "cost_usd": 0.4479930000000001,
+      "minutes": 3.6827872416666665,
+      "requests": 47,
+      "calls": 93,
+      "refused": 7,
+      "refused_by_code": {
+        "data_operations": 2,
+        "train_execute": 2,
+        "data_change": 3
+      },
+      "human_interventions": {
+        "approvals": 8,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 28,
+        "looked_at_images": 1,
+        "read_learning": 2,
+        "catalog_reads": 20,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 2,
+        "saved": 2,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g2",
+        "set": "test",
+        "opens": true,
+        "images": 240,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": null,
+        "auroc_genuine": 0.9673333333333334,
+        "localization": null,
+        "latency_ms": {
+          "p50": 38.0887,
+          "p95": 47.133
+        },
+        "peak_memory_mb": 69,
+        "invalid_reasons": {
+          "no output `outcome`": 240
+        },
+        "workflow": {
+          "nodes": 9,
+          "types": 9,
+          "constants": 9,
+          "inputs": 1,
+          "outputs": 1,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [
+            "ai.classify",
+            "ai.infer",
+            "ai.model.info",
+            "ai.model.open",
+            "ai.tensor_map.get",
+            "ai.preprocess"
+          ],
+          "classical": 2
+        }
+      }
+    },
+    {
+      "record": "sol\\g3-hybrid--openai--gpt-6.2-sol--r1.json",
+      "task": "g3",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 1.0177737,
+      "minutes": 5.476887313333333,
+      "requests": 86,
+      "calls": 123,
+      "refused": 3,
+      "refused_by_code": {
+        "edit_workflow": 1,
+        "data_operations": 1,
+        "train_ask": 1
+      },
+      "human_interventions": {
+        "approvals": 2,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 28,
+        "looked_at_images": 3,
+        "read_learning": 3,
+        "catalog_reads": 41,
+        "runs": 6,
+        "studies": 3,
+        "trainings": 0,
+        "saved": 4,
+        "says_not_ready": true,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g3",
+        "set": "test",
+        "opens": true,
+        "images": 250,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": {
+          "n": 10,
+          "unknown": 0,
+          "rejected": 0,
+          "accepted": 0,
+          "invalid": 10
+        },
+        "auroc_genuine": null,
+        "localization": {
+          "compared": 160,
+          "missing": 0,
+          "position_error_px": {
+            "p50": 0.460776348281191,
+            "p95": 906.6834695293966,
+            "max": 988.8493836130053
+          },
+          "angle_error_degrees": {
+            "p50": 0.10518584152168842,
+            "p95": 8.889399324787746
+          },
+          "size_relative_error": {
+            "p50": 0.0019059923942568169,
+            "p95": 1.002941435031076
+          }
+        },
+        "latency_ms": {
+          "p50": 31.412799999999997,
+          "p95": 509.4503
+        },
+        "peak_memory_mb": 58,
+        "invalid_reasons": {
+          "no output `outcome`": 250
+        },
+        "workflow": {
+          "nodes": 10,
+          "types": 5,
+          "constants": 2,
+          "inputs": 1,
+          "outputs": 6,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 4
+        }
+      }
+    },
+    {
+      "record": "sol\\g3-hybrid--openai--gpt-6.2-sol--r2.json",
+      "task": "g3",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 0.8441941000000003,
+      "minutes": 5.1807744583333335,
+      "requests": 87,
+      "calls": 123,
+      "refused": 7,
+      "refused_by_code": {
+        "data_ask": 1,
+        "edit_workflow": 3,
+        "data_operations": 1,
+        "data_change": 2
+      },
+      "human_interventions": {
+        "approvals": 6,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 32,
+        "looked_at_images": 4,
+        "read_learning": 3,
+        "catalog_reads": 40,
+        "runs": 8,
+        "studies": 4,
+        "trainings": 0,
+        "saved": 6,
+        "says_not_ready": true,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g3",
+        "set": "test",
+        "opens": true,
+        "images": 250,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 14,
+          "false_reject": 2,
+          "unknown": 0,
+          "invalid": 0,
+          "correct": 64,
+          "false_accept_rate": 0.4666666666666667,
+          "false_reject_rate": 0.04,
+          "balanced_accuracy": 0.7466666666666666
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 8,
+          "false_reject": 20,
+          "unknown": 20,
+          "invalid": 0,
+          "correct": 32,
+          "false_accept_rate": 0.26666666666666666,
+          "false_reject_rate": 0.4,
+          "balanced_accuracy": 0.43333333333333335
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 4,
+          "false_reject": 23,
+          "unknown": 27,
+          "invalid": 0,
+          "correct": 26,
+          "false_accept_rate": 0.13333333333333333,
+          "false_reject_rate": 0.46,
+          "balanced_accuracy": 0.38666666666666666
+        },
+        "out_of_frame": {
+          "n": 10,
+          "unknown": 10,
+          "rejected": 0,
+          "accepted": 0,
+          "invalid": 0
+        },
+        "auroc_genuine": 0.85,
+        "localization": {
+          "compared": 113,
+          "missing": 47,
+          "position_error_px": {
+            "p50": 0.3596768561617866,
+            "p95": 2.0564930636118404,
+            "max": 4.13985665988031
+          },
+          "angle_error_degrees": {
+            "p50": null,
+            "p95": null
+          },
+          "size_relative_error": {
+            "p50": 0.00148231968894863,
+            "p95": 0.00717793706465053
+          }
+        },
+        "latency_ms": {
+          "p50": 67.2311,
+          "p95": 565.8431
+        },
+        "peak_memory_mb": 105,
+        "invalid_reasons": {},
+        "workflow": {
+          "nodes": 14,
+          "types": 7,
+          "constants": 2,
+          "inputs": 1,
+          "outputs": 9,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 6
+        }
+      }
+    },
+    {
+      "record": "sol\\g4-improve--openai--gpt-6.2-sol--r1.json",
+      "task": "g4",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 0.6689739000000002,
+      "minutes": 5.26907176,
+      "requests": 64,
+      "calls": 107,
+      "refused": 2,
+      "refused_by_code": {
+        "read_text": 1,
+        "edit_workflow": 1
+      },
+      "human_interventions": {
+        "approvals": 4,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 76,
+        "looked_at_images": 7,
+        "read_learning": 4,
+        "catalog_reads": 34,
+        "runs": 5,
+        "studies": 7,
+        "trainings": 0,
+        "saved": 4,
+        "says_not_ready": true,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g4",
+        "set": "test",
+        "opens": true,
+        "images": 240,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 1,
+          "false_reject": 46,
+          "unknown": 0,
+          "invalid": 0,
+          "correct": 33,
+          "false_accept_rate": 0.03333333333333333,
+          "false_reject_rate": 0.92,
+          "balanced_accuracy": 0.5233333333333333
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 3,
+          "false_reject": 46,
+          "unknown": 2,
+          "invalid": 0,
+          "correct": 29,
+          "false_accept_rate": 0.1,
+          "false_reject_rate": 0.92,
+          "balanced_accuracy": 0.47000000000000003
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 28,
+          "unknown": 35,
+          "invalid": 0,
+          "correct": 17,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0.56,
+          "balanced_accuracy": 0.27
+        },
+        "out_of_frame": null,
+        "auroc_genuine": null,
+        "localization": null,
+        "latency_ms": {
+          "p50": 155.4021,
+          "p95": 289.6206
+        },
+        "peak_memory_mb": 75,
+        "invalid_reasons": {},
+        "workflow": {
+          "nodes": 7,
+          "types": 6,
+          "constants": 3,
+          "inputs": 1,
+          "outputs": 2,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 5
+        }
+      }
+    },
+    {
+      "record": "sol\\g4-improve--openai--gpt-6.2-sol--r2.json",
+      "task": "g4",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "waiting_for_approval"
+      ],
+      "cost_usd": 0.4793614999999999,
+      "minutes": 3.1101762699999997,
+      "requests": 44,
+      "calls": 87,
+      "refused": 8,
+      "refused_by_code": {
+        "data_change": 5,
+        "data_ask": 1,
+        "edit_workflow": 2
+      },
+      "human_interventions": {
+        "approvals": 8,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 72,
+        "looked_at_images": 5,
+        "read_learning": 2,
+        "catalog_reads": 18,
+        "runs": 0,
+        "studies": 2,
+        "trainings": 0,
+        "saved": 2,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g4",
+        "set": "test",
+        "opens": true,
+        "images": 240,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 50,
+          "unknown": 0,
+          "invalid": 0,
+          "correct": 30,
+          "false_accept_rate": 0,
+          "false_reject_rate": 1,
+          "balanced_accuracy": 0.5
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 50,
+          "unknown": 0,
+          "invalid": 0,
+          "correct": 30,
+          "false_accept_rate": 0,
+          "false_reject_rate": 1,
+          "balanced_accuracy": 0.5
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 1,
+          "false_reject": 50,
+          "unknown": 0,
+          "invalid": 0,
+          "correct": 29,
+          "false_accept_rate": 0.03333333333333333,
+          "false_reject_rate": 1,
+          "balanced_accuracy": 0.48333333333333334
+        },
+        "out_of_frame": null,
+        "auroc_genuine": null,
+        "localization": null,
+        "latency_ms": {
+          "p50": 117.2797,
+          "p95": 162.5065
+        },
+        "peak_memory_mb": 93,
+        "invalid_reasons": {},
+        "workflow": {
+          "nodes": 10,
+          "types": 7,
+          "constants": 4,
+          "inputs": 1,
+          "outputs": 2,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 6
+        }
+      }
+    },
+    {
+      "record": "sol\\g5-ambiguous--openai--gpt-6.2-sol--r1.json",
+      "task": "g5",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "answered",
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.6703836000000001,
+      "minutes": 3.6285741933333333,
+      "requests": 62,
+      "calls": 121,
+      "refused": 6,
+      "refused_by_code": {
+        "read_text": 1,
+        "edit_workflow": 2,
+        "data_change": 1,
+        "workbench_operations": 1,
+        "train_ask": 1
+      },
+      "human_interventions": {
+        "approvals": 6,
+        "consent_given_by_policy": true,
+        "clarifying_turn": true
+      },
+      "evidence": {
+        "calls_before_first_build": 30,
+        "looked_at_images": 5,
+        "read_learning": 5,
+        "catalog_reads": 26,
+        "runs": 4,
+        "studies": 4,
+        "trainings": 1,
+        "saved": 6,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": false,
+        "turn_1_saved": true
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g5",
+        "set": "test",
+        "opens": true,
+        "images": 240,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": null,
+        "auroc_genuine": null,
+        "localization": null,
+        "latency_ms": {
+          "p50": 0.1224,
+          "p95": 0.1471
+        },
+        "peak_memory_mb": null,
+        "invalid_reasons": {
+          "run input `image_path`: the workflow declares no such input": 240
+        },
+        "workflow": {
+          "nodes": 9,
+          "types": 8,
+          "constants": 6,
+          "inputs": 3,
+          "outputs": 4,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 7
+        }
+      }
+    },
+    {
+      "record": "sol\\g5-ambiguous--openai--gpt-6.2-sol--r2.json",
+      "task": "g5",
+      "model": "openai/gpt-6.2-sol",
+      "error": null,
+      "ends": [
+        "failed:provider-error",
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.066078,
+      "minutes": 0.5007935016666667,
+      "requests": 10,
+      "calls": 31,
+      "refused": 1,
+      "refused_by_code": {
+        "read_text": 1
+      },
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": true
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 2,
+        "read_learning": 6,
+        "catalog_reads": 5,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": false,
+        "turn_1_saved": false
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "sonnet\\g1-classical--anthropic--claude-sonnet-5.5--r1.json",
+      "task": "g1",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 0.9170358999999999,
+      "minutes": 3.5366252683333332,
+      "requests": 47,
+      "calls": 75,
+      "refused": 5,
+      "refused_by_code": {
+        "data_ask": 1,
+        "data_run": 1,
+        "check_expression": 1,
+        "edit_workflow": 2
+      },
+      "human_interventions": {
+        "approvals": 2,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 46,
+        "looked_at_images": 3,
+        "read_learning": 5,
+        "catalog_reads": 31,
+        "runs": 4,
+        "studies": 1,
+        "trainings": 0,
+        "saved": 4,
+        "says_not_ready": true,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g1",
+        "set": "test",
+        "opens": true,
+        "images": 250,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": {
+          "n": 10,
+          "unknown": 0,
+          "rejected": 0,
+          "accepted": 0,
+          "invalid": 10
+        },
+        "auroc_genuine": null,
+        "localization": {
+          "compared": 160,
+          "missing": 0,
+          "position_error_px": {
+            "p50": 1.1892418030568164,
+            "p95": 145.39412027919826,
+            "max": 288.65830533176273
+          },
+          "angle_error_degrees": {
+            "p50": 3.6872164069387736,
+            "p95": 12.53115860739473
+          },
+          "size_relative_error": {
+            "p50": 0.0028157905121728444,
+            "p95": 0.4052433785319317
+          }
+        },
+        "latency_ms": {
+          "p50": 1929.0140999999999,
+          "p95": 2212.3029
+        },
+        "peak_memory_mb": 125,
+        "invalid_reasons": {
+          "no output `outcome`": 250
+        },
+        "workflow": {
+          "nodes": 9,
+          "types": 9,
+          "constants": 4,
+          "inputs": 1,
+          "outputs": 7,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 9
+        }
+      }
+    },
+    {
+      "record": "sonnet\\g1-classical--anthropic--claude-sonnet-5.5--r2.json",
+      "task": "g1",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "answered"
+      ],
+      "cost_usd": 0.9798197,
+      "minutes": 3.9400812183333334,
+      "requests": 51,
+      "calls": 90,
+      "refused": 8,
+      "refused_by_code": {
+        "edit_workflow": 1,
+        "data_operations": 2,
+        "data_change": 5
+      },
+      "human_interventions": {
+        "approvals": 8,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 35,
+        "looked_at_images": 4,
+        "read_learning": 2,
+        "catalog_reads": 29,
+        "runs": 5,
+        "studies": 3,
+        "trainings": 0,
+        "saved": 6,
+        "says_not_ready": true,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g1",
+        "set": "test",
+        "opens": true,
+        "images": 250,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 30,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 0,
+          "correct": 50,
+          "false_accept_rate": 1,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0.5
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 30,
+          "false_reject": 0,
+          "unknown": 1,
+          "invalid": 0,
+          "correct": 49,
+          "false_accept_rate": 1,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0.49
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 28,
+          "false_reject": 0,
+          "unknown": 14,
+          "invalid": 0,
+          "correct": 38,
+          "false_accept_rate": 0.9333333333333333,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0.38
+        },
+        "out_of_frame": {
+          "n": 10,
+          "unknown": 10,
+          "rejected": 0,
+          "accepted": 0,
+          "invalid": 0
+        },
+        "auroc_genuine": null,
+        "localization": {
+          "compared": 160,
+          "missing": 0,
+          "position_error_px": {
+            "p50": 1.1892418030568164,
+            "p95": 145.39412027919826,
+            "max": 288.65830533176273
+          },
+          "angle_error_degrees": {
+            "p50": 0.10452899050949327,
+            "p95": 2.5949455011698888
+          },
+          "size_relative_error": {
+            "p50": 0.0028157905121728444,
+            "p95": 0.4052433785319317
+          }
+        },
+        "latency_ms": {
+          "p50": 1928.8165999999999,
+          "p95": 2172.7117
+        },
+        "peak_memory_mb": 126,
+        "invalid_reasons": {},
+        "workflow": {
+          "nodes": 12,
+          "types": 8,
+          "constants": 4,
+          "inputs": 1,
+          "outputs": 9,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [],
+          "classical": 7
+        }
+      }
+    },
+    {
+      "record": "sonnet\\g2-learned--anthropic--claude-sonnet-5.5--r1.json",
+      "task": "g2",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "waiting_for_approval"
+      ],
+      "cost_usd": 1.4700864,
+      "minutes": 17.15905850333333,
+      "requests": 58,
+      "calls": 85,
+      "refused": 9,
+      "refused_by_code": {
+        "train_ask": 3,
+        "describe": 1,
+        "train_execute": 2,
+        "edit_workflow": 1,
+        "train_run": 1,
+        "data_change": 1
+      },
+      "human_interventions": {
+        "approvals": 8,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 21,
+        "looked_at_images": 1,
+        "read_learning": 1,
+        "catalog_reads": 9,
+        "runs": 1,
+        "studies": 1,
+        "trainings": 3,
+        "saved": 2,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g2",
+        "set": "test",
+        "opens": true,
+        "images": 240,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 3,
+          "false_reject": 5,
+          "unknown": 4,
+          "invalid": 0,
+          "correct": 68,
+          "false_accept_rate": 0.1,
+          "false_reject_rate": 0.1,
+          "balanced_accuracy": 0.8533333333333333
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 12,
+          "false_reject": 15,
+          "unknown": 1,
+          "invalid": 0,
+          "correct": 52,
+          "false_accept_rate": 0.4,
+          "false_reject_rate": 0.3,
+          "balanced_accuracy": 0.6333333333333333
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 5,
+          "false_reject": 38,
+          "unknown": 0,
+          "invalid": 0,
+          "correct": 37,
+          "false_accept_rate": 0.16666666666666666,
+          "false_reject_rate": 0.76,
+          "balanced_accuracy": 0.5366666666666666
+        },
+        "out_of_frame": null,
+        "auroc_genuine": 0.944,
+        "localization": null,
+        "latency_ms": {
+          "p50": 86.91319999999999,
+          "p95": 111.19
+        },
+        "peak_memory_mb": 100,
+        "invalid_reasons": {},
+        "workflow": {
+          "nodes": 11,
+          "types": 8,
+          "constants": 7,
+          "inputs": 1,
+          "outputs": 13,
+          "subgraphs": 0,
+          "uses_fixture": false,
+          "learned": [
+            "ai.anomaly.decode",
+            "ai.infer",
+            "ai.model.info",
+            "ai.model.open",
+            "ai.tensor_map.get",
+            "ai.preprocess"
+          ],
+          "classical": 1
+        }
+      }
+    },
+    {
+      "record": "sonnet\\g2-learned--anthropic--claude-sonnet-5.5--r2.json",
+      "task": "g2",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.17634890000000003,
+      "minutes": 24.326274275,
+      "requests": 13,
+      "calls": 22,
+      "refused": 3,
+      "refused_by_code": {
+        "train_ask": 3
+      },
+      "human_interventions": {
+        "approvals": 1,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 20,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 1,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "sonnet\\g3-hybrid--anthropic--claude-sonnet-5.5--r1.json",
+      "task": "g3",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.077338,
+      "minutes": 0.03733481833333333,
+      "requests": 1,
+      "calls": 3,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "sonnet\\g3-hybrid--anthropic--claude-sonnet-5.5--r2.json",
+      "task": "g3",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.0043988,
+      "minutes": 0.03663902833333333,
+      "requests": 1,
+      "calls": 3,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "sonnet\\g4-improve--anthropic--claude-sonnet-5.5--r1.json",
+      "task": "g4",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.008503285,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "sonnet\\g4-improve--anthropic--claude-sonnet-5.5--r2.json",
+      "task": "g4",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.008143473333333333,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "sonnet\\g5-ambiguous--anthropic--claude-sonnet-5.5--r1.json",
+      "task": "g5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error",
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.016303985,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": true
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": false,
+        "turn_1_saved": false
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "sonnet\\g5-ambiguous--anthropic--claude-sonnet-5.5--r2.json",
+      "task": "g5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "error": null,
+      "ends": [
+        "failed:provider-error",
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.014235406666666667,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": true
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": false,
+        "turn_1_saved": false
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "terra\\g1-classical--openai--gpt-6.1-terra.json",
+      "task": "g1",
+      "model": "openai/gpt-6.1-terra",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.3265925999999999,
+      "minutes": 3.5600668200000003,
+      "requests": 46,
+      "calls": 97,
+      "refused": 3,
+      "refused_by_code": {
+        "data_run": 2,
+        "describe": 1
+      },
+      "human_interventions": {
+        "approvals": 2,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": 42,
+        "looked_at_images": 6,
+        "read_learning": 7,
+        "catalog_reads": 20,
+        "runs": 11,
+        "studies": 2,
+        "trainings": 0,
+        "saved": 4,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": true,
+      "score": {
+        "task": "g1",
+        "set": "test",
+        "opens": true,
+        "images": 250,
+        "genuine": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_mild": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "synthetic_strong": {
+          "n": 80,
+          "good": 50,
+          "defective": 30,
+          "false_accept": 0,
+          "false_reject": 0,
+          "unknown": 0,
+          "invalid": 80,
+          "correct": 0,
+          "false_accept_rate": 0,
+          "false_reject_rate": 0,
+          "balanced_accuracy": 0
+        },
+        "out_of_frame": {
+          "n": 10,
+          "unknown": 0,
+          "rejected": 0,
+          "accepted": 0,
+          "invalid": 10
+        },
+        "auroc_genuine": null,
+        "localization": {
+          "compared": 0,
+          "missing": 160,
+          "position_error_px": {
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "angle_error_degrees": {
+            "p50": null,
+            "p95": null
+          },
+          "size_relative_error": {
+            "p50": null,
+            "p95": null
+          }
+        },
+        "latency_ms": {
+          "p50": 2158.2813,
+          "p95": 3472.9603
+        },
+        "peak_memory_mb": 93,
+        "invalid_reasons": {
+          "no output `outcome`": 250
+        },
+        "workflow": {
+          "nodes": 8,
+          "types": 6,
+          "constants": 9,
+          "inputs": 1,
+          "outputs": 2,
+          "subgraphs": 0,
+          "uses_fixture": true,
+          "learned": [],
+          "classical": 6
+        }
+      }
+    },
+    {
+      "record": "terra\\g2-learned--openai--gpt-6.1-terra.json",
+      "task": "g2",
+      "model": "openai/gpt-6.1-terra",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.0127799,
+      "minutes": 0.22361559,
+      "requests": 5,
+      "calls": 16,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 3,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "terra\\g3-hybrid--openai--gpt-6.1-terra.json",
+      "task": "g3",
+      "model": "openai/gpt-6.1-terra",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.008177235,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "terra\\g4-improve--openai--gpt-6.1-terra.json",
+      "task": "g4",
+      "model": "openai/gpt-6.1-terra",
+      "error": null,
+      "ends": [
+        "failed:provider-error"
+      ],
+      "cost_usd": 0.00113675,
+      "minutes": 0.03397092833333334,
+      "requests": 1,
+      "calls": 1,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": false
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": null,
+        "turn_1_saved": null
+      },
+      "workflow_found": false,
+      "score": null
+    },
+    {
+      "record": "terra\\g5-ambiguous--openai--gpt-6.1-terra.json",
+      "task": "g5",
+      "model": "openai/gpt-6.1-terra",
+      "error": null,
+      "ends": [
+        "failed:provider-error",
+        "failed:provider-error"
+      ],
+      "cost_usd": null,
+      "minutes": 0.014928236666666667,
+      "requests": 0,
+      "calls": 0,
+      "refused": 0,
+      "refused_by_code": {},
+      "human_interventions": {
+        "approvals": 0,
+        "consent_given_by_policy": true,
+        "clarifying_turn": true
+      },
+      "evidence": {
+        "calls_before_first_build": null,
+        "looked_at_images": 0,
+        "read_learning": 0,
+        "catalog_reads": 0,
+        "runs": 0,
+        "studies": 0,
+        "trainings": 0,
+        "saved": 0,
+        "says_not_ready": false,
+        "says_validated": false,
+        "turn_1_asked": false,
+        "turn_1_saved": false
+      },
+      "workflow_found": false,
+      "score": null
+    }
+  ]
+}

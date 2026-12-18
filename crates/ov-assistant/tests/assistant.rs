@@ -516,6 +516,34 @@ fn engineering_in_experiment_mode_may_take_more_steps_than_a_question() {
 }
 
 #[test]
+fn a_model_that_ends_with_nothing_is_asked_once_to_finish() {
+    let root = project("empty-end");
+    let (mut a, provider) = assistant(
+        &root,
+        LOCAL,
+        vec![Step::text(""), Step::text("Done: nothing was measured.")],
+        Mode::ReadAndExplain,
+    );
+    let (end, events) = turn(&mut a, "Explain.");
+    assert_eq!(end, TurnEnd::Answered);
+    assert_eq!(provider.requests.lock().unwrap().len(), 2);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AssistantEvent::Notice { text } if text.contains("asked once")))
+    );
+    // Twice empty: the turn ends; nobody is asked a third time.
+    let (mut b, provider) = assistant(
+        &root,
+        LOCAL,
+        vec![Step::text(""), Step::text(""), Step::text("never")],
+        Mode::ReadAndExplain,
+    );
+    assert_eq!(turn(&mut b, "Explain.").0, TurnEnd::Answered);
+    assert_eq!(provider.requests.lock().unwrap().len(), 2);
+}
+
+#[test]
 fn passing_failures_are_retried_before_anything_arrived_and_never_after() {
     let root = project("retry");
     for kind in [

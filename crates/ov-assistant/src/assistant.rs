@@ -716,6 +716,7 @@ impl Assistant {
             Strategy::Minimal
         };
         let shape_ = Shape::for_model(self.model.capabilities.context_length, strategy);
+        let mut nudged = false;
         for _ in 0..self.settings.max_steps {
             if cancel.is_cancelled() {
                 return self.fail("cancelled", "cancelled by the person".into(), sink);
@@ -796,6 +797,20 @@ impl Assistant {
             }
             self.conversation.updated = now();
             if completion.tool_calls.is_empty() {
+                // An empty end (no text, no call) leaves the person with
+                // nothing: the model is asked once to finish; a second empty
+                // end is said to the person as it is.
+                if completion.text.trim().is_empty() && !nudged {
+                    nudged = true;
+                    self.history.push(Message::user(
+                        "Your last message was empty. Finish the task or say where it stands: what was done, what was measured on which data, what is missing, and whether the result is ready for use.",
+                    ));
+                    sink(AssistantEvent::Notice {
+                        text: "The model ended without an answer; it was asked once to finish."
+                            .into(),
+                    });
+                    continue;
+                }
                 return TurnEnd::Answered;
             }
             let mut waiting = None;
