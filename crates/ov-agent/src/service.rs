@@ -3542,6 +3542,23 @@ fn root_spellings(roots: &[PathBuf]) -> Vec<String> {
 
 fn relative_text(text: &str, roots: &[PathBuf]) -> String {
     let mut out = text.to_owned();
+    // A path elsewhere under the user's home folder (an installation, a
+    // cache) is said as `~`: the user's name is not told.
+    for var in ["USERPROFILE", "HOME"] {
+        if let Some(home) = std::env::var_os(var).map(|h| h.to_string_lossy().into_owned())
+            && home.len() > 3
+        {
+            for spelling in [
+                home.clone(),
+                home.replace('\\', "/"),
+                home.replace('\\', "\\\\"),
+            ] {
+                if out.contains(&spelling) {
+                    out = out.replace(&spelling, "~");
+                }
+            }
+        }
+    }
     for spelling in root_spellings(roots) {
         if out.contains(&spelling) {
             out = out

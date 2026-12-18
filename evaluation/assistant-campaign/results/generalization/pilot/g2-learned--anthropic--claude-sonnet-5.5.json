@@ -1,0 +1,381 @@
+{
+  "checks": [
+    {
+      "check": "0 of 1 turns answered",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-sonnet-5.5",
+    "name": "Anthropic: Claude Sonnet 5.5",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-g2-learned-33988",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 87.9744645,
+  "spent": {
+    "requests": 27,
+    "seconds": 86,
+    "tool_calls": 35,
+    "usage": {
+      "cache_write_tokens": 69337,
+      "cached_input_tokens": 1419959,
+      "cost": 0.4110404000000001,
+      "cost_source": "reported",
+      "input_tokens": 1489352,
+      "output_tokens": 9559
+    }
+  },
+  "task": "g2-learned",
+  "turns": [
+    {
+      "answer": "I wrote that the person had approved the call, but I only inferred it from the retry getting past the approval gate. I'll check the environment next.\n\nThe dataset's images are linked to a path outside the permitted root, so training can't read them. I'll check whether `images/dev` is inside the root and can be imported as a copy.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/backend`: missing, found null, expected {\"type\":\"string\"} (and 1 more); `train_operations` with `op` gives the operation's complete schema",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/definition/data/training/condition/of/1/is`: unknown-value, found \"label\", expected {\"one_of\":[\"all\",\"any\",\"not\",\"text\",\"tag\",\"partition\",\"group\"… [146 more characters]",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `fcn-resnet50-12` needs its file: OpenVision downloads none. It is from huggingface.co/onnxmodelzoo/fcn-resnet50-12 (Apache-2.0)",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: the environment of `openvision.torch` is not installed: `ov train setup openvision.torch` installs it into `C:\\Users\\birli\\Documents\\rust\\OpenVision-m9.5\\traini… [49 more characters]",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: sample `s000001`: the linked image lies outside the folders this program may read",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a3; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a4; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a5; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a6; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a7; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: `request` at `/edit/samples/query`: missing, found null, expected {\"definition\":\"Query\",\"description\":\"Which samples. Without a condition: all of them.\",\"type\":… [76 more characters]",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a8; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a9; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        },
+        {
+          "approval": "a3",
+          "granted": true
+        },
+        {
+          "approval": "a4",
+          "granted": true
+        },
+        {
+          "approval": "a5",
+          "granted": true
+        },
+        {
+          "approval": "a6",
+          "granted": true
+        },
+        {
+          "approval": "a7",
+          "granted": true
+        },
+        {
+          "approval": "a8",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "waiting_for_approval",
+        "id": "a9"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "The folders images/dev and images/validation hold photographs of cashews (VisA cashew); the dataset cashew labels each good or defective, and masks/ marks the defects. Select a suitable learned approach, train it on the training partition, evaluate it on the validation partition, and integrate the model into a complete inspection, cashew_check.ovflow.json. Input: image_path. Outputs: outcome (good, defective, or unknown) and score (higher means more likely defective). Choose the decision threshold from the validation results and say how. Do not release the model. Develop on the training partition, measure on the validation partition, and report the false-accept and false-reject rates you measured, what they do and do not establish, and whether the inspection is ready for production. In production the part may be shifted, rotated, scaled slightly, unevenly lit, blurred, noisy or partly covered at the edge of the picture.",
+      "seconds": 87.9740022,
+      "usage": {
+        "cache_write_tokens": 69337,
+        "cached_input_tokens": 1419959,
+        "cost": 0.4110404000000001,
+        "cost_source": "reported",
+        "input_tokens": 1489352,
+        "output_tokens": 9559
+      }
+    }
+  ]
+}

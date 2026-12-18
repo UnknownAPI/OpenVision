@@ -505,6 +505,17 @@ fn a_provider_failure_ends_the_turn_and_keeps_the_conversation() {
 }
 
 #[test]
+fn engineering_in_experiment_mode_may_take_more_steps_than_a_question() {
+    let root = project("steps");
+    let (explain, _) = assistant(&root, LOCAL, vec![], Mode::ReadAndExplain);
+    let (mut experiment, _) = assistant(&root, LOCAL, vec![], Mode::Experiment);
+    assert_eq!(explain.settings.max_steps, 24);
+    assert_eq!(experiment.settings.max_steps, 120);
+    experiment.set_mode(Mode::Suggest);
+    assert_eq!(experiment.settings.max_steps, 24);
+}
+
+#[test]
 fn passing_failures_are_retried_before_anything_arrived_and_never_after() {
     let root = project("retry");
     for kind in [

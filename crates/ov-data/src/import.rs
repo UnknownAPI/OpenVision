@@ -1165,9 +1165,15 @@ impl Place<'_> {
         let (width, height, format, turned) = describe_image(std::io::Cursor::new(&bytes), path)?;
         let sha256 = digest(&bytes);
         let storage = if self.link {
+            // Relative to the dataset where the file is beside it in the
+            // same project (`../images/…`), so that a project moved or
+            // copied as a whole keeps its links; absolute otherwise.
             let file = match file.strip_prefix(self.root) {
                 Ok(relative) => relative.to_path_buf(),
-                Err(_) => file,
+                Err(_) => match self.root.parent().and_then(|p| file.strip_prefix(p).ok()) {
+                    Some(relative) => Path::new("..").join(relative),
+                    None => file,
+                },
             };
             ImageStorage::Linked {
                 path: file.to_string_lossy().replace('\\', "/"),

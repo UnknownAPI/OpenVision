@@ -289,7 +289,10 @@ impl Assistant {
             mode,
             limits: Limits::default(),
             spent: Spent::default(),
-            settings: Settings::default(),
+            settings: Settings {
+                max_steps: Self::steps_for(mode),
+                ..Settings::default()
+            },
             approvals: Approvals::default(),
             gate: TransferGate::default(),
             proposals: BTreeMap::new(),
@@ -414,7 +417,15 @@ impl Assistant {
     }
 
     /// The person's choice of mode; no tool reaches it.
+    /// Model requests one turn may make: engineering in Experiment mode is
+    /// long work, bounded by the person's limits of money, calls and time;
+    /// a question in the other modes is short.
+    pub fn steps_for(mode: Mode) -> u32 {
+        if mode == Mode::Experiment { 120 } else { 24 }
+    }
+
     pub fn set_mode(&mut self, mode: Mode) {
+        self.settings.max_steps = Self::steps_for(mode);
         self.mode = mode;
         let (profile, training) = mode.grant();
         self.service.set_grant(profile, training);

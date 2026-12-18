@@ -3004,6 +3004,18 @@ fn no_answer_tells_the_folders_above_the_project() {
             None,
         )
         .unwrap_err();
+    // A path under the home folder elsewhere (an installation) is said as `~`.
+    if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+        let home = home.to_string_lossy().into_owned();
+        let far = s
+            .call(
+                "open_workflow",
+                json!({"path": format!("{home}/nothing-here.ovflow.json")}),
+                None,
+            )
+            .unwrap_err();
+        assert!(!far.message.contains(&home), "{}", far.message);
+    }
     for text in [
         info.to_string(),
         inspected.to_string(),
