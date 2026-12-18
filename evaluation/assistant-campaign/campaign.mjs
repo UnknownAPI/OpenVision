@@ -14,6 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -71,6 +72,14 @@ for (const provider of providers) {
     const began = Date.now();
     const done = spawnSync(exe, ['run', taskFile, '--provider', provider, '--out', record], { encoding: 'utf8', maxBuffer: 1 << 28 });
     rmSync(taskFile, { force: true });
+    // Records are committed: the home folder (the user's name) is said as ~.
+    if (existsSync(record)) {
+      const home = homedir();
+      const spellings = [home, home.replace(/\\/g, '/'), JSON.stringify(home).slice(1, -1)];
+      let text = readFileSync(record, 'utf8');
+      for (const h of spellings) text = text.split(h).join('~');
+      writeFileSync(record, text);
+    }
     let r = null;
     try {
       r = JSON.parse(done.stdout);
