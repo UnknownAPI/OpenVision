@@ -99,6 +99,10 @@ pub enum AssistantEvent {
         summary: String,
         revision: Option<u64>,
     },
+    /// The numbers of the answer just given, each with what backs it.
+    AnswerChecked {
+        numbers: Vec<crate::claims::NumberCheck>,
+    },
     /// Regions shown on an image (`point_out`).
     PointedOut {
         reference: String,
@@ -297,7 +301,7 @@ impl Assistant {
         for entry in &conversation.entries {
             match entry {
                 Entry::User { text, .. } => assistant.history.push(Message::user(text.clone())),
-                Entry::Assistant { text } => assistant.history.push(Message {
+                Entry::Assistant { text, .. } => assistant.history.push(Message {
                     role: Role::Assistant,
                     parts: vec![Part::Text { text: text.clone() }],
                     tool_calls: vec![],
@@ -672,8 +676,15 @@ impl Assistant {
                 tool_call_id: None,
             });
             if !completion.text.is_empty() || !completion.tool_calls.is_empty() {
+                let numbers = self.check_numbers(&completion.text);
+                if !numbers.is_empty() {
+                    sink(AssistantEvent::AnswerChecked {
+                        numbers: numbers.clone(),
+                    });
+                }
                 self.conversation.entries.push(Entry::Assistant {
                     text: completion.text.clone(),
+                    numbers,
                 });
             }
             self.conversation.updated = now();
@@ -964,6 +975,46 @@ impl Assistant {
         }
         self.history.push(message);
         waiting
+    }
+
+    /// The numbers of an answer against the tool results the model received
+    /// in this conversation.
+    fn check_numbers(&self, answer: &str) -> Vec<crate::claims::NumberCheck> {
+        let evidence: BTreeMap<&str, Evidence> = self
+            .conversation
+            .entries
+            .iter()
+            .filter_map(|e| match e {
+                Entry::Tool {
+                    id,
+                    evidence,
+                    ok: true,
+                    ..
+                } => Some((id.as_str(), *evidence)),
+                _ => None,
+            })
+            .collect();
+        let texts: Vec<(String, String, Evidence, String)> = self
+            .history
+            .iter()
+            .filter(|m| m.role == Role::Tool)
+            .filter_map(|m| {
+                let id = m.tool_call_id.clone()?;
+                let evidence = *evidence.get(id.as_str())?;
+                let tool = self.calls.get(&id).cloned().unwrap_or_default();
+                Some((id, tool, evidence, m.text()))
+            })
+            .collect();
+        let results: Vec<crate::claims::Result<'_>> = texts
+            .iter()
+            .map(|(call, tool, evidence, text)| crate::claims::Result {
+                call,
+                tool,
+                evidence: *evidence,
+                text,
+            })
+            .collect();
+        crate::claims::check_numbers(answer, &results)
     }
 
     /// Shows regions on an image the assistant looked at: only by the

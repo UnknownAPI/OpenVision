@@ -658,3 +658,62 @@ fn regions_are_pointed_out_only_on_an_image_looked_at_and_change_nothing() {
     let stored = ConversationStore::of_project(&root).load("h1").unwrap();
     assert!(stored.entries.iter().any(|e| matches!(e, ov_assistant::conversation::Entry::PointedOut { shapes, .. } if shapes.len() == 2)));
 }
+
+#[test]
+fn a_number_in_an_answer_is_backed_by_the_result_it_came_from_or_said_unverified() {
+    let root = project("claims");
+    for f in [
+        "foreground_ratio.ovflow.json",
+        "foreground_ratio.ovflow.layout.json",
+        "sample.ppm",
+    ] {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/foreground-ratio")
+            .join(f);
+        std::fs::copy(from, root.join(f)).unwrap();
+    }
+    let mut s = ov_session::Session::new(ov_agent::registry().unwrap());
+    s.open(&root.join("foreground_ratio.ovflow.json")).unwrap();
+    let run = s.run().unwrap();
+    let ratio = match &run.report.outputs[&ov_core::InterfaceId::new("ratio").unwrap()].value {
+        Some(v) => serde_json::to_value(v).unwrap().as_f64().unwrap(),
+        None => panic!("no ratio"),
+    };
+    let session = Arc::new(Mutex::new(s));
+    let said = format!(
+        "The dark share is {:.2}; a production line would reject 17.5 % of parts.",
+        ratio
+    );
+    let steps = json!([
+        {"call": {"id": "o1", "name": "get_output", "arguments": {"document": "d1", "node": "ratio"}}},
+        {"text": said}
+    ]);
+    let h = host(&root, &steps.to_string(), Mode::ReadAndExplain);
+    h.adopt(Arc::clone(&session)).unwrap();
+    h.send("What share is dark?".into(), ContextCard::default(), vec![])
+        .unwrap();
+    let (end, events) = wait(&h);
+    assert_eq!(end, TurnEnd::Answered);
+    let numbers = events
+        .iter()
+        .find_map(|e| match e {
+            AssistantEvent::AnswerChecked { numbers } => Some(numbers.clone()),
+            _ => None,
+        })
+        .expect("the answer was checked");
+    let backed: Vec<(String, Option<String>)> = numbers
+        .iter()
+        .map(|n| (n.text.clone(), n.call.clone()))
+        .collect();
+    assert_eq!(
+        backed,
+        [
+            (format!("{ratio:.2}"), Some("o1".into())),
+            ("17.5".into(), None)
+        ],
+        "{numbers:?}"
+    );
+    // Kept with the answer.
+    let stored = ConversationStore::of_project(&root).load("h1").unwrap();
+    assert!(stored.entries.iter().any(|e| matches!(e, ov_assistant::conversation::Entry::Assistant { numbers, .. } if numbers.len() == 2)));
+}

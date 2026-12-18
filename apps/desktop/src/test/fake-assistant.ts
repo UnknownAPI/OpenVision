@@ -107,7 +107,8 @@ export class FakeAssistant implements AssistantApi {
       }
     }
     const text = turn.events.flatMap((e) => (e.type === 'text_delta' ? [e.text] : [])).join('');
-    if (text) this.#entries.push({ kind: 'assistant', text });
+    const numbers = turn.events.flatMap((e) => (e.type === 'answer_checked' ? e.numbers : []));
+    if (text) this.#entries.push({ kind: 'assistant', text, numbers });
   }
   proceed = async () => {
     this.calls.push(['proceed']);

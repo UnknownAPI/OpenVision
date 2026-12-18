@@ -24,6 +24,7 @@
   import { KINDS, MODES, nameOf, type AssistantModel, type Item } from './assistant.svelte';
   import AssistantSetup from './AssistantSetup.svelte';
   import ProposalCard from './ProposalCard.svelte';
+  import AnswerText from './AnswerText.svelte';
 
   let { assistant, selection, types }: { assistant: AssistantModel; selection: string[]; types: TypeMap } = $props();
 
@@ -99,6 +100,14 @@
 
   function detail(item: Item & { kind: 'step' }): string {
     return JSON.stringify(item.detail, null, 2);
+  }
+
+  /** Unfolds the step of a call and brings it into view: where a number came from. */
+  function openStep(call: string) {
+    const at = assistant.items.findIndex((item) => item.kind === 'step' && item.id === call);
+    if (at < 0) return;
+    unfolded[`${call}-${at}`] = true;
+    void tick().then(() => list?.querySelector(`[data-call="${CSS.escape(call)}"]`)?.scrollIntoView({ block: 'nearest' }));
   }
 
   async function showHistory() {
@@ -208,10 +217,10 @@
             {#if item.references.length}<span class="mt-1 block text-2xs text-muted-foreground">About {item.references.join(', ')}</span>{/if}
           </div>
         {:else if item.kind === 'answer'}
-          <div class="ov-text my-2 text-xs whitespace-pre-wrap" data-testid="assistant-answer">{item.text}{#if item.streaming && assistant.running}<span class="caret" aria-hidden="true"></span>{/if}</div>
+          <div class="ov-text my-2 text-xs whitespace-pre-wrap" data-testid="assistant-answer"><AnswerText text={item.text} numbers={item.numbers} open={openStep} isNode={(n) => assistant.isNode(n)} showNode={(n) => assistant.showSource(n)} />{#if item.streaming && assistant.running}<span class="caret" aria-hidden="true"></span>{/if}</div>
         {:else if item.kind === 'step'}
           {@const key = `${item.id}-${i}`}
-          <div class="text-2xs" data-testid="assistant-step" data-ok={item.ok}>
+          <div class="text-2xs" data-testid="assistant-step" data-ok={item.ok} data-call={item.id}>
             <button class="flex w-full items-center gap-1.5 rounded py-0.5 text-left text-muted-foreground hover:text-foreground" aria-expanded={unfolded[key] === true} onclick={() => (unfolded[key] = !unfolded[key])}>
               {#if item.ok === null}<LoaderCircle class="size-3 shrink-0 animate-spin" />{:else if item.ok}<Check class="size-3 shrink-0" />{:else}<CircleAlert class="size-3 shrink-0 text-warning" />{/if}
               <span class="shrink-0">{item.evidence ? evidence[item.evidence] : 'Working'}</span>

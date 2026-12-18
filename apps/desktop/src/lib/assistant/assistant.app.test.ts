@@ -279,6 +279,43 @@ describe('the assistant', () => {
     await waitFor(() => expect(bench.error).toContain('replaced by a later run'));
   });
 
+  it('marks each number of an answer by what backs it, and opens its source', async () => {
+    const { model, assistant } = await ready();
+    const said = 'The width is 12.5 mm; about 17.5 % would fail at `threshold`.';
+    assistant.turns.push({
+      events: [
+        { type: 'tool_started', id: 'm1', tool: 'measure_image', arguments: {} },
+        { type: 'tool_finished', id: 'm1', tool: 'measure_image', ok: true, evidence: 'measured', summary: 'Measured the width', revision: null },
+        ...answer(said),
+        { type: 'answer_checked', numbers: [
+          { text: '12.5', start: 13, end: 17, call: 'm1', tool: 'measure_image', evidence: 'measured' },
+          { text: '17.5', start: 28, end: 32 },
+        ] },
+      ],
+      end: { end: 'answered' },
+    });
+    render(App, { model });
+    await model.bench.assistant.ask('How wide?');
+    const backed = await screen.findByTestId('assistant-number-backed', {}, { timeout: 5000 });
+    expect(backed.textContent).toBe('12.5');
+    expect(backed.getAttribute('title')).toContain('measured by measure_image');
+    expect(screen.getByTestId('assistant-number-unverified').textContent).toBe('17.5');
+    expect(screen.getByTestId('assistant-numbers').textContent).toContain('1 of 2 numbers from a tool result; 1 unverified');
+    expect(screen.getByTestId('assistant-answer').textContent).toContain('would fail at threshold.');
+    // A node named in the answer opens in the graph.
+    model.select([]);
+    await waitFor(() => expect(model.bench.assistant.running).toBe(false), { timeout: 5000 });
+    const revealed: string[] = [];
+    const reveal = model.revealNode.bind(model);
+    model.revealNode = (scope, node) => (revealed.push(node), reveal(scope, node));
+    await fireEvent.click(await screen.findByTestId('assistant-node-link'));
+    expect(revealed).toEqual(['threshold']);
+    expect(screen.queryByTestId('assistant-step-detail')).toBeNull();
+    // Kept with the answer once the turn has ended.
+    await fireEvent.click(screen.getByTestId('assistant-number-backed'));
+    expect(await screen.findByTestId('assistant-step-detail')).toBeTruthy();
+  });
+
   it('refuses to start without a folder to work in', async () => {
     const { model, backend } = await ready();
     model.bench.project.folder = null;

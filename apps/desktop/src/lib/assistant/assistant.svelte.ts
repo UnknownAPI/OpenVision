@@ -10,6 +10,7 @@ import type { AssistantEvent } from '$lib/bindings/assistant/AssistantEvent';
 import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
 import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
 import type { PointedShape } from '$lib/bindings/assistant/PointedShape';
+import type { NumberCheck } from '$lib/bindings/assistant/NumberCheck';
 import type { Entry } from '$lib/bindings/assistant/Entry';
 import type { Evidence } from '$lib/bindings/assistant/Evidence';
 import type { HostState } from '$lib/bindings/assistant/HostState';
@@ -50,7 +51,7 @@ export interface AssistantHost {
 /** One line of the conversation as it is drawn. */
 export type Item =
   | { kind: 'user'; text: string; references: string[] }
-  | { kind: 'answer'; text: string; streaming: boolean }
+  | { kind: 'answer'; text: string; streaming: boolean; numbers?: NumberCheck[] }
   | { kind: 'step'; id: string; tool: string; ok: boolean | null; evidence: Evidence | null; summary: string; detail: unknown }
   | { kind: 'proposal'; proposal: Proposal }
   | { kind: 'pointed'; reference: string; count: number; note: string; image: number | null }
@@ -342,6 +343,11 @@ export class AssistantModel {
     return this.#host.active.doc !== null && (this.#host.active.doc as { workflow?: { nodes?: Record<string, unknown> } }).workflow?.nodes?.[args.node] ? args.node : null;
   }
 
+  /** Whether the document in front of the person has a node of this name. */
+  isNode(name: string): boolean {
+    return Boolean((this.#host.active.doc as { workflow?: { nodes?: Record<string, unknown> } } | null)?.workflow?.nodes?.[name]);
+  }
+
   /** Shows the node a step is about in the graph. */
   showSource(node: string): void {
     this.#host.active.revealNode(null, node);
@@ -555,7 +561,7 @@ export function itemsOf(state: HostState | null): Item[] {
         items.push({ kind: 'user', text: entry.text, references: entry.attachments ?? [] });
         break;
       case 'assistant':
-        if (entry.text.trim() !== '') items.push({ kind: 'answer', text: entry.text, streaming: false });
+        if (entry.text.trim() !== '') items.push({ kind: 'answer', text: entry.text, streaming: false, numbers: entry.numbers ?? [] });
         break;
       case 'tool':
         items.push({ kind: 'step', id: entry.id, tool: entry.tool, ok: entry.ok, evidence: entry.evidence, summary: entry.summary, detail: { arguments: entry.arguments, result: entry.result } });
@@ -608,6 +614,12 @@ export function apply(items: Item[], events: AssistantEvent[]): Item[] {
       case 'pointed_out':
         out.push({ kind: 'pointed', reference: e.reference, count: e.shapes.length, note: e.note, image: e.image });
         break;
+      case 'answer_checked': {
+        let at = -1;
+        out.forEach((i, n) => i.kind === 'answer' && (at = n));
+        if (at >= 0) out[at] = { ...(out[at] as Extract<Item, { kind: 'answer' }>), numbers: e.numbers };
+        break;
+      }
       case 'approval_requested':
         out.push({ kind: 'approval', request: e.request, open: true });
         break;

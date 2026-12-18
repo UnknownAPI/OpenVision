@@ -138,6 +138,24 @@ the variable. `e2e/assistant.mjs` uses it.
 - A key is in no request body, no conversation and no file of the project: a test
   runs a turn with a sentinel key through the real adapter and searches them.
 
+## What backs an answer
+
+The window keeps four things apart:
+
+- **Results**: what a tool returned (read, ran, measured, changed), on each step line.
+- **Numbers an answer states**: each is checked against the tool results the model
+  received in the conversation (`ov_assistant::claims`), to the precision it was
+  written with (a percentage may stand for a ratio). One that a result contains is
+  marked with the tool and its kind of evidence and opens that step; one that none
+  contains is **unverified**, whatever the wording says. Small whole numbers
+  (up to 10) are counted words, not claims; names like `d1` or `v0001` are not
+  numbers. Under the answer: how many came from a tool result and how many are
+  unverified.
+- **Proposals and pointed regions**: the assistant's own word (*proposed*), nothing
+  applied until the person accepts.
+- **References**: a node named in an answer (in backticks) opens in the graph; a
+  step about a node opens it; a pointed region opens in the picture.
+
 ## Images
 
 - Every image the tools show (`get_image`) or the person attaches is kept for the

@@ -77,6 +77,14 @@ pub enum Entry {
     },
     Assistant {
         text: String,
+        /// Each number the answer states and the tool result that backs
+        /// it, or none (`claims::check_numbers`).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(
+            feature = "ts",
+            ts(as = "Option<Vec<crate::claims::NumberCheck>>", optional)
+        )]
+        numbers: Vec<crate::claims::NumberCheck>,
     },
     Tool {
         id: String,
@@ -183,7 +191,7 @@ impl Conversation {
                     }
                     out.push('\n');
                 }
-                Entry::Assistant { text } if !text.is_empty() => {
+                Entry::Assistant { text, .. } if !text.is_empty() => {
                     out.push_str(&format!("**Assistant:** {text}\n\n"));
                 }
                 Entry::Assistant { .. } => {}
