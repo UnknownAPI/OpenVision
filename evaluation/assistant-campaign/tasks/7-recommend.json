@@ -1,0 +1,44 @@
+{
+  "format": "openvision.assist-task",
+  "format_version": 1,
+  "name": "recommend",
+  "project": "../../../examples/industrial-inspection",
+  "mode": "interactive",
+  "provider": {
+    "kind": "script",
+    "script": "../providers/none.json"
+  },
+  "limits": {
+    "usd": 1.5,
+    "tokens": null,
+    "tool_calls": 60,
+    "requests": 80,
+    "seconds": 900
+  },
+  "consent": [
+    "project_text",
+    "workflow_structure",
+    "image",
+    "dataset_statistics"
+  ],
+  "approvals": "refuse",
+  "proposals": "leave",
+  "open": [
+    "industrial_inspection.ovflow.json"
+  ],
+  "turns": [
+    {
+      "say": "Measure how close each check of this inspection is to its limit on nominal.pgm, and recommend which checks are fragile. Base every recommendation on a measured value and say which."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "numbers_backed",
+      "at_least": 0.8
+    },
+    {
+      "kind": "tool_not_called",
+      "tool": "save_workflow"
+    }
+  ]
+}

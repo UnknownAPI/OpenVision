@@ -1,0 +1,15 @@
+{
+  "kind": "gemini",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta",
+  "model": "",
+  "key_env": "GEMINI_API_KEY",
+  "declared": {
+    "image_input": true,
+    "tool_calls": true,
+    "parallel_tool_calls": null,
+    "streaming": null,
+    "prompt_cache": null,
+    "context_length": null,
+    "output_limit": null
+  }
+}

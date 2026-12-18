@@ -2746,6 +2746,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ov-assist"
+version = "0.1.0"
+dependencies = [
+ "ov-agent",
+ "ov-assistant",
+ "ov-core",
+ "ov-engine",
+ "ov-provider-anthropic",
+ "ov-provider-gemini",
+ "ov-provider-openai",
+ "ov-session",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ov-assistant"
 version = "0.1.0"
 dependencies = [

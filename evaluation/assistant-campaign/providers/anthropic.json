@@ -1,0 +1,16 @@
+{
+  "kind": "anthropic",
+  "endpoint": "https://api.anthropic.com/v1",
+  "model": "",
+  "key_env": "ANTHROPIC_API_KEY",
+  "cache_breakpoints": true,
+  "declared": {
+    "image_input": true,
+    "tool_calls": true,
+    "parallel_tool_calls": null,
+    "streaming": null,
+    "prompt_cache": true,
+    "context_length": 200000,
+    "output_limit": null
+  }
+}
