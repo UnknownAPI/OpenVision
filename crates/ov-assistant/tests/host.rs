@@ -343,6 +343,7 @@ fn an_attached_image_is_read_from_the_document_and_reaches_the_model_with_its_ma
         said.contains("gray.image (image") && said.contains("the part at (2, 1) of 2×3"),
         "{said}"
     );
+    assert!(said.contains("kept as `i1`"), "{said}");
     assert!(
         said.contains("\"origin_x\":2.0") || said.contains("\"origin_x\":2"),
         "{said}"

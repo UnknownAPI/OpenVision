@@ -493,6 +493,49 @@ fn inspection_views_are_derived_from_the_document() {
     assert_eq!(unknown_doc.code, "unknown-document");
 }
 
+#[allow(clippy::cast_possible_truncation)]
+/// The RGBA pixels of a preview: Base64, then the PNG's stored (not
+/// compressed) deflate blocks after the filter byte of each row.
+fn png_pixels(base64: &str) -> Vec<u8> {
+    let table = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut bits = 0u32;
+    let mut count = 0;
+    let mut bytes = vec![];
+    for c in base64.bytes().filter(|c| *c != b'=') {
+        bits = (bits << 6) | table.iter().position(|t| *t == c).unwrap() as u32;
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            bytes.push((bits >> count) as u8);
+        }
+    }
+    let be = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    let (mut at, mut idat, mut width) = (8, vec![], 0);
+    while at < bytes.len() {
+        let (len, kind) = (be(at), &bytes[at + 4..at + 8]);
+        if kind == b"IHDR" {
+            width = be(at + 8);
+        }
+        if kind == b"IDAT" {
+            idat.extend_from_slice(&bytes[at + 8..at + 8 + len]);
+        }
+        at += 12 + len;
+    }
+    let (mut raw, mut i) = (vec![], 2);
+    loop {
+        let last = idat[i] & 1 == 1;
+        let n = u16::from_le_bytes([idat[i + 1], idat[i + 2]]) as usize;
+        raw.extend_from_slice(&idat[i + 5..i + 5 + n]);
+        i += 5 + n;
+        if last {
+            break;
+        }
+    }
+    raw.chunks(width * 4 + 1)
+        .flat_map(|row| row[1..].to_vec())
+        .collect()
+}
+
 #[test]
 fn a_run_reports_outputs_images_and_spatial_values() {
     let root = workspace("run");
@@ -583,6 +626,26 @@ fn a_run_reports_outputs_images_and_spatial_values() {
         None,
     );
     assert_eq!(outside.unwrap_err().code, "invalid-arguments");
+
+    // A full-resolution region shows the source pixels exactly where its
+    // mapping says: each preview pixel against `sample_values`.
+    let rgba = png_pixels(&part.images[0].base64);
+    let reference = part.json["reference"].as_str().unwrap().to_owned();
+    assert_eq!(preview.json["reference"], reference.as_str());
+    let (pw, ox, oy) = (20usize, 10u64, 6u64);
+    for (u, v) in [(0usize, 0usize), (3, 5), (19, 11), (7, 2)] {
+        let at = call(
+            &mut s,
+            "sample_values",
+            json!({"document": doc, "image": handle, "x": ox + u as u64, "y": oy + v as u64}),
+        );
+        let value = at["values"][0].as_f64().unwrap();
+        let shown = f64::from(rgba[(v * pw + u) * 4]);
+        assert!(
+            (value - shown).abs() <= 1.0,
+            "({u}, {v}): {value} against {shown}"
+        );
+    }
 
     // Placements of the part frame over that image come from the run.
     let placements = call(
@@ -699,6 +762,26 @@ fn a_run_reports_outputs_images_and_spatial_values() {
     assert!(released["pins"].as_array().unwrap().is_empty());
     let gone = fail(&mut s, "get_image", json!({"document": doc, "image": pin}));
     assert_eq!(gone.code, "stale-image");
+    // The image stays reachable by its reference after another run; the
+    // reference is the same for the same image.
+    call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+    );
+    let again = s
+        .call(
+            "get_image",
+            json!({"reference": reference, "region": {"x": 10, "y": 6, "width": 20, "height": 12}}),
+            None,
+        )
+        .unwrap();
+    assert_eq!(png_pixels(&again.images[0].base64), rgba);
+    assert_eq!(again.json["reference"], reference.as_str());
+    let unknown = s
+        .call("get_image", json!({"reference": "i999"}), None)
+        .unwrap_err();
+    assert_eq!(unknown.code, "unknown-image-reference");
 }
 
 #[test]

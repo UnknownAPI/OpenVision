@@ -83,6 +83,78 @@ pub struct AgentService {
     /// Whether the listing changed since an adapter last asked.
     listing_dirty: bool,
     tasks: crate::task::Tasks,
+    /// Images looked at, kept for the life of this service (a conversation,
+    /// an MCP session) under references `i1`, `i2`, … that later runs do
+    /// not invalidate. The pixels are shared, not copied.
+    kept: KeptImages,
+}
+
+/// The most images kept by reference, and their most bytes in all; the
+/// oldest are let go first, and the answer says so.
+const KEPT_IMAGES: usize = 32;
+const KEPT_BYTES: usize = 512 << 20;
+
+#[derive(Default)]
+struct KeptImages {
+    order: std::collections::VecDeque<String>,
+    by_reference: BTreeMap<String, Kept>,
+    next: u64,
+}
+
+struct Kept {
+    document: String,
+    handle: ImageHandle,
+    image: ov_core::Image,
+    info: ov_session::ImageInfo,
+    bytes: usize,
+}
+
+impl KeptImages {
+    /// The reference of an image, kept now if it was not yet; and what had
+    /// to be let go to keep it.
+    fn keep(
+        &mut self,
+        document: &str,
+        handle: ImageHandle,
+        image: ov_core::Image,
+        info: ov_session::ImageInfo,
+    ) -> (String, Vec<String>) {
+        if let Some((r, _)) = self
+            .by_reference
+            .iter()
+            .find(|(_, k)| k.document == document && k.handle == handle)
+        {
+            return (r.clone(), vec![]);
+        }
+        self.next += 1;
+        let reference = format!("i{}", self.next);
+        let bytes = image.data().len();
+        let mut released = vec![];
+        while self.order.len() >= KEPT_IMAGES
+            || (!self.order.is_empty() && self.bytes() + bytes > KEPT_BYTES)
+        {
+            if let Some(old) = self.order.pop_front() {
+                self.by_reference.remove(&old);
+                released.push(old);
+            }
+        }
+        self.order.push_back(reference.clone());
+        self.by_reference.insert(
+            reference.clone(),
+            Kept {
+                document: document.to_owned(),
+                handle,
+                image,
+                info,
+                bytes,
+            },
+        );
+        (reference, released)
+    }
+
+    fn bytes(&self) -> usize {
+        self.by_reference.values().map(|k| k.bytes).sum()
+    }
 }
 
 pub(crate) type Args = serde_json::Map<String, Value>;
@@ -279,6 +351,7 @@ impl AgentService {
             listed: ["core"].into_iter().collect(),
             listing_dirty: false,
             tasks: Default::default(),
+            kept: KeptImages::default(),
         }
     }
 
@@ -2231,16 +2304,56 @@ impl AgentService {
     // ----- images and spatial values ---------------------------------------
 
     fn get_image(&mut self, args: &Args) -> Result<ToolOutput, ToolError> {
-        let handle = ImageHandle(optional_u64(args, "image")?.ok_or_else(|| {
-            ToolError::invalid_arguments("`image` (a handle from `run_workflow`) is required")
-        })?);
         let wanted = optional_u64(args, "max_dimension")?.unwrap_or(512);
         let limit = u64::from(self.config.max_preview_dimension);
         let max_dimension = wanted.clamp(1, limit) as u32;
-        let (id, shared) = self.document(args)?;
-        let guard = lock(&shared);
-        let session = &*guard;
-        let whole = session.image(handle)?;
+        // By a reference an earlier answer gave: valid across later runs.
+        let (id, handle, whole, info, reference, released) = if let Some(reference) =
+            optional_string(args, "reference")?
+        {
+            let kept = self.kept.by_reference.get(reference).ok_or_else(|| {
+                    ToolError::new(
+                        "unknown-image-reference",
+                        format!("no image is kept as `{reference}` (at most {KEPT_IMAGES} are; the oldest go first)"),
+                    )
+                })?;
+            (
+                kept.document.clone(),
+                kept.handle,
+                kept.image.clone(),
+                kept.info.clone(),
+                reference.to_owned(),
+                vec![],
+            )
+        } else {
+            let handle = ImageHandle(optional_u64(args, "image")?.ok_or_else(|| {
+                    ToolError::invalid_arguments(
+                        "`image` (a handle from `run_workflow`) or `reference` (from an earlier `get_image`) is required",
+                    )
+                })?);
+            let (id, shared) = self.document(args)?;
+            let (whole, info) = {
+                let guard = lock(&shared);
+                let session = &*guard;
+                let whole = session.image(handle)?;
+                let info = session
+                    .last_run()
+                    .and_then(|run| images_in(run).into_iter().find(|i| i.handle == handle))
+                    .or_else(|| {
+                        session
+                            .pinned_images()
+                            .into_iter()
+                            .find(|pin| pin.info.handle == handle)
+                            .map(|pin| pin.info)
+                    })
+                    // Any other image the session holds (a raster overlay's
+                    // values or coloured raster).
+                    .map_or_else(|| session.image_info(handle), Ok)?;
+                (whole, info)
+            };
+            let (reference, released) = self.kept.keep(&id, handle, whole.clone(), info.clone());
+            (id, handle, whole, info, reference, released)
+        };
         // A part at its own resolution (up to `max_dimension`), so that a
         // detail is seen without sending the whole image again.
         let (image, (cx, cy)) = match args.get("region") {
@@ -2268,19 +2381,6 @@ impl AgentService {
                 (part, (x, y))
             }
         };
-        let info = session
-            .last_run()
-            .and_then(|run| images_in(run).into_iter().find(|i| i.handle == handle))
-            .or_else(|| {
-                session
-                    .pinned_images()
-                    .into_iter()
-                    .find(|pin| pin.info.handle == handle)
-                    .map(|pin| pin.info)
-            })
-            // Any other image the session holds (a raster overlay's values
-            // or coloured raster).
-            .map_or_else(|| session.image_info(handle), Ok)?;
         let bytes = encode_preview(&image, max_dimension);
         // The same reduction `encode_preview` applies.
         let step = image
@@ -2318,6 +2418,9 @@ impl AgentService {
                 json!({
                     "document": id,
                     "image": handle.0,
+                    "reference": reference,
+                    "reference_note": "Valid for this conversation, also after later runs: ask `get_image` with `reference` (and a `region`) to see it again.",
+                    "released": released,
                     "format": "image/png",
                     "pixel_format": info.format,
                     "source": info.source,

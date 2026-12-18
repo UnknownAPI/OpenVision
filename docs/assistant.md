@@ -138,6 +138,17 @@ the variable. `e2e/assistant.mjs` uses it.
 - A key is in no request body, no conversation and no file of the project: a test
   runs a turn with a sentinel key through the real adapter and searches them.
 
+## Images
+
+- Every image the tools show (`get_image`) or the person attaches is kept for the
+  conversation under a reference (`i1`, `i2`, …): `get_image` with `reference` (and
+  a `region`) shows it again after later runs, when its handle has gone stale. At
+  most 32 images and 512 MiB are kept, the oldest let go first, and the answer says
+  which. The pixels are shared with the run, not copied; the person's own pins in
+  the viewer are untouched.
+- A region at full resolution shows each source pixel where its mapping says (tested
+  pixel by pixel against `sample_values`).
+
 ## Context
 
 - The system text and the tool listing come first and stay the same within a mode;

@@ -296,8 +296,12 @@ impl Host {
         });
         Ok(Attachment {
             reference: format!(
-                "{} (image {} of {}{part}; mapping {})",
-                image.label, image.image, image.document, mapping
+                "{} (image {} of {}{part}; kept as `{}`, which `get_image` shows again later; mapping {})",
+                image.label,
+                image.image,
+                image.document,
+                read.json["reference"].as_str().unwrap_or("?"),
+                mapping
             ),
             media_type: "image/png".into(),
             data_base64: png.base64,
