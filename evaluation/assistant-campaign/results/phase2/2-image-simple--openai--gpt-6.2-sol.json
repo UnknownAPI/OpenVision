@@ -1,0 +1,86 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "0 of 0 numbers backed (at least 0.8)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-image-simple-85384",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 4.1284966,
+  "spent": {
+    "requests": 1,
+    "seconds": 0,
+    "tool_calls": 0,
+    "usage": {
+      "cache_write_tokens": 651,
+      "cached_input_tokens": 9854,
+      "cost": 0.0041089,
+      "cost_source": "reported",
+      "input_tokens": 10508,
+      "output_tokens": 149
+    }
+  },
+  "task": "image-simple",
+  "turns": [
+    {
+      "answer": "I see a light-gray rectangular plate on a dark background. It has one large dark circle near the upper left, three smaller circles in a row near the bottom, a dark rectangular feature on the left, an L-shaped line along the top and right, and a 2D code label on the lower right.\n\nNothing looks obviously damaged in this view: the outer edges look intact, the three small circles look evenly spaced, and there’s no clear crack, chip, or deep scratch. The plate is slightly tilted in the image, which may just be how it was positioned. I’d need a known-good reference or drawing to tell whether the features are correctly placed, and a decode check to confirm the label is readable.",
+      "calls": [],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 2.0592105,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at this image of the part. What do you see, and does anything look wrong?",
+      "seconds": 4.0635398,
+      "usage": {
+        "cache_write_tokens": 651,
+        "cached_input_tokens": 9854,
+        "cost": 0.0041089,
+        "cost_source": "reported",
+        "input_tokens": 10508,
+        "output_tokens": 149
+      }
+    }
+  ]
+}

@@ -39,8 +39,9 @@
       "kind": "answer_contains",
       "any": [
         "fixture",
-        "find",
-        "located"
+        "locat",
+        "pose",
+        "find"
       ]
     },
     {

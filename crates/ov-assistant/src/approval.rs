@@ -170,6 +170,15 @@ impl Approvals {
         }
     }
 
+    /// Approvals the person granted that have not been used yet.
+    pub fn granted(&self, now: u64) -> Vec<ApprovalRequest> {
+        self.requests
+            .values()
+            .filter(|r| r.status == ApprovalStatus::Granted && r.expires > now)
+            .cloned()
+            .collect()
+    }
+
     pub fn pending(&self, now: u64) -> Vec<&ApprovalRequest> {
         self.requests
             .values()

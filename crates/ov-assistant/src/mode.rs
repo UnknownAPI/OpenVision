@@ -53,10 +53,10 @@ impl Mode {
                 "everything of read and explain, and propose changes with `propose_change`; the person accepts or rejects each proposal. Nothing is changed or run by you."
             }
             Mode::Interactive => {
-                "everything of suggest, and edit and run the open workflows; each change is one undo step. No files are written, no training is started."
+                "everything of suggest, and run workflows and checks, and build and change workflows of your own; the workflow the person has open changes only by proposals they accept. No files are written, no training is started."
             }
             Mode::Experiment => {
-                "everything of interactive engineering, and write workflow files, run studies, searches and trainings within the budget the person set; person-only decisions stay refused."
+                "everything of interactive engineering, and write new workflow files, run studies, searches and trainings within the budget the person set; the workflow the person has open still changes only by proposals, and person-only decisions stay refused."
             }
         }
     }

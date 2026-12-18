@@ -1,0 +1,45 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 10,
+  "spent_usd": 0.36455025,
+  "runs": [
+    {
+      "task": "3-build-simple",
+      "provider": "google--gemini-4-neon",
+      "model": "google/gemini-4-neon",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`dark.ovflow.json` exists",
+          true
+        ],
+        [
+          "`dark.ovflow.json` opens and runs",
+          true
+        ],
+        [
+          "14 of 15 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.36455025,
+      "cost_source": "reported",
+      "input_tokens": 275177,
+      "cached_input_tokens": 175695,
+      "output_tokens": 2650,
+      "requests": 9,
+      "tool_calls": 21,
+      "seconds": 52.315,
+      "first_text_seconds": [
+        null
+      ]
+    }
+  ]
+}

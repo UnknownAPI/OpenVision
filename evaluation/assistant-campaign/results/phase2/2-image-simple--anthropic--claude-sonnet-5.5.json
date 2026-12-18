@@ -1,0 +1,212 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "0 of 25 numbers backed (at least 0.8)",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-sonnet-5.5",
+    "name": "Anthropic: Claude Sonnet 5.5",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-image-simple-69248",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 12.3373744,
+  "spent": {
+    "requests": 1,
+    "seconds": 0,
+    "tool_calls": 0,
+    "usage": {
+      "cache_write_tokens": 893,
+      "cached_input_tokens": 19523,
+      "cost": 0.0175328,
+      "cost_source": "reported",
+      "input_tokens": 20420,
+      "output_tokens": 1334
+    }
+  },
+  "task": "image-simple",
+  "turns": [
+    {
+      "answer": "**What I see** (my reading of the picture; the coordinates are estimates, not measurements):\n\n- The image is grayscale, 640×480. The background is dark and noisy.\n- The part is a light-gray rectangle, roughly x 122–521 and y 108–368. It is rotated very slightly: the top and bottom edges look a degree or less off horizontal.\n- Features on the part:\n  - A dark filled circle at top-left, about 44 px across, centred near (182, 167).\n  - A dark horizontal bar at lower-left, about x 141–241 and y 285–300.\n  - Three small dark dots in a row at the bottom, near x = 280, 320 and 360, y ≈ 333. They look equal in size and evenly spaced.\n  - A thin mid-gray L-shaped line. It runs along the top from about x 240 to 493 at y ≈ 138, then turns down the right side to about y 212.\n  - A white label at lower-right, about x 416–506 and y 225–314. It holds a Data Matrix-style code with a white margin around it.\n\n**Does anything look wrong?**\nNothing is obviously defective at this resolution. I see no scratches, chips, missing features, smudges, or a broken edge or outline. I can't call the part good, though, for these reasons:\n\n- **No reference.** I have no golden sample, drawing or tolerance. I can't tell whether the feature positions, sizes and count are correct. For example, I can't tell whether three dots is right, or whether the L-line should be longer.\n- **Code not verified.** I can't tell by eye whether the Data Matrix is readable. A real check needs a decode run, which I can't do in this read-only mode. The code looks slightly coarse, with a small label area. Check the finder pattern (the solid L on two sides) and the quiet zone on a decode run.\n- **The L-line is faint.** It has low contrast against the part, so it is the feature most likely to be missed or mis-measured by a threshold-based method.\n\n**Suggested next steps** (planned, not executed):\n1. Provide one or more known-good images, or a drawing with tolerances, so I can compare feature positions, sizes and counts.\n2. Build a workflow that runs a decode on the label region, plus checks for the circle, bar, dots and L-line. It should locate the part first, because of the small rotation.\n3. Measure the features with a calibrated scale if you need real-world dimensions. This image has no calibration that I can see.\n\nIf you have a specific concern, such as the code, the L-line or the dots, tell me and I'll look at that area at full resolution.",
+      "calls": [],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 6.7772397,
+      "notices": [],
+      "numbers": [
+        {
+          "end": 123,
+          "start": 120,
+          "text": "640"
+        },
+        {
+          "end": 127,
+          "start": 124,
+          "text": "480"
+        },
+        {
+          "end": 214,
+          "start": 211,
+          "text": "122"
+        },
+        {
+          "end": 218,
+          "start": 215,
+          "text": "521"
+        },
+        {
+          "end": 228,
+          "start": 225,
+          "text": "108"
+        },
+        {
+          "end": 232,
+          "start": 229,
+          "text": "368"
+        },
+        {
+          "end": 396,
+          "start": 394,
+          "text": "44"
+        },
+        {
+          "end": 425,
+          "start": 422,
+          "text": "182"
+        },
+        {
+          "end": 430,
+          "start": 427,
+          "text": "167"
+        },
+        {
+          "end": 485,
+          "start": 482,
+          "text": "141"
+        },
+        {
+          "end": 489,
+          "start": 486,
+          "text": "241"
+        },
+        {
+          "end": 499,
+          "start": 496,
+          "text": "285"
+        },
+        {
+          "end": 503,
+          "start": 500,
+          "text": "300"
+        },
+        {
+          "end": 567,
+          "start": 564,
+          "text": "280"
+        },
+        {
+          "end": 572,
+          "start": 569,
+          "text": "320"
+        },
+        {
+          "end": 580,
+          "start": 577,
+          "text": "360"
+        },
+        {
+          "end": 589,
+          "start": 586,
+          "text": "333"
+        },
+        {
+          "end": 707,
+          "start": 704,
+          "text": "240"
+        },
+        {
+          "end": 714,
+          "start": 711,
+          "text": "493"
+        },
+        {
+          "end": 725,
+          "start": 722,
+          "text": "138"
+        },
+        {
+          "end": 772,
+          "start": 769,
+          "text": "212"
+        },
+        {
+          "end": 819,
+          "start": 816,
+          "text": "416"
+        },
+        {
+          "end": 823,
+          "start": 820,
+          "text": "506"
+        },
+        {
+          "end": 833,
+          "start": 830,
+          "text": "225"
+        },
+        {
+          "end": 837,
+          "start": 834,
+          "text": "314"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at this image of the part. What do you see, and does anything look wrong?",
+      "seconds": 12.2855167,
+      "usage": {
+        "cache_write_tokens": 893,
+        "cached_input_tokens": 19523,
+        "cost": 0.0175328,
+        "cost_source": "reported",
+        "input_tokens": 20420,
+        "output_tokens": 1334
+      }
+    }
+  ]
+}

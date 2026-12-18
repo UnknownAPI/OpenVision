@@ -72,6 +72,9 @@ pub struct AgentService {
     pub(crate) registry: Arc<Registry>,
     pub(crate) config: Config,
     documents: BTreeMap<String, Document>,
+    /// Documents a person has open, adopted from a window: changed only
+    /// through what the person accepts (`AgentService::is_adopted`).
+    adopted: std::collections::BTreeSet<String>,
     /// Calibration projects, named `c1`, …
     pub(crate) calibrations: BTreeMap<String, ov_calib_studio::Studio>,
     /// Versioned datasets, opened when first asked for.
@@ -354,6 +357,7 @@ impl AgentService {
             registry,
             config,
             documents: BTreeMap::new(),
+            adopted: Default::default(),
             calibrations: BTreeMap::new(),
             data: None,
             training: ov_train::service::TrainingDesk::new(Default::default()),
@@ -1540,7 +1544,13 @@ impl AgentService {
             ));
         }
         let id = self.insert_document(session)?;
+        self.adopted.insert(id.clone());
         Ok(id)
+    }
+
+    /// Whether `document` is one a person has open in a window.
+    pub fn is_adopted(&self, document: &str) -> bool {
+        self.adopted.contains(document)
     }
 
     /// What a context card says of an open document: its file as shown,
@@ -1632,6 +1642,7 @@ impl AgentService {
 
     /// Lets go of a document without closing it for its other owners.
     pub fn release(&mut self, document: &str) -> bool {
+        self.adopted.remove(document);
         self.documents.remove(document).is_some()
     }
 

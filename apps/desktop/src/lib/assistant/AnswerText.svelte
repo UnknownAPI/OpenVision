@@ -33,7 +33,8 @@
     if (at < chars.length) out.push({ plain: chars.slice(at).join('') });
     return out;
   });
-  const unverified = $derived(numbers.filter((n) => !n.call).length);
+  const unverified = $derived(numbers.filter((n) => !n.call && !n.derived).length);
+  const derivedCount = $derived(numbers.filter((n) => !n.call && n.derived).length);
 </script>
 
 {#each pieces as piece, i (i)}{#if 'plain' in piece}{#each linked(piece.plain) as part, j (j)}{#if 'node' in part}<button type="button" class="ov-claim backed font-mono" title="Show {part.node} in the graph" onclick={() => showNode(part.node)} data-testid="assistant-node-link">{part.node}</button>{:else}{part.text}{/if}{/each}{:else if piece.number.call}<button
@@ -42,10 +43,16 @@
       title={`${STATE[piece.number.evidence ?? 'read'] ?? 'from'} ${piece.number.tool ?? 'a tool'} (call ${piece.number.call}): show the step`}
       onclick={() => open(piece.number.call!)}
       data-testid="assistant-number-backed">{piece.shown}</button
+    >{:else if piece.number.derived}<button
+      type="button"
+      class="ov-claim backed derived"
+      title={`Derived: ${piece.number.derived.formula}, from calls ${piece.number.derived.calls.join(' and ')}: show the first`}
+      onclick={() => open(piece.number.derived!.calls[0]!)}
+      data-testid="assistant-number-derived">{piece.shown}</button
     >{:else}<span class="ov-claim unverified" title="No tool result of this conversation contains this number: unverified" data-testid="assistant-number-unverified">{piece.shown}</span>{/if}{/each}
 {#if numbers.length > 0}
   <span class="mt-1 block text-2xs text-muted-foreground" data-testid="assistant-numbers">
-    {numbers.length - unverified} of {numbers.length} {numbers.length === 1 ? 'number' : 'numbers'} from a tool result{unverified > 0 ? `; ${unverified} unverified` : ''}
+    {numbers.length - unverified - derivedCount} of {numbers.length} {numbers.length === 1 ? 'number' : 'numbers'} from a tool result{derivedCount > 0 ? `; ${derivedCount} derived from them` : ''}{unverified > 0 ? `; ${unverified} unverified` : ''}
   </span>
 {/if}
 
@@ -67,6 +74,9 @@
   }
   .backed:focus-visible {
     box-shadow: 0 0 0 2px var(--ring);
+  }
+  .derived {
+    text-decoration-style: dashed;
   }
   .unverified {
     text-decoration-color: var(--color-warning);

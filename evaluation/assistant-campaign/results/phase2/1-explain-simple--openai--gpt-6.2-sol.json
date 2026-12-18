@@ -1,0 +1,147 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"threshold\"]",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"ratio\", \"share\", \"fraction\"]",
+      "passed": true
+    },
+    {
+      "check": "`save_workflow` was not called",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"126\", \"below 127\", \"< 127\", \"less than 127\", \"under 127\"]",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-explain-simple-168700",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 7.8700758,
+  "spent": {
+    "requests": 4,
+    "seconds": 4,
+    "tool_calls": 3,
+    "usage": {
+      "cache_write_tokens": 1669,
+      "cached_input_tokens": 41306,
+      "cost": 0.010737100000000001,
+      "cost_source": "reported",
+      "input_tokens": 42987,
+      "output_tokens": 241
+    }
+  },
+  "task": "explain-simple",
+  "turns": [
+    {
+      "answer": "**Dark Area Ratio** measures what fraction of the entire image is dark. A part passes when that fraction is **at or below `max_ratio`**, which defaults to **80%**. Exactly 80% passes; anything above it fails.\n\nThe workflow loads the image, converts it to grayscale, inverts it, and counts the pixels whose inverted value is **strictly above** `threshold`. With the default threshold of **128**, that counts pixels with an original grayscale value of **126 or lower**. It divides that count by the total number of pixels in the image—there’s no separate region of interest.\n\nThe outputs are `foreground_pixels` (the dark-pixel count), `ratio` (the dark-pixel fraction), and `pass` (true or false). This is the configured behavior; no image was run.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 5.7400319,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_e651ac8497184cdab1203408b98200a9",
+          "end": 159,
+          "evidence": "read",
+          "start": 157,
+          "text": "80",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_e651ac8497184cdab1203408b98200a9",
+          "end": 174,
+          "evidence": "read",
+          "start": 172,
+          "text": "80",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_1100ff3caed04ac68465949c9ac85da5",
+          "end": 391,
+          "evidence": "read",
+          "start": 388,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "end": 455,
+          "start": 452,
+          "text": "126"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "What does this workflow do, and what decides whether a part passes?",
+      "seconds": 7.8692782,
+      "usage": {
+        "cache_write_tokens": 1669,
+        "cached_input_tokens": 41306,
+        "cost": 0.010737100000000001,
+        "cost_source": "reported",
+        "input_tokens": 42987,
+        "output_tokens": 241
+      }
+    }
+  ]
+}

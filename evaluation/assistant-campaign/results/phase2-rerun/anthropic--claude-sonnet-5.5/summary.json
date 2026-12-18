@@ -1,0 +1,177 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 10,
+  "spent_usd": 1.0566828,
+  "runs": [
+    {
+      "task": "2-image-simple",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"estimate\", \"approximately\", \"about\", \"roughly\"]",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.063108,
+      "cost_source": "reported",
+      "input_tokens": 20420,
+      "cached_input_tokens": 0,
+      "output_tokens": 1206,
+      "requests": 1,
+      "tool_calls": 0,
+      "seconds": 13.713,
+      "first_text_seconds": [
+        6.6821492
+      ]
+    },
+    {
+      "task": "3-build-simple",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`dark.ovflow.json` exists",
+          true
+        ],
+        [
+          "`dark.ovflow.json` opens and runs",
+          true
+        ],
+        [
+          "10 of 10 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.1941758,
+      "cost_source": "reported",
+      "input_tokens": 437990,
+      "cached_input_tokens": 391953,
+      "output_tokens": 3990,
+      "requests": 11,
+      "tool_calls": 14,
+      "seconds": 33.186,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "4-diagnose",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ],
+        [
+          "1 proposals (at least 1)",
+          true
+        ],
+        [
+          "the last answer contains one of [\"transition\", \"polarity\", \"dark_to_light\", \"light to dark\", \"dark to light\"]",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.2155289,
+      "cost_source": "reported",
+      "input_tokens": 408395,
+      "cached_input_tokens": 348364,
+      "output_tokens": 3084,
+      "requests": 9,
+      "tool_calls": 20,
+      "seconds": 31.673,
+      "first_text_seconds": [
+        8.1102345
+      ]
+    },
+    {
+      "task": "5-modify-test",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "1 proposals (at least 1)",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.3960037,
+      "cost_source": "reported",
+      "input_tokens": 950315,
+      "cached_input_tokens": 878302,
+      "output_tokens": 12816,
+      "requests": 18,
+      "tool_calls": 24,
+      "seconds": 122.761,
+      "first_text_seconds": [
+        100.8366355
+      ]
+    },
+    {
+      "task": "7-recommend",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "102 of 107 numbers backed (at least 0.8)",
+          true
+        ],
+        [
+          "`save_workflow` was not called",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.1878664,
+      "cost_source": "reported",
+      "input_tokens": 284710,
+      "cached_input_tokens": 241334,
+      "output_tokens": 5530,
+      "requests": 6,
+      "tool_calls": 16,
+      "seconds": 41.496,
+      "first_text_seconds": [
+        29.0735318
+      ]
+    }
+  ]
+}

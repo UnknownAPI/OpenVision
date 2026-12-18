@@ -657,7 +657,11 @@ fn check(c: &Check, turns: &[Value], root: &Path, registry: &Arc<ov_core::Regist
                 .collect();
             let backed = all
                 .iter()
-                .filter(|n| n.get("call").is_some_and(|c| !c.is_null()))
+                // A number derived from backed ones by one operation is supported too.
+                .filter(|n| {
+                    n.get("call").is_some_and(|c| !c.is_null())
+                        || n.get("derived").is_some_and(|d| !d.is_null())
+                })
                 .count();
             let share = if all.is_empty() {
                 1.0

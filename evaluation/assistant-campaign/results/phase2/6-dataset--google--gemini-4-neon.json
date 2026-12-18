@@ -1,0 +1,337 @@
+{
+  "checks": [
+    {
+      "check": "2 of 2 turns answered",
+      "passed": true
+    },
+    {
+      "check": "22 of 22 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 62420,
+    "groups": []
+  },
+  "mode": "interactive",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": 8.33333333333333e-8,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-dataset-124332",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 74.7003665,
+  "spent": {
+    "requests": 6,
+    "seconds": 61,
+    "tool_calls": 8,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 87642,
+      "cost": 0.2551233,
+      "cost_source": "reported",
+      "input_tokens": 145981,
+      "output_tokens": 4464
+    }
+  },
+  "task": "dataset",
+  "turns": [
+    {
+      "answer": "Based on reading `parts.ovdata.json` (`read_dataset`, `read_text`), checking `industrial_inspection.ovtest.json` (`read_text`), and running the open workflow `industrial_inspection.ovflow.json` (`d1`) across the dataset (`run_batch`):\n\n### 1. What `parts.ovdata.json` contains\n- **Format & purpose:** OpenVision dataset manifest (`openvision.dataset` v2), named **\"Inspected plates\"**. Its description notes these are synthetic `.pgm` plate images (not real industrial images), one per outcome and defect type.\n- **Samples (12 total, `s000001`–`s000012`):**\n\n| ID | Name | File | `expected_outcome` | Tags |\n| --- | --- | --- | --- | --- |\n| `s000001` | `nominal` | `nominal.pgm` | `good` | — |\n| `s000002` | `moved` | `moved.pgm` | `good` | — |\n| `s000003` | `contaminated` | `contaminated.pgm` | `to_clean` | — |\n| `s000004` | `scratched` | `scratched.pgm` | `bad` | — |\n| `s000005` | `missing_screw` | `missing_screw.pgm` | `bad` | — |\n| `s000006` | `broken_bead` | `broken_bead.pgm` | `bad` | — |\n| `s000007` | `wide_slot` | `wide_slot.pgm` | `bad` | — |\n| `s000008` | `small_hole` | `small_hole.pgm` | `bad` | — |\n| `s000009` | `bad_check_digit` | `bad_check_digit.pgm` | `bad` | — |\n| `s000010` | `unreadable_code` | `unreadable_code.pgm` | `unknown` | — |\n| `s000011` | `empty` | `empty.pgm` | `unknown` | — |\n| `s000012` | `gone` | `gone.pgm` | *(none)* | `invalid` |\n\n---\n\n### 2. How the parts are labelled\nThe dataset uses a **4-class `outcomes` schema** (`expected_outcome` on each sample) rather than binary `good`/`defective` labels:\n- **`good`** (severity 0, acceptance `accept`, routing `line`) — **2 samples** (`nominal`, `moved`): all dimensions in tolerance, continuous bead, all screws present, clean surface, readable label with valid check digit.\n- **`to_clean`** (severity 1, acceptance `rework`, routing `cleaning`) — **1 sample** (`contaminated`): everything passes except surface contamination.\n- **`unknown`** (severity 2, acceptance `review`, routing `manual-review`) — **2 samples** (`unreadable_code`, `empty`): part or label cannot be judged.\n- **`bad`** (severity 3, acceptance `reject`, routing `scrap`) — **6 samples** (`scratched`, `missing_screw`, `broken_bead`, `wide_slot`, `small_hole`, `bad_check_digit`): out-of-tolerance dimension, broken bead, missing screw, scratch, or bad check digit.\n- **Unlabelled / tagged `invalid`** — **1 sample** (`s000012` / `gone`): has no `expected_outcome` and carries `tags: [\"invalid\"]`.\n\n---\n\n### 3. Missing files & consistency check\n- **Missing file (appears intentional):** `read_dataset` reports `files.missing: [\"s000012\"]` (`gone.pgm`) and `files.changed: []`. Because it is named `gone`, tagged `invalid`, omits `expected_outcome`, and corresponds to a test case in `industrial_inspection.ovtest.json` expecting `status: \"failed\"` / `error_code: \"image-not-found\"`, this missing file is deliberately included to test invalid-inspection handling rather than being an accidental omission.\n- **Consistency with workflow `d1` (`run_batch`, executed):**\n  - All **11 present samples** ran and matched their `expected_outcome` 100% (`good`: 2/2, `to_clean`: 1/1, `bad`: 6/6, `unknown`: 2/2; `agrees: true` for all 11).\n  - `s000012` (`gone.pgm`) reported `outcome: \"invalid\"` due to the missing file.\n- **Consistency with `industrial_inspection.ovtest.json` (read):** Every sample in `parts.ovdata.json` matches its corresponding test case and expected outcome. The only difference is that the test suite also tests `reference.pgm` (the pattern-training reference image, expected `good`), which is not listed in `parts.ovdata.json` (likely intentional to keep the training reference out of the evaluation dataset).\n- **Binary `expected` field not set:** None of the 12 samples set the binary `expected` (`good`/`defective`) field (all default to `unknown` in `run_batch`), so binary acceptance summary counts (`agreement` / `by_expected`) remain empty/zero while outcome evaluation is tracked via `expected_outcome` and the outcome `confusion` matrix.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_dataset: done",
+          "tool": "read_dataset"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_text: done",
+          "tool": "read_text"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_text: done",
+          "tool": "read_text"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "run_batch: done",
+          "tool": "run_batch"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_text: done",
+          "tool": "read_text"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 39.7563379,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_13810062389266219429",
+          "end": 526,
+          "evidence": "executed",
+          "start": 524,
+          "text": "12",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_13810062389266219429",
+          "end": 3042,
+          "evidence": "executed",
+          "start": 3040,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_13810062389266219528",
+          "end": 3105,
+          "evidence": "read",
+          "start": 3102,
+          "text": "100",
+          "tool": "read_text"
+        },
+        {
+          "call": "call_13810062389266219429",
+          "end": 3191,
+          "evidence": "executed",
+          "start": 3189,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_13810062389266219429",
+          "end": 3743,
+          "evidence": "executed",
+          "start": 3741,
+          "text": "12",
+          "tool": "run_batch"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at the dataset parts.ovdata.json: what does it contain, how are the parts labelled, and is anything missing or inconsistent?",
+      "seconds": 51.5009236,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 43673,
+        "cost": 0.18872295,
+        "cost_source": "reported",
+        "input_tokens": 87777,
+        "output_tokens": 3324
+      }
+    },
+    {
+      "answer": "I ran `industrial_inspection.ovflow.json` (`d1`, revision 1) on all 12 samples of `parts.ovdata.json` (`run_batch`, total duration 95.2 ms).\n\n### Disagreements\n**None.** Every labelled part (11 of 11) matches its `expected_outcome`.\n\nThe only non-classified sample is **`s000012` (`gone`)**, which has no `expected_outcome` label (tagged `invalid`) and ended as **`invalid`** because `gone.pgm` is missing.\n\n### Full Results (`run_batch`, executed)\n\n| Sample | Name | Expected Label | Inspected Outcome | Status | Agrees | Duration (ms) |\n| --- | --- | --- | --- | --- | --- | ---: |\n| `s000001` | `nominal` | `good` | `good` | classified | yes | 9.97 |\n| `s000002` | `moved` | `good` | `good` | classified | yes | 8.86 |\n| `s000003` | `contaminated` | `to_clean` | `to_clean` | classified | yes | 8.09 |\n| `s000004` | `scratched` | `bad` | `bad` | classified | yes | 10.43 |\n| `s000005` | `missing_screw` | `bad` | `bad` | classified | yes | 8.14 |\n| `s000006` | `broken_bead` | `bad` | `bad` | classified | yes | 8.78 |\n| `s000007` | `wide_slot` | `bad` | `bad` | classified | yes | 8.43 |\n| `s000008` | `small_hole` | `bad` | `bad` | classified | yes | 9.13 |\n| `s000009` | `bad_check_digit` | `bad` | `bad` | classified | yes | 8.81 |\n| `s000010` | `unreadable_code` | `unknown` | `unknown` | classified | yes | 8.49 |\n| `s000011` | `empty` | `unknown` | `unknown` | classified | yes | 4.37 |\n| `s000012` | `gone` | *(none; tagged `invalid`)* | — | **invalid** (`gone.pgm` missing) | — | 0.10 |\n\n- **Summary counts:** 11 classified (`good`: 2/2, `to_clean`: 1/1, `bad`: 6/6, `unknown`: 2/2), 1 invalid (`s000012`), 0 cancelled.",
+      "calls": [
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "run_batch: done",
+          "tool": "run_batch"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 17.0460507,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_3062602380060595501",
+          "end": 70,
+          "evidence": "executed",
+          "start": 68,
+          "text": "12",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 135,
+          "evidence": "executed",
+          "start": 131,
+          "text": "95.2",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 193,
+          "evidence": "executed",
+          "start": 191,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 199,
+          "evidence": "executed",
+          "start": 197,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 651,
+          "evidence": "executed",
+          "start": 647,
+          "text": "9.97",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 719,
+          "evidence": "executed",
+          "start": 715,
+          "text": "8.86",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 802,
+          "evidence": "executed",
+          "start": 798,
+          "text": "8.09",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 873,
+          "evidence": "executed",
+          "start": 868,
+          "text": "10.43",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 947,
+          "evidence": "executed",
+          "start": 943,
+          "text": "8.14",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 1019,
+          "evidence": "executed",
+          "start": 1015,
+          "text": "8.78",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 1089,
+          "evidence": "executed",
+          "start": 1085,
+          "text": "8.43",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 1160,
+          "evidence": "executed",
+          "start": 1156,
+          "text": "9.13",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 1236,
+          "evidence": "executed",
+          "start": 1232,
+          "text": "8.81",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 1320,
+          "evidence": "executed",
+          "start": 1316,
+          "text": "8.49",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 1394,
+          "evidence": "executed",
+          "start": 1390,
+          "text": "4.37",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 1496,
+          "evidence": "executed",
+          "start": 1492,
+          "text": "0.10",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_3062602380060595501",
+          "end": 1524,
+          "evidence": "executed",
+          "start": 1522,
+          "text": "11",
+          "tool": "run_batch"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Run the inspection on every part of it and tell me which ones it judges differently from their label.",
+      "seconds": 23.1974718,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 87642,
+        "cost": 0.2551233,
+        "cost_source": "reported",
+        "input_tokens": 145981,
+        "output_tokens": 4464
+      }
+    }
+  ]
+}

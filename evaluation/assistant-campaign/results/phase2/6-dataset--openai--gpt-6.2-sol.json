@@ -1,0 +1,189 @@
+{
+  "checks": [
+    {
+      "check": "2 of 2 turns answered",
+      "passed": true
+    },
+    {
+      "check": "5 of 5 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 62420,
+    "groups": []
+  },
+  "mode": "interactive",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-dataset-112428",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 17.3996897,
+  "spent": {
+    "requests": 8,
+    "seconds": 15,
+    "tool_calls": 6,
+    "usage": {
+      "cache_write_tokens": 6171,
+      "cached_input_tokens": 113979,
+      "cost": 0.0326934,
+      "cost_source": "reported",
+      "input_tokens": 120174,
+      "output_tokens": 582
+    }
+  },
+  "task": "dataset",
+  "turns": [
+    {
+      "answer": "`parts.ovdata.json` (“Inspected plates”) lists **12 synthetic inspection cases**: 11 available `.pgm` images and one intentionally missing image. These are rendered fixtures, not production photos.\n\n| Expected outcome | Count | Samples | Routing |\n|---|---:|---|---|\n| `good` | 2 | `nominal`, `moved` | Accept |\n| `to_clean` | 1 | `contaminated` | Clean and reinspect |\n| `bad` | 6 | `scratched`, `missing_screw`, `broken_bead`, `wide_slot`, `small_hole`, `bad_check_digit` | Reject |\n| `unknown` | 2 | `unreadable_code`, `empty` | Manual review |\n\nThe labels are stored as `expected_outcome`. **`unknown` is a deliberate label**, not a missing one: the image is available, but the inspection cannot judge the part or its code.\n\nThe only missing file is **`gone.pgm`** (`s000012`). Its entry has no `expected_outcome` and is tagged `invalid`. That matches the test suite, which explicitly expects a failed run with `image-not-found` rather than a part outcome. The manifest check reported **no changed files**, and all 11 available entries use defined outcome labels. I checked the manifest and the missing-file test expectation; I did not run the inspection.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_dataset: done",
+          "tool": "read_dataset"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_text: done",
+          "tool": "read_text"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_text: done",
+          "tool": "read_text"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 8.3166747,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_cc8e88ffcfdc4c81980e5e0ae360d9cc",
+          "end": 51,
+          "evidence": "read",
+          "start": 49,
+          "text": "12",
+          "tool": "read_dataset"
+        },
+        {
+          "call": "call_cc8e88ffcfdc4c81980e5e0ae360d9cc",
+          "end": 84,
+          "evidence": "read",
+          "start": 82,
+          "text": "11",
+          "tool": "read_dataset"
+        },
+        {
+          "call": "call_cc8e88ffcfdc4c81980e5e0ae360d9cc",
+          "end": 1021,
+          "evidence": "read",
+          "start": 1019,
+          "text": "11",
+          "tool": "read_dataset"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at the dataset parts.ovdata.json: what does it contain, how are the parts labelled, and is anything missing or inconsistent?",
+      "seconds": 12.0223249,
+      "usage": {
+        "cache_write_tokens": 2521,
+        "cached_input_tokens": 65878,
+        "cost": 0.017090300000000003,
+        "cost_source": "reported",
+        "input_tokens": 68414,
+        "output_tokens": 417
+      }
+    },
+    {
+      "answer": "**No mismatches.** I ran the inspection batch on all 12 entries in `parts.ovdata.json`. All 11 samples with an expected outcome matched their labels: 2 `good`, 1 `to_clean`, 6 `bad`, and 2 `unknown`.\n\nThe remaining entry, `gone` (`s000012`), was reported as **invalid** because `gone.pgm` is missing. It has no expected outcome, so it was not counted as a mismatch.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "run_batch: done",
+          "tool": "run_batch"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 4.2530845,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_16a4c95c12cd476ca181167c37de33ca",
+          "end": 55,
+          "evidence": "executed",
+          "start": 53,
+          "text": "12",
+          "tool": "run_batch"
+        },
+        {
+          "call": "call_16a4c95c12cd476ca181167c37de33ca",
+          "end": 94,
+          "evidence": "executed",
+          "start": 92,
+          "text": "11",
+          "tool": "run_batch"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Run the inspection on every part of it and tell me which ones it judges differently from their label.",
+      "seconds": 5.375833,
+      "usage": {
+        "cache_write_tokens": 6171,
+        "cached_input_tokens": 113979,
+        "cost": 0.0326934,
+        "cost_source": "reported",
+        "input_tokens": 120174,
+        "output_tokens": 582
+      }
+    }
+  ]
+}

@@ -1,0 +1,1096 @@
+{
+  "checks": [
+    {
+      "check": "2 of 2 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"fixture\", \"find\", \"located\"]",
+      "passed": true
+    },
+    {
+      "check": "112 of 118 numbers backed (at least 0.8)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": 8.33333333333333e-8,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-explain-advanced-110616",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 89.0712397,
+  "spent": {
+    "requests": 7,
+    "seconds": 65,
+    "tool_calls": 9,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 113170,
+      "cost": 0.3445785,
+      "cost_source": "reported",
+      "input_tokens": 187466,
+      "output_tokens": 6981
+    }
+  },
+  "task": "explain-advanced",
+  "turns": [
+    {
+      "answer": "This explanation is read directly from the workflow definition in `industrial_inspection.ovflow.json` (revision 1, `content_hash: fnv1a64:26dd76c2b5b1cf71`) and the node definitions in the OpenVision catalog; no images or runs have been executed. All geometric values are in pixels (no calibration).\n\n---\n\n### Overall Decision Tree (`outcome`)\n\n`outcome` evaluates the feature results in strict priority order:\n\n1. **`\"unknown\"`** if `not $find.found` (plate not located — all downstream tools still run using the fallback `home` pose so the graph completes, but the verdict stops here).\n2. **`\"bad\"`** if any hard defect occurs:\n   - `not $hole_ok.result`, OR\n   - `not $height_ok.result`, OR\n   - `not $slot_ok.result`, OR\n   - `not $bead_ok.result`, OR\n   - `not $scratch_free.result`, OR\n   - `$screws.absent > 0`, OR\n   - `$codes.found and not $check_digit.result` (a code was read, and its GS1 check digit failed).\n3. **`\"unknown\"`** if no hard defect was found, but either:\n   - `not $codes.found` (Data Matrix unreadable), OR\n   - `$screws.unknown > 0` (at least one screw ROI fell too far outside the image to judge).\n4. **`\"to_clean\"`** if everything above passed, but `not $clean.result` (at least one bright or dark spot was detected on the surface, with no scratches).\n5. **`\"good\"`** otherwise.\n\nNotice the asymmetry on surface defects and codes:\n- **Scratches** and **bad check digits** produce `\"bad\"`; **spots** alone produce `\"to_clean\"`; an **unreadable code** or **partially off-frame screw** produces `\"unknown\"` (unless a hard `\"bad\"` defect already triggered first).\n\n---\n\n### Feature-by-Feature Breakdown\n\n#### 1. Plate Localisation & Fixturing (`train`, `find`, `pose`, `fixture`)\n- **How it decides:** `train` (`std.pattern.train`) builds an edge-direction template from `reference_path` inside `training_region` (420 × 280 px centred at `(320, 240)`), establishing the `part` coordinate frame at its centre. `find` (`std.pattern.find_shape`) locates that template in `image_path` and outputs `$find.found` and `$find.pose`. `pose` falls back to `home` (`(320, 240), 0°`) if no clear match is found, and `fixture` (`std.fixture.found_in`) carries every feature ROI from the `part` frame into the inspected image.\n- **Role in `outcome`:** If `not $find.found`, `outcome` is immediately `\"unknown\"`. Because every downstream ROI depends on `$fixture.fixture`, pose accuracy also governs every subsequent check.\n- **Settings that matter most:**\n  - `min_score` (workflow input, default `0.6`) and `min_coverage` (default `0.3`): gate whether a match is accepted; too high causes `\"unknown\"` under occlusion/wear, too low risks false poses.\n  - `min_angle` / `max_angle` (`-10°` to `+10°`): any plate rotated beyond ±10° will not be found (`\"unknown\"`).\n  - `min_contrast` (default `10.0` gray levels) and `polarity` (default `\"same\"`): control which edges contribute to the template score.\n  - `ambiguity_margin` (default `0.05`): if a rival pose scores within `0.05` of the best, `find` withholds `pose` and reports not found.\n  - `training_region`: defines both the template edges and the `part` frame origin.\n\n#### 2. Bored Hole (`hole`, `hole_diameter`, `hole_ok`)\n- **How it decides:** `hole` (`std.find.circle`) places 24 radial calipers around `hole_expected` (centre `(-140, -70)`, radius `22` px in `part` frame), searching outward across `search_length = 12` px (±6 px around the expected rim) for a `dark_to_light` edge (dark hole interior to lighter plate), then fits a circle with RANSAC (default `method = \"ransac\"`, `inlier_distance = 1.0` px).\n  - `hole_diameter` = `radius * 2.0` if `$hole.valid`, else `-1.0`.\n  - `hole_ok` = `$hole.valid and abs($hole_diameter.result - hole_nominal) <= tolerance`, i.e., **44.0 ± 0.5 px** (`[43.5, 44.5]`).\n- **Role in `outcome`:** Failure sets `\"bad\"`.\n- **Settings that matter most:**\n  - `hole_nominal` (`44` px) and `tolerance` (`0.5` px): direct pass/fail bounds (note `tolerance` is shared with plate height).\n  - `transition` (`\"dark_to_light\"`), `selection` (default `\"strongest\"`), `min_contrast` (default `10.0`): determine which edge each caliper picks.\n  - `search_length` (`12` px) and `hole_expected`: bound how far the hole can shift or vary in radius and still be found (also sets the implicit plausibility bounds when `max_center_offset` / `max_size_deviation` are unset).\n  - `calipers` (`24`), `inlier_distance` (default `1.0` px), `min_support` (default `0.0`) / `min_inliers` (default `0`, minimum 3 for a circle): govern robustness to chips/burrs and when `$hole.valid` becomes false.\n\n#### 3. Plate Height (`top`, `bottom`, `distance`, `plate_height`, `height_ok`)\n- **How it decides:** `top` and `bottom` (`std.find.line`) each place 12 calipers along a 320 × 30 px rotated rectangle at `y = -130` and `y = +130` in `part` frame (default `transition = \"either\"`, `selection = \"strongest\"`, `method = \"ransac\"`). `distance` (`std.geometry.point_line_distance`) computes the perpendicular distance from `$top.line.origin` to `$bottom.line` (falling back to `reference_line` only to keep types valid when a line is missing).\n  - `plate_height` = `abs($distance.distance)` if `$top.valid and $bottom.valid`, else `-1.0`.\n  - `height_ok` = `$plate_height.result >= 0.0 and abs($plate_height.result - height_nominal) <= tolerance`, i.e., **260.0 ± 0.5 px** (`[259.5, 260.5]`).\n  - *Subtlety worth noting:* `distance` measures from `$top.line.origin` to `$bottom.line`, so if the two fitted lines are slightly non-parallel, the result is the spacing at `$top.line.origin` rather than an average across the plate.\n- **Role in `outcome`:** Failure sets `\"bad\"`.\n- **Settings that matter most:**\n  - `height_nominal` (`260` px) and `tolerance` (`0.5` px): direct pass/fail bounds (shared with hole diameter).\n  - `top_edge` / `bottom_edge` rectangles (especially height `30` px = search length, which also bounds `max_offset` at ±15 px when unset).\n  - `min_contrast` (default `10.0`), `transition` (currently default `\"either\"` — not locked to a polarity), `selection` (default `\"strongest\"`), and `calipers` (`12`).\n  - `inlier_distance` (default `1.0` px) and `min_support` / `min_inliers`: control outlier rejection and fit validity.\n\n#### 4. Slot Width (`slot`, `slot_ok`)\n- **How it decides:** `slot` (`std.inspect.gaps`) places `9` evenly spaced calipers along `slot_region` (80 × 40 px centred at `(-130, 55)` in `part` frame). Each caliper searches across the 40 px height for a `light_to_dark` then `dark_to_light` edge pair whose width lies in `[min_width, max_width] = [10, 30]` px (candidate filter), picking the pair by `selection` (default `\"strongest\"`).\n  - `slot_ok` = `$slot.all_within`: every one of the 9 calipers must find a valid pair with width in `[lower, upper] = [17.5, 18.5]` px (nominal `18` ± 0.5 px).\n- **Role in `outcome`:** Failure sets `\"bad\"`.\n- **Settings that matter most:**\n  - `lower` (`17.5` px) and `upper` (`18.5` px): the actual pass/fail width tolerances (and `max_offset`, left at default `1e6`, so lateral slot shift is currently unconstrained).\n  - `first` (`\"light_to_dark\"`), `second` (`\"dark_to_light\"`), `min_contrast` (default `10.0`): define the dark slot edges.\n  - `min_width` (`10` px) and `max_width` (`30` px): candidate filters — distinct from tolerances; if a slot is narrower than `10` or wider than `30`, calipers report no candidate rather than an out-of-tolerance width.\n  - `samples` (`9`) and `slot_region`: coverage along the slot; because `all_within` requires *all* 9 stations to pass, a single caliper hitting a rounded slot end or burr fails the slot.\n  - *Note:* `nominal = 18` is set, while `selection` is left at its default `\"strongest\"` (the catalog notes `nominal` is used when `selection = \"closest\"`).\n\n#### 5. Glue Bead (`bead`, `bead_ok`)\n- **How it decides:** `bead` (`std.inspect.bead`) places `18` calipers (`caliper_width = 4` px, `search_length = 24` px) along the open 3-vertex path `bead_path` (`(-80, -100) → (170, -100) → (170, -30)` in `part` frame). Each caliper searches for a `light_to_dark` then `dark_to_light` pair with candidate width in `[min_width, max_width] = [3, 16]` px.\n  - `bead_ok` = `$bead.all_within and $bead.continuous`: every station must detect the bead (no missing stretches) AND every station's width must lie in `[lower, upper] = [6.5, 9.5]` px AND its centre offset from `bead_path` must be within `|offset| <= max_offset` (`2` px).\n- **Role in `outcome`:** Failure sets `\"bad\"`.\n- **Settings that matter most:**\n  - `lower` (`6.5` px), `upper` (`9.5` px), and `max_offset` (`2` px): the pass/fail bounds on bead width and placement accuracy.\n  - `samples` (`18`) and `caliper_width` (`4` px): determine the smallest bead break that is guaranteed to be caught (`continuous` only sees breaks that cause a station to miss the bead).\n  - `search_length` (`24` px), `first` / `second` (`\"light_to_dark\"` / `\"dark_to_light\"`), `min_contrast` (default `10.0`), and `min_width` / `max_width` (`3` / `16` px): govern whether the bead edges are detected cleanly without locking onto background features.\n  - `bead_path` (and `closed`, default `false`): defines expected bead geometry; as with `slot`, `nominal = 8` is set while `selection` stays at default `\"strongest\"`.\n\n#### 6. Three Screws (`screws`, `screws_ok`, `screws_absent`)\n- **How it decides:** `screws` (`std.inspect.presence`) evaluates three 22 × 22 px regions in `screw_regions` at `(-40, 95)`, `(0, 95)`, and `(40, 95)` in `part` frame. For each region it computes `measure = \"mean_intensity\"`:\n  - If less than `min_coverage` (default `0.9`, i.e., 90%) of the region lies inside the image → `unknown`.\n  - Otherwise, if mean gray value is within `[present_min, present_max] = [0, 130]` → `present` (screws are darker than the bare plate/hole background); above `130` → `absent`.\n- **Role in `outcome`:**\n  - `$screws.absent > 0` → `\"bad\"`.\n  - `$screws.unknown > 0` (with no hard defects) → `\"unknown\"`.\n  - (Note: `outcome` checks `$screws.absent` and `$screws.unknown` directly rather than `$screws_ok.result`, so it can separate missing screws from off-frame screws.)\n- **Settings that matter most:**\n  - `present_max` (`130` gray levels) and `present_min` (`0`): the decision threshold separating a present screw from an empty hole; directly sensitive to lighting drift since `measure = \"mean_intensity\"` uses raw gray values.\n  - `screw_regions` (positions and 22 × 22 px size): must stay inside the screw head so background pixels do not pull the mean above `130`.\n  - `min_coverage` (default `0.9`): controls when a screw near the image border becomes `\"unknown\"`.\n\n#### 7. Surface Inspection (`care`, `surface`, `scratch_free`, `clean`)\n- **How it decides:** `care` (`std.roi.mask`) rasterises `surface_zone` (170 × 105 px centred at `(-10, -22.5)` in `part` frame) into a care mask. `surface` (`std.inspect.surface`) compares each pixel inside the care mask to the mean of inspected pixels in a local window (`background_size`, default `31` px):\n  - Pixels deviating by more than `tolerance = 25` gray levels from the local mean are flagged, grouped into connected components, and kept if area ≥ `min_area = 8` px.\n  - A defect is classified as a **scratch** if its length-to-width ratio ≥ `scratch_elongation` (default `4.0`) and its length ≥ `scratch_length` (default `15.0` px); all other kept defects are classified as **bright spots** or **dark spots**.\n  - `scratch_free` = `$surface.statistics.scratches == 0`.\n  - `clean` = `$surface.statistics.bright_spots + $surface.statistics.dark_spots == 0`.\n- **Role in `outcome`:**\n  - `not $scratch_free.result` → `\"bad\"` (permanent damage).\n  - `not $clean.result` (when everything else is good) → `\"to_clean\"` (removable contamination).\n- **Settings that matter most:**\n  - `tolerance` (`25` gray levels) and `min_area` (`8` px): primary sensitivity knobs separating real defects from surface texture/noise.\n  - `background_size` (default `31` px): must be larger than the widest defect to inspect (too small hollows out large blotches; too large fails to track illumination gradients).\n  - `scratch_elongation` (default `4.0`) and `scratch_length` (default `15.0` px): determine the `\"bad\"` (scratch) vs. `\"to_clean\"` (spot) boundary.\n  - `surface_zone`: must stay clear of the hole, slot, bead, screws, and label, or legitimate features will trigger false defects.\n\n#### 8. Data Matrix Label & GS1 Check Digit (`code_placed`, `code_bounds`, `code_image`, `codes`, `serial`, `check_digit`)\n- **How it decides:** `code_placed` (`std.roi.place`) places `code_zone` (90 × 90 px centred at `(140, 30)` in `part` frame) using `$fixture.fixture`; `code_bounds` takes its axis-aligned bounding box and `code_image` crops `load.image` to that box. `codes` (`codes.read`) decodes `symbology = \"data_matrix\"` inside the crop.\n  - `serial` = `$codes.codes[0].text` if `$codes.found`, else `\"\"`.\n  - `check_digit` = `$codes.found and codes.gs1_check($serial.result)` — `codes.gs1_check` returns `true` only if the string consists of digits ending in a valid GS1 check digit (EAN-8, EAN-13, UPC-A, GTIN-14, SSCC).\n- **Role in `outcome`:**\n  - Code read, but `not $check_digit.result` → `\"bad\"` (wrong/corrupt serial payload).\n  - `not",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 26.4374937,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_11102603965526416204",
+          "end": 140,
+          "evidence": "read",
+          "start": 138,
+          "text": "26",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 1843,
+          "evidence": "read",
+          "start": 1840,
+          "text": "420",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 1849,
+          "evidence": "read",
+          "start": 1846,
+          "text": "280",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 1869,
+          "evidence": "read",
+          "start": 1866,
+          "text": "320",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 1874,
+          "evidence": "read",
+          "start": 1871,
+          "text": "240",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 2085,
+          "evidence": "read",
+          "start": 2082,
+          "text": "320",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 2090,
+          "evidence": "read",
+          "start": 2087,
+          "text": "240",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 2513,
+          "evidence": "read",
+          "start": 2510,
+          "text": "0.6",
+          "tool": "describe"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 2548,
+          "evidence": "read",
+          "start": 2545,
+          "text": "0.3",
+          "tool": "describe"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 2809,
+          "evidence": "read",
+          "start": 2805,
+          "text": "10.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 2950,
+          "evidence": "read",
+          "start": 2946,
+          "text": "0.05",
+          "tool": "describe"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 2989,
+          "evidence": "read",
+          "start": 2985,
+          "text": "0.05",
+          "tool": "describe"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 3250,
+          "evidence": "read",
+          "start": 3248,
+          "text": "24",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 3304,
+          "evidence": "read",
+          "start": 3300,
+          "text": "-140",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 3309,
+          "evidence": "read",
+          "start": 3306,
+          "text": "-70",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 3323,
+          "evidence": "read",
+          "start": 3321,
+          "text": "22",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 3390,
+          "evidence": "read",
+          "start": 3388,
+          "text": "12",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 3576,
+          "evidence": "read",
+          "start": 3573,
+          "text": "1.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 3618,
+          "evidence": "read",
+          "start": 3615,
+          "text": "2.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 3648,
+          "evidence": "read",
+          "start": 3644,
+          "text": "-1.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 3753,
+          "evidence": "read",
+          "start": 3749,
+          "text": "44.0",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 3759,
+          "evidence": "read",
+          "start": 3756,
+          "text": "0.5",
+          "tool": "describe"
+        },
+        {
+          "end": 3772,
+          "start": 3768,
+          "text": "43.5"
+        },
+        {
+          "end": 3778,
+          "start": 3774,
+          "text": "44.5"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 3886,
+          "evidence": "read",
+          "start": 3884,
+          "text": "44",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 3913,
+          "evidence": "read",
+          "start": 3910,
+          "text": "0.5",
+          "tool": "describe"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 4096,
+          "evidence": "read",
+          "start": 4092,
+          "text": "10.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 4165,
+          "evidence": "read",
+          "start": 4163,
+          "text": "12",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 4385,
+          "evidence": "read",
+          "start": 4383,
+          "text": "24",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 4420,
+          "evidence": "read",
+          "start": 4417,
+          "text": "1.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 4454,
+          "evidence": "read",
+          "start": 4451,
+          "text": "0.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 4736,
+          "evidence": "read",
+          "start": 4734,
+          "text": "12",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 4757,
+          "evidence": "read",
+          "start": 4754,
+          "text": "320",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 4762,
+          "evidence": "read",
+          "start": 4760,
+          "text": "30",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 4796,
+          "evidence": "read",
+          "start": 4792,
+          "text": "-130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 4811,
+          "evidence": "read",
+          "start": 4808,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 5214,
+          "evidence": "read",
+          "start": 5210,
+          "text": "-1.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 5263,
+          "evidence": "read",
+          "start": 5260,
+          "text": "0.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 5339,
+          "evidence": "read",
+          "start": 5334,
+          "text": "260.0",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 5345,
+          "evidence": "read",
+          "start": 5342,
+          "text": "0.5",
+          "tool": "describe"
+        },
+        {
+          "end": 5359,
+          "start": 5354,
+          "text": "259.5"
+        },
+        {
+          "end": 5366,
+          "start": 5361,
+          "text": "260.5"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 5712,
+          "evidence": "read",
+          "start": 5709,
+          "text": "260",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 5739,
+          "evidence": "read",
+          "start": 5736,
+          "text": "0.5",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 5863,
+          "evidence": "read",
+          "start": 5861,
+          "text": "30",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 5922,
+          "evidence": "read",
+          "start": 5920,
+          "text": "15",
+          "tool": "describe"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 5972,
+          "evidence": "read",
+          "start": 5968,
+          "text": "10.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 6104,
+          "evidence": "read",
+          "start": 6102,
+          "text": "12",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 6143,
+          "evidence": "read",
+          "start": 6140,
+          "text": "1.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 6375,
+          "evidence": "read",
+          "start": 6373,
+          "text": "80",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 6380,
+          "evidence": "read",
+          "start": 6378,
+          "text": "40",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 6401,
+          "evidence": "read",
+          "start": 6397,
+          "text": "-130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 6405,
+          "evidence": "read",
+          "start": 6403,
+          "text": "55",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 6461,
+          "evidence": "read",
+          "start": 6459,
+          "text": "40",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 6578,
+          "evidence": "read",
+          "start": 6576,
+          "text": "30",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 6785,
+          "evidence": "read",
+          "start": 6781,
+          "text": "17.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 6791,
+          "evidence": "read",
+          "start": 6787,
+          "text": "18.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 6809,
+          "evidence": "read",
+          "start": 6807,
+          "text": "18",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 6816,
+          "evidence": "read",
+          "start": 6813,
+          "text": "0.5",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 6920,
+          "evidence": "read",
+          "start": 6916,
+          "text": "17.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 6944,
+          "evidence": "read",
+          "start": 6940,
+          "text": "18.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 7028,
+          "evidence": "read",
+          "start": 7025,
+          "text": "1e6",
+          "tool": "describe"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 7174,
+          "evidence": "read",
+          "start": 7170,
+          "text": "10.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 7252,
+          "evidence": "read",
+          "start": 7250,
+          "text": "30",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 7354,
+          "evidence": "read",
+          "start": 7352,
+          "text": "30",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 7638,
+          "evidence": "read",
+          "start": 7636,
+          "text": "18",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 7870,
+          "evidence": "read",
+          "start": 7868,
+          "text": "18",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 7925,
+          "evidence": "read",
+          "start": 7923,
+          "text": "24",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 7978,
+          "evidence": "read",
+          "start": 7975,
+          "text": "-80",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 7984,
+          "evidence": "read",
+          "start": 7980,
+          "text": "-100",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 7992,
+          "evidence": "read",
+          "start": 7989,
+          "text": "170",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 7998,
+          "evidence": "read",
+          "start": 7994,
+          "text": "-100",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 8006,
+          "evidence": "read",
+          "start": 8003,
+          "text": "170",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 8011,
+          "evidence": "read",
+          "start": 8008,
+          "text": "-30",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 8158,
+          "evidence": "read",
+          "start": 8156,
+          "text": "16",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 8340,
+          "evidence": "read",
+          "start": 8337,
+          "text": "6.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 8345,
+          "evidence": "read",
+          "start": 8342,
+          "text": "9.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 8537,
+          "evidence": "read",
+          "start": 8534,
+          "text": "6.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 8557,
+          "evidence": "read",
+          "start": 8554,
+          "text": "9.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526415434",
+          "end": 8668,
+          "evidence": "read",
+          "start": 8666,
+          "text": "18",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_4631893564890591378",
+          "end": 8862,
+          "evidence": "read",
+          "start": 8860,
+          "text": "24",
+          "tool": "describe"
+        },
+        {
+          "call": "call_2538050394638794880",
+          "end": 8958,
+          "evidence": "read",
+          "start": 8954,
+          "text": "10.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 9002,
+          "evidence": "read",
+          "start": 9000,
+          "text": "16",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9407,
+          "evidence": "read",
+          "start": 9405,
+          "text": "22",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9412,
+          "evidence": "read",
+          "start": 9410,
+          "text": "22",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9451,
+          "evidence": "read",
+          "start": 9448,
+          "text": "-40",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9455,
+          "evidence": "read",
+          "start": 9453,
+          "text": "95",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9466,
+          "evidence": "read",
+          "start": 9464,
+          "text": "95",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9478,
+          "evidence": "read",
+          "start": 9476,
+          "text": "40",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9482,
+          "evidence": "read",
+          "start": 9480,
+          "text": "95",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 9605,
+          "evidence": "read",
+          "start": 9602,
+          "text": "0.9",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 9616,
+          "evidence": "read",
+          "start": 9614,
+          "text": "90",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9749,
+          "evidence": "read",
+          "start": 9746,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 9831,
+          "evidence": "read",
+          "start": 9828,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 10193,
+          "evidence": "read",
+          "start": 10190,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 10434,
+          "evidence": "read",
+          "start": 10432,
+          "text": "22",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 10439,
+          "evidence": "read",
+          "start": 10437,
+          "text": "22",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 10534,
+          "evidence": "read",
+          "start": 10531,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 10569,
+          "evidence": "read",
+          "start": 10566,
+          "text": "0.9",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 10787,
+          "evidence": "read",
+          "start": 10784,
+          "text": "170",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 10793,
+          "evidence": "read",
+          "start": 10790,
+          "text": "105",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 10820,
+          "evidence": "read",
+          "start": 10815,
+          "text": "-22.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 11014,
+          "evidence": "read",
+          "start": 11012,
+          "text": "31",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 11070,
+          "evidence": "read",
+          "start": 11068,
+          "text": "25",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 11299,
+          "evidence": "read",
+          "start": 11296,
+          "text": "4.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 11350,
+          "evidence": "read",
+          "start": 11346,
+          "text": "15.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 11817,
+          "evidence": "read",
+          "start": 11815,
+          "text": "25",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 11969,
+          "evidence": "read",
+          "start": 11967,
+          "text": "31",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 12152,
+          "evidence": "read",
+          "start": 12149,
+          "text": "4.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15482943829011570411",
+          "end": 12190,
+          "evidence": "read",
+          "start": 12186,
+          "text": "15.0",
+          "tool": "describe"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 12594,
+          "evidence": "read",
+          "start": 12592,
+          "text": "90",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 12599,
+          "evidence": "read",
+          "start": 12597,
+          "text": "90",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 12619,
+          "evidence": "read",
+          "start": 12616,
+          "text": "140",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 12623,
+          "evidence": "read",
+          "start": 12621,
+          "text": "30",
+          "tool": "inspect_workflow"
+        },
+        {
+          "end": 13104,
+          "start": 13102,
+          "text": "13"
+        },
+        {
+          "end": 13120,
+          "start": 13118,
+          "text": "14"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Explain how this inspection decides, feature by feature, and which settings matter most for each.",
+      "seconds": 65.8779259,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 99980,
+        "cost": 0.237675,
+        "cost_source": "reported",
+        "input_tokens": 149306,
+        "output_tokens": 4980
+      }
+    },
+    {
+      "answer": "**All seven feature checks** depend on the plate being found first — for two different reasons: **coordinate fixturing** and **verdict gating**.\n\n### 1. Spatial dependency: every check is fixtured through `find` → `pose` → `fixture`\n\nEvery inspection region and path in the workflow is defined in the **`part`** coordinate frame (centred on `training_region` in the reference image), not in fixed image pixel coordinates:\n\n| Check | `part`-frame geometry | How it uses `$fixture.fixture` |\n|---|---|---|\n| **Hole** | `hole_expected` | `hole` (`std.find.circle`) takes `fixture` directly |\n| **Plate height** | `top_edge`, `bottom_edge` | `top` and `bottom` (`std.find.line`) both take `fixture` directly |\n| **Slot** | `slot_region` | `slot` (`std.inspect.gaps`) takes `fixture` directly |\n| **Glue bead** | `bead_path` | `bead` (`std.inspect.bead`) takes `fixture` directly |\n| **Screws** | `screw_regions` | `screws` (`std.inspect.presence`) takes `fixture` directly |\n| **Surface** | `surface_zone` | `care` (`std.roi.mask`) places `surface_zone` via `fixture` to build the care mask fed into `surface` |\n| **Data Matrix code** | `code_zone` | `code_placed` (`std.roi.place`) places `code_zone` via `fixture` to define the crop (`code_image`) fed into `codes` |\n\n**Why:** `find` (`std.pattern.find_shape`) produces the transform `$find.pose` mapping `part` → `image`, and `fixture` (`std.fixture.found_in`) binds that pose to `$load.image`. Without an accurate pose from `find`, every caliper, mask, and crop lands in the wrong place whenever the plate shifts or rotates. (Even `plate_angle` comes directly from `$pose.result.angle`.)\n\n### 2. Decision gating: what happens when `find` fails (`$find.found == false`)\n\nThere is an important distinction between **execution** and **decision**:\n\n- **The downstream tools still run:** `pose` evaluates `$find.pose ?? home`, substituting the fixed `home` pose (`(320, 240)`, `0°`) whenever `$find.pose` is absent. That keeps `fixture` valid so the workflow finishes cleanly instead of failing with a missing-input error.\n- **Only `outcome` and `screws_absent` explicitly gate on `$find.found`:**\n  - `outcome` checks `if not $find.found then \"unknown\" else ...` first, so no feature check can produce `\"good\"`, `\"bad\"`, or `\"to_clean\"` when the plate is not found.\n  - `screws_absent` outputs `-1` (`if $find.found then $screws.absent else -1`).\n- **Individual feature outputs are *not* gated on `$find.found`:** outputs like `hole_ok`, `height_ok`, `slot_ok`, `bead_ok`, `screws_ok`, `scratch_free`, `clean`, `check_digit_ok`, `hole_diameter`, and `plate_height` still reflect whatever the tools measured at the fallback `home` pose. As noted on the `home` variable in the workflow, those values are meant to be ignored whenever `found` is `false`.\n\n*(All details above are read from `industrial_inspection.ovflow.json`, revision 1; no run was executed.)*",
+      "calls": [],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 15.3189357,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_11102603965526416204",
+          "end": 1913,
+          "evidence": "read",
+          "start": 1910,
+          "text": "320",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_11102603965526416204",
+          "end": 1918,
+          "evidence": "read",
+          "start": 1915,
+          "text": "240",
+          "tool": "inspect_workflow"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Which of these checks depends on the plate being found first, and why?",
+      "seconds": 23.1913816,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 113170,
+        "cost": 0.3445785,
+        "cost_source": "reported",
+        "input_tokens": 187466,
+        "output_tokens": 6981
+      }
+    }
+  ]
+}

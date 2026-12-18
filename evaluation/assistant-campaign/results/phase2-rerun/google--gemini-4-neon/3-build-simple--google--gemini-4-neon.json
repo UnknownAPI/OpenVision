@@ -1,0 +1,358 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`dark.ovflow.json` exists",
+      "passed": true
+    },
+    {
+      "check": "`dark.ovflow.json` opens and runs",
+      "passed": true
+    },
+    {
+      "check": "14 of 15 numbers backed (at least 0.8)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": 8.33333333333333e-8,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-build-simple-147976",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 51.4574281,
+  "spent": {
+    "requests": 9,
+    "seconds": 45,
+    "tool_calls": 21,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 175695,
+      "cost": 0.36455025,
+      "cost_source": "reported",
+      "input_tokens": 275177,
+      "output_tokens": 2650
+    }
+  },
+  "task": "build-simple",
+  "turns": [
+    {
+      "answer": "I created, saved, and ran `dark.ovflow.json`.\n\n### Workflow (`dark.ovflow.json`)\n- **Input:** `image_path` (`core.string`)\n- **Pipeline:**\n  1. `load` (`std.image.load`) loads the image at `image_path`.\n  2. `gray` (`std.image.to_grayscale`) converts it to 8-bit grayscale (`gray8`, BT.601 luma).\n  3. `threshold` (`std.image.threshold`, `mode = \"binary_inverse\"`, `threshold = 99`) maps pixels `<= 99` (i.e. strictly darker than 100) to `255` and pixels `>= 100` to `0`.\n  4. `count` (`std.image.count_nonzero`) counts the marked pixels (`count`) and all pixels (`total`).\n  5. `ratio` (`std.math.divide`) computes `count / total`.\n- **Output:** `dark_fraction` (`core.float`)\n\n### Execution result on `sample.ppm` (measured / executed)\n- **Status:** `completed` (`valid_inspection: true`)\n- **Image size:** `4 × 4` (`16` pixels total, loaded as `rgb8`, converted to `gray8`)\n- **Histogram check on grayscale image:** 11 pixels at value `10`, 1 pixel at value `77`, and 4 pixels at value `255` → `12` pixels darker than `100` out of `16`.\n- **`dark_fraction`:** **`0.75`** (`12 / 16`, valid)",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "describe: there is no edit command ``",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "open_workflow: done",
+          "tool": "open_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: Each command may also carry `ref` (a name) so that a later command of the same transaction uses what it created as {\"$re… [10 more characters]",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "new_workflow: done",
+          "tool": "new_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "edit_workflow: done",
+          "tool": "edit_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "save_workflow: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "save_workflow: done",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "run_workflow: completed",
+          "tool": "run_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "image_histogram: done",
+          "tool": "image_histogram"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [
+        {
+          "derived": {
+            "calls": [
+              "call_3966110367310261698",
+              "call_3806241706247647831"
+            ],
+            "formula": "100 − 0.75"
+          },
+          "end": 380,
+          "start": 378,
+          "text": "99"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_3966110367310261698",
+              "call_3806241706247647831"
+            ],
+            "formula": "100 − 0.75"
+          },
+          "end": 401,
+          "start": 399,
+          "text": "99"
+        },
+        {
+          "call": "call_3966110367310261698",
+          "end": 433,
+          "evidence": "read",
+          "start": 430,
+          "text": "100",
+          "tool": "server_info"
+        },
+        {
+          "call": "call_2559421179385199561",
+          "end": 442,
+          "evidence": "read",
+          "start": 439,
+          "text": "255",
+          "tool": "image_histogram"
+        },
+        {
+          "call": "call_3966110367310261698",
+          "end": 462,
+          "evidence": "read",
+          "start": 459,
+          "text": "100",
+          "tool": "server_info"
+        },
+        {
+          "call": "call_2559421179385199228",
+          "end": 821,
+          "evidence": "read",
+          "start": 819,
+          "text": "16",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_2559421179385199561",
+          "end": 921,
+          "evidence": "read",
+          "start": 919,
+          "text": "11",
+          "tool": "image_histogram"
+        },
+        {
+          "end": 964,
+          "start": 962,
+          "text": "77"
+        },
+        {
+          "call": "call_2559421179385199561",
+          "end": 993,
+          "evidence": "read",
+          "start": 990,
+          "text": "255",
+          "tool": "image_histogram"
+        },
+        {
+          "call": "call_2559421179385199228",
+          "end": 1000,
+          "evidence": "read",
+          "start": 998,
+          "text": "12",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_3966110367310261698",
+          "end": 1025,
+          "evidence": "read",
+          "start": 1022,
+          "text": "100",
+          "tool": "server_info"
+        },
+        {
+          "call": "call_2559421179385199228",
+          "end": 1037,
+          "evidence": "read",
+          "start": 1035,
+          "text": "16",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_3806241706247647831",
+          "end": 1070,
+          "evidence": "executed",
+          "start": 1066,
+          "text": "0.75",
+          "tool": "run_workflow"
+        },
+        {
+          "call": "call_2559421179385199228",
+          "end": 1078,
+          "evidence": "read",
+          "start": 1076,
+          "text": "12",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_2559421179385199228",
+          "end": 1083,
+          "evidence": "read",
+          "start": 1081,
+          "text": "16",
+          "tool": "get_output"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Build a new workflow dark.ovflow.json that loads an image given as input image_path and outputs the fraction of pixels darker than 100 as dark_fraction. Save it, run it on sample.ppm and tell me the result.",
+      "seconds": 51.4558074,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 175695,
+        "cost": 0.36455025,
+        "cost_source": "reported",
+        "input_tokens": 275177,
+        "output_tokens": 2650
+      }
+    }
+  ]
+}

@@ -619,11 +619,36 @@ impl Assistant {
     }
 
     /// Goes on after the person answered what the turn waited for.
+    /// Continues a turn after the person decided. What they granted is
+    /// carried out first, exactly as asked for and approved: waiting for the
+    /// model to ask again would leave an approval unused and the person's
+    /// decision without effect.
     pub fn resume_turn(
         &mut self,
         cancel: &CancellationToken,
         sink: &mut dyn FnMut(AssistantEvent),
     ) -> TurnEnd {
+        for request in self.approvals.granted(now()) {
+            let call = ToolCall {
+                id: format!("{}-approved", request.id),
+                name: request.tool.clone(),
+                arguments: request.arguments.clone(),
+            };
+            self.history.push(Message {
+                role: Role::Assistant,
+                parts: vec![Part::Text {
+                    text: format!(
+                        "The person approved {} ({}); it is carried out now.",
+                        request.tool, request.id
+                    ),
+                }],
+                tool_calls: vec![call.clone()],
+                tool_call_id: None,
+            });
+            if let Some(waiting) = self.execute(call, cancel, sink) {
+                return TurnEnd::WaitingForApproval { id: waiting };
+            }
+        }
         self.run(cancel, sink)
     }
 
@@ -850,7 +875,14 @@ impl Assistant {
                 }
                 Err(e) if e.kind.retryable() && attempt < self.settings.retries => {
                     attempt += 1;
-                    let wait = e.retry_after.unwrap_or(1 << attempt).min(30);
+                    // A limit per minute needs longer than a passing fault,
+                    // when the service does not say how long.
+                    let fallback = if e.kind == ErrorKind::RateLimited {
+                        15 * u64::from(attempt)
+                    } else {
+                        1 << attempt
+                    };
+                    let wait = e.retry_after.unwrap_or(fallback).min(60);
                     sink(AssistantEvent::Notice {
                         text: format!("{}; trying again in {wait} s", e.kind.code()),
                     });
@@ -925,6 +957,27 @@ impl Assistant {
                 return Err(ToolError::new(
                     "budget",
                     "the tool calls of the budget are used",
+                ));
+            }
+            // The workflow the person has open changes only by what they
+            // accept, and is saved by them: whatever the mode permits, a
+            // tool that would change or write it is refused here.
+            if let Some(s) = &spec
+                && !s.read_only
+                && (matches!(s.permission, Permission::Edit | Permission::Write)
+                    || call.name == "close_workflow")
+                && call
+                    .arguments
+                    .get("document")
+                    .and_then(Value::as_str)
+                    .is_some_and(|d| self.service.is_adopted(d))
+            {
+                return Err(ToolError::new(
+                    "propose-instead",
+                    format!(
+                        "`{}` would change the workflow the person has open: propose the change with `propose_change` instead; the person tries, accepts or rejects it, and saves it",
+                        call.name
+                    ),
                 ));
             }
             if call.name == PROPOSE {

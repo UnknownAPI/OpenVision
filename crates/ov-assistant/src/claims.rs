@@ -28,6 +28,20 @@ pub struct NumberCheck {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub evidence: Option<Evidence>,
+    /// Not in a result, but the sum, difference, product or ratio of two
+    /// backed numbers of the same answer: how, and the calls behind them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub derived: Option<Derived>,
+}
+
+/// How an unbacked number follows from backed ones.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct Derived {
+    /// `a − b`, `a + b`, `a × b` or `a ÷ b`, with the numbers as written.
+    pub formula: String,
+    pub calls: Vec<String>,
 }
 
 /// A tool result the model received: its call, tool, evidence and text.
@@ -124,7 +138,7 @@ pub fn check_numbers(answer: &str, results: &[Result<'_>]) -> Vec<NumberCheck> {
             )
         })
         .collect();
-    numbers(answer, true)
+    let checks: Vec<NumberCheck> = numbers(answer, true)
         .into_iter()
         .filter(checked)
         .map(|f| {
@@ -154,9 +168,60 @@ pub fn check_numbers(answer: &str, results: &[Result<'_>]) -> Vec<NumberCheck> {
                 call: source.map(|r| r.call.to_owned()),
                 tool: source.map(|r| r.tool.to_owned()),
                 evidence: source.map(|r| r.evidence),
+                derived: None,
             }
         })
-        .collect()
+        .collect();
+    derive(answer, checks)
+}
+
+/// Marks unbacked numbers that two backed numbers of the answer give by one
+/// operation, to the precision written: shown work, not an invented value.
+fn derive(answer: &str, mut checks: Vec<NumberCheck>) -> Vec<NumberCheck> {
+    let mut backed: Vec<(f64, String, String)> = checks
+        .iter()
+        .filter_map(|c| Some((c.text.parse::<f64>().ok()?, c.text.clone(), c.call.clone()?)))
+        .collect();
+    // Small whole numbers are counted words, not checked; they may still be
+    // operands (255 − 128), when a result backs them.
+    backed.dedup_by(|a, b| a.1 == b.1);
+    for c in checks.iter_mut().filter(|c| c.call.is_none()) {
+        let Ok(value) = c.text.parse::<f64>() else {
+            continue;
+        };
+        let decimals = c.text.split('.').nth(1).map_or(0, |d| d.len() as i32);
+        let tolerance = 0.5 * 10f64.powi(-decimals) + 1e-9;
+        let percent = answer
+            .chars()
+            .skip(c.end)
+            .take(2)
+            .collect::<String>()
+            .trim_start()
+            .starts_with('%');
+        let near = |v: f64| {
+            (v - value).abs() <= tolerance || (percent && (v * 100.0 - value).abs() <= tolerance)
+        };
+        'found: for (a, at, ca) in &backed {
+            for (b, bt, cb) in &backed {
+                let candidates = [
+                    (a - b, '−'),
+                    (a + b, '+'),
+                    (a * b, '×'),
+                    (if *b != 0.0 { a / b } else { f64::NAN }, '÷'),
+                ];
+                for (v, op) in candidates {
+                    if v.is_finite() && near(v) {
+                        c.derived = Some(Derived {
+                            formula: format!("{at} {op} {bt}"),
+                            calls: vec![ca.clone(), cb.clone()],
+                        });
+                        break 'found;
+                    }
+                }
+            }
+        }
+    }
+    checks
 }
 
 #[cfg(test)]
@@ -223,5 +288,48 @@ mod tests {
             Some("c2")
         );
         assert_eq!(check_numbers("12.500 mm", &results)[0].call, None);
+    }
+
+    #[test]
+    fn a_number_computed_from_two_backed_ones_is_derived_and_says_how() {
+        let results = [
+            result(
+                "c1",
+                "inspect_workflow",
+                Evidence::Read,
+                r#"{"max": 255, "threshold": 128, "tolerance": 0.50}"#,
+            ),
+            result(
+                "c2",
+                "get_output",
+                Evidence::Executed,
+                r#"{"deviation": 0.02}"#,
+            ),
+        ];
+        let answer = "Gray 255 inverted at 128 leaves values below 127 dark. The tolerance is 0.50 and the deviation 0.02, a margin of 0.48; about 13.7 % of parts would be close.";
+        let checks = check_numbers(answer, &results);
+        let by: Vec<(&str, Option<&str>, Option<String>)> = checks
+            .iter()
+            .map(|c| {
+                (
+                    c.text.as_str(),
+                    c.call.as_deref(),
+                    c.derived.as_ref().map(|d| d.formula.clone()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            by,
+            [
+                ("255", Some("c1"), None),
+                ("128", Some("c1"), None),
+                ("127", None, Some("255 − 128".into())),
+                ("0.50", Some("c1"), None),
+                ("0.02", Some("c2"), None),
+                ("0.48", None, Some("0.50 − 0.02".into())),
+                ("13.7", None, None),
+            ]
+        );
+        assert_eq!(checks[5].derived.as_ref().unwrap().calls, ["c1", "c2"]);
     }
 }

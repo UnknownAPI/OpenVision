@@ -789,3 +789,60 @@ fn a_turn_cut_off_keeps_its_steps_and_resuming_says_what_was_left_undone() {
         .unwrap();
     assert_eq!(wait(&resumed).0, TurnEnd::Answered);
 }
+
+#[test]
+fn the_workflow_the_person_has_open_changes_only_through_a_proposal_in_every_mode() {
+    let root = project("own");
+    for mode in [Mode::Suggest, Mode::Interactive, Mode::Experiment] {
+        let session = live(&root);
+        let base = session.lock().unwrap().revision();
+        let before = session.lock().unwrap().workflow().clone();
+        let op = json!([{"op": "set_workflow_input", "id": "gain", "input": {"type": "core.int"}}]);
+        let steps = json!([
+            {"call": {"id": "e1", "name": "edit_workflow", "arguments": {"document": "d1", "expected_revision": base, "operations": op}}},
+            {"call": {"id": "s1", "name": "save_workflow", "arguments": {"document": "d1"}}},
+            {"call": {"id": "c1", "name": "close_workflow", "arguments": {"document": "d1", "discard_changes": true}}},
+            {"call": {"id": "p1", "name": "propose_change", "arguments": {"document": "d1", "expected_revision": base, "summary": "an input", "operations": op}}},
+            {"text": "Proposed."}
+        ]);
+        let h = host(&root, &steps.to_string(), mode);
+        h.adopt(Arc::clone(&session)).unwrap();
+        h.send("Add an input.".into(), ContextCard::default(), vec![])
+            .unwrap();
+        let (end, events) = wait(&h);
+        assert_eq!(end, TurnEnd::Answered, "{mode:?}");
+        let refused: Vec<String> = events
+            .iter()
+            .filter_map(|e| match e {
+                AssistantEvent::ToolFinished {
+                    id,
+                    ok: false,
+                    summary,
+                    ..
+                } => Some(format!("{id}: {summary}")),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(refused.len(), 3, "{mode:?}: {refused:?}");
+        // Editing and closing point to proposals; saving is the person's
+        // (where the mode grants writing at all, it is refused the same way).
+        assert!(
+            refused[0].contains("propose_change") && refused[2].contains("propose_change"),
+            "{refused:?}"
+        );
+        assert!(
+            refused[1].contains("propose_change")
+                || refused[1].contains("not available in the mode"),
+            "{refused:?}"
+        );
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, AssistantEvent::ProposalMade { .. })),
+            "{mode:?}"
+        );
+        // Nothing changed until the person accepts.
+        assert_eq!(session.lock().unwrap().workflow(), &before);
+        assert_eq!(session.lock().unwrap().revision(), base);
+    }
+}

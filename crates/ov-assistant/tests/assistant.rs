@@ -314,7 +314,8 @@ fn a_consequential_call_is_carried_out_once_and_waits_for_approval() {
             Step::text("Edited."),
             // Saving may replace a file: it waits for the person.
             Step::call("s1", "save_workflow", save.clone()),
-            Step::call("s2", "save_workflow", save.clone()),
+            // Once granted, the call is carried out without the model
+            // having to ask again; the model then answers.
             Step::text("Saved."),
         ],
     ));
