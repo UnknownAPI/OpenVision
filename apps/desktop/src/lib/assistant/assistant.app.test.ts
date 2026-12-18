@@ -180,6 +180,35 @@ describe('the assistant', () => {
     expect(await screen.findByTestId('assistant-setup')).toBeTruthy();
   });
 
+  it('renames, keeps and deletes conversations, and says what changed since', async () => {
+    const { model, backend, assistant } = await ready();
+    assistant.earlier = [{ id: 'c0', title: 'Threshold study', updated: 0, entries: 6 }];
+    assistant.changed = [{ path: 'check.ovflow.json', revision: 3, now: 'changed' }];
+    render(App, { model });
+    await model.bench.assistant.ask('Hello');
+    expect((await screen.findByTestId('assistant-changed')).textContent).toContain('check.ovflow.json is not as at revision 3');
+    await fireEvent.click(screen.getByTestId('assistant-history'));
+    const rows = await screen.findAllByTestId('assistant-conversation');
+    expect(rows).toHaveLength(2);
+    // Rename the earlier one.
+    await fireEvent.click(rows[1]!.querySelector('[data-testid="assistant-conversation-rename"]')!);
+    const title = screen.getByTestId('assistant-conversation-title');
+    await fireEvent.input(title, { target: { value: 'Threshold, final' } });
+    await fireEvent.keyDown(title, { key: 'Enter' });
+    await waitFor(() => expect(assistant.calls).toContainEqual(['renameConversation', 'C:/project', 'c0', 'Threshold, final']));
+    // Keep it as Markdown.
+    await fireEvent.click(screen.getAllByTestId('assistant-conversation-export')[1]!);
+    expect((await screen.findByTestId('assistant-exported')).textContent).toContain('C:/project/conversation.md');
+    // Delete: asked first; refusing deletes nothing.
+    backend.confirmAnswer = false;
+    await fireEvent.click(screen.getAllByTestId('assistant-conversation-delete')[1]!);
+    await waitFor(() => expect(backend.calls.some((c) => c[0] === 'confirm')).toBe(true));
+    expect(assistant.calls.some((c) => c[0] === 'delete')).toBe(false);
+    backend.confirmAnswer = true;
+    await fireEvent.click(screen.getAllByTestId('assistant-conversation-delete')[1]!);
+    await waitFor(() => expect(assistant.calls).toContainEqual(['delete', 'C:/project', 'c0']));
+  });
+
   it('refuses to start without a folder to work in', async () => {
     const { model, backend } = await ready();
     model.bench.project.folder = null;
@@ -200,7 +229,7 @@ describe('the lines of a conversation', () => {
     const p = proposalFixture();
     const kept = itemsOf({
       conversation: { format: '', format_version: 1, id: 'c', title: '', created: 0, updated: 0, mode: 'suggest', provider: null, model: null, usage: {} as never, transfers: [], entries: [{ kind: 'proposal', id: 'p1', status: 'proposed' }, { kind: 'assistant', text: 'x' }, { kind: 'proposal', id: 'p1', status: 'accepted' }] },
-      mode: 'suggest', proposals: [{ ...p, status: 'accepted' }], running: false, image_input: null, transfer: 'local', consented: [], spent: {} as never, limits: {} as never, listing: { all: true, groups: [], full_chars: 0 },
+      mode: 'suggest', proposals: [{ ...p, status: 'accepted' }], running: false, image_input: null, transfer: 'local', consented: [], spent: {} as never, limits: {} as never, listing: { all: true, groups: [], full_chars: 0 }, changed: [],
     });
     expect(kept.filter((i) => i.kind === 'proposal')).toHaveLength(1);
     expect(kept.at(-1)).toMatchObject({ kind: 'proposal' });

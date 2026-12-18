@@ -6,6 +6,8 @@ import type { AssistantEvent } from '$lib/bindings/assistant/AssistantEvent';
 import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
 import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
 import type { Entry } from '$lib/bindings/assistant/Entry';
+import type { ChangedReference } from '$lib/bindings/assistant/ChangedReference';
+import type { Listed } from '$lib/bindings/assistant/Listed';
 import type { HostState } from '$lib/bindings/assistant/HostState';
 import type { Listing } from '$lib/bindings/assistant/Listing';
 import type { ModelInfo } from '$lib/bindings/assistant/ModelInfo';
@@ -51,6 +53,7 @@ export class FakeAssistant implements AssistantApi {
   #end: TurnEnd | null = null;
   #given = 0;
   listing: Listing = { all: true, groups: [], full_chars: 40000 };
+  changed: ChangedReference[] = [];
 
   #state(): HostState {
     return {
@@ -64,6 +67,7 @@ export class FakeAssistant implements AssistantApi {
       spent: { usage, tool_calls: 0, requests: 0, seconds: 0 },
       limits: { usd: null, tokens: null, tool_calls: null, requests: null, seconds: null },
       listing: this.listing,
+      changed: this.changed,
     };
   }
 
@@ -157,8 +161,16 @@ export class FakeAssistant implements AssistantApi {
     this.#mode = mode;
   };
   rename = async () => {};
-  conversations = async () => [{ id: 'c1', title: 'Conversation', updated: 0, entries: this.#entries.length }];
+  earlier: Listed[] = [];
+  conversations = async () => [{ id: 'c1', title: 'Conversation', updated: 0, entries: this.#entries.length }, ...this.earlier];
   conversation = async () => this.#state().conversation;
-  deleteConversation = async () => {};
+  deleteConversation = async (root: string, id: string) => void this.calls.push(['delete', root, id]);
   exportConversation = async () => '';
+  renameConversation = async (root: string, id: string, title: string) => void this.calls.push(['renameConversation', root, id, title]);
+  /** Where the person chooses to export; `null`: they chose nothing. */
+  exportPath: string | null = 'C:/project/conversation.md';
+  exportTo = async (root: string, id: string) => {
+    this.calls.push(['exportTo', root, id, this.exportPath]);
+    return this.exportPath;
+  };
 }

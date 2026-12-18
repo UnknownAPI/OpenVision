@@ -503,3 +503,74 @@ fn what_the_person_declares_fills_only_what_the_address_did_not_say() {
         None
     );
 }
+
+#[test]
+fn a_resumed_conversation_says_which_workflows_changed_since_it_read_them() {
+    use ov_assistant::context::WorkflowRef;
+    let root = project("changed");
+    let session = live(&root);
+    let h = host(&root, r#"[{"text": "It logs."}]"#, Mode::ReadAndExplain);
+    let document = h.adopt(Arc::clone(&session)).unwrap();
+    let card = ContextCard {
+        workflow: Some(WorkflowRef {
+            document,
+            ..WorkflowRef::default()
+        }),
+        ..ContextCard::default()
+    };
+    h.send("What does it do?".into(), card, vec![]).unwrap();
+    wait(&h);
+    assert!(h.state().unwrap().changed.is_empty());
+    // Changed on disk by someone else, then the conversation is resumed.
+    let other = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/foreground-ratio/foreground_ratio.ovflow.json");
+    std::fs::copy(other, root.join("log.ovflow.json")).unwrap();
+    let stored = ConversationStore::of_project(&root).load("h1").unwrap();
+    let provider = Arc::new(MockProvider::new("http://127.0.0.1:9/v1", vec![]));
+    let config = Config::new(std::slice::from_ref(&root), Permission::Read).unwrap();
+    let service = AgentService::new(ov_agent::registry().unwrap(), config);
+    let model = provider.model.clone();
+    let resumed = Host::new(Assistant::resume(service, provider, model, stored), &root);
+    let changed = resumed.state().unwrap().changed;
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].path, "log.ovflow.json");
+    assert_eq!(changed[0].now, "changed");
+    std::fs::remove_file(root.join("log.ovflow.json")).unwrap();
+    assert_eq!(resumed.state().unwrap().changed[0].now, "missing");
+}
+
+#[test]
+fn renaming_exporting_and_deleting_touch_the_conversation_only() {
+    let root = project("manage");
+    let h = host(
+        &root,
+        r#"[{"call": {"id": "c1", "name": "list_files", "arguments": {}}}, {"text": "One workflow."}]"#,
+        Mode::ReadAndExplain,
+    );
+    h.send("What is here?".into(), ContextCard::default(), vec![])
+        .unwrap();
+    wait(&h);
+    let store = ConversationStore::of_project(&root);
+    store.rename("h1", "  The files of the project  ").unwrap();
+    assert_eq!(store.load("h1").unwrap().title, "The files of the project");
+    let markdown = store.load("h1").unwrap().export_markdown();
+    assert!(markdown.starts_with("# The files of the project"));
+    assert!(
+        markdown.contains("What is here?") && markdown.contains("list_files"),
+        "{markdown}"
+    );
+    let before: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    store.delete("h1").unwrap();
+    assert!(store.list().unwrap().is_empty());
+    let after: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(before, after, "nothing else of the project is touched");
+    assert!(root.join("log.ovflow.json").exists());
+    // Deleting what is not there is no error.
+    store.delete("h1").unwrap();
+}

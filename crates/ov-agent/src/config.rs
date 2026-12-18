@@ -316,15 +316,21 @@ impl Config {
     }
 
     /// A path as tools report it: relative to the root that holds it.
+    /// A path that is not yet resolved (one a person's window opened, say)
+    /// is resolved first, so that it is shown relative to its root too and
+    /// the folders above the project are not told.
     pub fn shown(&self, path: &Path) -> String {
-        for root in &self.roots {
-            if let Ok(relative) = path.strip_prefix(root) {
-                let text = relative.to_string_lossy().replace('\\', "/");
-                return if self.roots.len() == 1 {
-                    text
-                } else {
-                    format!("{}/{text}", root.display())
-                };
+        let resolved = path.canonicalize().ok();
+        for candidate in [Some(path), resolved.as_deref()].into_iter().flatten() {
+            for root in &self.roots {
+                if let Ok(relative) = candidate.strip_prefix(root) {
+                    let text = relative.to_string_lossy().replace('\\', "/");
+                    return if self.roots.len() == 1 {
+                        text
+                    } else {
+                        format!("{}/{text}", root.display())
+                    };
+                }
             }
         }
         path.display().to_string()

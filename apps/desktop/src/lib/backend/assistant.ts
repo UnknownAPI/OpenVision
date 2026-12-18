@@ -50,4 +50,7 @@ export interface AssistantApi {
   deleteConversation(root: string, id: string): Promise<void>;
   /** The conversation as Markdown. */
   exportConversation(root: string, id: string): Promise<string>;
+  renameConversation(root: string, id: string, title: string): Promise<void>;
+  /** Asks where to keep the conversation as Markdown and writes it there; `null` when the person chose nothing. */
+  exportTo(root: string, id: string, suggested: string): Promise<string | null>;
 }

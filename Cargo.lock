@@ -2752,6 +2752,7 @@ dependencies = [
  "keyring",
  "ov-agent",
  "ov-core",
+ "ov-engine",
  "ov-session",
  "serde",
  "serde_json",

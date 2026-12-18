@@ -63,6 +63,13 @@ against its real service.
   answer. A new message while one waits leaves the earlier one ended as it was.
 - Conversations are kept per project in `.openvision/conversations`
   (`openvision.conversation` version 1): without keys, pixels or private reasoning.
+  The history (*Conversations*) continues one, renames it, keeps it as a Markdown
+  file where the person chooses, or deletes it after asking; deleting touches no
+  workflow, model, study or experiment it refers to.
+- A conversation says, above its messages, which workflows it read are no longer as
+  it read them (their file's content hash is another, or the file is gone): what it
+  said of them may no longer hold. Paths are shown relative to the project, also for
+  documents the window opened, so the folders above it are not told to a model.
 
 ## Providers and settings
 

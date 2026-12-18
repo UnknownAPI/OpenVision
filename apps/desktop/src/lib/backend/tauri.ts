@@ -131,6 +131,14 @@ const assistant: AssistantApi = {
   conversation: (root, id) => ask('assistant_conversation', { root, id }),
   deleteConversation: (root, id) => ask('assistant_delete_conversation', { root, id }),
   exportConversation: (root, id) => ask('assistant_export', { root, id }),
+  renameConversation: (root, id, title) => ask('assistant_rename_conversation', { root, id, title }),
+  async exportTo(root, id, suggested) {
+    const answer = await scripted<string>();
+    const path = answer !== undefined ? answer : await save({ filters: [{ name: 'Markdown', extensions: ['md'] }], defaultPath: suggested });
+    if (path === null) return null;
+    await ask('assistant_export_to', { root, id, path });
+    return path;
+  },
 };
 
 const studio: StudioApi = {

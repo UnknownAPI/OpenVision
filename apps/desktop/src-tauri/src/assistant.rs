@@ -543,6 +543,23 @@ pub fn assistant_delete_conversation(root: String, id: String) -> CommandResult<
         .map_err(|e| failed("conversation", e.to_string()))
 }
 
+/// A kept conversation under another title.
+#[tauri::command(async)]
+pub fn assistant_rename_conversation(root: String, id: String, title: String) -> CommandResult<()> {
+    store(&root)
+        .rename(&id, &title)
+        .map_err(|e| failed("conversation", e.to_string()))
+}
+
+/// Writes the conversation as Markdown to the file the person chose.
+#[tauri::command(async)]
+pub fn assistant_export_to(root: String, id: String, path: String) -> CommandResult<()> {
+    let c = store(&root)
+        .load(&id)
+        .map_err(|e| failed("conversation", e.to_string()))?;
+    std::fs::write(&path, c.export_markdown()).map_err(|e| failed("io", format!("{path}: {e}")))
+}
+
 /// The conversation as Markdown, for the person to keep or share.
 #[tauri::command(async)]
 pub fn assistant_export(root: String, id: String) -> CommandResult<String> {

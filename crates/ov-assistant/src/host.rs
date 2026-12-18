@@ -45,6 +45,65 @@ pub struct HostState {
     pub spent: crate::budget::Spent,
     pub limits: crate::budget::Limits,
     pub listing: crate::assistant::Listing,
+    /// Workflows the conversation read that are not as it read them now:
+    /// what it said of them may no longer hold.
+    #[serde(default)]
+    pub changed: Vec<ChangedReference>,
+}
+
+/// A workflow the conversation read, and how it differs now.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct ChangedReference {
+    /// As the conversation named it, relative to the project.
+    pub path: String,
+    /// Revision of the document when it was last read.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub revision: u64,
+    /// `changed` (the file's content is another) or `missing`.
+    pub now: String,
+}
+
+/// The workflows the messages of `conversation` were about, with the last
+/// content hash each was read at, against the files under `root` now.
+pub fn changed_since(conversation: &Conversation, root: &Path) -> Vec<ChangedReference> {
+    let mut last: std::collections::BTreeMap<String, (u64, String)> = Default::default();
+    for entry in &conversation.entries {
+        let crate::conversation::Entry::User {
+            card: Some(card), ..
+        } = entry
+        else {
+            continue;
+        };
+        let Ok(card) = serde_json::from_str::<ContextCard>(card) else {
+            continue;
+        };
+        if let Some(w) = card.workflow
+            && let Some(path) = w.path
+            && !w.content_hash.is_empty()
+        {
+            last.insert(path, (w.revision, w.content_hash));
+        }
+    }
+    last.into_iter()
+        .filter_map(|(path, (revision, hash))| {
+            let now = match std::fs::read_to_string(root.join(&path)) {
+                Err(_) => "missing",
+                Ok(text) => match ov_engine::Workflow::from_json(&text)
+                    .ok()
+                    .and_then(|w| ov_engine::content_hash(&w).ok())
+                {
+                    Some(h) if h == hash => return None,
+                    _ => "changed",
+                },
+            };
+            Some(ChangedReference {
+                path,
+                revision,
+                now: now.into(),
+            })
+        })
+        .collect()
 }
 
 #[derive(Default)]
@@ -340,7 +399,9 @@ impl Host {
 
     pub fn state(&self) -> Result<HostState, ToolError> {
         let a = self.idle()?;
-        Ok(state_of(&a))
+        let mut state = state_of(&a);
+        state.changed = changed_since(a.conversation(), &self.root);
+        Ok(state)
     }
 
     fn saved<T>(&self, a: &Assistant, value: T) -> Result<T, ToolError> {
@@ -419,6 +480,7 @@ fn state_of(a: &Assistant) -> HostState {
         spent: a.spent.clone(),
         limits: a.limits.clone(),
         listing: a.listing(),
+        changed: vec![],
     }
 }
 

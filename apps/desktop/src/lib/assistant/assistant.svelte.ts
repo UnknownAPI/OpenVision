@@ -33,7 +33,7 @@ export interface ViewedImage {
 
 /** What the model needs of the window. */
 export interface AssistantHost {
-  readonly backend: { assistant: AssistantApi };
+  readonly backend: { assistant: AssistantApi; confirm(message: string, sure?: { action?: string; danger?: boolean }): Promise<boolean> };
   readonly active: {
     id: number | null;
     doc: { path: string | null } | null;
@@ -216,6 +216,42 @@ export class AssistantModel {
     this.live = [];
     this.waiting = null;
     this.#adopted.clear();
+  }
+
+  /** Another title for a kept conversation; the open one keeps it at once. */
+  async renameConversation(id: string, title: string): Promise<void> {
+    const root = this.#folder();
+    const name = title.trim();
+    if (root === null || name === '') return;
+    const open = this.state?.conversation.id === id;
+    if (open) await this.#guard(() => this.#api.rename(name));
+    else await this.#guard(() => this.#api.renameConversation(root, id, name));
+    if (open) await this.#reload();
+    await this.listConversations();
+  }
+
+  /** Deletes a conversation after the person confirms. Nothing it refers to is deleted. */
+  async deleteConversation(id: string): Promise<void> {
+    const root = this.#folder();
+    if (root === null || this.running) return;
+    const listed = this.conversations.find((c) => c.id === id);
+    const sure = await this.#host.backend.confirm(
+      `Delete the conversation "${listed?.title ?? id}"? It cannot be restored. No workflow, model, study or experiment it refers to is deleted.`,
+      { action: 'Delete', danger: true },
+    );
+    if (!sure) return;
+    if ((await this.#guard(() => this.#api.deleteConversation(root, id))) === null) return;
+    if (this.state?.conversation.id === id) await this.fresh();
+    await this.listConversations();
+  }
+
+  /** Keeps a conversation as Markdown where the person chooses. */
+  async exportConversation(id: string): Promise<string | null> {
+    const root = this.#folder();
+    if (root === null) return null;
+    const title = this.conversations.find((c) => c.id === id)?.title ?? 'conversation';
+    const suggested = `${title.replace(/[^\w\- ]+/g, '').trim() || 'conversation'}.md`;
+    return (await this.#guard(() => this.#api.exportTo(root, id, suggested))) ?? null;
   }
 
   async listConversations(): Promise<void> {

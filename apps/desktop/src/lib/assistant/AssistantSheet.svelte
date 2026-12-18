@@ -11,6 +11,10 @@
   import SquarePen from '@lucide/svelte/icons/square-pen';
   import History from '@lucide/svelte/icons/history';
   import Shield from '@lucide/svelte/icons/shield';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Download from '@lucide/svelte/icons/download';
+  import Trash from '@lucide/svelte/icons/trash-2';
+  import { Input } from '$lib/components/ui/input';
   import ImageIcon from '@lucide/svelte/icons/image';
   import { tick } from 'svelte';
   import { Button } from '$lib/components/ui/button';
@@ -30,6 +34,17 @@
   let setup = $state(false);
   let history = $state(false);
   let privacy = $state(false);
+  /** The conversation being renamed, and the title typed. */
+  let renaming = $state<{ id: string; title: string } | null>(null);
+  let exported = $state<string | null>(null);
+  async function keepTitle() {
+    const r = renaming;
+    renaming = null;
+    if (r) await assistant.renameConversation(r.id, r.title);
+  }
+  async function exportOne(id: string) {
+    exported = await assistant.exportConversation(id);
+  }
   async function showPrivacy() {
     privacy = !privacy;
     history = false;
@@ -139,17 +154,48 @@
     {#if history}
       <div class="mx-3 mb-1 flex max-h-40 flex-col overflow-auto text-xs" aria-label="Conversations" data-testid="assistant-conversations">
         {#each assistant.conversations as c (c.id)}
-          <button class="ov-row flex items-baseline gap-2 rounded px-2 py-1 text-left hover:bg-accent" onclick={() => ((history = false), void assistant.resume(c.id))}>
-            <span class="min-w-0 flex-1 truncate">{c.title}</span>
-            <span class="text-2xs text-muted-foreground">{c.entries}</span>
-          </button>
+          <div class="group flex items-center gap-1 rounded hover:bg-accent focus-within:bg-accent" data-testid="assistant-conversation">
+            {#if renaming?.id === c.id}
+              <Input
+                class="h-6 min-w-0 flex-1 text-xs"
+                aria-label="Title of the conversation"
+                bind:value={renaming.title}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter') void keepTitle();
+                  if (e.key === 'Escape') renaming = null;
+                }}
+                onblur={() => void keepTitle()}
+                data-testid="assistant-conversation-title"
+              />
+            {:else}
+              <button class="ov-row flex min-w-0 flex-1 items-baseline gap-2 px-2 py-1 text-left" title={c.id === assistant.state?.conversation.id ? 'The open conversation' : 'Continue this conversation'} onclick={() => ((history = false), void assistant.resume(c.id))}>
+                <span class="min-w-0 flex-1 truncate" class:font-medium={c.id === assistant.state?.conversation.id}>{c.title}</span>
+                <span class="text-2xs text-muted-foreground">{c.entries}</span>
+              </button>
+              <span class="flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                <Button variant="ghost" size="icon-xs" aria-label={`Rename ${c.title}`} title="Rename" onclick={() => (renaming = { id: c.id, title: c.title })} data-testid="assistant-conversation-rename"><Pencil /></Button>
+                <Button variant="ghost" size="icon-xs" aria-label={`Export ${c.title}`} title="Keep as a Markdown file" onclick={() => void exportOne(c.id)} data-testid="assistant-conversation-export"><Download /></Button>
+                <Button variant="ghost" size="icon-xs" aria-label={`Delete ${c.title}`} title="Delete the conversation (nothing it refers to)" disabled={assistant.running} onclick={() => void assistant.deleteConversation(c.id)} data-testid="assistant-conversation-delete"><Trash /></Button>
+              </span>
+            {/if}
+          </div>
         {:else}
           <p class="px-2 py-1 text-2xs text-muted-foreground">No earlier conversation in this project.</p>
         {/each}
+        {#if exported}<p class="px-2 py-1 text-2xs text-muted-foreground" role="status" data-testid="assistant-exported">Kept as {exported}</p>{/if}
       </div>
     {/if}
 
     <div class="min-h-0 flex-1 overflow-auto px-3" bind:this={list} onscroll={scrolled} role="log" aria-live="polite" aria-label="Conversation" data-testid="assistant-log">
+      {#if (assistant.state?.changed ?? []).length > 0}
+        <div class="ov-float my-1 px-3 py-2 text-2xs" role="status" data-testid="assistant-changed">
+          <span class="font-medium">Changed since this conversation read them:</span>
+          {#each assistant.state?.changed ?? [] as c (c.path)}
+            <span class="block font-mono">{c.path} <span class="font-sans text-muted-foreground">{c.now === 'missing' ? 'is gone' : `is not as at revision ${c.revision}`}</span></span>
+          {/each}
+          <span class="block text-muted-foreground">What was said about them may no longer hold; ask again to read them as they are.</span>
+        </div>
+      {/if}
       {#if assistant.items.length === 0}
         <p class="ov-text py-2 text-xs text-muted-foreground">
           Ask about the workflow, a node or a result. The assistant works with the tools of OpenVision on the open workflow; a change it suggests is a proposal you accept or reject.
