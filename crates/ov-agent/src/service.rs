@@ -89,6 +89,16 @@ pub struct AgentService {
     kept: KeptImages,
 }
 
+/// An image kept by reference, as [`AgentService::image_reference`] says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImageReferenceInfo {
+    pub document: String,
+    pub handle: u64,
+    pub width: u32,
+    pub height: u32,
+    pub frame: String,
+}
+
 /// The most images kept by reference, and their most bytes in all; the
 /// oldest are let go first, and the answer says so.
 const KEPT_IMAGES: usize = 32;
@@ -427,6 +437,21 @@ impl AgentService {
                 self.listing_dirty = true;
             }
         }
+    }
+
+    /// What an image reference (`i1`, …) stands for: its document, handle,
+    /// size and frame. Pixels are not needed to say where a region lies.
+    pub fn image_reference(&self, reference: &str) -> Option<ImageReferenceInfo> {
+        self.kept
+            .by_reference
+            .get(reference)
+            .map(|k| ImageReferenceInfo {
+                document: k.document.clone(),
+                handle: k.handle.0,
+                width: k.info.width,
+                height: k.info.height,
+                frame: k.info.frame.clone(),
+            })
     }
 
     /// An image of an open document as `get_image` gives it, for the person

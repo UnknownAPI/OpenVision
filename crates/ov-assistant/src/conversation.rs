@@ -41,7 +41,8 @@ pub enum Evidence {
 impl Evidence {
     /// The evidence of a successful call of `tool`.
     pub fn of(tool: &str, read_only: bool) -> Self {
-        if tool == "propose_change" {
+        // What the assistant proposes or points at is its own word.
+        if tool == "propose_change" || tool == "point_out" {
             return Evidence::Suggested;
         }
         if ["measure", "sample_values", "image_profile"]
@@ -94,6 +95,21 @@ pub enum Entry {
         /// The document revision after the call, where it named one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         revision: Option<u64>,
+    },
+    /// Regions the assistant pointed out on an image it looked at: shown,
+    /// never applied.
+    PointedOut {
+        reference: String,
+        shapes: Vec<crate::assistant::PointedShape>,
+        #[serde(default)]
+        note: String,
+        /// The document and image handle it was shown on: valid in the
+        /// session that made it, until a later run replaces the image.
+        #[serde(default)]
+        document: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+        image: Option<u64>,
     },
     Proposal {
         id: String,
@@ -184,6 +200,17 @@ impl Conversation {
                         "failed".into()
                     };
                     out.push_str(&format!("- `{tool}` ({state}): {summary}\n"));
+                }
+                Entry::PointedOut {
+                    reference,
+                    shapes,
+                    note,
+                    ..
+                } => {
+                    out.push_str(&format!(
+                        "- pointed out {} on image `{reference}`: {note}\n",
+                        shapes.len()
+                    ));
                 }
                 Entry::Proposal { id, status } => {
                     out.push_str(&format!("- proposal {id}: {status}\n"))

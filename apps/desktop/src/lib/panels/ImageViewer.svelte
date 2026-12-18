@@ -36,6 +36,7 @@
   import { frameText } from '$lib/format';
   import type { Literal } from '$lib/bindings/Literal';
   import type { Overlay } from '$lib/bindings/Overlay';
+  import type { Type } from '$lib/bindings/Type';
   import type { Shape } from '$lib/bindings/Shape';
   import type { Placement } from '$lib/bindings/Placement';
   import type { PlacementCandidate } from '$lib/bindings/PlacementCandidate';
@@ -348,6 +349,55 @@
   });
   /** The plot focus (ADR 0043), when it is in the shown image's frame. */
   const shownFocus = $derived(model.plotFocus && frame !== null && model.plotFocus.frame === frame ? model.plotFocus : null);
+
+  // What the assistant shows here, in the main pane: places it pointed out
+  // on this very image, and constants its waiting proposals would set,
+  // drawn as proposals (dashed). Neither has handles: nothing is edited
+  // until the person accepts a proposal.
+  const assistantColor = '#a78bfa';
+  const pointedHere = $derived<Overlay[]>(
+    pane !== 'primary'
+      ? []
+      : model.bench.assistant.marksOn(current?.info.handle ?? null).map((mark) => ({
+          frame: mark.frame,
+          shapes: mark.shapes.flatMap((s) => {
+            const shape =
+              s.kind === 'point'
+                ? { kind: 'point' as const, x: s.x, y: s.y }
+                : { kind: 'polyline' as const, points: [[s.x, s.y], [s.x + s.width, s.y], [s.x + s.width, s.y + s.height], [s.x, s.y + s.height]] as [number, number][], closed: true };
+            return s.label ? [shape, { kind: 'label' as const, x: s.x, y: Math.max(0, s.y - 2), text: s.label }] : [shape];
+          }),
+        })),
+  );
+  /** The type of an input of a node of the shown graph, from the catalog. */
+  function inputType(node: string, port: string): Type | null {
+    const instance = model.doc?.workflow.nodes[node] as { type?: string } | undefined;
+    const definition = instance?.type ? model.definitions.get(instance.type)?.definition : undefined;
+    return definition?.inputs.find((p) => p.id === port)?.type ?? null;
+  }
+  let proposedOverlays = $state.raw<Overlay[]>([]);
+  $effect(() => {
+    const wanted = pane === 'primary' ? model.bench.assistant.proposedConstants : [];
+    const backend = model.backend;
+    let cancelled = false;
+    void Promise.all(
+      wanted.map(async (c) => {
+        const type = inputType(c.node, c.port);
+        if (type === null) return [];
+        try {
+          return await backend.literalOverlays(type, c.literal as Literal);
+        } catch {
+          return [];
+        }
+      }),
+    ).then((drawn) => {
+      if (!cancelled) proposedOverlays = drawn.flat();
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
+  const shownAssistant = $derived(frame === null ? { pointed: [], proposed: [] } : { pointed: partition(pointedHere, frame).drawn, proposed: partition(proposedOverlays, frame).drawn });
   const shownEdited = $derived(frame === null ? { drawn: [], hidden: [] } : partition(edited, frame));
   /** Raster overlays of the drawn layers (ADR 0033) and those the backend did not store. */
   const sceneRasterList = $derived(sceneRasters(drawnScene));
@@ -824,6 +874,8 @@
     }
     // Where a diagnostic plot points (its cursor or selected marker), over an image of its frame.
     if (shownFocus) drawOverlay(context, shownFocus, map, unit, extent, { color: focusColor, width: 2, opacity: 1 }, false);
+    for (const overlay of shownAssistant.proposed) drawOverlay(context, overlay, map, unit, extent, { color: assistantColor, width: 1.5, opacity: 1, line: 'dashed' }, false);
+    for (const overlay of shownAssistant.pointed) drawOverlay(context, overlay, map, unit, extent, { color: assistantColor, width: 2, opacity: 1, labels: true }, false);
     if (line) {
       context.save();
       context.strokeStyle = lineColor;
@@ -1681,7 +1733,7 @@
               return { id: h.id, name: h.name, role: h.role ?? null, x: h.x, y: h.y, screen: { x: box.left + x, y: box.top + y } };
             })
           : [],
-      overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames] },
+      overlays: { run: shownRunOverlays.drawn.length, edited: shownEdited.drawn.length, hiddenFrames: [...hiddenFrames], assistantPointed: shownAssistant.pointed.length, assistantProposed: shownAssistant.proposed.length },
       focus: model.plotFocus
         ? {
             frame: model.plotFocus.frame,

@@ -9,6 +9,7 @@ import type { ApprovalRequest } from '$lib/bindings/assistant/ApprovalRequest';
 import type { AssistantEvent } from '$lib/bindings/assistant/AssistantEvent';
 import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
 import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
+import type { PointedShape } from '$lib/bindings/assistant/PointedShape';
 import type { Entry } from '$lib/bindings/assistant/Entry';
 import type { Evidence } from '$lib/bindings/assistant/Evidence';
 import type { HostState } from '$lib/bindings/assistant/HostState';
@@ -41,6 +42,7 @@ export interface AssistantHost {
     viewing: ViewedImage | null;
     refresh(): Promise<boolean>;
     revealNode(subgraph: null, node: string): void;
+    showHandle(handle: number): boolean;
   };
   readonly project: { folder: string | null };
 }
@@ -51,6 +53,7 @@ export type Item =
   | { kind: 'answer'; text: string; streaming: boolean }
   | { kind: 'step'; id: string; tool: string; ok: boolean | null; evidence: Evidence | null; summary: string; detail: unknown }
   | { kind: 'proposal'; proposal: Proposal }
+  | { kind: 'pointed'; reference: string; count: number; note: string; image: number | null }
   | { kind: 'approval'; request: ApprovalRequest; open: boolean }
   | { kind: 'notice'; text: string }
   | { kind: 'error'; code: string; message: string };
@@ -102,6 +105,8 @@ export class AssistantModel {
   references = $state.raw<string[]>([]);
   /** What the project allows; `null` until a folder is known. */
   policy = $state.raw<ProjectPolicy | null>(null);
+  /** Regions the assistant pointed out in this session, over the image they were shown on. */
+  pointed = $state.raw<{ document: string; image: number; frame: string; shapes: PointedShape[]; note: string }[]>([]);
   /** The proposal being tried on a copy. */
   trying = $state<string | null>(null);
   /** Images the next message is about: the backend reads their pixels. */
@@ -201,6 +206,7 @@ export class AssistantModel {
     this.root = root;
     this.state = started;
     this.live = [];
+    this.pointed = [];
     this.waiting = null;
     this.#adopted.clear();
   }
@@ -214,6 +220,7 @@ export class AssistantModel {
     this.root = root;
     this.state = started;
     this.live = [];
+    this.pointed = [];
     this.waiting = null;
     this.#adopted.clear();
   }
@@ -354,6 +361,37 @@ export class AssistantModel {
     if (this.lastQuestion !== null) await this.ask(this.lastQuestion);
   }
 
+  /** Shows the image something was pointed out on; says so when a later run replaced it. */
+  showPointed(image: number): void {
+    if (!this.#host.active.showHandle(image)) this.error = 'That image was replaced by a later run: ask the assistant to look again.';
+  }
+
+  /** What the assistant pointed out on the image `handle` of the active document, as overlays in its frame. */
+  marksOn(handle: number | null): { frame: string; shapes: PointedShape[]; note: string }[] {
+    const id = this.#host.active.id;
+    const here = id === null ? undefined : this.#adopted.get(id);
+    if (handle === null || here === undefined) return [];
+    return this.pointed.filter((p) => p.document === here && p.image === handle);
+  }
+
+  /**
+   * Constants that proposals waiting for the person would set, in the
+   * active document: drawn in the picture as proposals before anyone
+   * accepts them. Spatial or not is the type's to say (`literalOverlays`).
+   */
+  readonly proposedConstants = $derived.by(() => {
+    const id = this.#host.active.id;
+    const here = id === null ? undefined : this.#adopted.get(id);
+    const out: { proposal: string; node: string; port: string; literal: unknown }[] = [];
+    for (const p of this.state?.proposals ?? []) {
+      if (p.status !== 'proposed' || p.document !== here) continue;
+      for (const op of p.operations as { op?: string; node?: string; port?: string; binding?: { const?: unknown } }[]) {
+        if (op.op === 'set_binding' && op.node && op.port && op.binding && 'const' in op.binding) out.push({ proposal: p.id, node: op.node, port: op.port, literal: op.binding.const });
+      }
+    }
+    return out;
+  });
+
   /** "Explain this node", from where the node is. */
   explainNode(node: string): Promise<void> {
     this.references = [node];
@@ -414,6 +452,9 @@ export class AssistantModel {
       if (progress) {
         this.#seen = progress.next;
         this.live = apply(this.live, progress.events);
+        for (const e of progress.events) {
+          if (e.type === 'pointed_out') this.pointed = [...this.pointed, { document: e.document, image: e.image, frame: e.frame, shapes: e.shapes, note: e.note }];
+        }
         if (!progress.running && progress.end) return void this.#ended(progress.end);
       }
       this.#timer = setTimeout(read, PACE);
@@ -526,6 +567,9 @@ export function itemsOf(state: HostState | null): Item[] {
       }
       case 'approval':
         break;
+      case 'pointed_out':
+        items.push({ kind: 'pointed', reference: entry.reference, count: entry.shapes.length, note: entry.note ?? '', image: entry.image ?? null });
+        break;
       case 'error':
         items.push({ kind: 'error', code: entry.code, message: entry.message });
         break;
@@ -560,6 +604,9 @@ export function apply(items: Item[], events: AssistantEvent[]): Item[] {
       }
       case 'proposal_made':
         out.push({ kind: 'proposal', proposal: e.proposal });
+        break;
+      case 'pointed_out':
+        out.push({ kind: 'pointed', reference: e.reference, count: e.shapes.length, note: e.note, image: e.image });
         break;
       case 'approval_requested':
         out.push({ kind: 'approval', request: e.request, open: true });

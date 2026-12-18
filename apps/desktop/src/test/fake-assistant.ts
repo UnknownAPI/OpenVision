@@ -99,6 +99,7 @@ export class FakeAssistant implements AssistantApi {
     const asked = new Map<string, unknown>();
     for (const e of turn.events) {
       if (e.type === 'tool_started') asked.set(e.id, e.arguments);
+      if (e.type === 'pointed_out') this.#entries.push({ kind: 'pointed_out', reference: e.reference, shapes: e.shapes, note: e.note, document: e.document, image: e.image });
       if (e.type === 'tool_finished') this.#entries.push({ kind: 'tool', id: e.id, tool: e.tool, arguments: asked.get(e.id) ?? {}, ok: e.ok, evidence: e.evidence, summary: e.summary, result: '{}', images: 0 });
       if (e.type === 'proposal_made') {
         this.#proposals.set(e.proposal.id, e.proposal);

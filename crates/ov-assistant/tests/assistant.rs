@@ -980,13 +980,13 @@ fn no_tool_changes_a_mode_grant_budget_root_consent_or_approval() {
             );
         }
     }
-    // The assistant's own list adds proposals only.
+    // The assistant's own list adds proposals and pointing out only.
     let root = project("own-tools");
     let (a, _) = assistant(&root, LOCAL, vec![], Mode::Experiment);
     let names: std::collections::BTreeSet<String> = every.iter().map(|t| t.name.clone()).collect();
     for t in a.tool_definitions() {
         assert!(
-            names.contains(&t.name) || t.name == "propose_change",
+            names.contains(&t.name) || t.name == "propose_change" || t.name == "point_out",
             "{}",
             t.name
         );

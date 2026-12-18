@@ -56,6 +56,7 @@ mod bindings {
         crate::host::ProviderKind::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::policy::ProjectPolicy::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::host::ChangedReference::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
+        crate::assistant::PointedShape::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::assistant::Listing::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
         crate::conversation::Listed::export_all(&config).unwrap_or_else(|e| panic!("{e}"));
     }

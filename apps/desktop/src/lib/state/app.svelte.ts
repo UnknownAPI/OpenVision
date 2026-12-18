@@ -1457,6 +1457,18 @@ export class AppModel {
     this.layers = this.layers.filter((layer) => layer.key !== key);
   }
 
+  /** Shows the run's image of this handle in the viewer; `false` when the last run has none such (a later run replaced it). */
+  showHandle(handle: number): boolean {
+    for (const [node, outputs] of Object.entries(this.run?.node_outputs ?? {})) {
+      const found = (outputs ?? []).find((o) => o.image?.handle === handle);
+      if (found) {
+        this.showImage({ node, port: found.port });
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Shows an image of the run in the viewer, and the viewer when it was put away. */
   showImage(selection: ImageSelection): void {
     this.imageSelection = selection;

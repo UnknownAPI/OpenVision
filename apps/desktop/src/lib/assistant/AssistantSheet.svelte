@@ -236,6 +236,12 @@
               </div>
             </section>
           {/if}
+        {:else if item.kind === 'pointed'}
+          <div class="my-1 flex items-baseline gap-2 text-2xs" data-testid="assistant-pointed">
+            <span class="ov-key">Pointed out</span>
+            <span class="min-w-0 flex-1">{item.count} {item.count === 1 ? 'place' : 'places'} on image <span class="font-mono">{item.reference}</span>{item.note ? `: ${item.note}` : ''}</span>
+            {#if item.image !== null}<Button variant="link" size="xs" class="h-auto px-0 text-2xs" onclick={() => assistant.showPointed(item.image!)} data-testid="assistant-pointed-show">Show in the picture</Button>{/if}
+          </div>
         {:else if item.kind === 'notice'}
           <p class="ov-text my-1 text-2xs text-muted-foreground" role="status">{item.text}</p>
         {:else}

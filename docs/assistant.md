@@ -146,6 +146,18 @@ the variable. `e2e/assistant.mjs` uses it.
   most 32 images and 512 MiB are kept, the oldest let go first, and the answer says
   which. The pixels are shared with the run, not copied; the person's own pins in
   the viewer are untouched.
+- The assistant points at things: `point_out` shows rectangles and points, with
+  labels, on an image it looked at, by the reference `get_image` gave (never on one it
+  did not see, never outside it). The picture draws them over that image; the
+  conversation keeps them and offers *Show in the picture*, which says so when a
+  later run replaced the image. Pointing out changes nothing; its evidence is
+  *proposed*, the assistant's own word.
+- A waiting proposal that sets a constant is drawn in the picture as a proposal
+  (dashed) wherever the constant's type has a shape, through the same overlay
+  contract as every constant (`literal_overlays`), in its own frame. It becomes part
+  of the workflow only when the person accepts the proposal. Annotations an agent
+  proposes in a dataset are never truth (`Annotation::is_truth`); accepting them is
+  the person's (`person-required`).
 - A region at full resolution shows each source pixel where its mapping says (tested
   pixel by pixel against `sample_values`).
 

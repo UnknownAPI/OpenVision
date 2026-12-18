@@ -26,6 +26,25 @@ use crate::transfer::{Transfer, TransferClass, TransferGate, TransferKind};
 
 /// The tool the assistant adds for proposals.
 pub const PROPOSE: &str = "propose_change";
+/// Points at regions of an image the assistant looked at, for the person.
+pub const POINT: &str = "point_out";
+
+/// A region or point the assistant points out, in the source pixels of the
+/// image (its frame is the image's).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct PointedShape {
+    /// `rectangle` (x, y, width, height) or `point` (x, y).
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    #[serde(default)]
+    pub width: f64,
+    #[serde(default)]
+    pub height: f64,
+    #[serde(default)]
+    pub label: String,
+}
 /// The longest tool result text the model receives.
 pub const MODEL_RESULT_LIMIT: usize = 16_000;
 /// How long an approval request stays valid, in seconds.
@@ -79,6 +98,18 @@ pub enum AssistantEvent {
         evidence: Evidence,
         summary: String,
         revision: Option<u64>,
+    },
+    /// Regions shown on an image (`point_out`).
+    PointedOut {
+        reference: String,
+        /// The document and image handle the reference stands for, so that
+        /// the window draws them over the same image.
+        document: String,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        image: u64,
+        frame: String,
+        shapes: Vec<PointedShape>,
+        note: String,
     },
     ProposalMade {
         proposal: Proposal,
@@ -395,6 +426,28 @@ impl Assistant {
                 parameters: s.input_schema,
             })
             .collect();
+        tools.push(ToolDefinition {
+            name: POINT.into(),
+            description: "Shows the person regions or points on an image you looked at with `get_image`, by the `reference` it gave (`i1`, …), in that image's source pixels: to say where a defect, an edge or a part is. Nothing changes; the person sees the shapes over the image. To make a region part of the workflow, propose it with `propose_change`.".into(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "reference": {"type": "string", "description": "`i1`, … from `get_image`."},
+                    "shapes": {"type": "array", "minItems": 1, "maxItems": 20, "items": {
+                        "type": "object",
+                        "properties": {
+                            "kind": {"type": "string", "enum": ["rectangle", "point"]},
+                            "x": {"type": "number"}, "y": {"type": "number"},
+                            "width": {"type": "number"}, "height": {"type": "number"},
+                            "label": {"type": "string"}
+                        },
+                        "required": ["kind", "x", "y"]
+                    }},
+                    "note": {"type": "string", "description": "What the shapes show, in one sentence."}
+                },
+                "required": ["reference", "shapes"]
+            }),
+        });
         if self.mode.proposes() {
             tools.push(ToolDefinition {
                 name: PROPOSE.into(),
@@ -753,7 +806,8 @@ impl Assistant {
             .permitted_tools()
             .into_iter()
             .find(|s| s.name == call.name);
-        let read_only = spec.as_ref().is_some_and(|s| s.read_only) && call.name != PROPOSE;
+        let read_only = spec.as_ref().is_some_and(|s| s.read_only) && call.name != PROPOSE
+            || call.name == POINT;
         let mut waiting = None;
         let outcome: Result<(Value, Vec<String>), ToolError> = (|| {
             if !call.arguments.is_object() {
@@ -771,7 +825,9 @@ impl Assistant {
                     ),
                 ));
             }
-            let in_mode = call.name == PROPOSE && self.mode.proposes() || spec.is_some();
+            let in_mode = call.name == PROPOSE && self.mode.proposes()
+                || call.name == POINT
+                || spec.is_some();
             if !in_mode {
                 return Err(ToolError::new(
                     "not-in-mode",
@@ -791,6 +847,9 @@ impl Assistant {
             }
             if call.name == PROPOSE {
                 return self.propose(&call.arguments, sink).map(|v| (v, vec![]));
+            }
+            if call.name == POINT {
+                return self.point_out(&call.arguments, sink).map(|v| (v, vec![]));
             }
             let needs_approval = spec
                 .as_ref()
@@ -905,6 +964,71 @@ impl Assistant {
         }
         self.history.push(message);
         waiting
+    }
+
+    /// Shows regions on an image the assistant looked at: only by the
+    /// reference `get_image` gave, so a region is never shown on an image
+    /// that was not seen; inside the image; changes nothing.
+    fn point_out(
+        &mut self,
+        arguments: &Value,
+        sink: &mut dyn FnMut(AssistantEvent),
+    ) -> Result<Value, ToolError> {
+        let reference = arguments["reference"].as_str().ok_or_else(|| {
+            ToolError::invalid_arguments("`reference` (`i1`, … from `get_image`) is required")
+        })?;
+        let image = self.service.image_reference(reference).ok_or_else(|| {
+            ToolError::new(
+                "unknown-image-reference",
+                format!("no image is kept as `{reference}`: look at it with `get_image` first"),
+            )
+        })?;
+        let shapes: Vec<PointedShape> = serde_json::from_value(arguments["shapes"].clone())
+            .map_err(|e| ToolError::invalid_arguments(format!("`shapes`: {e}")))?;
+        if shapes.is_empty() || shapes.len() > 20 {
+            return Err(ToolError::invalid_arguments("give 1 to 20 shapes"));
+        }
+        let (w, h) = (f64::from(image.width), f64::from(image.height));
+        for (i, s) in shapes.iter().enumerate() {
+            let inside = |x: f64, y: f64| {
+                x.is_finite() && y.is_finite() && x >= 0.0 && y >= 0.0 && x <= w && y <= h
+            };
+            let ok = match s.kind.as_str() {
+                "point" => inside(s.x, s.y),
+                "rectangle" => {
+                    s.width > 0.0
+                        && s.height > 0.0
+                        && inside(s.x, s.y)
+                        && inside(s.x + s.width, s.y + s.height)
+                }
+                _ => false,
+            };
+            if !ok {
+                return Err(ToolError::invalid_arguments(format!(
+                    "shape {i}: a `rectangle` (x, y, width, height) or a `point` (x, y) inside the {}×{} image, in its source pixels",
+                    image.width, image.height
+                )));
+            }
+        }
+        let note = arguments["note"].as_str().unwrap_or("").to_owned();
+        sink(AssistantEvent::PointedOut {
+            reference: reference.to_owned(),
+            document: image.document.clone(),
+            image: image.handle,
+            frame: image.frame.clone(),
+            shapes: shapes.clone(),
+            note: note.clone(),
+        });
+        self.conversation.entries.push(Entry::PointedOut {
+            reference: reference.to_owned(),
+            shapes: shapes.clone(),
+            note,
+            document: image.document,
+            image: Some(image.handle),
+        });
+        Ok(
+            json!({"shown": shapes.len(), "image": reference, "note": "Shown to the person over the image; nothing changed. To put a region into the workflow, propose it with `propose_change`."}),
+        )
     }
 
     /// Checks a proposed change on a copy and keeps it for the person.

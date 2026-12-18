@@ -253,6 +253,32 @@ describe('the assistant', () => {
     expect(await screen.findByTestId('assistant-beside')).toBeTruthy();
   });
 
+  it('shows what it points out and what its proposals would set, as proposals', async () => {
+    const { model, assistant } = await ready();
+    assistant.turns.push({
+      events: [
+        { type: 'pointed_out', reference: 'i1', document: 'd1', image: 7, frame: 'image', note: 'the scratch', shapes: [{ kind: 'rectangle', x: 4, y: 5, width: 10, height: 3, label: 'scratch' }] },
+        { type: 'proposal_made', proposal: proposalFixture() },
+        ...answer('There.'),
+      ],
+      end: { end: 'answered' },
+    });
+    render(App, { model });
+    await model.bench.assistant.ask('Where is the scratch?');
+    const line = await screen.findByTestId('assistant-pointed');
+    expect(line.textContent).toContain('1 place on image i1: the scratch');
+    const bench = model.bench.assistant;
+    expect(bench.marksOn(7)).toHaveLength(1);
+    expect(bench.marksOn(8)).toHaveLength(0);
+    // The waiting proposal's constant, to be drawn as a proposal; none once decided.
+    await waitFor(() => expect(bench.proposedConstants).toEqual([{ proposal: 'p1', node: 'threshold', port: 'level', literal: 140 }]));
+    await fireEvent.click(screen.getByTestId('assistant-reject'));
+    await waitFor(() => expect(bench.proposedConstants).toEqual([]));
+    // An image a later run replaced: said, not shown wrongly.
+    await fireEvent.click(screen.getByTestId('assistant-pointed-show'));
+    await waitFor(() => expect(bench.error).toContain('replaced by a later run'));
+  });
+
   it('refuses to start without a folder to work in', async () => {
     const { model, backend } = await ready();
     model.bench.project.folder = null;

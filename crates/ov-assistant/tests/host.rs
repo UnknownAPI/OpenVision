@@ -575,3 +575,86 @@ fn renaming_exporting_and_deleting_touch_the_conversation_only() {
     // Deleting what is not there is no error.
     store.delete("h1").unwrap();
 }
+
+#[test]
+fn regions_are_pointed_out_only_on_an_image_looked_at_and_change_nothing() {
+    let root = project("point");
+    for f in [
+        "foreground_ratio.ovflow.json",
+        "foreground_ratio.ovflow.layout.json",
+        "sample.ppm",
+    ] {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/foreground-ratio")
+            .join(f);
+        std::fs::copy(from, root.join(f)).unwrap();
+    }
+    let mut s = ov_session::Session::new(ov_agent::registry().unwrap());
+    s.open(&root.join("foreground_ratio.ovflow.json")).unwrap();
+    let run = s.run().unwrap();
+    let handle = run
+        .node_outputs
+        .values()
+        .flatten()
+        .find_map(|o| o.image.clone())
+        .unwrap()
+        .handle
+        .0;
+    let revision = s.revision();
+    let session = Arc::new(Mutex::new(s));
+    let steps = json!([
+        {"call": {"id": "p0", "name": "point_out", "arguments": {"reference": "i1", "shapes": [{"kind": "point", "x": 1, "y": 1}]}}},
+        {"call": {"id": "g1", "name": "get_image", "arguments": {"document": "d1", "image": handle}}},
+        {"call": {"id": "p1", "name": "point_out", "arguments": {"reference": "i1", "note": "the dark corner",
+            "shapes": [{"kind": "rectangle", "x": 0, "y": 0, "width": 2, "height": 2, "label": "dark"}, {"kind": "point", "x": 3, "y": 3}]}}},
+        {"call": {"id": "p2", "name": "point_out", "arguments": {"reference": "i1", "shapes": [{"kind": "rectangle", "x": 3, "y": 3, "width": 9, "height": 9}]}}},
+        {"text": "There."}
+    ]);
+    let h = host(&root, &steps.to_string(), Mode::ReadAndExplain);
+    h.adopt(Arc::clone(&session)).unwrap();
+    h.send("Where is it dark?".into(), ContextCard::default(), vec![])
+        .unwrap();
+    let (end, events) = wait(&h);
+    assert_eq!(end, TurnEnd::Answered);
+    let done: Vec<(String, bool)> = events
+        .iter()
+        .filter_map(|e| match e {
+            AssistantEvent::ToolFinished { id, ok, .. } => Some((id.clone(), *ok)),
+            _ => None,
+        })
+        .collect();
+    // Before looking: no such image. Outside the 4×4 image: refused.
+    assert_eq!(
+        done,
+        [
+            ("p0".into(), false),
+            ("g1".into(), true),
+            ("p1".into(), true),
+            ("p2".into(), false)
+        ]
+    );
+    let pointed: Vec<_> = events
+        .iter()
+        .filter_map(|e| match e {
+            AssistantEvent::PointedOut {
+                image,
+                shapes,
+                note,
+                frame,
+                ..
+            } => Some((*image, shapes.len(), note.clone(), frame.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        pointed,
+        [(handle, 2, "the dark corner".to_owned(), "image".to_owned())]
+    );
+    assert_eq!(
+        session.lock().unwrap().revision(),
+        revision,
+        "nothing changed"
+    );
+    let stored = ConversationStore::of_project(&root).load("h1").unwrap();
+    assert!(stored.entries.iter().any(|e| matches!(e, ov_assistant::conversation::Entry::PointedOut { shapes, .. } if shapes.len() == 2)));
+}
