@@ -438,3 +438,18 @@ fn no_model_identifier_is_written_into_the_assistant_or_the_adapter() {
         }
     }
 }
+
+#[test]
+fn the_adapter_conforms_to_what_every_provider_must_do() {
+    use ov_provider_http::conformance;
+    let factory = |endpoint: &str| -> Box<dyn ModelProvider> {
+        Box::new(
+            ov_provider_openai::OpenAiCompatible::new(
+                ov_provider_openai::Options::new(endpoint),
+                Some(Secret::new(conformance::SENTINEL_KEY)),
+            )
+            .unwrap(),
+        )
+    };
+    conformance::check_all(&factory, "/v1", &request()).unwrap();
+}

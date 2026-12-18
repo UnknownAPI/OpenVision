@@ -835,3 +835,56 @@ fn the_assistant_acts_on_the_session_a_person_edits_and_their_edit_makes_a_propo
         .unwrap_err();
     assert_eq!(e.code, "path-outside-roots");
 }
+
+#[test]
+fn an_extensions_agent_tool_serves_the_assistant_in_every_mode_as_data() {
+    let root = project("extension");
+    let name = "ext__example__annulus__describe";
+    for mode in [
+        Mode::ReadAndExplain,
+        Mode::Suggest,
+        Mode::Interactive,
+        Mode::Experiment,
+    ] {
+        let (mut a, provider) = assistant(
+            &root,
+            LOCAL,
+            vec![
+                Step::call(
+                    "x1",
+                    name,
+                    json!({"x": 10.0, "y": 20.0, "inner_radius": 2.0, "outer_radius": 5.0}),
+                ),
+                Step::call(
+                    "x2",
+                    name,
+                    json!({"x": "ten", "y": 20.0, "inner_radius": 2.0, "outer_radius": 5.0}),
+                ),
+                Step::text("A ring."),
+            ],
+            mode,
+        );
+        // Listed with the others in every mode: pure, it changes nothing.
+        let tools = a.tool_definitions();
+        let listed = tools.iter().find(|t| t.name == name);
+        assert!(listed.is_some() || !a.listing().all, "{mode:?}");
+        let (end, events) = turn(&mut a, "Describe a ring.");
+        assert_eq!(end, TurnEnd::Answered, "{mode:?}");
+        let done = finished(&events);
+        assert_eq!(
+            done[0],
+            (name.to_owned(), true, Evidence::Read),
+            "{mode:?}: {events:?}"
+        );
+        // Its refusal comes back as an answer to the call, not a failed turn.
+        assert!(!done[1].1);
+        // Its result reaches the model as a tool result: data.
+        let second = &provider.requests.lock().unwrap()[1];
+        let result = second
+            .messages
+            .iter()
+            .find(|m| m.tool_call_id.as_deref() == Some("x1"))
+            .unwrap();
+        assert!(result.text().contains("area"), "{}", result.text());
+    }
+}

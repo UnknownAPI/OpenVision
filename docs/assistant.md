@@ -153,6 +153,28 @@ the variable. `e2e/assistant.mjs` uses it.
 - Old tool results and images leave the history first when it grows too long, each
   with a note that says what left and how to see it again (call the tool again).
 
+## Extensions and new providers
+
+- **Agent tools of extensions** (`Registrar::register_agent_tool`, docs/agent-tools.md)
+  reach the assistant through the same tool layer as every built-in tool: listed as
+  `ext__…` in the group `extensions`, permission `read`, pure (they see only their
+  arguments), so they are available in every mode. Their descriptions and results
+  are data to the model like any tool result; a refusal or a panic answers the call
+  (`agent-tool-failed`) and never ends the turn
+  (`an_extensions_agent_tool_serves_the_assistant_in_every_mode_as_data`).
+- What a call may name is what the grant permits, listed yet or not; a call of a
+  tool of a group not listed yet lists that group, and the window says so.
+- **A provider adapter** is a crate that implements `ov_assistant::ModelProvider`
+  over `ov-provider-http` and is built into the application (providers loaded at run
+  time wait for M11). It is conformant when `ov_provider_http::conformance::check_all`
+  passes in its tests (no request on creation; a stalled stream dropped within
+  250 ms of cancelling; HTTP failures normalized with `Retry-After` kept and the key
+  never in an error; the key in a header, never in a body) and its own exchanges are
+  tested on the loopback server: streamed text, tool calls, images, usage, in-stream
+  errors, discovery with nothing assumed. Its string literals name no model (a test
+  scans the adapters). The desktop then needs one `ProviderKind` and one arm in
+  `provider()`.
+
 ## Codes
 
 Besides the codes of the tools (docs/mcp.md) and the backend:

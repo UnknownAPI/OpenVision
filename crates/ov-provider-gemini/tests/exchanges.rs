@@ -241,3 +241,18 @@ fn creating_an_adapter_makes_no_request() {
     std::thread::sleep(Duration::from_millis(50));
     assert!(server.requests().is_empty());
 }
+
+#[test]
+fn the_adapter_conforms_to_what_every_provider_must_do() {
+    use ov_provider_http::conformance;
+    let factory = |endpoint: &str| -> Box<dyn ModelProvider> {
+        Box::new(
+            ov_provider_gemini::Gemini::new(
+                ov_provider_gemini::Options::new(endpoint),
+                Some(Secret::new(conformance::SENTINEL_KEY)),
+            )
+            .unwrap(),
+        )
+    };
+    conformance::check_all(&factory, "/v1beta", &request()).unwrap();
+}

@@ -746,7 +746,13 @@ impl Assistant {
             tool: call.name.clone(),
             arguments: call.arguments.clone(),
         });
-        let spec = self.specs().into_iter().find(|s| s.name == call.name);
+        // What the grant permits, listed yet or not: a call of a tool of a
+        // group not listed lists that group (and the window is told).
+        let spec = self
+            .service
+            .permitted_tools()
+            .into_iter()
+            .find(|s| s.name == call.name);
         let read_only = spec.as_ref().is_some_and(|s| s.read_only) && call.name != PROPOSE;
         let mut waiting = None;
         let outcome: Result<(Value, Vec<String>), ToolError> = (|| {

@@ -330,6 +330,15 @@ impl AgentService {
         self.listed.iter().map(|g| (*g).to_owned()).collect()
     }
 
+    /// Every tool the grant permits, listed or not: what a call may name.
+    /// A call of one not listed yet lists its group.
+    pub fn permitted_tools(&self) -> Vec<ToolSpec> {
+        tools::all(&self.registry)
+            .into_iter()
+            .filter(|tool| self.config.allows(tool.permission))
+            .collect()
+    }
+
     /// Whether calls since the last question changed which tools are
     /// listed (an adapter tells its client then): `use_tools`, a call of a
     /// tool not listed, or a next step that names one.

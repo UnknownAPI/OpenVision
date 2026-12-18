@@ -11,6 +11,8 @@ use ov_core::CancellationToken;
 use serde_json::Value;
 
 #[cfg(feature = "loopback")]
+pub mod conformance;
+#[cfg(feature = "loopback")]
 pub mod loopback;
 
 pub use reqwest::RequestBuilder;
