@@ -65,6 +65,11 @@ pub struct LevelSummary {
     pub left_out: BTreeMap<String, u64>,
     pub metrics: Vec<MetricValue>,
     pub details: Details,
+    /// What makes the metrics doubtful, said before anyone reads them: a
+    /// workflow that predicts one class for every sample, for instance.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub cautions: Vec<String>,
 }
 
 /// What stands behind the metrics.
@@ -217,6 +222,7 @@ pub fn summarise(definition: &StudyDefinition, evidence: &[Evidence]) -> Result<
             details: details(definition, &here)?,
             ..LevelSummary::default()
         };
+        of.cautions = cautions(&of.details);
         for e in &here {
             *of.states.entry(e.state).or_default() += 1;
             for code in &e.problems {
@@ -240,6 +246,36 @@ pub(crate) fn acceptance_name(a: Option<Acceptance>) -> &'static str {
         Some(Acceptance::Review) => "review",
         Some(Acceptance::Rework) => "rework",
         Some(Acceptance::Undecided) => "undecided",
+    }
+}
+
+/// One class predicted for every sample of a study with several true
+/// classes: the metrics then describe the set-up more than the inspection
+/// (outputs that become annotations of one fixed class, or a workflow that
+/// does not tell the classes apart).
+fn cautions(details: &Details) -> Vec<String> {
+    let Some(m) = &details.confusion else {
+        return vec![];
+    };
+    let truths = m
+        .counts
+        .iter()
+        .filter(|(_, row)| row.values().sum::<u64>() > 0)
+        .count();
+    let mut predicted: BTreeMap<&str, u64> = BTreeMap::new();
+    for row in m.counts.values() {
+        for (class, n) in row {
+            *predicted.entry(class.as_str()).or_default() += n;
+        }
+    }
+    let total: u64 = predicted.values().sum();
+    match predicted.iter().find(|(_, n)| **n == total) {
+        Some((class, _)) if truths > 1 && total >= 10 => vec![format!(
+            "every one of the {total} samples was predicted `{class}`: the workflow does not tell \
+             the classes apart, or its outputs become annotations of one fixed class (check \
+             `becomes`: a text output naming the class needs no `class`)"
+        )],
+        _ => vec![],
     }
 }
 
@@ -350,4 +386,46 @@ fn details(definition: &StudyDefinition, evidence: &[&Evidence]) -> Result<Detai
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod caution_tests {
+    use super::*;
+    use ov_metrics::classification::{ClassPrediction, ConfusionMatrix};
+
+    fn details(pairs: &[(&str, &str)]) -> Details {
+        let mut m = ConfusionMatrix::new(["good".to_owned(), "defective".to_owned()]);
+        for (truth, said) in pairs {
+            m.add(Some(truth), &ClassPrediction::Class((*said).to_owned()));
+        }
+        Details {
+            confusion: Some(m),
+            ..Details::default()
+        }
+    }
+
+    #[test]
+    fn one_class_predicted_for_every_sample_is_said_before_the_metrics_are_read() {
+        let all_defective: Vec<(&str, &str)> = (0..12)
+            .map(|i| (if i % 3 == 0 { "defective" } else { "good" }, "defective"))
+            .collect();
+        let c = cautions(&details(&all_defective));
+        assert_eq!(c.len(), 1);
+        assert!(
+            c[0].contains("every one of the 12 samples was predicted `defective`"),
+            "{c:?}"
+        );
+        // A workflow that tells them apart, or too few samples: nothing to say.
+        let mixed: Vec<(&str, &str)> = (0..12)
+            .map(|i| {
+                if i % 3 == 0 {
+                    ("defective", "defective")
+                } else {
+                    ("good", "good")
+                }
+            })
+            .collect();
+        assert!(cautions(&details(&mixed)).is_empty());
+        assert!(cautions(&details(&all_defective[..5])).is_empty());
+    }
 }
