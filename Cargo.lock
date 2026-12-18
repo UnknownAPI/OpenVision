@@ -2749,6 +2749,7 @@ dependencies = [
 name = "ov-assist"
 version = "0.1.0"
 dependencies = [
+ "image",
  "ov-agent",
  "ov-assistant",
  "ov-core",
@@ -2757,6 +2758,7 @@ dependencies = [
  "ov-provider-gemini",
  "ov-provider-openai",
  "ov-session",
+ "ov-train",
  "serde",
  "serde_json",
 ]

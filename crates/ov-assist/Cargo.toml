@@ -5,11 +5,19 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[dev-dependencies]
+image.workspace = true
+
 [[bin]]
 name = "ov-assist"
 path = "src/main.rs"
 
+[features]
+# Trained models run in workflows (ONNX Runtime, docs/onnxruntime.md).
+onnx = ["ov-agent/onnx"]
+
 [dependencies]
+ov-train.workspace = true
 ov-core.workspace = true
 ov-session.workspace = true
 ov-engine.workspace = true

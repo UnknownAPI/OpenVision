@@ -241,7 +241,10 @@ pub fn assistant_start(
     };
     let config = Config::new(std::slice::from_ref(&root), Permission::Read)
         .map_err(|e| failed("not-a-folder", e))?;
-    let service = AgentService::new(Arc::clone(&state.registry), config);
+    // The training workers the registry was made with, so that a training
+    // the assistant starts can run where the catalog says it can.
+    let service = AgentService::new(Arc::clone(&state.registry), config)
+        .with_training(ov_train::service::Installed::find());
     let store = ConversationStore::of_project(&root);
     let mut assistant = match conversation {
         Some(id) => {

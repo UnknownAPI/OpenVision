@@ -393,10 +393,12 @@ fn run(task_path: &Path, provider_file: Option<&Path>) -> Result<Value, Failure>
         spec.script = Some(spec_base.join(script));
     }
     let (adapter, model) = provider(&spec)?;
-    let registry = ov_agent::registry().map_err(|e| failed("registry", e))?;
+    // The training workers installed here, as the CLI, MCP and the desktop see them.
+    let installed = ov_train::service::Installed::find();
+    let registry = ov_agent::registry_with(&installed).map_err(|e| failed("registry", e))?;
     let config = Config::new(std::slice::from_ref(&root), Permission::Read)
         .map_err(|e| failed("project", e))?;
-    let service = AgentService::new(registry.clone(), config);
+    let service = AgentService::new(registry.clone(), config).with_training(installed);
     let mut assistant = Assistant::new(service, adapter.clone(), model.clone(), task.mode, "run");
     assistant.limits = task.limits.clone();
     let host = Host::new(assistant, &root);

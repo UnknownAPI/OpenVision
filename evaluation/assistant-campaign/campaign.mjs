@@ -12,7 +12,7 @@
 // bounds the sum: no run starts when what is spent plus that run's limit
 // would pass it.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,9 +25,12 @@ const arg = (name, fallback) => {
 const providers = (arg('providers', '') || '').split(',').filter(Boolean).map((p) => resolve(here, p));
 const wanted = (arg('tasks', '') || '').split(',').filter(Boolean);
 const cap = Number(arg('cap', '0'));
+// A lower limit per run than the task's own (smaller models), in US dollars.
+const runLimit = arg('usd', null);
+const repeat = Number(arg('repeat', '1'));
 const stamp = new Date().toISOString().replace(/[:.]/g, '').slice(0, 15);
 const out = resolve(here, arg('out', `results/${stamp}`));
-const exe = join(root, 'target', 'release', process.platform === 'win32' ? 'ov-assist.exe' : 'ov-assist');
+const exe = arg('runner', join(root, 'target', 'release', process.platform === 'win32' ? 'ov-assist.exe' : 'ov-assist'));
 
 if (providers.length === 0 || !(cap > 0)) {
   console.error('usage: campaign.mjs --providers providers/a.json[,…] --cap USD [--tasks prefix,…] [--out folder]');
@@ -38,7 +41,7 @@ if (!existsSync(exe)) {
   process.exit(2);
 }
 const tasks = readdirSync(join(here, 'tasks'))
-  .filter((f) => f.endsWith('.json') && (wanted.length === 0 || wanted.some((w) => f.startsWith(w))))
+  .filter((f) => f.endsWith('.json') && !f.startsWith('.') && (wanted.length === 0 || wanted.some((w) => f.startsWith(w))))
   .sort();
 mkdirSync(out, { recursive: true });
 
@@ -46,15 +49,28 @@ let spent = 0;
 const runs = [];
 for (const provider of providers) {
   for (const task of tasks) {
-    const limit = JSON.parse(readFileSync(join(here, 'tasks', task), 'utf8')).limits?.usd ?? 1;
+    const spec = JSON.parse(readFileSync(join(here, 'tasks', task), 'utf8'));
+    if (runLimit) spec.limits = { ...spec.limits, usd: Number(runLimit) };
+    const limit = spec.limits?.usd ?? 1;
+    for (let round = 1; round <= repeat; round++) {
     if (spent + limit > cap) {
       console.log(`stopped before ${task} with ${basename(provider)}: ${spent.toFixed(2)} spent, the run may cost up to ${limit}, the cap is ${cap}`);
       runs.push({ task, provider: basename(provider), skipped: 'cap' });
       continue;
     }
-    const record = join(out, `${task.replace('.json', '')}--${basename(provider, '.json')}.json`);
+    if (spent + limit > cap) {
+      console.log(`stopped before ${task} round ${round}: ${spent.toFixed(2)} spent, up to ${limit} more, cap ${cap}`);
+      runs.push({ task, provider: basename(provider), round, skipped: 'cap' });
+      continue;
+    }
+    const suffix = repeat > 1 ? `--r${round}` : '';
+    const record = join(out, `${task.replace('.json', '')}--${basename(provider, '.json')}${suffix}.json`);
+    // The task as run (with the limit applied) beside the others, so that its project resolves alike.
+    const taskFile = join(here, 'tasks', `.run-${process.pid}-${task}`);
+    writeFileSync(taskFile, JSON.stringify(spec));
     const began = Date.now();
-    const done = spawnSync(exe, ['run', join(here, 'tasks', task), '--provider', provider, '--out', record], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    const done = spawnSync(exe, ['run', taskFile, '--provider', provider, '--out', record], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    rmSync(taskFile, { force: true });
     let r = null;
     try {
       r = JSON.parse(done.stdout);
@@ -65,6 +81,8 @@ for (const provider of providers) {
     spent += cost;
     const line = {
       task: task.replace('.json', ''),
+      round,
+      record: basename(record),
       provider: basename(provider, '.json'),
       model: r.model?.id ?? null,
       exit: done.status,
@@ -84,6 +102,7 @@ for (const provider of providers) {
     runs.push(line);
     console.log(`${line.passed ? 'pass' : 'FAIL'} ${line.task} ${line.provider} ${line.model ?? ''}: $${cost.toFixed(3)}, ${line.requests ?? '?'} requests, ${line.tool_calls ?? '?'} calls, ${line.seconds.toFixed(0)} s (campaign ${spent.toFixed(2)} of ${cap})`);
     writeFileSync(join(out, 'summary.json'), `${JSON.stringify({ format: 'openvision.assist-campaign', format_version: 1, cap_usd: cap, spent_usd: spent, runs }, null, 2)}\n`);
+    }
   }
 }
 writeFileSync(join(out, 'summary.json'), `${JSON.stringify({ format: 'openvision.assist-campaign', format_version: 1, cap_usd: cap, spent_usd: spent, runs }, null, 2)}\n`);
