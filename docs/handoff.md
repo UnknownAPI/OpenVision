@@ -5,7 +5,36 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.5 now (2026-12-17, the assistant in the window; benchmark closed, end goal unmet)
+## M9.5 now (2026-12-18, the interactive assistant built out; no real model has used it)
+
+- **2026-12-18, the owner's directive to finish the interactive assistant** (no paid
+  requests; USD 2.20 kept; PR #14 stays unmerged until the final acceptance review):
+  - Providers: `ov-provider-http` (shared transport, loopback server, conformance
+    kit), the OpenAI-compatible adapter moved onto it, `ov-provider-anthropic` and
+    `ov-provider-gemini`; the setup chooses the service and lets the person declare
+    capabilities and prices an address does not state (shown as declared).
+  - Privacy: no tool writes in a project's `.openvision` (`path-reserved`); a
+    project's policy can forbid remote models (`.openvision/assistant.json`, window
+    only, fails closed); *Privacy* lists what was sent; a sentinel-key test.
+  - Recovery: retries only before an answer began; the window says what each
+    failure means and offers the way on.
+  - Conversations: rename, export to Markdown, delete with confirmation; a resumed
+    conversation says which workflows changed since it read them; paths shown
+    relative to the project.
+  - Entry points: *Improve this node…*, study results, training experiments,
+    calibration results, the profile's slowest part; the sheet floats beside the
+    studios; a question asked during an answer waits in the field.
+  - Contracts: extension agent tools reach the assistant in every mode; a permitted
+    tool of an unlisted group was wrongly refused under grouped listing (fixed).
+  - Everything with fixtures only. Autonomous engineering stays unverified; no
+    adapter has met its real service.
+- Next: the remaining unimplemented ledger rows (pinned image references, region
+  previews for the assistant, unverified numbers in answers, regions proposed in the
+  viewer, the experiment-mode budget across tasks, performance measurements), the
+  graphical CI run of `e2e/assistant.mjs`, then the request for a paid integrated
+  demonstration and the final acceptance review.
+
+### 2026-12-17 (the assistant in the window; benchmark closed, end goal unmet)
 
 - **Phase 2 and the first slice of phase 3 built** after the owner's directive to
   build the provider infrastructure and the native assistant without further paid
@@ -25,10 +54,8 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
   pixels the backend reads (`AgentService::image_for_person`); a proposal is tried on
   a copy before the person decides (`Session::begin_patch_preview`, *Try it*);
   `e2e/assistant.mjs` has its CI step. PR #14's description is current.
-- Next: the remaining entry points (study failures, training, calibration, profile,
-  a viewer context menu), the context card's dataset and task fields, the transfer
-  list in the window, then phase 6 adapters. A paid demonstration only once the
-  integrated product is ready and the owner authorizes it.
+- (Then) next: the remaining entry points, the transfer list, phase 6 adapters: done
+  on 2026-12-18, above.
 
 ### Before the assistant (orchestration built; targeted runs done; the end goal unmet)
 

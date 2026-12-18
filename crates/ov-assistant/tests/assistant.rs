@@ -888,3 +888,127 @@ fn an_extensions_agent_tool_serves_the_assistant_in_every_mode_as_data() {
         assert!(result.text().contains("area"), "{}", result.text());
     }
 }
+
+/// Every tool of the tool layer against every mode (spec section 4): a tool
+/// the mode's grant does not permit is refused before its arguments are
+/// read, so calling it with nothing changes nothing; one it permits is among
+/// what a call may name.
+#[test]
+fn the_permission_matrix_holds_for_every_tool_in_every_mode() {
+    use ov_agent::Permission;
+    let root = project("matrix");
+    let every = ov_agent::tools::all(&ov_agent::registry().unwrap());
+    assert!(every.len() > 80, "{} tools", every.len());
+    for mode in [
+        Mode::ReadAndExplain,
+        Mode::Suggest,
+        Mode::Interactive,
+        Mode::Experiment,
+    ] {
+        let (mut a, _) = assistant(&root, LOCAL, vec![], mode);
+        let (profile, training) = mode.grant();
+        let permitted: Vec<String> = a
+            .service()
+            .permitted_tools()
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
+        for tool in &every {
+            let allowed = match tool.permission {
+                Permission::Train => training && profile >= Permission::Write,
+                asked => asked <= profile,
+            };
+            assert_eq!(
+                permitted.contains(&tool.name),
+                allowed,
+                "{} in {mode:?}",
+                tool.name
+            );
+            if !allowed {
+                let refused = a.service().call(&tool.name, json!({}), None).unwrap_err();
+                // Training has its own refusal, said as such.
+                let expected = if tool.permission == Permission::Train {
+                    "training-not-allowed"
+                } else {
+                    "permission-denied"
+                };
+                assert!(
+                    refused.code == "permission-denied" || refused.code == expected,
+                    "{} in {mode:?}: {}",
+                    tool.name,
+                    refused.code
+                );
+            }
+        }
+    }
+    // Nothing on disk changed by the refused calls.
+    let left: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(left.len(), 1, "{left:?}");
+}
+
+/// What only the person sets has no tool (spec sections 4 and 15): the mode,
+/// grants, budgets, roots, consent, approvals and the project's policy are
+/// window commands, and no tool's name or description offers them.
+#[test]
+fn no_tool_changes_a_mode_grant_budget_root_consent_or_approval() {
+    let every = ov_agent::tools::all(&ov_agent::registry().unwrap());
+    let forbidden = [
+        "mode",
+        "grant",
+        "permission",
+        "budget",
+        "limit",
+        "root",
+        "consent",
+        "transfer",
+        "approve",
+        "approval",
+        "policy",
+        "credential",
+        "key",
+    ];
+    for tool in &every {
+        for word in forbidden {
+            let parts: Vec<&str> = tool.name.split(['_', '.']).collect();
+            assert!(
+                !parts.contains(&word),
+                "`{}` names `{word}`: what only the person sets has no tool",
+                tool.name
+            );
+        }
+    }
+    // The assistant's own list adds proposals only.
+    let root = project("own-tools");
+    let (a, _) = assistant(&root, LOCAL, vec![], Mode::Experiment);
+    let names: std::collections::BTreeSet<String> = every.iter().map(|t| t.name.clone()).collect();
+    for t in a.tool_definitions() {
+        assert!(
+            names.contains(&t.name) || t.name == "propose_change",
+            "{}",
+            t.name
+        );
+    }
+}
+
+/// No tool gives a shell, code to run, a request to the network or a file
+/// outside the project (spec section 15): the tool list says none, and
+/// paths are confined (`ov-mcp` `paths_outside_the_roots_are_refused`).
+#[test]
+fn no_tool_gives_a_shell_code_or_the_network() {
+    let every = ov_agent::tools::all(&ov_agent::registry().unwrap());
+    let forbidden = [
+        // `*_execute` of a service (training, optimization) runs that service, under
+        // its permission (the matrix above), and is no general execution.
+        "shell", "exec", "command", "process", "spawn", "eval", "script", "python", "http", "url",
+        "fetch", "download", "upload", "network", "socket", "web",
+    ];
+    for tool in &every {
+        let parts: Vec<&str> = tool.name.split(['_', '.']).collect();
+        for word in forbidden {
+            assert!(!parts.contains(&word), "`{}` names `{word}`", tool.name);
+        }
+    }
+}
