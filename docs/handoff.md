@@ -5,7 +5,24 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
-## M9.5 now (2026-12-18, the interactive assistant built out; no real model has used it)
+## M9.5 now (2026-12-18, ready for the real-model campaign; no real model has used it)
+
+- **Later on 2026-12-18** (owner: complete M9.5, then a substantial real-model campaign with
+  more credits; ask before spending): images kept by reference, `point_out` and proposed
+  constants drawn in the picture, numbers in answers checked against tool results, each step
+  saved as taken and resumed conversations saying what was left, performance measured
+  (`assistant_bench`; `e2e/assistant-performance.mjs` in CI), design-system pass, and the
+  campaign made ready: why recorded agents explored instead of building (97 % of calls before
+  the first building call; examples and methods now reachable through `find_learning` /
+  `copy_example`), `ov-assist` (the assistant without a window), eleven tasks, a protocol and
+  a budget of USD 130 in four phases ([m9.5-real-model-campaign.md](m9.5-real-model-campaign.md)).
+- CI on `e3c7dca` found two faults, fixed locally in `669fb49`: a reserved path refused as
+  such on case-sensitive file systems, and the properties' sheet animating again when put
+  away. Pushing is held until the Windows desktop job of run 50262741156 has finished (each
+  push cancels the run before it, which is why no earlier run of this branch completed).
+- Next: push; read that run's graphical results and screenshots; phase 1 of the campaign once
+  authorized; then the phases it leads to, the fixes they call for, and the final acceptance
+  report.
 
 - **2026-12-18, the owner's directive to finish the interactive assistant** (no paid
   requests; USD 2.20 kept; PR #14 stays unmerged until the final acceptance review):
