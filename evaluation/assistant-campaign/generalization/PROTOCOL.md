@@ -1,7 +1,7 @@
 # Generalization campaign protocol
 
-Status: **draft until the pilot**; frozen before the controlled comparison, and any change
-after that is listed at the end with its reason. Nothing here asks a model; the tools are
+Status: **frozen 2026-12-18**, after five pilot runs (below); any change after this is
+listed at the end with its reason. Nothing here asks a model; the tools are
 `prepare.mjs`, `baselines.mjs`, `score.mjs` and the Rust examples `variants` and
 `evaluate` of `ov-assist`.
 
@@ -98,3 +98,20 @@ not engineering failures.
 5. Product faults found are fixed with deterministic tests; the failed runs are kept and
    first-attempt results reported apart from results after fixes; the final holdout is
    scored once, after the fixes.
+
+## Pilots (USD 13.84, claude-sonnet-5.5, not part of the comparison)
+
+| Pilot | Tasks | Found | Fixed (product, with tests, unless said) |
+| --- | --- | --- | --- |
+| 1 | G1 to G5 | no dataset image readable; no training environment; a path with the user's name sent to the model; G1 stopped at 24 requests | dataset links beside a dataset stored relative; home paths said as `~`; 120 requests per turn in Experiment mode; the environment of the main checkout used (campaign) |
+| 2 | G1 to G5 | project paths came out as `\\?\~\…` and broke training; a waiting training ran 3.4 h past a 1 h limit; a study mapped every prediction to one class and reported no false accept | project paths made relative before home paths; tool calls cancelled at the time limit; studies caution when one class is predicted for every sample |
+| 3 | G2, G3, G5 | the same path fault inside JSON texts of messages | every escaped spelling handled |
+| 4 | G2 | model export failed: a verbatim Windows path given to the worker; a root's name taken for a folder | ordinary paths for the training service; a single root listed as `.` |
+| 5 | G2 | trained, exported, integrated and scored end to end (locked test AUROC 0.987) | none |
+
+Scoring a pilot workflow on the locked test set does not change the protocol and does not
+make the set less locked: the assistant never sees it, and nothing is tuned on it.
+
+## Changes after freezing
+
+None yet.
