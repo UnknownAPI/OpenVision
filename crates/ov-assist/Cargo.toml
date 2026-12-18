@@ -1,0 +1,33 @@
+[package]
+name = "ov-assist"
+description = "The assistant without a window: a task file drives OpenVision's assistant loop over the real tool layer with a chosen model provider, and the run is recorded (turns, tool calls, usage, cost, latency, checks). For real-model verification campaigns and for scripted regression runs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+
+[[bin]]
+name = "ov-assist"
+path = "src/main.rs"
+
+[features]
+# Trained models run in workflows (ONNX Runtime, docs/onnxruntime.md).
+onnx = ["ov-agent/onnx"]
+
+[dependencies]
+ov-train.workspace = true
+ov-core.workspace = true
+ov-session.workspace = true
+ov-engine.workspace = true
+ov-agent.workspace = true
+ov-assistant.workspace = true
+ov-provider-openai.workspace = true
+ov-provider-anthropic.workspace = true
+ov-provider-gemini.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

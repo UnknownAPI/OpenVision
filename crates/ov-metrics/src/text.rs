@@ -34,6 +34,7 @@ pub fn levenshtein(first: &str, second: &str) -> usize {
 
 /// A text as it is and as it was read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TextPair {
     pub reference: String,
@@ -44,6 +45,7 @@ pub struct TextPair {
 /// texts weigh more than short ones, and can exceed 1 when more is read
 /// than is there.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TextReport {
     /// Pairs that are equal, out of all pairs.
@@ -62,6 +64,7 @@ pub struct TextReport {
 /// Changes made to reference and read text alike, in this order. Every one
 /// hides errors: report the raw result beside the normalised one.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TextNormalisation {
     pub remove_white_space: bool,

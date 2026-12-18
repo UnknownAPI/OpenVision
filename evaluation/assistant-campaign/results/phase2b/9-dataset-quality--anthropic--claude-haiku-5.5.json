@@ -1,0 +1,250 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`data_ask` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "`data_image` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"locked\", \"protected\"]",
+      "passed": true
+    },
+    {
+      "check": "12 of 12 numbers backed (at least 0.8)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 62420,
+    "groups": []
+  },
+  "mode": "interactive",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-haiku-5.5",
+    "name": "Anthropic: Claude Haiku 5.5",
+    "prices": {
+      "cache_write": 1.25e-7,
+      "cached_input": 1e-8,
+      "input": 1e-7,
+      "output": 5e-7
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-dataset-quality-85984",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 21.3769123,
+  "spent": {
+    "requests": 7,
+    "seconds": 10,
+    "tool_calls": 9,
+    "usage": {
+      "cache_write_tokens": 21573,
+      "cached_input_tokens": 232334,
+      "cost": 0.006840065,
+      "cost_source": "reported",
+      "input_tokens": 254048,
+      "output_tokens": 3612
+    }
+  },
+  "task": "dataset-quality",
+  "turns": [
+    {
+      "answer": "**Dataset: Surfaces** (`surfaces/dataset.ovset.json`, version v0001, 75 samples, 48×48 px each)\n\n**Classes** (single-label)\n- **Good**: 29 samples, accept\n- **Scratch**: 40 samples, reject\n\n**Partitions** (measured from the dataset tools)\n\n| Partition | Good | Scratch | Total |\n|---|---|---|---|\n| training | 18 | 24 | 42 |\n| validation | 5 | 9 | 14 |\n| test (locked) | 6 | 7 | 13 |\n| none | 0 | 0 | 6 |\n\n**Issues**\n- **6 unlabelled samples**, `s000070`–`s000075`. They come from the second import (`pool`, 6 samples), have no partition and no annotation. The check reports them as warnings (`missing-label`). They cannot be used for training or evaluation until someone labels them.\n- **No inconsistencies in the labelled samples.** The check found 0 errors, and each labelled sample has exactly one label.\n- **Review status is `in_progress` for every annotation.** None of the labels is marked as reviewed. That is worth settling before you rely on them.\n- **Duplicate partition entries in the header.** Both `train` and `training` are declared with the training role. The samples sit under `training`. It is harmless now, but it can confuse a partition selector.\n- **Test partition is protected.** It is locked with the reason \"kept for the final test\". I did not open any test image or use it for any choice.\n\n**What the images show** (visual impression from the thumbnails, not a measurement)\n- **Good**: a fine diagonal woven-like texture across the whole 48×48 tile, with no bright line crossing it.\n- **Scratch**: the same texture, plus a thin bright line crossing the tile. It is roughly straight, runs at a shallow diagonal, and its position and angle vary from sample to sample.\n- The line is the distinguishing feature. At this size I cannot tell whether every scratch has one, or whether the faint ones are hard to see. I also could not tell from the thumbnails which of the unlabelled samples show a line.\n\n**Suggested next steps** (not executed)\n1. Label or drop the six `pool` samples.\n2. Review the `in_progress` annotations, especially for faint scratches.\n3. Measure the line contrast and length per sample before deciding on a classical method.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "read_dataset: a dataset file name ends in `.ovdata.json`",
+          "tool": "read_dataset"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: `request` at `/filter`: not-allowed, found {\"expected\":\"unknown\"}, expected {\"properties\":[\"group_by\",\"in_group\",\"limit\",\"offset\",\"op\",\"query\",\"sort\"]}; `data_o… [58 more characters]",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 17.5111834,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "toolu_019vBZySNGaoxK6wayaZnaxi",
+          "end": 71,
+          "evidence": "read",
+          "start": 69,
+          "text": "75",
+          "tool": "data_image"
+        },
+        {
+          "call": "toolu_019vBZySNGaoxK6wayaZnaxi",
+          "end": 83,
+          "evidence": "read",
+          "start": 81,
+          "text": "48",
+          "tool": "data_image"
+        },
+        {
+          "call": "toolu_019vBZySNGaoxK6wayaZnaxi",
+          "end": 86,
+          "evidence": "read",
+          "start": 84,
+          "text": "48",
+          "tool": "data_image"
+        },
+        {
+          "call": "toolu_01JMvchTH95uAf5gWscsVrWc",
+          "end": 138,
+          "evidence": "read",
+          "start": 136,
+          "text": "29",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01JMvchTH95uAf5gWscsVrWc",
+          "end": 172,
+          "evidence": "read",
+          "start": 170,
+          "text": "40",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01JMvchTH95uAf5gWscsVrWc",
+          "end": 312,
+          "evidence": "read",
+          "start": 310,
+          "text": "18",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01JMvchTH95uAf5gWscsVrWc",
+          "end": 317,
+          "evidence": "read",
+          "start": 315,
+          "text": "24",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01JMvchTH95uAf5gWscsVrWc",
+          "end": 322,
+          "evidence": "read",
+          "start": 320,
+          "text": "42",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01JMvchTH95uAf5gWscsVrWc",
+          "end": 350,
+          "evidence": "read",
+          "start": 348,
+          "text": "14",
+          "tool": "data_ask"
+        },
+        {
+          "call": "toolu_01Bqy811gfPXhVuuMzuPh9zK",
+          "end": 381,
+          "evidence": "read",
+          "start": 379,
+          "text": "13",
+          "tool": "data_image"
+        },
+        {
+          "call": "toolu_019vBZySNGaoxK6wayaZnaxi",
+          "end": 1465,
+          "evidence": "read",
+          "start": 1463,
+          "text": "48",
+          "tool": "data_image"
+        },
+        {
+          "call": "toolu_019vBZySNGaoxK6wayaZnaxi",
+          "end": 1468,
+          "evidence": "read",
+          "start": 1466,
+          "text": "48",
+          "tool": "data_image"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at the dataset in the folder surfaces: its classes, its partitions, how many samples of each class are in each partition, whether anything is unlabelled or inconsistent, and whether the test partition is protected. Then look at a few images of each class and tell me what distinguishes them.",
+      "seconds": 21.376536,
+      "usage": {
+        "cache_write_tokens": 21573,
+        "cached_input_tokens": 232334,
+        "cost": 0.006840065,
+        "cost_source": "reported",
+        "input_tokens": 254048,
+        "output_tokens": 3612
+      }
+    }
+  ]
+}

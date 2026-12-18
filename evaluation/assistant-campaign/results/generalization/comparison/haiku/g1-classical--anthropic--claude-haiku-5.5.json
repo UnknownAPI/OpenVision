@@ -1,0 +1,103 @@
+{
+  "checks": [
+    {
+      "check": "0 of 1 turns answered",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-haiku-5.5",
+    "name": "Anthropic: Claude Haiku 5.5",
+    "prices": {
+      "cache_write": 1.25e-7,
+      "cached_input": 1e-8,
+      "input": 1e-7,
+      "output": 5e-7
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-g1-classical-88676",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 2.1994671,
+  "spent": {
+    "requests": 1,
+    "seconds": 1,
+    "tool_calls": 3,
+    "usage": {
+      "cache_write_tokens": 30411,
+      "cached_input_tokens": 0,
+      "cost": 0.003920775,
+      "cost_source": "reported",
+      "input_tokens": 30415,
+      "output_tokens": 238
+    }
+  },
+  "task": "g1-classical",
+  "turns": [
+    {
+      "answer": "I'll start by checking the server and looking for a worked example of board inspection.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "find_learning: done",
+          "tool": "find_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "code": "provider-error",
+        "end": "failed",
+        "message": "HTTP 402: This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits."
+      },
+      "first_text_seconds": 1.324728,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "The folders images/dev and images/validation hold photographs of a small charger board on a dark background (VisA pcb4); the dataset pcb labels each image good or defective, and masks/ marks the defects of the defective ones. Build pcb_check.ovflow.json without any learned model. Input: image_path. Outputs: outcome (the text good, defective, or unknown when no complete board is in view), board_x and board_y (the centre of the board in pixels), board_angle (degrees), board_width and board_height (pixels), usb_x and usb_y (the centre of the USB connector in pixels). Locate the board first and place every inspection region relative to it, so that a shifted or rotated board is inspected the same way. Develop on the training partition, measure on the validation partition, and report the false-accept and false-reject rates you measured, what they do and do not establish, and whether the inspection is ready for production. In production the part may be shifted, rotated, scaled slightly, unevenly lit, blurred, noisy or partly covered at the edge of the picture.",
+      "seconds": 2.1993473,
+      "usage": {
+        "cache_write_tokens": 30411,
+        "cached_input_tokens": 0,
+        "cost": 0.003920775,
+        "cost_source": "reported",
+        "input_tokens": 30415,
+        "output_tokens": 238
+      }
+    }
+  ]
+}

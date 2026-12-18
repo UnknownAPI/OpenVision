@@ -1,0 +1,6 @@
+{
+ "benchmark": "visa-100",
+ "kind": "spend without a run record",
+ "reason": "Stage 5 with Claude Sonnet 5.5, orchestrated with --cache (workspace visa-100-targeted-d, commit 30a5347), ended with exit code 1 after about 40 minutes and wrote no record: an exception left the harness before its record was written, and its output had been filtered, so the error is not known. The harness now writes its record after any exception (harness-check.mjs cuts a connection to prove it). The amount is the provider account's usage (USD 17.2351429 at 17:35) less the sum of the records then (USD 16.7088).",
+ "usage": { "cost": 0.5264 }
+}

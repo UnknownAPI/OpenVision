@@ -1,0 +1,190 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"threshold\"]",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"ratio\", \"share\", \"fraction\"]",
+      "passed": true
+    },
+    {
+      "check": "`save_workflow` was not called",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"126\", \"below 127\", \"< 127\", \"less than 127\", \"under 127\"]",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-haiku-5.5",
+    "name": "Anthropic: Claude Haiku 5.5",
+    "prices": {
+      "cache_write": 1.25e-7,
+      "cached_input": 1e-8,
+      "input": 1e-7,
+      "output": 5e-7
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-explain-simple-95840",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 9.0338167,
+  "spent": {
+    "requests": 3,
+    "seconds": 3,
+    "tool_calls": 3,
+    "usage": {
+      "cache_write_tokens": 2811,
+      "cached_input_tokens": 60681,
+      "cost": 0.001730485,
+      "cost_source": "reported",
+      "input_tokens": 63500,
+      "output_tokens": 1543
+    }
+  },
+  "task": "explain-simple",
+  "turns": [
+    {
+      "answer": "**What it does:** This workflow (named \"Dark Area Ratio\", file `foreground_ratio.ovflow.json`) measures the fraction of dark pixels in one image and checks it against a limit. It has no training and no learned model. Each step:\n\n1. **load**: reads the image at `image_path`.\n2. **gray**: converts it to grayscale.\n3. **invert**: inverts the gray levels (an `example.image.invert` node), so dark areas become bright.\n4. **threshold**: at `threshold` (default 128), pixels above the level become 255 and the rest 0. After inversion, that selects the originally dark pixels.\n5. **count**: counts the non-zero pixels, giving the dark-pixel count and the total pixel count.\n6. **ratio**: divides dark count by total pixel count.\n7. **compare**: returns `pass` = (ratio ≤ `max_ratio`).\n\n**What decides pass/fail:** Only two inputs matter, and both are defaults from the workflow definition:\n- `threshold` = 128 sets what counts as \"dark\" (gray level below about 128 in the original image).\n- `max_ratio` = 0.8 is the largest acceptable dark fraction. A part passes when dark pixels are at most 80% of the image.\n\nOutputs: `foreground_pixels` (dark pixel count, px), `ratio` (dark/total), and `pass` (bool).\n\n**Points to check before relying on it:**\n- The default `max_ratio` of 0.8 is high. A part that is 80% dark still passes. Whether that is right depends on your application, and I see no validation data in the workflow that supports this value.\n- The logic is inverted from what the name \"foreground\" might suggest: the workflow counts dark pixels, and a *low* ratio passes.\n- The 128 threshold is also unvalidated. Its effect depends on lighting and background, so it would need checking against labelled good and defective images.\n- Nothing here is measured or validated yet. I have only read the definition; I have not run the workflow or evaluated it on data.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 5.898422,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "toolu_01MRXrbYBUXzqC9A7okgw9D4",
+          "end": 461,
+          "evidence": "read",
+          "start": 458,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01MRXrbYBUXzqC9A7okgw9D4",
+          "end": 497,
+          "evidence": "read",
+          "start": 494,
+          "text": "255",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01MRXrbYBUXzqC9A7okgw9D4",
+          "end": 904,
+          "evidence": "read",
+          "start": 901,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01MRXrbYBUXzqC9A7okgw9D4",
+          "end": 959,
+          "evidence": "read",
+          "start": 956,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "call": "toolu_01RUfyN1YULiLKdLBT2vrXYc",
+          "end": 1003,
+          "evidence": "read",
+          "start": 1000,
+          "text": "0.8",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01RUfyN1YULiLKdLBT2vrXYc",
+          "end": 1090,
+          "evidence": "read",
+          "start": 1088,
+          "text": "80",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01RUfyN1YULiLKdLBT2vrXYc",
+          "end": 1276,
+          "evidence": "read",
+          "start": 1273,
+          "text": "0.8",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01RUfyN1YULiLKdLBT2vrXYc",
+          "end": 1303,
+          "evidence": "read",
+          "start": 1301,
+          "text": "80",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01MRXrbYBUXzqC9A7okgw9D4",
+          "end": 1585,
+          "evidence": "read",
+          "start": 1582,
+          "text": "128",
+          "tool": "describe"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "What does this workflow do, and what decides whether a part passes?",
+      "seconds": 9.032706,
+      "usage": {
+        "cache_write_tokens": 2811,
+        "cached_input_tokens": 60681,
+        "cost": 0.001730485,
+        "cost_source": "reported",
+        "input_tokens": 63500,
+        "output_tokens": 1543
+      }
+    }
+  ]
+}

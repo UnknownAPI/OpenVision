@@ -92,6 +92,7 @@ impl Served for TrainingTask {
 }
 
 /// Further images made from those of the training part.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -103,6 +104,7 @@ pub struct Augmentation {
 
 /// Proposals nobody has accepted, as labels that are trusted less. They are
 /// never used to validate or to test with, and the contract counts them.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -115,6 +117,7 @@ pub struct WeakLabels {
 }
 
 /// Which annotations are learned from.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -167,6 +170,7 @@ impl Trust {
 
 /// What a sample without anything to learn means. "Nobody drew anything"
 /// and "there is nothing" are not the same.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -181,6 +185,7 @@ pub enum Unmarked {
 }
 
 /// Which data a model learns from.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -217,6 +222,7 @@ pub struct DataChoice {
     pub augmentation: Option<Augmentation>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -285,6 +291,7 @@ impl TrainingRequest {
 }
 
 /// One part of the data.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TrainingPart {
@@ -314,6 +321,7 @@ pub struct TrainingPart {
 }
 
 /// A partition the model is tested on later.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TestReference {
@@ -326,6 +334,7 @@ pub struct TestReference {
 }
 
 /// A class a model learns.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LearnedClass {
@@ -338,6 +347,7 @@ pub struct LearnedClass {
 
 /// What a training program needs to know, and what is needed to say later
 /// what a model was made from.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TrainingContract {

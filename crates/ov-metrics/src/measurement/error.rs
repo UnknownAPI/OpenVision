@@ -10,6 +10,7 @@ use crate::{Metric, MetricsError, Ratio, reason};
 
 /// A measured value and what it should be, in the same unit.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ReferencedReading {
     pub measured: f64,
@@ -20,6 +21,7 @@ pub struct ReferencedReading {
 
 /// The errors `measured - reference` of some readings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MeasurementErrors {
     /// The signed errors; their mean is the bias, their standard deviation
@@ -37,6 +39,7 @@ pub struct MeasurementErrors {
 
 /// The errors of all readings and by group.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MeasurementErrorReport {
     pub all: MeasurementErrors,
@@ -82,6 +85,7 @@ fn errors_of(errors: &[f64], confidence: f64) -> Result<MeasurementErrors, Metri
 /// A measured value and its reference, both with their expanded
 /// uncertainty (the same coverage factor, usually 2).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct StatedReading {
     pub measured: f64,
@@ -92,6 +96,7 @@ pub struct StatedReading {
 
 /// Errors in units of the uncertainty that was stated for them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct NormalisedErrors {
     /// Per reading `Eₙ = (measured - reference) / √(U² + U_ref²)`;

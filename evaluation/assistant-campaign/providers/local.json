@@ -1,0 +1,14 @@
+{
+  "kind": "openai-compatible",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "model": "",
+  "declared": {
+    "image_input": null,
+    "tool_calls": true,
+    "parallel_tool_calls": null,
+    "streaming": null,
+    "prompt_cache": null,
+    "context_length": null,
+    "output_limit": null
+  }
+}

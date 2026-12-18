@@ -1,0 +1,12 @@
+{
+  "kind": "openai-compatible",
+  "endpoint": "https://openrouter.ai/api/v1",
+  "model": "openai/gpt-6.1-terra",
+  "key_env": "OPENROUTER_API_KEY",
+  "cache_breakpoints": true,
+  "extra_body": {
+    "usage": {
+      "include": true
+    }
+  }
+}

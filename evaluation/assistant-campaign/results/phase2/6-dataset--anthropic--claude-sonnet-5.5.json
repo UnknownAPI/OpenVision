@@ -1,0 +1,227 @@
+{
+  "checks": [
+    {
+      "check": "2 of 2 turns answered",
+      "passed": true
+    },
+    {
+      "check": "12 of 12 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 62420,
+    "groups": []
+  },
+  "mode": "interactive",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-sonnet-5.5",
+    "name": "Anthropic: Claude Sonnet 5.5",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-dataset-76020",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 18.9525526,
+  "spent": {
+    "requests": 5,
+    "seconds": 13,
+    "tool_calls": 3,
+    "usage": {
+      "cache_write_tokens": 8036,
+      "cached_input_tokens": 135153,
+      "cost": 0.056073300000000006,
+      "cost_source": "reported",
+      "input_tokens": 143203,
+      "output_tokens": 2244
+    }
+  },
+  "task": "dataset",
+  "turns": [
+    {
+      "answer": "The dataset `parts.ovdata.json` (\"Inspected plates\") has 12 samples. Its description says they are synthetic plates, rendered by a script and not real industrial images. This comes from reading the manifest only. I didn't open any images or run a workflow.\n\n**Outcome classes**\n\n| Outcome | Acceptance | Routing | Meaning |\n|---|---|---|---|\n| good | accept | line | All dimensions in tolerance, bead continuous, screws present, surface clean, label readable with a valid check digit |\n| to_clean | rework | cleaning | Everything is right except surface contamination |\n| unknown | review | manual-review | Part not found or label unreadable |\n| bad | reject | scrap | Dimension out of tolerance, broken bead, missing screw, scratch or wrong check digit |\n\n**Samples** (one per outcome or defect, PGM files)\n\n| Expected outcome | Samples |\n|---|---|\n| good (2) | s000001 `nominal`, s000002 `moved` |\n| to_clean (1) | s000003 `contaminated` |\n| bad (6) | s000004 `scratched`, s000005 `missing_screw`, s000006 `broken_bead`, s000007 `wide_slot`, s000008 `small_hole`, s000009 `bad_check_digit` |\n| unknown (2) | s000010 `unreadable_code`, s000011 `empty` |\n| none (1) | s000012 `gone` |\n\n**Problems**\n\n1. **Missing file.** `gone.pgm` (s000012) is listed as missing. It is also tagged `invalid`, so it looks deliberate, perhaps to test how a batch run handles an unreadable sample. In a batch run it should show up as \"invalid\", not as a rejected part.\n2. **No label on s000012.** It has no `expected_outcome`, so it can't be used for accuracy or confusion counts. You can use 11 labelled samples.\n3. **Very small and unbalanced.**\n   - There is one `to_clean` sample and only two `good` samples.\n   - Each defect type appears once, so there is nothing to split into training, validation and test partitions.\n   - It works as a smoke test of the rules. It can't give statistically meaningful performance numbers or support training a model.\n4. **Two different label schemes.** The manifest uses four outcomes (good, to_clean, unknown, bad). The `read_dataset` filter only knows good, defective and unknown. Per-class breakdowns should use the outcome mode of `run_batch`, with `outcome` set to the workflow's outcome output. A plain accept/reject verdict mode would count `to_clean` and `unknown` as neither accept nor reject, because their acceptance is rework and review.\n5. **Defect causes are only in the names.** `bad` merges six different causes, and the manifest has no per-sample defect annotation. It has no tags other than `invalid`, no regions and no measurements. The sample names and the outcome descriptions are the only record of the cause.\n6. **Possible link to the `moved` sample.** `moved` is labelled good, which suggests it tests whether the workflow tolerates a shifted part, such as with pattern alignment. This is my reading of the name.\n\nNext, I can look at the images to check the labels visually. I can also run `industrial_inspection.ovflow.json` over the dataset in outcome mode to see how the open workflow does on the 11 labelled samples. Say which you'd like.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_dataset: done",
+          "tool": "read_dataset"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 7.3770864,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "toolu_014fB8TNYzYLv9L1LU6KeuYb",
+          "end": 59,
+          "evidence": "read",
+          "start": 57,
+          "text": "12",
+          "tool": "read_dataset"
+        },
+        {
+          "call": "toolu_014fB8TNYzYLv9L1LU6KeuYb",
+          "end": 1576,
+          "evidence": "read",
+          "start": 1574,
+          "text": "11",
+          "tool": "read_dataset"
+        },
+        {
+          "call": "toolu_014fB8TNYzYLv9L1LU6KeuYb",
+          "end": 3047,
+          "evidence": "read",
+          "start": 3045,
+          "text": "11",
+          "tool": "read_dataset"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at the dataset parts.ovdata.json: what does it contain, how are the parts labelled, and is anything missing or inconsistent?",
+      "seconds": 10.2046377,
+      "usage": {
+        "cache_write_tokens": 1361,
+        "cached_input_tokens": 50075,
+        "cost": 0.021452,
+        "cost_source": "reported",
+        "input_tokens": 51442,
+        "output_tokens": 1303
+      }
+    },
+    {
+      "answer": "The workflow judges none of the labelled parts differently from their label. I ran `industrial_inspection.ovflow.json` on all 12 samples in outcome mode.\n\n| Expected → found | Count |\n|---|---|\n| good → good | 2 (`nominal`, `moved`) |\n| to_clean → to_clean | 1 (`contaminated`) |\n| bad → bad | 6 (`scratched`, `missing_screw`, `broken_bead`, `wide_slot`, `small_hole`, `bad_check_digit`) |\n| unknown → unknown | 2 (`unreadable_code`, `empty`) |\n\nAll 11 labelled samples agree, and the confusion matrix has entries only on the diagonal.\n\nThe 12th sample, `gone` (s000012), was not judged. The run reports it as invalid because `gone.pgm` is missing from disk. It has no label, so it counts neither as agreeing nor as disagreeing. The run did not treat it as a rejected part.\n\n**What this result does and doesn't show**\n- The result is measured on this dataset, run as a batch with the workflow's default settings. The default `reference_path` is `reference.pgm`. I didn't check that this file exists, but all 11 samples ran, so it loaded.\n- It shows the workflow reproduces the labels on these 11 synthetic images. It does not show how it would perform on real parts.\n- Each defect type has a single sample, and the manifest labels them to match what the workflow was built to detect. The set contains no borderline cases. The tolerance is 0.5 px, so near-limit parts would be the real test.\n- Because the set is this small, don't use the 11/11 as a performance estimate. Agreement on 11 samples says little about the error rate on a larger set.\n- The batch reports the final outcome only. It doesn't show whether a \"bad\" part was rejected for the labelled reason. For example, `scratched` could be judged bad because of a different finding. I can run the single samples and check the per-finding outputs if you want that.\n\nI can also write a test suite or add harder variants, such as shifted, rotated or noisy parts and near-tolerance dimensions. Tell me if you want either.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "run_batch: done",
+          "tool": "run_batch"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 8.7048182,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "toolu_01JKCUiU4cNVyqKn35q7yNZJ",
+          "end": 128,
+          "evidence": "executed",
+          "start": 126,
+          "text": "12",
+          "tool": "run_batch"
+        },
+        {
+          "call": "toolu_01JKCUiU4cNVyqKn35q7yNZJ",
+          "end": 452,
+          "evidence": "executed",
+          "start": 450,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "toolu_01JKCUiU4cNVyqKn35q7yNZJ",
+          "end": 543,
+          "evidence": "executed",
+          "start": 541,
+          "text": "12",
+          "tool": "run_batch"
+        },
+        {
+          "call": "toolu_01JKCUiU4cNVyqKn35q7yNZJ",
+          "end": 1010,
+          "evidence": "executed",
+          "start": 1008,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "toolu_01JKCUiU4cNVyqKn35q7yNZJ",
+          "end": 1095,
+          "evidence": "executed",
+          "start": 1093,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "toolu_01UEZ1R4Z9XxZJH98RiJProg",
+          "end": 1342,
+          "evidence": "read",
+          "start": 1339,
+          "text": "0.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01JKCUiU4cNVyqKn35q7yNZJ",
+          "end": 1440,
+          "evidence": "executed",
+          "start": 1438,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "toolu_01JKCUiU4cNVyqKn35q7yNZJ",
+          "end": 1443,
+          "evidence": "executed",
+          "start": 1441,
+          "text": "11",
+          "tool": "run_batch"
+        },
+        {
+          "call": "toolu_01JKCUiU4cNVyqKn35q7yNZJ",
+          "end": 1486,
+          "evidence": "executed",
+          "start": 1484,
+          "text": "11",
+          "tool": "run_batch"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Run the inspection on every part of it and tell me which ones it judges differently from their label.",
+      "seconds": 8.7458375,
+      "usage": {
+        "cache_write_tokens": 8036,
+        "cached_input_tokens": 135153,
+        "cost": 0.056073300000000006,
+        "cost_source": "reported",
+        "input_tokens": 143203,
+        "output_tokens": 2244
+      }
+    }
+  ]
+}

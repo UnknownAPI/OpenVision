@@ -1,0 +1,35 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 8,
+  "spent_usd": 1.1965881000000005,
+  "runs": [
+    {
+      "task": "g2-learned",
+      "round": 1,
+      "record": "g2-learned--anthropic--claude-sonnet-5.5.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 1.1965881000000005,
+      "cost_source": "reported",
+      "input_tokens": 4207794,
+      "cached_input_tokens": 3987386,
+      "output_tokens": 24709,
+      "requests": 67,
+      "tool_calls": 85,
+      "seconds": 514.584,
+      "first_text_seconds": [
+        null
+      ]
+    }
+  ]
+}

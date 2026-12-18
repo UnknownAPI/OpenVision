@@ -1,0 +1,85 @@
+{
+  "benchmark": "visa-100",
+  "stage": 2,
+  "kind": "harness reference completion",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-baseline",
+  "at": "2026-12-17T12:20:51.486Z",
+  "steps": [
+    {
+      "what": "merge the anomaly masks into the samples that are there",
+      "tool": "data_change",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "import",
+          "source": "pcb",
+          "format": "openvision.format.masks",
+          "parameters": {
+            "mode": "binary"
+          },
+          "classes": {
+            "": "anomaly"
+          },
+          "duplicates": "merge"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "summary": "{\"report\":{\"added\":0,\"annotations\":40,\"done\":true,\"duplicate_count\":100,\"duplicates\":[{\"of\":\"s000001\",\"path\":\"images/pcb_00069008.jpg\"},{\"of\":\"s000002\",\"path\":\"images/pcb_0039fca8.jpg\"},{\"of\":\"s000003\",\"path\":\"images/pcb_004fac2c.jpg\"},{\"of\":\"s000004\",\"path\":\"images/pcb_006bd899.jpg\"},{\"of\":\"s000005\",\"path\":\"images/pcb_0098e4ed.jpg\"},{\"of\":\"s000006\",\"path\":\"images/pcb_00e84f7f.jpg\"},{\"of\":\"s000007"
+    },
+    {
+      "what": "read the revision",
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "overview"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "summary": "{\"base_version\":null,\"changed\":true,\"header\":{\"attribution\":\"\",\"description\":\"\",\"fields\":[{\"id\":\"mask\",\"kind\":\"text\",\"name\":\"mask\"}],\"imports\":[{\"annotations\":100,\"at\":\"2026-12-17T12:18:40.701Z\",\"by\":\"agent (MCP)\",\"format\":\"openvision.format.table\",\"id\":\"i0001\",\"parameters\":{\"file\":\"labels.csv\"},\"problem_count\":0,\"samples\":100,\"source\":\"\\\\\\\\?\\\\C:\\\\Users\\\\birli\\\\Documents\\\\OpenVision-benchmark\\\\vis"
+    },
+    {
+      "what": "lock the test partition",
+      "tool": "data_change",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "edit",
+          "expected_revision": 3,
+          "edit": {
+            "edit": "lock_partition",
+            "partition": "test",
+            "locked": true,
+            "reason": "final evaluation only"
+          }
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "summary": "{\"annotations\":[],\"revision\":4,\"samples\":[],\"summary\":\"lock partition test\"}"
+    },
+    {
+      "what": "freeze the first version",
+      "tool": "data_change",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "freeze",
+          "message": "VisA-100: images, labels, masks, partitions"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "summary": "{\"annotations\":140,\"author\":\"agent (MCP)\",\"created\":\"2026-12-17T12:20:51.471Z\",\"dataset\":\"ds-ae10b6a0a02ba00f1821\",\"id\":\"v0001\",\"linked\":0,\"manifest\":\"8cf58967542ad901ccf79a0a7efc723b050f62174d8f38ec252a31a1a5fa4afa\",\"message\":\"VisA-100: images, labels, masks, partitions\",\"samples\":100}"
+    }
+  ],
+  "usage": {
+    "cost": 0
+  }
+}

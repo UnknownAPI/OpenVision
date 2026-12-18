@@ -29,8 +29,8 @@ pub use measure::{
 };
 pub use methods::{Method, MethodInput, MethodKind, methods};
 pub use project::{
-    About, Done, FitView, MethodChoice, Prepared, Progress, SavedCalibration, SetupView, Studio,
-    StudioCommand, StudioView, TargetView, Task, ViewState,
+    About, Decider, Done, FitView, MethodChoice, Prepared, Progress, SavedCalibration, SetupView,
+    Studio, StudioCommand, StudioView, TargetView, Task, ViewState, may_set_status,
 };
 pub use run::{Runner, Source, StudioError, save_png};
 pub use show::{Correction, StudioLayer, correct};

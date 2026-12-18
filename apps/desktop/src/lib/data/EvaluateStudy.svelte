@@ -250,6 +250,17 @@
         {/each}
         {#if evaluate.page}
           <Button class="ml-auto" size="xs" variant="ghost" title="Selects samples similar to the failures to annotate and train on" onclick={choose} data-testid="results-choose">Select samples to annotate…</Button>
+          {#if evaluate.filters.length > 0 && evaluate.page.total > 0}
+            <Button
+              size="xs"
+              variant="ghost"
+              title="Ask the assistant what these results have in common and what to do about them"
+              onclick={() =>
+                data.path &&
+                void data.app.bench.assistant.analyseFailures(record.id, `the ${evaluate.page!.total} results shown (${evaluate.filters.map((f) => f.is.replaceAll('_', ' ')).join(', ')})`, { path: data.path, version: data.version })}
+              data-testid="results-ask">Analyse these results</Button
+            >
+          {/if}
           <span class="text-muted-foreground" data-testid="results-total">{evaluate.page.total} results</span>
           {#if evaluate.page.total > RESULTS_A_PAGE}<Button size="xs" variant="ghost" disabled={evaluate.offset === 0} onclick={() => evaluate.turn(evaluate.offset - RESULTS_A_PAGE)}>Previous</Button>
           <Button size="xs" variant="ghost" disabled={evaluate.offset + RESULTS_A_PAGE >= evaluate.page.total} onclick={() => evaluate.turn(evaluate.offset + RESULTS_A_PAGE)}>Next</Button>{/if}

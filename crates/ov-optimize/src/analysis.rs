@@ -17,6 +17,7 @@ use crate::space::Setting;
 const FEW: u64 = 50;
 
 /// A trial nothing is better than in every respect.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "optimization/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Candidate {
@@ -27,6 +28,7 @@ pub struct Candidate {
 }
 
 /// The best trial by one objective alone.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "optimization/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Best {
@@ -41,6 +43,7 @@ pub struct Best {
 /// How an objective goes along with a parameter over the trials: the rank
 /// correlation, from -1 to 1. It is no effect by itself: a search tries
 /// more where it found something.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "optimization/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Association {
@@ -50,6 +53,7 @@ pub struct Association {
     pub trials: u32,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "optimization/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Analysis {

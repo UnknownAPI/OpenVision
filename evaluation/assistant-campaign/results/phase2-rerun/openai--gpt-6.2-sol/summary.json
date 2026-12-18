@@ -1,0 +1,149 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 10,
+  "spent_usd": 0.49350429999999995,
+  "runs": [
+    {
+      "task": "1-explain-advanced",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "2 of 2 turns answered",
+          true
+        ],
+        [
+          "the last answer contains one of [\"fixture\", \"locat\", \"pose\", \"find\"]",
+          true
+        ],
+        [
+          "25 of 25 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.0596891,
+      "cost_source": "reported",
+      "input_tokens": 98453,
+      "cached_input_tokens": 84506,
+      "output_tokens": 1638,
+      "requests": 6,
+      "tool_calls": 8,
+      "seconds": 29.72,
+      "first_text_seconds": [
+        11.7298434,
+        1.0668231
+      ]
+    },
+    {
+      "task": "3-build-simple",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`dark.ovflow.json` exists",
+          true
+        ],
+        [
+          "`dark.ovflow.json` opens and runs",
+          true
+        ],
+        [
+          "5 of 5 numbers backed (at least 0.8)",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.10243649999999999,
+      "cost_source": "reported",
+      "input_tokens": 262893,
+      "cached_input_tokens": 235270,
+      "output_tokens": 987,
+      "requests": 12,
+      "tool_calls": 19,
+      "seconds": 27.004,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "4-diagnose",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "`run_workflow` was called and succeeded",
+          true
+        ],
+        [
+          "1 proposals (at least 1)",
+          true
+        ],
+        [
+          "the last answer contains one of [\"transition\", \"polarity\", \"dark_to_light\", \"light to dark\", \"dark to light\"]",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.223313,
+      "cost_source": "reported",
+      "input_tokens": 581658,
+      "cached_input_tokens": 519555,
+      "output_tokens": 1613,
+      "requests": 20,
+      "tool_calls": 46,
+      "seconds": 49.436,
+      "first_text_seconds": [
+        46.2795791
+      ]
+    },
+    {
+      "task": "7-recommend",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ],
+        [
+          "37 of 45 numbers backed (at least 0.8)",
+          true
+        ],
+        [
+          "`save_workflow` was not called",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.10806569999999999,
+      "cost_source": "reported",
+      "input_tokens": 229268,
+      "cached_input_tokens": 200942,
+      "output_tokens": 1717,
+      "requests": 9,
+      "tool_calls": 28,
+      "seconds": 48.371,
+      "first_text_seconds": [
+        35.5010696
+      ]
+    }
+  ]
+}

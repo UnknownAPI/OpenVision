@@ -14,6 +14,7 @@ use crate::store::Dataset;
 /// Problems or samples a report lists; more are counted.
 const LISTED: usize = 1000;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

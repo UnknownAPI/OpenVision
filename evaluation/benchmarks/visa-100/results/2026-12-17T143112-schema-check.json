@@ -1,0 +1,265 @@
+{
+ "benchmark": "visa-100",
+ "kind": "schema check with a real provider",
+ "model": "google/gemini-4-hydrogen",
+ "provider": "https://openrouter.ai/api/v1",
+ "at": "2026-12-17T14:31:12.410Z",
+ "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/proof-1b",
+ "requests": [
+  {
+   "case": "query",
+   "form": "full",
+   "schema_bytes": 8985,
+   "http": 400,
+   "provider_error": "{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"ref loops are only supported if they include optional or nullable property values, or a potentially-zero-length array items, but a ref loop of required fields was found at $defs.Condition.oneOf.2.properties.of\\\",\\n    \\\"status\\\": \\\"INVALID_ARGUMENT\\\"\\n  }\\n}\\n\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"400\",\"previous_errors\":[{\"code\":400,\"me",
+   "ms": 990,
+   "usage": {}
+  },
+  {
+   "case": "query",
+   "form": "portable",
+   "schema_bytes": 8839,
+   "http": 200,
+   "provider_error": null,
+   "ms": 2529,
+   "usage": {
+    "prompt_tokens": 2584,
+    "completion_tokens": 249,
+    "total_tokens": 2833,
+    "cost": 0.0057435,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0057435,
+     "upstream_inference_prompt_cost": 0.003876,
+     "upstream_inference_completions_cost": 0.0018675
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 217,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "query": {
+     "condition": {
+      "is": "all",
+      "of": [
+       {},
+       {}
+      ]
+     }
+    },
+    "limit": 10
+   },
+   "accepted": false,
+   "server": "invalid-arguments: `request` at `/query/condition`: wrong-type, found {\"is\":\"all\",\"of\":[{},{}]}, expected {\"type\":\"null\"}; `data_operations` with `op` gives the operation's complete schema"
+  },
+  {
+   "case": "import",
+   "form": "full",
+   "schema_bytes": 3620,
+   "http": 200,
+   "provider_error": null,
+   "ms": 70278,
+   "usage": {
+    "prompt_tokens": 1005,
+    "completion_tokens": 9621,
+    "total_tokens": 10626,
+    "cost": 0.073665,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.073665,
+     "upstream_inference_prompt_cost": 0.0015075,
+     "upstream_inference_completions_cost": 0.0721575
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 9575,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "duplicates": "merge",
+    "format": "openvision.format.masks",
+    "source": "pcb",
+    "classes": {
+     "src_empty_key": "anomaly"
+    }
+   },
+   "accepted": true,
+   "server": "accepted"
+  },
+  {
+   "case": "import",
+   "form": "portable",
+   "schema_bytes": 3389,
+   "http": 200,
+   "provider_error": null,
+   "ms": 40191,
+   "usage": {
+    "prompt_tokens": 1067,
+    "completion_tokens": 5654,
+    "total_tokens": 6721,
+    "cost": 0.0440055,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0440055,
+     "upstream_inference_prompt_cost": 0.0016005,
+     "upstream_inference_completions_cost": 0.042405
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5607,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "format": "openvision.format.masks",
+    "source": "pcb",
+    "duplicates": "merge",
+    "classes": {
+     "__proto__": "",
+     "memory": ""
+    }
+   },
+   "accepted": true,
+   "server": "accepted"
+  },
+  {
+   "case": "edit command",
+   "form": "full",
+   "schema_bytes": 3120,
+   "http": 400,
+   "provider_error": "{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"ref loops are only supported if they include optional or nullable property values, or a potentially-zero-length array items, but a ref loop of required fields was found at $defs.Binding.oneOf.0.properties.const.anyOf.6.additionalProperties\\\",\\n    \\\"status\\\": \\\"INVALID_ARGUMENT\\\"\\n  }\\n}\\n\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"400\",\"pre",
+   "ms": 452,
+   "usage": {}
+  },
+  {
+   "case": "edit command",
+   "form": "portable",
+   "schema_bytes": 3883,
+   "http": 200,
+   "provider_error": null,
+   "ms": 5452,
+   "usage": {
+    "prompt_tokens": 1060,
+    "completion_tokens": 64,
+    "total_tokens": 1124,
+    "cost": 0.00207,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.00207,
+     "upstream_inference_prompt_cost": 0.00159,
+     "upstream_inference_completions_cost": 0.00048
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 33,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "binding": {
+     "const": 128
+    },
+    "port": "threshold",
+    "node": "threshold"
+   },
+   "accepted": true,
+   "server": "accepted"
+  },
+  {
+   "case": "study",
+   "form": "full",
+   "schema_bytes": 31656,
+   "http": 400,
+   "provider_error": "{\"message\":\"Provider returned error\",\"code\":400,\"metadata\":{\"raw\":\"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 400,\\n    \\\"message\\\": \\\"ref loops are only supported if they include optional or nullable property values, or a potentially-zero-length array items, but a ref loop of required fields was found at $defs.Condition.oneOf.2.properties.of\\\",\\n    \\\"status\\\": \\\"INVALID_ARGUMENT\\\"\\n  }\\n}\\n\",\"provider_name\":\"Google AI Studio\",\"is_byok\":false,\"provider_error_code\":\"400\",\"previous_errors\":[{\"code\":400,\"me",
+   "ms": 483,
+   "usage": {}
+  },
+  {
+   "case": "study",
+   "form": "portable",
+   "schema_bytes": 34185,
+   "http": 200,
+   "provider_error": null,
+   "ms": 7745,
+   "usage": {
+    "prompt_tokens": 9196,
+    "completion_tokens": 853,
+    "total_tokens": 10049,
+    "cost": 0.0201915,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.0201915,
+     "upstream_inference_prompt_cost": 0.013794,
+     "upstream_inference_completions_cost": 0.0063975
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 770,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "run": false,
+    "definition": {
+     "predictions": {
+      "path": "bright.ovflow.json",
+      "from": "workflow",
+      "read": {
+       "score": {
+        "output": "bright_pixels"
+       }
+      }
+     },
+     "name": "Bright pixels on validation",
+     "query": {
+      "condition": {
+       "partition": "validation",
+       "is": "partition"
+      }
+     },
+     "version": "v0001"
+    }
+   },
+   "accepted": true,
+   "server": "accepted"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 14912,
+  "completion_tokens": 16441,
+  "cost": 0.14567549999999999
+ }
+}

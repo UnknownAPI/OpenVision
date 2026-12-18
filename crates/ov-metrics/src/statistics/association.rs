@@ -11,6 +11,7 @@ use crate::{Metric, MetricsError, Ratio, reason};
 /// Pearson's chi-square test of independence, without continuity
 /// correction.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ChiSquareTest {
     pub count: u64,
@@ -156,6 +157,7 @@ fn ranks(values: &[f64]) -> Vec<f64> {
 
 /// Agreement of two raters beyond what chance explains.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Kappa {
     /// Items both put in the same category.

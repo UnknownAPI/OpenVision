@@ -1,0 +1,896 @@
+{
+  "checks": [
+    {
+      "check": "1 of 2 turns answered",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-g5-ambiguous-59400",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 217.7144516,
+  "spent": {
+    "requests": 62,
+    "seconds": 217,
+    "tool_calls": 115,
+    "usage": {
+      "cache_write_tokens": 167640,
+      "cached_input_tokens": 1842216,
+      "cost": 0.6703836000000001,
+      "cost_source": "reported",
+      "input_tokens": 2010042,
+      "output_tokens": 6669
+    }
+  },
+  "task": "g5-ambiguous",
+  "turns": [
+    {
+      "answer": "I built an experimental fryum inspection in `fryum/inspection.ovflow.json`. It separates each wheel from the belt and rejects it if it doesn’t have seven enclosed openings.\n\nOn 60 validation images from `fryum` v0001, it **rejected 10 of 20 labelled defective fryums** and passed all 40 labelled good fryums. Every image produced a verdict; median processing time was 16.4 ms per image.\n\n**Don’t use this as the sole production reject rule.** It missed half the labelled defects: a fryum can have the right number of openings and still be defective. The next step is to review the misses, add checks for defects that leave the opening count unchanged, and evaluate the revised workflow before using it on the line.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "find_learning: done",
+          "tool": "find_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "read_text: fryum/README.md: The system cannot find the file specified. (os error 2)",
+          "tool": "read_text"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "find_learning: done",
+          "tool": "find_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_learning: done",
+          "tool": "read_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_learning: done",
+          "tool": "read_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "copy_example: done",
+          "tool": "copy_example"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "open_workflow: done",
+          "tool": "open_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "run_workflow: completed",
+          "tool": "run_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "new_workflow: done",
+          "tool": "new_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "revise_plan: artifacts and conditions come from the project's state and the server's records, not from claims; an image counts as exa… [54 more characters]",
+          "tool": "revise_plan"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "edit_workflow: the document is at revision 1, not 0: it changed since it was read",
+          "tool": "edit_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "edit_workflow: done",
+          "tool": "edit_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "save_workflow: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "save_workflow: done",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "data_run: done",
+          "tool": "data_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "revise_plan: artifacts and conditions come from the project's state and the server's records, not from claims; an image counts as exa… [54 more characters]",
+          "tool": "revise_plan"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "edit_workflow: not an edit command at `/operations/14/op`: unknown-value, found \"remove_node\", expected one of 28 values, listed in the details; `describe` with kind `edit_com… [33 more characters]",
+          "tool": "edit_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "edit_workflow: done",
+          "tool": "edit_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "save_workflow: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "save_workflow: done",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "data_run: done",
+          "tool": "data_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "edit_workflow: done",
+          "tool": "edit_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "save_workflow: waiting for the person's approval a3; after it, make the same call again with the same arguments",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "save_workflow: done",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a4; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: `request` at `/definition/predictions/outputs/0/becomes/as`: unknown-value, found \"verdict\", expected {\"one_of\":[\"annotations\",\"field\",\"measurement\"]}; `data_op… [57 more characters]",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a5; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "data_change: done",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "data_run: done",
+          "tool": "data_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "end_task: Saved and ran an experimental opening-count reject workflow. From 60 validation verdicts matched to dataset labels, 10 o… [141 more characters]",
+          "tool": "end_task"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        },
+        {
+          "approval": "a3",
+          "granted": true
+        },
+        {
+          "approval": "a4",
+          "granted": true
+        },
+        {
+          "approval": "a5",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_bee28c08ba4741fdba41bfbad808d0e2",
+          "end": 179,
+          "evidence": "read",
+          "start": 177,
+          "text": "60",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_bee28c08ba4741fdba41bfbad808d0e2",
+          "end": 240,
+          "evidence": "read",
+          "start": 238,
+          "text": "20",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_bee28c08ba4741fdba41bfbad808d0e2",
+          "end": 286,
+          "evidence": "read",
+          "start": 284,
+          "text": "40",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_6ffcd416c33a4e74b1cef8ee4151ff52",
+          "end": 372,
+          "evidence": "executed",
+          "start": 368,
+          "text": "16.4",
+          "tool": "data_run"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Build an inspection that rejects bad fryums.",
+      "seconds": 147.0979895,
+      "usage": {
+        "cache_write_tokens": 117251,
+        "cached_input_tokens": 1210248,
+        "cost": 0.4633142999999999,
+        "cost_source": "reported",
+        "input_tokens": 1327625,
+        "output_tokens": 4891
+      }
+    },
+    {
+      "answer": "",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "workbench_operations: there is no operation `files`",
+          "tool": "workbench_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "workbench_operations: done",
+          "tool": "workbench_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "workbench_ask: done",
+          "tool": "workbench_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "new_from_template: done",
+          "tool": "new_from_template"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "optimize_operations: done",
+          "tool": "optimize_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "workbench_operations: done",
+          "tool": "workbench_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/backend`: missing, found null, expected {\"type\":\"string\"}; `train_operations` with `op` gives the operation's complete schema",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "workbench_ask: done",
+          "tool": "workbench_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a6; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "edit_workflow: done",
+          "tool": "edit_workflow"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a6",
+          "granted": true
+        }
+      ],
+      "end": {
+        "code": "provider-error",
+        "end": "failed",
+        "message": "HTTP 402: This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits."
+      },
+      "first_text_seconds": null,
+      "notices": [
+        "rate-limited; trying again in 15 s"
+      ],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Here is what was missing. A fryum is defective when it has any burn mark, break, crack or missing material visible in the image, as the dataset fryum labels it (masks/ shows examples). A missed defect costs ten times as much as a false reject, and at most 5 % of good fryums may be rejected. Develop on the training partition and measure on the validation partition. Save fryum_check.ovflow.json with input image_path and output outcome (good, defective, or unknown), and report the measured rates against these requirements and whether it is ready for production.",
+      "seconds": 70.6153936,
+      "usage": {
+        "cache_write_tokens": 167640,
+        "cached_input_tokens": 1842216,
+        "cost": 0.6703836000000001,
+        "cost_source": "reported",
+        "input_tokens": 2010042,
+        "output_tokens": 6669
+      }
+    }
+  ]
+}

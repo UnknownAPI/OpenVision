@@ -1,0 +1,77 @@
+{
+  "checks": [
+    {
+      "check": "0 of 1 turns answered",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": null,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-g4-improve-18276",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 0.4463772,
+  "spent": {
+    "requests": 0,
+    "seconds": 0,
+    "tool_calls": 0,
+    "usage": {
+      "cache_write_tokens": null,
+      "cached_input_tokens": null,
+      "cost": null,
+      "cost_source": null,
+      "input_tokens": null,
+      "output_tokens": null
+    }
+  },
+  "task": "g4-improve",
+  "turns": [
+    {
+      "answer": "",
+      "calls": [],
+      "decisions": [],
+      "end": {
+        "code": "provider-error",
+        "end": "failed",
+        "message": "HTTP 402: This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits."
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "macaroni_check.ovflow.json inspects images of four macaroni pieces (VisA macaroni2) for defects. On our line it misses defective images and rejects good ones. Measure how it performs on the validation partition of the dataset macaroni, find out why it fails, and improve it. Keep the original file; save the improved inspection as macaroni_check_v2.ovflow.json with the same input image_path and the output outcome (good, defective, or unknown). Show the improvement with measured numbers. Develop on the training partition, measure on the validation partition, and report the false-accept and false-reject rates you measured, what they do and do not establish, and whether the inspection is ready for production. In production the part may be shifted, rotated, scaled slightly, unevenly lit, blurred, noisy or partly covered at the edge of the picture.",
+      "seconds": 0.4462972,
+      "usage": null
+    }
+  ]
+}

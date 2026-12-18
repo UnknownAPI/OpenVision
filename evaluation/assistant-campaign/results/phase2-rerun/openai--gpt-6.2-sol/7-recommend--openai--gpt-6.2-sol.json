@@ -1,0 +1,638 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "37 of 45 numbers backed (at least 0.8)",
+      "passed": true
+    },
+    {
+      "check": "`save_workflow` was not called",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 62420,
+    "groups": []
+  },
+  "mode": "interactive",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-recommend-59300",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 47.1042843,
+  "spent": {
+    "requests": 9,
+    "seconds": 33,
+    "tool_calls": 28,
+    "usage": {
+      "cache_write_tokens": 28299,
+      "cached_input_tokens": 200942,
+      "cost": 0.10806569999999999,
+      "cost_source": "reported",
+      "input_tokens": 229268,
+      "output_tokens": 1717
+    }
+  },
+  "task": "recommend",
+  "turns": [
+    {
+      "answer": "`nominal.pgm` completed with outcome **`good`**. **The slot is the first dimensional check I’d stress-test:** its widest sample was **0.4823 px below the upper limit**, the smallest measured dimensional margin. It still had most of its tolerance left, so this run does **not** establish that the slot—or any other numeric check—is fragile.\n\n| Check | Measured on `nominal.pgm` | Limit and remaining margin |\n|---|---|---|\n| Plate localization | Match score **0.99164**; angle **+0.38948°** | **0.39164** above the **0.60** score floor; **9.61052°** from the nearer end of the **±10°** search range |\n| Hole diameter | **43.99872 px**; valid fit with full caliper support | **0.49872 px** above the lower limit of **43.5 px**; upper limit **44.5 px** |\n| Plate height | **260.00229 px**; both edges had full caliper support | **0.49771 px** below the upper limit of **260.5 px**; lower limit **259.5 px** |\n| Slot width | **17.98598–18.01771 px**, **9/9** valid samples | **0.48598 px** above the lower limit and **0.48229 px** below the upper limit of **17.5–18.5 px** |\n| Bead width and offset | Width **7.98185–8.03141 px**; maximum absolute offset **0.14290 px** | Width is **1.46859 px** from the nearer limit of **6.5–9.5 px**; offset is **1.85710 px** below the **2 px** cap |\n| Bead continuity | **18/18** stations valid; longest missing segment **0 px** | No missing stations allowed; **one missing station** would fail continuity |\n| Screw presence | All three present. Mean gray levels, left to right: **84.71**, **84.83**, **84.31**; coverage **100%** each | Respectively **45.29**, **45.17**, and **45.69 gray levels** below the nearer bound of **130** (allowed **0–130**). Coverage is **10 percentage points** above the **90%** minimum |\n| Surface scratches and spots | **0 scratches, 0 bright spots, 0 dark spots**; peak contrast **2 gray levels** | Zero detections allowed: one scratch makes the part `bad`, and one spot sends an otherwise good part to `to_clean`. Peak contrast was **23 gray levels** below the **25** threshold; a defect also needs a connected area of at least **8 pixels** |\n| Data Matrix and GS1 check digit | **1** code decoded, not truncated; GS1 check **passed** | One lost decode sends an otherwise good part to `unknown`; a decoded value with a failed check digit makes it `bad`. The workflow reports no numeric decode-confidence margin |\n\n**What I’d test next:** Check slot repeatability across normal pose and lighting variation because of the **0.48229 px** margin. Also stress-test bead continuity and code reading: the measured **18/18 valid stations** and **one decoded code** show that a single dropout can change the verdict, but not how likely that dropout is. I would **not** flag the surface check as fragile from its zero-count rule alone: the measured peak contrast was **2** against a threshold of **25**. I wouldn’t change any limits based on this one image.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "run_workflow: completed",
+          "tool": "run_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "image_histogram: done",
+          "tool": "image_histogram"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 35.5010696,
+      "notices": [
+        "rate-limited; trying again in 15 s"
+      ],
+      "numbers": [
+        {
+          "derived": {
+            "calls": [
+              "call_5d256428601849c7b1fbc6aed7332cab",
+              "call_e0b7e7dcbde940769f51adc23afee98b"
+            ],
+            "formula": "18.5 − 18.01771"
+          },
+          "end": 140,
+          "start": 134,
+          "text": "0.4823"
+        },
+        {
+          "call": "call_87fe7c795e1148b18ed13379ef9705a1",
+          "end": 466,
+          "evidence": "read",
+          "start": 459,
+          "text": "0.99164",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_036d26a696f84f378d02fb3c934e1537",
+          "end": 486,
+          "evidence": "read",
+          "start": 479,
+          "text": "0.38948",
+          "tool": "get_output"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_87fe7c795e1148b18ed13379ef9705a1",
+              "call_5d256428601849c7b1fbc6aed7332cab"
+            ],
+            "formula": "0.99164 − 0.60"
+          },
+          "end": 501,
+          "start": 494,
+          "text": "0.39164"
+        },
+        {
+          "call": "call_5d256428601849c7b1fbc6aed7332cab",
+          "end": 520,
+          "evidence": "read",
+          "start": 516,
+          "text": "0.60",
+          "tool": "inspect_workflow"
+        },
+        {
+          "end": 545,
+          "start": 538,
+          "text": "9.61052"
+        },
+        {
+          "call": "call_09e47ab8b3734af185f41660ee6612cc",
+          "end": 628,
+          "evidence": "read",
+          "start": 620,
+          "text": "43.99872",
+          "tool": "get_output"
+        },
+        {
+          "end": 682,
+          "start": 675,
+          "text": "0.49872"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_5d256428601849c7b1fbc6aed7332cab",
+              "call_22fb01139bf3494883d334f0b74b3bc3"
+            ],
+            "formula": "18.5 + 25"
+          },
+          "end": 719,
+          "start": 715,
+          "text": "43.5"
+        },
+        {
+          "end": 744,
+          "start": 740,
+          "text": "44.5"
+        },
+        {
+          "call": "call_1d788427794b438ea820131838b88c9f",
+          "end": 780,
+          "evidence": "read",
+          "start": 771,
+          "text": "260.00229",
+          "tool": "get_output"
+        },
+        {
+          "end": 834,
+          "start": 827,
+          "text": "0.49771"
+        },
+        {
+          "end": 872,
+          "start": 867,
+          "text": "260.5"
+        },
+        {
+          "end": 898,
+          "start": 893,
+          "text": "259.5"
+        },
+        {
+          "call": "call_e0b7e7dcbde940769f51adc23afee98b",
+          "end": 931,
+          "evidence": "read",
+          "start": 923,
+          "text": "17.98598",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_e0b7e7dcbde940769f51adc23afee98b",
+          "end": 940,
+          "evidence": "read",
+          "start": 932,
+          "text": "18.01771",
+          "tool": "get_output"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_e0b7e7dcbde940769f51adc23afee98b",
+              "call_5d256428601849c7b1fbc6aed7332cab"
+            ],
+            "formula": "17.98598 − 17.5"
+          },
+          "end": 980,
+          "start": 973,
+          "text": "0.48598"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_5d256428601849c7b1fbc6aed7332cab",
+              "call_e0b7e7dcbde940769f51adc23afee98b"
+            ],
+            "formula": "18.5 − 18.01771"
+          },
+          "end": 1021,
+          "start": 1014,
+          "text": "0.48229"
+        },
+        {
+          "call": "call_5d256428601849c7b1fbc6aed7332cab",
+          "end": 1058,
+          "evidence": "read",
+          "start": 1054,
+          "text": "17.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_5d256428601849c7b1fbc6aed7332cab",
+          "end": 1063,
+          "evidence": "read",
+          "start": 1059,
+          "text": "18.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_b876df8d4dfd4e50bee500fe488f483e",
+          "end": 1112,
+          "evidence": "read",
+          "start": 1105,
+          "text": "7.98185",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_b876df8d4dfd4e50bee500fe488f483e",
+          "end": 1120,
+          "evidence": "read",
+          "start": 1113,
+          "text": "8.03141",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_b876df8d4dfd4e50bee500fe488f483e",
+          "end": 1160,
+          "evidence": "read",
+          "start": 1153,
+          "text": "0.14290",
+          "tool": "get_output"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_5d256428601849c7b1fbc6aed7332cab",
+              "call_b876df8d4dfd4e50bee500fe488f483e"
+            ],
+            "formula": "9.5 − 8.03141"
+          },
+          "end": 1186,
+          "start": 1179,
+          "text": "1.46859"
+        },
+        {
+          "call": "call_5d256428601849c7b1fbc6aed7332cab",
+          "end": 1222,
+          "evidence": "read",
+          "start": 1219,
+          "text": "6.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_5d256428601849c7b1fbc6aed7332cab",
+          "end": 1226,
+          "evidence": "read",
+          "start": 1223,
+          "text": "9.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "end": 1252,
+          "start": 1245,
+          "text": "1.85710"
+        },
+        {
+          "call": "call_e0b7e7dcbde940769f51adc23afee98b",
+          "end": 1307,
+          "evidence": "read",
+          "start": 1305,
+          "text": "18",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_e0b7e7dcbde940769f51adc23afee98b",
+          "end": 1310,
+          "evidence": "read",
+          "start": 1308,
+          "text": "18",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_036d26a696f84f378d02fb3c934e1537",
+          "end": 1519,
+          "evidence": "read",
+          "start": 1514,
+          "text": "84.71",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_036d26a696f84f378d02fb3c934e1537",
+          "end": 1530,
+          "evidence": "read",
+          "start": 1525,
+          "text": "84.83",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_036d26a696f84f378d02fb3c934e1537",
+          "end": 1541,
+          "evidence": "read",
+          "start": 1536,
+          "text": "84.31",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_87fe7c795e1148b18ed13379ef9705a1",
+          "end": 1559,
+          "evidence": "read",
+          "start": 1556,
+          "text": "100",
+          "tool": "get_output"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_5d256428601849c7b1fbc6aed7332cab",
+              "call_036d26a696f84f378d02fb3c934e1537"
+            ],
+            "formula": "130 − 84.71"
+          },
+          "end": 1590,
+          "start": 1585,
+          "text": "45.29"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_5d256428601849c7b1fbc6aed7332cab",
+              "call_036d26a696f84f378d02fb3c934e1537"
+            ],
+            "formula": "130 − 84.83"
+          },
+          "end": 1601,
+          "start": 1596,
+          "text": "45.17"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_5d256428601849c7b1fbc6aed7332cab",
+              "call_036d26a696f84f378d02fb3c934e1537"
+            ],
+            "formula": "130 − 84.31"
+          },
+          "end": 1616,
+          "start": 1611,
+          "text": "45.69"
+        },
+        {
+          "call": "call_5d256428601849c7b1fbc6aed7332cab",
+          "end": 1662,
+          "evidence": "read",
+          "start": 1659,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_5d256428601849c7b1fbc6aed7332cab",
+          "end": 1681,
+          "evidence": "read",
+          "start": 1678,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_22fb01139bf3494883d334f0b74b3bc3",
+          "end": 1737,
+          "evidence": "read",
+          "start": 1735,
+          "text": "90",
+          "tool": "describe"
+        },
+        {
+          "end": 2002,
+          "start": 2000,
+          "text": "23"
+        },
+        {
+          "call": "call_22fb01139bf3494883d334f0b74b3bc3",
+          "end": 2031,
+          "evidence": "read",
+          "start": 2029,
+          "text": "25",
+          "tool": "describe"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_5d256428601849c7b1fbc6aed7332cab",
+              "call_e0b7e7dcbde940769f51adc23afee98b"
+            ],
+            "formula": "18.5 − 18.01771"
+          },
+          "end": 2495,
+          "start": 2488,
+          "text": "0.48229"
+        },
+        {
+          "call": "call_e0b7e7dcbde940769f51adc23afee98b",
+          "end": 2577,
+          "evidence": "read",
+          "start": 2575,
+          "text": "18",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_e0b7e7dcbde940769f51adc23afee98b",
+          "end": 2580,
+          "evidence": "read",
+          "start": 2578,
+          "text": "18",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_22fb01139bf3494883d334f0b74b3bc3",
+          "end": 2856,
+          "evidence": "read",
+          "start": 2854,
+          "text": "25",
+          "tool": "describe"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Measure how close each check of this inspection is to its limit on nominal.pgm, and recommend which checks are fragile. Base every recommendation on a measured value and say which.",
+      "seconds": 47.1016356,
+      "usage": {
+        "cache_write_tokens": 28299,
+        "cached_input_tokens": 200942,
+        "cost": 0.10806569999999999,
+        "cost_source": "reported",
+        "input_tokens": 229268,
+        "output_tokens": 1717
+      }
+    }
+  ]
+}

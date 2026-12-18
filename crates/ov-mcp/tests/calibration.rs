@@ -185,6 +185,13 @@ async fn an_agent_calibrates_a_plane_measures_on_it_and_diagnoses_a_misfit() {
             {"node": "calib.calibration.validate", "inputs": {"placement": "moved"}}}]}),
     )
     .await;
+    a.refused(
+        "calibration_edit",
+        json!({"calibration": id, "commands": [
+            {"type": "set_status", "status": "approved", "note": "looks fine"}]}),
+        "person-required",
+    )
+    .await;
     let save = json!({"calibration": id, "what": "calibration", "path": "bench.ovcalib.json",
         "about": {"author": "an agent", "created": "2026-12-12"}});
     a.refused("calibration_save", save.clone(), "calibration-out-of-date")
@@ -287,6 +294,17 @@ async fn an_agent_calibrates_a_plane_measures_on_it_and_diagnoses_a_misfit() {
         .await;
     assert_eq!(c["usable"], false);
     assert!(c["reasons"][0].as_str().unwrap().contains("480"), "{c:#}");
+
+    // Approval is a person's: refused to an agent by the service, through
+    // the file and through a project alike.
+    for status in ["approved", "validated", "fitted"] {
+        a.refused(
+            "set_calibration_status",
+            json!({"path": "bench.ovcalib.json", "status": status, "note": "looks fine"}),
+            "person-required",
+        )
+        .await;
+    }
 
     // Withdrawn, and everything that would measure with it refuses.
     a.yes(

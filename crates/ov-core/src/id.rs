@@ -133,6 +133,22 @@ macro_rules! define_id {
                 write!(f, "{}({:?})", stringify!($name), self.as_str())
             }
         }
+        /// A string of `[a-z0-9_.-]`, starting with a letter or digit.
+        #[cfg(feature = "schema")]
+        impl schemars::JsonSchema for $name {
+            fn schema_name() -> std::borrow::Cow<'static, str> {
+                stringify!($name).into()
+            }
+            fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+                schemars::json_schema!({
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+                    "maxLength": MAX_ID_LEN,
+                    "description": "A stable identifier: lowercase letters, digits, `_`, `.` and `-`, starting with a letter or digit; dots namespace (`std.image.load`)."
+                })
+            }
+        }
+
         impl TryFrom<String> for $name {
             type Error = IdError;
             fn try_from(value: String) -> Result<Self, IdError> {

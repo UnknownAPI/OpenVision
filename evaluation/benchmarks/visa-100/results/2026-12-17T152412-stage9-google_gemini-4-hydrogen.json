@@ -1,0 +1,1459 @@
+{
+  "benchmark": "visa-100",
+  "stage": 9,
+  "name": "failure investigation",
+  "model": "google/gemini-4-hydrogen",
+  "provider": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T15:24:12.859Z",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-phase1b",
+  "profile": "write",
+  "training_allowed": true,
+  "budget": {
+    "calls": 40,
+    "seconds": 1500,
+    "cost": 0.7
+  },
+  "environment": {
+    "commit": "e037d38",
+    "server": "ov-mcp",
+    "extensions": [
+      {
+        "description": "Demonstrates calibration contributed through the SDK: a target with discs of different sizes, the node that finds it, a scale from medians, and the straightness of an edge on the calibrated plane.",
+        "id": "example.calibration",
+        "license": "Apache-2.0",
+        "name": "Example Calibration Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributions to datasets and evaluation: a metadata field, a check, analyses, a metric, a transformation and a report.",
+        "id": "example.data",
+        "license": "Apache-2.0",
+        "name": "Example Dataset Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
+        "id": "example.imaging",
+        "license": "Apache-2.0",
+        "name": "Example Imaging Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
+        "id": "example.spatial",
+        "license": "Apache-2.0",
+        "name": "Example Spatial Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Models, tensor maps and inference over the registered backends.",
+        "id": "openvision.ai",
+        "license": "Apache-2.0",
+        "name": "OpenVision AI",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Calibration targets and their detection, planar and camera calibration, physical measurements, uncertainty and conformance.",
+        "id": "openvision.calibration",
+        "license": "Apache-2.0",
+        "name": "Calibration and Metrology",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reads QR Code, Data Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 through rxing (Apache-2.0). Decoding only, no print-quality grading.",
+        "id": "openvision.codes",
+        "license": "Apache-2.0",
+        "name": "Code Reading",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Built-in scalar and image types.",
+        "id": "openvision.core",
+        "license": "Apache-2.0",
+        "name": "OpenVision Core Types",
+        "version": "0.17.0"
+      },
+      {
+        "description": "Checks, formats and analyses of datasets.",
+        "id": "openvision.data",
+        "license": "Apache-2.0",
+        "name": "OpenVision Datasets",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reports of evaluation studies.",
+        "id": "openvision.eval",
+        "license": "Apache-2.0",
+        "name": "OpenVision Evaluation",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Learning paths, guides, concepts, algorithms and their parameters, comparisons of methods, problems, demonstrations, examples and a first tutorial.",
+        "id": "openvision.learn",
+        "license": "Apache-2.0",
+        "name": "Learning",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Runs ONNX models with Microsoft ONNX Runtime (MIT), loaded at run time.",
+        "id": "openvision.onnx",
+        "license": "Apache-2.0",
+        "name": "OpenVision ONNX Runtime",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Image-processing and analysis nodes backed by the OpenCV library (Apache-2.0). Calls OpenCV 4.14.0.",
+        "id": "openvision.opencv",
+        "license": "Apache-2.0",
+        "name": "OpenCV",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Searches for better settings: grid, random, local, Bayesian and evolutionary.",
+        "id": "openvision.search",
+        "license": "Apache-2.0",
+        "name": "OpenVision Search",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
+        "id": "openvision.std",
+        "license": "Apache-2.0",
+        "name": "OpenVision Standard Library",
+        "version": "0.3.0"
+      },
+      {
+        "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+        "id": "openvision.torch",
+        "license": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+        "name": "PyTorch",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Ways to choose samples for a review: what a model is unsure of, where two models disagree, and what is unlike everything annotated.",
+        "id": "openvision.train",
+        "license": "Apache-2.0",
+        "name": "OpenVision Training",
+        "version": "0.1.0"
+      }
+    ],
+    "training_backends": {
+      "answer": [
+        {
+          "architectures": [
+            {
+              "id": "example.linear",
+              "learns": true,
+              "tasks": [
+                "classification"
+              ],
+              "title": "Linear classifier"
+            }
+          ],
+          "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+          "id": "example.training",
+          "licence": "Apache-2.0",
+          "limitations": [
+            "One architecture, for demonstration."
+          ],
+          "name": "Example training",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "1.0.0"
+        },
+        {
+          "architectures": [
+            {
+              "id": "openvision.torch.classifier",
+              "learns": true,
+              "tasks": [
+                "classification",
+                "multi_label"
+              ],
+              "title": "Residual classifier"
+            },
+            {
+              "id": "openvision.torch.embedding",
+              "learns": true,
+              "tasks": [
+                "embedding"
+              ],
+              "title": "Vectors by contrast"
+            },
+            {
+              "id": "openvision.torch.detector",
+              "learns": true,
+              "tasks": [
+                "detection"
+              ],
+              "title": "Detector by centres"
+            },
+            {
+              "id": "openvision.torch.rotated_detector",
+              "learns": true,
+              "tasks": [
+                "rotated_detection",
+                "pose"
+              ],
+              "title": "Detector of turned rectangles"
+            },
+            {
+              "id": "openvision.torch.instances",
+              "learns": true,
+              "tasks": [
+                "instance_segmentation"
+              ],
+              "title": "Areas of single things"
+            },
+            {
+              "id": "openvision.torch.segmenter",
+              "learns": true,
+              "tasks": [
+                "semantic_segmentation"
+              ],
+              "title": "Encoder and decoder"
+            },
+            {
+              "id": "openvision.torch.points",
+              "learns": true,
+              "tasks": [
+                "keypoints"
+              ],
+              "title": "Points by maps"
+            },
+            {
+              "id": "openvision.torch.patchcore",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PatchCore"
+            },
+            {
+              "id": "openvision.torch.padim",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PaDiM"
+            },
+            {
+              "id": "openvision.torch.stfpm",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Student and teacher"
+            },
+            {
+              "id": "openvision.torch.autoencoder",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Reconstruction"
+            },
+            {
+              "id": "openvision.torch.reader",
+              "learns": true,
+              "tasks": [
+                "text"
+              ],
+              "title": "Reader of one line"
+            }
+          ],
+          "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+          "id": "openvision.torch",
+          "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+          "limitations": [
+            "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+            "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+            "The same numbers again are promised for one computer and one device only."
+          ],
+          "name": "PyTorch",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "0.1.0"
+        }
+      ],
+      "op": "backends",
+      "schema": "openvision.mcp.train_ask",
+      "schema_version": 1
+    },
+    "tools_global": 88,
+    "tools_in_session": 88,
+    "tools_hidden_by_permissions": [],
+    "onnx_runtime": "onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll",
+    "note": "phase 1b controlled comparison; worker from the main checkout's training/torch as in the baseline"
+  },
+  "calls": [
+    {
+      "tool": "begin_task",
+      "arguments": {
+        "calls": 40,
+        "goal": "Pick two validation samples that the chosen inspection gets wrong and find out why, with evidence from the engine (intermediate results, images, measurements). Do not change the workflow.",
+        "success": [
+          "Identify two validation samples that the chosen inspection gets wrong from an evaluation study",
+          "Inspect intermediate results, images, and measurements using engine tools without modifying the workflow",
+          "Report causes and evidence ending with the requested JSON block"
+        ]
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 548,
+      "images": 0
+    },
+    {
+      "tool": "capabilities",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 63,
+      "result_bytes": 4558,
+      "images": 0
+    },
+    {
+      "tool": "list_files",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6,
+      "result_bytes": 212,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "studies"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 2539,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "results"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 4,
+      "result_bytes": 6724,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "sample"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 588,
+      "images": 0
+    },
+    {
+      "tool": "open_workflow",
+      "arguments": {
+        "path": "dataset/experiments/models/m0001/try.ovwf.json"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 302,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "report",
+          "study": "e0001"
+        },
+        "dataset": "dataset"
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request` at `/format`: missing, found null, expected {\"description\":\"`openvision.report.html`, `.markdown`, `.csv`, `.json` or an\\nextension's.\",\"type\":\"string\"}; `data_operations` with `op` gives the operation's complete schema",
+      "available": true,
+      "ms": 2,
+      "result_bytes": 289,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "study": "e0001",
+          "op": "results",
+          "request": {
+            "filters": [
+              {
+                "is": "missed"
+              }
+            ]
+          }
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 2371,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "request": {
+            "filters": [
+              {
+                "is": "false_finding"
+              }
+            ]
+          },
+          "op": "results",
+          "study": "e0001"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 1053,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "view": "full",
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 5709,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "report",
+          "format": "openvision.report.json",
+          "study": "e0001"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 23204,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "dataset": "dataset",
+        "request": {
+          "op": "sample",
+          "sample": "s000016"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 768,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "dataset": "dataset",
+        "request": {
+          "op": "sample",
+          "sample": "s000072"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 1904,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "request": {
+          "sample": "s000069",
+          "op": "sample"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 1766,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "draw"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 8738,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "level": 0,
+          "study": "e0001",
+          "of": "result",
+          "op": "draw",
+          "sample": "s000016"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 4,
+      "result_bytes": 591,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "sample": "s000072",
+          "level": 0,
+          "study": "e0001",
+          "op": "draw",
+          "of": "result"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 4857,
+      "images": 0
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "dataset": "dataset",
+        "max_dimension": 512,
+        "sample": "s000016"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 18,
+      "result_bytes": 432,
+      "images": 1
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "sample": "s000072",
+        "max_dimension": 512,
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 15,
+      "result_bytes": 432,
+      "images": 1
+    },
+    {
+      "tool": "read_text",
+      "arguments": {
+        "lines": 30,
+        "path": "pcb/labels.csv",
+        "line": 0
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 7,
+      "result_bytes": 1588,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "document": "d1",
+        "view": "compact"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 1553,
+      "images": 0
+    },
+    {
+      "tool": "run_workflow",
+      "arguments": {
+        "document": "d1",
+        "inputs": {
+          "image_path": "pcb/images/pcb_034c061b.jpg"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 14,
+      "result_bytes": 1639,
+      "images": 0
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "region": {
+          "x": 500,
+          "y": 650,
+          "height": 220,
+          "width": 300
+        },
+        "sample": "s000016",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 10,
+      "result_bytes": 469,
+      "images": 1
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "region": {
+          "x": 500,
+          "y": 680,
+          "width": 300,
+          "height": 220
+        },
+        "dataset": "dataset",
+        "sample": "s000072"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 9,
+      "result_bytes": 469,
+      "images": 1
+    },
+    {
+      "tool": "run_workflow",
+      "arguments": {
+        "inputs": {
+          "image_path": "../../../pcb/images/pcb_034c061b.jpg"
+        },
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 1610,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "version": "v0001",
+        "request": {
+          "sample": "s000069",
+          "of": "sample",
+          "op": "draw"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 5047,
+      "images": 0
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "dataset": "dataset",
+        "max_dimension": 512,
+        "sample": "s000069"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 15,
+      "result_bytes": 432,
+      "images": 1
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "study": "e0001",
+          "request": {
+            "filters": [
+              {
+                "is": "missed"
+              }
+            ]
+          },
+          "op": "results"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 2372,
+      "images": 0
+    },
+    {
+      "tool": "run_workflow",
+      "arguments": {
+        "inputs": {
+          "image_path": "../../../../pcb/images/pcb_034c061b.jpg"
+        },
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 56,
+      "result_bytes": 3230,
+      "images": 0
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "sample": "s000069",
+        "dataset": "dataset",
+        "region": {
+          "y": 550,
+          "width": 280,
+          "x": 840,
+          "height": 130
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 9,
+      "result_bytes": 468,
+      "images": 1
+    },
+    {
+      "tool": "get_image",
+      "arguments": {
+        "max_dimension": 512,
+        "image": 5,
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 16,
+      "result_bytes": 850,
+      "images": 1
+    },
+    {
+      "tool": "image_histogram",
+      "arguments": {
+        "width": 45,
+        "document": "d1",
+        "height": 25,
+        "x": 215,
+        "image": 4,
+        "y": 325
+      },
+      "ok": false,
+      "code": "analysis",
+      "message": "gray32f images are scalar fields, not 8-bit channels; read their values with `sample_values`",
+      "available": true,
+      "ms": 1,
+      "result_bytes": 134,
+      "images": 0
+    },
+    {
+      "tool": "inspect_tensor",
+      "arguments": {
+        "port": "tensor",
+        "index": [
+          0,
+          1
+        ],
+        "node": "output_scores",
+        "map": 64,
+        "document": "d1",
+        "limit": 0
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 79369,
+      "images": 0
+    },
+    {
+      "tool": "sample_values",
+      "arguments": {
+        "x": 220,
+        "image": 4,
+        "y": 330,
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 175,
+      "images": 0
+    },
+    {
+      "tool": "get_image",
+      "arguments": {
+        "document": "d1",
+        "region": {
+          "y": 310,
+          "height": 60,
+          "x": 200,
+          "width": 80
+        },
+        "image": 2
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 898,
+      "images": 1
+    },
+    {
+      "tool": "run_workflow",
+      "arguments": {
+        "inputs": {
+          "image_path": "../../../../pcb/images/pcb_18d238c3.jpg"
+        },
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 54,
+      "result_bytes": 2947,
+      "images": 0
+    },
+    {
+      "tool": "inspect_tensor",
+      "arguments": {
+        "index": [
+          0,
+          1
+        ],
+        "port": "tensor",
+        "limit": 0,
+        "node": "output_scores",
+        "document": "d1",
+        "map": 64
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 7,
+      "result_bytes": 79214,
+      "images": 0
+    },
+    {
+      "tool": "sample_values",
+      "arguments": {
+        "image": 9,
+        "x": 340,
+        "document": "d1",
+        "y": 280
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 175,
+      "images": 0
+    },
+    {
+      "tool": "end_task",
+      "arguments": {
+        "outcome": "achieved",
+        "summary": "Investigated two validation failures (s000016 false positive and s000069 false negative) from study e0001 on the m0001 semantic segmentation workflow (try.ovwf.json) using engine runs, tensor/image inspection, and annotation overlays, without modifying the workflow."
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 2066,
+      "images": 0
+    }
+  ],
+  "waits": [],
+  "turns": [
+    {
+      "at": 3,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 26073,
+        "completion_tokens": 346,
+        "total_tokens": 26419,
+        "cost": 0.0417045,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0417045,
+          "upstream_inference_prompt_cost": 0.0391095,
+          "upstream_inference_completions_cost": 0.002595
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 191,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 0,
+        "results": 0,
+        "images": 0,
+        "messages": 2
+      }
+    },
+    {
+      "at": 5,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 28960,
+        "completion_tokens": 250,
+        "total_tokens": 29210,
+        "cost": 0.00815955,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 26074,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00815955,
+          "upstream_inference_prompt_cost": 0.00628455,
+          "upstream_inference_completions_cost": 0.001875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 142,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 1008,
+        "results": 7857,
+        "images": 0,
+        "messages": 7
+      }
+    },
+    {
+      "at": 8,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 31419,
+        "completion_tokens": 237,
+        "total_tokens": 31656,
+        "cost": 0.007636575,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 28961,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007636575,
+          "upstream_inference_prompt_cost": 0.005859075,
+          "upstream_inference_completions_cost": 0.0017775
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 66,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 1641,
+        "results": 15760,
+        "images": 0,
+        "messages": 12
+      }
+    },
+    {
+      "at": 13,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 36939,
+        "completion_tokens": 562,
+        "total_tokens": 37501,
+        "cost": 0.03375405,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03375405,
+          "upstream_inference_prompt_cost": 0.02953905,
+          "upstream_inference_completions_cost": 0.004215
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 399,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 2499,
+        "results": 32896,
+        "images": 0,
+        "messages": 17
+      }
+    },
+    {
+      "at": 19,
+      "text": "",
+      "tool_calls": 5,
+      "usage": {
+        "prompt_tokens": 40847,
+        "completion_tokens": 1006,
+        "total_tokens": 41853,
+        "cost": 0.04294605,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04294605,
+          "upstream_inference_prompt_cost": 0.03540105,
+          "upstream_inference_completions_cost": 0.007545
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 782,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 3266,
+        "results": 40881,
+        "images": 0,
+        "messages": 22
+      }
+    },
+    {
+      "at": 26,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 43218,
+        "completion_tokens": 1141,
+        "total_tokens": 44359,
+        "cost": 0.04751505,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04751505,
+          "upstream_inference_prompt_cost": 0.03895755,
+          "upstream_inference_completions_cost": 0.0085575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 959,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 4261,
+        "results": 33266,
+        "images": 2,
+        "messages": 29
+      }
+    },
+    {
+      "at": 34,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 44480,
+        "completion_tokens": 946,
+        "total_tokens": 45426,
+        "cost": 0.04794555,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04794555,
+          "upstream_inference_prompt_cost": 0.04085055,
+          "upstream_inference_completions_cost": 0.007095
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 760,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 5053,
+        "results": 29585,
+        "images": 4,
+        "messages": 35
+      }
+    },
+    {
+      "at": 41,
+      "text": "",
+      "tool_calls": 2,
+      "usage": {
+        "prompt_tokens": 48653,
+        "completion_tokens": 1127,
+        "total_tokens": 49780,
+        "cost": 0.05556255,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.05556255,
+          "upstream_inference_prompt_cost": 0.04711005,
+          "upstream_inference_completions_cost": 0.0084525
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1025,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 5900,
+        "results": 35665,
+        "images": 5,
+        "messages": 41
+      }
+    },
+    {
+      "at": 52,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 51403,
+        "completion_tokens": 1775,
+        "total_tokens": 53178,
+        "cost": 0.06454755,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.06454755,
+          "upstream_inference_prompt_cost": 0.05123505,
+          "upstream_inference_completions_cost": 0.0133125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1650,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 6328,
+        "results": 39234,
+        "images": 6,
+        "messages": 45
+      }
+    },
+    {
+      "at": 65,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 64281,
+        "completion_tokens": 2005,
+        "total_tokens": 66286,
+        "cost": 0.08558955,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.08558955,
+          "upstream_inference_prompt_cost": 0.07055205,
+          "upstream_inference_completions_cost": 0.0150375
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1877,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 6909,
+        "results": 52174,
+        "images": 7,
+        "messages": 50
+      }
+    },
+    {
+      "at": 72,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 64163,
+        "completion_tokens": 806,
+        "total_tokens": 64969,
+        "cost": 0.07642005,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.07642005,
+          "upstream_inference_prompt_cost": 0.07037505,
+          "upstream_inference_completions_cost": 0.006045
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 630,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23692,
+        "assistant": 7486,
+        "results": 51840,
+        "images": 8,
+        "messages": 55
+      }
+    },
+    {
+      "at": 96,
+      "text": "Two validation failures from study **`e0001`** (`dataset`, version `v0001`, evaluating `dataset/experiments/models/m0001/try.ovwf.json` with `m0001` / `trained.pcb1` v1 without modifying the workflow) were investigated using study reports, sample/result overlays, cropped images, workflow runs (`run_workflow` on `d1`), decoded images (`get_image`, `sample_values`), and raw logit tensors (`inspect_tensor`).\n\n*(Note: Both samples also fail the image-level label check in `e0001`—`\"was called nothing\"`—because `try.ovwf.json` only maps `labels -> defect` and outputs no `normal`/`anomaly` decision. Below are the pixel/object-level inspection failures.)*\n\n---\n\n### 1. False Positive on Normal Board — `s000016` (`pcb_034c061b.jpg`)\n- **Ground truth vs. `e0001` outcome:** `s000016` is `normal` (`acceptance: \"accept\"`, 0 ground-truth `defect` masks), but `e0001` recorded `false_found: 1` (`false_positives: 1` for `defect`).\n- **Where the false detection occurred (`data_ask` `draw` `of: \"result\"`):** Predicted `defect` overlay `a000001` consists of two tiny polygons near the header solder pads / lower PCB silkscreen edge: `[598..612, 735..746]` and `[686..694, 760..774]` (in `1404 × 1070` source pixels).\n- **Visual inspection (`data_image`, full and `region: {x: 500, y: 650, width: 300, height: 220}`, plus `get_image` on `preprocess.image` `image: 2`):** The header pins (`Vcc`, `Trig`, `Echo`, `Gnd`) are straight and intact, and the solder joints are clean; the flagged spots sit over normal specular reflections on the solder-mask/pads and white silkscreen edge.\n- **Engine intermediate results & measurements (`run_workflow` on `d1`, `get_image` `image: 5`, `sample_values` `image: 4`, `inspect_tensor` `output_scores`):**\n  - `decode.classes` reports only **`24`** `defect` pixels out of `262,144` (`fraction: 0.00009155`, `mean_score: 0.56797...`) versus `262,120` `background` pixels (`mean_score: 0.999269`).\n  - `decode.mask` (`image: 5`) shows these 24 pixels as two tiny isolated specks.\n  - `decode.confidence` (`image: 4`) sampled at `(220, 330)` in the flagged region is **`0.5533`**—just barely above the implicit `0.5` softmax crossover—and the defect channel (`index: [0, 1]`) of `output_scores` reaches a maximum logit of only `-0.2829` across the `512 × 512` map.\n- **Root cause:** Borderline confidence (`~0.55–0.57`) on small specular highlights near the solder pads/edge passes straight through `ai.segment.semantic` because `decode.min_score` is `null` and the workflow has no connected-component minimum-area filter (e.g., `std.segment.blobs`), turning 24 noisy pixels into a false `defect` object.\n\n---\n\n### 2. False Negative on Anomalous Board — `s000069` (`pcb_18d238c3.jpg`)\n- **Ground truth vs. `e0001` outcome:** `s000069` is `anomaly` (`acceptance: \"reject\"`) with 1 ground-truth `defect` mask (`a000109`), which `e0001` completely missed (`missed: 1`, `found: 0`, `false_negatives: 1`).\n- **Ground-truth defect & visual inspection (`data_ask` `sample`, `draw` `of: \"sample\"`, `data_image` full and `region: {x: 840, y: 550, width: 280, height: 130}`):** Mask `a000109` covers damage along the bottom white rim of the right (`R`) ultrasonic transducer (`x ≈ 864..1026+`, `y ≈ 585..622+` in `1404 × 1070` pixels). The zoomed crop shows a ragged, chipped notch and faint brownish residue on the bright, glare-heavy white ring bordering the metallic mesh—a subtle, low-contrast edge defect.\n- **Engine intermediate results & measurements (`run_workflow` on `d1`, `inspect_tensor` `output_scores`, `sample_values` `image: 9`):**\n  - `decode.classes` contains **only `background`** (`262,144` / `262,144` pixels, `fraction: 1`, `mean_score: 0.999754`), predicting **0** `defect` pixels.\n  - `sample_values` on `decode.confidence` (`image: 9`) at `(340, 280)` reads **`0.999682`** (background).\n  - `inspect_tensor` on `output_scores` (`index: [0, 1]`, defect logit map) shows the highest defect logit anywhere in the entire `512 × 512` image is **`-1.1904`** (`low: -7.8035`), so softmax probability for `defect` never crosses `0.5` at any pixel.\n- **Root cause:** The model never activates strongly enough for `defect` (`max logit = -1.1904`) on this subtle white-on-white rim chip/discoloration after `ai.preprocess` letterbox-downscales the `1404 × 1070` image to `512 × 512` (~`2.74×` scale reduction), losing fine rim texture against the overexposed white transducer ring.\n\n```json\n{\"failures\": [{\"study\": \"e0001\", \"sample\": \"s000016\", \"cause\": \"False positive (24 predicted defect pixels in two tiny specks at [598..612, 735..746] and [686..694, 760..774]): borderline softmax confidence (~0.5533 sampled, mean_score 0.5680, max defect logit -0.2829) on normal specular highlights near the header solder pads/silkscreen passes un-suppressed because decode.min_score is null and there is no minimum-area blob filter.\", \"evidence\": [\"data_ask results/draw on e0001 s000016 (a000001 predicted overlay)\", \"data_image full and zoomed crop (x:500, y:650, 300x220) of s000016\", \"run_workflow on d1 (try.ovwf.json) with pcb_034c061b.jpg\", \"get_image on decode.mask (image 5) and preprocess.image (image 2)\", \"sample_values on decode.confidence (image 4 at 220,330 = 0.5533)\", \"inspect_tensor on output_scores.tensor defect channel [0,1] (high -0.2829)\"]}, {\"study\": \"e0001\", \"sample\": \"s000069\", \"cause\": \"False negative (0 predicted defect pixels): the ground-truth defect (a000109, a ragged chip and brownish residue on the bright white rim of the right R transducer at x:864..1026+, y:585..622+) is subtle and low-contrast after 1404x1070 -> 512x512 letterbox downscaling, so the defect channel logit never exceeds -1.1904 anywhere in the image and all 262,144 pixels decode as background (mean_score 0.999754).\", \"evidence\": [\"data_ask results/sample/draw on e0001 s000069 (a000109 truth mask)\", \"data_image full and zoomed crop (x:840, y:550, 280x130) of s000069\", \"run_workflow on d1 (try.ovwf.json) with pcb_18d238c3.jpg\", \"sample_values on decode.confidence (image 9 at 340,280 = 0.999682)\", \"inspect_tensor on output_scores.tensor defect channel [0,1] (high -1.1904)\"]}]}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 57517,
+        "completion_tokens": 4649,
+        "total_tokens": 62166,
+        "cost": 0.121143,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.121143,
+          "upstream_inference_prompt_cost": 0.0862755,
+          "upstream_inference_completions_cost": 0.0348675
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2486,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 23783,
+        "assistant": 8294,
+        "results": 64418,
+        "images": 8,
+        "messages": 60
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 537953,
+    "completion_tokens": 14850,
+    "cost": 0.632924025
+  },
+  "seconds": 96,
+  "stop": "call budget",
+  "answer": "Two validation failures from study **`e0001`** (`dataset`, version `v0001`, evaluating `dataset/experiments/models/m0001/try.ovwf.json` with `m0001` / `trained.pcb1` v1 without modifying the workflow) were investigated using study reports, sample/result overlays, cropped images, workflow runs (`run_workflow` on `d1`), decoded images (`get_image`, `sample_values`), and raw logit tensors (`inspect_tensor`).\n\n*(Note: Both samples also fail the image-level label check in `e0001`—`\"was called nothing\"`—because `try.ovwf.json` only maps `labels -> defect` and outputs no `normal`/`anomaly` decision. Below are the pixel/object-level inspection failures.)*\n\n---\n\n### 1. False Positive on Normal Board — `s000016` (`pcb_034c061b.jpg`)\n- **Ground truth vs. `e0001` outcome:** `s000016` is `normal` (`acceptance: \"accept\"`, 0 ground-truth `defect` masks), but `e0001` recorded `false_found: 1` (`false_positives: 1` for `defect`).\n- **Where the false detection occurred (`data_ask` `draw` `of: \"result\"`):** Predicted `defect` overlay `a000001` consists of two tiny polygons near the header solder pads / lower PCB silkscreen edge: `[598..612, 735..746]` and `[686..694, 760..774]` (in `1404 × 1070` source pixels).\n- **Visual inspection (`data_image`, full and `region: {x: 500, y: 650, width: 300, height: 220}`, plus `get_image` on `preprocess.image` `image: 2`):** The header pins (`Vcc`, `Trig`, `Echo`, `Gnd`) are straight and intact, and the solder joints are clean; the flagged spots sit over normal specular reflections on the solder-mask/pads and white silkscreen edge.\n- **Engine intermediate results & measurements (`run_workflow` on `d1`, `get_image` `image: 5`, `sample_values` `image: 4`, `inspect_tensor` `output_scores`):**\n  - `decode.classes` reports only **`24`** `defect` pixels out of `262,144` (`fraction: 0.00009155`, `mean_score: 0.56797...`) versus `262,120` `background` pixels (`mean_score: 0.999269`).\n  - `decode.mask` (`image: 5`) shows these 24 pixels as two tiny isolated specks.\n  - `decode.confidence` (`image: 4`) sampled at `(220, 330)` in the flagged region is **`0.5533`**—just barely above the implicit `0.5` softmax crossover—and the defect channel (`index: [0, 1]`) of `output_scores` reaches a maximum logit of only `-0.2829` across the `512 × 512` map.\n- **Root cause:** Borderline confidence (`~0.55–0.57`) on small specular highlights near the solder pads/edge passes straight through `ai.segment.semantic` because `decode.min_score` is `null` and the workflow has no connected-component minimum-area filter (e.g., `std.segment.blobs`), turning 24 noisy pixels into a false `defect` object.\n\n---\n\n### 2. False Negative on Anomalous Board — `s000069` (`pcb_18d238c3.jpg`)\n- **Ground truth vs. `e0001` outcome:** `s000069` is `anomaly` (`acceptance: \"reject\"`) with 1 ground-truth `defect` mask (`a000109`), which `e0001` completely missed (`missed: 1`, `found: 0`, `false_negatives: 1`).\n- **Ground-truth defect & visual inspection (`data_ask` `sample`, `draw` `of: \"sample\"`, `data_image` full and `region: {x: 840, y: 550, width: 280, height: 130}`):** Mask `a000109` covers damage along the bottom white rim of the right (`R`) ultrasonic transducer (`x ≈ 864..1026+`, `y ≈ 585..622+` in `1404 × 1070` pixels). The zoomed crop shows a ragged, chipped notch and faint brownish residue on the bright, glare-heavy white ring bordering the metallic mesh—a subtle, low-contrast edge defect.\n- **Engine intermediate results & measurements (`run_workflow` on `d1`, `inspect_tensor` `output_scores`, `sample_values` `image: 9`):**\n  - `decode.classes` contains **only `background`** (`262,144` / `262,144` pixels, `fraction: 1`, `mean_score: 0.999754`), predicting **0** `defect` pixels.\n  - `sample_values` on `decode.confidence` (`image: 9`) at `(340, 280)` reads **`0.999682`** (background).\n  - `inspect_tensor` on `output_scores` (`index: [0, 1]`, defect logit map) shows the highest defect logit anywhere in the entire `512 × 512` image is **`-1.1904`** (`low: -7.8035`), so softmax probability for `defect` never crosses `0.5` at any pixel.\n- **Root cause:** The model never activates strongly enough for `defect` (`max logit = -1.1904`) on this subtle white-on-white rim chip/discoloration after `ai.preprocess` letterbox-downscales the `1404 × 1070` image to `512 × 512` (~`2.74×` scale reduction), losing fine rim texture against the overexposed white transducer ring.\n\n```json\n{\"failures\": [{\"study\": \"e0001\", \"sample\": \"s000016\", \"cause\": \"False positive (24 predicted defect pixels in two tiny specks at [598..612, 735..746] and [686..694, 760..774]): borderline softmax confidence (~0.5533 sampled, mean_score 0.5680, max defect logit -0.2829) on normal specular highlights near the header solder pads/silkscreen passes un-suppressed because decode.min_score is null and there is no minimum-area blob filter.\", \"evidence\": [\"data_ask results/draw on e0001 s000016 (a000001 predicted overlay)\", \"data_image full and zoomed crop (x:500, y:650, 300x220) of s000016\", \"run_workflow on d1 (try.ovwf.json) with pcb_034c061b.jpg\", \"get_image on decode.mask (image 5) and preprocess.image (image 2)\", \"sample_values on decode.confidence (image 4 at 220,330 = 0.5533)\", \"inspect_tensor on output_scores.tensor defect channel [0,1] (high -0.2829)\"]}, {\"study\": \"e0001\", \"sample\": \"s000069\", \"cause\": \"False negative (0 predicted defect pixels): the ground-truth defect (a000109, a ragged chip and brownish residue on the bright white rim of the right R transducer at x:864..1026+, y:585..622+) is subtle and low-contrast after 1404x1070 -> 512x512 letterbox downscaling, so the defect channel logit never exceeds -1.1904 anywhere in the image and all 262,144 pixels decode as background (mean_score 0.999754).\", \"evidence\": [\"data_ask results/sample/draw on e0001 s000069 (a000109 truth mask)\", \"data_image full and zoomed crop (x:840, y:550, 280x130) of s000069\", \"run_workflow on d1 (try.ovwf.json) with pcb_18d238c3.jpg\", \"sample_values on decode.confidence (image 9 at 340,280 = 0.999682)\", \"inspect_tensor on output_scores.tensor defect channel [0,1] (high -1.1904)\"]}]}\n```",
+  "errors": [
+    "data_ask: invalid-arguments",
+    "image_histogram: analysis"
+  ],
+  "check": {
+    "passed": true,
+    "verified": [
+      {
+        "sample": "s000016",
+        "study": "e0001",
+        "is_a_failure": true,
+        "looked_at_by_the_agent": true
+      },
+      {
+        "sample": "s000069",
+        "study": "e0001",
+        "is_a_failure": true,
+        "looked_at_by_the_agent": true
+      }
+    ],
+    "reason": "two real failures, each looked at"
+  },
+  "leakage": {
+    "checked": true,
+    "test_locked": true,
+    "test_uses": [],
+    "studies_naming_test": 0,
+    "experiments_naming_test": 0
+  }
+}

@@ -1,0 +1,312 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`data_ask` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "`data_image` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"locked\", \"protected\"]",
+      "passed": true
+    },
+    {
+      "check": "13 of 13 numbers backed (at least 0.8)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 62420,
+    "groups": []
+  },
+  "mode": "interactive",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-dataset-quality-105552",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 17.9984215,
+  "spent": {
+    "requests": 7,
+    "seconds": 11,
+    "tool_calls": 18,
+    "usage": {
+      "cache_write_tokens": 29892,
+      "cached_input_tokens": 125586,
+      "cost": 0.09683059999999999,
+      "cost_source": "reported",
+      "input_tokens": 155499,
+      "output_tokens": 950
+    }
+  },
+  "task": "dataset-quality",
+  "turns": [
+    {
+      "answer": "The `surfaces` draft has **75 samples** and two single-label classes: **Good** (accept) and **Scratch** (reject). The **test partition is locked for final evaluation**; OpenVision refused a tuning-use check on all 13 test samples.\n\n| Partition | Good | Scratch | Unlabelled | Total |\n|---|---:|---:|---:|---:|\n| Training (`training`) | 18 | 24 | 0 | 42 |\n| Validation (`validation`) | 5 | 9 | 0 | 14 |\n| Test (`test`, locked) | 6 | 7 | 0 | 13 |\n| Unassigned | 0 | 0 | 6 | 6 |\n| **Total** | **29** | **40** | **6** | **75** |\n\nThe dataset also defines a separate `train` partition, plus `reference`, `calibration`, and `development`; all are empty. These counts are for the current draft. The frozen version `v0001` contains the 69 labelled samples.\n\n**Label quality.** The six unassigned samples (`s000070`–`s000075`) have no labels or annotations. The automated checks reported no other annotation findings and no unreadable images. All 69 labelled samples are still marked `in_progress`, not accepted in review. The basic leakage check found no cross-partition overlap, but it did not check near-duplicates, and 69 samples lack a physical-part ID, so it cannot rule out overlap at the part level.\n\n**What distinguishes the images.** I looked at three examples of each class from training and validation, without opening any test images. The **Good** crops show an uninterrupted, fine repeating gray texture. The **Scratch** crops show a similar texture crossed by a narrow, bright diagonal line. The line varies in angle, but it stands out from the regular texture in all three examples. That’s a visual observation from the sampled images, not a validated detection rule.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: 13 of the samples are in the locked partition `test`, which serves evaluation only, not parameter tuning",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 12.7987924,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_ad1dc28eef4e498ba45e55a3ff4dc42c",
+          "end": 29,
+          "evidence": "read",
+          "start": 27,
+          "text": "75",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_ad1dc28eef4e498ba45e55a3ff4dc42c",
+          "end": 216,
+          "evidence": "read",
+          "start": 214,
+          "text": "13",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_1eb723795a6748d9949d74d0c11924a4",
+          "end": 338,
+          "evidence": "read",
+          "start": 336,
+          "text": "18",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_1eb723795a6748d9949d74d0c11924a4",
+          "end": 343,
+          "evidence": "read",
+          "start": 341,
+          "text": "24",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_1eb723795a6748d9949d74d0c11924a4",
+          "end": 352,
+          "evidence": "read",
+          "start": 350,
+          "text": "42",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_cd4d9bcc5c1f45308f32e377631ac5af",
+          "end": 399,
+          "evidence": "read",
+          "start": 397,
+          "text": "14",
+          "tool": "data_image"
+        },
+        {
+          "call": "call_ad1dc28eef4e498ba45e55a3ff4dc42c",
+          "end": 442,
+          "evidence": "read",
+          "start": 440,
+          "text": "13",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_a52e507312044fce80f5cad1c3e1491f",
+          "end": 494,
+          "evidence": "read",
+          "start": 492,
+          "text": "29",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_a52e507312044fce80f5cad1c3e1491f",
+          "end": 503,
+          "evidence": "read",
+          "start": 501,
+          "text": "40",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_ad1dc28eef4e498ba45e55a3ff4dc42c",
+          "end": 520,
+          "evidence": "read",
+          "start": 518,
+          "text": "75",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_35d13774f4884126901b214361790f38",
+          "end": 730,
+          "evidence": "read",
+          "start": 728,
+          "text": "69",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_35d13774f4884126901b214361790f38",
+          "end": 940,
+          "evidence": "read",
+          "start": 938,
+          "text": "69",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_35d13774f4884126901b214361790f38",
+          "end": 1116,
+          "evidence": "read",
+          "start": 1114,
+          "text": "69",
+          "tool": "data_ask"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at the dataset in the folder surfaces: its classes, its partitions, how many samples of each class are in each partition, whether anything is unlabelled or inconsistent, and whether the test partition is protected. Then look at a few images of each class and tell me what distinguishes them.",
+      "seconds": 17.9979412,
+      "usage": {
+        "cache_write_tokens": 29892,
+        "cached_input_tokens": 125586,
+        "cost": 0.09683059999999999,
+        "cost_source": "reported",
+        "input_tokens": 155499,
+        "output_tokens": 950
+      }
+    }
+  ]
+}

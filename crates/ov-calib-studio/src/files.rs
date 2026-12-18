@@ -9,7 +9,7 @@ use ov_core::{CancellationToken, PortId, Registry, Value};
 use ov_engine::{Overwrite, export_resource, import_resource};
 use serde::Serialize;
 
-use crate::project::{MethodChoice, SavedCalibration, with_status};
+use crate::project::{Decider, MethodChoice, SavedCalibration, may_set_status, with_status};
 use crate::run::{Result, Runner, Source, StudioError};
 
 fn read<T: Part>(registry: &Registry, path: &Path) -> Result<T> {
@@ -29,6 +29,7 @@ pub fn read_observations(registry: &Registry, path: &Path) -> Result<Observation
 }
 
 /// Which views of an observation file judge a calibration.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -125,9 +126,11 @@ pub fn mark_calibration(
     path: &Path,
     status: &str,
     note: &str,
+    by: Decider,
 ) -> Result<SavedCalibration> {
     let status = Status::from_id(status)
         .ok_or_else(|| StudioError::new("unknown-status", format!("`{status}` is no status")))?;
+    may_set_status(by, status)?;
     let c = read_calibration(runner.registry(), path)?;
     let c = with_status(runner, &c, status, note)?;
     save_calibration(runner.registry(), &c, path, Overwrite::Replace)

@@ -19,7 +19,7 @@ use ov_mcp::{AgentService, Config, McpServer, Permission};
 use rmcp::ServiceExt;
 
 const USAGE: &str = "usage: ov-mcp [--root DIR]... [--profile read|edit|run|write] \
-[--allow-training] [--max-run-duration-ms N] [--max-run-operations N] [--max-documents N]";
+[--allow-training] [--tools all|progressive] [--max-run-duration-ms N] [--max-run-operations N] [--max-documents N]";
 
 fn number(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<u64, String> {
     let text = args.next().ok_or(format!("{flag} needs a number"))?;
@@ -31,6 +31,7 @@ fn parse() -> Result<Config, String> {
     let mut roots = Vec::new();
     let mut profile = Permission::Run;
     let mut training = false;
+    let mut progressive = false;
     let (mut duration, mut operations, mut documents) = (None, None, None);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -44,6 +45,13 @@ fn parse() -> Result<Config, String> {
                     .ok_or_else(|| format!("unknown profile `{name}`"))?;
             }
             "--allow-training" => training = true,
+            "--tools" => {
+                progressive = match args.next().as_deref() {
+                    Some("progressive") => true,
+                    Some("all") => false,
+                    _ => return Err("--tools needs `all` or `progressive`".into()),
+                }
+            }
             "--max-run-duration-ms" => duration = Some(number(&mut args, &arg)?),
             "--max-run-operations" => operations = Some(number(&mut args, &arg)?),
             "--max-documents" => documents = Some(number(&mut args, &arg)?),
@@ -59,6 +67,7 @@ fn parse() -> Result<Config, String> {
     }
     let mut config = Config::new(&roots, profile)?;
     config.allow_training = training;
+    config.progressive_tools = progressive;
     if let Some(duration) = duration {
         config.max_run_duration_ms = duration;
     }

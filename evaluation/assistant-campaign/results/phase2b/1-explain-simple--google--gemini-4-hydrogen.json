@@ -1,0 +1,204 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"threshold\"]",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"ratio\", \"share\", \"fraction\"]",
+      "passed": true
+    },
+    {
+      "check": "`save_workflow` was not called",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"126\", \"below 127\", \"< 127\", \"less than 127\", \"under 127\"]",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-hydrogen",
+    "name": "Google: Gemini 4 Hydrogen",
+    "prices": {
+      "cache_write": 8.33333333333333e-8,
+      "cached_input": 7.5e-8,
+      "input": 1.5e-6,
+      "output": 7.5e-6
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-explain-simple-121820",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 15.1476548,
+  "spent": {
+    "requests": 3,
+    "seconds": 6,
+    "tool_calls": 2,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 13298,
+      "cost": 0.05707485,
+      "cost_source": "reported",
+      "input_tokens": 43313,
+      "output_tokens": 1474
+    }
+  },
+  "task": "explain-simple",
+  "turns": [
+    {
+      "answer": "Based on inspecting `foreground_ratio.ovflow.json` (**\"Dark Area Ratio\"**) and its node definitions (no run has been executed yet):\n\n### What the workflow does\nIt measures the fraction of dark pixels in an image and checks whether that fraction stays within an upper limit.\n\n**Inputs**\n- `image_path` (`core.string`): Path to the image to inspect.\n- `threshold` (`core.int`, default `128`): Gray level applied after inversion.\n- `max_ratio` (`core.float`, default `0.8`): Largest acceptable dark-pixel ratio.\n\n**Step-by-step pipeline**\n1. **`load`** (`std.image.load`): Loads the image from `image_path`.\n2. **`gray`** (`std.image.to_grayscale`): Converts the image to 8-bit grayscale (BT.601 luma).\n3. **`invert`** (`example.image.invert`): Inverts every pixel value (`255 − value`), making originally dark pixels bright and bright pixels dark.\n4. **`threshold`** (`std.image.threshold`, default `mode: \"binary\"`): Pixels in the inverted image strictly above `threshold` become `255`, and all others become `0`. Because the image was inverted first, this selects pixels whose original grayscale value satisfies `255 − gray > threshold` (i.e., `gray < 255 − threshold`; with the default `threshold = 128`, original gray values `< 127`).\n5. **`count`** (`std.image.count_nonzero`): Counts the non-zero (`255`) pixels (`count`) and the total number of pixels in the image (`total`).\n6. **`ratio`** (`std.math.divide`): Computes `count ÷ total`.\n7. **`compare`** (`std.math.less_or_equal`): Evaluates `ratio ≤ max_ratio`.\n\n**Outputs**\n- `foreground_pixels` (`core.int`, `px`): `count.count` (number of dark pixels).\n- `ratio` (`core.float`): `ratio.result` (fraction of dark pixels).\n- `pass` (`core.bool`): `compare.result`.\n\n---\n\n### What decides whether a part passes\nA part passes (`pass == true`) if and only if the measured dark-pixel `ratio` is **less than or equal to `max_ratio`** (`ratio ≤ max_ratio`, default `0.8`, i.e. at most 80% of the image's pixels fall below the dark cutoff set by `threshold`). If `ratio > max_ratio`, `pass` is `false`.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 11.870514,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_15162222367996277536",
+          "end": 387,
+          "evidence": "read",
+          "start": 384,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15038046725344376225",
+          "end": 468,
+          "evidence": "read",
+          "start": 465,
+          "text": "0.8",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15162222367996277536",
+          "end": 773,
+          "evidence": "read",
+          "start": 770,
+          "text": "255",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15162222367996277536",
+          "end": 983,
+          "evidence": "read",
+          "start": 980,
+          "text": "255",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15162222367996277536",
+          "end": 1116,
+          "evidence": "read",
+          "start": 1113,
+          "text": "255",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15162222367996277536",
+          "end": 1155,
+          "evidence": "read",
+          "start": 1152,
+          "text": "255",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15162222367996277536",
+          "end": 1203,
+          "evidence": "read",
+          "start": 1200,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_15162222367996277536",
+              "call_15038046725344376225"
+            ],
+            "formula": "128 − 0.8"
+          },
+          "end": 1233,
+          "start": 1230,
+          "text": "127"
+        },
+        {
+          "call": "call_15162222367996277536",
+          "end": 1306,
+          "evidence": "read",
+          "start": 1303,
+          "text": "255",
+          "tool": "describe"
+        },
+        {
+          "call": "call_15038046725344376225",
+          "end": 1921,
+          "evidence": "read",
+          "start": 1918,
+          "text": "0.8",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_15038046725344376225",
+          "end": 1939,
+          "evidence": "read",
+          "start": 1937,
+          "text": "80",
+          "tool": "inspect_workflow"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "What does this workflow do, and what decides whether a part passes?",
+      "seconds": 15.1466378,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 13298,
+        "cost": 0.05707485,
+        "cost_source": "reported",
+        "input_tokens": 43313,
+        "output_tokens": 1474
+      }
+    }
+  ]
+}

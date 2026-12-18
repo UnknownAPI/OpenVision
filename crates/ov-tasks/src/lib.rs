@@ -38,6 +38,7 @@ use store::Store;
 pub use track::{Long, task_folder, tracked};
 
 /// What may run at the same time.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]

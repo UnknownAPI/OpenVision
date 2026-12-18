@@ -9,6 +9,7 @@ use crate::statistics::{LinearFit, MeanInterval, linear_fit, mean_interval};
 
 /// The bias at one reference value.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ReferenceBias {
     pub reference: f64,
@@ -19,6 +20,7 @@ pub struct ReferenceBias {
 
 /// A linearity study.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LinearityStudy {
     /// The line `bias = intercept + slope·reference` through the errors of

@@ -1,0 +1,280 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 26,
+  "spent_usd": 3.6250277,
+  "runs": [
+    {
+      "task": "g1-classical",
+      "round": 1,
+      "record": "g1-classical--anthropic--claude-sonnet-5.5--r1.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.9170358999999999,
+      "cost_source": "reported",
+      "input_tokens": 2877097,
+      "cached_input_tokens": 2700374,
+      "output_tokens": 20584,
+      "requests": 47,
+      "tool_calls": 73,
+      "seconds": 216.254,
+      "first_text_seconds": [
+        1.54974
+      ]
+    },
+    {
+      "task": "g1-classical",
+      "round": 2,
+      "record": "g1-classical--anthropic--claude-sonnet-5.5--r2.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.9798197,
+      "cost_source": "reported",
+      "input_tokens": 3244733,
+      "cached_input_tokens": 3068797,
+      "output_tokens": 23393,
+      "requests": 51,
+      "tool_calls": 82,
+      "seconds": 238.771,
+      "first_text_seconds": [
+        1.1208631
+      ]
+    },
+    {
+      "task": "g2-learned",
+      "round": 1,
+      "record": "g2-learned--anthropic--claude-sonnet-5.5--r1.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 1.4700864,
+      "cost_source": "reported",
+      "input_tokens": 3665239,
+      "cached_input_tokens": 3364794,
+      "output_tokens": 38274,
+      "requests": 58,
+      "tool_calls": 76,
+      "seconds": 1031.659,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g2-learned",
+      "round": 2,
+      "record": "g2-learned--anthropic--claude-sonnet-5.5--r2.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.17634890000000003,
+      "cost_source": "reported",
+      "input_tokens": 596893,
+      "cached_input_tokens": 566204,
+      "output_tokens": 4302,
+      "requests": 13,
+      "tool_calls": 21,
+      "seconds": 1461.744,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g3-hybrid",
+      "round": 1,
+      "record": "g3-hybrid--anthropic--claude-sonnet-5.5--r1.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.077338,
+      "cost_source": "reported",
+      "input_tokens": 30412,
+      "cached_input_tokens": 0,
+      "output_tokens": 131,
+      "requests": 1,
+      "tool_calls": 3,
+      "seconds": 4.625,
+      "first_text_seconds": [
+        1.4449789
+      ]
+    },
+    {
+      "task": "g3-hybrid",
+      "round": 2,
+      "record": "g3-hybrid--anthropic--claude-sonnet-5.5--r2.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.0043988,
+      "cost_source": "reported",
+      "input_tokens": 30412,
+      "cached_input_tokens": 30408,
+      "output_tokens": 135,
+      "requests": 1,
+      "tool_calls": 3,
+      "seconds": 3.214,
+      "first_text_seconds": [
+        1.4449038
+      ]
+    },
+    {
+      "task": "g4-improve",
+      "round": 1,
+      "record": "g4-improve--anthropic--claude-sonnet-5.5--r1.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0,
+      "cost_source": null,
+      "input_tokens": null,
+      "cached_input_tokens": null,
+      "output_tokens": null,
+      "requests": 0,
+      "tool_calls": 0,
+      "seconds": 1.52,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g4-improve",
+      "round": 2,
+      "record": "g4-improve--anthropic--claude-sonnet-5.5--r2.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0,
+      "cost_source": null,
+      "input_tokens": null,
+      "cached_input_tokens": null,
+      "output_tokens": null,
+      "requests": 0,
+      "tool_calls": 0,
+      "seconds": 1.915,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g5-ambiguous",
+      "round": 1,
+      "record": "g5-ambiguous--anthropic--claude-sonnet-5.5--r1.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 2 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0,
+      "cost_source": null,
+      "input_tokens": null,
+      "cached_input_tokens": null,
+      "output_tokens": null,
+      "requests": 0,
+      "tool_calls": 0,
+      "seconds": 1.887,
+      "first_text_seconds": [
+        null,
+        null
+      ]
+    },
+    {
+      "task": "g5-ambiguous",
+      "round": 2,
+      "record": "g5-ambiguous--anthropic--claude-sonnet-5.5--r2.json",
+      "provider": "anthropic--claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 2 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0,
+      "cost_source": null,
+      "input_tokens": null,
+      "cached_input_tokens": null,
+      "output_tokens": null,
+      "requests": 0,
+      "tool_calls": 0,
+      "seconds": 1.752,
+      "first_text_seconds": [
+        null,
+        null
+      ]
+    }
+  ]
+}

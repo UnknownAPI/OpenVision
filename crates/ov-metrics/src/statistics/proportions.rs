@@ -9,6 +9,7 @@ use crate::{MetricsError, Ratio, reason};
 /// How an interval for a proportion was computed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ProportionMethod {
     /// The score interval, without continuity correction. Its coverage is
@@ -21,6 +22,7 @@ pub enum ProportionMethod {
 /// A proportion with a two-sided interval. For independent trials only:
 /// items cut from one image or one part are not.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ProportionInterval {
     pub method: ProportionMethod,
@@ -119,6 +121,7 @@ pub fn zero_event_upper_bound(trials: u64, confidence: f64) -> Result<f64, Metri
 /// Below which counts a proportion gets a warning. The defaults are rules
 /// of thumb, not limits of any method.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SampleLimits {
     pub trials: u64,
@@ -137,6 +140,7 @@ impl Default for SampleLimits {
 
 /// A caution to show beside a number; it changes no result.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SampleWarning {
     /// `small-sample` or `few-events`.

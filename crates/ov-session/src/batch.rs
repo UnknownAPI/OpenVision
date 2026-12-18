@@ -54,6 +54,7 @@ pub const BATCH_SCHEMA: &str = "openvision.batch";
 pub const BATCH_SCHEMA_VERSION: u32 = 3;
 
 /// What to run a batch on.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BatchRequest {
@@ -90,6 +91,7 @@ pub struct BatchRequest {
     pub variables: BTreeMap<VariableId, Literal>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

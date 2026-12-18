@@ -788,6 +788,52 @@ fn a_linked_image_that_changes_is_not_the_version_any_more() {
 }
 
 #[test]
+fn images_linked_beside_the_dataset_follow_the_project_when_it_is_copied() {
+    let project = folder("linked-project");
+    images(&project.join("images"), &["a.png", "b.png"]);
+    let mut d = empty(&project.join("set"));
+    let mut r = request(&project.join("images"), "images");
+    r.link = true;
+    d.import_now(&r, &me()).unwrap();
+    let first = samples(&d).remove(0);
+    let ImageStorage::Linked { path } = &first.images[0].storage else {
+        panic!("not linked")
+    };
+    assert!(path.starts_with("../images/"), "{path}");
+    // The project copied elsewhere, and the original gone: the copy reads its own images.
+    let copy = folder("linked-project-copy");
+    for sub in ["images", "set"] {
+        let mut pending = vec![project.join(sub)];
+        while let Some(dir) = pending.pop() {
+            for e in std::fs::read_dir(&dir).unwrap() {
+                let p = e.unwrap().path();
+                let to = copy.join(p.strip_prefix(&*project).unwrap());
+                if p.is_dir() {
+                    std::fs::create_dir_all(&to).unwrap();
+                    pending.push(p);
+                } else {
+                    std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+                    std::fs::copy(&p, &to).unwrap();
+                }
+            }
+        }
+    }
+    drop(d);
+    std::fs::remove_dir_all(project.join("images")).unwrap();
+    let moved = Dataset::open(&copy.join("set"), registry()).unwrap();
+    let file = moved.draft().reader().image_file(&first.images[0]).unwrap();
+    assert!(
+        file.starts_with(&*copy)
+            || file
+                .canonicalize()
+                .unwrap()
+                .starts_with(copy.canonicalize().unwrap()),
+        "{}",
+        file.display()
+    );
+}
+
+#[test]
 fn files_outside_the_source_need_permission() {
     let outer = folder("outer");
     images(&outer, &["secret.png", "in/a.png"]);

@@ -10,6 +10,7 @@ use crate::{Metric, MetricsError, reason};
 /// coefficients. `x` is taken as exact; the errors of `y` are supposed
 /// independent and equally large everywhere.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LinearFit {
     pub count: u64,
@@ -35,6 +36,7 @@ pub struct LinearFit {
 /// The line at one position, with the confidence band of the mean of `y`
 /// there. The limits are undefined for a line through two points.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct LineBand {
     pub x: f64,

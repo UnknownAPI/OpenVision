@@ -13,8 +13,7 @@ use rmcp::model::{
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 
-use crate::error::ToolError;
-use crate::service::AgentService;
+use ov_agent::{AgentService, ToolError};
 
 /// What the server tells a client when it connects.
 pub const INSTRUCTIONS: &str = "OpenVision: build, inspect, edit, run, test and benchmark \
@@ -68,9 +67,14 @@ fn error_result(error: &ToolError) -> CallToolResult {
 
 impl ServerHandler for McpServer {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("ov-mcp", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_tool_list_changed()
+                .build(),
+        )
+        .with_server_info(Implementation::new("ov-mcp", env!("CARGO_PKG_VERSION")))
+        .with_instructions(INSTRUCTIONS)
     }
 
     async fn list_tools(
@@ -104,10 +108,20 @@ impl ServerHandler for McpServer {
         let service = Arc::clone(&self.service);
         let outcome = tokio::task::spawn_blocking(move || {
             let mut service = service.lock().unwrap_or_else(PoisonError::into_inner);
-            service.call(&name, arguments, Some(cancel))
+            let outcome = service.call(&name, arguments, Some(cancel));
+            (outcome, service.take_listing_changed())
         })
         .await;
+        let (outcome, changes_listing) = match outcome {
+            Ok((o, changed)) => (Ok(o), changed),
+            Err(e) => (Err(e), false),
+        };
         watcher.abort();
+        if changes_listing {
+            // The client asks for the listing again; a client that does not
+            // listen loses nothing, the tools stay callable.
+            let _ = context.peer.notify_tool_list_changed().await;
+        }
         let result = match outcome {
             Ok(Ok(output)) => {
                 let mut result = CallToolResult::structured(output.json);

@@ -1,0 +1,280 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 26,
+  "spent_usd": 7.024035,
+  "runs": [
+    {
+      "task": "g1-classical",
+      "round": 1,
+      "record": "g1-classical--openai--gpt-6.2-sol--r1.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.8827898999999999,
+      "cost_source": "reported",
+      "input_tokens": 2379835,
+      "cached_input_tokens": 2150569,
+      "output_tokens": 9467,
+      "requests": 68,
+      "tool_calls": 131,
+      "seconds": 257.669,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g1-classical",
+      "round": 2,
+      "record": "g1-classical--openai--gpt-6.2-sol--r2.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 1.5147296,
+      "cost_source": "reported",
+      "input_tokens": 5744570,
+      "cached_input_tokens": 5416026,
+      "output_tokens": 15198,
+      "requests": 142,
+      "tool_calls": 177,
+      "seconds": 675.846,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g2-learned",
+      "round": 1,
+      "record": "g2-learned--openai--gpt-6.2-sol--r1.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.4317576999999998,
+      "cost_source": "reported",
+      "input_tokens": 1535620,
+      "cached_input_tokens": 1431452,
+      "output_tokens": 2826,
+      "requests": 45,
+      "tool_calls": 77,
+      "seconds": 173.77,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g2-learned",
+      "round": 2,
+      "record": "g2-learned--openai--gpt-6.2-sol--r2.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.4479930000000001,
+      "cost_source": "reported",
+      "input_tokens": 1579639,
+      "cached_input_tokens": 1471735,
+      "output_tokens": 3113,
+      "requests": 47,
+      "tool_calls": 84,
+      "seconds": 223.162,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g3-hybrid",
+      "round": 1,
+      "record": "g3-hybrid--openai--gpt-6.2-sol--r1.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 1.0177737,
+      "cost_source": "reported",
+      "input_tokens": 3165287,
+      "cached_input_tokens": 2899027,
+      "output_tokens": 6235,
+      "requests": 86,
+      "tool_calls": 121,
+      "seconds": 330.62,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g3-hybrid",
+      "round": 2,
+      "record": "g3-hybrid--openai--gpt-6.2-sol--r2.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.8441941000000003,
+      "cost_source": "reported",
+      "input_tokens": 3081306,
+      "cached_input_tokens": 2892071,
+      "output_tokens": 8203,
+      "requests": 87,
+      "tool_calls": 117,
+      "seconds": 313.883,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g4-improve",
+      "round": 1,
+      "record": "g4-improve--openai--gpt-6.2-sol--r1.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.6689739000000002,
+      "cost_source": "reported",
+      "input_tokens": 2032559,
+      "cached_input_tokens": 1862299,
+      "output_tokens": 5719,
+      "requests": 64,
+      "tool_calls": 103,
+      "seconds": 318.246,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g4-improve",
+      "round": 2,
+      "record": "g4-improve--openai--gpt-6.2-sol--r2.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.4793614999999999,
+      "cost_source": "reported",
+      "input_tokens": 1391203,
+      "cached_input_tokens": 1267650,
+      "output_tokens": 4378,
+      "requests": 44,
+      "tool_calls": 78,
+      "seconds": 189.337,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g5-ambiguous",
+      "round": 1,
+      "record": "g5-ambiguous--openai--gpt-6.2-sol--r1.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "1 of 2 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.6703836000000001,
+      "cost_source": "reported",
+      "input_tokens": 2010042,
+      "cached_input_tokens": 1842216,
+      "output_tokens": 6669,
+      "requests": 62,
+      "tool_calls": 115,
+      "seconds": 222.688,
+      "first_text_seconds": [
+        null,
+        null
+      ]
+    },
+    {
+      "task": "g5-ambiguous",
+      "round": 2,
+      "record": "g5-ambiguous--openai--gpt-6.2-sol--r2.json",
+      "provider": "openai--gpt-6.2-sol",
+      "model": "openai/gpt-6.2-sol",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 2 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.066078,
+      "cost_source": "reported",
+      "input_tokens": 205122,
+      "cached_input_tokens": 190155,
+      "output_tokens": 966,
+      "requests": 10,
+      "tool_calls": 31,
+      "seconds": 33.187,
+      "first_text_seconds": [
+        null,
+        null
+      ]
+    }
+  ]
+}

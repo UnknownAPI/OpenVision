@@ -9,9 +9,12 @@ rust-version.workspace = true
 [features]
 # Derives TypeScript bindings (used by frontends; off by default).
 ts = ["dep:ts-rs"]
+# Derives JSON Schemas of requests (for agents; ADR 0092).
+schema = ["dep:schemars"]
 
 [dependencies]
 ts-rs = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 # JSON arguments and results of agent tools (re-exported for extensions).
 serde_json.workspace = true

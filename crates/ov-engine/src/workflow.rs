@@ -45,6 +45,7 @@ const PLAIN_WORKFLOW_FORMAT_VERSION: u32 = 5;
 /// The oldest format version this build can still read.
 pub const OLDEST_WORKFLOW_FORMAT_VERSION: u32 = 1;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -83,6 +84,7 @@ pub struct Workflow {
 }
 
 /// What a workflow needs of one extension.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -100,6 +102,7 @@ pub struct ExtensionRequirement {
 /// it. It is run by a structured operation on a node (see [`NodeKind`]);
 /// the node's ports are the subgraph's inputs and outputs. Subgraphs may
 /// run other subgraphs but never, directly or indirectly, themselves.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -179,6 +182,7 @@ impl Subgraph {
 }
 
 /// When a variable gets its value and how long that value lives.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -210,6 +214,7 @@ pub enum VariableScope {
 /// which the order of a write relative to another access is not fixed.
 ///
 /// A variable is referred to by its identifier, never by its `name`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -277,6 +282,7 @@ impl Variable {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -291,6 +297,7 @@ pub struct WorkflowInput {
     pub default: Option<Literal>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -306,6 +313,7 @@ pub struct WorkflowOutput {
 }
 
 /// The node output a published workflow output takes its value from.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -320,6 +328,7 @@ pub struct OutputSource {
 /// In a file a node is one object: a registered node has `type` and
 /// `type_version`, a structured operation has the key that names it
 /// (`call`). See [`NodeDocument`].
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(as = "NodeDocument"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -376,6 +385,7 @@ pub enum NodeKind {
 /// Only failures a workflow may handle are caught
 /// ([`ov_core::NodeErrorKind::is_recoverable`]): cancellation, an exceeded
 /// budget and internal errors always fail the node.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -406,6 +416,7 @@ fn is_one(value: &u32) -> bool {
 /// Every output of the body that is not carried is collected into a list
 /// with one element per iteration. An empty list runs nothing: collected
 /// outputs are empty lists and carried values keep their initial value.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -441,6 +452,7 @@ pub struct ForEachOperation {
 /// Without `stop` the input `count` says how often. With `stop` the body
 /// runs at least once and until its output of that name is true; reaching
 /// `max_iterations` first fails the node.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -465,6 +477,7 @@ pub struct RepeatOperation {
 
 /// `if`: the subgraph to run when the condition is true and, optionally,
 /// the one to run when it is false.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -479,6 +492,7 @@ pub struct IfOperation {
 
 /// `match`: one subgraph per value of a boolean, integer, string or
 /// enumeration.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -496,6 +510,7 @@ pub struct MatchOperation {
 }
 
 /// One case of a `match`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -508,6 +523,7 @@ pub struct MatchCase {
 /// A role in which a structured operation runs a subgraph: `then`, `else`,
 /// `body`, `fallback`, `default` by name, or a case of a `match` by its
 /// value. In JSON a name is a string and a case `{"case": <literal>}`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -794,6 +810,7 @@ impl NodeInstance {
 
 /// A node as it is written in a workflow file. Exactly one of `type` and
 /// the operation keys is present.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(rename = "NodeInstance"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -944,6 +961,7 @@ impl From<NodeInstance> for NodeDocument {
 }
 
 /// The single source of an input port's value.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]

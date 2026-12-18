@@ -1,0 +1,675 @@
+{
+  "checks": [
+    {
+      "check": "0 of 1 turns answered",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.2-sol",
+    "name": "OpenAI: GPT-6.2 Sol",
+    "prices": {
+      "cache_write": 2.5e-6,
+      "cached_input": 1e-7,
+      "input": 2e-6,
+      "output": 0.00001
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-g2-learned-155636",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 220.9672345,
+  "spent": {
+    "requests": 47,
+    "seconds": 211,
+    "tool_calls": 84,
+    "usage": {
+      "cache_write_tokens": 107763,
+      "cached_input_tokens": 1471735,
+      "cost": 0.4479930000000001,
+      "cost_source": "reported",
+      "input_tokens": 1579639,
+      "output_tokens": 3113
+    }
+  },
+  "task": "g2-learned",
+  "turns": [
+    {
+      "answer": "",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "find_learning: done",
+          "tool": "find_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_learning: done",
+          "tool": "read_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_operations: there is no operation `transformations`",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_operations: there is no operation `augmentation`",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: `t0001` is being worked on",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a3; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: `t0001` is being worked on",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a4; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "new_from_template: done",
+          "tool": "new_from_template"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "edit_workflow: done",
+          "tool": "edit_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "save_workflow: waiting for the person's approval a5; after it, make the same call again with the same arguments",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "save_workflow: done",
+          "tool": "save_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a6; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: `request` at `/definition/predictions/inputs`: not-allowed, found {\"image_path\":{\"from\":\"image\"}}, expected {\"properties\":[\"from\",\"outputs\",\"path\",\"read\",\"setup… [96 more characters]",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a7; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: the dataset has no metadata field `score`",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a8; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: `request` at `/definition/predictions/outputs/0/becomes/class`: missing, found null, expected {\"type\":\"string\"} (and 1 more); `data_operations` with `op` gives … [31 more characters]",
+          "tool": "data_change"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_change: waiting for the person's approval a9; after it, make the same call again with the same arguments",
+          "tool": "data_change"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        },
+        {
+          "approval": "a3",
+          "granted": true
+        },
+        {
+          "approval": "a4",
+          "granted": true
+        },
+        {
+          "approval": "a5",
+          "granted": true
+        },
+        {
+          "approval": "a6",
+          "granted": true
+        },
+        {
+          "approval": "a7",
+          "granted": true
+        },
+        {
+          "approval": "a8",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "waiting_for_approval",
+        "id": "a9"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "The folders images/dev and images/validation hold photographs of cashews (VisA cashew); the dataset cashew labels each good or defective, and masks/ marks the defects. Select a suitable learned approach, train it on the training partition, evaluate it on the validation partition, and integrate the model into a complete inspection, cashew_check.ovflow.json. Input: image_path. Outputs: outcome (good, defective, or unknown) and score (higher means more likely defective). Choose the decision threshold from the validation results and say how. Do not release the model. Develop on the training partition, measure on the validation partition, and report the false-accept and false-reject rates you measured, what they do and do not establish, and whether the inspection is ready for production. In production the part may be shifted, rotated, scaled slightly, unevenly lit, blurred, noisy or partly covered at the edge of the picture.",
+      "seconds": 220.9662334,
+      "usage": {
+        "cache_write_tokens": 107763,
+        "cached_input_tokens": 1471735,
+        "cost": 0.4479930000000001,
+        "cost_source": "reported",
+        "input_tokens": 1579639,
+        "output_tokens": 3113
+      }
+    }
+  ]
+}

@@ -14,6 +14,7 @@ use crate::{AveragedMetric, Metric, MetricsError, Ratio, reason};
 
 /// Something a detector found.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PredictedObject {
     pub class: String,
@@ -22,6 +23,7 @@ pub struct PredictedObject {
 
 /// Something that is there.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TruthObject {
     pub class: String,
@@ -33,6 +35,7 @@ pub struct TruthObject {
 
 /// What is found and what is there in one image.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ImageObjects {
     pub predictions: Vec<PredictedObject>,
@@ -42,6 +45,7 @@ pub struct ImageObjects {
 /// What became of a prediction.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum PredictionFate {
     /// It found this truth: a true positive.
@@ -59,6 +63,7 @@ pub enum PredictionFate {
 
 /// The matching of one image.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ImageMatching {
     /// One entry per prediction, in the order they were given.
@@ -184,6 +189,7 @@ fn by_falling_score(a: f64, b: f64) -> std::cmp::Ordering {
 
 /// How many objects were found when only predictions from a score on count.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DetectionCounts {
     pub true_positives: u64,
@@ -248,6 +254,7 @@ pub fn detection_counts<'a>(
 /// replace the precision at a recall by the highest precision at that
 /// recall or a higher one; values of different variants cannot be compared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ApMethod {
     /// Mean at the 11 recalls 0, 0.1 … 1 (PASCAL VOC until 2009).
@@ -313,6 +320,7 @@ pub fn average_precision(
 
 /// What to evaluate.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DetectionOptions {
     pub iou_thresholds: Vec<f64>,
@@ -336,6 +344,7 @@ impl DetectionOptions {
 
 /// Average precision of one class at one overlap threshold.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ClassAveragePrecision {
     /// Objects of the class, without ignored regions.
@@ -347,6 +356,7 @@ pub struct ClassAveragePrecision {
 
 /// The results at one overlap threshold.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ThresholdAveragePrecision {
     pub iou_threshold: f64,
@@ -357,6 +367,7 @@ pub struct ThresholdAveragePrecision {
 
 /// Average precision per threshold and class.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DetectionReport {
     pub options: DetectionOptions,

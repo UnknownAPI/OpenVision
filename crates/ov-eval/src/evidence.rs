@@ -28,6 +28,7 @@ use crate::measurement::source_of;
 
 /// What became of a run. Only `valid` is an answer about the part; a part
 /// that is rejected is one, a run that failed is not.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
@@ -68,6 +69,7 @@ impl RunState {
 }
 
 /// What one run said.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,6 +116,7 @@ pub struct SampleResult {
 }
 
 /// Found and real things of one image, with how far they overlap.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ObjectEvidence {
@@ -141,6 +144,7 @@ impl ObjectEvidence {
 }
 
 /// Pixels of one image.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AreaEvidence {
@@ -159,6 +163,7 @@ pub struct AreaEvidence {
 }
 
 /// Where a thing was found and which way it points, beside the truth.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PoseEvidence {
@@ -170,6 +175,7 @@ pub struct PoseEvidence {
 }
 
 /// A measurement beside its reference, in the unit of the reference.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MeasurementEvidence {
@@ -204,6 +210,7 @@ pub struct MeasurementEvidence {
 }
 
 /// One sample under one condition, compared.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Evidence {

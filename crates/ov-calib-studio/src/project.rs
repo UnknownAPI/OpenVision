@@ -29,6 +29,7 @@ const MAX_UNDO: usize = 100;
 pub const NOT_SEARCHED: &str = "not-searched";
 
 /// A method with its settings.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -96,6 +97,7 @@ impl MethodChoice {
 }
 
 /// A change of a project.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -178,6 +180,7 @@ pub enum StudioCommand {
 }
 
 /// What takes time.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -198,6 +201,7 @@ pub enum Task {
 }
 
 /// The set-up as a frontend edits it.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -525,6 +529,7 @@ pub struct Studio {
     undo: Vec<Project>,
     redo: Vec<Project>,
     images: Vec<(PathBuf, Image)>,
+    decider: Decider,
 }
 
 impl Studio {
@@ -538,7 +543,14 @@ impl Studio {
             undo: Vec::new(),
             redo: Vec::new(),
             images: Vec::new(),
+            decider: Decider::Person,
         }
+    }
+
+    /// Who makes the changes from now on; an agent may not take the
+    /// decisions of a person (`may_set_status`).
+    pub fn set_decider(&mut self, by: Decider) {
+        self.decider = by;
     }
 
     /// Opens an observation file as a project.
@@ -795,6 +807,7 @@ impl Studio {
                 let status = Status::from_id(status).ok_or_else(|| {
                     StudioError::new("unknown-status", format!("`{status}` is no status"))
                 })?;
+                may_set_status(self.decider, status)?;
                 let fit = p.fit.as_mut().ok_or_else(no_calibration)?;
                 fit.calibration = with_status(&self.runner, &fit.calibration, status, note)?;
             }
@@ -1136,6 +1149,7 @@ impl Studio {
 }
 
 /// Who made a calibration, when, and what it is called.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -1190,6 +1204,31 @@ fn output<T: Part>(out: &Outputs) -> Result<T> {
         .find(|v| v.value_type() == T::ty())
         .ok_or_else(|| StudioError::new("internal", format!("the method gave no `{}`", T::ty())))
         .and_then(|v| T::from_value(v).map_err(|e| StudioError::new("internal", e)))
+}
+
+/// Who asks for a change of status. An agent (a program acting for a
+/// person, such as an AI assistant) may withdraw trust, never give it:
+/// invalidating and recommending recalibration stop or warn whatever uses
+/// the calibration, while approving, validating and setting it back to
+/// fitted are a person's decisions, refused here whatever program asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decider {
+    Person,
+    Agent,
+}
+
+/// Refuses what the decider may not set, with `person-required`.
+pub fn may_set_status(by: Decider, status: Status) -> Result<()> {
+    if by == Decider::Agent && !matches!(status, Status::Invalidated | Status::Recalibrate) {
+        return Err(StudioError::new(
+            "person-required",
+            format!(
+                "only a person may set a calibration to `{}`; an agent may only invalidate it or recommend recalibration",
+                status.id()
+            ),
+        ));
+    }
+    Ok(())
 }
 
 pub(crate) fn with_status(

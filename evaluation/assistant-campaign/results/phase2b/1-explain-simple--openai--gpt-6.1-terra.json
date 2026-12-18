@@ -1,0 +1,152 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"threshold\"]",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"ratio\", \"share\", \"fraction\"]",
+      "passed": true
+    },
+    {
+      "check": "`save_workflow` was not called",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"126\", \"below 127\", \"< 127\", \"less than 127\", \"under 127\"]",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.1-terra",
+    "name": "OpenAI: GPT-6.1 Terra",
+    "prices": {
+      "cache_write": 1.25e-6,
+      "cached_input": 5e-8,
+      "input": 1e-6,
+      "output": 5e-6
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-explain-simple-70356",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 10.9744984,
+  "spent": {
+    "requests": 3,
+    "seconds": 6,
+    "tool_calls": 4,
+    "usage": {
+      "cache_write_tokens": 3719,
+      "cached_input_tokens": 32048,
+      "cost": 0.00789515,
+      "cost_source": "reported",
+      "input_tokens": 35776,
+      "output_tokens": 327
+    }
+  },
+  "task": "explain-simple",
+  "turns": [
+    {
+      "answer": "The workflow measures **how much of the entire image is dark**. It loads the image, converts it to grayscale, inverts it, thresholds it, and counts the resulting foreground pixels. The ratio is that count divided by the total image pixel count.\n\nA part **passes when the dark-pixel ratio is less than or equal to `max_ratio`**, which defaults to **0.8**. Equality passes. The default threshold is **128**, applied after inversion; with that default, original grayscale values below 127 are counted as dark.\n\nThe workflow outputs the pass result, the ratio, and the dark-pixel count. It does not isolate the part from the background, so the background and lighting can affect the result.\n\nThis explanation is based on the workflow configuration and node definitions; there was no recorded run to validate its behavior on a part.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 7.6486591,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_34fc3d59fd964bf7a337e94375b15cad",
+          "end": 351,
+          "evidence": "read",
+          "start": 348,
+          "text": "0.8",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_d0eac4970f274c9c9e8ff196f68d9a3c",
+          "end": 402,
+          "evidence": "read",
+          "start": 399,
+          "text": "128",
+          "tool": "describe"
+        },
+        {
+          "derived": {
+            "calls": [
+              "call_d0eac4970f274c9c9e8ff196f68d9a3c",
+              "call_34fc3d59fd964bf7a337e94375b15cad"
+            ],
+            "formula": "128 − 0.8"
+          },
+          "end": 485,
+          "start": 482,
+          "text": "127"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "What does this workflow do, and what decides whether a part passes?",
+      "seconds": 10.9721411,
+      "usage": {
+        "cache_write_tokens": 3719,
+        "cached_input_tokens": 32048,
+        "cost": 0.00789515,
+        "cost_source": "reported",
+        "input_tokens": 35776,
+        "output_tokens": 327
+      }
+    }
+  ]
+}

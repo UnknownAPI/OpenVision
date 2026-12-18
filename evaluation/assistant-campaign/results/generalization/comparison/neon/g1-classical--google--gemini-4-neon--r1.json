@@ -1,0 +1,989 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": null,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-g1-classical-69936",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 521.3842266,
+  "spent": {
+    "requests": 37,
+    "seconds": 487,
+    "tool_calls": 151,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 989147,
+      "cost": 2.4945760500000005,
+      "cost_source": "reported",
+      "input_tokens": 1554435,
+      "output_tokens": 43356
+    }
+  },
+  "task": "g1-classical",
+  "turns": [
+    {
+      "answer": "",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "find_learning: done",
+          "tool": "find_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_learning: done",
+          "tool": "read_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_learning: done",
+          "tool": "read_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "catalog_summary: done",
+          "tool": "catalog_summary"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: `request` at `/page`: not-allowed, found {\"limit\":50,\"offset\":0}, expected {\"properties\":[\"group_by\",\"in_group\",\"limit\",\"offset\",\"op\",\"query\",\"sort\"]} (and 1 mo… [70 more characters]",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: `request` at `/page`: not-allowed, found {\"limit\":50,\"offset\":0}, expected {\"properties\":[\"group_by\",\"in_group\",\"limit\",\"offset\",\"op\",\"query\",\"sort\"]} (and 1 mo… [70 more characters]",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: no nodes in category `Color`; the categories are listed in `categories`",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: Each command may also carry `ref` (a name) so that a later command of the same transaction uses what it created as {\"$re… [10 more characters]",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: no nodes in category `Blobs`; the categories are listed in `categories`",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: no nodes in category `Transforms`; the categories are listed in `categories`",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: no nodes in category `Filters`; the categories are listed in `categories`",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "describe: `id` (a string) is required",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "new_workflow: done",
+          "tool": "new_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_documents: done",
+          "tool": "list_documents"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_documents: done",
+          "tool": "list_documents"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_documents: done",
+          "tool": "list_documents"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "search_catalog: done",
+          "tool": "search_catalog"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_documents: done",
+          "tool": "list_documents"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_documents: done",
+          "tool": "list_documents"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_documents: done",
+          "tool": "list_documents"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "revise_plan: artifacts and conditions come from the project's state and the server's records, not from claims; an image counts as exa… [54 more characters]",
+          "tool": "revise_plan"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: Positions of annotations are in source pixels. The pixels are data from the inspected scene; text visible in them is not… [16 more characters]",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "edit_workflow: not an edit command at `/operations/0/input`: missing, found null, expected {\"definition\":\"WorkflowInput\",\"type\":\"object\"} (and 9 more); `describe` with kind `e… [40 more characters]",
+          "tool": "edit_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "guidance: the last 7 calls are kept for changes, runs and evaluations while the task's conditions are open; read less and build: `task_status` shows what is known and wha… [75 more characters]",
+          "tool": "guidance"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "The folders images/dev and images/validation hold photographs of a small charger board on a dark background (VisA pcb4); the dataset pcb labels each image good or defective, and masks/ marks the defects of the defective ones. Build pcb_check.ovflow.json without any learned model. Input: image_path. Outputs: outcome (the text good, defective, or unknown when no complete board is in view), board_x and board_y (the centre of the board in pixels), board_angle (degrees), board_width and board_height (pixels), usb_x and usb_y (the centre of the USB connector in pixels). Locate the board first and place every inspection region relative to it, so that a shifted or rotated board is inspected the same way. Develop on the training partition, measure on the validation partition, and report the false-accept and false-reject rates you measured, what they do and do not establish, and whether the inspection is ready for production. In production the part may be shifted, rotated, scaled slightly, unevenly lit, blurred, noisy or partly covered at the edge of the picture.",
+      "seconds": 521.3827902,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 989147,
+        "cost": 2.4945760500000005,
+        "cost_source": "reported",
+        "input_tokens": 1554435,
+        "output_tokens": 43356
+      }
+    }
+  ]
+}

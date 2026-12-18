@@ -40,6 +40,7 @@ pub enum Type {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 enum TypeRepr {
     Named(TypeId),
@@ -63,6 +64,18 @@ impl From<TypeRepr> for Type {
             }
             TypeRepr::Var { var } => Type::Var { var },
         }
+    }
+}
+
+/// A type id, `{"type": id, "args": [...]}` for an applied constructor or
+/// `{"var": name}` for a variable.
+#[cfg(feature = "schema")]
+impl schemars::JsonSchema for Type {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Type".into()
+    }
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        TypeRepr::json_schema(generator)
     }
 }
 
@@ -198,6 +211,7 @@ impl fmt::Display for Type {
 /// An operation a type supports. Generic signatures constrain their type
 /// variables with these; the runtime guarantees them for every value of a
 /// type that declares them.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -310,6 +324,7 @@ pub enum ScalarRepr {
 }
 
 /// One variant of an enum type.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -338,6 +353,7 @@ impl EnumVariant {
 }
 
 /// One field of a structure type.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -379,6 +395,7 @@ impl FieldDefinition {
 /// A base dimension. The SI base quantities, plus `angle` (so that an
 /// angle can never be added to a length) and `pixel` (so that a distance
 /// in an image is not a physical length without a calibration).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -426,6 +443,7 @@ impl BaseDimension {
 /// with integer exponents. `{"length": 2}` is an area, `{"length": 1,
 /// "time": -1}` a speed, `{}` a dimensionless ratio. Zero exponents are
 /// never stored, so equal dimensions compare equal.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -488,6 +506,7 @@ impl fmt::Display for Dimension {
 }
 
 /// One unit of a quantity type.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

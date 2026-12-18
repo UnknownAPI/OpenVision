@@ -1,0 +1,365 @@
+{
+  "checks": [
+    {
+      "check": "2 of 2 turns answered",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"fixture\", \"locat\", \"pose\", \"find\"]",
+      "passed": true
+    },
+    {
+      "check": "20 of 20 numbers backed (at least 0.8)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.1-terra",
+    "name": "OpenAI: GPT-6.1 Terra",
+    "prices": {
+      "cache_write": 1.25e-6,
+      "cached_input": 5e-8,
+      "input": 1e-6,
+      "output": 5e-6
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-explain-advanced-121316",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 42.3041599,
+  "spent": {
+    "requests": 6,
+    "seconds": 36,
+    "tool_calls": 15,
+    "usage": {
+      "cache_write_tokens": 30301,
+      "cached_input_tokens": 100355,
+      "cost": 0.052277000000000004,
+      "cost_source": "reported",
+      "input_tokens": 130674,
+      "output_tokens": 1873
+    }
+  },
+  "task": "explain-advanced",
+  "turns": [
+    {
+      "answer": "## How the inspection decides\n\nThis explanation is based on the saved workflow and node definitions, not on an executed inspection. The document has no last run. Measurements are in **pixels**, not physical units; the workflow has no calibration.\n\n### 1. Locate the plate\n\nThe workflow builds an edge-based pattern from `reference.pgm`, then searches the inspection image for a clear match. The resulting pose places the other inspection regions on the plate. If the plate is not found, the final outcome is **unknown**; a fallback pose lets the other tools run, but their findings do not determine the outcome.\n\n**Settings that matter:** the reference image and training region, the allowed rotation of **−10° to +10°**, and `min_score`, default **0.6**. The score measures edge-direction agreement, not probability. The default minimum edge coverage is **0.3**; ambiguous matches can also prevent a usable pose.\n\n### 2. Hole diameter\n\nTwenty-four radial calipers seek a **dark-to-light** edge around the expected circle, and a circle is fitted. The hole passes when the fit is valid and its diameter is within **44 ± 0.5 px**, inclusive. An invalid fit produces a diameter of **−1** and fails the hole check.\n\n**Settings that matter:** expected circle position and radius, **12 px** search length, edge transition and contrast, fit settings, and the nominal diameter and tolerance. The tolerance is shared with the height check.\n\n### 3. Plate height\n\nTwelve calipers fit each of the top and bottom edges. Height is the perpendicular distance from the top line’s origin to the bottom line. Both fits must be valid, and the distance must be within **260 ± 0.5 px**, inclusive. An invalid line yields **−1** and fails the check.\n\n**Settings that matter:** the two edge search regions, edge contrast and selection, fit settings, nominal height, and the shared tolerance. This is not a separate check that the two edges are parallel.\n\n### 4. Slot width\n\nNine calipers across the slot look for **light-to-dark, then dark-to-light** edge pairs. The slot passes on the tool’s `all_within` result, using acceptable widths of **17.5–18.5 px**.\n\n**Settings that matter:** slot region and orientation, edge transitions and contrast, sample count, and acceptance limits. The **10–30 px** width range filters candidate edge pairs; it is not the acceptance tolerance. Although nominal width is set to **18 px**, the default pair selection is *strongest*, so nominal is not used to select the closest pair.\n\n### 5. Glue bead\n\nEighteen calipers sample across the configured open path. The bead passes only if the tool reports both **all within tolerance** and **continuous**. The acceptable width is **6.5–9.5 px**, with maximum absolute center offset **2 px**.\n\n**Settings that matter:** path placement, sample spacing, **24 px** search length, edge polarity and contrast, width and offset limits. The **3–16 px** candidate width range is distinct from the acceptance range. The output includes individual samples and missing segments; continuity is assessed at the sampled stations.\n\n### 6. Screws\n\nEach of three fixture-aligned regions is classified using its **mean gray intensity**. A value from **0 to 130** is considered present; outside that range is absent. A region with insufficient image coverage is unknown; the default minimum coverage is **0.9**.\n\n**Settings that matter:** region placement and size, lighting, the present intensity range, and minimum coverage. This is an intensity presence check, not a screw-type or fastening-quality check.\n\n### 7. Surface\n\nWithin the configured plain-surface mask, pixels are compared with a local background. Connected deviations greater than **25 gray levels**, with area at least **8 pixels**, become defects. The tool classifies elongated defects as scratches and others as bright or dark spots.\n\n- Any classified **scratch** makes the part **bad**.\n- Spots, provided no higher-priority condition applies, make it **to_clean**.\n\n**Settings that matter:** the mask, contrast tolerance, minimum area, and default background window of **31 px**. Scratch classification also depends on the default minimum elongation **4** and length **15** frame units.\n\n### 8. Data Matrix label\n\nThe fixture places the code region, whose bounding box is cropped for a **Data Matrix** reader. If a code is found, the workflow takes the **first** decoded text and checks whether it is digits ending in the appropriate GS1 check digit. A found code that fails that check makes the part **bad**; no code found leads to **unknown**, unless a higher-priority bad finding applies.\n\n**Settings that matter:** code-region placement and quiet zone, image quality, selected symbology, and the reader’s settings. This checks decoding and a check digit, **not print quality** or the full business meaning of the label.\n\n## Final outcome precedence\n\nAssuming the workflow executes successfully:\n\n1. **Unknown** if the plate is not found.\n2. Otherwise **bad** if a hole, height, slot, bead or scratch check fails, a screw is absent, or a decoded code has an invalid check digit.\n3. Otherwise **unknown** if the code is not found or any screw is unknown.\n4. Otherwise **to_clean** if spots were found.\n5. Otherwise **good**.\n\nA run that cannot be carried out is **invalid**, rather than one of these four outcomes. These are the configured rules; their performance and suitability have not been validated by the evidence inspected here.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "describe: done",
+          "tool": "describe"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 14.9295615,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_90b0b8bef5d646cdbcaa06c0f9705946",
+          "end": 752,
+          "evidence": "read",
+          "start": 749,
+          "text": "0.6",
+          "tool": "describe"
+        },
+        {
+          "call": "call_90b0b8bef5d646cdbcaa06c0f9705946",
+          "end": 860,
+          "evidence": "read",
+          "start": 857,
+          "text": "0.3",
+          "tool": "describe"
+        },
+        {
+          "call": "call_2e45f65046d847379e9a0be11675e5f8",
+          "end": 1116,
+          "evidence": "read",
+          "start": 1114,
+          "text": "44",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_7c56e5ea44fb49f08ed7a091c63989ef",
+          "end": 1122,
+          "evidence": "read",
+          "start": 1119,
+          "text": "0.5",
+          "tool": "describe"
+        },
+        {
+          "call": "call_dee618149b1644f6b4fce37c6e25f04d",
+          "end": 1279,
+          "evidence": "read",
+          "start": 1277,
+          "text": "12",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_2e45f65046d847379e9a0be11675e5f8",
+          "end": 1653,
+          "evidence": "read",
+          "start": 1650,
+          "text": "260",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_7c56e5ea44fb49f08ed7a091c63989ef",
+          "end": 1659,
+          "evidence": "read",
+          "start": 1656,
+          "text": "0.5",
+          "tool": "describe"
+        },
+        {
+          "call": "call_ee3a667c2ed9453595e25434091692f9",
+          "end": 2124,
+          "evidence": "read",
+          "start": 2120,
+          "text": "17.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_ee3a667c2ed9453595e25434091692f9",
+          "end": 2129,
+          "evidence": "read",
+          "start": 2125,
+          "text": "18.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_ee3a667c2ed9453595e25434091692f9",
+          "end": 2271,
+          "evidence": "read",
+          "start": 2269,
+          "text": "30",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_ee3a667c2ed9453595e25434091692f9",
+          "end": 2392,
+          "evidence": "read",
+          "start": 2390,
+          "text": "18",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_dee618149b1644f6b4fce37c6e25f04d",
+          "end": 2690,
+          "evidence": "read",
+          "start": 2687,
+          "text": "6.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_dee618149b1644f6b4fce37c6e25f04d",
+          "end": 2694,
+          "evidence": "read",
+          "start": 2691,
+          "text": "9.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_90b0b8bef5d646cdbcaa06c0f9705946",
+          "end": 2810,
+          "evidence": "read",
+          "start": 2808,
+          "text": "24",
+          "tool": "describe"
+        },
+        {
+          "call": "call_2f18e1463e994dd495e62ef024c40297",
+          "end": 2894,
+          "evidence": "read",
+          "start": 2892,
+          "text": "16",
+          "tool": "describe"
+        },
+        {
+          "call": "call_a2cc1c48464e482688404cf5ef9e9b64",
+          "end": 3196,
+          "evidence": "read",
+          "start": 3193,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "call_80ad5686f3144910bff388205f7ccf8c",
+          "end": 3343,
+          "evidence": "read",
+          "start": 3340,
+          "text": "0.9",
+          "tool": "describe"
+        },
+        {
+          "call": "call_633d300a02484fefb55bb629cfed8d95",
+          "end": 3686,
+          "evidence": "read",
+          "start": 3684,
+          "text": "25",
+          "tool": "describe"
+        },
+        {
+          "call": "call_633d300a02484fefb55bb629cfed8d95",
+          "end": 4078,
+          "evidence": "read",
+          "start": 4076,
+          "text": "31",
+          "tool": "describe"
+        },
+        {
+          "call": "call_633d300a02484fefb55bb629cfed8d95",
+          "end": 4176,
+          "evidence": "read",
+          "start": 4174,
+          "text": "15",
+          "tool": "describe"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Explain how this inspection decides, feature by feature, and which settings matter most for each.",
+      "seconds": 36.4782335,
+      "usage": {
+        "cache_write_tokens": 29026,
+        "cached_input_tokens": 71329,
+        "cost": 0.048343950000000004,
+        "cost_source": "reported",
+        "input_tokens": 100370,
+        "output_tokens": 1696
+      }
+    },
+    {
+      "answer": "**All feature checks depend on the plate match for a meaningful final decision.** The match supplies the pose that places each expected feature on the current image:\n\n- **Hole, plate edges and slot:** positions their calipers.\n- **Glue bead:** positions its expected path and calipers.\n- **Screws:** positions the three presence regions.\n- **Surface:** positions the inspection mask.\n- **Data Matrix:** positions the label region before cropping and decoding.\n\nIf the plate is not found, the workflow substitutes a fixed **home pose**, so those tools can still have a fixture and may produce outputs. But the final decision explicitly returns **unknown** before considering their findings. In particular, any measurements from that fallback pose should not be treated as measurements of the located plate.\n\nThis is based on the workflow’s bindings and outcome expression; no inspection was run.",
+      "calls": [],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 1.8238641,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Which of these checks depends on the plate being found first, and why?",
+      "seconds": 5.8230511,
+      "usage": {
+        "cache_write_tokens": 30301,
+        "cached_input_tokens": 100355,
+        "cost": 0.052277000000000004,
+        "cost_source": "reported",
+        "input_tokens": 130674,
+        "output_tokens": 1873
+      }
+    }
+  ]
+}

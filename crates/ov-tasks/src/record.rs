@@ -9,6 +9,7 @@ use serde_json::Value;
 /// Where a task is. There is no pause: nothing here can be held and go on.
 /// What is stopped and can go on later (a search, a training from its
 /// checkpoint) is a new task that begins where the work was.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -64,6 +65,7 @@ impl TaskStatus {
 }
 
 /// Who waits for whom.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -78,6 +80,7 @@ pub enum Priority {
 }
 
 /// What a task takes while it runs, as far as it is known before.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -108,6 +111,7 @@ fn is_zero(n: &u32) -> bool {
 }
 
 /// A task as it is asked for.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -159,6 +163,7 @@ impl TaskSpec {
 }
 
 /// How far it is. There is no guess of the time that is left.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TaskProgress {
@@ -173,6 +178,7 @@ pub struct TaskProgress {
     pub stage: Option<String>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TaskFailure {
@@ -191,6 +197,7 @@ impl From<DataError> for TaskFailure {
 }
 
 /// The program a task runs in.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Program {
@@ -200,6 +207,7 @@ pub struct Program {
 }
 
 /// A task and everything that is known about it.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "tasks/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TaskRecord {

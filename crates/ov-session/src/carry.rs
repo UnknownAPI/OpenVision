@@ -15,6 +15,7 @@ use crate::spatial::{
 
 /// Where the positions of a picture are, without the picture: light enough to
 /// travel with a shape that was drawn on it.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -59,6 +60,7 @@ impl From<&ImageInfo> for PictureSpace {
 }
 
 /// What a person says about two pictures nothing is known to relate.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

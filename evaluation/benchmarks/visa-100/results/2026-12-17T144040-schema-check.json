@@ -1,0 +1,68 @@
+{
+ "benchmark": "visa-100",
+ "kind": "schema check with a real provider",
+ "model": "google/gemini-4-hydrogen",
+ "provider": "https://openrouter.ai/api/v1",
+ "at": "2026-12-17T14:40:40.678Z",
+ "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/proof-1b",
+ "requests": [
+  {
+   "case": "query",
+   "form": "portable",
+   "schema_bytes": 31468,
+   "http": 200,
+   "provider_error": null,
+   "ms": 4052,
+   "usage": {
+    "prompt_tokens": 9034,
+    "completion_tokens": 286,
+    "total_tokens": 9320,
+    "cost": 0.015696,
+    "is_byok": false,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "audio_tokens": 0,
+     "video_tokens": 0
+    },
+    "cost_details": {
+     "upstream_inference_cost": 0.015696,
+     "upstream_inference_prompt_cost": 0.013551,
+     "upstream_inference_completions_cost": 0.002145
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 230,
+     "image_tokens": 0,
+     "audio_tokens": 0
+    }
+   },
+   "request": {
+    "query": {
+     "condition": {
+      "of": [
+       {
+        "is": "partition",
+        "partition": "validation"
+       },
+       {
+        "is": "annotations",
+        "filter": {
+         "class": "anomaly"
+        }
+       }
+      ],
+      "is": "all"
+     }
+    },
+    "limit": 10
+   },
+   "accepted": true,
+   "server": "accepted"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 9034,
+  "completion_tokens": 286,
+  "cost": 0.015696
+ }
+}

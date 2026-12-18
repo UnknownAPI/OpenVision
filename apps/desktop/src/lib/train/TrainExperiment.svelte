@@ -67,6 +67,7 @@
         <button onclick={() => train.copy()} data-testid="experiment-copy">Duplicate…</button>
         <button onclick={() => train.configuration()} data-testid="experiment-configuration">Export configuration…</button>
         <button onclick={() => train.report([e.id])} data-testid="experiment-report">Export report…</button>
+        <button onclick={() => void data.app.bench.assistant.explainTraining(e.id, data.path ? { path: data.path, version: data.version } : null)} data-testid="experiment-ask">Ask the assistant about it</button>
         {#if !working(s.status)}<button class="text-destructive" onclick={remove} data-testid="experiment-delete">Delete…</button>{/if}
       </More>
     </span>

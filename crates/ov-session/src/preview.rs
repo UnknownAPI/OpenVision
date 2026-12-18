@@ -36,6 +36,7 @@ use crate::session::{OutputView, RunRequest, Session, SessionError};
 const REDUCED_SIDE: u32 = 512;
 
 /// How much a preview does, from nothing to everything.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -53,6 +54,7 @@ pub enum PreviewLevel {
 }
 
 /// What to show.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -214,6 +216,43 @@ impl Session {
             });
         }
         let changed = self.prepare(request.changes.clone())?.workflow;
+        self.begin_preview_of(changed, request, began)
+    }
+
+    /// Prepares a full preview of the workflow with `patch` in it: what the
+    /// patch would give, before anyone applies it. Like every preview it
+    /// changes nothing of the document and runs no node with effects. A
+    /// patch that cannot be applied is refused with its own code.
+    pub fn begin_patch_preview(
+        &mut self,
+        patch: &crate::patch::Patch,
+    ) -> Result<PreviewJob, SessionError> {
+        let began = Instant::now();
+        let (prepared, _) = self
+            .evaluate_patch(patch)
+            .map_err(|e| SessionError::Preview {
+                code: e.code(),
+                message: e.to_string(),
+            })?;
+        let request = PreviewRequest {
+            revision: self.revision(),
+            level: PreviewLevel::Full,
+            node: None,
+            changes: Vec::new(),
+            inputs: BTreeMap::new(),
+            variables: BTreeMap::new(),
+            max_side: None,
+            max_ms: None,
+        };
+        self.begin_preview_of(prepared.workflow, &request, began)
+    }
+
+    fn begin_preview_of(
+        &mut self,
+        changed: Workflow,
+        request: &PreviewRequest,
+        began: Instant,
+    ) -> Result<PreviewJob, SessionError> {
         if let Some(node) = &request.node {
             if !changed.nodes.contains_key(node) {
                 return Err(refused(

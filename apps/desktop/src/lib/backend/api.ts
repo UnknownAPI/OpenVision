@@ -81,6 +81,7 @@ import type { Type } from '$lib/bindings/Type';
 import type { OutputRef } from '$lib/bindings/OutputRef';
 import type { DataApi, Loose } from './data';
 import type { StudioApi } from './studio';
+import type { AssistantApi } from './assistant';
 import type { Preview, Region, RegionRequest } from './preview';
 
 export type WorkbenchOp = WorkbenchRequest['op'] & keyof WorkbenchAnswers;
@@ -116,6 +117,8 @@ export interface Backend {
   documents: DocumentsApi;
   /** The Calibration Studio (`backend/studio.ts`). */
   studio: StudioApi;
+  /** The engineering assistant (`backend/assistant.ts`). */
+  assistant: AssistantApi;
   /** Datasets, annotations and evaluation (`backend/data.ts`). */
   data: DataApi;
   getCatalog(): Promise<Catalog>;

@@ -39,6 +39,7 @@ pub mod reason {
 /// `{"value":0.5}` or `{"undefined":"no-positives"}`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Metric {
     Value(f64),
@@ -90,6 +91,7 @@ impl Metric {
 
 /// A quotient of two counts, with the counts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Ratio {
     pub numerator: u64,
@@ -116,6 +118,7 @@ impl Ratio {
 /// An average over those members (classes, labels) for which the metric is
 /// defined, with the number of members it leaves out.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AveragedMetric {
     pub metric: Metric,

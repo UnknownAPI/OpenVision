@@ -15,6 +15,7 @@ use crate::experiment::{Trial, folder_bytes, store};
 use crate::prepare::Prepared;
 
 /// What would be sent, and what was allowed.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "training/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Transfer {

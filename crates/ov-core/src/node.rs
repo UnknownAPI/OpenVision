@@ -208,6 +208,7 @@ impl OutputDefinition {
 /// never depend on it: only outputs marked
 /// [`OutputDefinition::diagnostic`] do, and a node may skip the work
 /// behind them. The default is `Full`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
@@ -359,6 +360,7 @@ impl NodeDefinition {
 }
 
 /// Category of a node failure.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -401,6 +403,7 @@ impl NodeErrorKind {
 
 /// One level of nesting between the node that reports a failure and the
 /// node where it happened: `node` ran inside `subgraph`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct ErrorFrame {
@@ -414,6 +417,7 @@ pub struct ErrorFrame {
 }
 
 /// A structured node failure.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize, thiserror::Error)]
 #[error("{message}")]

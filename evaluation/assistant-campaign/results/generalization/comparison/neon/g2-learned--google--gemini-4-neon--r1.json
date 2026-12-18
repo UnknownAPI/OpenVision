@@ -1,0 +1,716 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": null,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-g2-learned-134180",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 1118.4303976,
+  "spent": {
+    "requests": 31,
+    "seconds": 1072,
+    "tool_calls": 92,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 1088899,
+      "cost": 1.14871185,
+      "cost_source": "reported",
+      "input_tokens": 1327053,
+      "output_tokens": 18061
+    }
+  },
+  "task": "g2-learned",
+  "turns": [
+    {
+      "answer": "",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/backend`: missing, found null, expected {\"type\":\"string\"}; `train_operations` with `op` gives the operation's complete schema",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: `request` at `/query/partition`: not-allowed, found \"validation\", expected {\"properties\":[\"condition\"]}; `data_operations` with `op` gives the operation's compl… [10 more characters]",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: `request` at `/query/condition/is`: missing, found null, expected {\"one_of\":[\"all\",\"any\",\"not\",\"text\",\"tag\",\"partition\",\"group\",\"field\",\"annotations\",\"status\",\"… [112 more characters]",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_image: one image per entry, in this order",
+          "tool": "data_image"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `fcn-resnet50-12` needs its file: OpenVision downloads none. It is from huggingface.co/onnxmodelzoo/fcn-resnet50-12 (Apache-2.0)",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "workbench_operations: done",
+          "tool": "workbench_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "workbench_ask: done",
+          "tool": "workbench_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "workbench_ask: done",
+          "tool": "workbench_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/definition/data/training/condition/of/1/is`: unknown-value, found \"class\", expected {\"one_of\":[\"all\",\"any\",\"not\",\"text\",\"tag\",\"partition\",\"group\"… [159 more characters]",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/definition/initialization/id`: missing, found null, expected {\"description\":\"`random`, or one the architecture knows.\",\"type\":\"string\"} (and 1 mo… [71 more characters]",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/definition/data/training/condition/of/1/class`: not-allowed, found \"good\", expected {\"properties\":[\"filter\",\"is\",\"maximum\",\"minimum\"]}; `train_op… [57 more characters]",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/definition/data/training/condition/of/1/class`: not-allowed, found \"good\", expected {\"properties\":[\"filter\",\"is\",\"maximum\",\"minimum\"]}; `train_op… [57 more characters]",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: no sample fulfils the training query",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `request` at `/definition/data/training/condition/of/1/filter/classes`: not-allowed, found [\"good\"], expected {\"properties\":[\"class\",\"maximum_score\",\"maximum_va… [158 more characters]",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `openvision.torch.patchcore` does not begin with `random`, but with fcn-resnet50-12, squeezenet1.0-12",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `fcn-resnet50-12` needs its file: OpenVision downloads none. It is from huggingface.co/onnxmodelzoo/fcn-resnet50-12 (Apache-2.0)",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_ask: `squeezenet1.0-12` needs its file: OpenVision downloads none. It is from huggingface.co/onnxmodelzoo/squeezenet1.0-12 (Apache-2.0)",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a3; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: `request` at `/format`: not-allowed, found \"onnx\", expected {\"properties\":[\"checkpoint\",\"experiment\",\"model\",\"op\",\"version\"]}; `train_operations` with `op` give… [33 more characters]",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a4; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: `t0001` has no checkpoint `best`",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a5; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a6; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a7; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_run: `request` at `/query`: missing, found null, expected {\"definition\":\"Query\",\"description\":\"Which samples. Without a condition: all of them.\",\"type\":\"object\"} (an… [77 more characters]",
+          "tool": "train_run"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_run: `request` at `/query`: missing, found null, expected {\"definition\":\"Query\",\"description\":\"Which samples. Without a condition: all of them.\",\"type\":\"object\"} (an… [77 more characters]",
+          "tool": "train_run"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "train_run: done",
+          "tool": "train_run"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "train_run: done",
+          "tool": "train_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: `request` at `/request`: missing, found null, expected {\"definition\":\"ThresholdRequest\",\"type\":\"object\"}; `data_operations` with `op` gives the operation's comp… [11 more characters]",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "data_ask: `request` at `/request`: missing, found null, expected {\"definition\":\"ThresholdRequest\",\"type\":\"object\"}; `data_operations` with `op` gives the operation's comp… [11 more characters]",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "create_starter_workflow: waiting for the person's approval a8; after it, make the same call again with the same arguments",
+          "tool": "create_starter_workflow"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "create_starter_workflow: done",
+          "tool": "create_starter_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "open_workflow: the last 11 calls are kept for changes, runs and evaluations while the task's conditions are open; read less and build: `task_status` shows what is known and wh… [76 more characters]",
+          "tool": "open_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "revise_plan: artifacts and conditions come from the project's state and the server's records, not from claims; an image counts as exa… [54 more characters]",
+          "tool": "revise_plan"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "open_workflow: done",
+          "tool": "open_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "describe: the last 7 calls are kept for changes, runs and evaluations while the task's conditions are open; read less and build: `task_status` shows what is known and wha… [75 more characters]",
+          "tool": "describe"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "describe: the last 7 calls are kept for changes, runs and evaluations while the task's conditions are open; read less and build: `task_status` shows what is known and wha… [75 more characters]",
+          "tool": "describe"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        },
+        {
+          "approval": "a3",
+          "granted": true
+        },
+        {
+          "approval": "a4",
+          "granted": true
+        },
+        {
+          "approval": "a5",
+          "granted": true
+        },
+        {
+          "approval": "a6",
+          "granted": true
+        },
+        {
+          "approval": "a7",
+          "granted": true
+        },
+        {
+          "approval": "a8",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "The folders images/dev and images/validation hold photographs of cashews (VisA cashew); the dataset cashew labels each good or defective, and masks/ marks the defects. Select a suitable learned approach, train it on the training partition, evaluate it on the validation partition, and integrate the model into a complete inspection, cashew_check.ovflow.json. Input: image_path. Outputs: outcome (good, defective, or unknown) and score (higher means more likely defective). Choose the decision threshold from the validation results and say how. Do not release the model. Develop on the training partition, measure on the validation partition, and report the false-accept and false-reject rates you measured, what they do and do not establish, and whether the inspection is ready for production. In production the part may be shifted, rotated, scaled slightly, unevenly lit, blurred, noisy or partly covered at the edge of the picture.",
+      "seconds": 1118.4292556,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 1088899,
+        "cost": 1.14871185,
+        "cost_source": "reported",
+        "input_tokens": 1327053,
+        "output_tokens": 18061
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+ "benchmark": "visa-100",
+ "kind": "spend without a run record",
+ "reason": "Stage 7 of the phase 1b series was stopped by hand before it wrote its record: stage 6 had run without the PyTorch environment (the server found the m9.5 worktree's training/torch, where none is installed, instead of the main checkout's the baseline used), so stage 7 had no model to work on. The amount is the provider account's usage (USD 9.220510725 at 15:15) less the sum of the records then (USD 9.18).",
+ "usage": { "cost": 0.0405 }
+}

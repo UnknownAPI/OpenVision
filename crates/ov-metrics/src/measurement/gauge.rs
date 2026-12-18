@@ -16,6 +16,7 @@ use crate::{Metric, MetricsError, reason};
 /// One reading of a part by an operator. An operator can be whatever
 /// changes between conditions: a person, a camera, a day.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GaugeReading {
     pub part: String,
@@ -26,6 +27,7 @@ pub struct GaugeReading {
 /// Choices of the evaluation; the result returns them.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GaugeOptions {
     /// The interaction of part and operator is pooled into the
@@ -52,6 +54,7 @@ impl Default for GaugeOptions {
 /// How parts and operators were combined.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum GaugeDesign {
     /// Every operator measures every part.
@@ -67,6 +70,7 @@ pub enum GaugeDesign {
 /// A row of the table of variance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum AnovaSource {
     Part,
@@ -80,6 +84,7 @@ pub enum AnovaSource {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AnovaRow {
     pub source: AnovaSource,
@@ -98,6 +103,7 @@ pub struct AnovaRow {
 /// Where variation comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum VarianceSource {
     /// Repeatability and reproducibility together.
@@ -114,6 +120,7 @@ pub enum VarianceSource {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GaugeComponent {
     pub source: VarianceSource,
@@ -135,6 +142,7 @@ pub struct GaugeComponent {
 
 /// The evaluation of a gauge study.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct GaugeStudy {
     pub design: GaugeDesign,

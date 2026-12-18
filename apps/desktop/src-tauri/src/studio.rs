@@ -6,10 +6,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ov_calib_studio::{
-    About, CalibrationComparison, Correction, MeasureRequest, Method, PlaneMeasurement, Progress,
-    Runner, SavedCalibration, Studio, StudioCommand, StudioError, StudioLayer, StudioView, Task,
-    TransformDirection, TransformedPoint, check_image, compare, mark_calibration, measure_on,
-    methods, read_calibration, transform,
+    About, CalibrationComparison, Correction, Decider, MeasureRequest, Method, PlaneMeasurement,
+    Progress, Runner, SavedCalibration, Studio, StudioCommand, StudioError, StudioLayer,
+    StudioView, Task, TransformDirection, TransformedPoint, check_image, compare, mark_calibration,
+    measure_on, methods, read_calibration, transform,
 };
 use ov_core::{CancellationToken, Image, Plot, Registry};
 use ov_engine::Overwrite;
@@ -326,7 +326,14 @@ pub fn calibration_mark(
     status: String,
     note: String,
 ) -> Answer<SavedCalibration> {
-    mark_calibration(&state.runner(), Path::new(&path), &status, &note).map_err(view)
+    mark_calibration(
+        &state.runner(),
+        Path::new(&path),
+        &status,
+        &note,
+        Decider::Person,
+    )
+    .map_err(view)
 }
 
 /// Why an image cannot belong to a calibration; empty when nothing speaks

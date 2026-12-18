@@ -26,6 +26,7 @@ pub const PROJECT_FILE: &str = "openvision.project.json";
 pub const PROJECT_FORMAT: &str = "openvision.project";
 
 /// What a file is to a person.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -126,6 +127,7 @@ pub struct ProjectIndex {
 }
 
 /// What is asked for.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]

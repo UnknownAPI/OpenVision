@@ -1,0 +1,419 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "22 of 23 numbers backed (at least 0.8)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 48220,
+    "groups": []
+  },
+  "mode": "read_and_explain",
+  "model": {
+    "capabilities": {
+      "context_length": 1048576,
+      "image_input": true,
+      "output_limit": 943718,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "google/gemini-4-neon",
+    "name": "Google: Gemini 4 Neon",
+    "prices": {
+      "cache_write": 8.33333333333333e-8,
+      "cached_input": 1.5e-7,
+      "input": 3e-6,
+      "output": 0.000015
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-image-simple-137896",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 72.4276309,
+  "spent": {
+    "requests": 5,
+    "seconds": 54,
+    "tool_calls": 25,
+    "usage": {
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 100689,
+      "cost": 0.19798035,
+      "cost_source": "reported",
+      "input_tokens": 150608,
+      "output_tokens": 2208
+    }
+  },
+  "task": "image-simple",
+  "turns": [
+    {
+      "answer": "From the attached 640×480 grayscale image (`i1`, `load.image` of `industrial_inspection.ovflow.json`), I see a rectangular light-gray machined plate on a dark, slightly noisy background with five distinct features:\n\n- **Bored hole** (upper left): a large dark circular hole.\n- **Glue bead** (upper center to upper right): a continuous medium-gray L-shaped bead running horizontally along the top and turning vertically down the right side.\n- **Slot** (lower left): a dark horizontal rectangular slot.\n- **Three screws** (bottom center): three dark circular screw heads evenly spaced in a horizontal row.\n- **Data Matrix label** (lower right): a high-contrast 2D Data Matrix barcode printed on a white square label.\n\n### Does anything look wrong?\n**No — nothing looks wrong visually, and all checks in the workflow's last completed run pass with an overall outcome of `good`.**\n\nFrom the visual inspection: the plate edges are clean, the hole and slot have crisp boundaries, the glue bead is unbroken and uniform in width, all three screws are present, the Data Matrix label is clear, and there are no visible scratches, dark spots, or bright spots on the plate surface.\n\nThe executed measurements from the last run of `d1` (in pixels, as the workflow has no physical calibration) confirm this:\n\n- **Plate localisation (`find`):** Found with score `0.992` (88/88 features supported), centered at `(321.27, 238.61)` px, rotated `0.39°`.\n- **Plate height (`plate_height` / `height_ok`):** `260.00 px` — **pass** (`true`).\n- **Bored hole (`hole_diameter` / `hole_ok`):** Diameter `44.00 px` (center `(181.78, 167.63)` px) — **pass** (`true`).\n- **Slot (`slot` / `slot_ok`):** 9/9 calipers valid, mean width `18.00 px` (min `17.99`, max `18.02` px), 0 out of tolerance — **pass** (`true`).\n- **Glue bead (`bead` / `bead_ok`):** 18/18 stations valid, continuous (`true`), mean width `8.00 px` (min `7.98`, max `8.03` px), 0 out of tolerance — **pass** (`true`).\n- **Screws (`screws` / `screws_ok`):** `3` present, `0` absent, `0` unknown — **pass** (`true`).\n- **Surface inspection (`surface` / `clean` / `scratch_free`):** `0` defect pixels across `17,849` inspected pixels (`0` scratches, `0` bright spots, `0` dark spots) — **pass** (`true`).\n- **Data Matrix code (`codes` / `serial` / `check_digit`):** Read as `4006381333931`, GS1 check digit valid (`true`).\n- **Final verdict (`outcome`):** `good`.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 64.8191958,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_15998721003452785518",
+          "end": 21,
+          "evidence": "read",
+          "start": 18,
+          "text": "640",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452785518",
+          "end": 25,
+          "evidence": "read",
+          "start": 22,
+          "text": "480",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452787592",
+          "end": 1353,
+          "evidence": "read",
+          "start": 1348,
+          "text": "0.992",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452787592",
+          "end": 1358,
+          "evidence": "read",
+          "start": 1356,
+          "text": "88",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452787592",
+          "end": 1361,
+          "evidence": "read",
+          "start": 1359,
+          "text": "88",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452787592",
+          "end": 1403,
+          "evidence": "read",
+          "start": 1397,
+          "text": "321.27",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452787592",
+          "end": 1411,
+          "evidence": "read",
+          "start": 1405,
+          "text": "238.61",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827823046",
+          "end": 1431,
+          "evidence": "read",
+          "start": 1427,
+          "text": "0.39",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452787789",
+          "end": 1493,
+          "evidence": "read",
+          "start": 1487,
+          "text": "260.00",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452784927",
+          "end": 1582,
+          "evidence": "read",
+          "start": 1577,
+          "text": "44.00",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827825283",
+          "end": 1603,
+          "evidence": "read",
+          "start": 1597,
+          "text": "181.78",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827825283",
+          "end": 1611,
+          "evidence": "read",
+          "start": 1605,
+          "text": "167.63",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827821912",
+          "end": 1709,
+          "evidence": "read",
+          "start": 1704,
+          "text": "18.00",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452786555",
+          "end": 1725,
+          "evidence": "read",
+          "start": 1720,
+          "text": "17.99",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452786555",
+          "end": 1738,
+          "evidence": "read",
+          "start": 1733,
+          "text": "18.02",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827821912",
+          "end": 1825,
+          "evidence": "read",
+          "start": 1823,
+          "text": "18",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827821912",
+          "end": 1828,
+          "evidence": "read",
+          "start": 1826,
+          "text": "18",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827821912",
+          "end": 1882,
+          "evidence": "read",
+          "start": 1878,
+          "text": "8.00",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827821912",
+          "end": 1897,
+          "evidence": "read",
+          "start": 1893,
+          "text": "7.98",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_6375539677827821912",
+          "end": 1909,
+          "evidence": "read",
+          "start": 1905,
+          "text": "8.03",
+          "tool": "get_output"
+        },
+        {
+          "call": "call_15998721003452785321",
+          "end": 2146,
+          "evidence": "read",
+          "start": 2144,
+          "text": "17",
+          "tool": "get_output"
+        },
+        {
+          "end": 2150,
+          "start": 2147,
+          "text": "849"
+        },
+        {
+          "call": "call_15998721003452788380",
+          "end": 2323,
+          "evidence": "read",
+          "start": 2310,
+          "text": "4006381333931",
+          "tool": "get_output"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Look at this image of the part. What do you see, and does anything look wrong?",
+      "seconds": 72.383194,
+      "usage": {
+        "cache_write_tokens": 0,
+        "cached_input_tokens": 100689,
+        "cost": 0.19798035,
+        "cost_source": "reported",
+        "input_tokens": 150608,
+        "output_tokens": 2208
+      }
+    }
+  ]
+}

@@ -1032,6 +1032,7 @@ pub enum ValueSummary {
 /// enum is expected and text where a string is expected; `1` is accepted
 /// where a float is expected. `Registry::value_from_literal` performs that
 /// decoding and rejects everything that does not fit.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]

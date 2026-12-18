@@ -41,6 +41,7 @@ const MAIN: &str = "recording.json";
 const MAX_HASHED: u64 = 64 << 20;
 
 /// Which values are kept.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,6 +55,7 @@ pub enum RecordedValues {
 
 /// How much is kept. The report of the run decides first what there is: a
 /// run that keeps no values of nodes inside loops records none of them.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -83,6 +85,7 @@ impl Default for RecordingPolicy {
 }
 
 /// A value as it was.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RecordedValue {
@@ -118,6 +121,7 @@ impl RecordedValue {
 }
 
 /// An image in a file of its own.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RecordedPixels {
@@ -138,6 +142,7 @@ pub struct RecordedPixels {
 }
 
 /// A file the run read.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct RecordedFile {
@@ -152,6 +157,7 @@ pub struct RecordedFile {
 }
 
 /// What the run was given and how it was run.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Configuration {
@@ -170,6 +176,7 @@ pub struct Configuration {
     pub debugged: bool,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RecordedOutput {
@@ -188,6 +195,7 @@ pub struct RecordedOutput {
 }
 
 /// What there was and is not here.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeftOut {
@@ -205,6 +213,7 @@ pub struct LeftOut {
 type Ports = BTreeMap<PortId, RecordedValue>;
 
 /// A run that can be looked at.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Recording {

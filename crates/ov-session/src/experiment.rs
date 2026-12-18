@@ -36,6 +36,7 @@ pub const EXPERIMENT_FORMAT: &str = "openvision.experiment";
 pub const EXPERIMENT_FORMAT_VERSION: u32 = 1;
 
 /// Which workflow of an experiment ran.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -46,6 +47,7 @@ pub enum Side {
 }
 
 /// One run of an experiment.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ExperimentRun {

@@ -273,6 +273,23 @@ fn paths_outside_the_roots_are_refused() {
         assert_eq!(error.code, "path-outside-roots", "{path}");
     }
     assert!(!escaped.exists());
+    // The person's own folder of the project: never written by a tool,
+    // whether it exists or would be made, whatever its case.
+    std::fs::create_dir_all(root.join(".openvision/conversations")).unwrap();
+    for (path, create) in [
+        (".openvision/conversations/c1.ovflow.json", false),
+        (".OpenVision/x.ovflow.json", false),
+        (".openvision/new/x.ovflow.json", true),
+        ("fresh/.openvision/x.ovflow.json", true),
+    ] {
+        let error = fail(
+            &mut s,
+            "save_workflow",
+            json!({"document": doc, "path": path, "create_folders": create}),
+        );
+        assert_eq!(error.code, "path-reserved", "{path}: {}", error.to_json());
+    }
+    assert!(!root.join(".openvision/new").exists() && !root.join("fresh").exists());
     // `list_files` reports paths relative to the root, and only workflow and
     // test files.
     let files = call(&mut s, "list_files", json!({"limit": 100}));
@@ -476,6 +493,49 @@ fn inspection_views_are_derived_from_the_document() {
     assert_eq!(unknown_doc.code, "unknown-document");
 }
 
+#[allow(clippy::cast_possible_truncation)]
+/// The RGBA pixels of a preview: Base64, then the PNG's stored (not
+/// compressed) deflate blocks after the filter byte of each row.
+fn png_pixels(base64: &str) -> Vec<u8> {
+    let table = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut bits = 0u32;
+    let mut count = 0;
+    let mut bytes = vec![];
+    for c in base64.bytes().filter(|c| *c != b'=') {
+        bits = (bits << 6) | table.iter().position(|t| *t == c).unwrap() as u32;
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            bytes.push((bits >> count) as u8);
+        }
+    }
+    let be = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    let (mut at, mut idat, mut width) = (8, vec![], 0);
+    while at < bytes.len() {
+        let (len, kind) = (be(at), &bytes[at + 4..at + 8]);
+        if kind == b"IHDR" {
+            width = be(at + 8);
+        }
+        if kind == b"IDAT" {
+            idat.extend_from_slice(&bytes[at + 8..at + 8 + len]);
+        }
+        at += 12 + len;
+    }
+    let (mut raw, mut i) = (vec![], 2);
+    loop {
+        let last = idat[i] & 1 == 1;
+        let n = u16::from_le_bytes([idat[i + 1], idat[i + 2]]) as usize;
+        raw.extend_from_slice(&idat[i + 5..i + 5 + n]);
+        i += 5 + n;
+        if last {
+            break;
+        }
+    }
+    raw.chunks(width * 4 + 1)
+        .flat_map(|row| row[1..].to_vec())
+        .collect()
+}
+
 #[test]
 fn a_run_reports_outputs_images_and_spatial_values() {
     let root = workspace("run");
@@ -534,6 +594,58 @@ fn a_run_reports_outputs_images_and_spatial_values() {
         u32::from_be_bytes(png[16..20].try_into().unwrap()) as u64,
         w.div_ceil(step)
     );
+
+    // A part of it at full resolution, with its place in the frame.
+    let part = s
+        .call(
+            "get_image",
+            json!({"document": doc, "image": handle, "region": {"x": 10, "y": 6, "width": 20, "height": 12}}),
+            None,
+        )
+        .unwrap();
+    let m = &part.json["mapping"];
+    assert_eq!(
+        (m["step"].as_u64(), m["full_resolution"].as_bool()),
+        (Some(1), Some(true))
+    );
+    assert_eq!(
+        (m["preview_width"].as_u64(), m["preview_height"].as_u64()),
+        (Some(20), Some(12))
+    );
+    assert_eq!(
+        m["region"],
+        json!({"x": 10, "y": 6, "width": 20, "height": 12})
+    );
+    assert_eq!(
+        m["origin_x"].as_f64().unwrap() - mapping["origin_x"].as_f64().unwrap(),
+        10.0
+    );
+    let outside = s.call(
+        "get_image",
+        json!({"document": doc, "image": handle, "region": {"x": w, "y": 0, "width": 5, "height": 5}}),
+        None,
+    );
+    assert_eq!(outside.unwrap_err().code, "invalid-arguments");
+
+    // A full-resolution region shows the source pixels exactly where its
+    // mapping says: each preview pixel against `sample_values`.
+    let rgba = png_pixels(&part.images[0].base64);
+    let reference = part.json["reference"].as_str().unwrap().to_owned();
+    assert_eq!(preview.json["reference"], reference.as_str());
+    let (pw, ox, oy) = (20usize, 10u64, 6u64);
+    for (u, v) in [(0usize, 0usize), (3, 5), (19, 11), (7, 2)] {
+        let at = call(
+            &mut s,
+            "sample_values",
+            json!({"document": doc, "image": handle, "x": ox + u as u64, "y": oy + v as u64}),
+        );
+        let value = at["values"][0].as_f64().unwrap();
+        let shown = f64::from(rgba[(v * pw + u) * 4]);
+        assert!(
+            (value - shown).abs() <= 1.0,
+            "({u}, {v}): {value} against {shown}"
+        );
+    }
 
     // Placements of the part frame over that image come from the run.
     let placements = call(
@@ -650,6 +762,26 @@ fn a_run_reports_outputs_images_and_spatial_values() {
     assert!(released["pins"].as_array().unwrap().is_empty());
     let gone = fail(&mut s, "get_image", json!({"document": doc, "image": pin}));
     assert_eq!(gone.code, "stale-image");
+    // The image stays reachable by its reference after another run; the
+    // reference is the same for the same image.
+    call(
+        &mut s,
+        "run_workflow",
+        json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}}),
+    );
+    let again = s
+        .call(
+            "get_image",
+            json!({"reference": reference, "region": {"x": 10, "y": 6, "width": 20, "height": 12}}),
+            None,
+        )
+        .unwrap();
+    assert_eq!(png_pixels(&again.images[0].base64), rgba);
+    assert_eq!(again.json["reference"], reference.as_str());
+    let unknown = s
+        .call("get_image", json!({"reference": "i999"}), None)
+        .unwrap_err();
+    assert_eq!(unknown.code, "unknown-image-reference");
 }
 
 #[test]
@@ -2754,4 +2886,150 @@ fn save_workflow_creates_missing_folders_on_request_and_only_inside_a_root() {
     assert!(!outside.exists());
     assert!(!root.join("missing").exists());
     assert!(!root.join("escape").exists() && !root.join("new/dot").exists());
+}
+
+#[test]
+fn an_agent_finds_how_a_task_is_solved_and_starts_from_a_working_example() {
+    let root = workspace("learning");
+    let mut s = service(&root, Permission::Write);
+    let examples = call(&mut s, "find_learning", json!({"kind": "example"}));
+    assert!(examples["total"].as_u64().unwrap() >= 5, "{examples}");
+    let methods = call(&mut s, "find_learning", json!({"query": "golden template"}));
+    assert!(
+        methods["found"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["kind"] == "node"),
+        "{methods}"
+    );
+    let precision = call(
+        &mut s,
+        "read_learning",
+        json!({"id": "openvision.example.precision"}),
+    );
+    assert!(
+        !precision["files"].as_array().unwrap().is_empty(),
+        "{precision}"
+    );
+    assert!(precision["entry"].get("figure").is_none());
+    let copied = call(
+        &mut s,
+        "copy_example",
+        json!({"id": "openvision.example.precision", "folder": "start/precision"}),
+    );
+    let written = copied["written"].as_array().unwrap();
+    assert!(
+        written
+            .iter()
+            .any(|w| w.as_str().unwrap().ends_with(".ovflow.json")),
+        "{copied}"
+    );
+    let opened = copied["open"].as_str().unwrap().to_owned();
+    assert!(opened.starts_with("start/precision/"), "{opened}");
+    let doc = open(&mut s, &opened);
+    let checked = call(
+        &mut s,
+        "inspect_workflow",
+        json!({"document": doc, "view": "compact"}),
+    );
+    assert!(
+        !checked.to_string().contains("\"severity\":\"error\""),
+        "{checked}"
+    );
+    // Again: nothing overwritten.
+    let again = call(
+        &mut s,
+        "copy_example",
+        json!({"id": "openvision.example.precision", "folder": "start/precision"}),
+    );
+    assert!(again["written"].as_array().unwrap().is_empty(), "{again}");
+    // Into the project itself, named as `.`.
+    let here = call(
+        &mut s,
+        "copy_example",
+        json!({"id": "openvision.example.precision", "folder": "."}),
+    );
+    assert!(!here["written"].as_array().unwrap().is_empty(), "{here}");
+    // Never into the person's folder; and copying needs the write grant.
+    let reserved = fail(
+        &mut s,
+        "copy_example",
+        json!({"id": "openvision.example.precision", "folder": ".openvision/x"}),
+    );
+    assert_eq!(reserved.code, "path-reserved");
+    let mut reader = service(&root, Permission::Read);
+    let denied = fail(
+        &mut reader,
+        "copy_example",
+        json!({"id": "openvision.example.precision"}),
+    );
+    assert_eq!(denied.code, "permission-denied");
+    // A category that does not exist says which do.
+    let none = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "category": "Masks"}),
+    );
+    assert_eq!(none["total"], 0);
+    assert!(none["categories"].as_array().unwrap().len() > 3, "{none}");
+    // Node lists carry one sentence per node.
+    let masks = call(
+        &mut s,
+        "search_catalog",
+        json!({"kind": "nodes", "query": "mask", "limit": 50}),
+    );
+    assert!(
+        masks.to_string().len() < 16_000,
+        "{} bytes",
+        masks.to_string().len()
+    );
+}
+
+#[test]
+fn no_answer_tells_the_folders_above_the_project() {
+    let root = workspace("relative");
+    let mut s = service(&root, Permission::Run);
+    let full = root.canonicalize().unwrap().display().to_string();
+    let plain = full.trim_start_matches(r"\\?\").to_owned();
+    let parent = root.parent().unwrap().display().to_string();
+    let info = call(&mut s, "server_info", json!({}));
+    let doc = open(&mut s, "guarded-log/guarded_log.ovflow.json");
+    let inspected = call(&mut s, "inspect_workflow", json!({"document": doc}));
+    // A failure that a service words with a full path.
+    let missing = s
+        .call(
+            "open_workflow",
+            json!({"path": "nothing/here.ovflow.json"}),
+            None,
+        )
+        .unwrap_err();
+    // A path in the project is said relative to it, never through `~`, so
+    // that it can be given back as an argument (the project may lie under
+    // the home folder, as a temporary folder does).
+    let listed = call(&mut s, "list_files", json!({}));
+    assert!(!listed.to_string().contains('~'), "{listed}");
+    assert!(!missing.message.contains('~'), "{}", missing.message);
+    // A path under the home folder elsewhere (an installation) is said as `~`.
+    if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+        let home = home.to_string_lossy().into_owned();
+        let far = s
+            .call(
+                "open_workflow",
+                json!({"path": format!("{home}/nothing-here.ovflow.json")}),
+                None,
+            )
+            .unwrap_err();
+        assert!(!far.message.contains(&home), "{}", far.message);
+    }
+    for text in [
+        info.to_string(),
+        inspected.to_string(),
+        missing.message.clone(),
+    ] {
+        for p in [&full, &plain, &parent] {
+            assert!(!text.contains(p.as_str()), "{p} in {text}");
+            assert!(!text.contains(&p.replace('\\', "\\\\")), "{p} in {text}");
+        }
+    }
 }

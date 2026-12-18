@@ -1,0 +1,21 @@
+[package]
+name = "ov-provider-http"
+description = "The HTTP transport shared by OpenVision's model provider adapters: one client and runtime per adapter, requests stopped by a cancellation token, streamed lines handed to the adapter's parser as they arrive, and normalized failures (ADR 0088). Also a loopback server for the adapters' tests."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# A loopback HTTP server answering fixture exchanges, for the adapters' tests.
+loopback = ["tokio/net", "tokio/io-util"]
+
+[dependencies]
+ov-core.workspace = true
+ov-assistant.workspace = true
+serde_json.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+futures-util = "0.3"
+
+[lints]
+workspace = true

@@ -5,6 +5,9 @@ the catalog of OpenVision as [Model Context Protocol](https://modelcontextprotoc
 tools. It is the same backend the desktop editor and the `ov` CLI use: the server
 decides nothing about workflows itself. Validation, editing, execution and spatial
 semantics belong to `ov-session` and `ov-engine` ([ADR 0026](adr/0026-mcp-server.md)).
+The tools themselves live in `ov-agent`, which every agent adapter shares (this
+server and, from M9.5, the desktop's assistant; [ADR 0087](adr/0087-one-tool-layer-for-every-agent.md));
+`ov-mcp` only translates the protocol.
 
 It needs no Tauri, GUI, language model, API key, cloud service or network
 connection. It speaks MCP over **stdio** (protocol versions 2025-11-25 and
@@ -232,6 +235,8 @@ never a protocol error:
 | `path-outside-roots` | A path leaves the roots (after resolving `..` and links). |
 | `wrong-tool` | The operation, as asked, belongs to another of `data_ask`, `data_run` and `data_change`. |
 | `answer-too-large` | The answer of a dataset operation is over the limit: ask for a page or a narrower query. |
+| `path-reserved` | A path in a project's `.openvision`, which holds the person's conversations and settings: no tool writes there. |
+| `release-limit` | An engineering task released its building reserve twice, or without progress since the last release. |
 | `person-required` | Only a person does this: confirm annotations, unlock a partition, delete a study. |
 | `path-not-allowed` | A dataset or study names a file outside the roots. |
 | `not-found` | No such file, catalog entry, node, subgraph or output. |

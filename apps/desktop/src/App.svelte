@@ -6,6 +6,8 @@
   import BottomPanel from '$lib/panels/BottomPanel.svelte';
   import ImageViewer from '$lib/panels/ImageViewer.svelte';
   import Inspector from '$lib/panels/Inspector.svelte';
+  import AssistantSheet from '$lib/assistant/AssistantSheet.svelte';
+  import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
   import DatasetStudio from '$lib/data/DatasetStudio.svelte';
   import CalibrationStudio from '$lib/studio/CalibrationStudio.svelte';
   import LearnView from '$lib/learn/LearnView.svelte';
@@ -58,7 +60,7 @@
     const later = setTimeout(() => (chosen = false), LINGER);
     return () => clearTimeout(later);
   });
-  const at = $derived(arrange(wide, high, { ...shell.wishes(bench.panes.length === 2), inspector: shell.properties(chosen) }, ratio));
+  const at = $derived(arrange(wide, high, { ...shell.wishes(bench.panes.length === 2), inspector: shell.properties(chosen) || bench.assistant.open }, ratio));
   const place = (box: Box) => `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`;
 
   $effect(() => {
@@ -163,6 +165,9 @@
       </div>
       {#if bench.learn.beside}
         <div class="ov-float absolute top-14 right-2.5 bottom-2.5 z-40 flex w-80 max-w-[calc(100%-1.25rem)] flex-col pt-2" role="dialog" aria-label="Learn" data-testid="learn-beside"><LearnView {model} /></div>
+      {:else if bench.assistant.open}
+        <!-- In a studio the assistant floats beside it, as Learn does. -->
+        <aside class="ov-float absolute top-14 right-2.5 bottom-2.5 z-40 flex w-96 max-w-[calc(100%-1.25rem)] flex-col overflow-hidden" aria-label="Assistant" data-testid="assistant-beside"><AssistantSheet assistant={bench.assistant} selection={[]} types={model.types} /></aside>
       {/if}
     </div>
   {:else}
@@ -204,14 +209,25 @@
         <div class="ov-sheet absolute z-10 overflow-hidden" style={place(at.lower)} transition:sheet={{ y: 24 }}><BottomPanel {model} /></div>
       {/if}
       {#if at.shown.inspector}
-        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet={{ x: 28 }}>
+        {#if bench.assistant.open}
+        <!-- The assistant takes the place of the properties while it is open. -->
+        <!-- Global: the outer block (the place of the properties) comes and goes too. -->
+        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Assistant" transition:sheet|global={{ x: 28 }}>
+          <AssistantSheet assistant={bench.assistant} selection={model.selection} types={model.types} />
+        </aside>
+        {:else}
+        <aside class="ov-sheet absolute z-10 flex flex-col overflow-hidden" style={place(at.inspector)} aria-label="Properties" transition:sheet|global={{ x: 28 }}>
           <div class="flex h-8 shrink-0 items-center gap-0.5 pr-1.5 pl-3 text-2xs text-muted-foreground">
             <span class="flex-1">Properties</span>
+            {#if model.selection.length === 1}
+              <Button variant="ghost" size="icon-xs" aria-label="Explain this node" title="Ask the assistant to explain this node" onclick={() => bench.assistant.show().then(() => bench.assistant.explainNode(model.selection[0]!))} data-testid="explain-node"><MessageCircleQuestion /></Button>
+            {/if}
             <Button variant="ghost" size="icon-xs" class={shell.pinned ? 'text-primary' : ''} aria-pressed={shell.pinned} aria-label="Keep the properties open" title={shell.pinned ? 'Pinned: they stay while nothing is selected. Click to let them follow the selection' : 'Keep the properties open while nothing is selected'} onclick={() => (shell.pinned = !shell.pinned)} data-testid="pin-inspector"><Pin /></Button>
             <Button variant="ghost" size="icon-xs" aria-label="Put the properties away" title={withKeys(shell, 'view.inspector', 'Put the properties away until you call them back')} onclick={() => (shell.inspector = false)} data-testid="hide-inspector"><X /></Button>
           </div>
           <div class="min-h-0 flex-1"><Inspector {model} /></div>
         </aside>
+        {/if}
       {/if}
     {/key}
 

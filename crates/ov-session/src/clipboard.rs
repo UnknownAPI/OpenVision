@@ -25,6 +25,7 @@ use crate::edit::{EditCommand, Position};
 use crate::session::{Session, SessionError};
 
 /// Nodes copied from a graph, with their positions on its canvas.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Fragment {

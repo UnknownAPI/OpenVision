@@ -27,6 +27,7 @@ pub const ANNOTATIONS: &str = "openvision.check.annotations";
 pub const QUALITY: &str = "openvision.check.annotation_quality";
 
 /// What to check, and how severe each finding is.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "data/"))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

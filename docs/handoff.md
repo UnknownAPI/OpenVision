@@ -5,6 +5,151 @@ ends a session or an increment.
 
 Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
 
+## M9.5 now (2026-12-18, ready for the real-model campaign; no real model has used it)
+
+- **Later on 2026-12-18** (owner: complete M9.5, then a substantial real-model campaign with
+  more credits; ask before spending): images kept by reference, `point_out` and proposed
+  constants drawn in the picture, numbers in answers checked against tool results, each step
+  saved as taken and resumed conversations saying what was left, performance measured
+  (`assistant_bench`; `e2e/assistant-performance.mjs` in CI), design-system pass, and the
+  campaign made ready: why recorded agents explored instead of building (97 % of calls before
+  the first building call; examples and methods now reachable through `find_learning` /
+  `copy_example`), `ov-assist` (the assistant without a window), eleven tasks, a protocol and
+  a budget of USD 130 in four phases ([m9.5-real-model-campaign.md](m9.5-real-model-campaign.md)).
+- CI on `e3c7dca` found two faults, fixed locally in `669fb49`: a reserved path refused as
+  such on case-sensitive file systems, and the properties' sheet animating again when put
+  away. Pushing is held until the Windows desktop job of run 50262741156 has finished (each
+  push cancels the run before it, which is why no earlier run of this branch completed).
+- Next: push; read that run's graphical results and screenshots; phase 1 of the campaign once
+  authorized; then the phases it leads to, the fixes they call for, and the final acceptance
+  report.
+
+- **2026-12-18, the owner's directive to finish the interactive assistant** (no paid
+  requests; USD 2.20 kept; PR #14 stays unmerged until the final acceptance review):
+  - Providers: `ov-provider-http` (shared transport, loopback server, conformance
+    kit), the OpenAI-compatible adapter moved onto it, `ov-provider-anthropic` and
+    `ov-provider-gemini`; the setup chooses the service and lets the person declare
+    capabilities and prices an address does not state (shown as declared).
+  - Privacy: no tool writes in a project's `.openvision` (`path-reserved`); a
+    project's policy can forbid remote models (`.openvision/assistant.json`, window
+    only, fails closed); *Privacy* lists what was sent; a sentinel-key test.
+  - Recovery: retries only before an answer began; the window says what each
+    failure means and offers the way on.
+  - Conversations: rename, export to Markdown, delete with confirmation; a resumed
+    conversation says which workflows changed since it read them; paths shown
+    relative to the project.
+  - Entry points: *Improve this node…*, study results, training experiments,
+    calibration results, the profile's slowest part; the sheet floats beside the
+    studios; a question asked during an answer waits in the field.
+  - Contracts: extension agent tools reach the assistant in every mode; a permitted
+    tool of an unlisted group was wrongly refused under grouped listing (fixed).
+  - Everything with fixtures only. Autonomous engineering stays unverified; no
+    adapter has met its real service.
+- Next: the remaining unimplemented ledger rows (pinned image references, region
+  previews for the assistant, unverified numbers in answers, regions proposed in the
+  viewer, the experiment-mode budget across tasks, performance measurements), the
+  graphical CI run of `e2e/assistant.mjs`, then the request for a paid integrated
+  demonstration and the final acceptance review.
+
+### 2026-12-17 (the assistant in the window; benchmark closed, end goal unmet)
+
+- **Phase 2 and the first slice of phase 3 built** after the owner's directive to
+  build the provider infrastructure and the native assistant without further paid
+  requests (USD 2.20 kept): `ov-provider-openai` (OpenAI-compatible, streaming, tool
+  calls, images, usage and cost, cache breakpoints, cancellation, discovery; tested on
+  constructed exchanges over loopback), the desktop host on the person's live
+  documents (sessions shared with the tool layer), and the assistant sheet in the
+  window: conversation, step lines, proposal cards with both sides of each change,
+  Accept / Reject as one undo step, approvals, consent, modes, history, provider setup
+  with the key in the credential store. Described in [assistant.md](assistant.md).
+  Verified with fixtures only: `pnpm test` 830, `ov-assistant` 24, the adapter 9;
+  `e2e/assistant.mjs` (scripted fixture provider) is written and in `pnpm e2e`, not
+  yet run (graphical CI only). No real model has used the assistant; autonomous
+  engineering stays unverified.
+- Since then: each piece of the assistant's work is a Task Center task
+  (`ov_assistant::Activity`); the image in view is attached as a reference whose
+  pixels the backend reads (`AgentService::image_for_person`); a proposal is tried on
+  a copy before the person decides (`Session::begin_patch_preview`, *Try it*);
+  `e2e/assistant.mjs` has its CI step. PR #14's description is current.
+- (Then) next: the remaining entry points, the transfer list, phase 6 adapters: done
+  on 2026-12-18, above.
+
+### Before the assistant (orchestration built; targeted runs done; the end goal unmet)
+
+- Branch `claude/m9.5-ai-engineering-assistant`, up to date with main after PR #12 (M9.25,
+  tag `m9.25-technical-acceptance`); draft pull request for review.
+- Delivered for review: [the specification](specifications/m9.5-integrated-ai-engineering-assistant.md)
+  (52 criteria, seven phases, decisions for the owner in section 23), ADR 0087 to 0091
+  (proposed), [the acceptance review](m9.5-acceptance-review.md) (nothing implemented),
+  the [VisA-100 benchmark](../evaluation/benchmarks/visa-100/README.md) definition with
+  its fixed selection, and the permanent assistant rules in CLAUDE.md.
+- Found in the MCP inventory and to be corrected in phase 1: approving a calibration is
+  refused to an agent only by a tool description (G1); taking over or deleting an
+  experiment, Git commits and downloads are refused only in the MCP adapter (G2).
+- Approved by the owner on 2026-12-17 (OpenRouter through the OpenAI-compatible adapter;
+  no spending limit beyond the account's credit; the surface and the dependencies).
+- Phase 1 begun: G1 and G2 closed in the services (`Decider::Agent` in
+  `ov-calib-studio`, `Workbench::for_agent`), G8 corrected; the 79 tools moved into
+  `ov-agent`, `ov-mcp` is the protocol adapter, every MCP test passing unchanged.
+- **Baseline through MCP done** (2026-12-17, `c24572c`, release build with OpenCV, ONNX
+  Runtime and PyTorch on CPU, `google/gemini-4-hydrogen` through OpenRouter): all eleven
+  VisA-100 stages, 19 runs, 715 calls, USD 5.45 of the 10 authorized; 4 of 11 stages
+  passed (discovery, analysis, training, ONNX verification); no final workflow; the test
+  partition untouched. Report, MCP limitations L1 to L9 and prioritized improvements:
+  [results](../evaluation/benchmarks/visa-100/results/README.md). The benchmark project
+  lives outside the repository at `Documents/OpenVision-benchmark/visa-100-baseline`.
+- The owner accepted the baseline and amended M9.5 (spec section 18.1, criteria 53 to 68,
+  phase 1b before the surface, ADR 0092 proposed); the amendment awaits approval, the
+  derived schemas were authorized at once. API budget raised to USD 20 in total (5.45
+  spent): about 2 for targeted checks, 5.50 for the same-model comparison, 5.50 for a
+  second model, 1.55 reserve; never repeat the failed baseline before the tools change.
+- **Derived request schemas done** (criteria 53, 54 implemented): `schema` features in 13
+  crates, `ov_agent::schema` (per-operation schemas, a checker with pointers, a portable
+  projection, `parse`), used by the data, training, optimization and workbench tools.
+- **Phase 1b (approved 2026-12-17) built and measured.** Batch discovery and edit
+  command schemas, capabilities and progressive tool groups, dataset runs
+  (`run_samples`), `read_text`, inspection from a model (`create_starter_workflow` with a
+  sourced decision, the image as input), the task lifecycle (`begin_task`, refusal of
+  repeated malformed calls), engineering guidance, image regions and thumbnails, compact
+  import reports, portable schemas (`form: portable`) accepted by a real provider in four
+  cases (`schema-check.mjs`, USD 0.35), a scripted proof without a model (`proof.mjs`,
+  13 of 13). Ledger rows 53 to 69.
+- **Controlled comparison done** (same model, harness, budgets; fresh project
+  `Documents/OpenVision-benchmark/visa-100-phase1b`): 7 of 11 stages against 4, refusals
+  8 % against 15 %, no harness completion, USD 6.03 against 5.45. The end goal is not
+  reached: stages 5, 7, 8 and 11 failed with the call budget spent on reading schemas and
+  descriptions; no final evaluated workflow. Report in the results README. Training runs
+  need `OV_TRAINING_WORKERS` set to the main checkout's `training/torch` (the worktree
+  has no environment).
+- **Orchestration built** (owner's directive after phase 1b): engineering tasks as server
+  state (`task.rs`: typed completion conditions judged from the project, plan revisions
+  with reasons, the next step from the state, a share of calls, money, tokens and time
+  kept for building, reported usage), a review band for model inspections
+  (`review_margin`), `guidance building` (a measure-and-decide transaction checked
+  against the server), and the harness configuration `orchestrated` (progressive tools,
+  the images of two calls, usage reported to the task, optional `--cache`) with a
+  pre-request guard against the authorization; `harness-check.mjs` checks the harness
+  against a fake provider (18 of 18).
+- **Targeted runs (stage 5 only), nine:** no workflow saved, with Gemini or with
+  `anthropic/claude-sonnet-5.5`. The server's state was right in every run. Both models
+  released the reserve and kept reading. Context cost binds: 45 to 60 thousand tokens a
+  turn, so USD 1 buys 11 to 15 turns. Caching costs a fifth per cached turn, but the
+  progressive listing and image bounding break the cached prefix. Results README,
+  "Orchestration and context, targeted".
+- Spent: USD 17.80 by the records (17.71 by the account), of the 20 authorized. The
+  remaining 2.20 is the contingency; the end-to-end assignment of both models and Gemini
+  with `--cache` were not run. The provider refuses long requests at this credit level.
+- Next: the approved provider infrastructure and native assistant phases (spec), which
+  need no paid runs to build. A stable prompt prefix under progressive listing and image
+  bounding, and summaries of old results instead of the results, are the open platform
+  questions for context cost. Any further paid run needs the owner's authorization
+  beyond the contingency.
+- Earlier next (done): the owner's approval of the amendment; then phase 1b in slices: batch node
+  definitions and the workflow transaction first, then datasets in runs and imports,
+  model to inspection, references, availability, the task lifecycle; token attribution of
+  the baseline can start at once (records exist). The macOS ONNX Runtime job on main
+  (run 50042860536) was never acquired by a runner, twice: capacity, not a failure.
+
 ## M9.25 now (2026-12-17, technically accepted, owner usability acceptance pending)
 
 - **Technically accepted on 2026-12-17; owner usability acceptance pending.** The owner authorized provisional technical acceptance and, to avoid waiting, the merge of PR #12 into main before the integrated CI run 50035402663 and release run 50035393176 on `252c0fc` had finished; their results are recorded in docs/handoff.md when they are in. The final implementation is tagged `m9.25-technical-acceptance` (`252c0fc`); its standard and full builds are kept outside the repository for the owner's review. Still open and not claimed: the owner's review of the audit (P3, P4), the hands-on checklist of the owner acceptance package, the 118 partly verified rows, the independent human usability evaluation (P5, P135, P146, E120), the deferrals to M11 (E68, E105) and E70; the accepted limitations P40 and P127 stand. No manual review by the owner and no human usability validation has taken place.

@@ -205,3 +205,50 @@ impl Reusing for Session {
         self.finish_run(outcome).map(drop)
     }
 }
+
+#[test]
+fn what_a_patch_would_give_is_computed_on_a_copy_and_the_document_stays() {
+    let mut project = Project::new("preview-patch");
+    project.session.run_reusing().expect("the document runs");
+    let before = project.session.workflow().clone();
+    let last = serde_json::to_value(project.session.last_run()).unwrap();
+    let revision = project.session.revision();
+    let patch = |expected: u64| {
+        ov_session::Patch::from_json(
+            &json!({
+                "format": ov_session::PATCH_FORMAT,
+                "format_version": ov_session::PATCH_FORMAT_VERSION,
+                "expected_revision": expected,
+                "policy": "structural",
+                "operations": [{"op": "set_binding", "node": "threshold", "port": "threshold", "binding": {"const": 200}}]
+            })
+            .to_string(),
+        )
+        .unwrap()
+    };
+    let job = project
+        .session
+        .begin_patch_preview(&patch(revision))
+        .unwrap();
+    let view = project
+        .session
+        .finish_preview(job.execute().unwrap())
+        .unwrap();
+    assert_eq!(view.level, PreviewLevel::Full);
+    assert!(view.temporary);
+    assert_eq!(int(&view, "count", "count"), 13 * 48);
+    // Nothing of the document changed: its workflow, revision and last run.
+    assert_eq!(project.session.workflow(), &before);
+    assert_eq!(project.session.revision(), revision);
+    assert_eq!(
+        serde_json::to_value(project.session.last_run()).unwrap(),
+        last
+    );
+    // A patch for another revision is refused with the patch's own code.
+    let stale = project
+        .session
+        .begin_patch_preview(&patch(revision + 1))
+        .err()
+        .unwrap();
+    assert_eq!(code(&stale), "stale-revision");
+}

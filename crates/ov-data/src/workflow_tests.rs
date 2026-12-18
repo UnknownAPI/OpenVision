@@ -614,3 +614,51 @@ fn a_changed_image_reaches_a_workflow_that_reads_files() {
         .count();
     assert_eq!(left, 0, "files for one run are removed after it");
 }
+
+#[test]
+fn a_workflow_runs_on_the_samples_a_query_finds_but_not_on_a_locked_partition() {
+    let root = folder("run-samples");
+    let mut d = create(&root);
+    let ids = add_pictures(&mut d, &[&[(10, 20, 30), (70, 40, 8)], &[], &[(5, 5, 10)]]);
+    let finder = finder();
+    let w = prepared(&d, &finder, WorkflowSetup::default());
+    let request: SampleRunsRequest =
+        serde_json::from_value(json!({"outputs": ["count", "pixels"]})).unwrap();
+    let runs = unwatched(|watch| d.draft().run_samples(&w, &request, watch)).unwrap();
+    assert_eq!((runs.samples, runs.completed, runs.failed), (3, 3, 0));
+    let count = &runs.outputs[&InterfaceId::new("count").unwrap()];
+    assert_eq!(
+        (count.valid, count.min, count.max),
+        (3, Some(0.0), Some(2.0))
+    );
+    assert_eq!(count.mean, Some(1.0));
+    assert_eq!(runs.runs[0].sample, ids[0]);
+    assert_eq!(runs.runs[0].outputs["count"], json!(2));
+    assert_eq!(runs.runs[0].outputs["pixels"]["width"], json!(120));
+    assert!(runs.median_ms.is_some());
+
+    let limited: SampleRunsRequest = serde_json::from_value(json!({"limit": 1})).unwrap();
+    let runs = unwatched(|watch| d.draft().run_samples(&w, &limited, watch)).unwrap();
+    assert_eq!((runs.samples, runs.beyond_limit), (1, 2));
+    let wrong: SampleRunsRequest = serde_json::from_value(json!({"outputs": ["nothing"]})).unwrap();
+    let e = unwatched(|watch| d.draft().run_samples(&w, &wrong, watch)).unwrap_err();
+    assert_eq!(e.code, "unknown-output");
+
+    // A locked partition is never run.
+    for e in [
+        DataEdit::SetPartition {
+            samples: (&ids[0]).into(),
+            partition: Some("test".into()),
+        },
+        DataEdit::LockPartition {
+            partition: "test".into(),
+            locked: true,
+            reason: "final evaluation".into(),
+        },
+    ] {
+        d.apply(&e, &me(), None).unwrap();
+    }
+    let runs = unwatched(|watch| d.draft().run_samples(&w, &request, watch)).unwrap();
+    assert_eq!((runs.samples, runs.locked), (2, 1));
+    assert!(runs.runs.iter().all(|r| r.sample != ids[0]));
+}

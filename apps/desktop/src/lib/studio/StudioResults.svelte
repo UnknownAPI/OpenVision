@@ -37,6 +37,14 @@
       <span>{fit.method}</span>
       <span class={fit.status === 'validated' || fit.status === 'approved' ? 'text-success' : 'text-warning'} data-testid="studio-status">{titled(fit.status)}</span>
       {#if fit.stale}<span class="font-semibold text-warning" data-testid="studio-stale">Out of date. Calibrate again.</span>{/if}
+      <Button
+        class="ml-auto"
+        size="xs"
+        variant="ghost"
+        title="Ask the assistant what this calibration says and how it could be better"
+        onclick={() => void studio.assistant.explainCalibration(`${studio.view?.file ?? studio.view?.name ?? 'open in the calibration studio'} (${fit.reference}, ${fit.method}, ${fit.status})`)}
+        data-testid="studio-ask">Ask about this calibration</Button
+      >
     </div>
     <table class="border-collapse">
       <thead><tr class="border-b text-left text-muted-foreground"><th class="pr-3 font-normal"></th><th class="pr-3 font-normal">RMS</th><th class="pr-3 font-normal">Maximum</th><th class="font-normal">Points</th></tr></thead>

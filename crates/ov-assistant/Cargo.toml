@@ -1,0 +1,29 @@
+[package]
+name = "ov-assistant"
+description = "OpenVision's engineering assistant: the conversation loop over the agent tools, the provider interface, modes and approvals, budgets, context, proposals and conversations (ADR 0088 to 0091). No network: providers are separate crates."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Derives TypeScript bindings for the types that cross to a frontend.
+ts = ["dep:ts-rs"]
+# The platform credential store (Windows Credential Manager, macOS Keychain,
+# Secret Service) for provider keys.
+keyring = ["dep:keyring"]
+
+[dependencies]
+ov-core.workspace = true
+ov-agent.workspace = true
+ov-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+keyring = { version = "3", optional = true, features = ["windows-native", "apple-native", "sync-secret-service"] }
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+ov-session.workspace = true
+
+[lints]
+workspace = true

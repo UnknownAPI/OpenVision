@@ -1,0 +1,39 @@
+[package]
+name = "ov-agent"
+description = "OpenVision agent tools: the catalog, editing session, engine and services as typed tools with permissions, for every agent adapter (MCP, the embedded assistant; ADR 0087)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+opencv = ["ov-opencv/native"]
+onnx = ["ov-onnx/runtime"]
+
+[dependencies]
+ov-core = { workspace = true, features = ["schema"] }
+ov-engine = { workspace = true, features = ["schema"] }
+ov-session = { workspace = true, features = ["schema"] }
+ov-std.workspace = true
+ov-ext-example.workspace = true
+ov-opencv.workspace = true
+ov-codes.workspace = true
+ov-learn.workspace = true
+ov-ai.workspace = true
+ov-calib.workspace = true
+ov-calib-studio = { workspace = true, features = ["schema"] }
+ov-data = { workspace = true, features = ["schema"] }
+ov-eval = { workspace = true, features = ["schema"] }
+ov-optimize = { workspace = true, features = ["schema"] }
+ov-workbench = { workspace = true, features = ["schema"] }
+ov-train = { workspace = true, features = ["schema"] }
+ov-onnx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+
+[lints]
+workspace = true

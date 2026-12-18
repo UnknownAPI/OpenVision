@@ -35,6 +35,7 @@ pub struct RankedScores {
 
 /// One point of the ROC curve.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RocPoint {
     /// Positive from this score on; none for the first point, at which
@@ -49,6 +50,7 @@ pub struct RocPoint {
 
 /// One point of the precision-recall curve.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PrecisionRecallPoint {
     /// Positive from this score on.
@@ -62,6 +64,7 @@ pub struct PrecisionRecallPoint {
 
 /// What the two errors of an inspection cost, in any unit.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ErrorCosts {
     /// Of one defective item accepted.
@@ -76,6 +79,7 @@ pub struct ErrorCosts {
 
 /// The errors at one threshold.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ThresholdPoint {
     pub threshold: f64,
@@ -302,6 +306,7 @@ fn step_precision(levels: impl Iterator<Item = (u64, u64)>) -> Metric {
 /// Scores counted in bins of equal width instead of being kept: memory does
 /// not grow with the number of items, as for every pixel of a dataset.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BinnedScores {
     pub lower: f64,
@@ -315,6 +320,7 @@ pub struct BinnedScores {
 /// A metric from binned scores, and between which limits the metric of the
 /// scores themselves lies, whatever their order within the bins.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BinnedMetric {
     /// The metric as if all scores of a bin were equal.
@@ -426,6 +432,7 @@ fn bin_of(score: f64, lower: f64, upper: f64, bins: usize) -> usize {
 
 /// Histograms of the scores of several classes over the same bins.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ScoreHistograms {
     pub lower: f64,
@@ -436,6 +443,7 @@ pub struct ScoreHistograms {
 
 /// The histogram of one class.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ClassHistogram {
     /// Items per bin; a score on a border belongs to the bin above it, the

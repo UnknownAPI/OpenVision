@@ -10,6 +10,7 @@ use crate::{Metric, MetricsError, reason};
 /// two models judging the same parts. Only the items on which they differ
 /// count.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct McNemarTest {
     /// Items only the first result has right, and only the second.
@@ -95,6 +96,7 @@ pub fn cliffs_delta(first: &[f64], second: &[f64]) -> Result<Metric, MetricsErro
 /// One-way analysis of variance: do the means of the groups differ by more
 /// than the spread within them explains? Groups may differ in size.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OneWayAnova {
     /// Groups with at least one value; empty ones are left out.

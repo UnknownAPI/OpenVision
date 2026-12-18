@@ -9,10 +9,10 @@ use std::sync::Arc;
 use clap::Subcommand;
 use ov_calib_studio::scenes::{SceneSet, write_scenes};
 use ov_calib_studio::{
-    About, Correction, JudgingViews, MeasureRequest, MeasureTool, MethodChoice, MethodKind,
-    Progress, Runner, Source, Studio, StudioCommand, StudioError, Task, TransformDirection,
-    check_image, compare, correct, mark_calibration, measure_on, methods, read_calibration,
-    read_observations, save_calibration, save_png, transform, validate_with,
+    About, Correction, Decider, JudgingViews, MeasureRequest, MeasureTool, MethodChoice,
+    MethodKind, Progress, Runner, Source, Studio, StudioCommand, StudioError, Task,
+    TransformDirection, check_image, compare, correct, mark_calibration, measure_on, methods,
+    read_calibration, read_observations, save_calibration, save_png, transform, validate_with,
 };
 use ov_core::{CancellationToken, Literal, PortId, Registry, Value};
 use ov_engine::Overwrite;
@@ -972,7 +972,7 @@ fn carry_out(registry: Registry, action: CalibrationAction) -> Outcome {
             note,
             json,
         } => {
-            let saved = mark_calibration(&runner, &calibration, &status, &note)?;
+            let saved = mark_calibration(&runner, &calibration, &status, &note, Decider::Person)?;
             if json {
                 print_json("openvision.calibration-status", &Marked { saved, status })?;
             } else {

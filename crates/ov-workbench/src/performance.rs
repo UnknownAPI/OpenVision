@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Workbench, refused};
 
 /// Values for a run beside those of the workflow.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "workbench/"))]
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]

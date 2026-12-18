@@ -58,6 +58,7 @@ import type { TypeId } from '$lib/bindings/TypeId';
 import type { ExpressionCheck } from '$lib/bindings/ExpressionCheck';
 import type { ExpressionTarget } from '$lib/bindings/ExpressionTarget';
 import type { TypeMap } from '$lib/types';
+import type { ViewedImage } from '$lib/assistant/assistant.svelte';
 import { outputPath, outputsAt, valueKey } from '$lib/viewer/overlays';
 import type { Overlay } from '$lib/bindings/Overlay';
 import { freshGroupId } from '$lib/graph/groups';
@@ -312,6 +313,8 @@ export class AppModel {
   readonly memory = new Memory({}, () => this.#remember());
   /** Where the person looks in the picture, when it is not all of it: its size, the point in the middle, the zoom. */
   imageView = $state.raw<ImageView | null>(null);
+  /** The image the picture shows now and the part of it in view; transient, set by the viewer. */
+  viewing = $state.raw<ViewedImage | null>(null);
   /** What the canvas shows, or showed when it went away, and where in the window. */
   seen: { epoch: number; scope: SubgraphId | null; pane: number | null; viewport: { x: number; y: number; zoom: number }; left: number; top: number } | null = null;
   readonly #end: () => void;
@@ -1452,6 +1455,18 @@ export class AppModel {
   removeLayer(key: string): void {
     if (this.overlayAlone === key) this.overlayAlone = null;
     this.layers = this.layers.filter((layer) => layer.key !== key);
+  }
+
+  /** Shows the run's image of this handle in the viewer; `false` when the last run has none such (a later run replaced it). */
+  showHandle(handle: number): boolean {
+    for (const [node, outputs] of Object.entries(this.run?.node_outputs ?? {})) {
+      const found = (outputs ?? []).find((o) => o.image?.handle === handle);
+      if (found) {
+        this.showImage({ node, port: found.port });
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Shows an image of the run in the viewer, and the viewer when it was put away. */

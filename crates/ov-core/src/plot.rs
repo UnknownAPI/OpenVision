@@ -33,6 +33,7 @@ pub const MAX_PLOT_PARTS: usize = 64;
 pub const MAX_PLOT_MARKERS: usize = 1_000;
 
 /// A chart of numbers.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Plot {
@@ -58,6 +59,7 @@ pub struct Plot {
     pub along: Option<PlotPlacement>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlotAxis {
@@ -78,6 +80,7 @@ impl PlotAxis {
 }
 
 /// Which vertical axis a series, marker or level belongs to.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -88,6 +91,7 @@ pub enum PlotSide {
 }
 
 /// How a series is drawn.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -99,6 +103,7 @@ pub enum SeriesKind {
 }
 
 /// One series: `y[i]` at `x[i]`; a `None` is a gap (no sample there).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlotSeries {
@@ -157,6 +162,7 @@ impl PlotSeries {
 
 /// What a marked position is. Frontends show it by shape and text, not by
 /// colour alone.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -172,6 +178,7 @@ pub enum MarkerState {
 }
 
 /// A position of interest on the x axis.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlotMarker {
@@ -195,6 +202,7 @@ pub struct PlotMarker {
 }
 
 /// A horizontal line.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlotLevel {
@@ -207,6 +215,7 @@ pub struct PlotLevel {
 /// Where a plot's x axis lies in an image: `x_from` at `from`, `x_to` at
 /// `to`, linearly, in coordinates of `frame`; a band `half_width` wide
 /// either side when the plot sums across one (a caliper).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlotPlacement {
@@ -351,6 +360,7 @@ impl PlotDefinition {
 }
 
 /// One plottable value inside an output: where it is, for people.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlotEntry {

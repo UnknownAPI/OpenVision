@@ -10,6 +10,7 @@ use crate::{Metric, MetricsError, reason};
 
 /// How to resample.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BootstrapOptions {
     pub resamples: u32,
@@ -32,6 +33,7 @@ impl Default for BootstrapOptions {
 /// and cannot reach values the sample does not hold: for a proportion of
 /// which no event was seen it is `[0, 0]`; use an exact interval there.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BootstrapInterval {
     /// What was asked for, the seed included: the same options and data

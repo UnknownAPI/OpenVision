@@ -1,0 +1,251 @@
+{
+  "benchmark": "visa-100",
+  "stage": 1,
+  "name": "tool discovery",
+  "model": "google/gemini-4-hydrogen",
+  "endpoint": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T12:03:08.329Z",
+  "tool_count": 52,
+  "calls": [
+    {
+      "tool": "server_info",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 3
+    },
+    {
+      "tool": "catalog_summary",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 2
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 7
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "optimize_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 2
+    },
+    {
+      "tool": "workbench_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "limit": 50,
+        "category": "Image"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 5
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "limit": 50,
+        "category": "Segmentation",
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "category": "Inspection",
+        "limit": 50
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "limit": 50,
+        "category": "Features",
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "category": "AI",
+        "limit": 50
+      },
+      "ok": true,
+      "code": null,
+      "ms": 4
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "limit": 50,
+        "kind": "nodes",
+        "category": "AI/Anomaly"
+      },
+      "ok": true,
+      "code": null,
+      "ms": 3
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "extension": "openvision.onnx",
+        "kind": "nodes",
+        "limit": 50
+      },
+      "ok": true,
+      "code": null,
+      "ms": 2
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "extension": "openvision.ai",
+        "limit": 50
+      },
+      "ok": true,
+      "code": null,
+      "ms": 6
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "limit": 100,
+        "query": "image",
+        "extension": "openvision.std"
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "ms": 7
+    }
+  ],
+  "turns": [
+    {
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 9696,
+        "completion_tokens": 145,
+        "total_tokens": 9841,
+        "cost": 0.0156315,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0156315,
+          "upstream_inference_prompt_cost": 0.014544,
+          "upstream_inference_completions_cost": 0.0010875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 72,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "text": "",
+      "tool_calls": 8,
+      "usage": {
+        "prompt_tokens": 22545,
+        "completion_tokens": 408,
+        "total_tokens": 22953,
+        "cost": 0.0368775,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0368775,
+          "upstream_inference_prompt_cost": 0.0338175,
+          "upstream_inference_completions_cost": 0.00306
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 167,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "text": "",
+      "tool_calls": 1,
+      "usage": {
+        "prompt_tokens": 35939,
+        "completion_tokens": 811,
+        "total_tokens": 36750,
+        "cost": 0.02786295,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 22546,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02786295,
+          "upstream_inference_prompt_cost": 0.02178045,
+          "upstream_inference_completions_cost": 0.0060825
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 777,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 68180,
+    "completion_tokens": 1364,
+    "cost": 0.08037195
+  },
+  "friction": [],
+  "seconds": 13,
+  "stop": "call budget",
+  "answer": null,
+  "errors": [
+    "search_catalog: invalid-arguments"
+  ],
+  "check": {
+    "passed": false,
+    "reason": "no answer (call budget)"
+  }
+}

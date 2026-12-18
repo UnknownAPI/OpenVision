@@ -27,6 +27,12 @@ impl WindowTasks {
         Self(Tasks::new("openvision-studio", limits))
     }
 
+    /// The tasks themselves, for work that is shown as it goes on (the
+    /// assistant's).
+    pub fn tasks(&self) -> Tasks {
+        self.0.clone()
+    }
+
     /// Those that have not ended, for the question before the window closes.
     pub fn active(&self) -> Vec<String> {
         let all = self.0.list().into_iter();

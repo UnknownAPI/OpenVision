@@ -18,4 +18,9 @@ problems: Record<string, number>,
 /**
  * Ground truth the condition made unusable, by reason.
  */
-left_out?: Record<string, number>, metrics: Array<MetricValue>, details: Details, };
+left_out?: Record<string, number>, metrics: Array<MetricValue>, details: Details, 
+/**
+ * What makes the metrics doubtful, said before anyone reads them: a
+ * workflow that predicts one class for every sample, for instance.
+ */
+cautions?: Array<string>, };

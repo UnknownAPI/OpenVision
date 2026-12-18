@@ -309,6 +309,23 @@ OV_UPDATE_FIXTURES=1 cargo test -p ov-cli --test frontend_fixtures   # src/test/
   and names are part of a component. Wording is professional English. A change is
   reviewed as the whole way a person goes, in light and dark, narrow and wide,
   with its popups open.
+- AI assistant (M9.5, docs/specifications/m9.5-integrated-ai-engineering-assistant.md,
+  ADR 0087 to 0091): every agent tool lives once, in `ov-agent`, for MCP
+  clients and the embedded assistant alike; no adapter implements a tool, a
+  permission or a confinement of its own. Permissions, approvals, budgets and
+  person-only decisions are enforced by `ov-agent` and the services, never by a
+  prompt; no tool changes a mode, grant, budget, root or transfer permission. HTTP
+  and provider SDKs only in provider crates; no model id hard-coded; keys only in the
+  platform credential store, never in a file, log, conversation or diagnostic;
+  nothing is sent at startup and nothing leaves the computer without the person's
+  consent for its kind. What the assistant changes is a proposal until a person
+  accepts it (one revision, one undo step). A value an answer states as measured
+  comes from a tool result; an LLM's visual estimate is never a measurement. Mock
+  providers test orchestration only and are never presented as a model's work; CI
+  needs no key. A request type an agent sends derives its schema (`schema`
+  feature, `schemars`) next to `ts`, and its doc comments are written for an agent
+  reader (units, frames, what a path is relative to); `ov_agent::schema` checks
+  every catalogued example against it (ADR 0092). Never hand-write a request schema.
 - Do not install system packages or publish releases without being asked.
 
 ## Git workflow
@@ -354,7 +371,7 @@ any time, so committed work is only safe once it is pushed.
   generated component in the running app before relying on it.
 - Svelte Flow invokes `onselectionchange` inside one of its effects: wrap
   model access in `untrack` there (see `GraphCanvas.svelte`).
-- `pnpm e2e` runs thirty-five scenarios (`sizes.mjs` the window at four sizes, scales 1 and 2, light and dark; `keyboard.mjs` a way through the window by the keyboard alone; `journeys.mjs` ways through several parts: a node explained, a change compared and committed, a sample of a study carried to the debugger; `picture.mjs` looking, drawing, painting and stepping at the pace of a hand; `window.mjs` the window itself: panels, keys, folder, tabs, opened again; `placing.mjs` a node from the library to the graph; `wiring.mjs` connections let go of in empty space, what belongs to a node, back and forth; `interaction.mjs` measures how the window
+- `pnpm e2e` runs thirty-six scenarios (`assistant.mjs` the assistant answered by a scripted fixture: a node explained, a proposal reviewed, accepted and undone, the conversation kept; `sizes.mjs` the window at four sizes, scales 1 and 2, light and dark; `keyboard.mjs` a way through the window by the keyboard alone; `journeys.mjs` ways through several parts: a node explained, a change compared and committed, a sample of a study carried to the debugger; `picture.mjs` looking, drawing, painting and stepping at the pace of a hand; `window.mjs` the window itself: panels, keys, folder, tabs, opened again; `placing.mjs` a node from the library to the graph; `wiring.mjs` connections let go of in empty space, what belongs to a node, back and forth; `interaction.mjs` measures how the window
   follows the hand, docs/interaction-performance.md; `engineering.mjs` covers profile, cache, trying values,
   debugger, recordings; `optimization.mjs` a search, comparison, choice and stopping; `app.mjs` is their shared helper; `dataset-studio.mjs` annotates and
   evaluates a dataset; `training.mjs` trains, compares, exports, evaluates and

@@ -101,6 +101,23 @@ fn an_agent_proposes_evaluates_and_leaves_decisions_to_people() {
     assert_eq!(a.ask("data_run", propose(true)).unwrap_err(), "wrong-tool");
     let would = a.ask("data_run", propose(false)).unwrap();
     assert_eq!(would["proposal"]["annotations"], 3);
+    // Running a workflow on samples is a run, and says what each gave.
+    let ran = a
+        .ask("data_run", json!({"op": "run_samples", "workflow": {"path": "find.ovflow.json"}, "request": {"limit": 5}}))
+        .unwrap();
+    assert_eq!(ran["failed"], 0, "{ran}");
+    assert!(
+        ran["samples"].as_u64().unwrap() > 0 && ran["runs"][0]["outputs"].is_object(),
+        "{ran}"
+    );
+    assert_eq!(
+        a.ask(
+            "data_ask",
+            json!({"op": "run_samples", "workflow": {"path": "find.ovflow.json"}, "request": {}})
+        )
+        .unwrap_err(),
+        "wrong-tool"
+    );
     assert!(
         would["proposal"]["edit"].is_string(),
         "the change itself is not sent"
@@ -143,6 +160,20 @@ fn an_agent_proposes_evaluates_and_leaves_decisions_to_people() {
         (seen.images.len(), &seen.json["source_width"]),
         (1, &json!(40))
     );
+    // A detail at full resolution, and several samples as thumbnails.
+    let detail = json!({"dataset": "parts", "sample": "s000002", "region": {"x": 4, "y": 2, "width": 10, "height": 8}});
+    let seen = a.0.call("data_image", detail, None).unwrap();
+    assert_eq!(
+        (
+            seen.json["preview_width"].clone(),
+            seen.json["full_resolution"].clone()
+        ),
+        (json!(10), json!(true))
+    );
+    let sheet = json!({"dataset": "parts", "samples": ["s000001", "s000002"], "max_dimension": 16});
+    let seen = a.0.call("data_image", sheet, None).unwrap();
+    assert_eq!(seen.images.len(), 2);
+    assert_eq!(seen.json["images"][1]["sample"], "s000002");
 }
 
 #[test]

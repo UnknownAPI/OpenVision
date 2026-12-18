@@ -5,6 +5,7 @@
 //! editing rules and execution live in `ov-session` and `ov-engine`, where
 //! they are tested without a window.
 
+mod assistant;
 pub mod check;
 mod data;
 mod documents;
@@ -1223,8 +1224,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .manage(tasks::WindowTasks::new())
         .manage(learning::Demonstrations::default())
         .manage(studio::StudioState::new(registry.clone()))
+        .manage(assistant::AssistantState::new(registry.clone()))
         .manage(data::DataState::new(registry, host, installed))
         .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                window.state::<assistant::AssistantState>().stop();
+            }
             let WindowEvent::CloseRequested { api, .. } = event else {
                 return;
             };
@@ -1235,6 +1240,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             // Nothing here goes on without the window (docs/tasks.md).
             let mut working = window.state::<tasks::WindowTasks>().active();
             working.extend(window.state::<data::DataState>().working());
+            // The assistant's work is among the window's tasks.
             let mut why = Vec::new();
             if !unsaved.is_empty() {
                 why.push(format!("Not saved: {}.", unsaved.join(" and ")));
@@ -1332,6 +1338,31 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             });
         })
         .invoke_handler(tauri::generate_handler![
+            assistant::assistant_settings,
+            assistant::assistant_configure,
+            assistant::assistant_models,
+            assistant::assistant_start,
+            assistant::assistant_attach,
+            assistant::assistant_send,
+            assistant::assistant_progress,
+            assistant::assistant_proceed,
+            assistant::assistant_cancel,
+            assistant::assistant_state,
+            assistant::assistant_accept,
+            assistant::assistant_try,
+            assistant::assistant_policy,
+            assistant::assistant_rename_conversation,
+            assistant::assistant_export_to,
+            assistant::assistant_set_policy,
+            assistant::assistant_reject,
+            assistant::assistant_decide,
+            assistant::assistant_consent,
+            assistant::assistant_mode,
+            assistant::assistant_rename,
+            assistant::assistant_conversations,
+            assistant::assistant_conversation,
+            assistant::assistant_delete_conversation,
+            assistant::assistant_export,
             export_output,
             inspect_resource,
             reference_resource,

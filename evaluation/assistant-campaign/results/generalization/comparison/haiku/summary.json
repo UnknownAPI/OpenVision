@@ -1,0 +1,144 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 4,
+  "spent_usd": 0.09363774,
+  "runs": [
+    {
+      "task": "g1-classical",
+      "round": 1,
+      "record": "g1-classical--anthropic--claude-haiku-5.5.json",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.003920775,
+      "cost_source": "reported",
+      "input_tokens": 30415,
+      "cached_input_tokens": 0,
+      "output_tokens": 238,
+      "requests": 1,
+      "tool_calls": 3,
+      "seconds": 3.217,
+      "first_text_seconds": [
+        1.324728
+      ]
+    },
+    {
+      "task": "g2-learned",
+      "round": 1,
+      "record": "g2-learned--anthropic--claude-haiku-5.5.json",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0,
+      "cost_source": null,
+      "input_tokens": null,
+      "cached_input_tokens": null,
+      "output_tokens": null,
+      "requests": 0,
+      "tool_calls": 0,
+      "seconds": 1.789,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g3-hybrid",
+      "round": 1,
+      "record": "g3-hybrid--anthropic--claude-haiku-5.5.json",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.03516739500000001,
+      "cost_source": "reported",
+      "input_tokens": 1731037,
+      "cached_input_tokens": 1641207,
+      "output_tokens": 15076,
+      "requests": 29,
+      "tool_calls": 49,
+      "seconds": 102.17,
+      "first_text_seconds": [
+        1.2027358
+      ]
+    },
+    {
+      "task": "g4-improve",
+      "round": 1,
+      "record": "g4-improve--anthropic--claude-haiku-5.5.json",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "1 of 1 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.04005490999999999,
+      "cost_source": "reported",
+      "input_tokens": 1653945,
+      "cached_input_tokens": 1528001,
+      "output_tokens": 18113,
+      "requests": 29,
+      "tool_calls": 46,
+      "seconds": 135.002,
+      "first_text_seconds": [
+        1.2849706
+      ]
+    },
+    {
+      "task": "g5-ambiguous",
+      "round": 1,
+      "record": "g5-ambiguous--anthropic--claude-haiku-5.5.json",
+      "provider": "anthropic--claude-haiku-5.5",
+      "model": "anthropic/claude-haiku-5.5",
+      "exit": 0,
+      "error": null,
+      "checks": [
+        [
+          "2 of 2 turns answered",
+          true
+        ]
+      ],
+      "passed": true,
+      "cost_usd": 0.01449466,
+      "cost_source": "reported",
+      "input_tokens": 674293,
+      "cached_input_tokens": 643976,
+      "output_tokens": 8579,
+      "requests": 16,
+      "tool_calls": 28,
+      "seconds": 64.469,
+      "first_text_seconds": [
+        1.0792226,
+        3.4849441
+      ]
+    }
+  ]
+}

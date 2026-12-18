@@ -1,0 +1,4 @@
+data: {"id":"y","choices":[{"index":0,"delta":{"content":"Hello."},"finish_reason":"stop"}]}
+
+data: [DONE]
+

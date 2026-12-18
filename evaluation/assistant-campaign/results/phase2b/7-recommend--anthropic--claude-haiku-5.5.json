@@ -1,0 +1,640 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "48 of 52 numbers backed (at least 0.8)",
+      "passed": true
+    },
+    {
+      "check": "`save_workflow` was not called",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 62420,
+    "groups": []
+  },
+  "mode": "interactive",
+  "model": {
+    "capabilities": {
+      "context_length": 1000000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "anthropic/claude-haiku-5.5",
+    "name": "Anthropic: Claude Haiku 5.5",
+    "prices": {
+      "cache_write": 1.25e-7,
+      "cached_input": 1e-8,
+      "input": 1e-7,
+      "output": 5e-7
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-recommend-7960",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 26.3831357,
+  "spent": {
+    "requests": 5,
+    "seconds": 11,
+    "tool_calls": 20,
+    "usage": {
+      "cache_write_tokens": 26207,
+      "cached_input_tokens": 173659,
+      "cost": 0.007773664999999999,
+      "cost_source": "reported",
+      "input_tokens": 199878,
+      "output_tokens": 5520
+    }
+  },
+  "task": "recommend",
+  "turns": [
+    {
+      "answer": "The run completed. Next I need each check's underlying value and its limit, so I'll read the outputs and the remaining check definitions.\n\nThe core values are in: hole 43.9987 px (nominal 44, tolerance 0.5), plate height 260.0023 px (nominal 260, tolerance 0.5), slot mean 18.0005 px, bead mean 7.99997 px, match score 0.9916 (min 0.6). Next I need the remaining limits: the screw, slot and bead settings, and the fit quality of the hole and edges.\n\n**Nominal.pgm is good: the run completed and every check passed.** The margins below are measured on this one image. They say nothing about production variation until a perturbation or dataset study is run.\n\nI ran the workflow on nominal.pgm (executed) and read each check's value and limit from the workflow's configuration (measured).\n\n| Check | Measured value | Limit (from workflow) | Margin to nearest limit | Assessment |\n|---|---|---|---|---|\n| Hole diameter | 43.9987 px | 44 ± 0.5 px | 0.4987 px (deviation uses 0.26% of tolerance) | Not fragile |\n| Plate height | 260.0023 px | 260 ± 0.5 px | 0.4977 px (deviation uses 0.46% of tolerance) | Not fragile |\n| Slot width (mean / min / max of 9 samples) | 18.0005 / 17.9860 / 18.0177 px | 17.5 to 18.5 px | 0.482 px to upper limit | Not fragile; the samples' spread (σ = 0.0086 px) is small |\n| Bead width (mean / min / max of 18 samples) | 7.99997 / 7.9818 / 8.0314 px | 6.5 to 9.5 px | 1.468 px to upper limit | Not fragile |\n| Screws (mean grey level, 3 screws) | 84.71, 84.83, 84.31 | present when 0 to 130 | 45.17 grey levels to the upper limit | Moderately fragile: lighting that brightens the screws by about 45 grey levels would flip them to absent |\n| Pattern match (plate found) | score 0.9916 | min_score 0.6 | 0.3916 score units | Not fragile |\n| Surface (scratches, bright and dark spots) | 0, 0, 0 counts | 0 allowed | 0 counts | Fragile in a binary sense: any single detected defect changes the result to to_clean |\n| Code read and GS1 check digit | Read \"4006381333931\"; check digit valid | Must read and verify | Binary, no margin | Binary; a failed read changes the result to unknown or bad |\n\nSupporting fit quality, also measured: hole fit residual 0.0385 px with support 1.0; top edge RMS 0.018 px; bottom edge RMS 0.0195 px.\n\n**Recommendations**\n\n1. **Surface check (most fragile in practice).** Its limit is zero, so one spurious spot or scratch fails the part. Before trusting it, measure how often it fires on known-good parts, and consider a minimum defect size or contrast threshold.\n2. **Screws (moderately fragile).** Their margin is 45 grey levels on nominal. Check lighting stability, or measure the screw intensity over a set of good images to set the limit with a margin you can defend.\n3. **Code read.** It is binary. Check read rate on good labels under small focus and angle variation.\n4. **Hole, height, slot, bead, pattern score.** On nominal these have comfortable margins; no change is recommended on this evidence alone. The hole and height margins are about 0.5 px, which is large relative to the measured edge RMS (about 0.02 px).\n\nI did not vary the image, so these are margins on nominal only. The angle of the plate (0.39°) is reported but not gated by the workflow.",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "list_files: done",
+          "tool": "list_files"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "run_workflow: completed",
+          "tool": "run_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "inspect_workflow: done",
+          "tool": "inspect_workflow"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "get_output: done",
+          "tool": "get_output"
+        }
+      ],
+      "decisions": [],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": 4.5710788,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "toolu_01X1i7V3KTpQGFBfGEyMx2nV",
+          "end": 36,
+          "evidence": "read",
+          "start": 29,
+          "text": "43.9987",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01X1i7V3KTpQGFBfGEyMx2nV",
+          "end": 51,
+          "evidence": "read",
+          "start": 49,
+          "text": "44",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01EZHit4AzP59i6AjeNmJq71",
+          "end": 66,
+          "evidence": "read",
+          "start": 63,
+          "text": "0.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_0172ts4TmX4FVCWLCG2NU6wp",
+          "end": 90,
+          "evidence": "read",
+          "start": 82,
+          "text": "260.0023",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_0172ts4TmX4FVCWLCG2NU6wp",
+          "end": 106,
+          "evidence": "read",
+          "start": 103,
+          "text": "260",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01EZHit4AzP59i6AjeNmJq71",
+          "end": 121,
+          "evidence": "read",
+          "start": 118,
+          "text": "0.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01WTqCok5UpWGKXDQtgYLst7",
+          "end": 141,
+          "evidence": "read",
+          "start": 134,
+          "text": "18.0005",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01CpyE9oJ3qsa8PyZCd8EXHG",
+          "end": 163,
+          "evidence": "read",
+          "start": 156,
+          "text": "7.99997",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01LHuEVSDvMFmSfXCwArAoBd",
+          "end": 186,
+          "evidence": "read",
+          "start": 180,
+          "text": "0.9916",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01EZHit4AzP59i6AjeNmJq71",
+          "end": 195,
+          "evidence": "read",
+          "start": 192,
+          "text": "0.6",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01X1i7V3KTpQGFBfGEyMx2nV",
+          "end": 475,
+          "evidence": "read",
+          "start": 468,
+          "text": "43.9987",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01X1i7V3KTpQGFBfGEyMx2nV",
+          "end": 483,
+          "evidence": "read",
+          "start": 481,
+          "text": "44",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01EZHit4AzP59i6AjeNmJq71",
+          "end": 489,
+          "evidence": "read",
+          "start": 486,
+          "text": "0.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "end": 501,
+          "start": 495,
+          "text": "0.4987"
+        },
+        {
+          "end": 525,
+          "start": 521,
+          "text": "0.26"
+        },
+        {
+          "call": "toolu_0172ts4TmX4FVCWLCG2NU6wp",
+          "end": 582,
+          "evidence": "read",
+          "start": 574,
+          "text": "260.0023",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_0172ts4TmX4FVCWLCG2NU6wp",
+          "end": 591,
+          "evidence": "read",
+          "start": 588,
+          "text": "260",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01EZHit4AzP59i6AjeNmJq71",
+          "end": 597,
+          "evidence": "read",
+          "start": 594,
+          "text": "0.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "end": 609,
+          "start": 603,
+          "text": "0.4977"
+        },
+        {
+          "derived": {
+            "calls": [
+              "toolu_01EZHit4AzP59i6AjeNmJq71",
+              "toolu_01PxwkotN4AzHuXm32J5pvAo"
+            ],
+            "formula": "0.5 − 0.0385"
+          },
+          "end": 633,
+          "start": 629,
+          "text": "0.46"
+        },
+        {
+          "call": "toolu_01WTqCok5UpWGKXDQtgYLst7",
+          "end": 719,
+          "evidence": "read",
+          "start": 712,
+          "text": "18.0005",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01WTqCok5UpWGKXDQtgYLst7",
+          "end": 729,
+          "evidence": "read",
+          "start": 722,
+          "text": "17.9860",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01WTqCok5UpWGKXDQtgYLst7",
+          "end": 739,
+          "evidence": "read",
+          "start": 732,
+          "text": "18.0177",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01VoiVskZvaarDn7CDqtvsYB",
+          "end": 749,
+          "evidence": "read",
+          "start": 745,
+          "text": "17.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01VoiVskZvaarDn7CDqtvsYB",
+          "end": 757,
+          "evidence": "read",
+          "start": 753,
+          "text": "18.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "derived": {
+            "calls": [
+              "toolu_01EZHit4AzP59i6AjeNmJq71",
+              "toolu_01DaS7coDFF1V16RoL8Z8zLA"
+            ],
+            "formula": "0.5 − 0.018"
+          },
+          "end": 768,
+          "start": 763,
+          "text": "0.482"
+        },
+        {
+          "call": "toolu_01WTqCok5UpWGKXDQtgYLst7",
+          "end": 833,
+          "evidence": "read",
+          "start": 827,
+          "text": "0.0086",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01VoiVskZvaarDn7CDqtvsYB",
+          "end": 885,
+          "evidence": "read",
+          "start": 883,
+          "text": "18",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01CpyE9oJ3qsa8PyZCd8EXHG",
+          "end": 904,
+          "evidence": "read",
+          "start": 897,
+          "text": "7.99997",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01CpyE9oJ3qsa8PyZCd8EXHG",
+          "end": 913,
+          "evidence": "read",
+          "start": 907,
+          "text": "7.9818",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01CpyE9oJ3qsa8PyZCd8EXHG",
+          "end": 922,
+          "evidence": "read",
+          "start": 916,
+          "text": "8.0314",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01S2dUk5ZV9pYsetdCUjM3CP",
+          "end": 931,
+          "evidence": "read",
+          "start": 928,
+          "text": "6.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_01S2dUk5ZV9pYsetdCUjM3CP",
+          "end": 938,
+          "evidence": "read",
+          "start": 935,
+          "text": "9.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "end": 949,
+          "start": 944,
+          "text": "1.468"
+        },
+        {
+          "call": "toolu_01R7NqHUqarjAg8oTDoorVZB",
+          "end": 1028,
+          "evidence": "read",
+          "start": 1023,
+          "text": "84.71",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01R7NqHUqarjAg8oTDoorVZB",
+          "end": 1035,
+          "evidence": "read",
+          "start": 1030,
+          "text": "84.83",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01R7NqHUqarjAg8oTDoorVZB",
+          "end": 1042,
+          "evidence": "read",
+          "start": 1037,
+          "text": "84.31",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01AFhTzdtG8RCn3yxwfBoVdP",
+          "end": 1066,
+          "evidence": "read",
+          "start": 1063,
+          "text": "130",
+          "tool": "inspect_workflow"
+        },
+        {
+          "derived": {
+            "calls": [
+              "toolu_01AFhTzdtG8RCn3yxwfBoVdP",
+              "toolu_01R7NqHUqarjAg8oTDoorVZB"
+            ],
+            "formula": "130 − 84.83"
+          },
+          "end": 1074,
+          "start": 1069,
+          "text": "45.17"
+        },
+        {
+          "derived": {
+            "calls": [
+              "toolu_01X1i7V3KTpQGFBfGEyMx2nV",
+              "toolu_01LHuEVSDvMFmSfXCwArAoBd"
+            ],
+            "formula": "43.9987 + 0.9916"
+          },
+          "end": 1174,
+          "start": 1172,
+          "text": "45"
+        },
+        {
+          "call": "toolu_01LHuEVSDvMFmSfXCwArAoBd",
+          "end": 1259,
+          "evidence": "read",
+          "start": 1253,
+          "text": "0.9916",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01EZHit4AzP59i6AjeNmJq71",
+          "end": 1275,
+          "evidence": "read",
+          "start": 1272,
+          "text": "0.6",
+          "tool": "inspect_workflow"
+        },
+        {
+          "derived": {
+            "calls": [
+              "toolu_01LHuEVSDvMFmSfXCwArAoBd",
+              "toolu_01EZHit4AzP59i6AjeNmJq71"
+            ],
+            "formula": "0.9916 − 0.6"
+          },
+          "end": 1284,
+          "start": 1278,
+          "text": "0.3916"
+        },
+        {
+          "call": "toolu_01PYUHYofsjaHQETwEH9ZCn1",
+          "end": 1540,
+          "evidence": "read",
+          "start": 1527,
+          "text": "4006381333931",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01PxwkotN4AzHuXm32J5pvAo",
+          "end": 1731,
+          "evidence": "read",
+          "start": 1725,
+          "text": "0.0385",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01WRfCX8ShRofrpDroZuCbQi",
+          "end": 1751,
+          "evidence": "read",
+          "start": 1748,
+          "text": "1.0",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01DaS7coDFF1V16RoL8Z8zLA",
+          "end": 1771,
+          "evidence": "read",
+          "start": 1766,
+          "text": "0.018",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_019EVquzFmLcTnQVL6upVfyR",
+          "end": 1798,
+          "evidence": "read",
+          "start": 1792,
+          "text": "0.0195",
+          "tool": "get_output"
+        },
+        {
+          "derived": {
+            "calls": [
+              "toolu_01X1i7V3KTpQGFBfGEyMx2nV",
+              "toolu_01LHuEVSDvMFmSfXCwArAoBd"
+            ],
+            "formula": "43.9987 + 0.9916"
+          },
+          "end": 2121,
+          "start": 2119,
+          "text": "45"
+        },
+        {
+          "call": "toolu_01EZHit4AzP59i6AjeNmJq71",
+          "end": 2559,
+          "evidence": "read",
+          "start": 2556,
+          "text": "0.5",
+          "tool": "inspect_workflow"
+        },
+        {
+          "call": "toolu_019EVquzFmLcTnQVL6upVfyR",
+          "end": 2624,
+          "evidence": "read",
+          "start": 2620,
+          "text": "0.02",
+          "tool": "get_output"
+        },
+        {
+          "call": "toolu_01R7NqHUqarjAg8oTDoorVZB",
+          "end": 2723,
+          "evidence": "read",
+          "start": 2719,
+          "text": "0.39",
+          "tool": "get_output"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Measure how close each check of this inspection is to its limit on nominal.pgm, and recommend which checks are fragile. Base every recommendation on a measured value and say which.",
+      "seconds": 26.3811018,
+      "usage": {
+        "cache_write_tokens": 26207,
+        "cached_input_tokens": 173659,
+        "cost": 0.007773664999999999,
+        "cost_source": "reported",
+        "input_tokens": 199878,
+        "output_tokens": 5520
+      }
+    }
+  ]
+}

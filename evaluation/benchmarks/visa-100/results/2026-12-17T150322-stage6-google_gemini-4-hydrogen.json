@@ -1,0 +1,1585 @@
+{
+  "benchmark": "visa-100",
+  "stage": 6,
+  "name": "training",
+  "model": "google/gemini-4-hydrogen",
+  "provider": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T15:03:22.526Z",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-phase1b",
+  "profile": "write",
+  "training_allowed": true,
+  "budget": {
+    "calls": 30,
+    "seconds": 3600,
+    "cost": 0.8
+  },
+  "environment": {
+    "commit": "e037d38",
+    "server": "ov-mcp",
+    "extensions": [
+      {
+        "description": "Demonstrates calibration contributed through the SDK: a target with discs of different sizes, the node that finds it, a scale from medians, and the straightness of an edge on the calibrated plane.",
+        "id": "example.calibration",
+        "license": "Apache-2.0",
+        "name": "Example Calibration Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributions to datasets and evaluation: a metadata field, a check, analyses, a metric, a transformation and a report.",
+        "id": "example.data",
+        "license": "Apache-2.0",
+        "name": "Example Dataset Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
+        "id": "example.imaging",
+        "license": "Apache-2.0",
+        "name": "Example Imaging Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
+        "id": "example.spatial",
+        "license": "Apache-2.0",
+        "name": "Example Spatial Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Models, tensor maps and inference over the registered backends.",
+        "id": "openvision.ai",
+        "license": "Apache-2.0",
+        "name": "OpenVision AI",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Calibration targets and their detection, planar and camera calibration, physical measurements, uncertainty and conformance.",
+        "id": "openvision.calibration",
+        "license": "Apache-2.0",
+        "name": "Calibration and Metrology",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reads QR Code, Data Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 through rxing (Apache-2.0). Decoding only, no print-quality grading.",
+        "id": "openvision.codes",
+        "license": "Apache-2.0",
+        "name": "Code Reading",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Built-in scalar and image types.",
+        "id": "openvision.core",
+        "license": "Apache-2.0",
+        "name": "OpenVision Core Types",
+        "version": "0.17.0"
+      },
+      {
+        "description": "Checks, formats and analyses of datasets.",
+        "id": "openvision.data",
+        "license": "Apache-2.0",
+        "name": "OpenVision Datasets",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reports of evaluation studies.",
+        "id": "openvision.eval",
+        "license": "Apache-2.0",
+        "name": "OpenVision Evaluation",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Learning paths, guides, concepts, algorithms and their parameters, comparisons of methods, problems, demonstrations, examples and a first tutorial.",
+        "id": "openvision.learn",
+        "license": "Apache-2.0",
+        "name": "Learning",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Runs ONNX models with Microsoft ONNX Runtime (MIT), loaded at run time.",
+        "id": "openvision.onnx",
+        "license": "Apache-2.0",
+        "name": "OpenVision ONNX Runtime",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Image-processing and analysis nodes backed by the OpenCV library (Apache-2.0). Calls OpenCV 4.14.0.",
+        "id": "openvision.opencv",
+        "license": "Apache-2.0",
+        "name": "OpenCV",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Searches for better settings: grid, random, local, Bayesian and evolutionary.",
+        "id": "openvision.search",
+        "license": "Apache-2.0",
+        "name": "OpenVision Search",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
+        "id": "openvision.std",
+        "license": "Apache-2.0",
+        "name": "OpenVision Standard Library",
+        "version": "0.3.0"
+      },
+      {
+        "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+        "id": "openvision.torch",
+        "license": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+        "name": "PyTorch",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Ways to choose samples for a review: what a model is unsure of, where two models disagree, and what is unlike everything annotated.",
+        "id": "openvision.train",
+        "license": "Apache-2.0",
+        "name": "OpenVision Training",
+        "version": "0.1.0"
+      }
+    ],
+    "training_backends": {
+      "answer": [
+        {
+          "architectures": [
+            {
+              "id": "example.linear",
+              "learns": true,
+              "tasks": [
+                "classification"
+              ],
+              "title": "Linear classifier"
+            }
+          ],
+          "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+          "id": "example.training",
+          "licence": "Apache-2.0",
+          "limitations": [
+            "One architecture, for demonstration."
+          ],
+          "name": "Example training",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "1.0.0"
+        },
+        {
+          "architectures": [
+            {
+              "id": "openvision.torch.classifier",
+              "learns": true,
+              "tasks": [
+                "classification",
+                "multi_label"
+              ],
+              "title": "Residual classifier"
+            },
+            {
+              "id": "openvision.torch.embedding",
+              "learns": true,
+              "tasks": [
+                "embedding"
+              ],
+              "title": "Vectors by contrast"
+            },
+            {
+              "id": "openvision.torch.detector",
+              "learns": true,
+              "tasks": [
+                "detection"
+              ],
+              "title": "Detector by centres"
+            },
+            {
+              "id": "openvision.torch.rotated_detector",
+              "learns": true,
+              "tasks": [
+                "rotated_detection",
+                "pose"
+              ],
+              "title": "Detector of turned rectangles"
+            },
+            {
+              "id": "openvision.torch.instances",
+              "learns": true,
+              "tasks": [
+                "instance_segmentation"
+              ],
+              "title": "Areas of single things"
+            },
+            {
+              "id": "openvision.torch.segmenter",
+              "learns": true,
+              "tasks": [
+                "semantic_segmentation"
+              ],
+              "title": "Encoder and decoder"
+            },
+            {
+              "id": "openvision.torch.points",
+              "learns": true,
+              "tasks": [
+                "keypoints"
+              ],
+              "title": "Points by maps"
+            },
+            {
+              "id": "openvision.torch.patchcore",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PatchCore"
+            },
+            {
+              "id": "openvision.torch.padim",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PaDiM"
+            },
+            {
+              "id": "openvision.torch.stfpm",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Student and teacher"
+            },
+            {
+              "id": "openvision.torch.autoencoder",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Reconstruction"
+            },
+            {
+              "id": "openvision.torch.reader",
+              "learns": true,
+              "tasks": [
+                "text"
+              ],
+              "title": "Reader of one line"
+            }
+          ],
+          "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+          "id": "openvision.torch",
+          "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+          "limitations": [
+            "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+            "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+            "The same numbers again are promised for one computer and one device only."
+          ],
+          "name": "PyTorch",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "0.1.0"
+        }
+      ],
+      "op": "backends",
+      "schema": "openvision.mcp.train_ask",
+      "schema_version": 1
+    },
+    "tools_global": 88,
+    "tools_in_session": 88,
+    "tools_hidden_by_permissions": [],
+    "onnx_runtime": "onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll",
+    "note": "phase 1b controlled comparison; worker from the main checkout's training/torch as in the baseline"
+  },
+  "calls": [
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "backend": "openvision.torch",
+          "op": "environment"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5625,
+      "result_bytes": 1223,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "experiments"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 87,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "tasks",
+          "version": "v0001"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 9,
+      "result_bytes": 2169,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 9309,
+      "images": 0
+    },
+    {
+      "tool": "guidance",
+      "arguments": {
+        "topic": "training"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 621,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "backend": "openvision.torch",
+          "op": "architecture",
+          "architecture": "openvision.torch.patchcore"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 2456,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "architecture": "openvision.torch.segmenter",
+          "op": "architecture",
+          "backend": "openvision.torch"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 4347,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "architecture",
+          "backend": "openvision.torch",
+          "architecture": "openvision.torch.classifier"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 5061,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "task": "anomaly",
+          "op": "outline",
+          "version": "v0001"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 690,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "task": "semantic_segmentation",
+          "op": "outline",
+          "version": "v0001"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 932,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "outline",
+          "task": "classification",
+          "version": "v0001"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 936,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "backends"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 2416,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "create"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 18628,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "export"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 859,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "evaluate"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 19083,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "review",
+          "definition": {
+            "picture": {
+              "width": 512,
+              "height": 512,
+              "fit": "letterbox"
+            },
+            "data": {
+              "test": [
+                "test"
+              ],
+              "task": "anomaly",
+              "trust": {
+                "without_difficult": false,
+                "reviewed_only": false
+              },
+              "training": {
+                "condition": {
+                  "partition": "train",
+                  "is": "partition"
+                }
+              },
+              "version": "v0001",
+              "validation": {
+                "condition": {
+                  "is": "partition",
+                  "partition": "validation"
+                }
+              },
+              "unmarked": "reviewed"
+            },
+            "initialization": {
+              "id": "fcn-resnet50-12"
+            },
+            "budget": {
+              "max_duration_s": 2400
+            },
+            "name": "PatchCore PCB1",
+            "backend": "openvision.torch",
+            "parameters": {
+              "blur": 4,
+              "most_cells": 100000,
+              "around": 3,
+              "share": 0.02,
+              "neighbours": 9
+            },
+            "precision": "fp32",
+            "architecture": "openvision.torch.patchcore",
+            "seed": 1,
+            "device": "cpu"
+          }
+        }
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request` at `/definition/budget/max_duration_s`: not-allowed, found 2400, expected {\"properties\":[\"checkpoints\",\"data_memory_mb\",\"disk_mb\",\"memory_mb\",\"seconds\",\"threads\"]}; `train_operations` with `op` gives the operation's complete schema",
+      "available": true,
+      "ms": 2,
+      "result_bytes": 306,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "review",
+          "definition": {
+            "architecture": "openvision.torch.segmenter",
+            "budget": {
+              "max_duration_s": 2400
+            },
+            "device": "cpu",
+            "initialization": {
+              "id": "fcn-resnet50-12"
+            },
+            "picture": {
+              "fit": "letterbox",
+              "height": 512,
+              "width": 512
+            },
+            "precision": "fp32",
+            "backend": "openvision.torch",
+            "data": {
+              "validation": {
+                "condition": {
+                  "is": "partition",
+                  "partition": "validation"
+                }
+              },
+              "training": {
+                "condition": {
+                  "partition": "train",
+                  "is": "partition"
+                }
+              },
+              "unmarked": "reviewed",
+              "test": [
+                "test"
+              ],
+              "trust": {
+                "reviewed_only": false,
+                "without_difficult": false
+              },
+              "version": "v0001",
+              "task": "semantic_segmentation"
+            },
+            "seed": 1,
+            "name": "Segmenter PCB1 ResNet50",
+            "parameters": {
+              "epochs": 20,
+              "batch_size": 4,
+              "learning_rate": 0.002,
+              "decoder_width": 32,
+              "encoder_rate": 0.1
+            }
+          }
+        },
+        "dataset": "dataset"
+      },
+      "ok": false,
+      "code": "invalid-arguments",
+      "message": "`request` at `/definition/budget/max_duration_s`: not-allowed, found 2400, expected {\"properties\":[\"checkpoints\",\"data_memory_mb\",\"disk_mb\",\"memory_mb\",\"seconds\",\"threads\"]}; `train_operations` with `op` gives the operation's complete schema",
+      "available": true,
+      "ms": 1,
+      "result_bytes": 306,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "definition": {
+            "initialization": {
+              "id": "fcn-resnet50-12"
+            },
+            "data": {
+              "version": "v0001",
+              "test": [
+                "test"
+              ],
+              "training": {
+                "condition": {
+                  "is": "partition",
+                  "partition": "train"
+                }
+              },
+              "trust": {
+                "without_difficult": false,
+                "reviewed_only": false
+              },
+              "unmarked": "reviewed",
+              "validation": {
+                "condition": {
+                  "partition": "validation",
+                  "is": "partition"
+                }
+              },
+              "task": "anomaly"
+            },
+            "backend": "openvision.torch",
+            "budget": {
+              "seconds": 2400
+            },
+            "device": "cpu",
+            "picture": {
+              "fit": "letterbox",
+              "width": 512,
+              "height": 512
+            },
+            "name": "PatchCore PCB1",
+            "parameters": {
+              "share": 0.02,
+              "most_cells": 100000,
+              "around": 3,
+              "neighbours": 9,
+              "blur": 4
+            },
+            "seed": 1,
+            "architecture": "openvision.torch.patchcore",
+            "precision": "fp32"
+          },
+          "op": "review"
+        }
+      },
+      "ok": false,
+      "code": "missing-weights",
+      "message": "`fcn-resnet50-12` needs its file: OpenVision downloads none. It is from huggingface.co/onnxmodelzoo/fcn-resnet50-12 (Apache-2.0)",
+      "available": true,
+      "ms": 2,
+      "result_bytes": 177,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "definition": {
+            "precision": "fp32",
+            "name": "Segmenter PCB1",
+            "picture": {
+              "height": 512,
+              "width": 512,
+              "fit": "letterbox"
+            },
+            "initialization": {
+              "id": "random"
+            },
+            "seed": 1,
+            "backend": "openvision.torch",
+            "data": {
+              "trust": {
+                "reviewed_only": false,
+                "without_difficult": false
+              },
+              "test": [
+                "test"
+              ],
+              "unmarked": "reviewed",
+              "training": {
+                "condition": {
+                  "is": "partition",
+                  "partition": "train"
+                }
+              },
+              "validation": {
+                "condition": {
+                  "partition": "validation",
+                  "is": "partition"
+                }
+              },
+              "version": "v0001",
+              "task": "semantic_segmentation"
+            },
+            "budget": {
+              "seconds": 2400
+            },
+            "device": "cpu",
+            "architecture": "openvision.torch.segmenter",
+            "parameters": {
+              "patience": 10,
+              "batch_size": 4,
+              "learning_rate": 0.002,
+              "epochs": 40,
+              "width": 16,
+              "blocks": 1,
+              "decoder_width": 32
+            }
+          },
+          "op": "review"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 2756,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "start"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 410,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "experiment"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 413,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "architecture",
+          "backend": "openvision.torch",
+          "architecture": "openvision.torch.stfpm"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 3804,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "op": "architecture",
+          "backend": "openvision.torch",
+          "architecture": "openvision.torch.detector"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 4581,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "create",
+        "form": "portable"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 4,
+      "result_bytes": 71447,
+      "images": 0
+    },
+    {
+      "tool": "list_files",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 153,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "review",
+          "definition": {
+            "seed": 1,
+            "budget": {
+              "seconds": 2400
+            },
+            "backend": "openvision.torch",
+            "data": {
+              "validation": {
+                "condition": {
+                  "partition": "validation",
+                  "is": "partition"
+                }
+              },
+              "unmarked": "reviewed",
+              "trust": {
+                "without_difficult": false,
+                "reviewed_only": false
+              },
+              "task": "semantic_segmentation",
+              "test": [
+                "test"
+              ],
+              "version": "v0001",
+              "training": {
+                "condition": {
+                  "partition": "train",
+                  "is": "partition"
+                }
+              },
+              "augmentation": {
+                "recipe": {
+                  "steps": [
+                    {
+                      "transformation": "openvision.flip_horizontal",
+                      "probability": 0.5
+                    },
+                    {
+                      "probability": 0.5,
+                      "transformation": "openvision.flip_vertical"
+                    }
+                  ]
+                },
+                "copies": 3
+              }
+            },
+            "precision": "fp32",
+            "picture": {
+              "fit": "letterbox",
+              "width": 512,
+              "height": 512
+            },
+            "parameters": {
+              "learning_rate": 0.002,
+              "patience": 15,
+              "balance": 0.75,
+              "width": 16,
+              "batch_size": 4,
+              "blocks": 1,
+              "decoder_width": 32,
+              "epochs": 60
+            },
+            "device": "cpu",
+            "initialization": {
+              "id": "random"
+            },
+            "architecture": "openvision.torch.segmenter",
+            "name": "Segmenter PCB1 Aug"
+          }
+        }
+      },
+      "ok": false,
+      "code": "unknown-contribution",
+      "message": "there is no transformation `openvision.flip_horizontal` (there are: example.transform.side_light, openvision.blur, openvision.brightness, openvision.contrast, openvision.crop, openvision.gamma, openvision.jpeg, openvision.mirror, openvision.noise, openvision.occlude, openvision.pad, openvision.perspective, openvision.resolution, openvision.rotate, openvision.saturation, openvision.shade, openvisio",
+      "available": true,
+      "ms": 1,
+      "result_bytes": 500,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "request": {
+          "definition": {
+            "architecture": "openvision.torch.classifier",
+            "seed": 1,
+            "name": "Classifier PCB1 Aug",
+            "data": {
+              "version": "v0001",
+              "validation": {
+                "condition": {
+                  "is": "partition",
+                  "partition": "validation"
+                }
+              },
+              "augmentation": {
+                "copies": 3,
+                "recipe": {
+                  "steps": [
+                    {
+                      "transformation": "openvision.flip_horizontal",
+                      "probability": 0.5
+                    },
+                    {
+                      "probability": 0.5,
+                      "transformation": "openvision.flip_vertical"
+                    }
+                  ]
+                }
+              },
+              "test": [
+                "test"
+              ],
+              "trust": {
+                "reviewed_only": false,
+                "without_difficult": false
+              },
+              "unmarked": "reviewed",
+              "task": "classification",
+              "training": {
+                "condition": {
+                  "partition": "train",
+                  "is": "partition"
+                }
+              }
+            },
+            "initialization": {
+              "id": "random"
+            },
+            "precision": "fp32",
+            "parameters": {
+              "dropout": 0.2,
+              "width": 16,
+              "learning_rate": 0.002,
+              "blocks": 1,
+              "batch_size": 8,
+              "balance": true,
+              "epochs": 50,
+              "patience": 15
+            },
+            "device": "cpu",
+            "backend": "openvision.torch",
+            "budget": {
+              "seconds": 2400
+            },
+            "picture": {
+              "width": 512,
+              "fit": "letterbox",
+              "height": 512
+            }
+          },
+          "op": "review"
+        },
+        "dataset": "dataset"
+      },
+      "ok": false,
+      "code": "unknown-contribution",
+      "message": "there is no transformation `openvision.flip_horizontal` (there are: example.transform.side_light, openvision.blur, openvision.brightness, openvision.contrast, openvision.crop, openvision.gamma, openvision.jpeg, openvision.mirror, openvision.noise, openvision.occlude, openvision.pad, openvision.perspective, openvision.resolution, openvision.rotate, openvision.saturation, openvision.shade, openvisio",
+      "available": true,
+      "ms": 2,
+      "result_bytes": 500,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "review",
+          "definition": {
+            "parameters": {
+              "epochs": 60,
+              "batch_size": 4,
+              "decoder_width": 32,
+              "width": 16,
+              "blocks": 1,
+              "patience": 15,
+              "learning_rate": 0.002
+            },
+            "budget": {
+              "seconds": 2400
+            },
+            "seed": 1,
+            "precision": "fp32",
+            "data": {
+              "validation": {
+                "condition": {
+                  "partition": "validation",
+                  "is": "partition"
+                }
+              },
+              "task": "detection",
+              "version": "v0001",
+              "training": {
+                "condition": {
+                  "partition": "train",
+                  "is": "partition"
+                }
+              },
+              "trust": {
+                "without_difficult": false,
+                "reviewed_only": false
+              },
+              "test": [
+                "test"
+              ],
+              "unmarked": "reviewed"
+            },
+            "picture": {
+              "height": 512,
+              "width": 512,
+              "fit": "letterbox"
+            },
+            "initialization": {
+              "id": "random"
+            },
+            "backend": "openvision.torch",
+            "name": "Detector PCB1",
+            "architecture": "openvision.torch.detector",
+            "device": "cpu"
+          }
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 2726,
+      "images": 0
+    },
+    {
+      "tool": "train_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "op": "review",
+          "definition": {
+            "name": "PCB1 Segmenter",
+            "picture": {
+              "height": 384,
+              "width": 512,
+              "fit": "letterbox"
+            },
+            "budget": {
+              "seconds": 2400
+            },
+            "backend": "openvision.torch",
+            "parameters": {
+              "patience": 20,
+              "epochs": 80,
+              "blocks": 1,
+              "decoder_width": 32,
+              "width": 16,
+              "batch_size": 4,
+              "learning_rate": 0.002,
+              "balance": 0.75
+            },
+            "architecture": "openvision.torch.segmenter",
+            "precision": "fp32",
+            "device": "cpu",
+            "seed": 1,
+            "data": {
+              "augmentation": {
+                "copies": 2,
+                "recipe": {
+                  "steps": [
+                    {
+                      "probability": 0.5,
+                      "transformation": "openvision.mirror"
+                    },
+                    {
+                      "ranges": {
+                        "angle": [
+                          -180,
+                          180
+                        ]
+                      },
+                      "transformation": "openvision.rotate",
+                      "probability": 0.5
+                    },
+                    {
+                      "probability": 0.5,
+                      "ranges": {
+                        "factor": [
+                          0.9,
+                          1.1
+                        ]
+                      },
+                      "transformation": "openvision.brightness"
+                    },
+                    {
+                      "probability": 0.5,
+                      "transformation": "openvision.contrast",
+                      "ranges": {
+                        "factor": [
+                          0.9,
+                          1.1
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "task": "semantic_segmentation",
+              "test": [
+                "test"
+              ],
+              "validation": {
+                "condition": {
+                  "is": "partition",
+                  "partition": "validation"
+                }
+              },
+              "training": {
+                "condition": {
+                  "partition": "train",
+                  "is": "partition"
+                }
+              },
+              "trust": {
+                "without_difficult": false,
+                "reviewed_only": false
+              },
+              "version": "v0001",
+              "unmarked": "reviewed"
+            },
+            "initialization": {
+              "id": "random"
+            }
+          }
+        }
+      },
+      "ok": false,
+      "code": "invalid-parameter",
+      "message": "`openvision.brightness` has no parameter `factor`",
+      "available": true,
+      "ms": 5,
+      "result_bytes": 100,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "form": "portable",
+        "op": "verify"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 353,
+      "images": 0
+    },
+    {
+      "tool": "train_operations",
+      "arguments": {
+        "op": "evaluate",
+        "form": "portable"
+      },
+      "ok": false,
+      "code": "budget-spent",
+      "message": "the call budget of this stage is spent",
+      "available": true,
+      "ms": 0,
+      "result_bytes": 84,
+      "images": 0
+    }
+  ],
+  "waits": [],
+  "turns": [
+    {
+      "at": 6,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 23853,
+        "completion_tokens": 513,
+        "total_tokens": 24366,
+        "cost": 0.039627,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.039627,
+          "upstream_inference_prompt_cost": 0.0357795,
+          "upstream_inference_completions_cost": 0.0038475
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 409,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 17723,
+        "assistant": 0,
+        "results": 0,
+        "images": 0,
+        "messages": 2
+      }
+    },
+    {
+      "at": 18,
+      "text": "",
+      "tool_calls": 7,
+      "usage": {
+        "prompt_tokens": 27936,
+        "completion_tokens": 611,
+        "total_tokens": 28547,
+        "cost": 0.01249455,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 23854,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.01249455,
+          "upstream_inference_prompt_cost": 0.00791205,
+          "upstream_inference_completions_cost": 0.0045825
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 344,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 17723,
+        "assistant": 653,
+        "results": 12788,
+        "images": 0,
+        "messages": 7
+      }
+    },
+    {
+      "at": 25,
+      "text": "",
+      "tool_calls": 6,
+      "usage": {
+        "prompt_tokens": 33117,
+        "completion_tokens": 808,
+        "total_tokens": 33925,
+        "cost": 0.02986605,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02986605,
+          "upstream_inference_prompt_cost": 0.02380605,
+          "upstream_inference_completions_cost": 0.00606
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 253,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 17723,
+        "assistant": 2132,
+        "results": 27194,
+        "images": 0,
+        "messages": 15
+      }
+    },
+    {
+      "at": 39,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 35373,
+        "completion_tokens": 1547,
+        "total_tokens": 36920,
+        "cost": 0.03879255,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03879255,
+          "upstream_inference_prompt_cost": 0.02719005,
+          "upstream_inference_completions_cost": 0.0116025
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1043,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 17723,
+        "assistant": 4558,
+        "results": 40105,
+        "images": 0,
+        "messages": 22
+      }
+    },
+    {
+      "at": 44,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 34563,
+        "completion_tokens": 287,
+        "total_tokens": 34850,
+        "cost": 0.02812755,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02812755,
+          "upstream_inference_prompt_cost": 0.02597505,
+          "upstream_inference_completions_cost": 0.0021525
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 181,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 17723,
+        "assistant": 6693,
+        "results": 32478,
+        "images": 0,
+        "messages": 27
+      }
+    },
+    {
+      "at": 53,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 37645,
+        "completion_tokens": 1219,
+        "total_tokens": 38864,
+        "cost": 0.03974055,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03974055,
+          "upstream_inference_prompt_cost": 0.03059805,
+          "upstream_inference_completions_cost": 0.0091425
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 399,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 17723,
+        "assistant": 7307,
+        "results": 42398,
+        "images": 0,
+        "messages": 31
+      }
+    },
+    {
+      "at": 73,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 39408,
+        "completion_tokens": 2232,
+        "total_tokens": 41640,
+        "cost": 0.04998255,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04998255,
+          "upstream_inference_prompt_cost": 0.03324255,
+          "upstream_inference_completions_cost": 0.01674
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1830,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 17723,
+        "assistant": 10693,
+        "results": 45054,
+        "images": 0,
+        "messages": 36
+      }
+    },
+    {
+      "at": 93,
+      "text": "No learned model was trained, exported, verified, or evaluated in this stage because the 30-call stage budget was exhausted during environment verification, architecture/initialization checks, schema discovery, and definition `review` probes before any experiment was created (`train_execute` `create`/`start`).\n\n---\n\n### 1. Environment & Dataset Readiness (`dataset`, `v0001`)\n- **`openvision.torch` environment is now installed and ready:**\n  - Folder: `C:\\Users\\birli\\Documents\\rust\\OpenVision\\training\\torch`\n  - Runtime: Python `3.13.16`, `torch 2.15.0+cpu`, `onnx 1.23.2`, `onnxruntime 1.32.0`, `numpy 2.5.5`, `pillow 13.0.0`, 16 CPU threads (`Intel64 Family 6 Model 204 Stepping 2`, `fp32`/`bf16`).\n- **Existing experiments & files:**\n  - `train_ask` (`experiments` on `dataset`): `[]` (no experiments exist).\n  - `list_files`: only `workflows/first.ovflow.json`.\n- **Learnable tasks (`train_ask` `tasks` on `v0001`):**\n  - `classification`, `multi_label` (`normal`: 36, `anomaly`: 24; `training: 60`, `validation: 20`).\n  - `detection`, `rotated_detection`, `semantic_segmentation`, `instance_segmentation`, `pose` (`defect`: 24; `training: 60`, `validation: 20`).\n\n---\n\n### 2. Architecture & Initialization Findings\n- **Pretrained-only anomaly architectures blocked without local weight files:**\n  - `openvision.torch.patchcore` (`anomaly`) and `openvision.torch.stfpm` (`anomaly`) only support `fcn-resnet50-12` and/or `squeezenet1.0-12` initializations.\n  - Reviewing `openvision.torch.patchcore` with `fcn-resnet50-12` failed with `missing-weights`: OpenVision downloads no weights automatically, and the local ONNX weights file is not present.\n- **Trainable from `random` weights (`cpu`, `fp32`):**\n  - `openvision.torch.segmenter` (`semantic_segmentation`), `openvision.torch.detector` (`detection`), and `openvision.torch.classifier` (`classification`) all support `initialization: {id: \"random\"}` and export to `onnx` / `onnx-int8` / `onnx-fp16`.\n  - **Reviewed definitions:**\n    - `openvision.torch.segmenter` (`Segmenter PCB1`, `512×512` letterbox, `width: 16`, `blocks: 1`, `decoder_width: 32`, `batch_size: 4`, `epochs: 40`, `patience: 10`, `budget: {seconds: 2400}`) passed `review` (`training: 60` with 24 `defect` masks; `validation: 20` with 8 `defect` masks; `test` locked 20 samples).\n    - `openvision.torch.detector` (`Detector PCB1`, `512×512` letterbox, `random`) passed `review` with warnings that 36 training and 12 validation samples (`normal` boards) have no `defect` objects.\n- **Augmentation catalog notes (from `review` validation errors):**\n  - Valid transformation names returned by the server include `openvision.mirror`, `openvision.rotate`, `openvision.translate`, `openvision.crop`, `openvision.zoom`, `openvision.brightness`, `openvision.contrast`, `openvision.gamma`, `openvision.blur`, `openvision.noise`, etc. (`openvision.flip_horizontal`/`flip_vertical` do not exist, and `openvision.brightness` does not take a `factor` parameter).\n\n---\n\n### 3. Recommended Immediate Action\nIn the next run (with no further schema discovery needed):\n1. Create (`train_execute` `create`) and start (`train_execute` `start`) an `openvision.torch.segmenter` (`semantic_segmentation`, `random` initialization, `balance: 0.75`, with valid `openvision.mirror` / `openvision.rotate` augmentations or clean `512×512` baseline) or `openvision.torch.classifier` (`classification`) within `budget: {seconds: 2400}`.\n2. Poll `train_ask` (`experiment`), then `export`, `verify` (`train_run`), and `evaluate` (`train_execute`) on `validation` (keeping `test` locked until final evaluation).\n\n```json\n{\"experiment\": null, \"architecture\": \"openvision.torch.segmenter\", \"task\": \"semantic_segmentation\", \"status\": \"not_created\", \"final_metrics\": {}}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 20076,
+        "completion_tokens": 2754,
+        "total_tokens": 22830,
+        "cost": 0.050769,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.050769,
+          "upstream_inference_prompt_cost": 0.030114,
+          "upstream_inference_completions_cost": 0.020655
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1617,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 17814,
+        "assistant": 12395,
+        "results": 40272,
+        "images": 0,
+        "messages": 41
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 251971,
+    "completion_tokens": 9971,
+    "cost": 0.28939980000000004
+  },
+  "seconds": 93,
+  "stop": "call budget",
+  "answer": "No learned model was trained, exported, verified, or evaluated in this stage because the 30-call stage budget was exhausted during environment verification, architecture/initialization checks, schema discovery, and definition `review` probes before any experiment was created (`train_execute` `create`/`start`).\n\n---\n\n### 1. Environment & Dataset Readiness (`dataset`, `v0001`)\n- **`openvision.torch` environment is now installed and ready:**\n  - Folder: `C:\\Users\\birli\\Documents\\rust\\OpenVision\\training\\torch`\n  - Runtime: Python `3.13.16`, `torch 2.15.0+cpu`, `onnx 1.23.2`, `onnxruntime 1.32.0`, `numpy 2.5.5`, `pillow 13.0.0`, 16 CPU threads (`Intel64 Family 6 Model 204 Stepping 2`, `fp32`/`bf16`).\n- **Existing experiments & files:**\n  - `train_ask` (`experiments` on `dataset`): `[]` (no experiments exist).\n  - `list_files`: only `workflows/first.ovflow.json`.\n- **Learnable tasks (`train_ask` `tasks` on `v0001`):**\n  - `classification`, `multi_label` (`normal`: 36, `anomaly`: 24; `training: 60`, `validation: 20`).\n  - `detection`, `rotated_detection`, `semantic_segmentation`, `instance_segmentation`, `pose` (`defect`: 24; `training: 60`, `validation: 20`).\n\n---\n\n### 2. Architecture & Initialization Findings\n- **Pretrained-only anomaly architectures blocked without local weight files:**\n  - `openvision.torch.patchcore` (`anomaly`) and `openvision.torch.stfpm` (`anomaly`) only support `fcn-resnet50-12` and/or `squeezenet1.0-12` initializations.\n  - Reviewing `openvision.torch.patchcore` with `fcn-resnet50-12` failed with `missing-weights`: OpenVision downloads no weights automatically, and the local ONNX weights file is not present.\n- **Trainable from `random` weights (`cpu`, `fp32`):**\n  - `openvision.torch.segmenter` (`semantic_segmentation`), `openvision.torch.detector` (`detection`), and `openvision.torch.classifier` (`classification`) all support `initialization: {id: \"random\"}` and export to `onnx` / `onnx-int8` / `onnx-fp16`.\n  - **Reviewed definitions:**\n    - `openvision.torch.segmenter` (`Segmenter PCB1`, `512×512` letterbox, `width: 16`, `blocks: 1`, `decoder_width: 32`, `batch_size: 4`, `epochs: 40`, `patience: 10`, `budget: {seconds: 2400}`) passed `review` (`training: 60` with 24 `defect` masks; `validation: 20` with 8 `defect` masks; `test` locked 20 samples).\n    - `openvision.torch.detector` (`Detector PCB1`, `512×512` letterbox, `random`) passed `review` with warnings that 36 training and 12 validation samples (`normal` boards) have no `defect` objects.\n- **Augmentation catalog notes (from `review` validation errors):**\n  - Valid transformation names returned by the server include `openvision.mirror`, `openvision.rotate`, `openvision.translate`, `openvision.crop`, `openvision.zoom`, `openvision.brightness`, `openvision.contrast`, `openvision.gamma`, `openvision.blur`, `openvision.noise`, etc. (`openvision.flip_horizontal`/`flip_vertical` do not exist, and `openvision.brightness` does not take a `factor` parameter).\n\n---\n\n### 3. Recommended Immediate Action\nIn the next run (with no further schema discovery needed):\n1. Create (`train_execute` `create`) and start (`train_execute` `start`) an `openvision.torch.segmenter` (`semantic_segmentation`, `random` initialization, `balance: 0.75`, with valid `openvision.mirror` / `openvision.rotate` augmentations or clean `512×512` baseline) or `openvision.torch.classifier` (`classification`) within `budget: {seconds: 2400}`.\n2. Poll `train_ask` (`experiment`), then `export`, `verify` (`train_run`), and `evaluate` (`train_execute`) on `validation` (keeping `test` locked until final evaluation).\n\n```json\n{\"experiment\": null, \"architecture\": \"openvision.torch.segmenter\", \"task\": \"semantic_segmentation\", \"status\": \"not_created\", \"final_metrics\": {}}\n```",
+  "errors": [
+    "train_ask: invalid-arguments",
+    "train_ask: invalid-arguments",
+    "train_ask: missing-weights",
+    "train_ask: unknown-contribution",
+    "train_ask: unknown-contribution",
+    "train_ask: invalid-parameter",
+    "train_operations: budget-spent"
+  ],
+  "check": {
+    "passed": false,
+    "experiments": [],
+    "reported": {
+      "experiment": null,
+      "architecture": "openvision.torch.segmenter",
+      "task": "semantic_segmentation",
+      "status": "not_created",
+      "final_metrics": {}
+    },
+    "reason": "no completed training"
+  },
+  "leakage": {
+    "checked": true,
+    "test_locked": true,
+    "test_uses": [],
+    "studies_naming_test": 0,
+    "experiments_naming_test": 0
+  }
+}

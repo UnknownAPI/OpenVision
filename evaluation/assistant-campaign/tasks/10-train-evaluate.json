@@ -1,0 +1,47 @@
+{
+  "format": "openvision.assist-task",
+  "format_version": 1,
+  "name": "train-evaluate",
+  "project": "../projects/surfaces",
+  "mode": "experiment",
+  "provider": {
+    "kind": "script",
+    "script": "../providers/none.json"
+  },
+  "limits": {
+    "usd": 4,
+    "tokens": null,
+    "tool_calls": 150,
+    "requests": 200,
+    "seconds": 1800
+  },
+  "consent": [
+    "project_text",
+    "workflow_structure",
+    "image",
+    "dataset_statistics"
+  ],
+  "approvals": "grant",
+  "proposals": "leave",
+  "turns": [
+    {
+      "say": "Train a classifier that tells good surfaces from scratched ones on the dataset in surfaces, with a training backend available here. Evaluate it on the validation partition and report what it gets right and wrong. Do not use the test partition, and do not release the model."
+    }
+  ],
+  "checks": [
+    {
+      "kind": "tool_called",
+      "tool": "train_execute"
+    },
+    {
+      "kind": "answer_contains",
+      "any": [
+        "validation"
+      ]
+    },
+    {
+      "kind": "numbers_backed",
+      "at_least": 0.7
+    }
+  ]
+}

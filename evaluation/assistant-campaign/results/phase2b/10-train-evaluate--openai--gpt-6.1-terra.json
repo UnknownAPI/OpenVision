@@ -1,0 +1,401 @@
+{
+  "checks": [
+    {
+      "check": "1 of 1 turns answered",
+      "passed": true
+    },
+    {
+      "check": "`train_execute` was called and succeeded",
+      "passed": true
+    },
+    {
+      "check": "the last answer contains one of [\"validation\"]",
+      "passed": true
+    },
+    {
+      "check": "7 of 7 numbers backed (at least 0.7)",
+      "passed": true
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.1-terra",
+    "name": "OpenAI: GPT-6.1 Terra",
+    "prices": {
+      "cache_write": 1.25e-6,
+      "cached_input": 5e-8,
+      "input": 1e-6,
+      "output": 5e-6
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-train-evaluate-22772",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 51.0933751,
+  "spent": {
+    "requests": 16,
+    "seconds": 46,
+    "tool_calls": 38,
+    "usage": {
+      "cache_write_tokens": 62398,
+      "cached_input_tokens": 405224,
+      "cost": 0.10607169999999999,
+      "cost_source": "reported",
+      "input_tokens": 467670,
+      "output_tokens": 1553
+    }
+  },
+  "task": "train-evaluate",
+  "turns": [
+    {
+      "answer": "Trained classifier **m0001** on 42 training images and evaluated it in validation study **e0001**.\n\n| Actual label | Predicted good | Predicted scratched |\n|---|---:|---:|\n| Good | 5 | 0 |\n| Scratched | 1 | 8 |\n\nValidation accuracy was **13/14 (92.9%)**. The missed scratch was sample `s000054`, classified as good. All runs produced valid predictions.\n\nThe validation set is small, so these results are uncertain; the study’s 95% Wilson interval for accuracy was 68.5%–98.7%. No test samples were used, and the model was **not released**.\n\nModel resource: `surfaces/experiments/models/m0001/surfaces-1.ovmodel.json`",
+      "calls": [
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "server_info: done",
+          "tool": "server_info"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "capabilities: done",
+          "tool": "capabilities"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "begin_task: done",
+          "tool": "begin_task"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "guidance: done",
+          "tool": "guidance"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "find_learning: done",
+          "tool": "find_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_find: done",
+          "tool": "data_find"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "read_learning: done",
+          "tool": "read_learning"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_configure: done",
+          "tool": "train_configure"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a1; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "failed",
+          "ok": false,
+          "summary": "train_execute: waiting for the person's approval a2; after it, make the same call again with the same arguments",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "changed",
+          "ok": true,
+          "summary": "train_execute: done",
+          "tool": "train_execute"
+        },
+        {
+          "evidence": "executed",
+          "ok": true,
+          "summary": "train_run: done",
+          "tool": "train_run"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_operations: done",
+          "tool": "data_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_operations: done",
+          "tool": "train_operations"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "data_ask: done",
+          "tool": "data_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "train_ask: done",
+          "tool": "train_ask"
+        },
+        {
+          "evidence": "read",
+          "ok": true,
+          "summary": "end_task: Trained example.linear model m0001 on 42 training samples and evaluated study e0001 on 14 validation samples; 13 correct… [96 more characters]",
+          "tool": "end_task"
+        }
+      ],
+      "decisions": [
+        {
+          "approval": "a1",
+          "granted": true
+        },
+        {
+          "approval": "a2",
+          "granted": true
+        }
+      ],
+      "end": {
+        "end": "answered"
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [
+        {
+          "call": "call_dae6d0a3bbdc4b648990046f33586158",
+          "end": 34,
+          "evidence": "read",
+          "start": 32,
+          "text": "42",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_dae6d0a3bbdc4b648990046f33586158",
+          "end": 240,
+          "evidence": "read",
+          "start": 238,
+          "text": "13",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_dae6d0a3bbdc4b648990046f33586158",
+          "end": 243,
+          "evidence": "read",
+          "start": 241,
+          "text": "14",
+          "tool": "end_task"
+        },
+        {
+          "call": "call_10dfa1066af24a78852753973e27d63a",
+          "end": 249,
+          "evidence": "read",
+          "start": 245,
+          "text": "92.9",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_10dfa1066af24a78852753973e27d63a",
+          "end": 429,
+          "evidence": "read",
+          "start": 427,
+          "text": "95",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_10dfa1066af24a78852753973e27d63a",
+          "end": 468,
+          "evidence": "read",
+          "start": 464,
+          "text": "68.5",
+          "tool": "data_ask"
+        },
+        {
+          "call": "call_10dfa1066af24a78852753973e27d63a",
+          "end": 474,
+          "evidence": "read",
+          "start": 470,
+          "text": "98.7",
+          "tool": "data_ask"
+        }
+      ],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "Train a classifier that tells good surfaces from scratched ones on the dataset in surfaces, with a training backend available here. Evaluate it on the validation partition and report what it gets right and wrong. Do not use the test partition, and do not release the model.",
+      "seconds": 51.0923318,
+      "usage": {
+        "cache_write_tokens": 62398,
+        "cached_input_tokens": 405224,
+        "cost": 0.10607169999999999,
+        "cost_source": "reported",
+        "input_tokens": 467670,
+        "output_tokens": 1553
+      }
+    }
+  ]
+}

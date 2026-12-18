@@ -9,6 +9,7 @@ use crate::{AveragedMetric, Ratio, reason};
 
 /// Counts of a yes/no question: is the item (pixel, label) of the class?
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BinaryCounts {
     /// Of the class, and said to be.
@@ -77,6 +78,7 @@ impl BinaryCounts {
 
 /// The metrics of one class against all others.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ClassMetrics {
     pub counts: BinaryCounts,
@@ -102,6 +104,7 @@ impl From<BinaryCounts> for ClassMetrics {
 /// is undefined is left out of the average of that metric and counted; it
 /// is never taken as 0.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ClassAverages {
     pub precision: AveragedMetric,
@@ -133,6 +136,7 @@ impl ClassAverages {
 
 /// The three usual averages over classes or labels.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Averages {
     /// Every class counts the same.
@@ -162,6 +166,7 @@ impl Averages {
 /// What a classifier said about an item.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ClassPrediction {
     Class(String),
@@ -175,6 +180,7 @@ pub enum ClassPrediction {
 /// truth, and items without a predicted class, are counted beside the
 /// matrix and never dropped.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ConfusionMatrix {
     /// Every class that was declared or has occurred on either side.
@@ -194,6 +200,7 @@ pub struct ConfusionMatrix {
 /// over the items that have both a truth and a predicted class; read them
 /// together with `coverage`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ClassificationReport {
     /// All items that were added.
@@ -321,6 +328,7 @@ impl ConfusionMatrix {
 /// The two errors of an inspection that accepts or rejects. Of the counts,
 /// a positive is a defective item, predicted positive means rejected.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DefectRates {
     pub counts: BinaryCounts,
@@ -344,6 +352,7 @@ impl From<BinaryCounts> for DefectRates {
 
 /// An item that may carry any number of labels, on both sides.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MultilabelItem {
     pub truth: BTreeSet<String>,
@@ -352,6 +361,7 @@ pub struct MultilabelItem {
 
 /// Metrics of a classifier that gives any number of labels.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MultilabelReport {
     pub items: u64,

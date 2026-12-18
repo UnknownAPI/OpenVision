@@ -1,0 +1,1688 @@
+{
+  "benchmark": "visa-100",
+  "stage": 4,
+  "name": "workflow construction",
+  "model": "google/gemini-4-hydrogen",
+  "provider": "https://openrouter.ai/api/v1",
+  "started": "2026-12-17T14:54:17.469Z",
+  "workspace": "C:/Users/birli/Documents/OpenVision-benchmark/visa-100-phase1b",
+  "profile": "write",
+  "training_allowed": true,
+  "budget": {
+    "calls": 60,
+    "seconds": 1500,
+    "cost": 0.9
+  },
+  "environment": {
+    "commit": "e037d38",
+    "server": "ov-mcp",
+    "extensions": [
+      {
+        "description": "Demonstrates calibration contributed through the SDK: a target with discs of different sizes, the node that finds it, a scale from medians, and the straightness of an edge on the calibrated plane.",
+        "id": "example.calibration",
+        "license": "Apache-2.0",
+        "name": "Example Calibration Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributions to datasets and evaluation: a metadata field, a check, analyses, a metric, a transformation and a report.",
+        "id": "example.data",
+        "license": "Apache-2.0",
+        "name": "Example Dataset Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates contributing nodes, types and functions through the public SDK.",
+        "id": "example.imaging",
+        "license": "Apache-2.0",
+        "name": "Example Imaging Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Demonstrates spatial types contributed through the SDK: an annulus that every region node of the standard library accepts, a shift that places one frame in another for drawing and editing, and a ring check drawn in the colour of its result.",
+        "id": "example.spatial",
+        "license": "Apache-2.0",
+        "name": "Example Spatial Extension",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Models, tensor maps and inference over the registered backends.",
+        "id": "openvision.ai",
+        "license": "Apache-2.0",
+        "name": "OpenVision AI",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Calibration targets and their detection, planar and camera calibration, physical measurements, uncertainty and conformance.",
+        "id": "openvision.calibration",
+        "license": "Apache-2.0",
+        "name": "Calibration and Metrology",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reads QR Code, Data Matrix, EAN-13, EAN-8, UPC-A, UPC-E, Code 128 and Code 39 through rxing (Apache-2.0). Decoding only, no print-quality grading.",
+        "id": "openvision.codes",
+        "license": "Apache-2.0",
+        "name": "Code Reading",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Built-in scalar and image types.",
+        "id": "openvision.core",
+        "license": "Apache-2.0",
+        "name": "OpenVision Core Types",
+        "version": "0.17.0"
+      },
+      {
+        "description": "Checks, formats and analyses of datasets.",
+        "id": "openvision.data",
+        "license": "Apache-2.0",
+        "name": "OpenVision Datasets",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Reports of evaluation studies.",
+        "id": "openvision.eval",
+        "license": "Apache-2.0",
+        "name": "OpenVision Evaluation",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Learning paths, guides, concepts, algorithms and their parameters, comparisons of methods, problems, demonstrations, examples and a first tutorial.",
+        "id": "openvision.learn",
+        "license": "Apache-2.0",
+        "name": "Learning",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Runs ONNX models with Microsoft ONNX Runtime (MIT), loaded at run time.",
+        "id": "openvision.onnx",
+        "license": "Apache-2.0",
+        "name": "OpenVision ONNX Runtime",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Image-processing and analysis nodes backed by the OpenCV library (Apache-2.0). Calls OpenCV 4.14.0.",
+        "id": "openvision.opencv",
+        "license": "Apache-2.0",
+        "name": "OpenCV",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Searches for better settings: grid, random, local, Bayesian and evolutionary.",
+        "id": "openvision.search",
+        "license": "Apache-2.0",
+        "name": "OpenVision Search",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Arithmetic, logic, collections, quantities and units, planar geometry and basic image-processing nodes.",
+        "id": "openvision.std",
+        "license": "Apache-2.0",
+        "name": "OpenVision Standard Library",
+        "version": "0.3.0"
+      },
+      {
+        "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+        "id": "openvision.torch",
+        "license": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+        "name": "PyTorch",
+        "version": "0.1.0"
+      },
+      {
+        "description": "Ways to choose samples for a review: what a model is unsure of, where two models disagree, and what is unlike everything annotated.",
+        "id": "openvision.train",
+        "license": "Apache-2.0",
+        "name": "OpenVision Training",
+        "version": "0.1.0"
+      }
+    ],
+    "training_backends": {
+      "answer": [
+        {
+          "architectures": [
+            {
+              "id": "example.linear",
+              "learns": true,
+              "tasks": [
+                "classification"
+              ],
+              "title": "Linear classifier"
+            }
+          ],
+          "description": "Trains a linear classifier in plain Rust: the proof of the training contract with the SDK alone.",
+          "id": "example.training",
+          "licence": "Apache-2.0",
+          "limitations": [
+            "One architecture, for demonstration."
+          ],
+          "name": "Example training",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "1.0.0"
+        },
+        {
+          "architectures": [
+            {
+              "id": "openvision.torch.classifier",
+              "learns": true,
+              "tasks": [
+                "classification",
+                "multi_label"
+              ],
+              "title": "Residual classifier"
+            },
+            {
+              "id": "openvision.torch.embedding",
+              "learns": true,
+              "tasks": [
+                "embedding"
+              ],
+              "title": "Vectors by contrast"
+            },
+            {
+              "id": "openvision.torch.detector",
+              "learns": true,
+              "tasks": [
+                "detection"
+              ],
+              "title": "Detector by centres"
+            },
+            {
+              "id": "openvision.torch.rotated_detector",
+              "learns": true,
+              "tasks": [
+                "rotated_detection",
+                "pose"
+              ],
+              "title": "Detector of turned rectangles"
+            },
+            {
+              "id": "openvision.torch.instances",
+              "learns": true,
+              "tasks": [
+                "instance_segmentation"
+              ],
+              "title": "Areas of single things"
+            },
+            {
+              "id": "openvision.torch.segmenter",
+              "learns": true,
+              "tasks": [
+                "semantic_segmentation"
+              ],
+              "title": "Encoder and decoder"
+            },
+            {
+              "id": "openvision.torch.points",
+              "learns": true,
+              "tasks": [
+                "keypoints"
+              ],
+              "title": "Points by maps"
+            },
+            {
+              "id": "openvision.torch.patchcore",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PatchCore"
+            },
+            {
+              "id": "openvision.torch.padim",
+              "learns": false,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "PaDiM"
+            },
+            {
+              "id": "openvision.torch.stfpm",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Student and teacher"
+            },
+            {
+              "id": "openvision.torch.autoencoder",
+              "learns": true,
+              "tasks": [
+                "anomaly"
+              ],
+              "title": "Reconstruction"
+            },
+            {
+              "id": "openvision.torch.reader",
+              "learns": true,
+              "tasks": [
+                "text"
+              ],
+              "title": "Reader of one line"
+            }
+          ],
+          "description": "Trains classifiers, detectors, segmenters, keypoint, text and embedding networks and prepares anomaly models with PyTorch, and writes them as ONNX files.",
+          "id": "openvision.torch",
+          "licence": "Apache-2.0 (the worker and its architectures); PyTorch: BSD-3-Clause; LICENCES.md lists every package",
+          "limitations": [
+            "A worker is a separate program, not a sandbox: it can read and write what the user can.",
+            "A training cannot be paused; it can be cancelled and resumed from a checkpoint.",
+            "The same numbers again are promised for one computer and one device only."
+          ],
+          "name": "PyTorch",
+          "problem": null,
+          "remote": false,
+          "resumes": true,
+          "version": "0.1.0"
+        }
+      ],
+      "op": "backends",
+      "schema": "openvision.mcp.train_ask",
+      "schema_version": 1
+    },
+    "tools_global": 88,
+    "tools_in_session": 88,
+    "tools_hidden_by_permissions": [],
+    "onnx_runtime": "onnxruntime-win-x64-1.32.0/lib/onnxruntime.dll",
+    "note": "phase 1b controlled comparison; server fix e037d38 after stage 4 attempt 1"
+  },
+  "calls": [
+    {
+      "tool": "begin_task",
+      "arguments": {
+        "success": [
+          "workflows/first.ovflow.json exists and is valid/executable",
+          "Workflow accepts any board image, outputs boolean decision and suspected anomaly region",
+          "Executed cleanly on multiple training images with observable outputs"
+        ],
+        "calls": 60,
+        "goal": "Inspect/clean up and verify workflows/first.ovflow.json for PCB inspection, and run it on a few training images to confirm execution."
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 494,
+      "images": 0
+    },
+    {
+      "tool": "server_info",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 1114,
+      "images": 0
+    },
+    {
+      "tool": "capabilities",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 72,
+      "result_bytes": 4558,
+      "images": 0
+    },
+    {
+      "tool": "list_files",
+      "arguments": {},
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 212,
+      "images": 0
+    },
+    {
+      "tool": "open_workflow",
+      "arguments": {
+        "path": "workflows/first.ovflow.json"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 267,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "request": {
+          "op": "overview"
+        },
+        "version": "v0001",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 11836,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "run_samples"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6,
+      "result_bytes": 14570,
+      "images": 0
+    },
+    {
+      "tool": "data_operations",
+      "arguments": {
+        "op": "page"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 9407,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "document": "d1",
+        "view": "full"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 8095,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "request": {
+          "query": {
+            "condition": {
+              "partition": "train",
+              "is": "partition"
+            }
+          },
+          "limit": 20,
+          "op": "page"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 7091,
+      "images": 0
+    },
+    {
+      "tool": "data_run",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "request": {
+            "query": {
+              "condition": {
+                "partition": "train",
+                "is": "partition"
+              }
+            },
+            "outputs": [
+              "acceptable"
+            ],
+            "limit": 4
+          },
+          "op": "run_samples",
+          "workflow": {
+            "path": "workflows/first.ovflow.json"
+          }
+        },
+        "version": "v0001"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 83477,
+      "result_bytes": 1903,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "dataset": "dataset",
+        "version": "v0001",
+        "request": {
+          "query": {
+            "condition": {
+              "of": [
+                {
+                  "partition": "train",
+                  "is": "partition"
+                },
+                {
+                  "is": "annotations",
+                  "filter": {
+                    "class": "anomaly"
+                  }
+                }
+              ],
+              "is": "all"
+            }
+          },
+          "op": "page",
+          "limit": 5
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 2596,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "edit_command",
+        "id": "remove_node"
+      },
+      "ok": false,
+      "code": "not-found",
+      "message": "there is no edit command `remove_node`",
+      "available": true,
+      "ms": 1,
+      "result_bytes": 81,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "node",
+        "ids": [
+          "std.inspect.golden",
+          "std.pattern.train",
+          "std.pattern.find_shape",
+          "std.mask.from_image",
+          "std.segment.blobs",
+          "std.segment.select"
+        ]
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 15218,
+      "images": 0
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "max_dimension": 512,
+        "sample": "s000029",
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 16,
+      "result_bytes": 432,
+      "images": 1
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "edit_command"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 766,
+      "images": 0
+    },
+    {
+      "tool": "data_image",
+      "arguments": {
+        "sample": "s000077",
+        "dataset": "dataset",
+        "max_dimension": 512
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 13,
+      "result_bytes": 432,
+      "images": 1
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "query": "threshold",
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 12292,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "query": "resource"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 4204,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "document": "d1",
+        "view": "compact"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 1680,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "edit_command",
+        "id": "remove_nodes"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 809,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "query": "load",
+        "kind": "nodes"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 4295,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "node",
+        "ids": [
+          "opencv.imgproc.adaptive_threshold",
+          "std.image.to_grayscale",
+          "std.logic.equal",
+          "std.segment.select"
+        ]
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 3813,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "ids": [
+          "std.segment.blobs",
+          "std.mask.from_image"
+        ],
+        "kind": "node"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 5,
+      "result_bytes": 4823,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "query": "blur"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 1610,
+      "images": 0
+    },
+    {
+      "tool": "search_catalog",
+      "arguments": {
+        "kind": "nodes",
+        "query": "morph"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 4,
+      "result_bytes": 539,
+      "images": 0
+    },
+    {
+      "tool": "use_tools",
+      "arguments": {
+        "groups": [
+          "workflows",
+          "datasets",
+          "images"
+        ]
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 890,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "ids": [
+          "opencv.imgproc.gaussian_blur",
+          "opencv.imgproc.morphology"
+        ],
+        "kind": "node"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 2907,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "id": "add_node",
+        "kind": "edit_command"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 1430,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "id": "set_binding",
+        "kind": "edit_command"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 0,
+      "result_bytes": 3432,
+      "images": 0
+    },
+    {
+      "tool": "describe",
+      "arguments": {
+        "kind": "edit_command",
+        "id": "connect"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 1106,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "view": "summary",
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 3,
+      "result_bytes": 1705,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "node": "select_blobs",
+        "document": "d1",
+        "view": "node"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 819,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "view": "node",
+        "node": "defect_mask",
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 725,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "view": "node",
+        "document": "d1",
+        "node": "is_acceptable"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 749,
+      "images": 0
+    },
+    {
+      "tool": "edit_workflow",
+      "arguments": {
+        "document": "d1",
+        "policy": "executable",
+        "description": "Remove unused/broken draft nodes and tune adaptive threshold offset and blob min_area for fast, compact execution on all dataset images",
+        "expected_revision": 1,
+        "operations": [
+          {
+            "op": "remove_nodes",
+            "nodes": [
+              "load_image",
+              "load_ref",
+              "ref_gray",
+              "train_pat",
+              "find_pat",
+              "golden"
+            ]
+          },
+          {
+            "binding": {
+              "const": 51
+            },
+            "op": "set_binding",
+            "port": "block_size",
+            "node": "thresh"
+          },
+          {
+            "node": "thresh",
+            "op": "set_binding",
+            "port": "offset",
+            "binding": {
+              "const": -25
+            }
+          },
+          {
+            "port": "min_area",
+            "node": "blobs",
+            "op": "set_binding",
+            "binding": {
+              "const": 200
+            }
+          }
+        ]
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 6,
+      "result_bytes": 823,
+      "images": 0
+    },
+    {
+      "tool": "save_workflow",
+      "arguments": {
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 4,
+      "result_bytes": 186,
+      "images": 0
+    },
+    {
+      "tool": "data_run",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "workflow": {
+            "path": "workflows/first.ovflow.json"
+          },
+          "request": {
+            "query": {
+              "condition": {
+                "partition": "train",
+                "is": "partition"
+              }
+            },
+            "limit": 4,
+            "outputs": [
+              "acceptable",
+              "suspected_region"
+            ]
+          },
+          "op": "run_samples"
+        },
+        "version": "v0001"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1333,
+      "result_bytes": 1352,
+      "images": 0
+    },
+    {
+      "tool": "data_run",
+      "arguments": {
+        "dataset": "dataset",
+        "request": {
+          "request": {
+            "query": {
+              "condition": {
+                "of": [
+                  {
+                    "partition": "train",
+                    "is": "partition"
+                  },
+                  {
+                    "is": "annotations",
+                    "filter": {
+                      "class": "anomaly"
+                    }
+                  }
+                ],
+                "is": "all"
+              }
+            },
+            "limit": 4,
+            "outputs": [
+              "acceptable",
+              "suspected_region"
+            ]
+          },
+          "op": "run_samples",
+          "workflow": {
+            "path": "workflows/first.ovflow.json"
+          }
+        },
+        "version": "v0001"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2062,
+      "result_bytes": 1365,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "request": {
+          "op": "sample",
+          "sample": "s000029"
+        },
+        "dataset": "dataset"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 763,
+      "images": 0
+    },
+    {
+      "tool": "data_ask",
+      "arguments": {
+        "version": "v0001",
+        "dataset": "dataset",
+        "request": {
+          "op": "sample",
+          "sample": "s000077"
+        }
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 1892,
+      "images": 0
+    },
+    {
+      "tool": "inspect_workflow",
+      "arguments": {
+        "view": "compact",
+        "document": "d1"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 1,
+      "result_bytes": 1034,
+      "images": 0
+    },
+    {
+      "tool": "end_task",
+      "arguments": {
+        "summary": "Cleaned up workflows/first.ovflow.json by removing the broken/unused draft nodes (`load_image`, `load_ref`, `ref_gray`, `train_pat`, `find_pat`, `golden`), verified the workflow compiles cleanly (`valid: true`, `diagnostics: []`), saved it, and ran it via `data_run` (`run_samples`) on 8 training images (4 normal and 4 anomaly samples). All 8 runs completed with 0 failures and valid `acceptable` (`core.bool`) and `suspected_region` (`std.mask`) outputs.",
+        "outcome": "achieved"
+      },
+      "ok": true,
+      "code": null,
+      "message": null,
+      "available": true,
+      "ms": 2,
+      "result_bytes": 1899,
+      "images": 0
+    }
+  ],
+  "waits": [],
+  "turns": [
+    {
+      "at": 3,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 21714,
+        "completion_tokens": 217,
+        "total_tokens": 21931,
+        "cost": 0.0099678,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 17004,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0099678,
+          "upstream_inference_prompt_cost": 0.0083403,
+          "upstream_inference_completions_cost": 0.0016275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 83,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 0,
+        "results": 0,
+        "images": 0,
+        "messages": 2
+      }
+    },
+    {
+      "at": 5,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 23807,
+        "completion_tokens": 164,
+        "total_tokens": 23971,
+        "cost": 0.005996625,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 21715,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005996625,
+          "upstream_inference_prompt_cost": 0.004766625,
+          "upstream_inference_completions_cost": 0.00123
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 853,
+        "results": 6378,
+        "images": 0,
+        "messages": 7
+      }
+    },
+    {
+      "at": 9,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 33637,
+        "completion_tokens": 304,
+        "total_tokens": 33941,
+        "cost": 0.0188091,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 23808,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0188091,
+          "upstream_inference_prompt_cost": 0.0165291,
+          "upstream_inference_completions_cost": 0.00228
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 140,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 1473,
+        "results": 39921,
+        "images": 0,
+        "messages": 12
+      }
+    },
+    {
+      "at": 98,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 39887,
+        "completion_tokens": 645,
+        "total_tokens": 40532,
+        "cost": 0.0404373,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 17004,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0404373,
+          "upstream_inference_prompt_cost": 0.0355998,
+          "upstream_inference_completions_cost": 0.0048375
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 430,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 2276,
+        "results": 53985,
+        "images": 0,
+        "messages": 16
+      }
+    },
+    {
+      "at": 104,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 39582,
+        "completion_tokens": 599,
+        "total_tokens": 40181,
+        "cost": 0.03799605,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03799605,
+          "upstream_inference_prompt_cost": 0.03350355,
+          "upstream_inference_completions_cost": 0.0044925
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 494,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 3253,
+        "results": 48326,
+        "images": 1,
+        "messages": 22
+      }
+    },
+    {
+      "at": 109,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 37504,
+        "completion_tokens": 525,
+        "total_tokens": 38029,
+        "cost": 0.03432405,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03432405,
+          "upstream_inference_prompt_cost": 0.03038655,
+          "upstream_inference_completions_cost": 0.0039375
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 394,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 3888,
+        "results": 45395,
+        "images": 2,
+        "messages": 28
+      }
+    },
+    {
+      "at": 119,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 37711,
+        "completion_tokens": 1281,
+        "total_tokens": 38992,
+        "cost": 0.04030455,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04030455,
+          "upstream_inference_prompt_cost": 0.03069705,
+          "upstream_inference_completions_cost": 0.0096075
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1170,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 4608,
+        "results": 44430,
+        "images": 2,
+        "messages": 33
+      }
+    },
+    {
+      "at": 129,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 37136,
+        "completion_tokens": 1259,
+        "total_tokens": 38395,
+        "cost": 0.03927705,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03927705,
+          "upstream_inference_prompt_cost": 0.02983455,
+          "upstream_inference_completions_cost": 0.0094425
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1144,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 5256,
+        "results": 39123,
+        "images": 2,
+        "messages": 38
+      }
+    },
+    {
+      "at": 139,
+      "text": "",
+      "tool_calls": 4,
+      "usage": {
+        "prompt_tokens": 38360,
+        "completion_tokens": 1366,
+        "total_tokens": 39726,
+        "cost": 0.04191555,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04191555,
+          "upstream_inference_prompt_cost": 0.03167055,
+          "upstream_inference_completions_cost": 0.010245
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1241,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 5920,
+        "results": 42808,
+        "images": 2,
+        "messages": 43
+      }
+    },
+    {
+      "at": 153,
+      "text": "",
+      "tool_calls": 1,
+      "usage": {
+        "prompt_tokens": 38681,
+        "completion_tokens": 2153,
+        "total_tokens": 40834,
+        "cost": 0.04829955,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.04829955,
+          "upstream_inference_prompt_cost": 0.03215205,
+          "upstream_inference_completions_cost": 0.0161475
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1958,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 6626,
+        "results": 43438,
+        "images": 2,
+        "messages": 48
+      }
+    },
+    {
+      "at": 156,
+      "text": "",
+      "tool_calls": 1,
+      "usage": {
+        "prompt_tokens": 38698,
+        "completion_tokens": 20,
+        "total_tokens": 38718,
+        "cost": 0.03232755,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03232755,
+          "upstream_inference_prompt_cost": 0.03217755,
+          "upstream_inference_completions_cost": 0.00015
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 7384,
+        "results": 42887,
+        "images": 2,
+        "messages": 50
+      }
+    },
+    {
+      "at": 160,
+      "text": "",
+      "tool_calls": 2,
+      "usage": {
+        "prompt_tokens": 38801,
+        "completion_tokens": 201,
+        "total_tokens": 39002,
+        "cost": 0.007484175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 36649,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007484175,
+          "upstream_inference_prompt_cost": 0.005976675,
+          "upstream_inference_completions_cost": 0.0015075
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 7520,
+        "results": 43073,
+        "images": 2,
+        "messages": 52
+      }
+    },
+    {
+      "at": 167,
+      "text": "",
+      "tool_calls": 3,
+      "usage": {
+        "prompt_tokens": 39323,
+        "completion_tokens": 122,
+        "total_tokens": 39445,
+        "cost": 0.03403005,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03403005,
+          "upstream_inference_prompt_cost": 0.03311505,
+          "upstream_inference_completions_cost": 0.000915
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 8401,
+        "results": 43891,
+        "images": 2,
+        "messages": 55
+      }
+    },
+    {
+      "at": 170,
+      "text": "",
+      "tool_calls": 1,
+      "usage": {
+        "prompt_tokens": 41323,
+        "completion_tokens": 149,
+        "total_tokens": 41472,
+        "cost": 0.03723255,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 18154,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03723255,
+          "upstream_inference_prompt_cost": 0.03611505,
+          "upstream_inference_completions_cost": 0.0011175
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 8980,
+        "results": 47407,
+        "images": 2,
+        "messages": 59
+      }
+    },
+    {
+      "at": 178,
+      "text": "### First Inspection Workflow (`workflows/first.ovflow.json`)\n\nThe baseline inspection workflow `workflows/first.ovflow.json` was cleaned up, verified, saved (`revision: 2`, `valid: true`, `diagnostics: []`), and executed on 8 training images from `dataset` (`version: \"v0001\"`).\n\n---\n\n#### 1. Issue Found & Cleanup Applied\n- **Initial run issue:** Running the previous revision (`revision: 1`) on `dataset` failed (`failed: 4`) because unused draft nodes (`load_image`, `load_ref`, `ref_gray`, `train_pat`, `find_pat`, `golden`) remained in the graph and attempted to load a relative path (`pcb/images/pcb_079afb9e.jpg`) that failed to resolve (`workflows/pcb/images/pcb_079afb9e.jpg`).\n- **Cleanup (`edit_workflow`, `revision: 2`):**\n  - Removed the 6 unused draft nodes (`load_image`, `load_ref`, `ref_gray`, `train_pat`, `find_pat`, `golden`) so execution depends only on the `image` workflow input.\n  - Updated `thresh` (`opencv.imgproc.adaptive_threshold`) to `block_size: 51`, `offset: -25` and `blobs` (`std.segment.blobs`) to `min_area: 200` to reduce small background noise regions.\n  - Saved the updated workflow to `workflows/first.ovflow.json`.\n\n---\n\n#### 2. Workflow Interface & Pipeline (`revision: 2`)\n- **Input:** `image` (`core.image`) — accepts any board photograph from the dataset.\n- **Nodes:**\n  1. `to_gray` (`std.image.to_grayscale`) — converts `@image` to grayscale (`gray8`).\n  2. `thresh` (`opencv.imgproc.adaptive_threshold`) — `block_size: 51`, `offset: -25`.\n  3. `blobs` (`std.segment.blobs`) — connected-component segmentation with `min_area: 200`.\n  4. `select_blobs` (`std.segment.select`) — builds the filtered binary mask image from kept blobs.\n  5. `defect_mask` (`std.mask.from_image`) — produces the `std.mask` output and foreground pixel count (`pixels`).\n  6. `is_acceptable` (`std.logic.equal`) — checks `defect_mask.pixels == 0`.\n- **Outputs:**\n  - `acceptable` (`core.bool`) — board acceptance decision.\n  - `suspected_region` (`std.mask`) — mask of suspected anomaly regions.\n\n---\n\n#### 3. Execution on Training Samples (`data_run`, `run_samples`, `version: \"v0001\"`)\nThe saved workflow ran cleanly with **0 failures** across 8 training images (4 `normal` and 4 `anomaly` boards):\n\n- **4 `normal` training samples (`s000029`, `s000030`, `s000031`, `s000032`):**\n  - `completed: 4`, `failed: 0`, `median_ms: 985.91` (range `765.86–1322.63 ms`)\n  - Valid `acceptable` (`false` for all 4 in this un-tuned baseline) and valid `suspected_region` (`std.mask`) produced for every sample.\n- **4 `anomaly` training samples (`s000077`, `s000078`, `s000079`, `s000080`):**\n  - `completed: 4`, `failed: 0`, `median_ms: 1747.42` (range `1122.54–2053.47 ms`)\n  - Valid `acceptable` (`false` for all 4) and valid `suspected_region` (`std.mask`) produced for every sample.\n\nAs expected for a naive un-tuned adaptive threshold across the whole board, it currently flags normal board components/edges and rejects all tested boards (`acceptable: false`), leaving accuracy tuning (e.g., golden-image alignment/comparison or learned anomaly modeling) for subsequent stages.\n\n```json\n{\"workflow\": \"workflows/first.ovflow.json\", \"decision_output\": \"acceptable\", \"region_output\": \"suspected_region\", \"image_input\": \"image\"}\n```",
+      "tool_calls": 0,
+      "usage": {
+        "prompt_tokens": 42071,
+        "completion_tokens": 1058,
+        "total_tokens": 43129,
+        "cost": 0.01507605,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 39274,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.01507605,
+          "upstream_inference_prompt_cost": 0.00714105,
+          "upstream_inference_completions_cost": 0.007935
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 23,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "sent": {
+        "tools": 72083,
+        "system": 457,
+        "goal": 11407,
+        "assistant": 9589,
+        "results": 49306,
+        "images": 2,
+        "messages": 61
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 548235,
+    "completion_tokens": 10063,
+    "cost": 0.44347799999999993
+  },
+  "seconds": 178,
+  "stop": "answered",
+  "answer": "### First Inspection Workflow (`workflows/first.ovflow.json`)\n\nThe baseline inspection workflow `workflows/first.ovflow.json` was cleaned up, verified, saved (`revision: 2`, `valid: true`, `diagnostics: []`), and executed on 8 training images from `dataset` (`version: \"v0001\"`).\n\n---\n\n#### 1. Issue Found & Cleanup Applied\n- **Initial run issue:** Running the previous revision (`revision: 1`) on `dataset` failed (`failed: 4`) because unused draft nodes (`load_image`, `load_ref`, `ref_gray`, `train_pat`, `find_pat`, `golden`) remained in the graph and attempted to load a relative path (`pcb/images/pcb_079afb9e.jpg`) that failed to resolve (`workflows/pcb/images/pcb_079afb9e.jpg`).\n- **Cleanup (`edit_workflow`, `revision: 2`):**\n  - Removed the 6 unused draft nodes (`load_image`, `load_ref`, `ref_gray`, `train_pat`, `find_pat`, `golden`) so execution depends only on the `image` workflow input.\n  - Updated `thresh` (`opencv.imgproc.adaptive_threshold`) to `block_size: 51`, `offset: -25` and `blobs` (`std.segment.blobs`) to `min_area: 200` to reduce small background noise regions.\n  - Saved the updated workflow to `workflows/first.ovflow.json`.\n\n---\n\n#### 2. Workflow Interface & Pipeline (`revision: 2`)\n- **Input:** `image` (`core.image`) — accepts any board photograph from the dataset.\n- **Nodes:**\n  1. `to_gray` (`std.image.to_grayscale`) — converts `@image` to grayscale (`gray8`).\n  2. `thresh` (`opencv.imgproc.adaptive_threshold`) — `block_size: 51`, `offset: -25`.\n  3. `blobs` (`std.segment.blobs`) — connected-component segmentation with `min_area: 200`.\n  4. `select_blobs` (`std.segment.select`) — builds the filtered binary mask image from kept blobs.\n  5. `defect_mask` (`std.mask.from_image`) — produces the `std.mask` output and foreground pixel count (`pixels`).\n  6. `is_acceptable` (`std.logic.equal`) — checks `defect_mask.pixels == 0`.\n- **Outputs:**\n  - `acceptable` (`core.bool`) — board acceptance decision.\n  - `suspected_region` (`std.mask`) — mask of suspected anomaly regions.\n\n---\n\n#### 3. Execution on Training Samples (`data_run`, `run_samples`, `version: \"v0001\"`)\nThe saved workflow ran cleanly with **0 failures** across 8 training images (4 `normal` and 4 `anomaly` boards):\n\n- **4 `normal` training samples (`s000029`, `s000030`, `s000031`, `s000032`):**\n  - `completed: 4`, `failed: 0`, `median_ms: 985.91` (range `765.86–1322.63 ms`)\n  - Valid `acceptable` (`false` for all 4 in this un-tuned baseline) and valid `suspected_region` (`std.mask`) produced for every sample.\n- **4 `anomaly` training samples (`s000077`, `s000078`, `s000079`, `s000080`):**\n  - `completed: 4`, `failed: 0`, `median_ms: 1747.42` (range `1122.54–2053.47 ms`)\n  - Valid `acceptable` (`false` for all 4) and valid `suspected_region` (`std.mask`) produced for every sample.\n\nAs expected for a naive un-tuned adaptive threshold across the whole board, it currently flags normal board components/edges and rejects all tested boards (`acceptable: false`), leaving accuracy tuning (e.g., golden-image alignment/comparison or learned anomaly modeling) for subsequent stages.\n\n```json\n{\"workflow\": \"workflows/first.ovflow.json\", \"decision_output\": \"acceptable\", \"region_output\": \"suspected_region\", \"image_input\": \"image\"}\n```",
+  "errors": [
+    "describe: not-found"
+  ],
+  "check": {
+    "passed": true,
+    "errors": 0,
+    "executions_by_agent": 3,
+    "interface": {
+      "content_hash": "fnv1a64:f50465b3af30e8c5",
+      "document": {
+        "dirty": false,
+        "document": "d1",
+        "errors": 0,
+        "last_run": null,
+        "name": "first",
+        "path": "workflows/first.ovflow.json",
+        "revision": 1,
+        "valid": true,
+        "warnings": 0
+      },
+      "result": {
+        "inputs": {
+          "image": {
+            "description": "PCB photograph to inspect",
+            "type": "core.image"
+          }
+        },
+        "outputs": {
+          "acceptable": {
+            "description": "Whether the board is acceptable (true) or rejected (false)",
+            "source": {
+              "node": "is_acceptable",
+              "port": "result"
+            },
+            "type": "core.bool"
+          },
+          "suspected_region": {
+            "description": "Mask of the suspected anomaly region",
+            "source": {
+              "node": "defect_mask",
+              "port": "mask"
+            },
+            "type": "std.mask"
+          }
+        },
+        "variables": {}
+      },
+      "schema": "openvision.mcp.inspect_workflow",
+      "schema_version": 1,
+      "view": "interface"
+    },
+    "decision_output": true,
+    "region_output": true,
+    "reason": "valid, executed, publishes a decision and a region"
+  },
+  "leakage": {
+    "checked": true,
+    "test_locked": true,
+    "test_uses": [],
+    "studies_naming_test": 0,
+    "experiments_naming_test": 0
+  }
+}

@@ -7,6 +7,13 @@ members = [
     "crates/ov-std",
     "crates/ov-session",
     "crates/ov-cli",
+    "crates/ov-agent",
+    "crates/ov-assistant",
+    "crates/ov-provider-http",
+    "crates/ov-provider-openai",
+    "crates/ov-provider-anthropic",
+    "crates/ov-provider-gemini",
+    "crates/ov-assist",
     "crates/ov-mcp",
     "crates/ov-opencv",
     "crates/ov-codes",
@@ -36,6 +43,13 @@ default-members = [
     "crates/ov-std",
     "crates/ov-session",
     "crates/ov-cli",
+    "crates/ov-agent",
+    "crates/ov-assistant",
+    "crates/ov-provider-http",
+    "crates/ov-provider-openai",
+    "crates/ov-provider-anthropic",
+    "crates/ov-provider-gemini",
+    "crates/ov-assist",
     "crates/ov-mcp",
     "crates/ov-opencv",
     "crates/ov-codes",
@@ -72,6 +86,12 @@ ov-eval = { path = "crates/ov-eval" }
 ov-optimize = { path = "crates/ov-optimize" }
 ov-tasks = { path = "crates/ov-tasks" }
 ov-workbench = { path = "crates/ov-workbench" }
+ov-agent = { path = "crates/ov-agent" }
+ov-assistant = { path = "crates/ov-assistant" }
+ov-provider-http = { path = "crates/ov-provider-http" }
+ov-provider-openai = { path = "crates/ov-provider-openai" }
+ov-provider-anthropic = { path = "crates/ov-provider-anthropic" }
+ov-provider-gemini = { path = "crates/ov-provider-gemini" }
 ov-metrics = { path = "crates/ov-metrics" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-train = { path = "crates/ov-train" }
@@ -89,6 +109,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 ts-rs = { version = "12", features = ["no-serde-warnings"] }
+schemars = "1.2"
 clap = { version = "4", features = ["derive"] }
 nalgebra = { version = "0.33", default-features = false, features = ["std"] }
 png = "0.18"

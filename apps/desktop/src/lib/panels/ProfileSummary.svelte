@@ -57,7 +57,23 @@
     <summary class="font-semibold">Findings</summary>
     <div class="mt-2 grid gap-6 md:grid-cols-2">
       <div>
-        <p class="text-muted-foreground">Highest own time</p>
+        <p class="flex items-center gap-2 text-muted-foreground">
+          Highest own time
+          {#if measured.view.most_work[0]}
+            {@const top = measured.view.most_work[0]}
+            <Button
+              size="xs"
+              variant="ghost"
+              class="h-5 px-1 text-2xs"
+              title="Ask the assistant why this takes the time it does, and what could make it faster with the same results"
+              onclick={() =>
+                void model.bench.assistant.explainBottleneck(
+                  `A profile of this workflow (revision ${measured!.revision}) measured ${top.path} with ${Math.round(top.share * 100)} % of the own time of the nodes${top.on_critical_path ? ', on the critical path' : ''}; the run took ${formatDuration(p!.total_ns)}.`,
+                )}
+              data-testid="profile-ask">Ask about the slowest part</Button
+            >
+          {/if}
+        </p>
         {#each measured.view.most_work as s (s.path)}
           <button class="flex h-6 w-full items-center gap-2 rounded-md px-1 text-left hover:bg-accent" title="Show in graph" onclick={() => model.focusNode(s.path.split(/[/[]/)[0] ?? s.path)} data-testid="profile-work-{s.path}">
             <span class="min-w-0 flex-1 truncate font-mono">{s.path}</span><span class="h-1.5 w-24 shrink-0 rounded-full bg-field"><span class="block h-1.5 rounded-full {s.on_critical_path ? 'bg-primary' : 'bg-muted-foreground/50'}" style="width:{s.share * 100}%"></span></span><span class="w-9 text-right tabular-nums">{Math.round(s.share * 100)} %</span>

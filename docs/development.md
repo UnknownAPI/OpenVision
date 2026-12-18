@@ -115,6 +115,7 @@ files opt out with a crate-level `allow`).
 | nalgebra 0.33 (no default features, `std`) | std, calib | dense linear algebra: decompositions, solvers, least squares (ADR 0062). 0.33 is the last line for Rust 1.85 | Apache-2.0 |
 | clap | cli | argument parsing | MIT OR Apache-2.0 |
 | ts-rs (optional `ts` feature) | core, expr, engine, session | generates TypeScript types | MIT |
+| schemars (optional `schema` feature; always in `ov-agent`) | core, expr, engine, session, data, eval, train, optimize, workbench, calibration studio, tasks, git, metrics | JSON Schemas of agent requests, derived from the types (ADR 0092) | MIT |
 | tauri, tauri-build | desktop | application shell | Apache-2.0 OR MIT |
 | tauri-plugin-dialog | desktop | native open/save/confirm dialogs | Apache-2.0 OR MIT |
 | rmcp 3.12 (`server`, `transport-io`; `client`, `transport-child-process` in tests and examples) | mcp | the official Rust MCP SDK (modelcontextprotocol/rust-sdk); protocol versions to 2026-07-28 | Apache-2.0 |
@@ -146,6 +147,19 @@ The `native` feature of `ov-opencv` brings 34 crates besides `opencv` that `ov-c
 Apache-2.0, `MIT OR Apache-2.0`, `Unlicense OR MIT`, `CC0-1.0 OR MIT-0 OR
 Apache-2.0` or `(MIT OR Apache-2.0) AND Unicode-3.0` (`cargo tree -p
 ov-opencv --features native -e normal,build -f '{p} | {l}'`, December 2026).
+
+`ov-provider-http`, the transport of the assistant's model provider adapters
+(`ov-provider-openai`, `-anthropic`, `-gemini`, which add no dependency of their own) and the
+only crate that makes HTTP requests (ADR 0088, approved dependencies `reqwest`
+with `rustls`), brings `reqwest` 0.13 (`MIT OR Apache-2.0`) with its default
+TLS: `rustls`, `rustls-platform-verifier` and the `aws-lc-rs` cryptography
+provider (`ISC AND (Apache-2.0 OR ISC)`; `aws-lc-sys` adds `MIT`,
+`BSD-3-Clause` and `MIT-0` alternatives), plus `tokio` and `futures-util`
+(`MIT`, `MIT OR Apache-2.0`). The rest of its tree is under the licences
+listed for `ov-mcp`, `Apache-2.0 OR ISC OR MIT`, `ISC`, `BSD-3-Clause` and
+`(Apache-2.0 OR MIT) AND BSD-3-Clause` (`cargo tree -p ov-provider-openai -e
+normal -f '{l}'`, December 2026). `ov-assistant` names `keyring` (`MIT OR
+Apache-2.0`) behind its feature `keyring`, for the platform credential store.
 
 `rxing` brings about 30 further crates (num, regex, encoding_rs, chrono,
 unicode-segmentation and their dependencies) under MIT, Apache-2.0,

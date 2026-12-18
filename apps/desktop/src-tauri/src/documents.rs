@@ -34,7 +34,9 @@ pub struct BatchRun {
 
 /// One open document and what belongs to it.
 pub struct Document {
-    session: Mutex<Session>,
+    /// Shared with the assistant's tools, which act on what the person
+    /// sees (`ov_agent::AgentService::adopt`).
+    session: Arc<Mutex<Session>>,
     /// The dataset open beside the document, if any.
     dataset: Mutex<Option<OpenDataset>>,
     /// The batch in progress: its cancellation and the results so far.
@@ -49,7 +51,7 @@ pub struct Document {
 impl Document {
     pub fn new(session: Session, dataset: Option<OpenDataset>) -> Self {
         Self {
-            session: Mutex::new(session),
+            session: Arc::new(Mutex::new(session)),
             dataset: Mutex::new(dataset),
             batch: Mutex::new(None),
             debug: Mutex::new(None),
@@ -66,6 +68,11 @@ impl Document {
     /// unusable; the session's own operations are all-or-nothing.
     pub fn session(&self) -> MutexGuard<'_, Session> {
         lock(&self.session)
+    }
+
+    /// The session itself, for the assistant to adopt.
+    pub fn shared(&self) -> Arc<Mutex<Session>> {
+        Arc::clone(&self.session)
     }
 
     pub fn dataset(&self) -> MutexGuard<'_, Option<OpenDataset>> {
@@ -145,16 +152,12 @@ impl AppState {
         Ok(self.insert_document(document))
     }
 
-    fn insert_document(&self, mut document: Document) -> u32 {
+    fn insert_document(&self, document: Document) -> u32 {
         let mut open = self.open();
         let id = open.next;
         open.next += 1;
         let images = u64::from(id) * IMAGES_EACH;
-        document
-            .session
-            .get_mut()
-            .unwrap_or_else(PoisonError::into_inner)
-            .number_images_from(images);
+        document.session().number_images_from(images);
         let document = Arc::new(document);
         open.documents.insert(id, document);
         id

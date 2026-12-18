@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 /// stable, the sentence is for people.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum MetricsError {
     /// A value is NaN or infinite.

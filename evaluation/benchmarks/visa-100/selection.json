@@ -1,0 +1,630 @@
+{
+  "format": "openvision.benchmark-selection",
+  "format_version": 1,
+  "source": {
+    "dataset": "VisA (Zou et al., Amazon)",
+    "licence": "CC BY 4.0",
+    "category": "pcb1",
+    "split_file": "1cls.csv"
+  },
+  "rule": "60 normal and 40 anomalous images with the lowest SHA-256 of their path; the first 12 normal and 8 anomalous of each order to test, the next to validation, the rest to train",
+  "partitions": {
+    "train": {
+      "normal": 36,
+      "anomaly": 24
+    },
+    "validation": {
+      "normal": 12,
+      "anomaly": 8
+    },
+    "test": {
+      "normal": 12,
+      "anomaly": 8
+    }
+  },
+  "locked": [
+    "test"
+  ],
+  "images": [
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/001.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/001.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/002.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/002.png",
+      "partition": "test"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/004.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/004.png",
+      "partition": "test"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/006.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/006.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/007.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/007.png",
+      "partition": "validation"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/009.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/009.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/011.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/011.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/012.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/012.png",
+      "partition": "test"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/013.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/013.png",
+      "partition": "test"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/014.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/014.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/018.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/018.png",
+      "partition": "validation"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/021.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/021.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/022.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/022.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/024.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/024.png",
+      "partition": "validation"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/025.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/025.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/028.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/028.png",
+      "partition": "test"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/032.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/032.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/035.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/035.png",
+      "partition": "test"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/039.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/039.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/042.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/042.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/046.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/046.png",
+      "partition": "validation"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/055.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/055.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/057.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/057.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/062.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/062.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/063.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/063.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/065.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/065.png",
+      "partition": "validation"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/068.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/068.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/070.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/070.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/073.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/073.png",
+      "partition": "test"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/075.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/075.png",
+      "partition": "test"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/076.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/076.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/077.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/077.png",
+      "partition": "validation"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/080.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/080.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/083.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/083.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/086.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/086.png",
+      "partition": "validation"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/088.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/088.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/092.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/092.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/094.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/094.png",
+      "partition": "train"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/096.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/096.png",
+      "partition": "validation"
+    },
+    {
+      "label": "anomaly",
+      "image": "pcb1/Data/Images/Anomaly/099.JPG",
+      "mask": "pcb1/Data/Masks/Anomaly/099.png",
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0002.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0003.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0022.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0066.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0138.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0145.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0146.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0169.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0172.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0183.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0208.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0216.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0251.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0282.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0325.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0354.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0358.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0366.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0377.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0387.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0399.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0410.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0412.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0433.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0435.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0448.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0470.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0473.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0487.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0494.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0498.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0514.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0616.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0618.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0621.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0636.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0653.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0656.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0674.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0676.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0687.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0699.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0725.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0728.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0735.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0757.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0830.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0833.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0880.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0889.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0894.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0901.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0936.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0952.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0955.JPG",
+      "mask": null,
+      "partition": "test"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0978.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0987.JPG",
+      "mask": null,
+      "partition": "train"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0997.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0998.JPG",
+      "mask": null,
+      "partition": "validation"
+    },
+    {
+      "label": "normal",
+      "image": "pcb1/Data/Images/Normal/0999.JPG",
+      "mask": null,
+      "partition": "train"
+    }
+  ]
+}

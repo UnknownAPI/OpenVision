@@ -18,6 +18,7 @@ use crate::data::{DataError, Parameters};
 use crate::training::TrainingParameter;
 
 /// What the positions on an axis are.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "optimization/"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "is", rename_all = "snake_case")]
@@ -32,6 +33,7 @@ pub enum AxisKind {
 }
 
 /// One thing that is varied.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "optimization/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SearchAxis {
@@ -73,6 +75,7 @@ impl SearchAxis {
 }
 
 /// A position on an axis.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "optimization/"))]
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -125,6 +128,7 @@ pub struct SearchState<'a> {
     pub allowed: &'a (dyn Fn(&SearchPoint) -> bool + 'a),
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "optimization/"))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SearchDescription {
