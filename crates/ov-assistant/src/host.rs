@@ -49,6 +49,10 @@ pub struct HostState {
     /// what it said of them may no longer hold.
     #[serde(default)]
     pub changed: Vec<ChangedReference>,
+    /// What the session before this one left undone, when this
+    /// conversation was resumed.
+    #[serde(default)]
+    pub resumed: Option<crate::assistant::ResumeNote>,
 }
 
 /// A workflow the conversation read, and how it differs now.
@@ -200,7 +204,9 @@ fn busy() -> ToolError {
 
 impl Host {
     /// `root` is the project folder: conversations are kept in it.
-    pub fn new(assistant: Assistant, root: &Path) -> Self {
+    pub fn new(mut assistant: Assistant, root: &Path) -> Self {
+        // Every step saved as it is taken: nothing is lost to a closed window.
+        assistant.keep_in(ConversationStore::of_project(root));
         Self {
             assistant: Arc::new(Mutex::new(assistant)),
             log: Arc::default(),
@@ -485,6 +491,7 @@ fn state_of(a: &Assistant) -> HostState {
         limits: a.limits.clone(),
         listing: a.listing(),
         changed: vec![],
+        resumed: a.resumed.clone(),
     }
 }
 

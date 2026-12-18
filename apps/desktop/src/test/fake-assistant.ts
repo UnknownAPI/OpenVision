@@ -7,6 +7,7 @@ import type { ContextCard } from '$lib/bindings/assistant/ContextCard';
 import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
 import type { Entry } from '$lib/bindings/assistant/Entry';
 import type { ChangedReference } from '$lib/bindings/assistant/ChangedReference';
+import type { ResumeNote } from '$lib/bindings/assistant/ResumeNote';
 import type { Listed } from '$lib/bindings/assistant/Listed';
 import type { HostState } from '$lib/bindings/assistant/HostState';
 import type { Listing } from '$lib/bindings/assistant/Listing';
@@ -54,6 +55,7 @@ export class FakeAssistant implements AssistantApi {
   #given = 0;
   listing: Listing = { all: true, groups: [], full_chars: 40000 };
   changed: ChangedReference[] = [];
+  resumed: ResumeNote | null = null;
 
   #state(): HostState {
     return {
@@ -68,6 +70,7 @@ export class FakeAssistant implements AssistantApi {
       limits: { usd: null, tokens: null, tool_calls: null, requests: null, seconds: null },
       listing: this.listing,
       changed: this.changed,
+      resumed: this.resumed,
     };
   }
 

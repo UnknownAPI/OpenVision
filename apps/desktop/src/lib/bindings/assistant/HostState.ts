@@ -5,6 +5,7 @@ import type { Limits } from "./Limits";
 import type { Listing } from "./Listing";
 import type { Mode } from "./Mode";
 import type { Proposal } from "./Proposal";
+import type { ResumeNote } from "./ResumeNote";
 import type { Spent } from "./Spent";
 import type { TransferClass } from "./TransferClass";
 import type { TransferKind } from "./TransferKind";
@@ -21,4 +22,9 @@ image_input: boolean | null, transfer: TransferClass, consented: Array<TransferK
  * Workflows the conversation read that are not as it read them now:
  * what it said of them may no longer hold.
  */
-changed: Array<ChangedReference>, };
+changed: Array<ChangedReference>, 
+/**
+ * What the session before this one left undone, when this
+ * conversation was resumed.
+ */
+resumed: ResumeNote | null, };

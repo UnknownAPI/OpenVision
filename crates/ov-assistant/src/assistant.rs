@@ -161,6 +161,54 @@ pub enum TurnEnd {
     },
 }
 
+/// What a conversation that is resumed left undone when its session ended:
+/// a turn that did not finish, proposals not decided, approvals not given.
+/// Proposals and approvals belong to the session that made them (they name
+/// its documents and revisions), so they cannot be accepted any more.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+pub struct ResumeNote {
+    /// The last turn ended without an answer (the application closed).
+    pub interrupted: bool,
+    pub proposals: Vec<String>,
+    pub approvals: Vec<String>,
+}
+
+impl ResumeNote {
+    fn of(conversation: &Conversation) -> Option<Self> {
+        let mut proposals: BTreeMap<&str, &str> = BTreeMap::new();
+        let mut approvals: BTreeMap<&str, &str> = BTreeMap::new();
+        for e in &conversation.entries {
+            match e {
+                Entry::Proposal { id, status } => {
+                    proposals.insert(id, status);
+                }
+                Entry::Approval { id, status, .. } => {
+                    approvals.insert(id, status);
+                }
+                _ => {}
+            }
+        }
+        let note = ResumeNote {
+            interrupted: matches!(
+                conversation.entries.last(),
+                Some(Entry::User { .. } | Entry::Tool { .. })
+            ),
+            proposals: proposals
+                .into_iter()
+                .filter(|(_, s)| *s == "proposed")
+                .map(|(id, _)| id.to_owned())
+                .collect(),
+            approvals: approvals
+                .into_iter()
+                .filter(|(_, s)| *s == "requested")
+                .map(|(id, _)| id.to_owned())
+                .collect(),
+        };
+        (note != ResumeNote::default()).then_some(note)
+    }
+}
+
 /// Settings the person or host chooses.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
@@ -209,6 +257,11 @@ pub struct Assistant {
     /// Ids of consequential calls carried out: never twice.
     executed: BTreeSet<String>,
     next_proposal: u64,
+    /// Where each step is saved as it happens, so that an application that
+    /// closes or fails during a turn loses no step already taken.
+    keep: Option<crate::conversation::ConversationStore>,
+    /// What an earlier session left undone, said once on resuming.
+    pub resumed: Option<ResumeNote>,
     /// The length of the full tool listing, and whether tools are listed by group.
     full_listing: u64,
     grouped: bool,
@@ -245,6 +298,8 @@ impl Assistant {
             calls: BTreeMap::new(),
             executed: BTreeSet::new(),
             next_proposal: 0,
+            keep: None,
+            resumed: None,
             full_listing: 0,
             grouped: false,
             started: Instant::now(),
@@ -336,8 +391,22 @@ impl Assistant {
                 _ => {}
             }
         }
+        assistant.resumed = ResumeNote::of(&conversation);
         assistant.conversation = conversation;
         assistant
+    }
+
+    /// Saves the conversation after every step, not only after a turn.
+    pub fn keep_in(&mut self, store: crate::conversation::ConversationStore) {
+        self.keep = Some(store);
+    }
+
+    /// The conversation as far as it went, kept where `keep_in` says. A
+    /// failure is said by the save at the end of the turn.
+    fn checkpoint(&self) {
+        if let Some(store) = &self.keep {
+            let _ = store.save(&self.conversation);
+        }
     }
 
     pub fn mode(&self) -> Mode {
@@ -539,6 +608,7 @@ impl Assistant {
             attachments: references,
             card: Some(rendered),
         });
+        self.checkpoint();
         self.history.push(Message {
             role: Role::User,
             parts,
@@ -686,6 +756,7 @@ impl Assistant {
                     text: completion.text.clone(),
                     numbers,
                 });
+                self.checkpoint();
             }
             self.conversation.updated = now();
             if completion.tool_calls.is_empty() {
@@ -886,6 +957,7 @@ impl Assistant {
                     tool: call.name.clone(),
                     status: "requested".into(),
                 });
+                self.checkpoint();
                 waiting = Some(request.id.clone());
                 return Err(ToolError::new(
                     "approval-required",
@@ -956,6 +1028,7 @@ impl Assistant {
             images: images.len(),
             revision,
         });
+        self.checkpoint();
         let pixels = if self.model.capabilities.image_input == Some(true) {
             images
         } else {

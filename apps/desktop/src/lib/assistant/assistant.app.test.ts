@@ -184,9 +184,13 @@ describe('the assistant', () => {
     const { model, backend, assistant } = await ready();
     assistant.earlier = [{ id: 'c0', title: 'Threshold study', updated: 0, entries: 6 }];
     assistant.changed = [{ path: 'check.ovflow.json', revision: 3, now: 'changed' }];
+    assistant.resumed = { interrupted: true, proposals: ['p4'], approvals: [] };
     render(App, { model });
     await model.bench.assistant.ask('Hello');
     expect((await screen.findByTestId('assistant-changed')).textContent).toContain('check.ovflow.json is not as at revision 3');
+    const resumed = screen.getByTestId('assistant-resumed').textContent!;
+    expect(resumed).toContain('cut off when the application closed');
+    expect(resumed).toContain('no longer to be accepted: p4');
     await fireEvent.click(screen.getByTestId('assistant-history'));
     const rows = await screen.findAllByTestId('assistant-conversation');
     expect(rows).toHaveLength(2);
@@ -336,7 +340,7 @@ describe('the lines of a conversation', () => {
     const p = proposalFixture();
     const kept = itemsOf({
       conversation: { format: '', format_version: 1, id: 'c', title: '', created: 0, updated: 0, mode: 'suggest', provider: null, model: null, usage: {} as never, transfers: [], entries: [{ kind: 'proposal', id: 'p1', status: 'proposed' }, { kind: 'assistant', text: 'x' }, { kind: 'proposal', id: 'p1', status: 'accepted' }] },
-      mode: 'suggest', proposals: [{ ...p, status: 'accepted' }], running: false, image_input: null, transfer: 'local', consented: [], spent: {} as never, limits: {} as never, listing: { all: true, groups: [], full_chars: 0 }, changed: [],
+      mode: 'suggest', proposals: [{ ...p, status: 'accepted' }], running: false, image_input: null, transfer: 'local', consented: [], spent: {} as never, limits: {} as never, listing: { all: true, groups: [], full_chars: 0 }, changed: [], resumed: null,
     });
     expect(kept.filter((i) => i.kind === 'proposal')).toHaveLength(1);
     expect(kept.at(-1)).toMatchObject({ kind: 'proposal' });

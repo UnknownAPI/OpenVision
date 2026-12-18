@@ -196,6 +196,15 @@
     {/if}
 
     <div class="min-h-0 flex-1 overflow-auto px-3" bind:this={list} onscroll={scrolled} role="log" aria-live="polite" aria-label="Conversation" data-testid="assistant-log">
+      {#if assistant.state?.resumed}
+        {@const r = assistant.state.resumed}
+        <div class="ov-float my-1 px-3 py-2 text-2xs" role="status" data-testid="assistant-resumed">
+          <span class="font-medium">Continued from an earlier session.</span>
+          {#if r.interrupted}<span class="block">Its last answer was cut off when the application closed; nothing more was done. Ask again to go on.</span>{/if}
+          {#if r.proposals.length}<span class="block">Not applied, and no longer to be accepted: {r.proposals.join(', ')}. Ask for them again on the workflow as it is.</span>{/if}
+          {#if r.approvals.length}<span class="block">Approvals not given lapsed: {r.approvals.join(', ')}.</span>{/if}
+        </div>
+      {/if}
       {#if (assistant.state?.changed ?? []).length > 0}
         <div class="ov-float my-1 px-3 py-2 text-2xs" role="status" data-testid="assistant-changed">
           <span class="font-medium">Changed since this conversation read them:</span>

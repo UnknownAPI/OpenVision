@@ -717,3 +717,75 @@ fn a_number_in_an_answer_is_backed_by_the_result_it_came_from_or_said_unverified
     let stored = ConversationStore::of_project(&root).load("h1").unwrap();
     assert!(stored.entries.iter().any(|e| matches!(e, ov_assistant::conversation::Entry::Assistant { numbers, .. } if numbers.len() == 2)));
 }
+
+#[test]
+fn a_turn_cut_off_keeps_its_steps_and_resuming_says_what_was_left_undone() {
+    let root = project("interrupted");
+    let h = host(
+        &root,
+        r#"[{"call": {"id": "c1", "name": "list_files", "arguments": {}}}, {"hang": true}]"#,
+        Mode::ReadAndExplain,
+    );
+    h.send("What is here?".into(), ContextCard::default(), vec![])
+        .unwrap();
+    // While the model still works on its answer, the step already taken is on disk.
+    let store = ConversationStore::of_project(&root);
+    let started = Instant::now();
+    let kept = loop {
+        if let Ok(c) = store.load("h1")
+            && c.entries
+                .iter()
+                .any(|e| matches!(e, ov_assistant::conversation::Entry::Tool { .. }))
+        {
+            break c;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the step was not kept"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    // The window closes now: what is on disk is all there is.
+    let mut cut = kept.clone();
+    cut.entries
+        .push(ov_assistant::conversation::Entry::Proposal {
+            id: "p1".into(),
+            status: "proposed".into(),
+        });
+    cut.entries
+        .push(ov_assistant::conversation::Entry::Approval {
+            id: "a1".into(),
+            tool: "save_workflow".into(),
+            status: "requested".into(),
+        });
+    cut.entries.push(ov_assistant::conversation::Entry::Tool {
+        id: "c2".into(),
+        tool: "list_files".into(),
+        arguments: json!({}),
+        ok: true,
+        evidence: ov_assistant::conversation::Evidence::Read,
+        summary: "listed".into(),
+        result: "{}".into(),
+        images: 0,
+        revision: None,
+    });
+    h.cancel();
+    wait(&h);
+    let provider = Arc::new(MockProvider::new(
+        "http://127.0.0.1:9/v1",
+        script(r#"[{"text": "Again."}]"#).unwrap(),
+    ));
+    let config = Config::new(std::slice::from_ref(&root), Permission::Read).unwrap();
+    let service = AgentService::new(ov_agent::registry().unwrap(), config);
+    let model = provider.model.clone();
+    let resumed = Host::new(Assistant::resume(service, provider, model, cut), &root);
+    let note = resumed.state().unwrap().resumed.expect("a note");
+    assert!(note.interrupted);
+    assert_eq!(note.proposals, ["p1"]);
+    assert_eq!(note.approvals, ["a1"]);
+    // It goes on from there: a new question is answered.
+    resumed
+        .send("Go on.".into(), ContextCard::default(), vec![])
+        .unwrap();
+    assert_eq!(wait(&resumed).0, TurnEnd::Answered);
+}

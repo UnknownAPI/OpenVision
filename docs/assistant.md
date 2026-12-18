@@ -124,6 +124,21 @@ the variable. `e2e/assistant.mjs` uses it.
   pass, *Model…* for a refused key, an unknown model or input the model does not
   take, *New conversation* for one too long; the provider's own words follow.
 
+## Interruptions
+
+- Each step is saved as it is taken (the question, every tool call with its result,
+  every answer, every approval asked), not only when a turn ends: a window that
+  closes or a program that fails loses no step already taken.
+- A resumed conversation says what its earlier session left undone: an answer cut
+  off (nothing more was done), proposals not decided (they name that session's
+  documents and revisions, so they can no longer be accepted: ask again on the
+  workflow as it is) and approvals not given (lapsed). Nothing of it is carried out
+  on resuming.
+- Engineering operations the tools started are tasks of their own services: changes
+  to a document are transactions (all or nothing), files are written by replacing,
+  and a task that outlives its program is recorded as `interrupted` in its task list
+  (docs/tasks.md), where the person sees it.
+
 ## Privacy
 
 - *Privacy* in the sheet says whether the model runs on this computer, lists what
