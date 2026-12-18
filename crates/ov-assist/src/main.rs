@@ -75,7 +75,8 @@ fn leave() -> String {
     "leave".into()
 }
 fn rounds() -> usize {
-    8
+    // Training, studies and saves each wait for an approval.
+    40
 }
 
 #[derive(Deserialize)]

@@ -255,6 +255,9 @@ pub enum ErrorKind {
     Budget,
     /// Refused before sending: the person has not consented to a transfer.
     TransferConsent,
+    /// The provider refused for the account: no credits or quota left
+    /// (HTTP 402). Never retried; the person adds credits.
+    Billing,
 }
 
 impl ErrorKind {
@@ -272,6 +275,7 @@ impl ErrorKind {
             ErrorKind::Cancelled => "cancelled",
             ErrorKind::Budget => "budget",
             ErrorKind::TransferConsent => "transfer-consent",
+            ErrorKind::Billing => "billing",
         }
     }
 

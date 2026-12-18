@@ -175,6 +175,7 @@ pub fn from_status(status: u16, body: &str, retry: Option<u64>) -> ProviderError
     let lower = message.to_lowercase();
     let kind = match status {
         401 | 403 => ErrorKind::Auth,
+        402 => ErrorKind::Billing,
         // A key the service does not accept, said with a 400 by some.
         400 if lower.contains("api key") => ErrorKind::Auth,
         404 => ErrorKind::NotFound,

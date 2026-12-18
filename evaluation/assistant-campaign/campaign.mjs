@@ -109,6 +109,12 @@ for (const provider of providers) {
       first_text_seconds: (r.turns ?? []).map((t) => t.first_text_seconds),
     };
     runs.push(line);
+    // The account has no credits left: every further request is refused.
+    if (JSON.stringify(r).includes('"billing"') || JSON.stringify(r).includes('HTTP 402')) {
+      console.log('stopped: the provider account has no credits left (HTTP 402)');
+      writeFileSync(join(out, 'summary.json'), `${JSON.stringify({ format: 'openvision.assist-campaign', format_version: 1, cap_usd: cap, spent_usd: spent, stopped: 'billing', runs }, null, 2)}\n`);
+      process.exit(3);
+    }
     console.log(`${line.passed ? 'pass' : 'FAIL'} ${line.task} ${line.provider} ${line.model ?? ''}: $${cost.toFixed(3)}, ${line.requests ?? '?'} requests, ${line.tool_calls ?? '?'} calls, ${line.seconds.toFixed(0)} s (campaign ${spent.toFixed(2)} of ${cap})`);
     writeFileSync(join(out, 'summary.json'), `${JSON.stringify({ format: 'openvision.assist-campaign', format_version: 1, cap_usd: cap, spent_usd: spent, runs }, null, 2)}\n`);
     }

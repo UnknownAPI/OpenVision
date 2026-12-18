@@ -1,0 +1,144 @@
+{
+  "format": "openvision.assist-campaign",
+  "format_version": 1,
+  "cap_usd": 4,
+  "spent_usd": 0.34050924999999993,
+  "runs": [
+    {
+      "task": "g1-classical",
+      "round": 1,
+      "record": "g1-classical--openai--gpt-6.1-terra.json",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.3265925999999999,
+      "cost_source": "reported",
+      "input_tokens": 1568734,
+      "cached_input_tokens": 1384842,
+      "output_tokens": 5504,
+      "requests": 46,
+      "tool_calls": 95,
+      "seconds": 215.923,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g2-learned",
+      "round": 1,
+      "record": "g2-learned--openai--gpt-6.1-terra.json",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.0127799,
+      "cost_source": "reported",
+      "input_tokens": 87529,
+      "cached_input_tokens": 82298,
+      "output_tokens": 426,
+      "requests": 5,
+      "tool_calls": 16,
+      "seconds": 14.531,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g3-hybrid",
+      "round": 1,
+      "record": "g3-hybrid--openai--gpt-6.1-terra.json",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0,
+      "cost_source": null,
+      "input_tokens": null,
+      "cached_input_tokens": null,
+      "output_tokens": null,
+      "requests": 0,
+      "tool_calls": 0,
+      "seconds": 1.44,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g4-improve",
+      "round": 1,
+      "record": "g4-improve--openai--gpt-6.1-terra.json",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 1 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0.00113675,
+      "cost_source": "reported",
+      "input_tokens": 15262,
+      "cached_input_tokens": 15050,
+      "output_tokens": 24,
+      "requests": 1,
+      "tool_calls": 1,
+      "seconds": 2.983,
+      "first_text_seconds": [
+        null
+      ]
+    },
+    {
+      "task": "g5-ambiguous",
+      "round": 1,
+      "record": "g5-ambiguous--openai--gpt-6.1-terra.json",
+      "provider": "openai--gpt-6.1-terra",
+      "model": "openai/gpt-6.1-terra",
+      "exit": 1,
+      "error": null,
+      "checks": [
+        [
+          "0 of 2 turns answered",
+          false
+        ]
+      ],
+      "passed": false,
+      "cost_usd": 0,
+      "cost_source": null,
+      "input_tokens": null,
+      "cached_input_tokens": null,
+      "output_tokens": null,
+      "requests": 0,
+      "tool_calls": 0,
+      "seconds": 1.801,
+      "first_text_seconds": [
+        null,
+        null
+      ]
+    }
+  ]
+}

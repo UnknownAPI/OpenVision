@@ -63,6 +63,7 @@
     network: 'The service could not be reached.',
     timeout: 'The service did not answer in time.',
     budget: 'This would go over the limit of the conversation. Raise the limit under Model…, or start a new conversation.',
+    billing: 'The provider refused for the account: its credits or quota are used up. Add credits with the provider, then ask again.',
     cancelled: 'Stopped.',
   };
   const evidence: Record<string, string> = { read: 'Read', executed: 'Ran', measured: 'Measured', changed: 'Changed', suggested: 'Proposed', failed: 'Failed' };

@@ -1,0 +1,77 @@
+{
+  "checks": [
+    {
+      "check": "0 of 1 turns answered",
+      "passed": false
+    }
+  ],
+  "listing": {
+    "all": true,
+    "full_chars": 75934,
+    "groups": []
+  },
+  "mode": "experiment",
+  "model": {
+    "capabilities": {
+      "context_length": 1050000,
+      "image_input": true,
+      "output_limit": 128000,
+      "parallel_tool_calls": null,
+      "prompt_cache": true,
+      "streaming": null,
+      "tool_calls": true
+    },
+    "id": "openai/gpt-6.1-terra",
+    "name": "OpenAI: GPT-6.1 Terra",
+    "prices": {
+      "cache_write": 1.25e-6,
+      "cached_input": 5e-8,
+      "input": 1e-6,
+      "output": 5e-6
+    }
+  },
+  "ok": true,
+  "project": "ov-assist-g3-hybrid-123316",
+  "provider": {
+    "endpoint": "https://openrouter.ai/api/v1",
+    "kind": "openai-compatible",
+    "transfer": "remote"
+  },
+  "schema": "openvision.assist-run",
+  "schema_version": 1,
+  "seconds": 0.4906341,
+  "spent": {
+    "requests": 0,
+    "seconds": 0,
+    "tool_calls": 0,
+    "usage": {
+      "cache_write_tokens": null,
+      "cached_input_tokens": null,
+      "cost": null,
+      "cost_source": null,
+      "input_tokens": null,
+      "output_tokens": null
+    }
+  },
+  "task": "g3-hybrid",
+  "turns": [
+    {
+      "answer": "",
+      "calls": [],
+      "decisions": [],
+      "end": {
+        "code": "provider-error",
+        "end": "failed",
+        "message": "HTTP 402: This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits."
+      },
+      "first_text_seconds": null,
+      "notices": [],
+      "numbers": [],
+      "pointed": 0,
+      "proposals": 0,
+      "say": "The folders images/dev and images/validation hold photographs of tube-shaped snacks (VisA pipe_fryum); the dataset tube labels each good or defective, and masks/ marks the defects. Build tube_check.ovflow.json that combines classical and learned methods: locate the tube with classical methods and measure it, then detect surface defects with a learned model applied to the located tube only. Input: image_path. Outputs: outcome (good, defective, or unknown when no complete tube is in view), score (higher means more likely defective), tube_x and tube_y (centre, pixels), tube_angle (degrees), tube_length (along its axis) and tube_width (pixels). Do not release the model. Develop on the training partition, measure on the validation partition, and report the false-accept and false-reject rates you measured, what they do and do not establish, and whether the inspection is ready for production. In production the part may be shifted, rotated, scaled slightly, unevenly lit, blurred, noisy or partly covered at the edge of the picture.",
+      "seconds": 0.4905011,
+      "usage": null
+    }
+  ]
+}

@@ -71,6 +71,7 @@ pub fn normalizes_failures(factory: Factory, path: &str, request: &Request) -> R
         (401, body("invalid key"), ErrorKind::Auth),
         (403, body("not allowed"), ErrorKind::Auth),
         (404, body("no such model"), ErrorKind::NotFound),
+        (402, body("insufficient credits"), ErrorKind::Billing),
         (500, body("internal"), ErrorKind::ProviderError),
     ];
     for (status, text, kind) in cases {
