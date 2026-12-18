@@ -4,7 +4,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ov_assistant::credentials::Secret;
@@ -15,79 +15,11 @@ use ov_assistant::{
 use ov_core::CancellationToken;
 use ov_provider_openai::{OpenAiCompatible, Options, parse_models};
 use serde_json::{Value, json};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// What the server answers to one request.
-#[derive(Clone)]
-enum Reply {
-    Body {
-        status: u16,
-        headers: Vec<(String, String)>,
-        body: String,
-    },
-    /// Headers, then nothing until the connection is dropped.
-    Stall,
-}
-
-struct Server {
-    endpoint: String,
-    requests: Arc<Mutex<Vec<String>>>,
-    _runtime: tokio::runtime::Runtime,
-}
+use ov_provider_http::loopback::{self, Reply, Server};
 
 fn serve(replies: Vec<Reply>) -> Server {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(1)
-        .enable_all()
-        .build()
-        .unwrap();
-    let listener = runtime
-        .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
-        .unwrap();
-    let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
-    let requests: Arc<Mutex<Vec<String>>> = Arc::default();
-    let seen = requests.clone();
-    runtime.spawn(async move {
-        let mut replies = replies.into_iter();
-        while let Ok((mut socket, _)) = listener.accept().await {
-            let Some(reply) = replies.next() else { break };
-            let mut buffer = vec![];
-            let mut chunk = [0u8; 8192];
-            // Read the head, then the body by its length.
-            loop {
-                let n = socket.read(&mut chunk).await.unwrap_or(0);
-                if n == 0 { break; }
-                buffer.extend_from_slice(&chunk[..n]);
-                let text = String::from_utf8_lossy(&buffer).to_string();
-                if let Some(head_end) = text.find("\r\n\r\n") {
-                    let length = text[..head_end].lines()
-                        .find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0)))
-                        .unwrap_or(0);
-                    if buffer.len() >= head_end + 4 + length { break; }
-                }
-            }
-            seen.lock().unwrap().push(String::from_utf8_lossy(&buffer).to_string());
-            match reply {
-                Reply::Body { status, headers, body } => {
-                    let mut head = format!("HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n", body.len());
-                    for (k, v) in headers { head.push_str(&format!("{k}: {v}\r\n")); }
-                    head.push_str("\r\n");
-                    let _ = socket.write_all(head.as_bytes()).await;
-                    let _ = socket.write_all(body.as_bytes()).await;
-                    let _ = socket.shutdown().await;
-                }
-                Reply::Stall => {
-                    let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n").await;
-                    tokio::time::sleep(Duration::from_secs(30)).await;
-                }
-            }
-        }
-    });
-    Server {
-        endpoint,
-        requests,
-        _runtime: runtime,
-    }
+    loopback::serve("/v1", replies).unwrap()
 }
 
 fn fixture(name: &str) -> String {
@@ -454,13 +386,17 @@ fn the_assistant_answers_through_the_adapter_on_the_real_tool_layer() {
 #[test]
 fn no_model_identifier_is_written_into_the_assistant_or_the_adapter() {
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    // An adapter's own name (`gemini`, `anthropic`) is not a model.
     let vendors = [
-        "gpt-", "claude", "gemini", "llama", "mistral", "qwen", "deepseek", "sonnet", "opus",
+        "gpt-", "claude", "gemini-", "llama", "mistral", "qwen", "deepseek", "sonnet", "opus",
         "haiku",
     ];
     for dir in [
         crates.join("ov-assistant/src"),
+        crates.join("ov-provider-http/src"),
         crates.join("ov-provider-openai/src"),
+        crates.join("ov-provider-anthropic/src"),
+        crates.join("ov-provider-gemini/src"),
     ] {
         for entry in std::fs::read_dir(&dir).unwrap() {
             let path = entry.unwrap().path();

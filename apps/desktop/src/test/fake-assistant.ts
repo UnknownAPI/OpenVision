@@ -8,6 +8,7 @@ import type { ImageAttachment } from '$lib/bindings/assistant/ImageAttachment';
 import type { Entry } from '$lib/bindings/assistant/Entry';
 import type { HostState } from '$lib/bindings/assistant/HostState';
 import type { Listing } from '$lib/bindings/assistant/Listing';
+import type { ModelInfo } from '$lib/bindings/assistant/ModelInfo';
 import type { Mode } from '$lib/bindings/assistant/Mode';
 import type { Proposal } from '$lib/bindings/assistant/Proposal';
 import type { ProviderSettings } from '$lib/bindings/assistant/ProviderSettings';
@@ -72,7 +73,8 @@ export class FakeAssistant implements AssistantApi {
     this.view = { ...this.view, settings, has_key: this.view.has_key || key !== null };
     return this.view;
   };
-  models = async () => [];
+  listed: ModelInfo[] = [];
+  models = async () => this.listed;
   start = async (root: string, mode: Mode, conversation: string | null) => {
     this.calls.push(['start', root, mode, conversation]);
     this.#mode = mode;

@@ -1,0 +1,5 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"I will look"}]}}],"usageMetadata":{"promptTokenCount":1200,"cachedContentTokenCount":800,"candidatesTokenCount":3}}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"thinking aloud","thought":true},{"text":" at the image."}]}}],"usageMetadata":{"promptTokenCount":1200,"cachedContentTokenCount":800,"candidatesTokenCount":8}}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"get_image","args":{"document":"d1","image":3}}}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":1200,"cachedContentTokenCount":800,"candidatesTokenCount":42}}

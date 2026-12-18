@@ -148,7 +148,8 @@ Apache-2.0, `MIT OR Apache-2.0`, `Unlicense OR MIT`, `CC0-1.0 OR MIT-0 OR
 Apache-2.0` or `(MIT OR Apache-2.0) AND Unicode-3.0` (`cargo tree -p
 ov-opencv --features native -e normal,build -f '{p} | {l}'`, December 2026).
 
-`ov-provider-openai`, the assistant's OpenAI-compatible model provider and the
+`ov-provider-http`, the transport of the assistant's model provider adapters
+(`ov-provider-openai`, `-anthropic`, `-gemini`, which add no dependency of their own) and the
 only crate that makes HTTP requests (ADR 0088, approved dependencies `reqwest`
 with `rustls`), brings `reqwest` 0.13 (`MIT OR Apache-2.0`) with its default
 TLS: `rustls`, `rustls-platform-verifier` and the `aws-lc-rs` cryptography

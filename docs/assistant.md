@@ -13,10 +13,15 @@ and verified is in [the acceptance review](m9.5-acceptance-review.md).
 | Crate | Holds | Network |
 | --- | --- | --- |
 | `ov-assistant` | the `ModelProvider` interface, the conversation loop (`Assistant`), modes, approvals, transfer consent, budgets, the context card, conversations, the scripted `MockProvider`, the desktop `Host` (a turn on its own thread, events read in order) | none |
-| `ov-provider-openai` | the adapter for OpenAI-compatible endpoints: OpenAI, OpenRouter and local servers (Ollama, LM Studio, llama.cpp, vLLM); nothing vendor-specific | the only crate that makes requests |
+| `ov-provider-http` | the transport the adapters share: one client and runtime each, requests stopped by a cancellation token, streamed lines parsed as they arrive, failures normalized; a loopback server for their tests | the only crate that makes requests |
+| `ov-provider-openai` | chat completions: OpenAI, OpenRouter and local servers (Ollama, LM Studio, llama.cpp, vLLM); nothing vendor-specific | through `ov-provider-http` |
+| `ov-provider-anthropic` | the Messages API; tool results carry their images | through `ov-provider-http` |
+| `ov-provider-gemini` | generateContent; a function result answers by the function's name, images go with it as inline data | through `ov-provider-http` |
 | `apps/desktop/src-tauri/src/assistant.rs` | settings, the key in the credential store, the window's commands | through the adapter |
 
-Anthropic and Gemini adapters are phase 6 and do not exist yet.
+Each adapter is tested against constructed exchanges on a loopback server (formats
+from the vendors' documentation; nothing recorded, no key used). None has been run
+against its real service.
 
 ## In the window
 
@@ -61,8 +66,12 @@ Anthropic and Gemini adapters are phase 6 and do not exist yet.
 
 ## Providers and settings
 
-The person gives an address and, if it needs one, a key, then chooses a model from
-those the address describes. No model identifier is written into the program (a
+The person chooses the service (OpenAI-compatible, Anthropic, Gemini; each fills in
+its usual address), gives a key if it needs one, then chooses a model from those
+the address describes. What the address does not say (Anthropic's list says no
+capabilities, neither Anthropic's nor Gemini's says prices) the person may declare:
+kept as `declared` and `declared_prices`, shown as declared, and used only where
+the address said nothing (`ProviderSettings::effective_model`). No model identifier is written into the program (a
 test checks the assistant's and the adapter's sources). What the address does not
 say (images, tool calls, prices, context) stays unknown and is shown as unknown;
 tools are sent only to a model known to take them, images only to one known to

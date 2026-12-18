@@ -421,7 +421,10 @@ fn state_of(a: &Assistant) -> HostState {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
 pub struct ProviderSettings {
-    /// An OpenAI-compatible base address, e.g. `http://127.0.0.1:11434/v1`.
+    /// The protocol the address speaks.
+    #[serde(default)]
+    pub kind: ProviderKind,
+    /// The base address, e.g. `http://127.0.0.1:11434/v1`.
     pub endpoint: String,
     /// The model chosen, with what discovery or the person said about it.
     pub model: Option<crate::ModelInfo>,
@@ -437,6 +440,50 @@ pub struct ProviderSettings {
     /// The project allows no remote provider.
     #[serde(default)]
     pub remote_forbidden: bool,
+    /// What the person said about the model where the address says
+    /// nothing; what the address says takes precedence.
+    #[serde(default)]
+    pub declared: crate::Capabilities,
+    /// Prices per token the person entered where the address lists none.
+    #[serde(default)]
+    pub declared_prices: crate::provider::Prices,
+}
+
+/// The protocols OpenVision speaks with a model provider.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export_to = "assistant/"))]
+#[serde(rename_all = "kebab-case")]
+pub enum ProviderKind {
+    /// Chat completions: OpenAI, OpenRouter and local servers.
+    #[default]
+    OpenaiCompatible,
+    /// The Messages API.
+    Anthropic,
+    /// generateContent.
+    Gemini,
+}
+
+impl ProviderSettings {
+    /// The chosen model as the assistant uses it: what the address said,
+    /// and what the person declared where it said nothing. Never the other
+    /// way round.
+    pub fn effective_model(&self) -> Option<crate::ModelInfo> {
+        let mut model = self.model.clone()?;
+        let (c, d) = (&mut model.capabilities, &self.declared);
+        c.image_input = c.image_input.or(d.image_input);
+        c.tool_calls = c.tool_calls.or(d.tool_calls);
+        c.parallel_tool_calls = c.parallel_tool_calls.or(d.parallel_tool_calls);
+        c.streaming = c.streaming.or(d.streaming);
+        c.prompt_cache = c.prompt_cache.or(d.prompt_cache);
+        c.context_length = c.context_length.or(d.context_length);
+        c.output_limit = c.output_limit.or(d.output_limit);
+        let (p, d) = (&mut model.prices, &self.declared_prices);
+        p.input = p.input.or(d.input);
+        p.output = p.output.or(d.output);
+        p.cached_input = p.cached_input.or(d.cached_input);
+        p.cache_write = p.cache_write.or(d.cache_write);
+        Some(model)
+    }
 }
 
 /// The settings as the window shows them.

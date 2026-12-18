@@ -9,7 +9,10 @@ members = [
     "crates/ov-cli",
     "crates/ov-agent",
     "crates/ov-assistant",
+    "crates/ov-provider-http",
     "crates/ov-provider-openai",
+    "crates/ov-provider-anthropic",
+    "crates/ov-provider-gemini",
     "crates/ov-mcp",
     "crates/ov-opencv",
     "crates/ov-codes",
@@ -41,7 +44,10 @@ default-members = [
     "crates/ov-cli",
     "crates/ov-agent",
     "crates/ov-assistant",
+    "crates/ov-provider-http",
     "crates/ov-provider-openai",
+    "crates/ov-provider-anthropic",
+    "crates/ov-provider-gemini",
     "crates/ov-mcp",
     "crates/ov-opencv",
     "crates/ov-codes",
@@ -80,7 +86,10 @@ ov-tasks = { path = "crates/ov-tasks" }
 ov-workbench = { path = "crates/ov-workbench" }
 ov-agent = { path = "crates/ov-agent" }
 ov-assistant = { path = "crates/ov-assistant" }
+ov-provider-http = { path = "crates/ov-provider-http" }
 ov-provider-openai = { path = "crates/ov-provider-openai" }
+ov-provider-anthropic = { path = "crates/ov-provider-anthropic" }
+ov-provider-gemini = { path = "crates/ov-provider-gemini" }
 ov-metrics = { path = "crates/ov-metrics" }
 ov-onnx = { path = "crates/ov-onnx" }
 ov-train = { path = "crates/ov-train" }

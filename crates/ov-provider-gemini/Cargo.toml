@@ -1,0 +1,18 @@
+[package]
+name = "ov-provider-gemini"
+description = "The Google Gemini model provider of OpenVision's assistant: generateContent with function calls, images and streaming (ADR 0088)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ov-core.workspace = true
+ov-assistant.workspace = true
+ov-provider-http.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+ov-provider-http = { workspace = true, features = ["loopback"] }
+
+[lints]
+workspace = true

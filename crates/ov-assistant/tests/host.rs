@@ -470,3 +470,36 @@ fn tools_are_listed_all_at_once_unless_they_would_crowd_the_models_context() {
     );
     assert_eq!(h.state().unwrap().listing.groups, ["core", "images"]);
 }
+
+#[test]
+fn what_the_person_declares_fills_only_what_the_address_did_not_say() {
+    use ov_assistant::host::{ProviderKind, ProviderSettings};
+    let mut model = MockProvider::new("http://127.0.0.1:9/v1", vec![]).model;
+    model.capabilities.image_input = Some(false);
+    model.capabilities.tool_calls = None;
+    model.prices = Default::default();
+    let settings: ProviderSettings = serde_json::from_value(json!({
+        "endpoint": "https://models.example.test/v1",
+        "model": model,
+        "declared": {"image_input": true, "tool_calls": true, "parallel_tool_calls": null, "streaming": null, "prompt_cache": null, "context_length": 200000, "output_limit": null},
+        "declared_prices": {"input": 0.000003, "output": 0.000015, "cached_input": null, "cache_write": null}
+    }))
+    .unwrap();
+    // Older settings have no kind: they are OpenAI-compatible.
+    assert_eq!(settings.kind, ProviderKind::OpenaiCompatible);
+    let effective = settings.effective_model().unwrap();
+    // The address said no images: the declaration does not overrule it.
+    assert_eq!(effective.capabilities.image_input, Some(false));
+    assert_eq!(effective.capabilities.tool_calls, Some(true));
+    assert_eq!(
+        effective.capabilities.context_length,
+        Some(100_000),
+        "the mock's own"
+    );
+    assert_eq!(effective.prices.input, Some(0.000003));
+    // What was discovered stays as discovered.
+    assert_eq!(
+        settings.model.as_ref().unwrap().capabilities.tool_calls,
+        None
+    );
+}

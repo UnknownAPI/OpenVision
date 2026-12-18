@@ -2869,6 +2869,8 @@ dependencies = [
  "ov-onnx",
  "ov-opencv",
  "ov-optimize",
+ "ov-provider-anthropic",
+ "ov-provider-gemini",
  "ov-provider-openai",
  "ov-session",
  "ov-std",
@@ -3037,16 +3039,46 @@ dependencies = [
 ]
 
 [[package]]
-name = "ov-provider-openai"
+name = "ov-provider-anthropic"
+version = "0.1.0"
+dependencies = [
+ "ov-assistant",
+ "ov-core",
+ "ov-provider-http",
+ "serde_json",
+]
+
+[[package]]
+name = "ov-provider-gemini"
+version = "0.1.0"
+dependencies = [
+ "ov-assistant",
+ "ov-core",
+ "ov-provider-http",
+ "serde_json",
+]
+
+[[package]]
+name = "ov-provider-http"
 version = "0.1.0"
 dependencies = [
  "futures-util",
- "ov-agent",
  "ov-assistant",
  "ov-core",
  "reqwest",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "ov-provider-openai"
+version = "0.1.0"
+dependencies = [
+ "ov-agent",
+ "ov-assistant",
+ "ov-core",
+ "ov-provider-http",
+ "serde_json",
 ]
 
 [[package]]

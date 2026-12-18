@@ -16,7 +16,7 @@ use ov_assistant::context::ContextCard;
 use ov_assistant::conversation::{Conversation, ConversationStore, Listed};
 use ov_assistant::credentials::{CredentialStore, PlatformStore, Secret};
 use ov_assistant::host::waits_for_person;
-use ov_assistant::host::{ProviderSettings, ProviderView};
+use ov_assistant::host::{ProviderKind, ProviderSettings, ProviderView};
 use ov_assistant::mock::MockProvider;
 use ov_assistant::transfer::{TransferClass, TransferKind};
 use ov_assistant::{
@@ -113,16 +113,35 @@ fn key_of(settings: &ProviderSettings) -> Option<Secret> {
     PlatformStore::new(SERVICE).get(&settings.endpoint).ok()
 }
 
+/// The adapter of the protocol the person chose. What it discovers is
+/// kept as discovered; what the person declared is added only when a
+/// conversation starts (`ProviderSettings::effective_model`).
 fn provider(settings: &ProviderSettings) -> CommandResult<Arc<dyn ModelProvider>> {
-    let mut options = ov_provider_openai::Options::new(&settings.endpoint);
-    options.cache_breakpoints = settings.cache_breakpoints;
-    options.extra_body = settings
-        .extra_body
-        .as_ref()
-        .and_then(|v| v.as_object().cloned());
-    let adapter = ov_provider_openai::OpenAiCompatible::new(options, key_of(settings))
-        .map_err(|e| failed(e.kind.code(), e.message))?;
-    Ok(Arc::new(adapter))
+    let refused = |e: ov_assistant::ProviderError| failed(e.kind.code(), e.message);
+    let key = key_of(settings);
+    Ok(match settings.kind {
+        ProviderKind::OpenaiCompatible => {
+            let mut options = ov_provider_openai::Options::new(&settings.endpoint);
+            options.cache_breakpoints = settings.cache_breakpoints;
+            options.extra_body = settings
+                .extra_body
+                .as_ref()
+                .and_then(|v| v.as_object().cloned());
+            Arc::new(ov_provider_openai::OpenAiCompatible::new(options, key).map_err(refused)?)
+        }
+        ProviderKind::Anthropic => {
+            let mut options = ov_provider_anthropic::Options::new(&settings.endpoint);
+            options.cache_breakpoints = settings.cache_breakpoints;
+            Arc::new(ov_provider_anthropic::Anthropic::new(options, key).map_err(refused)?)
+        }
+        ProviderKind::Gemini => Arc::new(
+            ov_provider_gemini::Gemini::new(
+                ov_provider_gemini::Options::new(&settings.endpoint),
+                key,
+            )
+            .map_err(refused)?,
+        ),
+    })
 }
 
 #[tauri::command(async)]
@@ -215,8 +234,7 @@ pub fn assistant_start(
             let settings = read_settings(&app)?
                 .ok_or_else(|| failed("assistant-unconfigured", "no provider is configured"))?;
             let model = settings
-                .model
-                .clone()
+                .effective_model()
                 .ok_or_else(|| failed("assistant-unconfigured", "no model is chosen"))?;
             (provider(&settings)?, model, Some(settings))
         }

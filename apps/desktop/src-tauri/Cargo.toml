@@ -46,6 +46,8 @@ ov-onnx.workspace = true
 ov-agent.workspace = true
 ov-assistant = { workspace = true, features = ["keyring"] }
 ov-provider-openai.workspace = true
+ov-provider-anthropic.workspace = true
+ov-provider-gemini.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }

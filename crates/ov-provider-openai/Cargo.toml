@@ -9,13 +9,11 @@ license.workspace = true
 ov-core.workspace = true
 ov-assistant.workspace = true
 serde_json.workspace = true
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json"] }
-tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
-futures-util = "0.3"
+ov-provider-http.workspace = true
 
 [dev-dependencies]
 ov-agent.workspace = true
-tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "net", "io-util"] }
+ov-provider-http = { workspace = true, features = ["loopback"] }
 
 [lints]
 workspace = true
