@@ -152,7 +152,7 @@
           {#if assistant.policy.problem}<p class="ov-text text-2xs text-warning" role="alert">{assistant.policy.problem}</p>{/if}
           {#if !assistant.policy.remote_forbidden && remote}<p class="text-2xs text-muted-foreground">Allowing again applies from the next conversation.</p>{/if}
         {/if}
-        <span class="ov-heading">Sent in this conversation</span>
+        <span class="ov-heading">{remote ? 'Sent to the remote model in this conversation' : 'Given to the model on this computer'}</span>
         {#each sent as t, i (i)}
           <span class="text-2xs" data-testid="assistant-sent">{t.kinds.map((k) => KINDS[k]).join(', ')}{t.images ? `, ${t.images} ${t.images === 1 ? 'image' : 'images'}` : ''} · {t.characters.toLocaleString()} characters · {t.endpoint}</span>
         {:else}
@@ -238,7 +238,7 @@
             {#if unfolded[key]}
               {@const source = assistant.sourceOf(item)}
               {#if source}<Button variant="link" size="xs" class="h-auto px-0 text-2xs" onclick={() => assistant.showSource(source)} data-testid="assistant-step-source">Show {source} in the graph</Button>{/if}
-              <pre class="ov-field my-1 max-h-48 overflow-auto p-2 font-mono text-2xs whitespace-pre-wrap" data-testid="assistant-step-detail">{detail(item)}</pre>
+              <pre class="my-1 max-h-48 overflow-auto rounded-md bg-field p-2 font-mono text-2xs break-all whitespace-pre-wrap" data-testid="assistant-step-detail">{detail(item)}</pre>
             {/if}
           </div>
         {:else if item.kind === 'proposal'}

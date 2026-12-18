@@ -30,6 +30,16 @@
     failed: { node: string; error: string | null }[] | null;
   };
   const trial = $derived((proposal.trial ?? null) as Trial | null);
+  /**
+   * What the person compares: the outputs the change alters, beside the last
+   * run's; without a last run of this version, the first few plain values.
+   */
+  const plain = (v: PublishedValue | null) => v?.value == null || typeof v.value !== 'object';
+  const changedOutputs = $derived(
+    Object.entries(trial?.outputs ?? {}).filter(([id, now]) => (trial?.before ? JSON.stringify(now?.value ?? null) !== JSON.stringify(trial.before[id]?.value ?? null) : plain(now))),
+  );
+  const shownOutputs = $derived(changedOutputs.slice(0, 8));
+  const hiddenOutputs = $derived(Object.keys(trial?.outputs ?? {}).length - shownOutputs.length);
   const said = { completed: 'Tried on a copy: it ran.', failed: 'Tried on a copy: it failed.', cancelled: 'Tried on a copy: it was stopped.' } as Record<string, string>;
 
   const found = $derived((proposal.changes ?? null) as DocumentChanges | null);
@@ -72,7 +82,7 @@
   {#if trial}
     <div class="flex flex-col gap-0.5" data-testid="assistant-proposal-trial">
       <p class="text-2xs {trial.status === 'completed' ? 'text-muted-foreground' : 'text-warning'}">{said[trial.status ?? ''] ?? 'Tried on a copy.'}{trial.before ? '' : ' The last run is of another version: nothing to compare with.'}</p>
-      {#each Object.entries(trial.outputs ?? {}) as [id, now] (id)}
+      {#each shownOutputs as [id, now] (id)}
         {@const was = trial.before?.[id] ?? null}
         <span class="flex min-w-0 flex-wrap items-baseline gap-1 text-2xs" data-testid="assistant-trial-output">
           <span class="font-mono">{id}</span>
@@ -81,6 +91,7 @@
           {#if now?.unit}<span class="text-muted-foreground">{now.unit}</span>{/if}
         </span>
       {/each}
+      {#if hiddenOutputs > 0}<span class="text-2xs text-muted-foreground" data-testid="assistant-trial-rest">{trial.before ? `${hiddenOutputs} other ${hiddenOutputs === 1 ? 'output' : 'outputs'} unchanged` : `and ${hiddenOutputs} more ${hiddenOutputs === 1 ? 'output' : 'outputs'}`}</span>{/if}
       {#each trial.failed ?? [] as f (f.node)}<span class="text-2xs text-warning">{f.node}: {f.error ?? 'failed'}</span>{/each}
     </div>
   {/if}

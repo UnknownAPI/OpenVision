@@ -20,6 +20,9 @@ import type { TurnEnd } from '$lib/bindings/assistant/TurnEnd';
 
 const usage = { input_tokens: null, output_tokens: null, cached_input_tokens: null, cache_write_tokens: null, cost: null, cost_source: null };
 
+/** What a Tauri command that returns nothing answers: `null`, not `undefined`. */
+const NOTHING = null as unknown as void;
+
 export function proposalFixture(id = 'p1'): Proposal {
   return {
     id,
@@ -96,6 +99,7 @@ export class FakeAssistant implements AssistantApi {
     const turn = this.turns.shift() ?? { events: [], end: { end: 'answered' } as TurnEnd };
     this.#entries.push({ kind: 'user', text });
     this.#begin(turn);
+    return NOTHING;
   };
   #begin(turn: { events: AssistantEvent[]; end: TurnEnd }) {
     [this.#events, this.#end, this.#given] = [turn.events, turn.end, 0];
@@ -116,13 +120,14 @@ export class FakeAssistant implements AssistantApi {
   proceed = async () => {
     this.calls.push(['proceed']);
     this.#begin(this.turns.shift() ?? { events: [], end: { end: 'answered' } });
+    return NOTHING;
   };
   progress = async (after: number) => {
     this.#given = Math.min(this.#events.length, Math.max(this.#given, after) + this.chunk);
     const running = this.#given < this.#events.length;
     return { events: this.#events.slice(after, this.#given), next: this.#given, running, end: running ? null : this.#end };
   };
-  cancel = async () => void this.calls.push(['cancel']);
+  cancel = async () => (this.calls.push(['cancel']), NOTHING);
   state = async () => this.#state();
   accept = async (proposal: string) => {
     this.calls.push(['accept', proposal]);
@@ -158,20 +163,22 @@ export class FakeAssistant implements AssistantApi {
   reject = async (proposal: string) => {
     this.calls.push(['reject', proposal]);
     this.#proposals.set(proposal, { ...this.#proposals.get(proposal)!, status: 'rejected' });
+    return NOTHING;
   };
-  decide = async (request: string, grant: boolean) => void this.calls.push(['decide', request, grant]);
-  consent = async (kinds: unknown) => void this.calls.push(['consent', kinds]);
+  decide = async (request: string, grant: boolean) => (this.calls.push(['decide', request, grant]), NOTHING);
+  consent = async (kinds: unknown) => (this.calls.push(['consent', kinds]), NOTHING);
   mode = async (mode: Mode) => {
     this.calls.push(['mode', mode]);
     this.#mode = mode;
+    return NOTHING;
   };
-  rename = async () => {};
+  rename = async () => NOTHING;
   earlier: Listed[] = [];
   conversations = async () => [{ id: 'c1', title: 'Conversation', updated: 0, entries: this.#entries.length }, ...this.earlier];
   conversation = async () => this.#state().conversation;
-  deleteConversation = async (root: string, id: string) => void this.calls.push(['delete', root, id]);
+  deleteConversation = async (root: string, id: string) => (this.calls.push(['delete', root, id]), NOTHING);
   exportConversation = async () => '';
-  renameConversation = async (root: string, id: string, title: string) => void this.calls.push(['renameConversation', root, id, title]);
+  renameConversation = async (root: string, id: string, title: string) => (this.calls.push(['renameConversation', root, id, title]), NOTHING);
   /** Where the person chooses to export; `null`: they chose nothing. */
   exportPath: string | null = 'C:/project/conversation.md';
   exportTo = async (root: string, id: string) => {

@@ -146,6 +146,14 @@ export class AssistantModel {
     return this.#host.project.folder ?? (path ? dir(path) : null);
   }
 
+  /**
+   * Whether a command that answers nothing succeeded. Such a command answers
+   * `null` through Tauri, which `#guard` would take for a failure.
+   */
+  async #done(work: () => Promise<unknown>): Promise<boolean> {
+    return (await this.#guard(async () => (await work(), true))) === true;
+  }
+
   async #guard<T>(work: () => Promise<T>): Promise<T | null> {
     try {
       this.error = null;
@@ -248,7 +256,7 @@ export class AssistantModel {
       { action: 'Delete', danger: true },
     );
     if (!sure) return;
-    if ((await this.#guard(() => this.#api.deleteConversation(root, id))) === null) return;
+    if (!(await this.#done(() => this.#api.deleteConversation(root, id)))) return;
     if (this.state?.conversation.id === id) await this.fresh();
     await this.listConversations();
   }
@@ -311,8 +319,8 @@ export class AssistantModel {
     const card = this.#card(document, extra);
     const images: ImageAttachment[] = document === null ? [] : this.images.map((i) => ({ document, image: i.handle, region: i.region, label: i.label }));
     const references = [...(card.selection ?? []), ...this.images.map(nameOf)];
-    const sent = await this.#guard(() => this.#api.send(message, card, images));
-    if (sent === null) return;
+    const sent = await this.#done(() => this.#api.send(message, card, images));
+    if (!sent) return;
     if (text === this.draft) this.draft = '';
     this.references = [];
     this.images = [];
@@ -515,12 +523,12 @@ export class AssistantModel {
   }
 
   async decide(request: string, grant: boolean): Promise<void> {
-    if ((await this.#guard(() => this.#api.decide(request, grant))) === null) return;
+    if (!(await this.#done(() => this.#api.decide(request, grant)))) return;
     await this.#continue();
   }
 
   async consent(kinds: TransferKind[]): Promise<void> {
-    if ((await this.#guard(() => this.#api.consent(kinds))) === null) return;
+    if (!(await this.#done(() => this.#api.consent(kinds)))) return;
     await this.#continue();
   }
 
@@ -531,7 +539,7 @@ export class AssistantModel {
   }
 
   async #continue(): Promise<void> {
-    if ((await this.#guard(() => this.#api.proceed())) === null) return;
+    if (!(await this.#done(() => this.#api.proceed()))) return;
     this.live = [];
     this.#follow();
   }
@@ -540,7 +548,7 @@ export class AssistantModel {
     if (this.state === null) {
       if (!(await this.#ensure())) return;
     }
-    if ((await this.#guard(() => this.#api.mode(mode))) === null) return;
+    if (!(await this.#done(() => this.#api.mode(mode)))) return;
     await this.#reload();
   }
 
