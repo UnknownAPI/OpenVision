@@ -160,6 +160,26 @@ describe('the assistant', () => {
     expect(model.bench.assistant.policy?.remote_forbidden).toBe(true);
   });
 
+  it('says what a failure means and offers the way on', async () => {
+    const { model, assistant } = await ready();
+    assistant.turns.push({ events: [], end: { end: 'failed', code: 'network', message: 'HTTP: connection refused' } });
+    assistant.turns.push({ events: answer('Here it is.'), end: { end: 'answered' } });
+    assistant.turns.push({ events: [], end: { end: 'failed', code: 'auth', message: 'HTTP 401: invalid key' } });
+    render(App, { model });
+    await model.bench.assistant.ask('What is the threshold?');
+    const error = await screen.findByTestId('assistant-error');
+    expect(error.textContent).toContain('could not be reached');
+    await fireEvent.click(screen.getByTestId('assistant-ask-again'));
+    await waitFor(() => expect(screen.getByTestId('assistant-answer').textContent).toContain('Here it is.'), { timeout: 5000 });
+    expect(assistant.calls.filter((c) => c[0] === 'send').map((c) => c[1])).toEqual(['What is the threshold?', 'What is the threshold?']);
+    // A refused key: no asking again, the way to the key instead.
+    await model.bench.assistant.ask('And now?');
+    await waitFor(() => expect(screen.getByTestId('assistant-error').textContent).toContain('refused the key'));
+    expect(screen.queryByTestId('assistant-ask-again')).toBeNull();
+    await fireEvent.click(screen.getByTestId('assistant-error-setup'));
+    expect(await screen.findByTestId('assistant-setup')).toBeTruthy();
+  });
+
   it('refuses to start without a folder to work in', async () => {
     const { model, backend } = await ready();
     model.bench.project.folder = null;

@@ -296,6 +296,20 @@ export class AssistantModel {
     this.#host.active.revealNode(null, node);
   }
 
+  /** The person's last question in this conversation, to ask again after a failure. */
+  readonly lastQuestion = $derived.by(() => {
+    const entries = this.state?.conversation.entries ?? [];
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const e = entries[i]!;
+      if (e.kind === 'user') return e.text;
+    }
+    return null;
+  });
+
+  async askAgain(): Promise<void> {
+    if (this.lastQuestion !== null) await this.ask(this.lastQuestion);
+  }
+
   /** "Explain this node", from where the node is. */
   explainNode(node: string): Promise<void> {
     this.references = [node];

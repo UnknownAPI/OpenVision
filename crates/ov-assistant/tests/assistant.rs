@@ -504,6 +504,78 @@ fn a_provider_failure_ends_the_turn_and_keeps_the_conversation() {
 }
 
 #[test]
+fn passing_failures_are_retried_before_anything_arrived_and_never_after() {
+    let root = project("retry");
+    for kind in [
+        ErrorKind::RateLimited,
+        ErrorKind::Network,
+        ErrorKind::Timeout,
+    ] {
+        // Once: retried, and answered.
+        let (mut a, provider) = assistant(
+            &root,
+            LOCAL,
+            vec![Step::Fail(kind, "busy".into()), Step::text("Here.")],
+            Mode::ReadAndExplain,
+        );
+        let (end, events) = turn(&mut a, "Hello");
+        assert_eq!(end, TurnEnd::Answered, "{kind:?}");
+        assert_eq!(provider.requests.lock().unwrap().len(), 2);
+        assert!(events.iter().any(
+            |e| matches!(e, AssistantEvent::Notice { text } if text.contains("trying again"))
+        ));
+        // Every time: bounded, then the turn ends with the failure.
+        let retries = a.settings.retries as usize;
+        let (mut a, provider) = assistant(
+            &root,
+            LOCAL,
+            (0..=retries)
+                .map(|_| Step::Fail(kind, "busy".into()))
+                .collect(),
+            Mode::ReadAndExplain,
+        );
+        let (end, _) = turn(&mut a, "Hello");
+        assert!(
+            matches!(end, TurnEnd::Failed { ref code, .. } if code == kind.code()),
+            "{end:?}"
+        );
+        assert_eq!(provider.requests.lock().unwrap().len(), retries + 1);
+        assert!(
+            matches!(
+                a.conversation().entries[0],
+                ov_assistant::conversation::Entry::User { .. }
+            ),
+            "the question is kept"
+        );
+    }
+    // Broken off after it began: not sent again.
+    let (mut a, provider) = assistant(
+        &root,
+        LOCAL,
+        vec![
+            Step::Interrupted("The part is ".into()),
+            Step::text("Never."),
+        ],
+        Mode::ReadAndExplain,
+    );
+    let (end, events) = turn(&mut a, "Hello");
+    let TurnEnd::Failed { code, message } = end else {
+        panic!("{end:?}")
+    };
+    assert_eq!(code, "network");
+    assert!(message.contains("broke off"), "{message}");
+    assert_eq!(provider.requests.lock().unwrap().len(), 1);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AssistantEvent::TextDelta { .. }))
+    );
+    // A malformed call is answered, not failed (see below); the next turn works.
+    let (end, _) = turn(&mut a, "Again");
+    assert_eq!(end, TurnEnd::Answered);
+}
+
+#[test]
 fn a_malformed_call_is_answered_with_its_error_and_images_go_only_to_a_model_that_takes_them() {
     let root = project("malformed");
     let (mut a, provider) = assistant(

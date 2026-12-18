@@ -683,7 +683,10 @@ impl Assistant {
     }
 
     /// One model request, with bounded retries for failures where the same
-    /// request may be sent again.
+    /// request may be sent again: only before any of the answer arrived. An
+    /// answer broken off after it began ends the turn (spec section 12):
+    /// sent again, its beginning would be shown twice, and the person
+    /// decides whether to ask again.
     fn send(
         &self,
         request: &Request,
@@ -692,13 +695,24 @@ impl Assistant {
     ) -> Result<crate::provider::Completion, ProviderError> {
         let mut attempt = 0;
         loop {
+            let mut began = false;
             let mut forward = |event: StreamEvent| {
                 if let StreamEvent::TextDelta { text } = event {
+                    began = true;
                     sink(AssistantEvent::TextDelta { text });
                 }
             };
             match self.provider.complete(request, cancel, &mut forward) {
                 Ok(c) => return Ok(c),
+                Err(e) if e.kind.retryable() && began => {
+                    return Err(ProviderError {
+                        message: format!(
+                            "the answer broke off after it began ({}); ask again to continue",
+                            e.message
+                        ),
+                        ..e
+                    });
+                }
                 Err(e) if e.kind.retryable() && attempt < self.settings.retries => {
                     attempt += 1;
                     let wait = e.retry_after.unwrap_or(1 << attempt).min(30);

@@ -96,6 +96,17 @@ that file (`ov_assistant::mock::script`): each step is `{ "text": … }`,
 `{ "hang": true }`. The tools it calls are the real ones. A release build ignores
 the variable. `e2e/assistant.mjs` uses it.
 
+## Failures
+
+- A failure that may pass (`rate-limited`, `network`, `timeout`) is retried, at most
+  `settings.retries` times (2) with backoff or the service's `Retry-After`, and only
+  before any of the answer arrived. An answer that broke off after it began ends the
+  turn: sent again, its beginning would show twice. Nothing ever switches provider
+  or model, and a tool call is never retried.
+- The window says what a failure means and the way on: *Ask again* for one that may
+  pass, *Model…* for a refused key, an unknown model or input the model does not
+  take, *New conversation* for one too long; the provider's own words follow.
+
 ## Privacy
 
 - *Privacy* in the sheet says whether the model runs on this computer, lists what

@@ -37,6 +37,18 @@
   }
   const sent = $derived(assistant.state?.conversation.transfers ?? []);
 
+  /** What a failure means for the person, and the way on; the provider's own words follow. */
+  const RECOVERY: Record<string, string> = {
+    auth: 'The service refused the key. Check it, or enter a new one, under Model….',
+    'not-found': 'The service does not know this model, or the address is wrong. Choose again under Model….',
+    'rate-limited': 'The service is busy or the account is at its limit. It was tried again; ask again later.',
+    'context-too-long': 'The conversation is longer than the model takes. Start a new conversation, or ask about less at once.',
+    'unsupported-input': 'The model does not take what was sent (an image or tools). Choose another model, or declare what it takes under Model….',
+    network: 'The service could not be reached.',
+    timeout: 'The service did not answer in time.',
+    budget: 'This would go over the limit of the conversation. Raise the limit under Model…, or start a new conversation.',
+    cancelled: 'Stopped.',
+  };
   const evidence: Record<string, string> = { read: 'Read', executed: 'Ran', measured: 'Measured', changed: 'Changed', suggested: 'Proposed', failed: 'Failed' };
   const about = $derived([...new Set([...assistant.references, ...selection])]);
   const spent = $derived(assistant.state?.spent.usage.cost ?? null);
@@ -181,7 +193,17 @@
         {:else if item.kind === 'notice'}
           <p class="ov-text my-1 text-2xs text-muted-foreground" role="status">{item.text}</p>
         {:else}
-          <p class="ov-text my-1 text-2xs text-destructive" role="alert" data-testid="assistant-error">{item.message} <span class="font-mono opacity-70">[{item.code}]</span></p>
+          <div class="my-1 flex flex-col gap-1" data-testid="assistant-error-item">
+            <p class="ov-text text-2xs text-destructive" role="alert" data-testid="assistant-error">{RECOVERY[item.code] ?? item.message} <span class="font-mono opacity-70">[{item.code}]</span></p>
+            {#if RECOVERY[item.code]}<p class="ov-text text-2xs text-muted-foreground">{item.message}</p>{/if}
+            {#if i === assistant.items.length - 1 && !assistant.running}
+              <div class="flex gap-1.5">
+                {#if item.code !== 'auth' && item.code !== 'not-found' && assistant.lastQuestion}<Button size="xs" variant="outline" onclick={() => void assistant.askAgain()} data-testid="assistant-ask-again">Ask again</Button>{/if}
+                {#if item.code === 'auth' || item.code === 'not-found' || item.code === 'unsupported-input'}<Button size="xs" variant="outline" onclick={() => (setup = true)} data-testid="assistant-error-setup">Model…</Button>{/if}
+                {#if item.code === 'context-too-long'}<Button size="xs" variant="outline" disabled={assistant.running} onclick={() => assistant.fresh()}>New conversation</Button>{/if}
+              </div>
+            {/if}
+          </div>
         {/if}
       {/each}
       {#if assistant.waiting?.end === 'waiting_for_transfer_consent'}

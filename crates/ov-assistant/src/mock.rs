@@ -30,7 +30,10 @@ pub enum Step {
         name: String,
         raw: String,
     },
+    /// Fails at once; a failure that may be retried may be at once.
     Fail(ErrorKind, String),
+    /// Streams this text, then the connection breaks (`network`).
+    Interrupted(String),
     /// Waits until cancelled (to test cancellation).
     Hang,
 }
@@ -219,7 +222,24 @@ impl ModelProvider for MockProvider {
                 ErrorKind::MalformedToolCall,
                 format!("call {id} of `{name}`: arguments are not a JSON object: {raw}"),
             )),
-            Step::Fail(kind, message) => Err(ProviderError::new(kind, message)),
+            Step::Fail(kind, message) => {
+                let mut e = ProviderError::new(kind, message);
+                if kind.retryable() {
+                    e.retry_after = Some(0);
+                }
+                Err(e)
+            }
+            Step::Interrupted(text) => {
+                for word in text.split_inclusive(' ') {
+                    sink(StreamEvent::TextDelta {
+                        text: word.to_owned(),
+                    });
+                }
+                Err(ProviderError::new(
+                    ErrorKind::Network,
+                    "the connection broke",
+                ))
+            }
             Step::Hang => {
                 while !cancel.is_cancelled() {
                     std::thread::sleep(std::time::Duration::from_millis(5));
