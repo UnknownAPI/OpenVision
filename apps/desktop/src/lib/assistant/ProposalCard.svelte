@@ -46,7 +46,7 @@
 
 <section class="ov-float my-1 flex flex-col gap-1.5 px-3 py-2 text-xs" aria-label="Proposed change" data-testid="assistant-proposal" data-status={proposal.status}>
   <div class="flex items-baseline gap-2">
-    <span class="font-semibold">Proposed change</span>
+    <span class="ov-heading">Proposed change</span>
     <span class="text-2xs text-muted-foreground">{found ? `${found.changes.length} ${found.changes.length === 1 ? 'change' : 'changes'}` : ''}</span>
   </div>
   <p class="ov-text">{proposal.summary}</p>
@@ -76,8 +76,8 @@
         {@const was = trial.before?.[id] ?? null}
         <span class="flex min-w-0 flex-wrap items-baseline gap-1 text-2xs" data-testid="assistant-trial-output">
           <span class="font-mono">{id}</span>
-          {#if was?.value != null}<span class="text-muted-foreground line-through"><ValueView value={was.value} {types} /></span>{/if}
-          {#if now?.value != null}<span aria-label="with the change"><ValueView value={now.value} {types} /></span>{:else}<span class="text-warning">no valid value</span>{/if}
+          {#if was?.value != null}<span class="ov-value text-muted-foreground line-through"><ValueView value={was.value} {types} /></span>{/if}
+          {#if now?.value != null}<span class="ov-value" aria-label="with the change"><ValueView value={now.value} {types} /></span>{:else}<span class="text-warning">no valid value</span>{/if}
           {#if now?.unit}<span class="text-muted-foreground">{now.unit}</span>{/if}
         </span>
       {/each}

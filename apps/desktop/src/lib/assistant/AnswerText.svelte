@@ -52,6 +52,8 @@
 <style>
   .ov-claim {
     font: inherit;
+    border-radius: calc(var(--spacing) * 0.5);
+    outline: none;
     text-decoration-line: underline;
     text-decoration-style: dotted;
     text-underline-offset: 2px;
@@ -62,6 +64,9 @@
   }
   .backed:hover {
     color: var(--color-primary);
+  }
+  .backed:focus-visible {
+    box-shadow: 0 0 0 2px var(--ring);
   }
   .unverified {
     text-decoration-color: var(--color-warning);

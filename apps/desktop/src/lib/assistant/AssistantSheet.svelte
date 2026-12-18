@@ -152,7 +152,7 @@
           {#if assistant.policy.problem}<p class="ov-text text-2xs text-warning" role="alert">{assistant.policy.problem}</p>{/if}
           {#if !assistant.policy.remote_forbidden && remote}<p class="text-2xs text-muted-foreground">Allowing again applies from the next conversation.</p>{/if}
         {/if}
-        <span class="font-medium">Sent in this conversation</span>
+        <span class="ov-heading">Sent in this conversation</span>
         {#each sent as t, i (i)}
           <span class="text-2xs" data-testid="assistant-sent">{t.kinds.map((k) => KINDS[k]).join(', ')}{t.images ? `, ${t.images} ${t.images === 1 ? 'image' : 'images'}` : ''} · {t.characters.toLocaleString()} characters · {t.endpoint}</span>
         {:else}
@@ -199,7 +199,7 @@
       {#if assistant.state?.resumed}
         {@const r = assistant.state.resumed}
         <div class="ov-float my-1 px-3 py-2 text-2xs" role="status" data-testid="assistant-resumed">
-          <span class="font-medium">Continued from an earlier session.</span>
+          <span class="ov-heading">Continued from an earlier session.</span>
           {#if r.interrupted}<span class="block">Its last answer was cut off when the application closed; nothing more was done. Ask again to go on.</span>{/if}
           {#if r.proposals.length}<span class="block">Not applied, and no longer to be accepted: {r.proposals.join(', ')}. Ask for them again on the workflow as it is.</span>{/if}
           {#if r.approvals.length}<span class="block">Approvals not given lapsed: {r.approvals.join(', ')}.</span>{/if}
@@ -207,7 +207,7 @@
       {/if}
       {#if (assistant.state?.changed ?? []).length > 0}
         <div class="ov-float my-1 px-3 py-2 text-2xs" role="status" data-testid="assistant-changed">
-          <span class="font-medium">Changed since this conversation read them:</span>
+          <span class="ov-heading">Changed since this conversation read them</span>
           {#each assistant.state?.changed ?? [] as c (c.path)}
             <span class="block font-mono">{c.path} <span class="font-sans text-muted-foreground">{c.now === 'missing' ? 'is gone' : `is not as at revision ${c.revision}`}</span></span>
           {/each}
@@ -246,7 +246,7 @@
         {:else if item.kind === 'approval'}
           {#if assistant.waiting?.end === 'waiting_for_approval' && assistant.waiting.id === item.request.id}
             <section class="ov-float my-1 flex flex-col gap-1.5 px-3 py-2 text-xs" aria-label="Approval" data-testid="assistant-approval">
-              <span class="font-semibold">The assistant asks to {item.request.tool.replaceAll('_', ' ')}</span>
+              <span class="ov-heading">The assistant asks to {item.request.tool.replaceAll('_', ' ')}</span>
               <p class="ov-text text-2xs text-muted-foreground">{item.request.reason}</p>
               <div class="flex gap-1.5">
                 <Button size="xs" onclick={() => assistant.decide(item.request.id, true)} data-testid="assistant-allow">Allow once</Button>
@@ -279,7 +279,7 @@
       {#if assistant.waiting?.end === 'waiting_for_transfer_consent'}
         {@const kinds = assistant.waiting.kinds}
         <section class="ov-float my-1 flex flex-col gap-1.5 px-3 py-2 text-xs" aria-label="Sending to a remote model" data-testid="assistant-consent">
-          <span class="font-semibold">Send to {assistant.state?.conversation.provider?.endpoint ?? 'the remote model'}?</span>
+          <span class="ov-heading">Send to {assistant.state?.conversation.provider?.endpoint ?? 'the remote model'}?</span>
           <p class="ov-text text-2xs text-muted-foreground">The model runs outside this computer. It needs {kinds.map((k) => KINDS[k]).join(', ')} of this project. Nothing has been sent yet.</p>
           <div class="flex gap-1.5">
             <Button size="xs" onclick={() => assistant.consent(kinds)} data-testid="assistant-consent-allow">Allow for this conversation</Button>
@@ -294,9 +294,9 @@
     <div class="shrink-0 px-3 pt-1 pb-2">
       {#if about.length || assistant.images.length}
         <div class="mb-1 flex flex-wrap gap-1 text-2xs" aria-label="About">
-          {#each about as node (node)}<span class="rounded bg-secondary px-1.5 py-0.5 font-mono" data-testid="assistant-reference">{node}</span>{/each}
+          {#each about as node (node)}<span class="ov-chip font-mono" data-testid="assistant-reference">{node}</span>{/each}
           {#each assistant.images as image (nameOf(image))}
-            <span class="inline-flex items-center gap-0.5 rounded bg-secondary py-0.5 pr-0.5 pl-1.5" data-testid="assistant-image">
+            <span class="ov-chip pr-0.5" data-testid="assistant-image">
               <ImageIcon class="size-3" aria-hidden="true" />{nameOf(image)}
               <Button variant="ghost" size="icon-xs" class="size-4" aria-label={`Do not send ${nameOf(image)}`} title="Do not send this image" onclick={() => assistant.forgetImage(image)} data-testid="assistant-image-forget"><X class="size-3" /></Button>
             </span>
