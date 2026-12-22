@@ -2755,3 +2755,54 @@ fn save_workflow_creates_missing_folders_on_request_and_only_inside_a_root() {
     assert!(!root.join("missing").exists());
     assert!(!root.join("escape").exists() && !root.join("new/dot").exists());
 }
+
+#[test]
+fn an_agent_sees_what_its_last_change_did() {
+    let root = workspace("before");
+    let mut s = service(&root, Permission::Run);
+    let path = "fixtured-inspection/fixtured_inspection.ovflow.json";
+    let opened = call(&mut s, "open_workflow", json!({"path": path}));
+    let (doc, start) = (&opened["document"], opened["revision"].as_u64().unwrap());
+    let run = json!({"document": doc, "inputs": {"image_path": "rotated.pgm"}});
+    call(&mut s, "run_workflow", run.clone());
+    let none = fail(&mut s, "compare_with_before", json!({"document": doc}));
+    assert_eq!(none.code, "no-result-before");
+
+    let edit = json!({"document": doc, "expected_revision": start, "operations": [
+        {"op": "set_metadata", "name": "Another name", "description": ""}]});
+    call(&mut s, "edit_workflow", edit);
+    let none = fail(&mut s, "compare_with_before", json!({"document": doc}));
+    assert_eq!(none.code, "no-result-before", "a name changes no result");
+
+    // Nearly nothing is foreground any more.
+    let edit = json!({"document": doc, "expected_revision": start + 1, "operations": [
+        {"op": "set_binding", "node": "mask", "port": "threshold", "binding": {"const": 1}}]});
+    call(&mut s, "edit_workflow", edit);
+    let none = fail(&mut s, "compare_with_before", json!({"document": doc}));
+    assert_eq!(none.code, "no-current-result");
+    call(&mut s, "run_workflow", run);
+    let told = call(&mut s, "compare_with_before", json!({"document": doc}));
+    let nodes = told["difference"]["nodes"].as_array().unwrap();
+    assert!(nodes.iter().any(|n| n["node"] == "mask"), "{told}");
+    assert!(
+        told["same_nodes"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("load"))
+    );
+    // The picture from before the change can be looked at.
+    let images = told["images_before"].as_array().unwrap();
+    let old = images.iter().find(|i| i["node"] == "mask").unwrap();
+    let seen = s.call(
+        "get_image",
+        json!({"document": doc, "image": old["image"]}),
+        None,
+    );
+    assert_eq!(seen.unwrap().images.len(), 1);
+    let one = call(
+        &mut s,
+        "compare_with_before",
+        json!({"document": doc, "node": "load"}),
+    );
+    assert_eq!(one["difference"]["nodes"].as_array().unwrap().len(), 1);
+}

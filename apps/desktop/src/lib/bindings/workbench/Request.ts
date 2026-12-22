@@ -40,7 +40,7 @@ preview: PreviewRequest,
 /**
  * A new PNG file for the first image the node made.
  */
-to?: string, } | { "op": "compare_workflows", before: string, after: string, } | { "op": "compare_resources", before: string, after: string, } | { "op": "experiment_create", workflow: string, name: string, 
+to?: string, } | { "op": "compare_workflows", before: string, after: string, } | { "op": "compare_results", before: string, after: string, values?: RunValues, } | { "op": "compare_resources", before: string, after: string, } | { "op": "experiment_create", workflow: string, name: string, 
 /**
  * The file of the experiment.
  */

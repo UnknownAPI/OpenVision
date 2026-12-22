@@ -485,6 +485,17 @@ pub fn all(registry: &Registry) -> Vec<ToolSpec> {
             ),
         ),
         spec(
+            "compare_with_before",
+            "Compare with the result before the last change",
+            Permission::Read,
+            true,
+            "What the last change of the document did: every node output and every published output of the last run against what the document gave before that change, each `same`, `changed` or `unknown` by the identity of the values, with both values, for pictures the number of pixels that differ and a handle to the one before. Kept for one change and released by a run with other inputs. Runs nothing: run the document, edit it, run it again, then ask. With `node` only that node.",
+            object(
+                json!({"document": document(), "node": {"type": "string"}}),
+                &["document"],
+            ),
+        ),
+        spec(
             "inspect_tensor",
             "Inspect a tensor output",
             Permission::Read,

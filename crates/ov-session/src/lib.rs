@@ -15,6 +15,7 @@ pub mod carry;
 pub mod clipboard;
 pub mod compare;
 pub mod dataset;
+mod difference;
 pub mod edit;
 pub mod experiment;
 pub mod functions;
@@ -54,6 +55,9 @@ pub use dataset::{
     DatasetError, DatasetView, Expected, FileCheck, MAX_OUTCOMES, MAX_SAMPLES, MAX_THUMBNAIL,
     OpenDataset, OutcomeDefinition, Sample, SampleFilter, SampleId, dataset_folder, thumbnail,
     valid_outcome_id,
+};
+pub use difference::{
+    NodeDifference, NodeFacts, NodeState, PixelDifference, PortDifference, RunDifference, Sameness,
 };
 pub use edit::{EditCommand, EditError, Position};
 pub use experiment::{
@@ -98,10 +102,11 @@ pub use rename::{RenamePlan, Renaming};
 pub use session::{
     Catalog, CatalogCapability, CatalogFunction, CatalogNode, CatalogOperation,
     CatalogResourceFormat, DiskStatus, DocumentState, ErrorView, ExpressionAnswer, ExpressionCheck,
-    ExpressionProblem, ExpressionTarget, ItemImage, ItemPlacement, LayoutUpdate, OutputView,
-    PauseView, PausedGraph, PausedVariable, PlacementCandidate, PlacementRef, PortDirection,
-    PortRef, ResourcePinState, ResourceReference, ResourceUse, RunJob, RunOutcome, RunProgressView,
-    RunRequest, RunView, Session, SessionError, UNDO_LIMIT, WatchView, place_overlays,
+    ExpressionProblem, ExpressionTarget, ItemImage, ItemPlacement, LayoutUpdate, MAX_BEFORE_BYTES,
+    OutputView, PauseView, PausedGraph, PausedVariable, PlacementCandidate, PlacementRef,
+    PortDirection, PortRef, ResourcePinState, ResourceReference, ResourceUse, ResultBefore, RunJob,
+    RunOutcome, RunProgressView, RunRequest, RunView, Session, SessionError, UNDO_LIMIT, WatchView,
+    place_overlays,
 };
 pub use spatial::{
     CalibrationQuery, CalibrationStatus, ImageRelation, LengthUnit, MappingKind, MappingUse,

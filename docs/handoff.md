@@ -3,11 +3,30 @@
 The state of development for the next session. Update it at every push that
 ends a session or an increment.
 
-Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-owner-acceptance.md](m9.25-owner-acceptance.md), waiting for acceptance on `claude/m9.25-product-experience-redesign`, draft PR #12; the release pipeline on draft PR #13).
+Last updated: 2026-12-22 (M9.25 accepted by the owner; milestone 9.4 begun on `claude/m9.4-live-workflow-and-dataset`).
 
-## M9.25 now (2026-12-17, technically accepted, owner usability acceptance pending)
+## M9.4 now (2026-12-22, begun)
 
-- **Technically accepted on 2026-12-17; owner usability acceptance pending.** The owner authorized provisional technical acceptance and, to avoid waiting, the merge of PR #12 into main before the integrated CI run 50035402663 and release run 50035393176 on `252c0fc` had finished; their results are recorded in docs/handoff.md when they are in. The final implementation is tagged `m9.25-technical-acceptance` (`252c0fc`); its standard and full builds are kept outside the repository for the owner's review. Still open and not claimed: the owner's review of the audit (P3, P4), the hands-on checklist of the owner acceptance package, the 118 partly verified rows, the independent human usability evaluation (P5, P135, P146, E120), the deferrals to M11 (E68, E105) and E70; the accepted limitations P40 and P127 stand. No manual review by the owner and no human usability validation has taken place.
+- **Branch** `claude/m9.4-live-workflow-and-dataset`, from `main` at `c24572c`. Status per criterion:
+  [roadmap](roadmap.md#milestone-94--live-workflow-and-integrated-dataset). Order of work: section 54
+  of the [specification](specifications/m9.4-live-workflow-and-dataset.md); the foundations of Part
+  III are headless before the window uses them.
+- **Prototype**: `#/live` and `#/data` in `apps/desktop/prototypes` (`pnpm prototypes`). They show how
+  it should feel and compute everything with stand-ins; none of that code goes into the application.
+- **Built, headless** (sections 7 to 9, ADR 0087): one comparison of two runs per node output
+  (`ov_session::difference`) for previews, experiments, two workflow files and the document before
+  and after its last change; the result before that change, kept for one step and bounded; a preview
+  up to chosen nodes. What differs: [experiments.md](experiments.md#what-differs). The window uses none
+  of it yet, and what comparing costs beside the hand is not measured.
+- **Next**: increment 1 of section 54 in the window (the Dataset Studio's Set up, Label and Check, with
+  every option of Appendix A for these tabs); beside it ADR a (the lane beside the hand), which
+  sections 10 to 12 wait for.
+- **Restriction**: the desktop application is not driven on the development machine; its scenarios
+  run in CI only.
+
+## M9.25 (accepted by the owner on 2026-12-22)
+
+- **Accepted by the owner on 2026-12-22**, after the technical acceptance of 2026-12-17. The owner authorized provisional technical acceptance and, to avoid waiting, the merge of PR #12 into main before the integrated CI run 50035402663 and release run 50035393176 on `252c0fc` had finished; their results: the release run passed (all 8 jobs); the CI run was cancelled before its two macOS jobs ended (Headless, Desktop), and on the merge commit `c24572c` (run 50042860536) 16 of 17 jobs passed on all three systems and the last, ONNX Runtime on macOS, got no runner. The final implementation is tagged `m9.25-technical-acceptance` (`252c0fc`); its standard and full builds are kept outside the repository for the owner's review. Still open and not claimed: the owner's review of the audit (P3, P4), the hands-on checklist of the owner acceptance package, the 118 partly verified rows, the independent human usability evaluation (P5, P135, P146, E120), the deferrals to M11 (E68, E105) and E70; the accepted limitations P40 and P127 stand. The owner gave the acceptance as a whole and named no single row, so the ledger is unchanged by it and P3 and P4 keep the state they had; no independent human usability validation has taken place.
 - M9.5 is specified on `claude/m9.5-ai-engineering-assistant` and awaits the owner's review.
 
 - **Acceptance ledger** ([m9.25-acceptance-review.md](m9.25-acceptance-review.md)), reviewed row by
@@ -19,9 +38,7 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
   deferred (P5, P135, P146, E120 to the usability evaluation before the first stable production
   release, roadmap; E68, E105 to M11); P10 accepted. P24 (an edge on every field, `--field-edge`)
   and P116 (every checkbox the one of app.css) were changed as decided; P40 and P127 accepted as
-  they are; E70's folders recorded as deferred. M9.25 is not accepted yet: the owner reviews the
-  release build, PR #13 is merged first if authorized, then the integrated branch needs full CI and
-  release packaging. On
+  they are; E70's folders recorded as deferred. On
   2026-12-17 P147 moved to verified (its gap was the green graphical suite, met on `ae996ed`) and
   P33, P46, P137, P138 name the six runs as done, with the runner without a GPU as what remains.
 - **Owner acceptance package** ([m9.25-owner-acceptance.md](m9.25-owner-acceptance.md)): the nine
@@ -45,14 +62,15 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
   the library over 1000 nodes has late frames (2 to 3) in every run. CI runner without GPU.
 - **Release (PR #13, `44d1046`)**: all six configurations passed in run 49567840993. Nothing
   published or merged.
-- **Next**: the owner's hands-on review of the tagged builds and of the audit (P3, P4); M9.5 only after its specification is approved.
+- **Still open**: P3 and P4 (the audit), which the acceptance did not name; M9.5 only after its specification is approved.
 
 ## Branches
 
 | Branch | Content | State |
 | --- | --- | --- |
 | `main` | Milestones 1–9 and the real-world showcase | `6589a4b`: PR #11 (M9), merged 2026-12-14 with the owner's approval, parents `969cf89` and `176bf19`; its tree equals the M9 head; CI run 49227414444 on that head passed 17 of 17 jobs. Before: `969cf89`: PR #10 (M8.5), merged 2026-12-13 with the owner's approval, parents `4ac5953` and `b49ac08`; its tree equals the M8.5 head; CI run 49143801101 on that head passed 17 of 17 jobs. Before: `4ac5953`: PR #9 (M8), merged 2026-12-13 with the owner's approval, parents `af8accd` and `c4222c4`; its tree equals the M8 head; CI run 49090192932 on that head passed 14 of 14 jobs. Before: `af8accd`: PR #8 (M7), merged 2026-12-12 with the owner's approval, parents `c5ea3d0` and `93b3e73`; its tree equals the M7 head; CI run 49002954967 on it passed 14 of 14 jobs. Before: PR #6 and PR #7 were merged on 2026-12-11 with the owner's approval, as merge commits that keep the history. PR #6 (M6.5) is `fcc1616`, parents `019309f` and `201b2d8`; its tree equals the M6.5 head. PR #7 (showcase) is `c5ea3d0`, parents `fcc1616` and `bdf35d3`; its tree equals the showcase head. CI on 201b2d8 (run 48888775805) and on bdf35d3 (run 48892278139) passed 14 of 14 jobs, and so did CI on `main` at `c5ea3d0` (run 48896250797, first attempt). |
-| `claude/m9.25-product-experience-redesign` | Milestone 9.25 | from `main` at `6589a4b`, the baseline commit of M9.25; draft pull request; merging it needs a separate approval |
+| `claude/m9.4-live-workflow-and-dataset` | Milestone 9.4 | from `main` at `c24572c`; draft pull request; merging it needs a separate approval |
+| `claude/m9.25-product-experience-redesign` | Milestone 9.25, merged work (PR #12, 2026-12-17) | from `main` at `6589a4b`; still on the remote; deleting it needs the owner's approval |
 | `claude/m9-performance-engineering-optimization` | merged work (PR #11) | still on the remote; deleting it needs the owner's approval |
 | `claude/m8.5-model-training-active-learning` | merged work (PR #10) | still on the remote; deleting it needs the owner's approval |
 | `claude/m8-dataset-annotation-validation` | merged work (PR #9) | still on the remote; deleting it needs the owner's approval |
@@ -375,10 +393,10 @@ Last updated: 2026-12-17 (M9.25 stabilized, owner acceptance package in [m9.25-o
 
 ## Next task
 
-**Milestone 9.25** (the product experience) is begun on
-`claude/m9.25-product-experience-redesign`: audit, design exploration and prototypes first,
-then the owner's review, then the rest. No broad rewrite of the window before that
-review; merging M9.25 needs a separate approval.
+**Milestone 9.4** (live workflow and integrated dataset): see "M9.4 now" above; the next
+increment is the first in section 54 of its specification that the roadmap does not show as done.
+
+**Milestone 9.25** (the product experience) was accepted by the owner on 2026-12-22.
 
 **Milestone 9** (performance, execution, optimisation) was accepted by the owner on
 2026-12-14 with its limits.

@@ -179,6 +179,54 @@ fn a_change_is_tried_and_taken_over_only_where_it_was_looked_at() {
     assert_eq!((code, &seen["authoritative"]), (0, &json!(false)), "{seen}");
     assert!(at.0.join("seen.png").is_file());
 
+    // What the change does, node output by node output, up to one node.
+    let compared = [
+        "preview",
+        WORKFLOW,
+        "--level",
+        "downstream",
+        "--set",
+        "threshold.threshold=255",
+        "-i",
+        "image_path=sample.ppm",
+        "--compare",
+    ];
+    let (code, seen) = ov(&at.0, &compared);
+    assert_eq!(code, 0, "{seen}");
+    let nodes = seen["difference"]["nodes"].as_array().unwrap();
+    let of = |id: &str| nodes.iter().find(|n| n["node"] == id).unwrap();
+    assert_eq!(of("load")["outputs"][0]["same"], "same");
+    assert_eq!(of("count")["outputs"][0]["same"], "changed");
+    let (code, limited) = ov(&at.0, &[&compared[..], &["--up-to", "threshold"]].concat());
+    assert_eq!((code, &limited["left_out"]), (0, &json!(3)), "{limited}");
+    assert!(
+        !limited["difference"]["not_asked"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+
+    // The same workflow twice, and with the change in a file of its own.
+    let mut other = at.workflow();
+    other["nodes"]["threshold"]["inputs"]["threshold"] = json!({"const": 255});
+    std::fs::write(at.0.join("other.ovflow.json"), other.to_string()).unwrap();
+    let results = |after: &str| {
+        let args = [
+            "compare",
+            WORKFLOW,
+            after,
+            "--results",
+            "-i",
+            "image_path=sample.ppm",
+        ];
+        ov(&at.0, &args)
+    };
+    let (code, same) = results(WORKFLOW);
+    assert_eq!((code, &same["differing"]), (0, &json!([])), "{same}");
+    let (code, differs) = results("other.ovflow.json");
+    assert_eq!(code, 1, "{differs}");
+    assert_eq!(differs["same_configuration"], true);
+
     let (code, done) = promote(hash);
     assert_eq!((code, &done["applied"]), (0, &json!(true)), "{done}");
     let port = &at.workflow()["nodes"]["threshold"]["inputs"]["threshold"];

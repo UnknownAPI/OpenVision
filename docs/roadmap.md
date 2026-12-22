@@ -944,6 +944,141 @@ The status of each of the 150 criteria, with evidence and limits, is in
 | Left by M6 | `opencv.video.background`, `std.segment.thin_edges`, `grow`, `colours` |
 | Evidence | [examples/performance](../examples/performance/README.md), [examples/optimization](../examples/optimization/README.md) |
 
+## Milestone 9.4 — Live Workflow and Integrated Dataset
+
+Begun on 2026-12-22 on `claude/m9.4-live-workflow-and-dataset`, from `main` at `c24572c`, on the
+owner's word. Specification:
+[specifications/m9.4-live-workflow-and-dataset.md](specifications/m9.4-live-workflow-and-dataset.md);
+its increments are in section 54, the kinds of evidence in section 55. "done" is met by evidence of
+its kind, "part" says what is missing, "open" is not begun or not proven. The prototype pages are
+evidence for none of them.
+
+**Foundations**
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | The difference of two runs is available per node output, with both values. | done (Windows local) | Headless: `a_preview_says_of_every_output_whether_it_is_what_it_was`, `runs_of_an_experiment_are_compared_node_by_node` in `crates/ov-session/tests/difference.rs`; ADR 0087 |
+| 2 | Sameness goes by the identity of values. | done (Windows local) | `a_change_that_changes_nothing_is_the_same_by_identity`; a value without an identity is `unknown`: `what_has_no_identity_is_never_said_to_be_the_same` |
+| 3 | Nodes that only one side has or ran are reported with the reason. | done (Windows local) | `both_sides_say_what_became_of_a_node` |
+| 4 | The result before the last kept change is kept for one step and is bounded. | done (Windows local) | `the_result_before_a_change_is_kept_for_one_step`, `a_run_with_other_inputs_releases_the_result_before`, `what_has_no_room_is_described_and_still_told_apart` |
+| 5 | Asking for the result before runs nothing. | done (Windows local) | `the_result_before_a_change_is_kept_for_one_step` counts the runs of a node |
+| 6 | A preview can be limited to chosen node outputs, and nothing behind them runs. | done (Windows local) | `a_preview_ends_at_the_nodes_that_were_chosen`. Nodes are chosen: a node makes all its outputs or none |
+| 7 | Work beside the hand does not cancel the hand's preview and is not cancelled by it. | open | |
+| 8 | Work beside the hand is a tracked task, cancellable and bounded. | open | |
+| 9 | A sweep of one setting reads one node output and changes no workflow. | open | |
+| 10 | A sweep is bounded in its number of values and refuses more. | open | |
+| 11 | The open document, with unsaved changes, runs over a dataset. | open | |
+| 12 | Any node output can be read per sample. | open | |
+| 13 | Results over a dataset are kept by content and used again after a change that cannot reach them. | open | |
+| 14 | A sample without a file is reported as missing and not run. | open | |
+| 15 | A sample without an answer is counted apart from a rejected one. | open | |
+| 16 | Fixed, broken, changed and same are counted against the labels and the kept document. | open | |
+| 17 | No effect runs in any of these operations. | open | |
+| 18 | A locked partition is read by none of them. | open | |
+| 19 | A workflow opens with a dataset of the data service; the workflow file does not name it. | open | |
+| 20 | Existing simple datasets stay readable with their sample identities. | open | |
+| 21 | What an output means for a class can be said once and is stored as its ADR decides. | open | |
+| 22 | An output's meaning judges, suggests and supplies labels from the same statement. | open | |
+| 23 | An outcome can be built from ordered checks, publishes what an outcome is today, and is drawn by the generic renderer. | open | |
+| 24 | A workflow that publishes a verdict or an outcome as today runs and is judged unchanged. | open | |
+| 25 | The stand-in for a node is offered as ordinary edit commands, or refused with a reason. | open | |
+| 26 | A node with effects or state is never offered a stand-in. | open | |
+| 27 | Training data can be made from a node output by the training service. | open | |
+| 28 | A sample that was not reached is listed with its reason and counted. | open | |
+| 29 | Samples keep their partition in such training data, and no backend sees a locked one. | open | |
+| 30 | A model records what came before its input, and a workflow that differs says so with a stable code. | open | |
+| 31 | Each foundation has a headless test, a command with `--json` and an MCP tool, and is described in the catalog. | part | Sections 7 to 9: `ov preview --compare --up-to`, `ov compare --results`, `workbench_run`, `compare_with_before`; the result before belongs to an open document and has no command of its own. The other foundations are not begun |
+| 32 | New diagnostics have stable codes listed in `docs/execution-model.md`. | part | For sections 7 to 9 |
+
+**The live graph**
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 33 | Nodes show a picture by a generic rule, at a fixed height. | open | |
+| 34 | Three densities exist and are stored as layout. | open | |
+| 35 | Pictures are asked for nodes in view only. | open | |
+| 36 | Resting on a picture, an output or a connection shows it in the viewer and changes nothing. | open | |
+| 37 | The viewer keeps zoom and place between looks. | open | |
+| 38 | A connection held over a fitting port is previewed with what is behind it. | open | |
+| 39 | A node held over a connection is previewed with what is behind it. | open | |
+| 40 | A highlighted row of the list of nodes that fit is previewed. | open | |
+| 41 | A library row that can follow the selected node is marked and previewed. | open | |
+| 42 | What is behind a value in the hand follows by itself when it is cheap, and says its cost when not. | open | |
+| 43 | A change that would fail at run time shows the failure before it is kept. | open | |
+| 44 | Letting go keeps exactly what was shown, as one undo step. | open | |
+| 45 | Escape or leaving drops a look and leaves nothing. | open | |
+| 46 | A look for another revision or hand is never shown. | open | |
+| 47 | The six states of a value are distinguishable without colour. | open | |
+| 48 | "Same" after a change is shown by nothing, and the line says "no output changed". | open | |
+| 49 | The line says state, change, outputs on this picture, pictures of the dataset and time. | open | |
+| 50 | The line lists the outputs before and after and the pictures that changed. | open | |
+| 51 | "Before" shows graph and viewer as they were and runs nothing. | open | |
+| 52 | "What moves this?" orders the settings before an output and gives the stretch over which it stays. | open | |
+| 53 | It says that one setting was varied and offers the search. | open | |
+| 54 | Muting shows the workflow without the node, held or pressed. | open | |
+| 55 | Taking a muted node out is one undo step. | open | |
+| 56 | A node that cannot be muted says why. | open | |
+| 57 | The graph is live by default within a budget and says why when it is not. | open | |
+| 58 | Live can be suspended and resumed, remembered outside the workflow file. | open | |
+| 59 | The node library is where it was, with nothing removed. | open | |
+| 60 | Every behaviour of the live graph is reachable by keyboard. | open | |
+| 61 | Reduced motion is respected. | open | |
+
+**The dataset in the workflow**
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 62 | The strip replaces the dataset tab below the graph; no panel is added. | open | |
+| 63 | Each picture shows result, label and disagreement. | open | |
+| 64 | Filters with counts and "wrong first" work. | open | |
+| 65 | Stepping through pictures keeps node, zoom and overlays. | open | |
+| 66 | During a look the pictures whose outcome would change are marked. | open | |
+| 67 | The sheet shows the selected node's output for the pictures in view. | open | |
+| 68 | A label is changed where the result is, as an undoable change of the dataset. | open | |
+| 69 | A suggestion is never shown or counted as a label. | open | |
+| 70 | A yes/no dragged onto the outcome becomes a check, previewed over the dataset, and its outcome is never guessed. | open | |
+| 71 | With a large dataset, counts say of how many pictures they speak, and the rest is named waiting. | open | |
+| 72 | Samples kept for the test are absent from strip, counts and sweeps, and their number is said. | open | |
+
+**Teaching from an output**
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 73 | "Teach a model" on an image output shows what the model would get, in three groups. | open | |
+| 74 | What cannot be learned from this dataset says what is missing. | open | |
+| 75 | Teaching is a task with counts and can be stopped; stopped, it gives no model. | open | |
+| 76 | The result shows every picture on one axis and says how wide the margin is. | open | |
+| 77 | Keeping adds the model as ordinary nodes with its bound, connected, as one step, previewed before. | open | |
+| 78 | The steps of trust of a model are shown and none is taken for another. | open | |
+
+**The Dataset Studio**
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 79 | The tabs are Set up, Label, Check, Train, Evaluate, and a dataset that cannot be labelled opens on Set up. | open | |
+| 80 | Set up's three steps say what is done and what is missing. | open | |
+| 81 | A key labels a picture and the next unlabelled one follows. | open | |
+| 82 | Suggestions come from the open workflow, another workflow, similar pictures and a model, each saying what it can suggest. | open | |
+| 83 | Suggestions are taken or struck one by one, and the rest is accepted by a person as one step. | open | |
+| 84 | There is no Proposals tab, and nothing it could do is missing. | open | |
+| 85 | Check fills itself, shows findings with their pictures and fixes, and lists what it did not find. | open | |
+| 86 | Evaluate gives a sentence, the mistakes first, and a way from each to the workflow. | open | |
+| 87 | A bound pulled in Evaluate is a hand like any other, and kept, an edit of the workflow. | open | |
+| 88 | A kept study on a frozen version is one action from Evaluate and stays apart from the open document's counts. | open | |
+| 89 | All 69 options of Appendix A are reachable and say what is set, kept by a test. | open | |
+| 90 | Samples and the annotation editor are unchanged and reachable. | open | |
+
+**Whole**
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 91 | The demonstrations of section 56 pass in CI, D with the optional builds. | open | |
+| 92 | The measurements of section 52 are recorded with their raw numbers. | open | |
+| 93 | The hand is not held up while other work runs, as measured. | open | |
+| 94 | Light and dark, narrow and wide, with popups open, are covered by scenarios. | open | |
+| 95 | The review questions of `docs/ux/README.md` are answered for each increment. | open | |
+| 96 | The owner has tried the live graph and the Dataset Studio in the application and said what they found. | open | |
+
 ## Later milestones
 
 Revised 2026-12-13; plans, not commitments. Outline:
@@ -960,7 +1095,8 @@ Milestone numbers are product milestones; the increments inside one
 | 8 | Dataset management (import, acquisition, metadata, immutable versions, partitions, quality checks, formats), annotation (labels, boxes, rotated boxes, polygons, masks, keypoints, poses, measurement ground truth, OCR text, anomaly and ignore regions, extension types; review and approval; workflow-driven labelling, propagation) on M4 geometry and overlays, scientific validation and reports |
 | 8.5 | Model training in separate workers (open-source frameworks, Anomalib: PatchCore, PaDiM, EfficientAD, FastFlow …), anomaly detection, transfer learning, experiment tracking, evaluation, export, quantisation, approval, controlled retraining, drift detection, AI-assisted labelling, active learning |
 | 9 | Advanced benchmarking, robustness and parameter optimisation; the foundations of the engineering environment without a screen: index of a project, experiments with temporary overrides, execution of a part again, previews, recorded runs, one contract for background work; measured performance of the interface (now specified above) |
-| 9.25 | UI/UX redesign, motion design and professional product experience ([specification](specifications/m9.25-ui-ux-product-experience.md), 150 criteria), and the integrated engineering experience ([supplement](specifications/m9.25-integrated-engineering-experience.md), 120 criteria): audit, design and motion system, workbench with documents beside each other, commands, graph, viewer, annotation; Project Explorer, comparison by meaning and Git, debugging, scratchpads, dragging, live previews, Task Center, Learning Center. Begun 2026-12-14 from `6589a4b`: audit, prototypes, causes of slow scrolling; the window as approved at checkpoint B; the node library and placing a node, approved at checkpoint C (checked in a page, `e2e/placing.mjs` not yet green in CI); the image viewer and the annotation tools redone (direction accepted, checkpoint D open until the application is verified and filmed in CI); the properties redone, with numbers that are pulled and several nodes together (component tests and a page, CI to be read); the studios of datasets, evaluation, searches, training, models and calibration with one build (the same evidence); Task Center, Learning Center (a place of its own since 2026-12-15, with paths, comparisons and figures, ADR 0085), Git by meaning, samples and results carried between studios and workflow (tests of services and components; `e2e/journeys.mjs` to be read in CI); connections into empty space and conversions, what belongs to a node, a graph in order, back and forth, named arrangements, previews beside what was before (the same evidence; `e2e/wiring.mjs` to be read in CI); keys a person can change, density, shapes carried to properties and samples, between pictures only where something relates them or a person says what to assume (tests of session, service and components; `e2e/picture.mjs` to be read in CI); one journey through a dataset with what waits and one way back, files made and checked from the Project Explorer (the same evidence, CI to be read); a design review of every surface, with one set of controls and none of the browser's, in progress ([surfaces](ux/surfaces.md); components and pages, CI to be read, not judged by a person); at its [first review](m9.25-first-review.md), state of each criterion in the [acceptance review](m9.25-acceptance-review.md). Stabilized on 2026-12-16 and waiting for the owner's acceptance: the ledger reviewed row by row against `11a2733`, where every Windows and Linux job and all 37 desktop scenarios passed (CI run 49904175201), and all 18 jobs on Windows, Linux and macOS passed on `ae996ed` (run 49915231407), with 143 verified, 118 implemented and partly verified, 0 partly implemented, 0 not implemented, 7 blocked, 2 proposed for deferral; the owner's decisions of 2026-12-17 (P10 accepted; P5, P135, P146, E120 deferred to the usability evaluation below; E68, E105 deferred to M11; P3, P4 until the owner has reviewed the audit) leave 144 verified, 118 partly verified, 2 blocked, 6 deferred. **Technically accepted on 2026-12-17; owner usability acceptance pending.** The owner authorized provisional technical acceptance and, to avoid waiting, the merge of PR #12 into main before the integrated CI run 50035402663 and release run 50035393176 on `252c0fc` had finished; their results are recorded in docs/handoff.md when they are in. The final implementation is tagged `m9.25-technical-acceptance` (`252c0fc`); its standard and full builds are kept outside the repository for the owner's review. Still open and not claimed: the owner's review of the audit (P3, P4), the hands-on checklist of the owner acceptance package, the 118 partly verified rows, the independent human usability evaluation (P5, P135, P146, E120), the deferrals to M11 (E68, E105) and E70; the accepted limitations P40 and P127 stand. No manual review by the owner and no human usability validation has taken place. Six repeated interaction runs on `0b30a88` in [interaction-performance.md](interaction-performance.md#six-runs-of-one-commit). Rules that hold already: [ux/README.md](ux/README.md) |
+| 9.25 | UI/UX redesign, motion design and professional product experience ([specification](specifications/m9.25-ui-ux-product-experience.md), 150 criteria), and the integrated engineering experience ([supplement](specifications/m9.25-integrated-engineering-experience.md), 120 criteria): audit, design and motion system, workbench with documents beside each other, commands, graph, viewer, annotation; Project Explorer, comparison by meaning and Git, debugging, scratchpads, dragging, live previews, Task Center, Learning Center. Begun 2026-12-14 from `6589a4b`: audit, prototypes, causes of slow scrolling; the window as approved at checkpoint B; the node library and placing a node, approved at checkpoint C (checked in a page, `e2e/placing.mjs` not yet green in CI); the image viewer and the annotation tools redone (direction accepted, checkpoint D open until the application is verified and filmed in CI); the properties redone, with numbers that are pulled and several nodes together (component tests and a page, CI to be read); the studios of datasets, evaluation, searches, training, models and calibration with one build (the same evidence); Task Center, Learning Center (a place of its own since 2026-12-15, with paths, comparisons and figures, ADR 0085), Git by meaning, samples and results carried between studios and workflow (tests of services and components; `e2e/journeys.mjs` to be read in CI); connections into empty space and conversions, what belongs to a node, a graph in order, back and forth, named arrangements, previews beside what was before (the same evidence; `e2e/wiring.mjs` to be read in CI); keys a person can change, density, shapes carried to properties and samples, between pictures only where something relates them or a person says what to assume (tests of session, service and components; `e2e/picture.mjs` to be read in CI); one journey through a dataset with what waits and one way back, files made and checked from the Project Explorer (the same evidence, CI to be read); a design review of every surface, with one set of controls and none of the browser's, in progress ([surfaces](ux/surfaces.md); components and pages, CI to be read, not judged by a person); at its [first review](m9.25-first-review.md), state of each criterion in the [acceptance review](m9.25-acceptance-review.md). Stabilized on 2026-12-16 and waiting for the owner's acceptance: the ledger reviewed row by row against `11a2733`, where every Windows and Linux job and all 37 desktop scenarios passed (CI run 49904175201), and all 18 jobs on Windows, Linux and macOS passed on `ae996ed` (run 49915231407), with 143 verified, 118 implemented and partly verified, 0 partly implemented, 0 not implemented, 7 blocked, 2 proposed for deferral; the owner's decisions of 2026-12-17 (P10 accepted; P5, P135, P146, E120 deferred to the usability evaluation below; E68, E105 deferred to M11; P3, P4 until the owner has reviewed the audit) leave 144 verified, 118 partly verified, 2 blocked, 6 deferred. **Accepted by the owner on 2026-12-22**, after the technical acceptance of 2026-12-17. The owner authorized provisional technical acceptance and, to avoid waiting, the merge of PR #12 into main before the integrated CI run 50035402663 and release run 50035393176 on `252c0fc` had finished; their results are recorded in docs/handoff.md when they are in. The final implementation is tagged `m9.25-technical-acceptance` (`252c0fc`); its standard and full builds are kept outside the repository for the owner's review. Still open and not claimed: the owner's review of the audit (P3, P4), the hands-on checklist of the owner acceptance package, the 118 partly verified rows, the independent human usability evaluation (P5, P135, P146, E120), the deferrals to M11 (E68, E105) and E70; the accepted limitations P40 and P127 stand. The owner gave the acceptance as a whole and named no single row, so the ledger is unchanged by it and P3 and P4 keep the state they had; no independent human usability validation has taken place. Six repeated interaction runs on `0b30a88` in [interaction-performance.md](interaction-performance.md#six-runs-of-one-commit). Rules that hold already: [ux/README.md](ux/README.md) |
+| 9.4 | Live workflow and integrated dataset ([specification](specifications/m9.4-live-workflow-and-dataset.md), 96 criteria; [proposal](ux/proposal-live-workflow.md)): the graph shows what a change does on the picture and over a dataset before it is made, the dataset is in the workflow with its labels, a model is taught from what a node gives, the Dataset Studio's tabs follow the work. Written by the implementer on 2026-12-21; number, place and every open decision settled by the owner that day on the implementer's recommendations; the owner reviewed the text, tried the prototype by hand and said on 2026-12-22 that it begins. Status: [Milestone 9.4](#milestone-94--live-workflow-and-integrated-dataset) |
 | 9.5 | Embedded multimodal AI engineering assistant (provider-neutral, proposals as undoable batches, same tools as external agents) |
 | 10 | Optimised standalone runtime and model packaging; edge AI deployment (inference and inspection on embedded and edge devices, offline) |
 | 11 | Dynamic extension loading and isolation (C ABI, WebAssembly, external processes, Python); reusable visual function libraries (node groups, typed functions, templates, versioned components with dependencies, private libraries, import/export, packaging as extensions, per-function tests and benchmarks, agent discovery); from M9.25 (deferred 2026-12-17): dragging reusable functions and project workflows into a call (E68), and public contracts through which extensions contribute background tasks (E105) |
