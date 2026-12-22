@@ -497,7 +497,8 @@ kind.
 | `transfer-not-allowed`, `remote-not-local`, `remote-unreachable`, `remote-silent`, `remote-failed`, `invalid-address`, `invalid-token`, `wrong-token` | training on another computer |
 | `unknown-selector`, `unknown-selection`, `invalid-selection`, `nothing-annotated`, `selector-panicked` | choosing samples |
 | `probed` | a run that was stopped on purpose before a node, to see what the node is given (previews); no result of an inspection |
-| `preview-not-approximable`, `preview-without-node`, `unknown-node` | a preview that cannot be shown as asked for ([experiments.md](experiments.md#previews)) |
+| `preview-not-approximable`, `preview-without-node`, `preview-not-limitable`, `preview-not-comparable`, `unknown-node` | a preview that cannot be shown as asked for ([experiments.md](experiments.md#previews)) |
+| `no-current-result`, `no-result-before` | two results that cannot be compared: the document has not run as it is now, or not as it was before its last change ([experiments.md](experiments.md#what-differs)) |
 | `promotion-conflict`, `nothing-chosen`, `unknown-change`, `stale-content`, `no-workflow` | taking an experiment over |
 | `file-exists`, `no-failure`, `unknown-event`, `unknown-run`, `files-missing`, `cannot-repeat`, `not-an-image`, `unknown-function`, `different-formats`, `resource-comparison-panicked` | recordings and other operations on workflow files |
 | `invalid-name`, `invalid-description`, `newer-format`, `unknown-template`, `folder-not-empty` | the identity of a project and new projects from templates ([projects.md](projects.md#identity)) |

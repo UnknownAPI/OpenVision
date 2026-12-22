@@ -23,11 +23,13 @@ use ov_core::{
     Registry, Value, VariableId,
 };
 use ov_engine::{
-    Binding, Budget, CacheOutcome, Collected, EffectPolicy, ExecutionReport, Executor, InputProbe,
-    NodeInstance, NodeKind, NodeStatus, RunOptions, RunStatus, Workflow, WorkflowInput, compile,
+    Binding, Budget, CacheOutcome, Collected, EffectPolicy, ExecutionReport, Executor, FrameValues,
+    InputProbe, NodeInstance, NodeKind, NodeStatus, RunOptions, RunStatus, SkipReason, Workflow,
+    WorkflowInput, compile,
 };
 use serde::{Deserialize, Serialize};
 
+use crate::difference::{KeptRun, Reach, RunDifference, compare_runs};
 use crate::edit::EditCommand;
 use crate::patch::summarize;
 use crate::session::{OutputView, RunRequest, Session, SessionError};
@@ -81,6 +83,16 @@ pub struct PreviewRequest {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub max_ms: Option<u64>,
+    /// For `downstream`: only what these nodes need. Nothing behind them
+    /// runs, whatever the changes may reach.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<NodeId>>", optional))]
+    pub up_to: Vec<NodeId>,
+    /// Say for every node output whether it is what the document gave last
+    /// ([`PreviewView::difference`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub compare: bool,
 }
 
 impl PreviewRequest {
@@ -94,6 +106,8 @@ impl PreviewRequest {
             variables: BTreeMap::new(),
             max_side: None,
             max_ms: None,
+            up_to: Vec::new(),
+            compare: false,
         }
     }
 }
@@ -141,6 +155,17 @@ pub struct PreviewView {
     /// Nodes that ran, and those whose result was there already.
     pub ran: u32,
     pub reused: u32,
+    /// Nodes that did not run because nothing that was asked for needs them.
+    pub left_out: u32,
+    /// Compared with what the document gave last, if that was asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub difference: Option<RunDifference>,
+    /// Why it was not compared although it was asked for:
+    /// `no-current-result`, the document has not run as it is now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub not_compared: Option<String>,
     /// From the request to this, in nanoseconds.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub latency_ns: u64,
@@ -155,6 +180,12 @@ enum Work {
         /// Reduce what the node reads, and run it alone.
         reduce: Option<Box<Reduce>>,
     },
+}
+
+/// What a preview is compared with.
+struct Against {
+    run: Arc<KeptRun>,
+    reach: Reach,
 }
 
 struct Reduce {
@@ -177,6 +208,8 @@ pub struct PreviewJob {
     temporary: bool,
     began: Instant,
     work: Work,
+    against: Option<Against>,
+    not_compared: Option<&'static str>,
 }
 
 /// What came of a [`PreviewJob`], for [`Session::finish_preview`].
@@ -192,6 +225,17 @@ pub struct PreviewOutcome {
     report: Option<ExecutionReport>,
     outputs: Vec<(NodeId, PortId, Value)>,
     drawn: BTreeMap<PortId, Vec<Overlay>>,
+    difference: Option<RunDifference>,
+    not_compared: Option<&'static str>,
+}
+
+/// What a run is given.
+fn given(inputs: &BTreeMap<InterfaceId, Value>, options: &RunOptions) -> FrameValues {
+    FrameValues {
+        outputs: Vec::new(),
+        variables: options.variables.clone().into_iter().collect(),
+        inputs: inputs.clone().into_iter().collect(),
+    }
 }
 
 /// Why something cannot be shown.
@@ -214,7 +258,7 @@ impl Session {
             });
         }
         let changed = self.prepare(request.changes.clone())?.workflow;
-        if let Some(node) = &request.node {
+        for node in request.node.iter().chain(&request.up_to) {
             if !changed.nodes.contains_key(node) {
                 return Err(refused(
                     "unknown-node",
@@ -222,10 +266,35 @@ impl Session {
                 ));
             }
         }
+        if !request.up_to.is_empty() && request.level != PreviewLevel::Downstream {
+            return Err(refused(
+                "preview-not-limitable",
+                "only a preview of what the changes may reach can end at chosen nodes",
+            ));
+        }
+        if request.compare && request.level <= PreviewLevel::Approximate {
+            return Err(refused(
+                "preview-not-comparable",
+                "a drawing or a smaller picture is no result to compare",
+            ));
+        }
         let cancel = CancellationToken::new();
         let work = match request.level {
             PreviewLevel::Visual => Work::Draw(self.drawn(&changed, request)?),
             _ => self.preview_run(&changed, request, &cancel)?,
+        };
+        let against = match (&work, self.current_run()) {
+            (
+                Work::Run {
+                    inputs, options, ..
+                },
+                Some(run),
+            ) if request.compare => {
+                let given = given(inputs, options);
+                let known = run.same_given(&given);
+                Some(self.against(run, &changed, known))
+            }
+            _ => None,
         };
         let (document, sequence) = self.next_preview(cancel);
         Ok(PreviewJob {
@@ -239,7 +308,33 @@ impl Session {
                 || !request.variables.is_empty(),
             began,
             work,
+            not_compared: (request.compare && against.is_none()).then_some("no-current-result"),
+            against,
         })
+    }
+
+    /// What is known of the reach of the changes before anything runs. Other
+    /// run values may reach any node: where the two were not given the same,
+    /// nothing is said to be out of reach.
+    fn against(&self, run: &Arc<KeptRun>, changed: &Workflow, same_given: bool) -> Against {
+        let summary = summarize(self.workflow(), changed);
+        let mut reach = Reach {
+            sources: (changed.outputs.iter())
+                .map(|(id, output)| (id.clone(), output.source.clone()))
+                .collect(),
+            redeclared: summary.outputs_changed.iter().cloned().collect(),
+            ..Reach::default()
+        };
+        if same_given {
+            reach.unreached = (changed.nodes.keys())
+                .filter(|id| !summary.affected.iter().any(|path| path == id.as_str()))
+                .cloned()
+                .collect();
+        }
+        Against {
+            run: Arc::clone(run),
+            reach,
+        }
     }
 
     /// The constants of the node that have a shape.
@@ -278,6 +373,9 @@ impl Session {
         let mut reduce = None;
         let target: Option<BTreeSet<NodeId>> = match request.level {
             PreviewLevel::Full => None,
+            PreviewLevel::Downstream if !request.up_to.is_empty() => {
+                Some(request.up_to.iter().cloned().collect())
+            }
             PreviewLevel::Downstream => {
                 let mut reached: BTreeSet<NodeId> =
                     (summarize(self.workflow(), changed).affected.iter())
@@ -358,9 +456,10 @@ impl Session {
             return Err(SessionError::Superseded);
         }
         let node_outputs = self.preview_outputs(outcome.outputs);
-        let (mut ran, mut reused) = (0, 0);
+        let (mut ran, mut reused, mut left_out) = (0, 0, 0);
         for node in outcome.report.iter().flat_map(|r| &r.nodes) {
             if node.status == NodeStatus::Skipped {
+                left_out += u32::from(node.skipped == Some(SkipReason::NotRequested));
                 continue;
             }
             match node.cache {
@@ -383,6 +482,9 @@ impl Session {
             drawn: outcome.drawn,
             ran,
             reused,
+            left_out,
+            difference: outcome.difference,
+            not_compared: outcome.not_compared.map(str::to_owned),
             latency_ns: u64::try_from(outcome.began.elapsed().as_nanos()).unwrap_or(u64::MAX),
         })
     }
@@ -414,6 +516,8 @@ impl PreviewJob {
             report: None,
             outputs: Vec::new(),
             drawn: BTreeMap::new(),
+            difference: None,
+            not_compared: self.not_compared,
         };
         match self.work {
             Work::Draw(drawn) => outcome.drawn = drawn,
@@ -447,6 +551,16 @@ impl PreviewJob {
                         }
                     }
                 };
+                if let Some(Against { run, reach }) = self.against {
+                    let values = FrameValues {
+                        outputs: made.0.clone(),
+                        ..given(&inputs, &options)
+                    };
+                    // Beside the document, as the run was: pictures are read
+                    // through for it.
+                    let this = KeptRun::new(self.revision, 0, report.clone(), values);
+                    outcome.difference = compare_runs(&run, &this, &reach, &options.cancel);
+                }
                 outcome.report = Some(report);
                 outcome.outputs = made.0;
             }

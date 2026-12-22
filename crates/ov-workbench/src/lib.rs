@@ -32,7 +32,7 @@ use ov_git::{Branch, CommitFile, History};
 use ov_session::merge::Whose;
 use ov_session::{
     Copied, EditCommand, ErrorView, LearningPage, LearningView, PreviewRequest, PreviewView,
-    ProjectPage, ProjectQuery, RenamePlan, RunComparison, SessionError, Side, learn,
+    ProjectPage, ProjectQuery, RenamePlan, RunComparison, RunDifference, SessionError, Side, learn,
 };
 use ov_tasks::{TaskRecord, TaskStatus, Tasks};
 use serde::{Deserialize, Serialize};
@@ -55,7 +55,9 @@ pub use versions::{CommitProposal, ConflictView, VersionComparison, VersionContr
 pub(crate) fn refused(error: &SessionError) -> DataError {
     let view = ErrorView::from(error);
     let code = match error {
-        SessionError::Preview { code, .. } => (*code).to_string(),
+        SessionError::Preview { code, .. } | SessionError::Comparison { code, .. } => {
+            (*code).to_string()
+        }
         _ => view.kind.to_string().replace('_', "-"),
     };
     DataError::new(&code, view.message)
@@ -237,6 +239,15 @@ ov_eval::operations! {
     compare_workflows CompareWorkflows { before: String, after: String } -> Comparison,
         r#"{"op": "compare_workflows", "before": "old.ovflow.json", "after": "new.ovflow.json"}"#,
         "What is different between two workflows by what they mean, whether only the canvas differs, and what the differences may reach. Whether results differ only running both shows.";
+    compare_results CompareResults {
+        before: String,
+        after: String,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<RunValues>", optional))]
+        values: RunValues,
+    } -> RunDifference,
+        r#"{"op": "compare_results", "before": "old.ovflow.json", "after": "new.ovflow.json", "values": {"inputs": {"image_path": "a.png"}}}"#,
+        "Runs two workflows with the same values, without effects, and says for every node output and every output of the workflow whether it is the same or changed, with both values.";
     compare_resources CompareResources { before: String, after: String } -> ResourceComparison,
         r#"{"op": "compare_resources", "before": "old.ovpattern.json", "after": "new.ovpattern.json"}"#,
         "What is different between two saved resources of one format: as the format says, or else by their summaries.";
@@ -515,6 +526,7 @@ impl Request {
             | Self::Task { .. } => Needs::Read,
             Self::Profile { .. }
             | Self::Reuse { .. }
+            | Self::CompareResults { .. }
             | Self::Repeat { .. }
             | Self::Preview { to: None, .. } => Needs::Run,
             Self::Preview { .. }
@@ -558,7 +570,9 @@ impl Request {
             | Self::Moment { recording, .. }
             | Self::Repeat { recording } => vec![(Read, recording)],
             Self::CompareRecordings { first, second } => vec![(Read, first), (Read, second)],
-            Self::CompareWorkflows { before, after } | Self::CompareResources { before, after } => {
+            Self::CompareWorkflows { before, after }
+            | Self::CompareResources { before, after }
+            | Self::CompareResults { before, after, .. } => {
                 vec![(Read, before), (Read, after)]
             }
             Self::Experiment { experiment }
@@ -684,6 +698,13 @@ impl Workbench {
             Request::CompareWorkflows { before, after } => {
                 to_json::<answers::compare_workflows>(&self.compare_workflows(&before, &after)?)
             }
+            Request::CompareResults {
+                before,
+                after,
+                values,
+            } => to_json::<answers::compare_results>(
+                &self.compare_results(&before, &after, &values)?,
+            ),
             Request::CompareResources { before, after } => {
                 let compared = ov_engine::compare_resources(
                     &self.registry,

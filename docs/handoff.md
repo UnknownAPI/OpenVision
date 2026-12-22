@@ -13,6 +13,14 @@ Last updated: 2026-12-22 (M9.25 accepted by the owner; milestone 9.4 begun on `c
   III are headless before the window uses them.
 - **Prototype**: `#/live` and `#/data` in `apps/desktop/prototypes` (`pnpm prototypes`). They show how
   it should feel and compute everything with stand-ins; none of that code goes into the application.
+- **Built, headless** (sections 7 to 9, ADR 0087): one comparison of two runs per node output
+  (`ov_session::difference`) for previews, experiments, two workflow files and the document before
+  and after its last change; the result before that change, kept for one step and bounded; a preview
+  up to chosen nodes. What differs: [experiments.md](experiments.md#what-differs). The window uses none
+  of it yet, and what comparing costs beside the hand is not measured.
+- **Next**: increment 1 of section 54 in the window (the Dataset Studio's Set up, Label and Check, with
+  every option of Appendix A for these tabs); beside it ADR a (the lane beside the hand), which
+  sections 10 to 12 wait for.
 - **Restriction**: the desktop application is not driven on the development machine; its scenarios
   run in CI only.
 

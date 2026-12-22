@@ -104,6 +104,115 @@
         "inputs": {
           "image_path": "sample.ppm"
         },
+        "nodes": {
+          "compare": {
+            "outputs": {
+              "result": {
+                "key": "b59e20ae2a7cb91b303fba82d508af98",
+                "summary": true,
+                "type": "core.bool"
+              }
+            },
+            "state": "ran"
+          },
+          "count": {
+            "outputs": {
+              "count": {
+                "key": "14d3c0f657d11f704cb0b2ab4639d29e",
+                "summary": 12,
+                "type": "core.int"
+              },
+              "total": {
+                "key": "fe8cc7f1ace7db041057934cf27d2714",
+                "summary": 16,
+                "type": "core.int"
+              }
+            },
+            "state": "ran"
+          },
+          "gray": {
+            "outputs": {
+              "image": {
+                "key": "6f7767a00003061fb097a8f7f14524e8",
+                "summary": {
+                  "format": "gray8",
+                  "frame": "image",
+                  "height": 4,
+                  "origin_x": 0.0,
+                  "origin_y": 0.0,
+                  "type": "core.image",
+                  "width": 4
+                },
+                "type": "core.image"
+              }
+            },
+            "state": "ran"
+          },
+          "invert": {
+            "outputs": {
+              "image": {
+                "key": "a14549d0076e27223393a20b2394e22e",
+                "summary": {
+                  "format": "gray8",
+                  "frame": "image",
+                  "height": 4,
+                  "origin_x": 0.0,
+                  "origin_y": 0.0,
+                  "type": "core.image",
+                  "width": 4
+                },
+                "type": "core.image"
+              }
+            },
+            "state": "ran"
+          },
+          "load": {
+            "outputs": {
+              "image": {
+                "key": "ce4744f42a2bbd1d29ce421d101bfa8d",
+                "summary": {
+                  "format": "rgb8",
+                  "frame": "image",
+                  "height": 4,
+                  "origin_x": 0.0,
+                  "origin_y": 0.0,
+                  "type": "core.image",
+                  "width": 4
+                },
+                "type": "core.image"
+              }
+            },
+            "state": "ran"
+          },
+          "ratio": {
+            "outputs": {
+              "result": {
+                "key": "ecac99f23e228e2b3af958cce4a6f116",
+                "summary": 0.75,
+                "type": "core.float"
+              }
+            },
+            "state": "ran"
+          },
+          "threshold": {
+            "outputs": {
+              "image": {
+                "key": "cd1d810bb23244572219acd11ff5d83e",
+                "summary": {
+                  "format": "gray8",
+                  "frame": "image",
+                  "height": 4,
+                  "origin_x": 0.0,
+                  "origin_y": 0.0,
+                  "type": "core.image",
+                  "width": 4
+                },
+                "type": "core.image"
+              }
+            },
+            "state": "ran"
+          }
+        },
         "number": 1,
         "outputs": {
           "foreground_pixels": {
@@ -152,6 +261,115 @@
         ],
         "inputs": {
           "image_path": "sample.ppm"
+        },
+        "nodes": {
+          "compare": {
+            "outputs": {
+              "result": {
+                "key": "797bee0c2a485a5334dc2df647055405",
+                "summary": false,
+                "type": "core.bool"
+              }
+            },
+            "state": "ran"
+          },
+          "count": {
+            "outputs": {
+              "count": {
+                "key": "14d3c0f657d11f704cb0b2ab4639d29e",
+                "summary": 12,
+                "type": "core.int"
+              },
+              "total": {
+                "key": "fe8cc7f1ace7db041057934cf27d2714",
+                "summary": 16,
+                "type": "core.int"
+              }
+            },
+            "state": "ran"
+          },
+          "gray": {
+            "outputs": {
+              "image": {
+                "key": "6f7767a00003061fb097a8f7f14524e8",
+                "summary": {
+                  "format": "gray8",
+                  "frame": "image",
+                  "height": 4,
+                  "origin_x": 0.0,
+                  "origin_y": 0.0,
+                  "type": "core.image",
+                  "width": 4
+                },
+                "type": "core.image"
+              }
+            },
+            "state": "ran"
+          },
+          "invert": {
+            "outputs": {
+              "image": {
+                "key": "a14549d0076e27223393a20b2394e22e",
+                "summary": {
+                  "format": "gray8",
+                  "frame": "image",
+                  "height": 4,
+                  "origin_x": 0.0,
+                  "origin_y": 0.0,
+                  "type": "core.image",
+                  "width": 4
+                },
+                "type": "core.image"
+              }
+            },
+            "state": "ran"
+          },
+          "load": {
+            "outputs": {
+              "image": {
+                "key": "ce4744f42a2bbd1d29ce421d101bfa8d",
+                "summary": {
+                  "format": "rgb8",
+                  "frame": "image",
+                  "height": 4,
+                  "origin_x": 0.0,
+                  "origin_y": 0.0,
+                  "type": "core.image",
+                  "width": 4
+                },
+                "type": "core.image"
+              }
+            },
+            "state": "ran"
+          },
+          "ratio": {
+            "outputs": {
+              "result": {
+                "key": "ecac99f23e228e2b3af958cce4a6f116",
+                "summary": 0.75,
+                "type": "core.float"
+              }
+            },
+            "state": "ran"
+          },
+          "threshold": {
+            "outputs": {
+              "image": {
+                "key": "cd1d810bb23244572219acd11ff5d83e",
+                "summary": {
+                  "format": "gray8",
+                  "frame": "image",
+                  "height": 4,
+                  "origin_x": 0.0,
+                  "origin_y": 0.0,
+                  "type": "core.image",
+                  "width": 4
+                },
+                "type": "core.image"
+              }
+            },
+            "state": "ran"
+          }
         },
         "number": 2,
         "outputs": {
@@ -228,6 +446,262 @@
       "ratio"
     ],
     "first": 1,
+    "nodes": [
+      {
+        "after": {
+          "state": "ran"
+        },
+        "before": {
+          "state": "ran"
+        },
+        "node": "compare",
+        "outputs": [
+          {
+            "after": {
+              "key": "797bee0c2a485a5334dc2df647055405",
+              "summary": false,
+              "type": "core.bool"
+            },
+            "before": {
+              "key": "b59e20ae2a7cb91b303fba82d508af98",
+              "summary": true,
+              "type": "core.bool"
+            },
+            "port": "result",
+            "same": "changed"
+          }
+        ]
+      },
+      {
+        "after": {
+          "state": "ran"
+        },
+        "before": {
+          "state": "ran"
+        },
+        "node": "count",
+        "outputs": [
+          {
+            "after": {
+              "key": "14d3c0f657d11f704cb0b2ab4639d29e",
+              "summary": 12,
+              "type": "core.int"
+            },
+            "before": {
+              "key": "14d3c0f657d11f704cb0b2ab4639d29e",
+              "summary": 12,
+              "type": "core.int"
+            },
+            "port": "count",
+            "same": "same"
+          },
+          {
+            "after": {
+              "key": "fe8cc7f1ace7db041057934cf27d2714",
+              "summary": 16,
+              "type": "core.int"
+            },
+            "before": {
+              "key": "fe8cc7f1ace7db041057934cf27d2714",
+              "summary": 16,
+              "type": "core.int"
+            },
+            "port": "total",
+            "same": "same"
+          }
+        ]
+      },
+      {
+        "after": {
+          "state": "ran"
+        },
+        "before": {
+          "state": "ran"
+        },
+        "node": "gray",
+        "outputs": [
+          {
+            "after": {
+              "key": "6f7767a00003061fb097a8f7f14524e8",
+              "summary": {
+                "format": "gray8",
+                "frame": "image",
+                "height": 4,
+                "origin_x": 0.0,
+                "origin_y": 0.0,
+                "type": "core.image",
+                "width": 4
+              },
+              "type": "core.image"
+            },
+            "before": {
+              "key": "6f7767a00003061fb097a8f7f14524e8",
+              "summary": {
+                "format": "gray8",
+                "frame": "image",
+                "height": 4,
+                "origin_x": 0.0,
+                "origin_y": 0.0,
+                "type": "core.image",
+                "width": 4
+              },
+              "type": "core.image"
+            },
+            "port": "image",
+            "same": "same"
+          }
+        ]
+      },
+      {
+        "after": {
+          "state": "ran"
+        },
+        "before": {
+          "state": "ran"
+        },
+        "node": "invert",
+        "outputs": [
+          {
+            "after": {
+              "key": "a14549d0076e27223393a20b2394e22e",
+              "summary": {
+                "format": "gray8",
+                "frame": "image",
+                "height": 4,
+                "origin_x": 0.0,
+                "origin_y": 0.0,
+                "type": "core.image",
+                "width": 4
+              },
+              "type": "core.image"
+            },
+            "before": {
+              "key": "a14549d0076e27223393a20b2394e22e",
+              "summary": {
+                "format": "gray8",
+                "frame": "image",
+                "height": 4,
+                "origin_x": 0.0,
+                "origin_y": 0.0,
+                "type": "core.image",
+                "width": 4
+              },
+              "type": "core.image"
+            },
+            "port": "image",
+            "same": "same"
+          }
+        ]
+      },
+      {
+        "after": {
+          "state": "ran"
+        },
+        "before": {
+          "state": "ran"
+        },
+        "node": "load",
+        "outputs": [
+          {
+            "after": {
+              "key": "ce4744f42a2bbd1d29ce421d101bfa8d",
+              "summary": {
+                "format": "rgb8",
+                "frame": "image",
+                "height": 4,
+                "origin_x": 0.0,
+                "origin_y": 0.0,
+                "type": "core.image",
+                "width": 4
+              },
+              "type": "core.image"
+            },
+            "before": {
+              "key": "ce4744f42a2bbd1d29ce421d101bfa8d",
+              "summary": {
+                "format": "rgb8",
+                "frame": "image",
+                "height": 4,
+                "origin_x": 0.0,
+                "origin_y": 0.0,
+                "type": "core.image",
+                "width": 4
+              },
+              "type": "core.image"
+            },
+            "port": "image",
+            "same": "same"
+          }
+        ]
+      },
+      {
+        "after": {
+          "state": "ran"
+        },
+        "before": {
+          "state": "ran"
+        },
+        "node": "ratio",
+        "outputs": [
+          {
+            "after": {
+              "key": "ecac99f23e228e2b3af958cce4a6f116",
+              "summary": 0.75,
+              "type": "core.float"
+            },
+            "before": {
+              "key": "ecac99f23e228e2b3af958cce4a6f116",
+              "summary": 0.75,
+              "type": "core.float"
+            },
+            "port": "result",
+            "same": "same"
+          }
+        ]
+      },
+      {
+        "after": {
+          "state": "ran"
+        },
+        "before": {
+          "state": "ran"
+        },
+        "node": "threshold",
+        "outputs": [
+          {
+            "after": {
+              "key": "cd1d810bb23244572219acd11ff5d83e",
+              "summary": {
+                "format": "gray8",
+                "frame": "image",
+                "height": 4,
+                "origin_x": 0.0,
+                "origin_y": 0.0,
+                "type": "core.image",
+                "width": 4
+              },
+              "type": "core.image"
+            },
+            "before": {
+              "key": "cd1d810bb23244572219acd11ff5d83e",
+              "summary": {
+                "format": "gray8",
+                "frame": "image",
+                "height": 4,
+                "origin_x": 0.0,
+                "origin_y": 0.0,
+                "type": "core.image",
+                "width": 4
+              },
+              "type": "core.image"
+            },
+            "port": "image",
+            "same": "same"
+          }
+        ]
+      }
+    ],
+    "nodes_known": true,
     "same_configuration": true,
     "second": 2,
     "statuses": [

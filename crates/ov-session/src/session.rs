@@ -21,6 +21,7 @@ use ov_engine::{
 use serde::{Deserialize, Serialize};
 
 use crate::compare::{DocumentChanges, document_changes};
+use crate::difference::{KeptRun, Reach, RunDifference, compare_runs};
 use crate::edit::{self, EditCommand, EditError, Position};
 use crate::images::{ImageHandle, ImageInfo, ImageStore, MAX_RASTER_BYTES, MAX_RASTER_OVERLAYS};
 use crate::layout::{
@@ -611,6 +612,28 @@ pub struct RunView {
     pub nested_outputs: BTreeMap<String, Vec<OutputView>>,
 }
 
+/// The result before the last change is kept up to this size, counted once
+/// per buffer. Most of it is shared with the results kept for using again.
+pub const MAX_BEFORE_BYTES: u64 = 512 << 20;
+
+/// What the document gave before its last change ([`Session::result_before`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, Serialize)]
+pub struct ResultBefore {
+    /// Without the values inside subgraph runs: those are not kept.
+    pub run: RunView,
+    /// Values there was no room to keep: described, not shown.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(
+            as = "Option<BTreeMap<NodeId, BTreeMap<PortId, ov_engine::RecordedValue>>>",
+            optional
+        )
+    )]
+    pub left_out: BTreeMap<NodeId, BTreeMap<PortId, ov_engine::RecordedValue>>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum SessionError {
     #[error(transparent)]
@@ -686,9 +709,14 @@ pub enum SessionError {
     #[error("{message}")]
     Plot { code: &'static str, message: String },
     /// A preview cannot be shown (ADR 0079): `preview-not-approximable`,
-    /// `preview-without-node` or `unknown-node`.
+    /// `preview-without-node`, `preview-not-limitable`,
+    /// `preview-not-comparable` or `unknown-node`.
     #[error("{message}")]
     Preview { code: &'static str, message: String },
+    /// Two results cannot be compared (ADR 0087): `no-result-before` or
+    /// `no-current-result`.
+    #[error("{message}")]
+    Comparison { code: &'static str, message: String },
     /// `tensor-unavailable` (no tensor output of that name in the last
     /// run) or a tensor error's code (a bad index).
     #[error("{message}")]
@@ -735,12 +763,14 @@ impl From<&SessionError> for ErrorView {
             SessionError::Plot { .. } => "plot",
             SessionError::Tensor { .. } => "tensor",
             SessionError::Preview { .. } => "preview",
+            SessionError::Comparison { .. } => "comparison",
         };
         let diagnostics = match error {
             SessionError::Invalid { diagnostics } => diagnostics.clone(),
             SessionError::Placement { code, message }
             | SessionError::Plot { code, message }
             | SessionError::Preview { code, message }
+            | SessionError::Comparison { code, message }
             | SessionError::Tensor { code, message } => {
                 vec![Diagnostic::error(code, message.clone())]
             }
@@ -892,6 +922,10 @@ impl RunOutcome {
     pub fn report(&self) -> &ExecutionReport {
         &self.report
     }
+
+    pub(crate) fn node_facts(&self) -> BTreeMap<NodeId, crate::difference::NodeFacts> {
+        crate::difference::node_facts(&self.report, &self.outputs)
+    }
 }
 
 impl RunJob {
@@ -1010,7 +1044,14 @@ pub struct Session {
     last_run: Option<RunView>,
     /// What the last run made and was given, for expressions typed against
     /// it ([`Session::evaluate_expression`]). Released with its results.
-    last_values: Option<ov_engine::FrameValues>,
+    last: Option<Arc<KeptRun>>,
+    /// What the document gave before the last change that can change results
+    /// ([`Session::result_before`]), at most `before_bytes` of it.
+    before: Option<Arc<KeptRun>>,
+    before_bytes: u64,
+    /// The result before as it was shown, and its images.
+    before_view: Option<ResultBefore>,
+    before_images: Vec<ImageHandle>,
     /// Values of the last run that can be saved as files (a resource format
     /// is registered for their type), by node and port. Released with the
     /// run's other results.
@@ -1080,7 +1121,11 @@ impl Session {
             pause_images: Vec::new(),
             raster_budget: (0, 0),
             last_run: None,
-            last_values: None,
+            last: None,
+            before: None,
+            before_bytes: MAX_BEFORE_BYTES,
+            before_view: None,
+            before_images: Vec::new(),
             exportable: BTreeMap::new(),
             plottable: BTreeMap::new(),
             mappings: BTreeMap::new(),
@@ -1477,7 +1522,10 @@ impl Session {
         // Pinned images belong to the document's work: they go with it.
         self.images.clear_all();
         self.last_run = None;
-        self.last_values = None;
+        self.last = None;
+        self.before = None;
+        self.before_view = None;
+        self.before_images.clear();
         self.exportable.clear();
         self.plottable.clear();
         self.mappings.clear();
@@ -2004,8 +2052,100 @@ impl Session {
     fn changed_from(&mut self, previous: &Workflow) {
         self.revision += 1;
         if !computes_the_same(previous, &self.workflow) {
+            // Only what the document gave as it was a moment ago is the
+            // result before this change.
+            let current = self
+                .current_run()
+                .map(|last| match last.within(self.before_bytes) {
+                    Some(bounded) => Arc::new(bounded),
+                    None => Arc::clone(last),
+                });
+            self.forget_before();
+            self.before = current;
             self.results_revision = self.revision;
         }
+    }
+
+    fn forget_before(&mut self) {
+        self.before = None;
+        self.before_view = None;
+        for handle in std::mem::take(&mut self.before_images) {
+            self.images.remove(handle);
+        }
+    }
+
+    /// How many bytes of the result before are kept at most
+    /// ([`MAX_BEFORE_BYTES`] unless something else is said), from the next
+    /// change on.
+    pub fn limit_result_before(&mut self, bytes: u64) {
+        self.before_bytes = bytes;
+    }
+
+    /// What the document gave before the last change that can change results
+    /// (an edit, an undo, a redo), to look at beside what it gives now.
+    /// Nothing runs for it. `None` when there is none: the document had not
+    /// run as it was then, or has run with other inputs since.
+    ///
+    /// Its images have handles of their own until the next change or run;
+    /// after a run, asking again gives new ones.
+    pub fn result_before(&mut self) -> Option<ResultBefore> {
+        let before = Arc::clone(self.before.as_ref()?);
+        if self.before_view.is_none() {
+            let (node_outputs, images) = self.outputs_apart(before.values.outputs.clone());
+            self.before_images = images;
+            self.before_view = Some(ResultBefore {
+                run: RunView {
+                    revision: before.revision,
+                    inputs_revision: before.inputs_revision,
+                    report: before.report.clone(),
+                    node_outputs,
+                    nested_outputs: BTreeMap::new(),
+                },
+                left_out: before.left_out.clone(),
+            });
+        }
+        self.before_view.clone()
+    }
+
+    /// The last run compared with the result before the last change.
+    pub fn difference_from_before(&self) -> Result<RunDifference, SessionError> {
+        let refused = |code, message: &str| SessionError::Comparison {
+            code,
+            message: message.to_owned(),
+        };
+        let before = (self.before.as_ref()).ok_or_else(|| {
+            refused(
+                "no-result-before",
+                "there is no result from before the last change: the document had not run as it \
+                 was then, or has run with other inputs since",
+            )
+        })?;
+        let last = self.current_run().ok_or_else(|| {
+            refused(
+                "no-current-result",
+                "the document has not run since the last change",
+            )
+        })?;
+        compare_runs(before, last, &Reach::default(), &CancellationToken::new())
+            .ok_or(SessionError::Superseded)
+    }
+
+    /// The last run compared with that of `before`: another version of the
+    /// workflow, or the same with other values.
+    pub fn difference_from(&self, before: &Session) -> Result<RunDifference, SessionError> {
+        let (Some(first), Some(second)) = (before.current_run(), self.current_run()) else {
+            return Err(SessionError::Comparison {
+                code: "no-current-result",
+                message: "both have to have run as they are now".to_owned(),
+            });
+        };
+        compare_runs(first, second, &Reach::default(), &CancellationToken::new())
+            .ok_or(SessionError::Superseded)
+    }
+
+    /// The last run, if it is one of the document as it is now.
+    pub(crate) fn current_run(&self) -> Option<&Arc<KeptRun>> {
+        (self.last.as_ref()).filter(|last| last.revision >= self.results_revision)
     }
 
     /// Puts `step` in place and returns what it replaced.
@@ -2317,12 +2457,19 @@ impl Session {
         self.exportable.clear();
         self.plottable.clear();
         self.mappings.clear();
+        // The store was emptied above; what was before gets new handles.
+        self.before_view = None;
+        self.before_images.clear();
         let (inputs, variables) = outcome.given;
-        self.last_values = Some(ov_engine::FrameValues {
+        let values = ov_engine::FrameValues {
             outputs: outcome.outputs.clone(),
             variables,
             inputs,
-        });
+        };
+        // With other inputs a difference would not be one of the change.
+        if (self.before.as_ref()).is_some_and(|before| !before.same_given(&values)) {
+            self.before = None;
+        }
         let mut node_outputs: BTreeMap<NodeId, Vec<OutputView>> = BTreeMap::new();
         for (node, port, value) in outcome.outputs {
             let mut view = self.output_view(port.clone(), &value);
@@ -2342,6 +2489,12 @@ impl Session {
         for node in &mut report.nodes {
             self.collect_nested(node, String::new(), &mut nested_outputs);
         }
+        self.last = Some(Arc::new(KeptRun::new(
+            outcome.revision,
+            outcome.inputs_revision,
+            report.clone(),
+            values,
+        )));
         let view = RunView {
             revision: outcome.revision,
             inputs_revision: outcome.inputs_revision,
@@ -2420,6 +2573,17 @@ impl Session {
         for handle in std::mem::take(&mut self.preview_images) {
             self.images.remove(handle);
         }
+        let (views, images) = self.outputs_apart(values);
+        self.preview_images = images;
+        views
+    }
+
+    /// Views of values that are no part of the last run, with the handles of
+    /// their images.
+    fn outputs_apart(
+        &mut self,
+        values: Vec<(NodeId, PortId, Value)>,
+    ) -> (BTreeMap<NodeId, Vec<OutputView>>, Vec<ImageHandle>) {
         let before = std::mem::take(&mut self.pause_images);
         // The rasters of the last run are counted apart from these.
         let budget = std::mem::take(&mut self.raster_budget);
@@ -2428,8 +2592,8 @@ impl Session {
             ..ov_engine::FrameValues::default()
         });
         self.raster_budget = budget;
-        self.preview_images = std::mem::replace(&mut self.pause_images, before);
-        views
+        let images = std::mem::replace(&mut self.pause_images, before);
+        (views, images)
     }
 
     pub fn shared_registry(&self) -> Arc<Registry> {
@@ -2957,7 +3121,7 @@ impl Session {
             value: None,
             problem: None,
         };
-        let (Some(values), Some(run)) = (&self.last_values, &self.last_run) else {
+        let (Some(last), Some(run)) = (&self.last, &self.last_run) else {
             answer.problem = Some(ExpressionProblem {
                 code: "no-run".to_owned(),
                 message: "there are no values yet: run the workflow first".to_owned(),
@@ -2970,7 +3134,7 @@ impl Session {
         };
         answer.revision = Some(run.revision);
         // Inputs that were not given had their defaults.
-        let mut values = values.clone();
+        let mut values = last.values.clone();
         for (id, declaration) in &self.workflow.inputs {
             if values.inputs.iter().any(|(given, _)| given == id) {
                 continue;

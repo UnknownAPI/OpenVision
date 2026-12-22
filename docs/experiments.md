@@ -27,7 +27,8 @@ ov experiment promote filter.ovexp.json --change 0 --expect-hash <content_hash>
   them (`Experiment::simulate_with`).
 - What the document has computed already is used again where nothing that
   matters changed ([performance.md](performance.md#results-used-again)).
-- `compare` goes by the identity of values, not by how they are printed. It
+- `compare` goes by the identity of values, not by how they are printed: the
+  outputs of the workflow, and every node ([what differs](#what-differs)). It
   says whether both runs had the same values given.
 
 **Taking over.** `promotion` compares the base, the experiment and the workflow
@@ -97,6 +98,16 @@ a length that would vanish at the smaller size, is refused
 smoothing and morphology nodes of OpenCV have it. Calibrated measurements do
 not and will not.
 
+**Up to chosen nodes.** `--up-to NODE` (`up_to`) with `downstream` runs what these nodes
+need and nothing behind them; `left_out` counts the nodes nobody asked for. Other levels
+refuse it (`preview-not-limitable`).
+
+**Compared.** `--compare` (`compare`) adds `difference`: every node output against what the
+document gave last, or, for a file, against what it gives without the changes and with the
+same values, which is run first. A document that has not run as it is now has nothing to
+compare with: `not_compared` is `no-current-result`. A drawing or a smaller picture is refused
+(`preview-not-comparable`).
+
 **Expensive steps before the one being tried** run once: moving a threshold
 after a model does not run the model again, as long as its result fits into the
 cache. While values are tried the window names the nodes whose results were reused
@@ -107,10 +118,37 @@ late or of another revision is refused (`superseded`). A step that cannot
 look at its cancellation is finished first. There is no promise of real time;
 measured latencies are in [performance.md](performance.md#previews).
 
+## What differs
+
+```sh
+ov preview part.ovflow.json --level downstream --set threshold.threshold=90 --compare -i image_path=a.png
+ov compare old.ovflow.json new.ovflow.json --results -i image_path=a.png
+```
+
+There is one comparison of two runs ([ADR 0087](adr/0087-difference-of-runs-and-the-result-before.md)). For
+each node it says what became of it on both sides, and for each of its outputs whether it is the same,
+with both values:
+
+| | |
+| --- | --- |
+| `same`, `changed` | by the identity of the values. For two pictures of one size also how many pixels differ; none may, when the picture only lies elsewhere |
+| `unknown` | one of them cannot be recognised (a value of an extension without an identity), or the node was not asked for on one side |
+| `ran`, `failed`, `skipped`, `absent` | what became of the node, with the error or the reason |
+| `not_reached` | it did not run because the changes cannot reach it |
+
+`differing`, `equal` and `not_asked` are the outputs of the workflow.
+
+**The result before.** A session keeps what the document gave before the last change that can
+change results (an edit, an undo, a redo) for one step, up to 512 MB:
+`Session::result_before` shows it and `Session::difference_from_before` compares the last run with it;
+neither runs anything. There is none if the document had not run as it was then
+(`no-result-before`), and a run with other inputs releases it. An agent asks with
+`compare_with_before` ([mcp.md](mcp.md)). The window does not show it yet.
+
 ## Interfaces
 
 `Experiment` (`begin`, `set_aside`), `Session::preview`, `Session::begin_preview` in `ov-session`; the
-operations `preview` and `experiment…` of `ov_workbench` for the command line
+operations `preview`, `compare_results` and `experiment…` of `ov_workbench` for the command line
 and MCP ([mcp.md](mcp.md#work-on-workflow-files)).
 
 ## A value in the hand

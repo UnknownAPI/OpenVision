@@ -957,12 +957,12 @@ evidence for none of them.
 
 | # | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
-| 1 | The difference of two runs is available per node output, with both values. | open | |
-| 2 | Sameness goes by the identity of values. | open | |
-| 3 | Nodes that only one side has or ran are reported with the reason. | open | |
-| 4 | The result before the last kept change is kept for one step and is bounded. | open | |
-| 5 | Asking for the result before runs nothing. | open | |
-| 6 | A preview can be limited to chosen node outputs, and nothing behind them runs. | open | |
+| 1 | The difference of two runs is available per node output, with both values. | done (Windows local) | Headless: `a_preview_says_of_every_output_whether_it_is_what_it_was`, `runs_of_an_experiment_are_compared_node_by_node` in `crates/ov-session/tests/difference.rs`; ADR 0087 |
+| 2 | Sameness goes by the identity of values. | done (Windows local) | `a_change_that_changes_nothing_is_the_same_by_identity`; a value without an identity is `unknown`: `what_has_no_identity_is_never_said_to_be_the_same` |
+| 3 | Nodes that only one side has or ran are reported with the reason. | done (Windows local) | `both_sides_say_what_became_of_a_node` |
+| 4 | The result before the last kept change is kept for one step and is bounded. | done (Windows local) | `the_result_before_a_change_is_kept_for_one_step`, `a_run_with_other_inputs_releases_the_result_before`, `what_has_no_room_is_described_and_still_told_apart` |
+| 5 | Asking for the result before runs nothing. | done (Windows local) | `the_result_before_a_change_is_kept_for_one_step` counts the runs of a node |
+| 6 | A preview can be limited to chosen node outputs, and nothing behind them runs. | done (Windows local) | `a_preview_ends_at_the_nodes_that_were_chosen`. Nodes are chosen: a node makes all its outputs or none |
 | 7 | Work beside the hand does not cancel the hand's preview and is not cancelled by it. | open | |
 | 8 | Work beside the hand is a tracked task, cancellable and bounded. | open | |
 | 9 | A sweep of one setting reads one node output and changes no workflow. | open | |
@@ -987,8 +987,8 @@ evidence for none of them.
 | 28 | A sample that was not reached is listed with its reason and counted. | open | |
 | 29 | Samples keep their partition in such training data, and no backend sees a locked one. | open | |
 | 30 | A model records what came before its input, and a workflow that differs says so with a stable code. | open | |
-| 31 | Each foundation has a headless test, a command with `--json` and an MCP tool, and is described in the catalog. | open | |
-| 32 | New diagnostics have stable codes listed in `docs/execution-model.md`. | open | |
+| 31 | Each foundation has a headless test, a command with `--json` and an MCP tool, and is described in the catalog. | part | Sections 7 to 9: `ov preview --compare --up-to`, `ov compare --results`, `workbench_run`, `compare_with_before`; the result before belongs to an open document and has no command of its own. The other foundations are not begun |
+| 32 | New diagnostics have stable codes listed in `docs/execution-model.md`. | part | For sections 7 to 9 |
 
 **The live graph**
 

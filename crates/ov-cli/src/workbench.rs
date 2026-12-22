@@ -262,6 +262,14 @@ pub struct PreviewArgs {
     max_side: Option<u32>,
     #[arg(long, value_name = "MS")]
     max_ms: Option<u64>,
+    /// With `--level downstream`: end at this node; nothing behind it runs.
+    /// Repeatable.
+    #[arg(long, value_name = "NODE")]
+    up_to: Vec<String>,
+    /// Say of every node output whether it is what the workflow gives without
+    /// the changes. Runs the workflow as it is first, without effects.
+    #[arg(long)]
+    compare: bool,
     /// Write the first image of the node to this new PNG file.
     #[arg(long, value_name = "FILE")]
     to: Option<PathBuf>,
@@ -534,6 +542,8 @@ impl PreviewArgs {
         preview["changes"] = self.changes.given()?.into();
         preview["max_side"] = self.max_side.into();
         preview["max_ms"] = self.max_ms.into();
+        preview["up_to"] = self.up_to.clone().into();
+        preview["compare"] = self.compare.into();
         let fields = json!({
             "workflow": text(&self.workflow), "preview": preview,
             "to": self.to.as_deref().map(text),
@@ -836,6 +846,8 @@ fn is_yes(request: &Request, answer: &Value) -> bool {
         Request::ExperimentRun { .. } => completed(&answer["run"]["status"]),
         Request::Repeat { .. } | Request::CompareRecordings { .. } => none(answer),
         Request::CompareWorkflows { .. } => none(&answer["changes"]),
+        // Outputs of the workflow decide; nodes explain.
+        Request::CompareResults { .. } => none(&answer["differing"]),
         Request::CompareResources { .. } => none(&answer["differences"]),
         Request::ExperimentPromotion { .. } => answer["problem"].is_null(),
         Request::Project { query, .. } if query.problems => answer["total"] == 0,
@@ -895,9 +907,14 @@ pub fn compare(
     registry: Registry,
     before: &Path,
     after: &Path,
+    results: Option<&Values>,
     json: bool,
 ) -> Result<ExitCode, Failure> {
-    let fields = json!({ "before": text(before), "after": text(after) });
+    let mut fields = json!({ "before": text(before), "after": text(after) });
+    if let Some(values) = results {
+        fields["values"] = values.given()?;
+        return carry_out(registry, request("compare_results", fields, None), json);
+    }
     let workflow = [before, after]
         .iter()
         .any(|p| text(p).ends_with(".ovflow.json"));

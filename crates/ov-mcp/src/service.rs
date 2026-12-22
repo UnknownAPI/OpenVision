@@ -14,8 +14,8 @@ use std::time::Duration;
 use ov_core::{CancellationToken, Literal, NodeId, Placement, PortId, Registry, SubgraphId, Type};
 use ov_engine::{BenchOptions, Budget, Executor, RunOptions, compile};
 use ov_session::{
-    ExpressionTarget, ImageHandle, ImageInfo, OutputView, Patch, RunRequest, RunView, Session,
-    ValidationPolicy, encode_preview,
+    ExpressionTarget, ImageHandle, ImageInfo, OutputView, Patch, RunRequest, RunView, Sameness,
+    Session, ValidationPolicy, encode_preview,
 };
 use serde_json::{Value, json};
 
@@ -345,6 +345,7 @@ impl AgentService {
             "benchmark_workflow" => json(self.benchmark(&args, cancel)?),
             "get_image" => self.get_image(&args),
             "get_output" => json(self.get_output(&args)?),
+            "compare_with_before" => json(self.compare_with_before(&args)?),
             "inspect_tensor" => json(self.inspect_tensor(&args)?),
             "literal_overlays" => json(self.literal_overlays(&args)?),
             "move_handle" => json(self.move_handle(&args)?),
@@ -1581,6 +1582,47 @@ impl AgentService {
                 base64: png::base64(&png),
             }],
         })
+    }
+
+    /// The last run against the result before the document's last change.
+    fn compare_with_before(&mut self, args: &Args) -> Result<Value, ToolError> {
+        let node = optional_string(args, "node")?.map(str::to_owned);
+        let (id, session) = self.document(args)?;
+        let mut difference = session.difference_from_before()?;
+        if let Some(node) = &node {
+            difference.nodes.retain(|n| n.node.as_str() == node);
+            if difference.nodes.is_empty() {
+                return Err(ToolError::new(
+                    "not-found",
+                    format!("neither run has a node `{node}`"),
+                ));
+            }
+        }
+        let is_same = |n: &ov_session::NodeDifference| {
+            n.before == n.after && n.outputs.iter().all(|o| o.same == Sameness::Same)
+        };
+        let same: Vec<_> = (difference.nodes.iter())
+            .filter(|n| is_same(n))
+            .map(|n| n.node.clone())
+            .collect();
+        difference.nodes.retain(|n| node.is_some() || !is_same(n));
+        let shown: Vec<_> = difference.nodes.iter().map(|n| n.node.clone()).collect();
+        let before = session.result_before();
+        let images: Vec<Value> = (before.iter())
+            .flat_map(|before| images_of(&before.run))
+            .filter(|image| shown.iter().any(|n| image["node"] == n.as_str()))
+            .collect();
+        Ok(result(
+            "compare_with_before",
+            json!({
+                "document": id,
+                "before_revision": before.map(|b| b.run.revision),
+                "difference": difference,
+                "same_nodes": same,
+                "images_before": images,
+                "note": "Nothing ran for this. Handles in `images_before` hold until the next change or run."
+            }),
+        ))
     }
 
     fn get_output(&mut self, args: &Args) -> Result<Value, ToolError> {
