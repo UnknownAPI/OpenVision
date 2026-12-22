@@ -7,10 +7,12 @@
   import Palette from './shared/Palette.svelte';
   import CarryLayer from './shared/CarryLayer.svelte';
   import TrayPage from './TrayPage.svelte';
+  import LivePage from './LivePage.svelte';
+  import DataPage from './DataPage.svelte';
   import { graph } from './shared/graph.svelte';
   import { shell } from './shared/shell.svelte';
 
-  const PAGES = { a: ['A Workbench', A], b: ['B Canvas', B], c: ['C Stages', C], tray: ['Node tray', TrayPage], motion: ['Motion', Motion] } as const;
+  const PAGES = { a: ['A Workbench', A], b: ['B Canvas', B], c: ['C Stages', C], tray: ['Node tray', TrayPage], live: ['Live graph', LivePage], data: ['Dataset', DataPage], motion: ['Motion', Motion] } as const;
   type Page = keyof typeof PAGES;
   const read = () => {
     const [page = 'a', query = ''] = location.hash.replace(/^#\/?/, '').split('?');
